@@ -285,6 +285,17 @@ EOT);
 
         $form->descriptionHtml(exmtrans('template.description_import'));
         $this->addTemplateTile($form);
+        // hybrid storage (02 §16): the storage mode of the tables this import creates; offered only where available,
+        // the initial choice is EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage)
+        if (app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+            $form->select('storage_mode_request', exmtrans('custom_table.storage_mode'))
+                ->options([
+                    \Exceedone\Exment\Enums\StorageMode::JSON => exmtrans('custom_table.storage_mode_json'),
+                    \Exceedone\Exment\Enums\StorageMode::PHYSICAL => exmtrans('custom_table.storage_mode_physical'),
+                ])
+                ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
+                ->help(exmtrans('custom_table.storage_mode_help'));
+        }
         $this->addTemplatePlugins($form);
         $form->hidden('_token')->default(csrf_token());
         $content->row((new Box(exmtrans('template.header_import'), $form))->style('info'));
@@ -332,12 +343,21 @@ EOT);
             // the message is already translated and carries no attacker controlled text
             admin_toastr($ex->getMessage(), 'error');
             return back();
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            // a table created as physical could not be initialized: no data was loaded into it (02 §16)
+            admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
+            return back();
         }
 
         // install templates selected tiles.
         if ($request->has('template')) {
             $importer = new TemplateImportExport\TemplateImporter();
-            $importer->importTemplate($request->input('template'));
+            try {
+                $importer->importTemplate($request->input('template'));
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
+                return back();
+            }
         }
 
         $this->tellPlugins($results);
@@ -384,7 +404,12 @@ EOT);
      */
     protected function tellPlugins(array $results): void
     {
+        // the tables created as JSON because they cannot have typed columns (NewTableStorage, M3)
+        $storageNotes = array_values(\Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes());
         if (count($results) === 0) {
+            if (count($storageNotes) > 0) {
+                $this->tellWarnings([[exmtrans('custom_table.storage_mode'), $storageNotes]]);
+            }
             return;
         }
         [$installed, $leftOut] = TemplateImportExport\TemplatePlugins::messages($results);
@@ -400,6 +425,9 @@ EOT);
         $missing = TemplateImportExport\TemplatePlugins::missingTablesMessages($this->pluginMissingTables);
         if (count($missing) > 0) {
             $warnings[] = [exmtrans('template.plugins_missing_tables'), $missing];
+        }
+        if (count($storageNotes) > 0) {
+            $warnings[] = [exmtrans('custom_table.storage_mode'), $storageNotes];
         }
         $this->tellWarnings($warnings);
     }

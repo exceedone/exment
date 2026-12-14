@@ -140,7 +140,9 @@ class AiVia
         }
         $base = trim(strval(admin_base_path()), '/');
         $base = $base === '' ? '' : $base . '/';
-        return $request->is($base . 'api/*') || $request->is($base . 'webapi/*');
+        // the API under its own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app prefix when not set)
+        $api = ltrim(\Exceedone\Exment\Services\Site\RoutePrefixes::apiBasePath('api'), '/');
+        return $request->is($api . '/*') || $request->is($base . 'webapi/*');
     }
 
     protected static function request(): ?Request

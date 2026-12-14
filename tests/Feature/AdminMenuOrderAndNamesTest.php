@@ -148,7 +148,7 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         })->all();
         $this->assertSame(['home', 'trash', 'master', 'admin_data'], array_values(array_intersect($roots, ['home', 'trash', 'master', 'admin_data'])));
         $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], $this->children('admin_tools'));
-        $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'], array_values(array_intersect($this->children('admin'), ['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'])));
+        $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance', 'storage_conversion'], array_values(array_intersect($this->children('admin'), ['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance', 'storage_conversion'])));
 
         // the icons of the system menus
         foreach (['guests' => 'fa-street-view', 'access_reviews' => 'fa-calendar-check-o', 'log_management' => 'fa-list-alt', 'log_alerts' => 'fa-exclamation-triangle', 'maintenance' => 'fa-pause', 'cell_style_preset' => 'fa-eyedropper', 'backup' => 'fa-floppy-o'] as $name => $icon) {

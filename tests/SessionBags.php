@@ -9,7 +9,7 @@ use Illuminate\Support\ViewErrorBag;
  * The bags of the session (the errors, the messages of admin_info() and its siblings) as objects,
  * for a test that reads the session in the process that saved it.
  *
- * With `session.serialization = json` (Laravel 13's skeleton, exment-boilerplate for 7.4), saving
+ * With `session.serialization = json` (Laravel 13's skeleton, exment-boilerplate for 8.0), saving
  * the session turns the ViewErrorBag of "errors" into an array (Store::save(), and back on the next
  * request: Store::loadSession()), and a MessageBag is kept as its array. A test reading
  * session('errors') right after a request gets that array; the next request gets the objects again.

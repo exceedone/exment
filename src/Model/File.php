@@ -103,9 +103,10 @@ class File extends ModelBase
 
         // append prefix
         if ($options['asApi']) {
-            $name = url_join('api', $name);
+            // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            return exment_api_url(url_join('api', $name));
         } elseif ($options['asPublicForm']) {
-            $name = url_join(public_form_base_path(), $options['publicFormKey'], $name);
+            $name = url_join(\Exceedone\Exment\Services\Site\PublicFormPaths::base(), $options['publicFormKey'], $name);
             // If public form, return name
             return asset($name);
         }
@@ -485,6 +486,9 @@ class File extends ModelBase
         };
 
         foreach (toArray($pathOrUuids) as $pathOrUuid) {
+            if (is_nullorempty($pathOrUuid)) {
+                continue;
+            }
             if (strpos($pathOrUuid, '/') !== false) {
                 $val = $funcPath($pathOrUuid) ?: $funcUuid($pathOrUuid) ?: null;
             } else {

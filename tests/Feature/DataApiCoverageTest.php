@@ -246,11 +246,11 @@ class DataApiCoverageTest extends ApiTestBase
         $headers = ['Authorization' => "Bearer {$token}"];
 
         // the select box search
-        $data = collect($this->listOf($this->withHeaders($headers)->get(admin_urls('api', 'data', static::TABLE, 'select') . '?q=covapi-select-value')->assertOk(), 'data'));
+        $data = collect($this->listOf($this->withHeaders($headers)->get(exment_api_urls('api', 'data', static::TABLE, 'select') . '?q=covapi-select-value')->assertOk(), 'data'));
         $this->assertContains($custom_value->id, $data->pluck('id')->all());
 
         // the values of one indexed column that match
-        $values = json_decode((string) $this->withHeaders($headers)->get(admin_urls('api', 'data', static::TABLE, 'column', 'index_text') . '?query=covapi-select-value')->assertOk()->getContent(), true);
+        $values = json_decode((string) $this->withHeaders($headers)->get(exment_api_urls('api', 'data', static::TABLE, 'column', 'index_text') . '?query=covapi-select-value')->assertOk()->getContent(), true);
         $this->assertIsArray($values);
         $this->assertContains('covapi-select-value', $values);
 
@@ -270,7 +270,7 @@ class DataApiCoverageTest extends ApiTestBase
             ->all();
         $this->assertNotEmpty($children);
 
-        $linked = $this->withHeaders($headers)->get(admin_urls('api', 'data', $parent_table->table_name, 'relatedLinkage') . '?' . http_build_query([
+        $linked = $this->withHeaders($headers)->get(exment_api_urls('api', 'data', $parent_table->table_name, 'relatedLinkage') . '?' . http_build_query([
             'q' => $parent->id,
             'parent_select_table_id' => $parent_table->id,
             'child_select_table_id' => $child_table->id,
@@ -286,7 +286,7 @@ class DataApiCoverageTest extends ApiTestBase
         $views = CustomView::where('custom_table_id', $table->id)->get();
         $this->assertGreaterThan(1, $views->count());
         $token = $this->getAdminAccessToken([ApiScope::VIEW_READ]);
-        $url = admin_urls('api', 'table', static::TABLE, 'views');
+        $url = exment_api_urls('api', 'table', static::TABLE, 'views');
         $ids = fn (array $query = []) => collect($this->listOf(
             $this->withHeaders(['Authorization' => "Bearer {$token}"])->get($url . ($query === [] ? '' : '?' . http_build_query($query)))->assertOk()
         ))->pluck('id')->all();

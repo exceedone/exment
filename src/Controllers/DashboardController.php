@@ -687,6 +687,23 @@ class DashboardController extends AdminControllerBase
         try {
             $link = '<a href="' . e(admin_url('feature')) . '">' . e(exmtrans('plugin_distribution.open_feature')) . '</a>';
             $only = static::adminOnlyNote();
+            // APP_KEY is still the one of the download zip: others have it too (the security check says how)
+            if (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::isShipped()) {
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
+            } elseif (\Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity::onlyPreviousShipped()) {
+                // the key was changed (rotate), but the one of the zip is still read: the steps left
+                admin_error(
+                    exmtrans('security_check.item.app_key.label'),
+                    admin_html_message(e(exmtrans('security_check.item.app_key.previous_shipped_warning')) . '<br>' . e(exmtrans('security_check.item.app_key.previous_shipped_fix'))
+                        . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+                );
+            }
+            // composer.json keeps composer update from bringing a new version (no error is shown there)
+            $this->showUpgradeBlock($only);
             foreach (\Exceedone\Exment\Services\PluginDistribution\AdminNotices::security() as $item) {
                 // a notice (a warning), not an error: nothing is broken, an update is waiting
                 admin_warning(
@@ -724,12 +741,63 @@ class DashboardController extends AdminControllerBase
                         . '<br><a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.item.data_key_read.label')) . '</a>' . $only)
                 );
             }
+            // the prefixes of the URLs in .env collide (ISS03105): the site goes on as it is
+            $problems = \Exceedone\Exment\Services\Site\RoutePrefixes::problems();
+            if (count($problems) > 0) {
+                $lines = [];
+                foreach ($problems as $layer => $error) {
+                    $lines[] = e(\Exceedone\Exment\Services\Site\RoutePrefixMessages::message($layer, $error));
+                }
+                admin_warning(
+                    exmtrans('install.route_prefix.notice_subject'),
+                    admin_html_message(e(exmtrans('install.route_prefix.notice')) . '<br>' . implode('<br>', $lines) . $only)
+                );
+            }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
                 admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the notices to the administrators: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * composer.json keeps `composer update` from bringing a new version of Exment, without an
+     * error: the causes and the command that fixes them. Not on a server whose items are the
+     * operator's (a SaaS).
+     */
+    protected function showUpgradeBlock(string $only): void
+    {
+        try {
+            if (!\Exceedone\Exment\Services\SystemRequire\Security\SecurityCheck::serverItemsShown()) {
+                return;
+            }
+            // only the causes that stop the update for sure (the others are in the security check)
+            $causes = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::blockingCauses(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causes());
+            if (count($causes) === 0) {
+                return;
+            }
+            $list = '';
+            foreach (\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::causeTexts($causes) as $text) {
+                $list .= '<li>' . e($text) . '</li>';
+            }
+            $command = \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::fixCommand();
+            admin_warning(
+                exmtrans('security_check.item.upgrade_block.notice_title'),
+                admin_html_message(e(exmtrans('security_check.item.upgrade_block.warning'))
+                    . '<ul style="margin:4px 0;">' . $list . '</ul>'
+                    . e(exmtrans('security_check.item.upgrade_block.fix'))
+                    . ($command !== '' ? '<pre class="exment-upgrade-block-command" style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e($command) . '</pre>' : '')
+                    // the same with composer, folded
+                    . ($command !== \Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND
+                        ? '<details class="exment-upgrade-block-fallback" style="margin:4px 0;"><summary>' . e(exmtrans('security_check.item.upgrade_block.fallback')) . '</summary>'
+                            . '<pre style="white-space:pre-wrap;word-break:break-all;margin:4px 0;">' . e(\Exceedone\Exment\Services\SystemRequire\Security\UpgradeBlockSecurity::FALLBACK_COMMAND) . '</pre></details>'
+                        : '')
+                    . '<a href="' . e(admin_url('security_check')) . '">' . e(exmtrans('security_check.header')) . '</a>' . $only)
+            );
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the check of composer.json: ' . $e->getMessage());
         }
     }
 
@@ -774,6 +842,16 @@ class DashboardController extends AdminControllerBase
                     . esc_html(exmtrans('system.version_needs_manual_link')) . '</a>';
             } else {
                 $content = '<a href="'. esc_html(\Exment::versionUpdateUrl()).'">'.esc_html(exmtrans("system.update_guide")).'</a>';
+            }
+            // the one line on the server (SSH); composer is never run from the screens
+            // only when the line of the site has a newer version (a newer version of another line
+            // alone is not brought by it)
+            if (\Exceedone\Exment\Services\Update\SiteUpgrade::enabled()
+                && \Exment::hasNewerVersionInLine(\Exceedone\Exment\Services\Update\SiteUpgrade::LINE)) {
+                $content .= '<br>' . esc_html(exmtrans('system.version_upgrade_command', [
+                    'line' => \Exceedone\Exment\Services\Update\SiteUpgrade::LINE,
+                    'command' => \Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION,
+                ]));
             }
             admin_info($title, admin_html_message($content . static::adminOnlyNote()));
         }

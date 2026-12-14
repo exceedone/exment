@@ -25,10 +25,15 @@ class InstallSmallFixesTest extends UnitTestBase
         $this->assertSame([], InstallingForm::sessionPath(''), 'at the top of the domain: "/" as before');
     }
 
-    public function testThePrefixFieldStartsEmpty(): void
+    public function testThePrefixFieldsStartWithTheValuesOfANewSite(): void
     {
+        // the three layers (ISS03105): the screens at /app, the settings at /admin, no public prefix
         $view = $this->read('resources/views/install/installing.blade.php');
-        $this->assertStringContainsString("value=\"{{ old('ADMIN_ROUTE_PREFIX', '') }}\"", $view);
+        $this->assertStringContainsString('value="{{ old($field, $prefixView[\'prefixDefaults\'][$field]) }}"', $view);
+        $form = $this->read('src/Services/Installer/InstallingForm.php');
+        $this->assertStringContainsString("'EXMENT_PUBLIC_ROUTE_PREFIX' => '',", $form);
+        $this->assertStringContainsString("'ADMIN_ROUTE_PREFIX' => 'app',", $form);
+        $this->assertStringContainsString("'EXMENT_MANAGE_ROUTE_PREFIX' => 'admin',", $form);
     }
 
     public function testNoErrorLogForTheTablesBeforeTheInstall(): void

@@ -254,6 +254,80 @@ class System extends ModelBase
     // @phpstan-ignore-next-line
     protected static $requestSession = [];
 
+    /**
+     * Event dispatchers that already reset the request lookup indexes at queue-job boundaries.
+     *
+     * @var \WeakMap<object, bool>|null
+     */
+    protected static $requestIndexJobListeners = null;
+
+    /**
+     * Request lookup indexes and missing-id memos (UseRequestSessionTrait) must not outlive a
+     * queue-worker job: the static request session itself survives between jobs. Jobs on the
+     * "sync" connection run inside the current request and keep them.
+     */
+    public static function listenRequestIndexJobBoundary(): void
+    {
+        if (!function_exists('app') || !app()->bound('events')) {
+            return;
+        }
+        $events = app('events');
+        static::$requestIndexJobListeners ??= new \WeakMap();
+        if (isset(static::$requestIndexJobListeners[$events])) {
+            return;
+        }
+        static::$requestIndexJobListeners[$events] = true;
+        $events->listen(\Illuminate\Queue\Events\JobProcessing::class, function ($event) {
+            if ($event->connectionName !== 'sync') {
+                static::clearRequestIndexes();
+            }
+        });
+    }
+
+    /**
+     * Drop every request lookup index / missing-id memo.
+     */
+    public static function clearRequestIndexes(): void
+    {
+        static::clearRequestSessionPrefix((string)strstr(Define::SYSTEM_KEY_SESSION_ALL_RECORDS, '%s', true));
+    }
+
+    /**
+     * Drop the request memory entries whose key starts with $prefix.
+     */
+    public static function clearRequestSessionPrefix(string $prefix): void
+    {
+        foreach (array_keys(static::$requestSession) as $key) {
+            if (is_string($key) && str_starts_with($key, $prefix)) {
+                unset(static::$requestSession[$key]);
+            }
+        }
+    }
+
+    /**
+     * Key of the identity of the user the cached custom value models were read for.
+     */
+    protected const MODEL_CACHE_USER_KEY = 'exment_model_cache_user';
+
+    /**
+     * The cached custom value models (and the "not found" answers) were read through the permission scope of
+     * one user. Drop them as soon as another user, or none, is authenticated, so that they are never served
+     * to someone else. Must run before every read or write of Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE.
+     */
+    public static function syncModelCacheUser(): void
+    {
+        $user = \Exment::user();
+        $identity = is_null($user) ? '' : get_class($user) . ':' . $user->getAuthIdentifier();
+
+        if (array_key_exists(static::MODEL_CACHE_USER_KEY, static::$requestSession)
+            && static::$requestSession[static::MODEL_CACHE_USER_KEY] === $identity) {
+            return;
+        }
+
+        static::clearRequestSessionPrefix((string)strstr(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, '%s', true));
+        static::$requestSession[static::MODEL_CACHE_USER_KEY] = $identity;
+    }
+
 
     // @phpstan-ignore-next-line
     public static function __callStatic($name, $argments)
@@ -467,11 +541,33 @@ class System extends ModelBase
      */
     protected static function writeStore($key, $value, ?string $storeKey = null): void
     {
+        // data read inside an open transaction may be rolled back, and is not what other requests see:
+        // it stays in this request only
+        if (static::inAnyTransaction()) {
+            return;
+        }
         $plain = static::toCacheValue($value);
         if ($plain === static::NOT_CACHEABLE) {
             return;
         }
         static::store()->put($storeKey ?? static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
+    }
+
+    /**
+     * Whether any database connection has an open transaction (what it holds may be rolled back).
+     */
+    public static function inAnyTransaction(): bool
+    {
+        try {
+            foreach (\DB::getConnections() as $connection) {
+                if ($connection->transactionLevel() > 0) {
+                    return true;
+                }
+            }
+        } catch (\Throwable $e) {
+            // no connection yet
+        }
+        return false;
     }
 
     /**
@@ -739,13 +835,61 @@ class System extends ModelBase
      */
     public static function clearCacheAfterCommit(?string $connection = null): void
     {
+        // inside withDeferredCacheClear(): once at its end
+        if (static::$cacheClearDeferred > 0) {
+            static::$cacheClearPending = true;
+            return;
+        }
         try {
-            \DB::connection($connection)->afterCommit(function () {
+            // Every save of a row asks for it, and a transaction that saves a hundred organizations (an import,
+            // a directory sync) cleared the whole cache a hundred times at its commit. The callbacks of one
+            // commit run one after the other: the first clears, the others see that a clear of this connection
+            // was made since they were asked for and skip (ISS00064 H-17). A callback of a rolled back
+            // transaction never runs, so it never makes the others skip.
+            $name = (string)($connection ?? '');
+            $epoch = static::$cacheClearEpoch[$name] ?? 0;
+            \DB::connection($connection)->afterCommit(function () use ($name, $epoch) {
+                if ((static::$cacheClearEpoch[$name] ?? 0) !== $epoch) {
+                    return;
+                }
+                static::$cacheClearEpoch[$name] = $epoch + 1;
                 static::clearCache();
             });
         } catch (\Throwable $ex) {
             // a connection without a transactions manager (none is set outside the framework)
             static::clearCache();
+        }
+    }
+
+    /** @var int how many withDeferredCacheClear() blocks are open */
+    protected static $cacheClearDeferred = 0;
+
+    /** @var bool a clear was asked for inside the open block */
+    protected static $cacheClearPending = false;
+
+    /** @var array<string, int> per connection: the clears that callbacks of clearCacheAfterCommit() made */
+    protected static $cacheClearEpoch = [];
+
+    /**
+     * Run a bulk job (a directory or single sign-on sync, an import) that saves many rows whose saving asks
+     * for the cache to be cleared, and clear it once when the job is over, whatever the number of rows.
+     * The cache is not cleared while the job runs: a request that reads it in between sees the data of
+     * before the job. Nests; clears at the end of the outermost block, also when the job throws.
+     *
+     * @param callable $job
+     * @return mixed what the job returns
+     */
+    public static function withDeferredCacheClear(callable $job)
+    {
+        static::$cacheClearDeferred++;
+        try {
+            return $job();
+        } finally {
+            static::$cacheClearDeferred--;
+            if (static::$cacheClearDeferred === 0 && static::$cacheClearPending) {
+                static::$cacheClearPending = false;
+                static::clearCache();
+            }
         }
     }
 

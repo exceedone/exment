@@ -9,6 +9,8 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Site\PublicFormPaths;
 
 class RoutePublicFormServiceProvider extends ServiceProvider
 {
@@ -42,11 +44,39 @@ class RoutePublicFormServiceProvider extends ServiceProvider
             return;
         }
 
-        $prefix = public_form_base_path();
+        // the old place (/publicform/{key}) as before, and the new place under the public prefix
+        // (/<public>/forms/{key}, ISS03105) that answers only while the feature "public_site" is
+        // used. Both are registered whatever the feature is (the routes may be cached).
+        $this->mapPublicFormRoutes(PublicFormPaths::legacyBase(), []);
+        if (PublicFormPaths::hasPublicBase()) {
+            $this->mapPublicFormRoutes(PublicFormPaths::publicBase(), ['admin.feature:' . Features::PUBLIC_SITE]);
+        }
+
+
+        // Append Plugin public ----------------------------------------------------
+        $public_form = PublicForm::getPublicFormByRequest();
+        if (!$public_form) {
+            return;
+        }
+
+        foreach ($public_form->getCssJsPlugins() as $plugin) {
+            /** @var \Exceedone\Exment\Model\Plugin $plugin */
+            $this->pluginScriptStyleRoute($plugin, $public_form->getBasePath(), 'publicform_plugin_public');
+        }
+    }
+
+    /**
+     * The pages of the public forms under a place.
+     *
+     * @param string[] $before the middleware run first
+     * @return void
+     */
+    protected function mapPublicFormRoutes(string $base, array $before)
+    {
         Route::group([
-            'prefix'        => url_join($prefix, '{form_key}'),
+            'prefix'        => url_join($base, '{form_key}'),
             'namespace'     => $this->namespace,
-            'middleware'    => ['adminweb', 'publicform'],
+            'middleware'    => array_merge($before, ['adminweb', 'publicform']),
         ], function (Router $router) {
             $router->get('/', 'PublicFormController@index');
             // the script that puts the form in a web site (ISS02942)
@@ -60,17 +90,5 @@ class RoutePublicFormServiceProvider extends ServiceProvider
             $router->post('tmpimages', 'FileController@uploadTempImagePublicForm');
             $router->get('tmpfiles/{uuid}', 'FileController@downloadTempFilePublicForm');
         });
-
-
-        // Append Plugin public ----------------------------------------------------
-        $public_form = PublicForm::getPublicFormByRequest();
-        if (!$public_form) {
-            return;
-        }
-
-        foreach ($public_form->getCssJsPlugins() as $plugin) {
-            /** @var \Exceedone\Exment\Model\Plugin $plugin */
-            $this->pluginScriptStyleRoute($plugin, $public_form->getBasePath(), 'publicform_plugin_public');
-        }
     }
 }

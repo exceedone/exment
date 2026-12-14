@@ -35,6 +35,9 @@ class NameLocales
     /** @var int how many raw() are running, plus one for off() */
     protected static $off = 0;
 
+    /** @var int how many shown() are running */
+    protected static $on = 0;
+
     /** @var array{0: int, 1: bool}|null the request it was worked out for, and whether it is on an OFF page */
     protected static $offPath = null;
 
@@ -43,6 +46,9 @@ class NameLocales
     {
         if (static::$off > 0) {
             return false;
+        }
+        if (static::$on > 0) {
+            return true;
         }
         $id = app()->bound('request') ? spl_object_id(request()) : 0;
         if (static::$offPath === null || static::$offPath[0] !== $id) {
@@ -74,10 +80,30 @@ class NameLocales
         }
     }
 
+    /**
+     * Run with the names of the languages, also on an OFF page: for a text that is only shown
+     * and never saved (the tree of the menu settings shows each menu as in the menu of the
+     * pages). raw() inside it still answers the names as stored.
+     *
+     * @template T
+     * @param callable(): T $callback
+     * @return T
+     */
+    public static function shown(callable $callback)
+    {
+        static::$on++;
+        try {
+            return $callback();
+        } finally {
+            static::$on--;
+        }
+    }
+
     /** Forget what was worked out (the tests; a request that changes the page). */
     public static function reset(): void
     {
         static::$off = 0;
+        static::$on = 0;
         static::$offPath = null;
     }
 
@@ -263,10 +289,12 @@ class NameLocales
             return false;
         }
         $request = request();
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
         foreach (static::OFF_PATHS as $path) {
-            if ($request->is(ltrim($prefix . '/' . $path, '/'))) {
-                return true;
+            // "api/*" also under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($path) as $pattern) {
+                if ($request->is($pattern)) {
+                    return true;
+                }
             }
         }
         // a grid exported as a file

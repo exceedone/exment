@@ -162,7 +162,8 @@ class PublicForm extends ModelBase
     // @phpstan-ignore-next-line
     public function getBasePath(...$pass_array): string
     {
-        return url_join(public_form_base_path(), $this->uuid, ...$pass_array);
+        // the old place, or the new one under the public prefix (ISS03105, Site\PublicFormPaths)
+        return url_join(\Exceedone\Exment\Services\Site\PublicFormPaths::base(), $this->uuid, ...$pass_array);
     }
 
     /**
@@ -216,13 +217,18 @@ class PublicForm extends ModelBase
      */
     public static function getUuidByRequest(): ?string
     {
+        // a page of a form, at the old place or at the new one (ISS03105)
+        $key = \Exceedone\Exment\Services\Site\PublicFormPaths::keyOfPath(request()->decodedPath());
+        if ($key !== null) {
+            return $key;
+        }
+
         $segments = request()->segments();
         if (count($segments) < 2) {
             return null;
         }
 
-        if ($segments[0] !== public_form_base_path()
-            && $segments[0] !== config('exment.publicformapi_route_prefix', 'publicformapi')) {
+        if ($segments[0] !== config('exment.publicformapi_route_prefix', 'publicformapi')) {
             return null;
         }
 

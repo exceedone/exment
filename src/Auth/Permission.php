@@ -344,6 +344,7 @@ class Permission
             case "document_issuer":
             case "document_layout":
             case "backup":
+            case "storage_conversion":
             case "login_setting":
             case "database":
             case "auth/menu":

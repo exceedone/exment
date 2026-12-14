@@ -90,7 +90,7 @@ class MenuController extends AdminControllerBase
 
         $content->row((new Box(exmtrans('menu.arrange.button'), $html))->style('info'));
 
-        // a site with the menu before 7.4.0: the groups of the admin screens of a new site, when the administrator chooses them (ISS03082)
+        // a site with the menu before 8.0.0: the groups of the admin screens of a new site, when the administrator chooses them (ISS03082)
         if (!$arranger->siteGrouped()) {
             $grouped = new \Exceedone\Exment\Services\MenuArranger(true);
             $groupedPlan = $grouped->plan();
@@ -118,7 +118,7 @@ class MenuController extends AdminControllerBase
      */
     public function arrangeRun(Request $request)
     {
-        // the groups of the admin screens of 7.4.0, when the administrator chose them; else the layout the site has
+        // the groups of the admin screens of 8.0.0, when the administrator chose them; else the layout the site has
         $count = (new \Exceedone\Exment\Services\MenuArranger($request->input('layout') === 'grouped' ? true : null))->arrange();
         admin_toastr(exmtrans('menu.arrange.done', ['count' => $count]));
         return redirect(admin_url('auth/menu'));
@@ -195,9 +195,18 @@ class MenuController extends AdminControllerBase
                         break;
                 }
 
-                // escape html
-                $branch['title'] = esc_html($branch['title']);
-                $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>{$branch['title']}</strong>";
+                // the title in the language of the user, as the menu of the pages shows it; the
+                // stored title (what the form edits) after it when it is not the same
+                $stored = strval($branch['title']);
+                $shown = \Exceedone\Exment\Services\MenuTitle::shownTitle($branch);
+                $shown = is_string($shown) && trim($shown) !== '' ? $shown : $stored;
+                $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>" . esc_html($shown) . "</strong>";
+                if (trim($shown) !== trim($stored)) {
+                    // full-width parentheses in Japanese and Chinese, " (...)" in the other languages
+                    $payload .= \Illuminate\Support\Str::startsWith(strval(app()->getLocale()), ['ja', 'zh'])
+                        ? "<small class=\"text-muted exm-menu-stored-title\">（" . esc_html($stored) . "）</small>"
+                        : " <small class=\"text-muted exm-menu-stored-title\">(" . esc_html($stored) . ")</small>";
+                }
                 if (boolval($branch['feature_hidden'] ?? false)) {
                     // a small icon (its words in the tooltip): a badge took the width of the name
                     $hidden = esc_html(exmtrans('menu.feature_hidden'));

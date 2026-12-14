@@ -60,6 +60,68 @@ class TemplateImporter
         $this->diskService = new TemplateDiskService();
     }
 
+    /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
+    protected $storageMode = null;
+
+    /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
+    protected $storageNotes = [];
+
+    /**
+     * Notes for the administrator about the storage of the tables the last import created (NewTableStorage).
+     *
+     * @return array<string, string>
+     */
+    public function storageNotes(): array
+    {
+        return $this->storageNotes;
+    }
+
+    /**
+     * The storage mode for the tables this import creates (02 §16). Existing tables keep their mode.
+     */
+    public function setStorageMode(?string $mode): self
+    {
+        $this->storageMode = $mode;
+        return $this;
+    }
+
+    /**
+     * The mode of the tables this import creates: the explicit setter, else the submitted form field,
+     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP, the templates of plugins - follows the same setting).
+     */
+    protected function storageModeOfImport(): string
+    {
+        return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
+    }
+
+    /**
+     * Initialize the tables this import CREATED as physical, once their columns exist (schema only; the
+     * data of a template is loaded afterwards by the caller). A failure throws so that no data is loaded
+     * into a table whose schema is not ready; the table stays initializing and is resumed on the conversion screen.
+     *
+     * @param array<int, string> $table_names
+     */
+    protected function initializeCreatedAsPhysical(array $table_names): void
+    {
+        if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+            return;
+        }
+        if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+        }
+        foreach ($table_names as $table_name) {
+            $table = CustomTable::getEloquent($table_name);
+            if (!($table instanceof CustomTable)) {
+                continue;
+            }
+            // R6: system tables stay JSON (NewTableStorage::apply)
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            if (isset($note)) {
+                $this->storageNotes[$table_name] = $note;
+            }
+        }
+    }
     /**
      * Install the plugins the template carries too, signed or not (only a system
      * administrator, or the console, may: TemplatePlugins::install()).
@@ -821,7 +883,8 @@ class TemplateImporter
         System::clearCache();
         TemplateSuuids::reset();
 
-        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel) {
+        $createdTableNames = [];
+        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
             // tables for default form and views
             $createDefaultTables = [];
 
@@ -838,6 +901,10 @@ class TemplateImporter
                 $obj_table = CustomTable::importTemplate($table, $is_update, [
                     'system_flg' => $system_flg
                 ]);
+
+                if ($obj_table->wasRecentlyCreated) {
+                    $createdTableNames[] = (string)$obj_table->table_name;
+                }
 
                 // if call from excel and created first, append list
                 if ($fromExcel && $obj_table->wasRecentlyCreated) {
@@ -1000,6 +1067,9 @@ class TemplateImporter
 
         TemplateSuuids::reset();
         System::clearCache();
+
+        // tables created as physical: the schema is complete here, before any data of the template is loaded
+        $this->initializeCreatedAsPhysical($createdTableNames);
     }
 
     // @phpstan-ignore-next-line
@@ -1083,11 +1153,76 @@ class TemplateImporter
     }
 
     /**
+     * The language config.json of a template is written in: the one it names ("locale": "ja", as
+     * the sales pack); else Japanese when it is translated into English but not into Japanese (the
+     * packs written in Japanese: lang/en, no lang/ja); else English.
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function configLocale(array $config, string $dir): string
+    {
+        $locale = array_get($config, 'locale');
+        if (is_string($locale) && preg_match('/\A[A-Za-z_]+\z/', $locale) === 1) {
+            return $locale;
+        }
+        if (File::exists("$dir/lang/en/lang.json") && !File::exists("$dir/lang/ja/lang.json")) {
+            return 'ja';
+        }
+        return 'en';
+    }
+
+    /**
+     * The menu of the same type and name in a template (of another language), or null.
+     *
+     * @param array<string, mixed> $template
+     * @param array<string, mixed> $menu
+     * @return array<string, mixed>|null
+     */
+    public static function sameMenu(array $template, array $menu): ?array
+    {
+        foreach ((array) array_get($template, 'admin_menu', []) as $other) {
+            if (is_array($other) && strval(array_get($other, 'menu_type')) === strval(array_get($menu, 'menu_type'))
+                && strval(array_get($other, 'menu_name')) === strval(array_get($menu, 'menu_name'))) {
+                return $other;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The menus of a template that take its names in the other languages: its groups (parent_node:
+     * 「総務」 of the general affairs pack) and its custom menus (a dashboard). A menu of a table
+     * follows its table, a menu of the system MenuTitle.
+     *
+     * @return array<int, string>
+     */
+    public static function namedMenuTypes(): array
+    {
+        return [MenuType::PARENT_NODE, MenuType::CUSTOM];
+    }
+
+    /**
+     * Whether a menu of a template takes the names of the template in the other languages: a group
+     * or a custom menu that MenuTitle does not answer (not "sales", "admin"...: their titles follow
+     * the language files, and an update may rename them).
+     *
+     * @param mixed $menu
+     */
+    public static function takesNames($menu): bool
+    {
+        return is_array($menu)
+            && in_array(strval(array_get($menu, 'menu_type')), static::namedMenuTypes(), true)
+            && is_string(array_get($menu, 'menu_name')) && array_get($menu, 'menu_name') !== ''
+            && !\Exceedone\Exment\Services\MenuTitle::knows($menu);
+    }
+
+    /**
      * Give the tables, columns, views (and the names of their columns) of a template their names in every language its
      * lang/<locale>/lang.json have (and English, the language of config.json, when the template
      * is translated), as name_locale_<locale> in their options. The names of the language of the
-     * import are the names themselves. Not the menus: a menu of a table follows its table, and
-     * the menus of the system follow MenuTitle (so a title changed later is not overruled).
+     * import are the names themselves. Of the menus only the groups and the custom menus
+     * MenuTitle does not know (takesNames): a menu of a table follows its table, and the menus of the system follow
+     * MenuTitle (so a title changed later is not overruled).
      *
      * @param array<string, mixed> $json the template, merged with the language of the import
      * @param array<string, mixed> $original config.json as it is
@@ -1106,10 +1241,7 @@ class TemplateImporter
                 $byLocale[basename(dirname($file))] = $this->mergeTemplate($original, $lang);
             }
         }
-        // config.json of a translated template is English, unless it names its language
-        // ("locale": "ja", as the bundled packs written in Japanese)
-        $configLocale = array_get($original, 'locale');
-        $configLocale = is_string($configLocale) && preg_match('/\A[A-Za-z_]+\z/', $configLocale) === 1 ? $configLocale : 'en';
+        $configLocale = static::configLocale($original, $basePath);
         if (!isset($byLocale[$configLocale])) {
             $byLocale[$configLocale] = $original;
         }
@@ -1211,6 +1343,16 @@ class TemplateImporter
                             $put($json['custom_views'][$v][$kind][$i], array_get($otherItem, 'view_column_name'), strval($loc));
                         }
                     }
+                }
+            }
+            // the groups and the custom menus (the same menu: its type and its name)
+            foreach ((array) array_get($json, 'admin_menu', []) as $m => $menu) {
+                if (!static::takesNames($menu)) {
+                    continue;
+                }
+                $otherMenu = static::sameMenu($other, $menu);
+                if (is_array($otherMenu) && array_get($otherMenu, 'title') !== array_get($menu, 'title')) {
+                    $put($json['admin_menu'][$m], array_get($otherMenu, 'title'), strval($loc));
                 }
             }
         }

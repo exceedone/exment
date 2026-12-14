@@ -58,7 +58,8 @@ class McpGuide
     /** The address of the MCP server of this site. */
     public static function url(): string
     {
-        return admin_urls('api', 'mcp');
+        // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+        return exment_api_urls('api', 'mcp');
     }
 
     /** Whether the MCP server is used on this site (Feature management, and the API). */
@@ -131,7 +132,7 @@ class McpGuide
             $out[] = [
                 'name' => $name,
                 // the words of the page; the English the AI reads when there are none
-                'description' => app('translator')->has('exment::exment.api.mcp.tool_help.' . $name) ? strval(exmtrans('api.mcp.tool_help.' . $name)) : strval($tool['description']),
+                'description' => \app('translator')->has('exment::exment.api.mcp.tool_help.' . $name) ? strval(exmtrans('api.mcp.tool_help.' . $name)) : strval($tool['description']),
                 'scope' => strval(static::TOOL_SCOPES[$name] ?? (in_array($name, AiTaskTools::NAMES, true) ? ApiScope::AI_WORK : '')),
             ];
         }

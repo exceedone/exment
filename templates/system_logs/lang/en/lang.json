@@ -1,0 +1,50 @@
+{
+    "template_view_name": "System Performance Log",
+    "description": "Template for recording system performance logs including execution URL, user, time, and SQL queries.",
+    "custom_tables": [
+        {
+            "table_name": "system_logs",
+            "table_view_name": "System Performance Log",
+            "description": "Records system performance logs such as executed SQL queries, execution URL, user, and time.",
+            "custom_columns": [
+                {
+                    "column_name": "url",
+                    "column_view_name": "Execution URL"
+                },
+                {
+                    "column_name": "email",
+                    "column_view_name": "Execution User"
+                },
+                {
+                    "column_name": "create_at",
+                    "column_view_name": "Execution Time"
+                },
+                {
+                    "column_name": "sql",
+                    "column_view_name": "SQL"
+                }
+            ]
+        }
+    ],
+    "custom_relations": [],
+    "custom_forms": [
+        {
+            "suuid": "5160ffbedcfce843fb8e",
+            "form_view_name": "Form"
+        }
+    ],
+    "custom_views": [
+        {
+            "suuid": "d9ce8f6d3b288d6da84b",
+            "view_view_name": "All Records"
+        }
+    ],
+    "custom_copies": [],
+    "admin_menu": [
+        {
+            "title": "System Performance Log",
+            "menu_type": "table",
+            "menu_name": "system_logs"
+        }
+    ]
+}

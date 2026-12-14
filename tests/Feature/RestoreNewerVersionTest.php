@@ -88,12 +88,12 @@ class RestoreNewerVersionTest extends FeatureTestBase
 
     public function testTheScreenRefusesANewerStoredBackup(): void
     {
-        $this->storeBackup('v7.4.0', 'v7.3.0');
+        $this->storeBackup('v8.0.0', 'v7.3.0');
         $runs = BackupRun::query()->count();
 
         $response = $this->post(admin_url('backup/restore'), ['file' => $this->key]);
         $response->assertJson(['result' => false]);
-        $this->assertStringContainsString(esc_html($this->refusal('v7.4.0')), strval($response->json('toastr')));
+        $this->assertStringContainsString(esc_html($this->refusal('v8.0.0')), strval($response->json('toastr')));
 
         // told at once: no run was started
         $this->assertSame($runs, BackupRun::query()->count());

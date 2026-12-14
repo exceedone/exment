@@ -26,6 +26,37 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | php artisan exment:upgrade
+    |--------------------------------------------------------------------------
+    |
+    | (php artisan exment:update does the same when something needs fixing.)
+    | The command that updates the site to the newest version of its line in one
+    | step (composer.json, composer update, exment:update). true: on, false: off.
+    | Not set: on, except on a server whose updates are done by its operator (the
+    | update button off, EXMENT_TUNING_SERVER_ACTIONS=false or the tuning locked,
+    | e.g. a SaaS). composer is never run from the screens.
+    |
+    */
+    'upgrade_command' => env('EXMENT_UPGRADE_COMMAND'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | composer from php artisan exment:update
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json or the packages keep the site from the newest version of
+    | its line (aacotroneo/laravel-saml2 or old SAML libraries, one version of
+    | Exment, the advisory of TCPDF), "php artisan exment:update" fixes composer.json and runs
+    | composer itself (as exment:upgrade). false: never (the server runs composer
+    | itself, e.g. Docker images, a SaaS, the update scripts of exment.net; the
+    | same as --no-composer). Not set: as EXMENT_UPGRADE_COMMAND (off on a server
+    | whose updates are done by its operator).
+    |
+    */
+    'update_runs_composer' => env('EXMENT_UPDATE_RUNS_COMPOSER'),
+
+    /*
+    |--------------------------------------------------------------------------
     | setup token of the web installer
     |--------------------------------------------------------------------------
     |
@@ -355,6 +386,18 @@ return [
     |
     */
     'disable_latest_version_dashboard' => env('EXMENT_DISABLE_LATEST_VERSION_DASHBOARD', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Upgrade Block Fix Command
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json keeps composer update from bringing a new version of Exment
+    | (UpgradeBlockSecurity), the dashboard shows this command to the system administrators
+    | (the same with composer is shown folded, for a server where it cannot be used).
+    |
+    */
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:update'),
 
     /*
     |--------------------------------------------------------------------------
@@ -1299,6 +1342,113 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: automatic index budget
+    |--------------------------------------------------------------------------
+    |
+    | Total number of secondary indexes a converted (physical) table may have, counting every
+    | index the schema reports (index columns, system, manual and automatic indexes). Automatic
+    | indexes are created only while the table is below this budget and the engine limit.
+    | No default (null, decided: no number is chosen for every site): while unset, the columns with
+    | index_enabled (the only columns a view can sort by) still get their indexes after the cutover,
+    | and the columns that the views only filter, summarize or group by get none.
+    | Set a number to have those indexed too (each index costs space and write time).
+    | The claim timeout (seconds) after which an unfinished index claim is considered abandoned.
+    |
+    */
+    'storage_auto_index_budget' => env('EXMENT_STORAGE_AUTO_INDEX_BUDGET', null),
+    'storage_auto_index_claim_timeout' => env('EXMENT_STORAGE_AUTO_INDEX_CLAIM_TIMEOUT', 3600),
+    // SQL Server editions without ONLINE index builds (Standard/Express...): automatic indexes are
+    // refused unless this is true - an offline build blocks the table (maintenance window only).
+    'storage_auto_index_sqlsrv_allow_offline' => env('EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE', false),
+    // Columns with few values (ISS00064; StorageAutoIndexer::applyCardinality). Estimated from the first `sample`
+    // rows when the indexes are planned: few values = at least `min_rows` non-empty values and
+    // distinct / non-empty < `ratio`. Mode 'composite': such a column gets an index on (column, id) when
+    // the search index is on (the only columns a view can sort by), none when a view only filters / summarizes / groups by it;
+    // 'skip': none unless a view sorts by it; 'off': no estimate, an index on the column alone (as before).
+    // Not set (default): by the database - 'skip' on MariaDB, 'composite' on MySQL and SQL Server
+    // (StorageAutoIndexer::defaultLowCardinalityMode(); 1,000,000 rows, "=" on a user column: MariaDB 835 ms with
+    // (column, id), 882 ms with the plain index, 354 ms without; MySQL 0.4-0.5 s with any of them). The value set
+    // here (env) is used on every database.
+    // On a converted table the generated index columns of the search index (column_<suuid>, what the filters of
+    // select and other string columns read) get their index rebuilt as (column_<suuid>, id) after the automatic
+    // indexes (MySQL 8+, MariaDB 10.5+; same name, one ALTER); 'off' leaves them on the column alone too.
+    'storage_auto_index_low_cardinality' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY', null),
+    'storage_auto_index_low_cardinality_ratio' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_RATIO', 0.01),
+    'storage_auto_index_low_cardinality_sample' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_SAMPLE', 10000),
+    'storage_auto_index_low_cardinality_min_rows' => env('EXMENT_STORAGE_AUTO_INDEX_LOW_CARDINALITY_MIN_ROWS', 1000),
+    // Fresh optimizer statistics of a converted table (StorageStatistics): ANALYZE TABLE (MariaDB: with the
+    // histograms of the indexed typed columns, then of the indexed generated index columns) / UPDATE STATISTICS
+    // after the cutover and after its last index.
+    'storage_analyze_after_conversion' => env('EXMENT_STORAGE_ANALYZE_AFTER_CONVERSION', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: lock wait of a schema change
+    |--------------------------------------------------------------------------
+    |
+    | ALTER TABLE (add or drop a column, create an index) waits for the metadata lock of its table, and every query
+    | that comes after it waits behind it. While a long query or an open transaction holds the table, the table
+    | stops - for as long as the server's wait (1 day to 1 year on MySQL / MariaDB, no limit on SQL Server).
+    | A schema change of a converted table waits at most this many seconds for the lock (0: the server's value),
+    | and is tried again after a pause up to the number of attempts, then refused with "try again later".
+    | While one try waits, the other users of the table wait behind it: short tries (1 s) keep their wait short,
+    | more tries keep the administrator's whole wait about the same (1 s x 8, 1 s apart: about 15 s).
+    |
+    */
+    'storage_ddl_lock_wait_seconds' => env('EXMENT_STORAGE_DDL_LOCK_WAIT_SECONDS', 1),
+    'storage_ddl_lock_attempts' => env('EXMENT_STORAGE_DDL_LOCK_ATTEMPTS', 8),
+    'storage_ddl_lock_pause_ms' => env('EXMENT_STORAGE_DDL_LOCK_PAUSE_MS', 1000),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: the server switch of the typed columns
+    |--------------------------------------------------------------------------
+    |
+    | Off by default. While it is off, no table is converted and no table is created with typed
+    | (physical) columns: every table stays JSON, as before. When it is true, a system administrator
+    | can turn on "Typed columns (storage conversion)" in Feature management; only then are the
+    | conversion and the creation with typed columns offered (Services\Storage\ConversionSwitch).
+    | A SaaS keeps it off for its tenants by leaving this false.
+    | A queue worker keeps the .env it was started with: after changing this, restart the queue workers
+    | (php artisan queue:restart). A step run by a worker started before says so on the conversion page.
+    |
+    */
+    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: the queue of the conversion jobs
+    |--------------------------------------------------------------------------
+    |
+    | The steps of the conversion (prepare the typed columns, backfill, verify, cleanup, indexes) and the
+    | drop of a typed column run on this queue, not on the default queue, so that they do not wait behind
+    | the notification jobs. Run a worker for it, e.g.:
+    |   php artisan queue:work --queue=exment-storage,default
+    | Empty: the default queue of the connection. With QUEUE_CONNECTION=sync the queue is not used.
+    | storage_queue_wait_minutes: after this many minutes without a worker taking a step (or without
+    | progress of a running step) the conversion page shows a hint.
+    |
+    */
+    'storage_queue' => env('EXMENT_STORAGE_QUEUE', 'exment-storage'),
+    'storage_queue_wait_minutes' => env('EXMENT_STORAGE_QUEUE_WAIT_MINUTES', 5),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: the storage of new tables
+    |--------------------------------------------------------------------------
+    |
+    | json (the default) or column. With column, a table created from now on (the table screen and its
+    | copy, a template, a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
+    | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
+    | A new table that would exceed a limit of the database (columns, row size) is created as JSON,
+    | and the administrator is told.
+    |
+    */
+    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE', 'json'),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |
@@ -1462,10 +1612,46 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The three layers of the screens: the prefixes of their URLs (ISS03105)
+    |--------------------------------------------------------------------------
+    |
+    | public: the pages before the login. Empty: none.
+    | app: the screens after the login, ADMIN_ROUTE_PREFIX (config/admin.php) as before.
+    | manage: the settings. Not set (or empty): computed from the app prefix, so that a
+    | site keeps its rule without writing .env: "admin" -> "admin/manage", none -> "manage".
+    | Up to two segments ("admin/manage").
+    |
+    | Only the values are decided for now (Services\Site\RoutePrefixes): no URL of a site
+    | changes. The lines of .env.example:
+    |
+    | # 公開サイト（ログインの前）の URL の頭。空なら付けない（例：p → https://example.com/p/contact）
+    | EXMENT_PUBLIC_ROUTE_PREFIX=
+    | # 業務の画面（ログインのあと）の URL の頭。新しいサイトの既定は app（空なら付けない）
+    | ADMIN_ROUTE_PREFIX=app
+    | # 管理の画面の URL の頭。新しいサイトの既定は admin（例：manage → https://example.com/manage/system）
+    | # 書かないときは、業務の画面の頭が admin なら admin/manage、空なら manage
+    | EXMENT_MANAGE_ROUTE_PREFIX=admin
+    | # API・OAuth の URL の頭。書かないときは業務の画面と同じ（今のサイト）。空なら /api
+    | EXMENT_API_ROUTE_PREFIX=
+    |
+    | api: the API, OAuth, MCP and the API of the plugins. Not in .env at all (null): the app
+    | prefix, as before. Empty: none (/api, /oauth); the setup of a new site writes it empty.
+    |
+    */
+    'public_route_prefix' => env('EXMENT_PUBLIC_ROUTE_PREFIX', ''),
+    'manage_route_prefix' => env('EXMENT_MANAGE_ROUTE_PREFIX'),
+    'api_route_prefix' => env('EXMENT_API_ROUTE_PREFIX'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Public form route prefix
     |--------------------------------------------------------------------------
     |
-    | Publicform Route Prefix
+    | Publicform Route Prefix. The public forms answer at "/<this>/{key}" as before. While the
+    | feature "public_site" is used, they answer under the public prefix too, and the URLs shown
+    | are those: "/<EXMENT_PUBLIC_ROUTE_PREFIX>/forms/{key}" ("/forms/{key}" without a public
+    | prefix). A site that set its own word here keeps it there: "/<public prefix>/<this>/{key}"
+    | (ISS03105, Services\Site\PublicFormPaths).
     |
     */
     'publicform_route_prefix' => env('EXMENT_PUBLICFORM_ROUTE_PREFIX', 'publicform'),

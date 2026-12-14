@@ -24,13 +24,13 @@ class ApiAuthTest extends ApiTestBase
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit'))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit'))
             ->assertStatus(200)
             ->assertJsonCount(20, 'data');
 
         $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->get(admin_urls('api', 'data', 'custom_value_edit', 5))
+        ])->get(exment_api_urls('api', 'data', 'custom_value_edit', 5))
             ->assertStatus(200)
             ->assertJsonFragment([
                 'id' => 5
@@ -46,7 +46,7 @@ class ApiAuthTest extends ApiTestBase
         $text = 'test' . date('YmdHis');
         $response = $this->withHeaders([
             'Authorization' => "Bearer $token",
-        ])->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        ])->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 3
@@ -70,10 +70,10 @@ class ApiAuthTest extends ApiTestBase
     {
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_USER1));
 
-        $this->get(admin_urls('api', 'data', 'custom_value_edit'))
+        $this->get(exment_api_urls('api', 'data', 'custom_value_edit'))
             ->assertStatus(401);
 
-        $this->get(admin_urls('api', 'data', 'custom_value_edit', 5))
+        $this->get(exment_api_urls('api', 'data', 'custom_value_edit', 5))
             ->assertStatus(401);
 
         $this->get(asset_urls('publicformapi', 'data', 'custom_value_edit'))
@@ -91,7 +91,7 @@ class ApiAuthTest extends ApiTestBase
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_USER1));
 
         $text = 'test' . date('YmdHis');
-        $response = $this->post(admin_urls('api', 'data', 'custom_value_edit'), [
+        $response = $this->post(exment_api_urls('api', 'data', 'custom_value_edit'), [
             'value' => [
                 'text' => $text,
                 'user' => 3

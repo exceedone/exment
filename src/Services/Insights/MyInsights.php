@@ -360,7 +360,8 @@ class MyInsights
             ->selectRaw('action, count(*) as total')->groupBy('action')->pluck('total', 'action')->all();
         $top = [];
         foreach (array_slice($this->userRows('user_file'), 0, static::TOP, true) as $nodeId => $count) {
-            $node = \DB::table('file_nodes')->where('id', intval($nodeId))->whereNull('deleted_at')->first(['id', 'name', 'workspace_id']);
+            // file_nodes has no deleted_at: a node in the trash has trashed_at (#2904)
+            $node = \DB::table('file_nodes')->where('id', intval($nodeId))->whereNull('trashed_at')->first(['id', 'name', 'workspace_id']);
             if (isset($node)) {
                 $top[] = ['name' => strval($node->name), 'count' => $count, 'url' => admin_urls('file_server', $node->workspace_id, 'nodes', $node->id)];
             }

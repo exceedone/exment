@@ -14,8 +14,10 @@ use Exceedone\Exment\Tests\TestTrait;
  * Bug: the form action, the list/view/delete tool links and the delete ajax url are built from the
  * raw request path (ExmentAdminCore\Admin\Traits\Resource::getResource -> getPathInfo). admin-core
  * wrote them into HTML without escaping, so an id such as `1"><img src=1 onerror=alert(1)>` closed
- * the attribute and injected a live tag (reflected XSS reachable by a crafted link). MySQL casts the
- * id to 1, so the record still loads and the page renders with the payload.
+ * the attribute and injected a live tag (reflected XSS reachable by a crafted link). MySQL cast the
+ * id to 1, so the record loaded and the page rendered with the payload. Since the id that is not a
+ * number matches no row (on every driver), such a link shows the "not found" page and no longer
+ * reaches the form, so this route no longer exercises the escaping of the path in the form.
  */
 class FormActionXssTest extends FeatureTestBase
 {
@@ -31,15 +33,18 @@ class FormActionXssTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
     }
 
-    public function testEditPageEscapesACraftedIdInThePath(): void
+    /**
+     * An id that is not a number is no record on any driver, so the form of that URL is never built (the request ends on the
+     * "not found" page, which stops the process, so this cannot be asserted through a request): neither MySQL's cast to 1 nor
+     * SQL Server's conversion error is reached.
+     */
+    public function testACraftedIdInThePathMatchesNoRecord(): void
     {
-        $url = admin_url('data/' . TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL . '/' . rawurlencode(self::PAYLOAD) . '/edit');
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
 
-        $html = (string) $this->get($url)->assertOk()->getContent();
-
-        $this->assertStringNotContainsString('<img src=1 onerror=alert(31)>', $html);
-        // the payload is still present, but as escaped text
-        $this->assertStringContainsString('&lt;img src=1 onerror=alert(31)&gt;', $html);
+        $this->assertTrue(CustomTable::isImpossibleId(self::PAYLOAD));
+        $this->assertNull($table->getValueModel(self::PAYLOAD));
+        $this->assertFalse($table->hasCustomValueInDB(self::PAYLOAD));
     }
 
     public function testANormalEditPageStillTargetsItsRecord(): void

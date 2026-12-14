@@ -73,7 +73,7 @@ class McpLogTest extends ApiTestBase
     protected function raw(string $bearer, string $body, array $headers = []): \Illuminate\Testing\TestResponse
     {
         \Auth::forgetGuards();
-        return $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        return $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $bearer",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',

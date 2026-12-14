@@ -397,6 +397,28 @@ class CustomTableController extends AdminControllerBase
                 ->default("0")
             ;
             $form->ignore('add_notify_flg');
+
+            // hybrid storage (02 §16): how the table stores single-valued columns, chosen once at creation.
+            // Offered only where the typed columns are on (ConversionSwitch); the initial choice is the
+            // setting EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage, JSON by default).
+            if (app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+                $form->select('storage_mode_request', exmtrans('custom_table.storage_mode'))
+                    ->options([
+                        \Exceedone\Exment\Enums\StorageMode::JSON => exmtrans('custom_table.storage_mode_json'),
+                        \Exceedone\Exment\Enums\StorageMode::PHYSICAL => exmtrans('custom_table.storage_mode_physical'),
+                    ])
+                    ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
+                    ->disableClear()
+                    ->help(exmtrans('custom_table.storage_mode_help'));
+                $form->ignore('storage_mode_request');
+            }
+        } elseif (\Exment::user() && \Exment::user()->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)
+            && !\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable(CustomTable::getEloquent($id))
+            && app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+            // the way to the page of this table (it has no other entry): system administrators only, like the page
+            $form->display('storage_mode_manage', exmtrans('custom_table.storage_mode'))
+                ->displayText('<a href="' . e(admin_url('storage_conversion/' . intval($id))) . '">' . e(exmtrans('custom_table.storage_mode_manage')) . '</a>')
+                ->escape(false);
         }
 
         // Role setting --------------------------------------------------
@@ -439,6 +461,22 @@ class CustomTableController extends AdminControllerBase
             $model = $form->model();
             // @phpstan-ignore-next-line
             $model->createTable();
+
+            // created as physical (02 §16): what was chosen, else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage);
+            // the empty table is initialized, a failure leaves it initializing, to be resumed
+            $mode = $this->exists ? null : \Exceedone\Exment\Services\Storage\NewTableStorage::resolve(request()->get('storage_mode_request'));
+            if ($mode === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+                try {
+                    $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply(CustomTable::getEloquent($model->id), $mode, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+                    if (isset($note)) {
+                        admin_warning(exmtrans('custom_table.storage_mode'), $note);
+                    }
+                    \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
+                } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                    admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
+                    return redirect(admin_url('storage_conversion/' . $model->id));
+                }
+            }
 
             // redirect custom column page
             if (!$this->exists) {
@@ -1026,6 +1064,18 @@ HTML;
             ->help(exmtrans("custom_table.help.include_form_flg"))
             ->default("0");
 
+        // hybrid storage (02 §16): the copy is a new table; its storage mode is chosen here (EXMENT_STORAGE_NEW_TABLE_MODE first)
+        if (app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered() && !\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($copy_table)) {
+            $form->select('storage_mode_request', exmtrans('custom_table.storage_mode'))
+                ->options([
+                    \Exceedone\Exment\Enums\StorageMode::JSON => exmtrans('custom_table.storage_mode_json'),
+                    \Exceedone\Exment\Enums\StorageMode::PHYSICAL => exmtrans('custom_table.storage_mode_physical'),
+                ])
+                ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
+                ->disableClear()
+                ->help(exmtrans('custom_table.storage_mode_help'));
+        }
+
         $form->setWidth(9, 2);
 
         return getAjaxResponse([
@@ -1068,6 +1118,11 @@ HTML;
         $include_form = boolval($request->get('include_form_flg', 0));
         try {
             $response = $target_table->copyTable($inputs, $include_view, $include_form);
+            // the copy is schema only (no records); created as physical when chosen (or by EXMENT_STORAGE_NEW_TABLE_MODE),
+            // after its columns exist
+            if (($response['result'] ?? false) && \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($request->get('storage_mode_request')) === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+                $response = $this->initializeCopy($response, (string)$inputs['table_name']);
+            }
         } catch (\Exception $e) {
             $response = [
                 'result' => false,
@@ -1080,5 +1135,28 @@ HTML;
             return getAjaxResponse($response);
         }
         return getAjaxResponse(false);
+    }
+
+    /**
+     * Initialize the copy of a table as physical (02 §16). A refusal leaves the copy as an initializing
+     * table (or plain JSON when nothing was claimed) and sends the user to the conversion screen.
+     *
+     * @param array<string, mixed> $response
+     * @return array<string, mixed>
+     */
+    protected function initializeCopy(array $response, string $table_name): array
+    {
+        $new = CustomTable::getEloquent($table_name);
+        try {
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($new, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            if (isset($note)) {
+                $response['toastr'] = $note;
+            }
+            \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $response['toastr'] = exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage();
+            $response['redirect'] = admin_url('storage_conversion/' . $new->id);
+        }
+        return $response;
     }
 }

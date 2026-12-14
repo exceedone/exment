@@ -41,6 +41,10 @@ class CCustomFormTest extends ExmentKitTestCase
         if (($custom_table = CustomTable::getEloquent('exmenttest_form')) != null) {
             $custom_table->delete();
         }
+
+        // Flush the application, which removes the error and exception handlers
+        // it registered; without this PHPUnit marks every test here as risky.
+        parent::tearDown();
     }
 
     /**

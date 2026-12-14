@@ -80,6 +80,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MeiliExtractTextCommand::class,
         \Exceedone\Exment\Console\FileTextBackfillCommand::class,
         \Exceedone\Exment\Console\VersionCommand::class,
+        \Exceedone\Exment\Console\UpgradeCommand::class,
         \Exceedone\Exment\Console\InstallCommand::class,
         \Exceedone\Exment\Console\InstallStepCommand::class,
         \Exceedone\Exment\Console\UpdateCommand::class,
@@ -116,6 +117,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\VersionThinningCommand::class,
         \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
+        \Exceedone\Exment\Console\StorageReindexCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
         \Exceedone\Exment\Console\WorkflowClearCommand::class,
@@ -381,6 +383,9 @@ class ExmentServiceProvider extends ServiceProvider
 
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
+
+        // the prefixes of the URLs (.env) that collide: the site goes on, the log tells it (ISS03105)
+        Services\Site\RoutePrefixes::warnIfWrong();
 
         // the pages of the packs (contracts, sales, assets, people, expenses, general affairs): open to every user; each page
         // answers 404 while its feature is off and reads only the tables and rows the user may read
@@ -679,6 +684,21 @@ class ExmentServiceProvider extends ServiceProvider
         });
 
         $this->app->bind(EarthquakeFeedInterface::class, P2pQuakeFeed::class);
+
+        // asked before bulkinsert / restore write anything (W4); refuses only while a table is not
+        // plain JSON storage - with every table JSON it allows all, as before (Stage B block 1)
+        $this->app->bindIf(\Exceedone\Exment\Services\BulkLoad\BulkLoadPreflight::class, \Exceedone\Exment\Services\Storage\StorageStateBulkLoadPreflight::class);
+
+        // hybrid storage: table conversion (and creating a table with typed columns) is offered only while
+        // both switches are on - the server (EXMENT_STORAGE_CONVERSION_ENABLED, off by default) and the
+        // feature in Feature management (off until turned on). Otherwise UnavailableConversion: every step
+        // forward is refused, the steps back to JSON still run (ConversionSwitch)
+        $this->app->bindIf(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, function () {
+            return \Exceedone\Exment\Services\Storage\ConversionSwitch::availability();
+        });
+
+        // told about value writes Exment can see coming; observes nothing (W6)
+        $this->app->bindIf(\Exceedone\Exment\Model\ValueWriteObserver::class, \Exceedone\Exment\Model\NullValueWriteObserver::class);
 
         $this->app->bind(\Exceedone\Exment\Services\Line\LineMessagingClient::class, function () {
             return new \Exceedone\Exment\Services\Line\LineMessagingClient();

@@ -89,7 +89,7 @@ class SalesAmountsApiTest extends ApiTestBase
     {
         $this->freshControllers();
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->post(admin_urls('api', 'data', $table), $body);
+            ->post(exment_api_urls('api', 'data', $table), $body);
         $this->assertSame(201, $response->getStatusCode(), $table . ': ' . json_encode($body) . ' => ' . strval($response->getContent()));
         return (array)json_decode(strval($response->getContent()), true);
     }
@@ -129,19 +129,19 @@ class SalesAmountsApiTest extends ApiTestBase
         // changed and deleted through the API: the totals follow
         $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->put(admin_urls('api', 'data', 'sales_invoice_detail', $second['id']), ['value' => ['quantity' => 1]])
+            ->put(exment_api_urls('api', 'data', 'sales_invoice_detail', $second['id']), ['value' => ['quantity' => 1]])
             ->assertStatus(200);
         $this->assertSame(['subtotal' => 51579, 'tax' => 5135, 'total' => 56714], $this->invoice($invoice['id']));
         $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->delete(admin_urls('api', 'data', 'sales_invoice_detail', $second['id']))
+            ->delete(exment_api_urls('api', 'data', 'sales_invoice_detail', $second['id']))
             ->assertStatus(204);
         $this->assertSame(['subtotal' => 50499, 'tax' => 5049, 'total' => 55548], $this->invoice($invoice['id']));
 
         // the total sent with the document is not kept either: it is the one of its lines
         $this->freshControllers();
         $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->put(admin_urls('api', 'data', 'sales_invoice', $invoice['id']), ['value' => ['total' => 1, 'subject' => '保守（直した）']])
+            ->put(exment_api_urls('api', 'data', 'sales_invoice', $invoice['id']), ['value' => ['total' => 1, 'subject' => '保守（直した）']])
             ->assertStatus(200);
         $this->assertSame(['subtotal' => 50499, 'tax' => 5049, 'total' => 55548], $this->invoice($invoice['id']));
     }

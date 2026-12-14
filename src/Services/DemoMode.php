@@ -344,11 +344,12 @@ class DemoMode
             return true;
         }
 
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
         foreach (['api', 'webapi', 'oauth'] as $segment) {
-            $path = trim($prefix . '/' . $segment, '/');
-            if ($request->is($path, $path . '/*')) {
-                return true;
+            // the API and OAuth also under their own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($segment) as $path) {
+                if ($request->is($path, $path . '/*')) {
+                    return true;
+                }
             }
         }
         return false;

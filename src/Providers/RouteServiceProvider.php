@@ -247,6 +247,13 @@ class RouteServiceProvider extends ServiceProvider
                         ->namespace($namespace)
                         ->get('/', 'Exceedone\Exment\Controllers\DashboardController@home');
                 });
+            } elseif (\Exceedone\Exment\Services\Site\RoutePrefixes::layersChosen()) {
+                // the three layers (ISS03105): a site whose screens have a prefix and that took the
+                // layers (a new install, "/app") sends "/" on to them, after the welcome route of
+                // routes/web.php as above. A site of today (no EXMENT_MANAGE_ROUTE_PREFIX) keeps its "/".
+                app()->booted(function () {
+                    Route::get('/', [\Exceedone\Exment\Controllers\TopController::class, 'home']);
+                });
             }
             $router->get('dashboardbox/html/{suuid}', 'DashboardBoxController@getHtml');
             $router->post('dashboardbox/chart_state/{suuid}', 'DashboardBoxController@chartState');
@@ -721,6 +728,14 @@ class RouteServiceProvider extends ServiceProvider
             // Relevance dictionary (synonyms / stop words).
             $this->setResouce($router, 'meili-dictionary', 'MeiliDictionaryController');
 
+            // hybrid storage management (System Administrator; actions refused while conversion is unavailable)
+            $router->get('storage_conversion', 'StorageConversionController@index');
+            $router->get('storage_conversion/{id}', 'StorageConversionController@show')->where('id', '[0-9]+');
+            foreach (['provision', 'dualwrite', 'backfill', 'verify', 'awaitConfirmation' => 'await_confirmation', 'cutover', 'cancel', 'rollback', 'cleanup', 'deprovision', 'autoIndex' => 'auto_index', 'initialize', 'cancelInitialize' => 'cancel_initialize', 'reconcile', 'retry', 'requeue'] as $action => $path) {
+                $action = is_int($action) ? $path : $action;
+                $router->post("storage_conversion/{id}/$path", "StorageConversionController@$action")->where('id', '[0-9]+');
+            }
+
             $router->get('backup', 'BackupController@index');
             $router->delete('backup/delete', 'BackupController@delete');
             $router->post('backup/restore', 'BackupController@restore');
@@ -1004,7 +1019,7 @@ class RouteServiceProvider extends ServiceProvider
             if (System::api_available()) {
                 $routes[] = [
                     'type' => 'api',
-                    'prefix' => url_join(config('admin.route.prefix'), 'api'),
+                    'prefix' => url_join(\Exceedone\Exment\Services\Site\RoutePrefixes::apiPrefix(), 'api'),
                     // the Content-Type checked strictly when it is set (ISS02915 #5)
                     'middleware' => ['api', 'adminapi', 'exment.api-content-type'],
                     'addScope' => true,
@@ -1175,7 +1190,7 @@ class RouteServiceProvider extends ServiceProvider
         // define adminapi(for webapi), api(for web)
         $routes = [
             ['prefix' => url_join(config('admin.route.prefix'), 'webapi'), 'middleware' => ['adminweb', 'adminapi_anonymous']],
-            ['prefix' => url_join(config('admin.route.prefix'), 'api'), 'middleware' => ['api', 'adminapi_anonymous']],
+            ['prefix' => url_join(\Exceedone\Exment\Services\Site\RoutePrefixes::apiPrefix(), 'api'), 'middleware' => ['api', 'adminapi_anonymous']],
         ];
 
         foreach ($routes as $route) {
@@ -1184,8 +1199,10 @@ class RouteServiceProvider extends ServiceProvider
                 'namespace'     => $this->namespace,
                 'middleware'    => array_get($route, 'middleware'),
             ], function (Router $router) {
-                $router->post('template/search', 'TemplateController@searchTemplate');
-                $router->delete('template/delete', 'TemplateController@delete');
+                // the names of the templates (lang/<locale>/lang.json) and the messages in the language of the
+                // user: these groups have no exment.user-locale (else the language of the site, ja)
+                $router->post('template/search', 'TemplateController@searchTemplate')->middleware('exment.user-locale');
+                $router->delete('template/delete', 'TemplateController@delete')->middleware('exment.user-locale');
             });
         }
     }

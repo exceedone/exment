@@ -741,9 +741,8 @@ class MaintenanceMode
         if (static::ipAllowed($state, $request) || boolval($state['allow_admins'])) {
             return null;
         }
-        $path = '/' . ltrim($request->path(), '/');
-        $prefix = '/' . trim(strval(config('admin.route.prefix')), '/');
-        $rest = $prefix === '/' ? $path : (str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : $path);
+        // after the app prefix, or after the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
+        $rest = '/' . (\Exceedone\Exment\Services\Site\RoutePrefixes::relativePath($request->path()) ?? trim($request->path(), '/'));
         $api = preg_match('#\A/(api|webapi|oauth)(/|\z)#', $rest) === 1;
         return static::response($state, $request, $api ? static::KIND_API : static::KIND_WEB);
     }

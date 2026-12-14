@@ -39,7 +39,7 @@ class ApiViewDataTextTest extends ApiTestBase
             $queries = [];
             \Auth::forgetGuards();
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-                ->get(admin_urls('api', 'viewdata', $custom_table->table_name, $custom_view->suuid) . '?count=20&valuetype=text')
+                ->get(exment_api_urls('api', 'viewdata', $custom_table->table_name, $custom_view->suuid) . '?count=20&valuetype=text')
                 ->assertStatus(200);
             $data = $response->json('data');
             $this->assertIsArray($data);

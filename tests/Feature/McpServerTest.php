@@ -84,7 +84,7 @@ class McpServerTest extends ApiTestBase
     {
         // each request signs in again, as on a real server (the test app keeps the guards)
         \Auth::forgetGuards();
-        return $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        return $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $bearer",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',
@@ -148,14 +148,14 @@ class McpServerTest extends ApiTestBase
         $this->mcp($key, ['jsonrpc' => '2.0', 'id' => 4, 'method' => 'resources/list'])->assertJsonPath('error.code', -32601);
         $this->mcp($key, [['jsonrpc' => '2.0', 'id' => 5, 'method' => 'ping']])->assertJsonPath('error.code', -32600);
         $this->mcp($key, ['jsonrpc' => '2.0', 'id' => 6, 'method' => 'ping'], ['MCP-Protocol-Version' => '1999-01-01'])->assertStatus(400);
-        $this->withHeaders(['Authorization' => "Bearer $key"])->get(admin_urls('api', 'mcp'))->assertStatus(405);
+        $this->withHeaders(['Authorization' => "Bearer $key"])->get(exment_api_urls('api', 'mcp'))->assertStatus(405);
     }
 
     public function testSignInAndFeature(): void
     {
         $ping = ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'];
         // no login
-        $this->postJson(admin_urls('api', 'mcp'), $ping)->assertStatus(401);
+        $this->postJson(exment_api_urls('api', 'mcp'), $ping)->assertStatus(401);
         $this->mcp(UserApiKeys::PREFIX . str_repeat('0', 48), $ping)->assertStatus(401);
 
         // an OAuth token, as the API
@@ -503,7 +503,7 @@ class McpServerTest extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         \Auth::forgetGuards();
         $api = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(admin_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index_002&count=50')
+            ->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index_002&count=50')
             ->assertStatus(200)
             ->json('data');
         $this->assertIsArray($api);
@@ -533,7 +533,7 @@ class McpServerTest extends ApiTestBase
         for ($page = 1; $page <= 20; $page++) {
             \Auth::forgetGuards();
             $json = $this->withHeaders(['Authorization' => "Bearer $token"])
-                ->get(admin_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index&count=100&page=' . $page)
+                ->get(exment_api_urls('api', 'data', 'custom_value_access_all', 'query') . '?q=index&count=100&page=' . $page)
                 ->assertStatus(200)
                 ->json();
             foreach ((array)($json['data'] ?? []) as $row) {

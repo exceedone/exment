@@ -45,6 +45,10 @@ class TemplateImportCommand extends Command
             return self::FAILURE;
         }
         $this->info('The template was imported.');
+        // the tables created as JSON because they cannot have typed columns (NewTableStorage, M3)
+        foreach (\Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes() as $note) {
+            $this->warn($note);
+        }
 
         [$installed, $leftOut] = TemplatePlugins::messages($importer->pluginResults());
         foreach ($installed as $message) {

@@ -46,6 +46,17 @@ class MenuTitle
         MenuType::CUSTOM . '|safety_check' => 'safety.menu_title',
     ];
 
+    /**
+     * The titles menu.system_definitions gave a page of the system before (the wording of 8.0.0):
+     * a menu that still has one of them is called as the page, in the language of the user.
+     */
+    public const RENAMED = [
+        'system' => ['System Setting'],
+        'feature' => ['Feature Management'],
+        'loginuser' => ['LoginUser'],
+        'role_group' => ['Role Group'],
+    ];
+
     /** the types of the menus the language files (menu.system_definitions) name */
     protected const LANG_TYPES = [MenuType::SYSTEM, MenuType::PARENT_NODE, MenuType::TABLE, MenuType::CUSTOM];
 
@@ -87,9 +98,67 @@ class MenuTitle
             $table = static::tableTitle($row, $locale);
             if ($table !== null) {
                 $rows[$index]['title'] = $table;
+                continue;
+            }
+            // a menu of a plugin still called as its plugin: the name of the plugin in the language
+            $plugin = static::pluginTitle($row, $locale);
+            if ($plugin !== null) {
+                $rows[$index]['title'] = $plugin;
             }
         }
         return $rows;
+    }
+
+    /**
+     * The title of one menu as the menu of the pages shows it to the user (localizeRows()), also
+     * on the menu settings, where the names are as stored (NameLocales::OFF_PATHS): the tree of
+     * the menu settings shows it, the form edits the stored title.
+     *
+     * @param array<string, mixed> $row
+     * @param string|null $locale null: the language of the page
+     * @return mixed the stored title when nothing translates
+     */
+    public static function shownTitle(array $row, ?string $locale = null)
+    {
+        return NameLocales::shown(function () use ($row, $locale) {
+            $rows = static::localizeRows([$row], $locale);
+            return array_get($rows, '0.title');
+        });
+    }
+
+    /**
+     * The title of a menu of a plugin in a language, or null: the title the plugin gives the entry it
+     * made (PluginMenuNames: menu_title of its language files) while the title is still one of
+     * them, or the name of the plugin (Plugin::getPluginViewNameAttribute) while the title is still
+     * the stored name of the plugin. Before this, the names the entry has itself
+     * (name_locale_<locale>, ownTitle()).
+     *
+     * @param array<string, mixed> $row
+     */
+    protected static function pluginTitle(array $row, ?string $locale): ?string
+    {
+        if (strval(array_get($row, 'menu_type')) !== MenuType::PLUGIN || !NameLocales::active()) {
+            return null;
+        }
+        $target = array_get($row, 'menu_target');
+        $plugin = is_nullorempty($target) ? null : \Exceedone\Exment\Model\Plugin::getEloquent($target);
+        if (!isset($plugin)) {
+            return null;
+        }
+        // the entry an app made with its title (「資産のアプリ」 of ExmentAssets): the title the
+        // plugin gives it in the language (an entry without name_locale_<locale> of its own, as
+        // one the plugin made after its install)
+        $own = \Exceedone\Exment\Services\Plugin\PluginMenuNames::title($plugin, array_get($row, 'title'), $locale ?? strval(app()->getLocale()));
+        if ($own !== null) {
+            return $own;
+        }
+        $stored = $plugin->storedViewName();
+        if ($stored === '' || trim(strval(array_get($row, 'title'))) !== trim($stored)) {
+            return null;
+        }
+        $options = $plugin->options;
+        $title = NameLocales::pick(is_array($options) ? $options : null, null, $locale ?? strval(app()->getLocale()));
+        return is_string($title) ? $title : null;
     }
 
     /**
@@ -159,7 +228,7 @@ class MenuTitle
                 continue;
             }
             // a menu named by a key of its own also knows the titles of the versions before
-            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : [];
+            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : ($source === 'lang' ? (array) array_get($titles, 'lang_aliases', []) : []);
             if (!in_array($text, $byLocale, true) && !in_array($text, $aliases, true)) {
                 continue;
             }
@@ -182,6 +251,18 @@ class MenuTitle
         $type = strval(array_get($row, 'menu_type'));
         return in_array($type, static::LANG_TYPES, true)
             && !is_nullorempty(array_get($row, 'menu_name'));
+    }
+
+    /**
+     * Whether the title of a menu is answered here in each language (a menu of the install
+     * templates or of the language files: "sales", "admin"...). A template gives its other menus
+     * their names in the languages (TemplateImporter::addNameLocales, TemplateNames::applyMenus).
+     *
+     * @param array<string, mixed> $row menu_type, menu_name
+     */
+    public static function knows(array $row): bool
+    {
+        return static::isTarget($row) && array_key_exists(static::key($row), static::known());
     }
 
     /**
@@ -261,6 +342,11 @@ class MenuTitle
                     $known[$type . '|' . $name]['lang'][$locale] = trim($title);
                 }
             }
+        }
+
+        // the titles the language files gave the pages of the system before (RENAMED)
+        foreach (static::RENAMED as $name => $before) {
+            $known[MenuType::SYSTEM . '|' . $name]['lang_aliases'] = $before;
         }
 
         // the menus named by a key of their own: the groups MenuArranger renames, LINE and the safety check
@@ -365,6 +451,7 @@ class MenuTitle
         }
         $stamp[] = md5(strval(json_encode(static::definitions())));
         $stamp[] = md5(strval(json_encode(static::keyedTitles())));
+        $stamp[] = md5(strval(json_encode(static::RENAMED)));
         return md5(implode('|', $stamp));
     }
 

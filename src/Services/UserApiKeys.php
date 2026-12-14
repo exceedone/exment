@@ -544,8 +544,8 @@ class UserApiKeys
         if (!($route instanceof \Illuminate\Routing\Route)) {
             return false;
         }
-        $prefix = trim(url_join(strval(config('admin.route.prefix')), 'api'), '/');
-        return str_starts_with(trim($route->uri(), '/') . '/', $prefix . '/');
+        // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app prefix when not set)
+        return \Exceedone\Exment\Services\Site\RoutePrefixes::isApiPath($route->uri());
     }
 
     /**

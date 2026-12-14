@@ -342,6 +342,14 @@ class PluginInstaller
 
                 //If json pass validation, prepare data to do continue
                 $plugin = static::prepareData($json);
+                // the titles of its entry of the menu in the languages of the plugin (a plugin that is
+                // installed: its files are not read for one refused below)
+                if ($isPluginUpdate || (is_null($plugineExistByName) && is_null($plugineExistByUUID))) {
+                    $plugin->options = PluginMenuNames::options(
+                        is_array($plugin->options) ? $plugin->options : [],
+                        PluginMenuNames::read(dirname($config_path), $json)
+                    );
+                }
                 //Make path of folder where contain plugin with name is plugin's name
                 $pluginFolder = $plugin->getPath();
                 $diskService->initDiskService($plugin);
@@ -361,6 +369,7 @@ class PluginInstaller
                     $plugin->saveOrFail();
                     // the files are there now (the row was saved after them)
                     \Exceedone\Exment\Services\Features::forgetPluginsCache();
+                    static::applyMenuNames($plugin);
                     if (false === static::migrationInstall($plugin)) {
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
@@ -382,6 +391,7 @@ class PluginInstaller
                     $plugin->save();
                     // the files are there now (the row was saved after them)
                     \Exceedone\Exment\Services\Features::forgetPluginsCache();
+                    static::applyMenuNames($plugin);
                     if (false === static::migrationInstall($plugin)) {
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
@@ -404,6 +414,19 @@ class PluginInstaller
             } else {
                 return back()->with('errorMess', $checkRuleConfig);
             }
+        }
+    }
+
+    /**
+     * The entries the plugin made in the menu whose title is still the plugin's get its titles in
+     * the other languages (PluginMenuNames). Never stops the install.
+     */
+    protected static function applyMenuNames(Plugin $plugin): void
+    {
+        try {
+            PluginMenuNames::applyMenus($plugin);
+        } catch (\Throwable $e) {
+            \Log::warning('PluginInstaller: the names of the menu of [' . strval($plugin->plugin_name) . '] were not given: ' . $e->getMessage());
         }
     }
 
@@ -499,9 +522,44 @@ class PluginInstaller
             $options['uri'] = snake_case(array_get($json, 'plugin_name'));
         }
 
+        // the name and the description in the other languages config.json gives
+        $options = static::localeOptions($json, is_array($options) ? $options : []);
+
         $plugin->options = $options;
 
         return $plugin;
+    }
+
+    /**
+     * The name and the description of a plugin in each language config.json gives them
+     * (plugin_view_name_en, description_vi, plugin_view_name_zh_CN...), as the options keep them:
+     * name_locale_<locale> and description_locale_<locale> (NameLocales; Plugin shows them in the
+     * language of the page). The ones of a version before that this one no longer gives go (null:
+     * the saving of the options would put a key left out back).
+     *
+     * @param array<string, mixed> $json config.json
+     * @param array<string, mixed> $options the options of the plugin
+     * @return array<string, mixed>
+     */
+    public static function localeOptions(array $json, array $options): array
+    {
+        $namePrefix = \Exceedone\Exment\Services\NameLocales::PREFIX;
+        $descriptionPrefix = \Exceedone\Exment\Services\NameLocales::fieldKey('description', '');
+        foreach (array_keys($options) as $key) {
+            if (str_starts_with(strval($key), $namePrefix) || str_starts_with(strval($key), $descriptionPrefix)) {
+                $options[$key] = null;
+            }
+        }
+        foreach ($json as $key => $value) {
+            if (!is_string($value) || trim($value) === ''
+                || preg_match('/\A(plugin_view_name|description)_([a-z]{2,3}(?:_[A-Za-z]{2,4})?)\z/', strval($key), $m) !== 1) {
+                continue;
+            }
+            $options[$m[1] === 'plugin_view_name'
+                ? \Exceedone\Exment\Services\NameLocales::key($m[2])
+                : \Exceedone\Exment\Services\NameLocales::fieldKey('description', $m[2])] = $value;
+        }
+        return $options;
     }
 
     /**

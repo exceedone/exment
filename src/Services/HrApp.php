@@ -29,7 +29,7 @@ class HrApp
     /** The kinds of procedure shown as the joining and leaving to come. */
     public const PLAN_TYPES = ['join', 'leave'];
 
-    /** The dates of a person that come due (columns of the pack since 7.4; a site that installed it before may not have them). */
+    /** The dates of a person that come due (columns of the pack since 8.0; a site that installed it before may not have them). */
     public const DUE_COLUMNS = ['contract_end', 'qualification_expiry'];
 
     /** The days looked ahead for the plans, and for the contracts and qualifications. */
