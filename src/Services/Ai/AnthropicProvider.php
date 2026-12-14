@@ -283,20 +283,18 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
         $options = [
             'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
         ];
-        if (class_exists('\GuzzleHttp\Client')) {
-            // no redirect followed; the addresses checked are the addresses called (AiEndpoint)
-            $guzzle = [
-                'timeout' => $request->timeout,
-                'connect_timeout' => min(10, $request->timeout),
-                'allow_redirects' => false,
-            ];
-            if (isset($endpoint) && count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
-                $guzzle['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
-            }
-            $options['transporter'] = new \GuzzleHttp\Client($guzzle);
-        } else {
-            $options['timeout'] = floatval($request->timeout);
+        // always the client of Exment (Guzzle, with Laravel): no redirect followed; the addresses
+        // checked are the addresses called (AiEndpoint)
+        $guzzle = [
+            'timeout' => $request->timeout,
+            'connect_timeout' => min(10, $request->timeout),
+            'allow_redirects' => false,
+        ];
+        if (isset($endpoint) && count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
+            $guzzle['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
         }
+        // the package follows a 3xx by itself, whatever the client says: a 3xx is an error (AiNoRedirectClient)
+        $options['transporter'] = new AiNoRedirectClient(new \GuzzleHttp\Client($guzzle));
         return $options;
     }
 

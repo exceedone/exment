@@ -9815,7 +9815,7 @@ ${document_summary}
                 'daily_limit_user' => '人ごとの AI に渡す行の 1 日の上限に届きました',
                 'provider_not_allowed' => 'AI のプロバイダーが許可されていません',
                 'model_not_allowed' => '許可された AI のモデルがありません',
-                'model_no_tools' => 'AI 作業者に使えるモデル（ツールに印）がありません',
+                'model_no_tools' => 'AI エージェントに使えるモデル（ツールに印）がありません',
                 'blocked_url' => 'AI の URL が使えません',
                 'step_moved' => 'AI が終わる前にワークフローが進みました',
                 'cancelled' => '人がやめました',
