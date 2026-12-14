@@ -523,29 +523,123 @@ class Exment
     }
 
     /**
-     * The packagist JSON of exment (Define::COMPOSER_VERSION_CHECK_URL), decoded.
+     * The packagist JSON of exment, decoded, in the form of the package page JSON:
+     * ["package" => ["versions" => ["v7.3.12" => [...], ...]]].
      *
-     * @return array<mixed>|null null when the request failed
+     * Reads the Composer v2 metadata first (Define::COMPOSER_VERSION_CHECK_URL_P2: it shows a new
+     * version within minutes of its tag, while the package page JSON may lag some hours), and the
+     * package page JSON (Define::COMPOSER_VERSION_CHECK_URL) when the p2 metadata cannot be read.
+     *
+     * @return array<mixed>|null null when neither could be read
      */
-    protected function fetchPackagistJson(): ?array
+    public function fetchPackagistJson(): ?array
     {
         if (!is_null(static::$packagistJsonResolver)) {
             $json = call_user_func(static::$packagistJsonResolver);
             return is_array($json) ? $json : null;
         }
 
-        $client = new \GuzzleHttp\Client();
-        $response = $client->request('GET', Define::COMPOSER_VERSION_CHECK_URL, [
-            'http_errors' => false,
-            'timeout' => 3, // Response timeout
-            'connect_timeout' => 3, // Connection timeout
-        ]);
-        if ($response->getStatusCode() != 200) {
-            return null;
+        $versions = $this->versionsFromP2Json($this->requestPackagistJson(Define::COMPOSER_VERSION_CHECK_URL_P2));
+        if (!empty($versions)) {
+            return ['package' => ['versions' => $versions]];
         }
 
-        $json = json_decode_ex($response->getBody()->getContents(), true);
-        return is_array($json) ? $json : null;
+        // the p2 metadata could not be read: the package page JSON
+        $json = $this->requestPackagistJson(Define::COMPOSER_VERSION_CHECK_URL);
+        if (!is_array($json) || !is_array(array_get($json, 'package.versions'))) {
+            return null;
+        }
+        return $json;
+    }
+
+    /**
+     * GET a JSON of packagist, decoded (a short timeout: the screens wait for it).
+     *
+     * @return array<mixed>|null null on an error, a status other than 200, or a body that is not JSON
+     */
+    protected function requestPackagistJson(string $url): ?array
+    {
+        try {
+            $response = \Illuminate\Support\Facades\Http::timeout(3) // Response timeout
+                ->connectTimeout(3) // Connection timeout
+                ->acceptJson()
+                ->get($url);
+            if ($response->status() != 200) {
+                return null;
+            }
+            $json = json_decode_ex($response->body(), true);
+            return is_array($json) ? $json : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * The versions of exceedone/exment in a Composer v2 metadata JSON (repo.packagist.org/p2/...),
+     * keyed by the version as the package page JSON is: ["v7.3.12" => [...], ...].
+     *
+     * @param array<mixed>|null $json the decoded p2 JSON
+     * @return array<string, array<mixed>>|null null when the JSON has no version of exment
+     */
+    public function versionsFromP2Json(?array $json): ?array
+    {
+        if (!is_array($json)) {
+            return null;
+        }
+        $list = $json['packages'][Define::COMPOSER_PACKAGE_NAME] ?? null;
+        if (!is_array($list) || empty($list)) {
+            return null;
+        }
+        if (($json['minified'] ?? null) === 'composer/2.0') {
+            $list = static::expandComposerMinified($list);
+        }
+
+        $versions = [];
+        foreach ($list as $entry) {
+            if (!is_array($entry)) {
+                continue;
+            }
+            $version = $entry['version'] ?? null;
+            if (!is_string($version) || $version === '') {
+                continue;
+            }
+            $versions[$version] = $entry;
+        }
+        return empty($versions) ? null : $versions;
+    }
+
+    /**
+     * Expand the versions of a minified Composer v2 metadata ("minified": "composer/2.0"), as
+     * Composer\MetadataMinifier\MetadataMinifier::expand() does: the first entry is whole; each
+     * next entry holds only the keys that differ from the entry before it, and "__unset" removes a key.
+     *
+     * @param array<mixed> $versions the list of "packages.<name>"
+     * @return array<int, array<mixed>>
+     */
+    public static function expandComposerMinified(array $versions): array
+    {
+        $expanded = [];
+        $expandedVersion = null;
+        foreach ($versions as $versionData) {
+            if (!is_array($versionData)) {
+                continue;
+            }
+            if (is_null($expandedVersion)) {
+                $expandedVersion = $versionData;
+                $expanded[] = $expandedVersion;
+                continue;
+            }
+
+            foreach ($versionData as $key => $value) {
+                if ($value === '__unset') {
+                    unset($expandedVersion[$key]);
+                } else {
+                    $expandedVersion[$key] = $value;
+                }
+            }
+            $expanded[] = $expandedVersion;
+        }
+        return $expanded;
     }
 
     /**
