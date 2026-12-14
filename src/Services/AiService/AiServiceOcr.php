@@ -267,7 +267,7 @@ class AiServiceOcr
         }
         $hour = intval($match[1]);
         $minute = intval($match[2]);
-        $second = isset($match[3]) && $match[3] !== '' ? intval($match[3]) : 0;
+        $second = intval($match[3] ?? 0);
         if (!is_null($pm)) {
             if ($hour < 1 || $hour > 12) {
                 return null;
