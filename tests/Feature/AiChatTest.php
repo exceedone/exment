@@ -215,6 +215,28 @@ class AiChatTest extends FeatureTestBase
         $this->assertSame('', AiChat::model());
     }
 
+    public function testTheConversationInTheTabBelongsToTheUser(): void
+    {
+        $this->model('claude-sonnet-5-5');
+        $this->client([]);
+        $page = function (): string {
+            return strval($this->get($this->url())->assertOk()->getContent());
+        };
+        $owner = function (string $html): string {
+            $this->assertSame(1, preg_match('/data-ai-chat-owner="([0-9a-f]{16})"/', $html, $m));
+            return $m[1];
+        };
+        $this->login();
+        $html = $page();
+        $admin = $owner($html);
+        $this->assertSame($admin, $owner($page()));
+        // the key of the tab is made from the owner, and the others are removed from the tab
+        $this->assertStringContainsString("storePrefix + ':' + String(\$panel.data('ai-chat-owner')", $html);
+        $this->assertStringContainsString('window.sessionStorage.removeItem(k)', $html);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->assertNotSame($admin, $owner($page()));
+    }
+
     // ---------------------------------------------------------------- a question
 
     public function testAQuestionIsAnsweredAtOnceWithTheTurnsBefore(): void

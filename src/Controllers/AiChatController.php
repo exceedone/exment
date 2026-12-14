@@ -39,6 +39,8 @@ class AiChatController extends AdminControllerBase
             'url' => admin_url('ai_chat'),
             'max' => AiChat::MAX_QUESTION,
             'history' => AiChat::MAX_HISTORY,
+            // the conversation in the tab belongs to this user only (a shared browser, a change of the user)
+            'owner' => substr(hash_hmac('sha256', strval(\Exment::getUserId()), strval(config('app.key'))), 0, 16),
         ])->render());
         return $content;
     }
@@ -133,7 +135,18 @@ class AiChatController extends AdminControllerBase
     $panel.data('ai-chat-ready', true);
     var url = String($panel.data('ai-chat-url'));
     var maxHistory = parseInt($panel.data('ai-chat-history'), 10) || 10;
-    var storeKey = 'exment_ai_chat';
+    var storePrefix = 'exment_ai_chat';
+    var storeKey = storePrefix + ':' + String($panel.data('ai-chat-owner') || '');
+    // the conversations of other users (or of before) are not kept in this tab
+    try {
+        for (var i = window.sessionStorage.length - 1; i >= 0; i--) {
+            var k = window.sessionStorage.key(i);
+            if (k !== null && (k === storePrefix || k.indexOf(storePrefix + ':') === 0) && k !== storeKey) {
+                window.sessionStorage.removeItem(k);
+            }
+        }
+    } catch (e) {
+    }
     var $log = $panel.find('[data-ai-chat-log]');
     var $form = $panel.find('[data-ai-chat-form]');
     var $input = $form.find('textarea');
