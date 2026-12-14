@@ -827,6 +827,18 @@ class AiProvidersTest extends FeatureTestBase
         $base(AnthropicProvider::NAME, 'https://public.test/anthropic');
         $this->assertSame(AiProviders::DATA_CHECK_TERMS, $use(AnthropicProvider::NAME));
 
+        // another address than the service: the rules are checked by the administrator
+        $this->screen([]);
+        foreach (AiProviders::PROVIDERS as $provider) {
+            $this->assertTrue(AiProviders::officialEndpoint($provider), $provider);
+        }
+        $base(GeminiProvider::NAME, 'https://public.test/gemini');
+        $this->assertFalse(AiProviders::officialEndpoint(GeminiProvider::NAME));
+        $this->assertSame(AiProviders::DATA_GEMINI_PAID_ONLY, $use(GeminiProvider::NAME));
+        $this->assertStringContainsString('data-ai-data-use-check', AiGuardController::dataUseHtml(GeminiProvider::NAME));
+        $this->assertStringNotContainsString('data-ai-data-use-check', AiGuardController::dataUseHtml(AnthropicProvider::NAME));
+        $this->assertStringContainsString(AiProviders::DATA_POLICIES_CHECKED, AiGuardController::dataUseHtml(AnthropicProvider::NAME));
+
         // Azure OpenAI takes its key in the header api-key
         config(['exment.ai_agent.openai.api_key' => 'azure-key-0001']);
         $this->screen([

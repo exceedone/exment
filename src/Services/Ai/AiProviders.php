@@ -178,7 +178,10 @@ class AiProviders
     public const DATA_INTERNAL = 'internal';
     public const DATA_CHECK_TERMS = 'check_terms';
 
-    /** The pages of the services that say it (checked 2026-12-14). */
+    /** The day the pages of the services were checked (shown with them). */
+    public const DATA_POLICIES_CHECKED = '2026-12-14';
+
+    /** The pages of the services that say it (checked on DATA_POLICIES_CHECKED). */
     public const DATA_POLICIES = [
         AnthropicProvider::NAME => 'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training',
         OpenAiProvider::NAME => 'https://developers.openai.com/api/docs/guides/your-data',
@@ -215,6 +218,17 @@ class AiProviders
             return [static::DATA_AZURE, static::DATA_POLICIES[static::DATA_AZURE]];
         }
         return AiEndpoint::internal($url) ? [static::DATA_INTERNAL, null] : [static::DATA_CHECK_TERMS, null];
+    }
+
+    /**
+     * Whether the base URL in use of a provider is the address of its service (else the rules of
+     * the address, for training and keeping, are checked by the administrator).
+     */
+    public static function officialEndpoint(string $provider): bool
+    {
+        $host = strtolower(strval(parse_url(static::baseUrl($provider), PHP_URL_HOST)));
+        $official = strtolower(strval(parse_url(static::defaultBaseUrl($provider), PHP_URL_HOST)));
+        return $official !== '' && $host === $official;
     }
 
     /**

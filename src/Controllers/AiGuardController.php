@@ -234,7 +234,12 @@ class AiGuardController extends SystemSettingPageControllerBase
             . '<i class="fa fa-' . ($warning ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i> '
             . esc_html(exmtrans('ai_provider.data_use.' . $kind));
         if (isset($url)) {
-            $html .= ' <a href="' . esc_html($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(exmtrans('ai_provider.data_use.policy')) . '</a>';
+            $html .= ' <a href="' . esc_html($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(exmtrans('ai_provider.data_use.policy')) . '</a>'
+                . ' <span class="small">(' . esc_html(exmtrans('ai_provider.data_use.checked', ['date' => AiProviders::DATA_POLICIES_CHECKED])) . ')</span>';
+        }
+        // another address than the service: its rules are checked by the administrator
+        if (!AiProviders::officialEndpoint($provider) && $kind !== AiProviders::DATA_CHECK_TERMS) {
+            $html .= '<br><span data-ai-data-use-check><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_provider.data_use.check_terms')) . '</span>';
         }
         return $html . '</div>';
     }
