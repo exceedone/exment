@@ -75,6 +75,11 @@ class AiCostLimitsTest extends FeatureTestBase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        foreach (['80', '100'] as $level) {
+            foreach (['2031-06', '2031-07'] as $month) {
+                \Cache::forget('exment_ai_cost_notified_' . $level . '_' . $month);
+            }
+        }
         System::ai_chat_model('');
         System::ai_guard($this->keptGuard ?? []);
         System::clearCache();
@@ -231,28 +236,31 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->spendAgent(50, $admin, 'claude-opus-5-5', Carbon::parse('2031-05-31 23:59:00'));
         $this->spendFeature('ocr', 50, $admin, 'claude-sonnet-5-5', Carbon::parse('2031-05-31 23:59:00'));
         AiAgentRun::start(['source' => AiAgentRun::SOURCE_BUTTON, 'mode' => AiAgentRun::MODE_MCP]);
+        // the first second of the month is in it, the last second of the month before is not
+        $this->spendFeature('chat', 0.25, $user, 'claude-sonnet-5-5', Carbon::parse('2031-06-01 00:00:00'));
+        $this->spendFeature('chat', 9, $user, 'claude-sonnet-5-5', Carbon::parse('2031-05-31 23:59:59'));
 
-        $this->assertEqualsWithDelta(4.0, AiCostLimits::spent(), 0.000001);
+        $this->assertEqualsWithDelta(4.25, AiCostLimits::spent(), 0.000001);
         $this->assertEqualsWithDelta(3.5, AiCostLimits::spent($admin), 0.000001);
-        $this->assertEqualsWithDelta(0.5, AiCostLimits::spent($user), 0.000001);
+        $this->assertEqualsWithDelta(0.75, AiCostLimits::spent($user), 0.000001);
 
         $usage = AiCostLimits::usage();
-        $this->assertSame(4, $usage['total']['requests']);
-        $this->assertEqualsWithDelta(4.0, $usage['total']['cost'], 0.000001);
+        $this->assertSame(5, $usage['total']['requests']);
+        $this->assertEqualsWithDelta(4.25, $usage['total']['cost'], 0.000001);
         $this->assertSame(1, $usage['features'][AiCostLimits::FEATURE_AGENT]['requests']);
         $this->assertEqualsWithDelta(1.5, $usage['features'][AiCostLimits::FEATURE_AGENT]['cost'], 0.000001);
         $this->assertEqualsWithDelta(2.0, $usage['features'][AiCostLimits::FEATURE_OCR]['cost'], 0.000001);
-        $this->assertSame(2, $usage['features'][AiCostLimits::FEATURE_CHAT]['requests']);
+        $this->assertSame(3, $usage['features'][AiCostLimits::FEATURE_CHAT]['requests']);
         $this->assertSame([$admin, $user], array_keys($usage['users']), 'the largest first');
         $this->assertFalse($usage['models']['llama3.1:8b']['priced']);
         $this->assertSame(500, $usage['models']['llama3.1:8b']['input']);
         $this->assertTrue($usage['models']['claude-opus-5-5']['priced']);
 
         // the limit counts all of them
-        config(['exment.ai_agent.monthly_cost_limit' => 4]);
+        config(['exment.ai_agent.monthly_cost_limit' => 4.25]);
         $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
         $this->assertTrue(AiAgents::monthlyLimitReached());
-        config(['exment.ai_agent.monthly_cost_limit' => 4.01]);
+        config(['exment.ai_agent.monthly_cost_limit' => 4.26]);
         $this->assertNull(AiCostLimits::refusal(null));
         $this->assertFalse(AiAgents::monthlyLimitReached());
     }
@@ -279,6 +287,14 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame($admins, $count($subject80));
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80), 'once a month');
+        // another request that ended at once, and read the setting before it was written: not told twice
+        $guard = (array)json_decode(strval(json_encode(System::ai_guard())), true);
+        $guard[AiCostLimits::PART]['notified'] = [];
+        System::ai_guard($guard);
+        System::clearCache();
+        AiCostLimits::reset();
+        AiCostLimits::afterUse();
+        $this->assertSame($admins, $count($subject80), 'told once when two requests end at once');
         $this->assertStringContainsString('data-ai-cost-banner="warning"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         $this->assertNull(AiCostLimits::refusal(null), 'still allowed');
 

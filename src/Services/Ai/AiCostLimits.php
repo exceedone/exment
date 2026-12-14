@@ -20,6 +20,10 @@ use Exceedone\Exment\Model\System;
  * month (the bell); at 100% no new request is given to an AI (a request already working finishes).
  *
  * The cost is what Exment counts (the prices per million tokens), not the bill of the provider.
+ * The limits are checked before a request: requests given to an AI at once may each pass, so the
+ * month may end a little over the limit (at most the requests working then, each within the cap
+ * of one request, max_cost_per_run). The month is that of the site (the time zone of the site:
+ * the rows keep its local time).
  */
 class AiCostLimits
 {
@@ -396,6 +400,10 @@ class AiCostLimits
             $month = $now->format('Y-m');
             $notified = static::settings()['notified'];
             if (is_null($level) || ($notified[$level] ?? '') === $month) {
+                return;
+            }
+            // two requests that end at once tell once (the setting is read and written apart)
+            if (!\Cache::add('exment_ai_cost_notified_' . $level . '_' . $month, true, 3600)) {
                 return;
             }
             $notified[$level] = $month;
