@@ -426,7 +426,7 @@ class SiteUpgrade
         }
         $lines[] = 'php artisan down';
         $lines[] = 'php artisan exment:backup';
-        $lines[] = 'COMPOSER_MEMORY_LIMIT=-1 composer update -W -n' . ($ignorePlatformReqs ? ' --ignore-platform-reqs' : '');
+        $lines[] = 'COMPOSER_MEMORY_LIMIT=-1 composer update -W -n -o' . ($ignorePlatformReqs ? ' --ignore-platform-reqs' : '');
         $lines[] = 'php artisan exment:update';
         $lines[] = 'php artisan up';
         return $lines;
@@ -661,7 +661,7 @@ class SiteUpgrade
         foreach ($copies as $name => $copy) {
             $lines[] = (\Exment::isWindows() ? 'copy /Y ' : 'cp ') . $copy . ' ' . $name;
         }
-        $lines[] = 'composer install -n   (the packages of the restored composer.lock)';
+        $lines[] = 'composer install -n -o   (the packages of the restored composer.lock)';
         $lines[] = 'php artisan up';
         return $lines;
     }
