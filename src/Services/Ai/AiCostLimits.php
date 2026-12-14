@@ -457,6 +457,7 @@ class AiCostLimits
         $users = $round($out['users']);
         uasort($users, fn ($a, $b) => $b['cost'] <=> $a['cost'] ?: $b['requests'] <=> $a['requests']);
         $out['users'] = array_slice($users, 0, max(1, $topUsers), true);
+        /** @var array{total: array{requests: int, input: int, output: int, cost: float}, features: array<string, array{requests: int, input: int, output: int, cost: float}>, users: array<int, array{requests: int, input: int, output: int, cost: float}>, models: array<string, array{requests: int, input: int, output: int, cost: float, priced: bool}>} $out */
         return $out;
     }
 
@@ -527,18 +528,22 @@ class AiCostLimits
             }
             $level = $percent >= 100 ? '100' : ($percent >= static::WARN_PERCENT ? '80' : null);
             $month = $now->format('Y-m');
+            if (is_null($level)) {
+                return;
+            }
+            // kept as "p80", "p100" (a key of digits would be a number)
             $notified = static::settings()['notified'];
-            if (is_null($level) || ($notified[$level] ?? '') === $month) {
+            if (($notified['p' . $level] ?? null) === $month) {
                 return;
             }
             // two requests that end at once tell once (the setting is read and written apart)
             if (!\Cache::add('exment_ai_cost_notified_' . $level . '_' . $month, true, 3600)) {
                 return;
             }
-            $notified[$level] = $month;
+            $notified['p' . $level] = $month;
             if ($level === '100') {
                 // past the limit at once: no warning of 80% after it
-                $notified['80'] = $month;
+                $notified['p80'] = $month;
             }
             $saved = static::guardSetting()[static::PART] ?? [];
             $saved = is_array($saved) ? $saved : [];
