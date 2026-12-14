@@ -79,11 +79,17 @@ class StorageCacheVisibilityTest extends FeatureTestBase
         return $table;
     }
 
+    /**
+     * @param array<mixed> $options
+     */
     private function addColumn(CustomTable $table, string $name, string $type, array $options = []): CustomColumn
     {
         return CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => $type, 'options' => $options]);
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function columnNames(CustomTable $table): array
     {
         return $table->custom_columns_cache->pluck('column_name')->all();

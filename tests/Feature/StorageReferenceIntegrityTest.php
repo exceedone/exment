@@ -158,6 +158,9 @@ class StorageReferenceIntegrityTest extends FeatureTestBase
         return DB::table(getDBTableName($t))->where('id', $id)->whereNull('deleted_at')->exists();
     }
 
+    /**
+     * @param array<mixed> $hiddenNames
+     */
     private function assertNoDetail($response, array $hiddenNames): void
     {
         $body = $response->getContent();
@@ -166,6 +169,9 @@ class StorageReferenceIntegrityTest extends FeatureTestBase
         }
     }
 
+    /**
+     * @param array<mixed> $labels
+     */
     private function importChild(CustomTable $c, CustomTable $p, array $labels): mixed
     {
         System::clearRequestSession();

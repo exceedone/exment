@@ -489,7 +489,10 @@ class StorageStageBIntegrationTest extends FeatureTestBase
             StorageState::AWAITING_CONFIRMATION, StorageState::PHYSICAL_READ, StorageState::DUALWRITE], $log);
     }
 
-    /** null entries are absent (V-6); compare with keys sorted. */
+    /**
+     * null entries are absent (V-6); compare with keys sorted.
+     * @return array<mixed>|null
+     */
     private static function nullless($value): ?array
     {
         if (!is_array($value)) {
@@ -842,6 +845,9 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($table)->state());
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function indexNames(string $db): array
     {
         return array_map(function ($i) {

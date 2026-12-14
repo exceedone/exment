@@ -46,7 +46,10 @@ class StorageCutoverQueuesIndexesTest extends FeatureTestBase
         $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
     }
 
-    /** the table, brought to awaiting_confirmation (everything the screen does before the cutover) */
+    /**
+     * the table, brought to awaiting_confirmation (everything the screen does before the cutover)
+     * @param array<mixed> $columns
+     */
     private function awaitingConfirmation(array $columns): CustomTable
     {
         $table = $this->newTable('hyb_cut_' . substr(md5((string)microtime(true)), 0, 8), $columns);
@@ -81,6 +84,9 @@ class StorageCutoverQueuesIndexesTest extends FeatureTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state(), 'the cutover was done');
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function indexJobs(): array
     {
         return Bus::dispatched(StorageConversionJob::class, fn (StorageConversionJob $job) => $job->operation === StorageConversionJob::OP_INDEX)->all();

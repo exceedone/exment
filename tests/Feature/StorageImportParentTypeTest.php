@@ -51,6 +51,10 @@ class StorageImportParentTypeTest extends FeatureTestBase
         System::clearRequestSession();
     }
 
+    /**
+     * @param array<mixed> $value
+     * @param array<mixed>|null $parent
+     */
     private function save(CustomTable $t, array $value, ?array $parent = null): int
     {
         $m = $t->getValueModel();
