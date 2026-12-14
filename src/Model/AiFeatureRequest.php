@@ -58,6 +58,29 @@ class AiFeatureRequest extends Model
     /** @var bool|null whether the table is there (asked once a process) */
     protected static ?bool $tableExists = null;
 
+    protected static function booted(): void
+    {
+        // a new request: the answers nobody took in time are forgotten first
+        static::creating(function () {
+            static::forgetExpired();
+        });
+    }
+
+    /**
+     * Forget the answers kept (encrypted) that nobody took before their time was over: only the
+     * record stays (who, when, which feature, the model, the tokens). How many were forgotten.
+     */
+    public static function forgetExpired(): int
+    {
+        try {
+            return static::query()->whereNotNull('output_data')->whereNotNull('expires_at')
+                ->where('expires_at', '<', \Carbon\Carbon::now())
+                ->update(['output_data' => null]);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
     public static function tableExists(): bool
     {
         try {

@@ -527,6 +527,27 @@ class AiSecurityTest extends FeatureTestBase
         $this->assertNotSame(200, $this->get(admin_url('ai_usage/records.csv'), static::AJAX)->getStatusCode());
     }
 
+    public function testAnAnswerNobodyTookIsForgotten(): void
+    {
+        Carbon::setTestNow(Carbon::create(2027, 4, 10, 9, 0, 0));
+        $old = $this->request(['expires_at' => Carbon::now()->addMinutes(10)]);
+        $old->setOutput(['x' => 'ACME confidential']);
+        $old->save();
+        $kept = $this->request(['expires_at' => Carbon::now()->addMinutes(30)]);
+        $kept->setOutput(['x' => 'still waiting']);
+        $kept->save();
+
+        // a new request after the time of the first: its answer is forgotten, the record stays
+        Carbon::setTestNow(Carbon::create(2027, 4, 10, 9, 20, 0));
+        $this->request(['expires_at' => Carbon::now()->addMinutes(10)]);
+        $old->refresh();
+        $kept->refresh();
+        $this->assertNull($old->output_data);
+        $this->assertSame('claude-sonnet-5-5', $old->model);
+        $this->assertSame(['x' => 'still waiting'], $kept->output());
+        $this->assertSame(0, AiFeatureRequest::forgetExpired());
+    }
+
     public function testNoCellOfTheCsvIsAFormula(): void
     {
         $this->assertSame("'=HYPERLINK(\"http://x\")", AiRecords::csvCell('=HYPERLINK("http://x")'));
