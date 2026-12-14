@@ -498,6 +498,13 @@ class ExmentServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        // PhpSpreadsheet 1.30.9 (1.x, no longer supported upstream) prints a one-time
+        // E_USER_DEPRECATED "This branch of PhpSpreadsheet is deprecated" on the first new Spreadsheet().
+        // Its own switch silences that notice only; a site that defines the constant first wins.
+        if (!defined('PHPSPREADSHEET_SILENCE_DEPRECATION')) {
+            define('PHPSPREADSHEET_SILENCE_DEPRECATION', true);
+        }
+
         parent::register();
         require_once(__DIR__ . '/Services/Helpers.php');
 
