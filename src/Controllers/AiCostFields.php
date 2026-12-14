@@ -247,8 +247,8 @@ trait AiCostFields
 
         $names = [
             AiCostLimits::FEATURE_AGENT => strval(exmtrans('ai_guard.cost.feature_agent')),
-            AiCostLimits::FEATURE_OCR => strval(exmtrans('ai_feature.features.ocr')),
-            AiCostLimits::FEATURE_CHAT => strval(exmtrans('ai_feature.features.chat')),
+            AiCostLimits::FEATURE_OCR => strval(exmtrans('byo_ai_feature.features.ocr')),
+            AiCostLimits::FEATURE_CHAT => strval(exmtrans('byo_ai_feature.features.chat')),
         ];
         $html .= $head(strval(exmtrans('ai_guard.cost.usage_feature')));
         foreach ($usage['features'] as $feature => $sum) {

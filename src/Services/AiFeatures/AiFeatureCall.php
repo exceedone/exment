@@ -76,12 +76,14 @@ class AiFeatureCall
     /**
      * Give a request to the AI now, and keep it in the send log.
      *
-     * @param string $feature the feature (as AiOcr::FEATURE)
+     * @param string $feature the feature (as ByoAiOcr::FEATURE)
      * @param array{target?: string|null, bytes?: int, masked?: int} $log what the send log keeps (never the data)
      * @param callable(AiResponse): mixed $keep what is kept of a completed answer (encrypted)
      */
     public static function start(string $feature, AiRequest $request, array $log, callable $keep): AiFeatureRequest
     {
+        // the answers of the requests before, never taken (the browser closed): not kept past their time
+        static::purgeExpired();
         $userId = intval(\Exment::getUserId());
         $bytes = max(0, intval($log['bytes'] ?? 0));
         $now = Carbon::now();
@@ -125,6 +127,12 @@ class AiFeatureCall
         } catch (AiProviderException $e) {
             AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes);
             return static::fail($row, $e->reason, $e->getMessage());
+        } catch (\Throwable $e) {
+            // any other error of the provider: failed (the person sees the reason "api" only; the
+            // message is kept in the send log and the log of the server), never left processing
+            AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes);
+            \Log::warning('[Exment] a feature of BYO AI failed: ' . get_class($e) . ': ' . $e->getMessage());
+            return static::fail($row, AiProviderException::API, get_class($e) . ': ' . $e->getMessage());
         }
         AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes, [
             'input' => $response->usage->totalInputTokens(),
@@ -157,10 +165,47 @@ class AiFeatureCall
             $response = $provider->poll($row->ticket);
         } catch (AiProviderException $e) {
             return static::fail($row, $e->reason, $e->getMessage());
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] a feature of BYO AI failed: ' . get_class($e) . ': ' . $e->getMessage());
+            return static::fail($row, AiProviderException::API, get_class($e) . ': ' . $e->getMessage());
         }
         $row = static::apply($row, $response, $keep);
         AiCostLimits::afterUse();
         return $row;
+    }
+
+    /**
+     * The requests past their time (EXPIRES_MINUTES): an answer never taken (the browser closed) is
+     * removed, and one still processing fails (expired). At each new request, and by exment:schedule
+     * (hourly). Returns how many were changed.
+     */
+    public static function purgeExpired(): int
+    {
+        if (!AiFeatureRequest::tableExists()) {
+            return 0;
+        }
+        try {
+            $now = Carbon::now();
+            $count = AiFeatureRequest::query()
+                ->whereNotNull('output_data')
+                ->where('expires_at', '<=', $now)
+                ->update(['output_data' => null, 'updated_at' => $now]);
+            $count += AiFeatureRequest::query()
+                ->where('status', AiFeatureRequest::PROCESSING)
+                ->where('expires_at', '<=', $now)
+                ->update([
+                    'status' => AiFeatureRequest::FAILED,
+                    'error_code' => static::EXPIRED,
+                    'error_message' => 'No answer in time.',
+                    'ticket' => null,
+                    'finished_at' => $now,
+                    'updated_at' => $now,
+                ]);
+            return intval($count);
+        } catch (\Throwable $e) {
+            \Log::warning('[Exment] the requests of the features of BYO AI past their time: ' . $e->getMessage());
+            return 0;
+        }
     }
 
     /**
@@ -236,6 +281,6 @@ class AiFeatureCall
             return AiCostLimits::refusalText($code);
         }
         $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
-        return strval(exmtrans('ai_feature.errors.' . (in_array($code, $known, true) ? $code : 'api')));
+        return strval(exmtrans('byo_ai_feature.errors.' . (in_array($code, $known, true) ? $code : 'api')));
     }
 }

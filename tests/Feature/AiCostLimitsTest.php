@@ -83,7 +83,7 @@ class AiCostLimitsTest extends FeatureTestBase
                 \Cache::forget('exment_ai_cost_notified_' . $level . '_' . $month);
             }
         }
-        System::ai_chat_model('');
+        System::byo_ai_chat_model('');
         System::ai_guard($this->keptGuard ?? []);
         System::clearCache();
         AiGuard::reset();
@@ -98,7 +98,7 @@ class AiCostLimitsTest extends FeatureTestBase
     protected function features(bool $on): void
     {
         System::features([
-            Features::AI_CHAT => ['enabled' => $on, 'role_groups' => null],
+            Features::BYO_AI_CHAT => ['enabled' => $on, 'role_groups' => null],
             Features::AI_AGENT => ['enabled' => $on, 'role_groups' => null],
         ]);
         System::clearCache();
@@ -352,18 +352,18 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertCount(0, $fake->requests);
 
         // the chatbot: the words for the person, nothing sent
-        System::ai_chat_model('claude-sonnet-5-5');
+        System::byo_ai_chat_model('claude-sonnet-5-5');
         System::clearCache();
         System::clearRequestSession();
         $fake = new FakeAiProvider([FakeAiProvider::answer('hello')]);
         AiProviders::fake($fake);
-        $this->post(admin_url('ai_chat'), ['question' => 'hi'], static::AJAX)
+        $this->post(admin_url('byo_ai_chat'), ['question' => 'hi'], static::AJAX)
             ->assertStatus(422)->assertJson(['result' => false, 'code' => AiCostLimits::MONTHLY_LIMIT, 'message' => $refused]);
         $this->assertCount(0, $fake->requests);
 
         // the limit raised: given again
         config(['exment.ai_agent.monthly_cost_limit' => AiCostLimits::MAX_AMOUNT]);
-        $this->post(admin_url('ai_chat'), ['question' => 'hi'], static::AJAX)->assertOk();
+        $this->post(admin_url('byo_ai_chat'), ['question' => 'hi'], static::AJAX)->assertOk();
         $this->assertCount(1, $fake->requests);
     }
 
