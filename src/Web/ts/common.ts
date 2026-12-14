@@ -12,7 +12,12 @@ namespace Exment {
          * Call only once. It's $(document).on event.
          */
         public static AddEventOnce() {
-            $(document).on('change', '[data-changedata]', {}, async (ev) => { await CommonEvent.changeModelData($(ev.target)); });
+            $(document).on('change', '[data-changedata]', {}, async (ev) => {
+                if (CommonEvent.isRowCopying($(ev.target))) {
+                    return;
+                }
+                await CommonEvent.changeModelData($(ev.target));
+            });
             $(document).on('ifChanged change check', '[data-filter],[data-filtertrigger]', {}, (ev: JQueryEventObject) => {
                 CommonEvent.setFormFilter($(ev.target));
             });
@@ -803,6 +808,16 @@ namespace Exment {
         }
 
         /**
+         * Whether the element is in a child table row that is being copied (hasmany-copy.js, #3043).
+         * The copy puts the values of the row into the new row and fires 'change' on them, so that
+         * select2, switches and calculations follow; the form linkage (changedata, linkage) is not run
+         * then, or it would overwrite or clear the copied values. Later edits run it as usual.
+         */
+        public static isRowCopying($elem: JQuery<any>): boolean {
+            return !!$elem && $elem.closest('[data-exment-row-copying]').length > 0;
+        }
+
+        /**
          * Set changedata event
          */
         public static setChangedataEvent(datalist) {
@@ -814,6 +829,9 @@ namespace Exment {
                 let $targetBox = CommonEvent.getBlockElement(key.split('/')[0]);
                 let column_name = key.split('/')[1];
                 $targetBox.on('change', CommonEvent.getClassKey(column_name), { data: data }, async (ev) => {
+                    if (CommonEvent.isRowCopying($(ev.target))) {
+                        return;
+                    }
                     CalcEvent.resetLoopConnt();
                     await CommonEvent.changeModelData($(ev.target), ev.data.data);
                 });
@@ -831,6 +849,10 @@ namespace Exment {
                             continue;
                         }
                         $(d.to_block).on('click', '.add', { key: key, data: target_table_data, index: i, table_name: table_name }, async (ev) => {
+                            // a row added to copy another row gets the values of that row
+                            if (CommonEvent.isRowCopying($(ev.target))) {
+                                return;
+                            }
                             // get target
                             let $target = CommonEvent.getParentRow($(ev.target)).find(CommonEvent.getClassKey(ev.data.key));
                             let data = ev.data.data;
@@ -1032,6 +1054,9 @@ namespace Exment {
             if (!hasValue(linkages)) {
                 return;
             }
+            // While a row is copied, its select keeps the value copied into it, and gets the choices
+            // of the copied value of $base, without running another linkage (#3043).
+            var copying = CommonEvent.isRowCopying($base);
 
             // execute linkage event
             for (var key in linkages) {
@@ -1052,10 +1077,13 @@ namespace Exment {
                     }
 
                     select2_expand['linkage_value_id'] = $base.val();
-                    $target.data('add-select2-expand', select2_expand).val(null).trigger("change");
+                    $target.data('add-select2-expand', select2_expand);
+                    if (!copying) {
+                        $target.val(null).trigger("change");
+                    }
                     continue;
                 }
-                WebApi.make().linkage($target, uri, $base.val(), expand);
+                WebApi.make().linkage($target, uri, $base.val(), expand, undefined, copying);
             }
         }
 
@@ -1067,6 +1095,8 @@ namespace Exment {
             if (!hasValue($base)) {
                 return;
             }
+            // while a row is copied, the targets keep the copied values (#3043)
+            let copying = CommonEvent.isRowCopying($base);
             let $parent = CommonEvent.getParentRow($base);
             let linkages = $base.data('linkage');
             if (!hasValue(linkages)) {
@@ -1107,7 +1137,7 @@ namespace Exment {
                     linkage_text = link.text;
                 }
                 var $target = $parent.find(CommonEvent.getClassKey(key));
-                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text);
+                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text, copying);
             }
         }
 

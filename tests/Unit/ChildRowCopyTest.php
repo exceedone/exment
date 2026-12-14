@@ -256,6 +256,27 @@ class ChildRowCopyTest extends UnitTestBase
         $this->assertStringContainsString('ExmentHasManyCopy', $js);
     }
 
+    /**
+     * #3043: while a row is copied, the form linkage does not overwrite or clear
+     * the copied values. The copy marks the row (and the child table while the
+     * row is added), and every linkage handler skips a marked element. The
+     * behavior itself is tested in tests/js/hasmany_copy.test.js.
+     */
+    public function testLinkageSkipsTheRowBeingCopied(): void
+    {
+        $js = $this->source('public/' . self::JS_PATH);
+        $this->assertStringContainsString("'data-exment-row-copying'", $js);
+        $this->assertStringContainsString('whileCopying($dst', $js);
+        $this->assertStringContainsString('whileCopying($container', $js);
+
+        foreach (['src/Web/ts/common.ts', 'public/vendor/exment/js/common.js'] as $path) {
+            $common = $this->source($path);
+            $this->assertStringContainsString("closest('[data-exment-row-copying]')", $common, $path);
+            // changedata (document, block, row added), the related linkage and the linkage
+            $this->assertGreaterThanOrEqual(5, substr_count($common, 'CommonEvent.isRowCopying('), $path);
+        }
+    }
+
     // ----------------------------------------------------------- helpers
 
     /**
