@@ -171,6 +171,52 @@ class AiProviders
         };
     }
 
+    /** Whether the data sent is used for training (ISS03119), as each service says it. */
+    public const DATA_NOT_TRAINED = 'not_trained';
+    public const DATA_AZURE = 'azure';
+    public const DATA_GEMINI_PAID_ONLY = 'gemini_paid_only';
+    public const DATA_INTERNAL = 'internal';
+    public const DATA_CHECK_TERMS = 'check_terms';
+
+    /** The pages of the services that say it (checked 2026-12-14). */
+    public const DATA_POLICIES = [
+        AnthropicProvider::NAME => 'https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training',
+        OpenAiProvider::NAME => 'https://developers.openai.com/api/docs/guides/your-data',
+        self::DATA_AZURE => 'https://learn.microsoft.com/en-us/azure/ai-foundry/responsible-ai/openai/data-privacy',
+        GeminiProvider::NAME => 'https://ai.google.dev/gemini-api/terms',
+    ];
+
+    /**
+     * Whether what is sent to a provider (at its base URL in use) is used for training, as the
+     * service says: the kind (DATA_*) and the page that says it (null: none).
+     *
+     * - the APIs of Anthropic and OpenAI, Azure OpenAI: not used for training by default
+     * - Gemini: the free tier may use the inputs to improve the products: paid keys only
+     * - OpenAI-compatible elsewhere: inside (localhost, a private address) the data does not leave;
+     *   else the terms of that company
+     *
+     * @return array{0: string, 1: string|null}
+     */
+    public static function dataUse(string $provider): array
+    {
+        $url = static::baseUrl($provider);
+        if ($provider === AnthropicProvider::NAME) {
+            return static::baseUrlSource($provider) === static::SOURCE_DEFAULT || strtolower(strval(parse_url($url, PHP_URL_HOST))) === 'api.anthropic.com'
+                ? [static::DATA_NOT_TRAINED, static::DATA_POLICIES[$provider]]
+                : (AiEndpoint::internal($url) ? [static::DATA_INTERNAL, null] : [static::DATA_CHECK_TERMS, null]);
+        }
+        if ($provider === GeminiProvider::NAME) {
+            return [static::DATA_GEMINI_PAID_ONLY, static::DATA_POLICIES[$provider]];
+        }
+        if (static::isOpenAiHost($url)) {
+            return [static::DATA_NOT_TRAINED, static::DATA_POLICIES[OpenAiProvider::NAME]];
+        }
+        if (AiEndpoint::azure($url)) {
+            return [static::DATA_AZURE, static::DATA_POLICIES[static::DATA_AZURE]];
+        }
+        return AiEndpoint::internal($url) ? [static::DATA_INTERNAL, null] : [static::DATA_CHECK_TERMS, null];
+    }
+
     /**
      * Whether a URL is the API of OpenAI (else another server of the same form, as a local LLM).
      */

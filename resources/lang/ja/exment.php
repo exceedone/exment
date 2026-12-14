@@ -10019,6 +10019,16 @@ ${document_summary}
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'API に送ったものは、初期設定では学習に使われません（サービスの方針）。',
+            'azure' => 'Azure OpenAI に送ったものは、学習やサービスの改善に使われません（Microsoft の方針）。',
+            'gemini_paid_only' => '有料の API キーだけを使ってください（無料の枠では入力が学習に使われることがあります）。',
+            'internal' => 'データは社内から出ません。',
+            'check_terms' => '送り先の会社の規約を確かめてください。',
+            'policy' => '方針を見る',
+        ],
+        'gemini_paid' => '有料の API キーです',
+        'gemini_paid_required' => 'Gemini のキーを保存するには「有料の API キーです」を YES にしてください。',
         'header' => 'AI の接続先（BYO AI）',
         'description' => 'いつもの AI を、そのまま。社内の AI（ローカル LLM）にもつなげます',
         'provider' => '使う AI',
@@ -10047,6 +10057,7 @@ ${document_summary}
             'none_local' => 'ありません（社内の AI ならなくても使えます）',
         ],
         'help' => [
+            'gemini_paid' => 'Gemini のキーを保存するときに必要です。無料の枠のキーは使わないでください。',
             'description' => 'AI-OCR・チャットボット・AI 作業者は、ここで選んだ AI を使います。キーは暗号化して保存し、二度と表示しません。送るときの伏せ字・送ったものの記録・機能の初期値（使わない）は、どの AI でも同じです。',
             'provider' => 'OpenAI 互換は、ChatGPT のほか、同じ形の API（Ollama・vLLM・LM Studio など）にもつなげます。ベース URL を変えてください。',
             'key' => '入れたときだけ保存します（空なら今のまま）。この画面のキーがあればそれを、なければサーバーの設定（:name）を使います。キーは表示しません。',

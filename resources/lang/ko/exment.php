@@ -9993,6 +9993,16 @@ ${document_summary}
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'API로 보낸 내용은 기본적으로 학습에 사용되지 않습니다(서비스 정책).',
+            'azure' => 'Azure OpenAI로 보낸 내용은 모델의 학습이나 개선에 사용되지 않습니다(Microsoft 정책).',
+            'gemini_paid_only' => '유료 API 키만 사용하세요(무료 등급에서는 입력이 제품 개선에 사용될 수 있습니다).',
+            'internal' => '데이터가 사내 밖으로 나가지 않습니다.',
+            'check_terms' => '보내는 곳 회사의 약관을 확인하세요.',
+            'policy' => '정책 보기',
+        ],
+        'gemini_paid' => '유료 API 키입니다',
+        'gemini_paid_required' => 'Gemini 키를 저장하려면 「유료 API 키입니다」를 YES로 하세요.',
         'header' => '연결할 AI (BYO AI)',
         'description' => '늘 쓰던 AI를 그대로. 사내 AI(로컬 LLM)에도 연결할 수 있습니다',
         'provider' => '사용할 AI',
@@ -10021,6 +10031,7 @@ ${document_summary}
             'none_local' => '없음 (사내 AI라면 없어도 됩니다)',
         ],
         'help' => [
+            'gemini_paid' => 'Gemini 키를 저장할 때 필요합니다. 무료 등급의 키는 사용하지 마세요.',
             'description' => 'AI-OCR, 챗봇, AI 작업자는 여기서 고른 AI를 사용합니다. 키는 암호화하여 저장하며 다시 표시하지 않습니다. 마스킹, 전송 기록, 기능의 초기값(사용 안 함)은 어느 AI든 같습니다.',
             'provider' => 'OpenAI 호환은 ChatGPT 외에 같은 형식의 API(Ollama, vLLM, LM Studio 등)에도 연결할 수 있습니다. 기본 URL을 바꾸세요.',
             'key' => '입력했을 때만 저장합니다(비우면 그대로). 이 화면의 키가 있으면 그것을, 없으면 서버 설정(:name)을 씁니다. 키는 표시하지 않습니다.',

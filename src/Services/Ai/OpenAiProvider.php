@@ -33,7 +33,11 @@ class OpenAiProvider extends AiHttpProvider
     protected function headers(): array
     {
         $key = $this->key();
-        return isset($key) ? ['Authorization' => 'Bearer ' . $key] : [];
+        if (!isset($key)) {
+            return [];
+        }
+        // Azure OpenAI takes its key in the header api-key
+        return AiEndpoint::azure(AiProviders::baseUrl(static::NAME)) ? ['api-key' => $key] : ['Authorization' => 'Bearer ' . $key];
     }
 
     public function messages(AiRequest $request): array

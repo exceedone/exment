@@ -10020,6 +10020,16 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'What is sent to the API is not used for training by default (the policy of the service).',
+            'azure' => 'What is sent to Azure OpenAI is not used to train or improve the models (the policy of Microsoft).',
+            'gemini_paid_only' => 'Use only a paid API key (on the free tier, the inputs may be used to improve the products).',
+            'internal' => 'The data does not leave your network.',
+            'check_terms' => 'Check the terms of the company you send to.',
+            'policy' => 'See the policy',
+        ],
+        'gemini_paid' => 'This is a paid API key',
+        'gemini_paid_required' => 'To save a key of Gemini, set "This is a paid API key" to YES.',
         'header' => 'The AI to connect (BYO AI)',
         'description' => 'Use the AI you already use, as it is. You can connect your own AI (a local LLM) too',
         'provider' => 'AI provider',
@@ -10048,6 +10058,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'none_local' => 'None (not needed for your own AI)',
         ],
         'help' => [
+            'gemini_paid' => 'Needed to save a key of Gemini. Do not use a key of the free tier.',
             'description' => 'AI-OCR, the chatbot and the AI workers use the AI chosen here. The keys are saved encrypted and never shown again. Masking, the send log and the default of the features (off) are the same with every AI.',
             'provider' => 'OpenAI-compatible connects to ChatGPT and to every API of the same form (Ollama, vLLM, LM Studio...): change the base URL.',
             'key' => 'Saved only when entered (empty: unchanged). The key saved here is used first, else the key of the server (:name). The key is never shown.',

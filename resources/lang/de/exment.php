@@ -9993,6 +9993,16 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'An die API gesendete Inhalte werden standardmäßig nicht zum Training verwendet (Richtlinie des Dienstes).',
+            'azure' => 'An Azure OpenAI gesendete Inhalte werden nicht zum Training oder zur Verbesserung der Modelle verwendet (Richtlinie von Microsoft).',
+            'gemini_paid_only' => 'Verwenden Sie nur einen kostenpflichtigen API-Schlüssel (im kostenlosen Kontingent können Eingaben zur Verbesserung der Produkte verwendet werden).',
+            'internal' => 'Die Daten verlassen Ihr Netzwerk nicht.',
+            'check_terms' => 'Prüfen Sie die Bedingungen des Unternehmens, an das Sie senden.',
+            'policy' => 'Richtlinie ansehen',
+        ],
+        'gemini_paid' => 'Dies ist ein kostenpflichtiger API-Schlüssel',
+        'gemini_paid_required' => 'Um einen Gemini-Schlüssel zu speichern, setzen Sie „Dies ist ein kostenpflichtiger API-Schlüssel“ auf JA.',
         'header' => 'Die verbundene KI (BYO AI)',
         'description' => 'Nutzen Sie Ihre gewohnte KI direkt. Auch Ihre eigene KI (ein lokales LLM) lässt sich anbinden',
         'provider' => 'KI-Anbieter',
@@ -10021,6 +10031,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'none_local' => 'Keiner (für eine eigene KI nicht nötig)',
         ],
         'help' => [
+            'gemini_paid' => 'Nötig, um einen Gemini-Schlüssel zu speichern. Verwenden Sie keinen Schlüssel des kostenlosen Kontingents.',
             'description' => 'AI-OCR, der Chatbot und die KI-Mitarbeiter nutzen die hier gewählte KI. Die Schlüssel werden verschlüsselt gespeichert und nie wieder angezeigt. Maskierung, Sendeprotokoll und die Voreinstellung der Funktionen (aus) gelten für jede KI.',
             'provider' => 'OpenAI-kompatibel verbindet mit ChatGPT und jeder API derselben Form (Ollama, vLLM, LM Studio …): Ändern Sie die Basis-URL.',
             'key' => 'Wird nur gespeichert, wenn eingegeben (leer: unverändert). Der hier gespeicherte Schlüssel hat Vorrang, sonst der des Servers (:name). Der Schlüssel wird nie angezeigt.',

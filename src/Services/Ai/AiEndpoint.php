@@ -66,11 +66,11 @@ class AiEndpoint
      * The address checked: why it may not be used (null: it may), its host, its port and the
      * addresses checked (empty: a known host, or an address given as an IP).
      *
-     * @return array{reason: string|null, host: string, port: int, ips: array<int, string>}
+     * @return array{reason: string|null, host: string, port: int, ips: array<int, string>, internal: bool}
      */
     public static function inspect(string $url): array
     {
-        $result = ['reason' => static::INVALID, 'host' => '', 'port' => 0, 'ips' => []];
+        $result = ['reason' => static::INVALID, 'host' => '', 'port' => 0, 'ips' => [], 'internal' => false];
         $parts = parse_url(trim($url));
         if (!is_array($parts)) {
             return $result;
@@ -112,6 +112,7 @@ class AiEndpoint
             return $result;
         }
         $result['reason'] = null;
+        $result['internal'] = $private;
         $result['ips'] = $literal ? [] : array_values(array_unique($ips));
         return $result;
     }
@@ -120,13 +121,31 @@ class AiEndpoint
      * The address checked as curl takes it to call it (CURLOPT_RESOLVE: host:port:address; an
      * IPv4 address first, as a server without IPv6 reaches it).
      *
-     * @param array{reason: string|null, host: string, port: int, ips: array<int, string>} $endpoint
+     * @param array{reason: string|null, host: string, port: int, ips: array<int, string>, internal: bool} $endpoint
      */
     public static function resolveEntry(array $endpoint): string
     {
         $v4 = array_values(array_filter($endpoint['ips'], fn ($ip) => !str_contains($ip, ':')));
         $ip = $v4[0] ?? ($endpoint['ips'][0] ?? '');
         return $endpoint['host'] . ':' . $endpoint['port'] . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip);
+    }
+
+    /**
+     * Whether an address is inside (localhost, the private ranges): the data does not leave.
+     */
+    public static function internal(string $url): bool
+    {
+        $endpoint = static::inspect($url);
+        return is_null($endpoint['reason']) && $endpoint['internal'];
+    }
+
+    /**
+     * Whether an address is the Azure OpenAI of Microsoft.
+     */
+    public static function azure(string $url): bool
+    {
+        $host = strtolower(strval(parse_url($url, PHP_URL_HOST)));
+        return str_ends_with($host, '.openai.azure.com') || str_ends_with($host, '.services.ai.azure.com') || str_ends_with($host, '.cognitiveservices.azure.com');
     }
 
     /**

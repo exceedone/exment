@@ -9993,6 +9993,16 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'Dữ liệu gửi đến API mặc định không được dùng để huấn luyện (chính sách của dịch vụ).',
+            'azure' => 'Dữ liệu gửi đến Azure OpenAI không được dùng để huấn luyện hay cải thiện mô hình (chính sách của Microsoft).',
+            'gemini_paid_only' => 'Chỉ dùng khóa API trả phí (ở gói miễn phí, dữ liệu nhập có thể được dùng để cải thiện sản phẩm).',
+            'internal' => 'Dữ liệu không ra khỏi mạng nội bộ.',
+            'check_terms' => 'Hãy kiểm tra điều khoản của công ty nhận dữ liệu.',
+            'policy' => 'Xem chính sách',
+        ],
+        'gemini_paid' => 'Đây là khóa API trả phí',
+        'gemini_paid_required' => 'Để lưu khóa Gemini, hãy đặt "Đây là khóa API trả phí" thành YES.',
         'header' => 'AI kết nối (BYO AI)',
         'description' => 'Dùng ngay AI quen thuộc của bạn. Có thể kết nối cả AI nội bộ (LLM cục bộ)',
         'provider' => 'AI sử dụng',
@@ -10021,6 +10031,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'none_local' => 'Chưa có (AI nội bộ thì không cần)',
         ],
         'help' => [
+            'gemini_paid' => 'Cần khi lưu khóa Gemini. Không dùng khóa của gói miễn phí.',
             'description' => 'AI-OCR, chatbot và nhân viên AI dùng AI được chọn ở đây. Khóa được mã hóa khi lưu và không hiển thị lại. Che dữ liệu, nhật ký gửi và giá trị mặc định của các chức năng (tắt) giống nhau với mọi AI.',
             'provider' => 'Tương thích OpenAI kết nối được với ChatGPT và mọi API cùng dạng (Ollama, vLLM, LM Studio...): hãy đổi URL gốc.',
             'key' => 'Chỉ lưu khi có nhập (để trống: giữ nguyên). Ưu tiên khóa lưu ở màn hình này, nếu không có thì dùng cài đặt máy chủ (:name). Khóa không bao giờ được hiển thị.',

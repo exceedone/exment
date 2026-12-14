@@ -9993,6 +9993,16 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => 'Lo que se envía a la API no se usa para entrenar por defecto (política del servicio).',
+            'azure' => 'Lo que se envía a Azure OpenAI no se usa para entrenar ni mejorar los modelos (política de Microsoft).',
+            'gemini_paid_only' => 'Use solo una clave de API de pago (en el nivel gratuito, las entradas pueden usarse para mejorar los productos).',
+            'internal' => 'Los datos no salen de su red.',
+            'check_terms' => 'Revise las condiciones de la empresa a la que envía.',
+            'policy' => 'Ver la política',
+        ],
+        'gemini_paid' => 'Es una clave de API de pago',
+        'gemini_paid_required' => 'Para guardar una clave de Gemini, ponga «Es una clave de API de pago» en SÍ.',
         'header' => 'La IA conectada (BYO AI)',
         'description' => 'Use la IA de siempre, tal cual. También puede conectar su propia IA (un LLM local)',
         'provider' => 'Proveedor de IA',
@@ -10021,6 +10031,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'none_local' => 'Ninguna (no hace falta para su propia IA)',
         ],
         'help' => [
+            'gemini_paid' => 'Necesario para guardar una clave de Gemini. No use una clave del nivel gratuito.',
             'description' => 'AI-OCR, el chatbot y los trabajadores de IA usan la IA elegida aquí. Las claves se guardan cifradas y no se vuelven a mostrar. El enmascarado, el registro de envíos y el valor inicial de las funciones (desactivadas) son iguales con cualquier IA.',
             'provider' => 'Compatible con OpenAI conecta con ChatGPT y con cualquier API de la misma forma (Ollama, vLLM, LM Studio...): cambie la URL base.',
             'key' => 'Solo se guarda si se introduce (vacío: sin cambios). Se usa primero la clave guardada aquí y, si no, la del servidor (:name). La clave nunca se muestra.',

@@ -202,6 +202,12 @@ class AiGuardController extends SystemSettingPageControllerBase
                 ->default(AiProviders::baseUrl($provider) . ' (' . static::sourceText(AiProviders::baseUrlSource($provider), $env) . ')');
             $form->descriptionHtml('<div class="alert alert-warning" style="margin-bottom:0" data-ai-provider-trust><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> '
                 . esc_html(exmtrans('ai_provider.trust_note')) . '</div>');
+            $form->descriptionHtml(static::dataUseHtml($provider));
+            if ($provider === GeminiProvider::NAME) {
+                $form->switchbool('ai_gemini_paid', exmtrans('ai_provider.gemini_paid'))
+                    ->default('0')
+                    ->help(exmtrans('ai_provider.help.gemini_paid'));
+            }
 
             if ($provider === AnthropicProvider::NAME) {
                 $form->display('ai_anthropic_models', exmtrans('ai_provider.models'))
@@ -215,6 +221,22 @@ class AiGuardController extends SystemSettingPageControllerBase
                 ->disableClear()
                 ->help(exmtrans('ai_provider.help.agent_model'));
         }
+    }
+
+    /**
+     * Whether what is sent is used for training, for the base URL in use, with the page of the service.
+     */
+    public static function dataUseHtml(string $provider): string
+    {
+        [$kind, $url] = AiProviders::dataUse($provider);
+        $warning = in_array($kind, [AiProviders::DATA_GEMINI_PAID_ONLY, AiProviders::DATA_CHECK_TERMS], true);
+        $html = '<div class="alert alert-' . ($warning ? 'warning' : 'info') . '" style="margin-bottom:0" data-ai-data-use="' . esc_html($kind) . '">'
+            . '<i class="fa fa-' . ($warning ? 'exclamation-triangle' : 'info-circle') . '" aria-hidden="true"></i> '
+            . esc_html(exmtrans('ai_provider.data_use.' . $kind));
+        if (isset($url)) {
+            $html .= ' <a href="' . esc_html($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(exmtrans('ai_provider.data_use.policy')) . '</a>';
+        }
+        return $html . '</div>';
     }
 
     /**
@@ -315,6 +337,10 @@ class AiGuardController extends SystemSettingPageControllerBase
                 $screen['base_url'] = $normalized;
             }
             $settings[$provider] = $screen;
+        }
+        // a key of Gemini: only a paid one (the free tier may use the inputs to improve the products)
+        if ($keys[GeminiProvider::NAME] !== '' && !boolval($request->get('ai_gemini_paid'))) {
+            return ['ai_gemini_paid' => strval(exmtrans('ai_provider.gemini_paid_required'))];
         }
         if ($request->has('ai_provider')) {
             $provider = strval($request->get('ai_provider'));

@@ -55,6 +55,7 @@ class AiProvidersTest extends FeatureTestBase
         'meta.test' => ['169.254.169.254'],
         'rebind.test' => ['192.168.1.20'],
         'mixed.test' => ['192.168.1.30', '93.184.216.35'],
+        'myres.openai.azure.com' => ['20.1.2.3'],
     ];
 
     /** @var array<int, mixed> the answers of the services, in their order (Http::response, or a callable of the request) */
@@ -578,6 +579,7 @@ class AiProvidersTest extends FeatureTestBase
             ],
             'ai_openai_model' => 'llava',
             'ai_key_new_gemini' => 'AIzaPageKey000000000000',
+            'ai_gemini_paid' => '1',
             'ai_ocr_model' => 'llava',
             'ai_chat_model' => 'llama3.2',
         ])->assertRedirect();
@@ -772,5 +774,67 @@ class AiProvidersTest extends FeatureTestBase
         $this->post(admin_url('ai_guard'), ['ai_base_url_anthropic' => 'https://public.test/other']);
         System::clearCache();
         $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME));
+    }
+
+    // ---------------------------------------------------------------- whether the data is used for training
+
+    public function testWhetherWhatIsSentIsUsedForTraining(): void
+    {
+        $use = fn (string $provider) => AiProviders::dataUse($provider)[0];
+        // the APIs of the services: not used for training by default; Gemini: paid keys only
+        $this->assertSame([AiProviders::DATA_NOT_TRAINED, AiProviders::DATA_POLICIES[AnthropicProvider::NAME]], AiProviders::dataUse(AnthropicProvider::NAME));
+        $this->assertSame([AiProviders::DATA_NOT_TRAINED, AiProviders::DATA_POLICIES[OpenAiProvider::NAME]], AiProviders::dataUse(OpenAiProvider::NAME));
+        $this->assertSame([AiProviders::DATA_GEMINI_PAID_ONLY, AiProviders::DATA_POLICIES[GeminiProvider::NAME]], AiProviders::dataUse(GeminiProvider::NAME));
+
+        $base = function (string $provider, string $url) {
+            $this->screen(array_merge(AiModels::settings(), [$provider => ['base_url' => $url]]));
+        };
+        // OpenAI-compatible: Azure OpenAI, inside, elsewhere
+        $base(OpenAiProvider::NAME, 'https://myres.openai.azure.com/openai/v1');
+        $this->assertSame([AiProviders::DATA_AZURE, AiProviders::DATA_POLICIES[AiProviders::DATA_AZURE]], AiProviders::dataUse(OpenAiProvider::NAME));
+        $base(OpenAiProvider::NAME, 'http://ollama.test:11434/v1');
+        $this->assertSame([AiProviders::DATA_INTERNAL, null], AiProviders::dataUse(OpenAiProvider::NAME));
+        $base(OpenAiProvider::NAME, 'https://public.test/v1');
+        $this->assertSame(AiProviders::DATA_CHECK_TERMS, $use(OpenAiProvider::NAME));
+        // Anthropic through another address
+        $base(AnthropicProvider::NAME, 'http://ollama.test/anthropic');
+        $this->assertSame(AiProviders::DATA_INTERNAL, $use(AnthropicProvider::NAME));
+        $base(AnthropicProvider::NAME, 'https://public.test/anthropic');
+        $this->assertSame(AiProviders::DATA_CHECK_TERMS, $use(AnthropicProvider::NAME));
+
+        // Azure OpenAI takes its key in the header api-key
+        config(['exment.ai_agent.openai.api_key' => 'azure-key-0001']);
+        $this->screen([
+            'provider' => OpenAiProvider::NAME,
+            OpenAiProvider::NAME => ['base_url' => 'https://myres.openai.azure.com/openai/v1', 'models' => [['id' => 'gpt-6.2-sol', 'tools' => true]]],
+        ]);
+        $this->answers = [Http::response($this->completion('ok', 'stop', [], 'gpt-6.2-sol'))];
+        AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'gpt-6.2-sol']));
+        Http::assertSent(fn (HttpRequest $sent) => $sent->header('api-key') === ['azure-key-0001'] && !$sent->hasHeader('Authorization'));
+    }
+
+    public function testAKeyOfGeminiOnlyWhenItIsPaid(): void
+    {
+        $this->login();
+        $this->get(admin_url('ai_guard'))->assertOk()
+            ->assertSee(exmtrans('ai_provider.data_use.gemini_paid_only'))
+            ->assertSee(exmtrans('ai_provider.data_use.not_trained'))
+            ->assertSee(AiProviders::DATA_POLICIES[GeminiProvider::NAME], false)
+            ->assertSee('ai_gemini_paid', false);
+
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_key_new_gemini' => 'AIzaFreeTier0000000000'])
+            ->assertRedirect()->assertSessionHasErrors(['ai_gemini_paid' => strval(exmtrans('ai_provider.gemini_paid_required'))]);
+        System::clearCache();
+        $this->assertNull(AiProviders::screenKey(GeminiProvider::NAME));
+
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_key_new_gemini' => 'AIzaPaid00000000000000', 'ai_gemini_paid' => '1'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertSame('AIzaPaid00000000000000', AiProviders::screenKey(GeminiProvider::NAME));
+
+        // a local LLM: the data does not leave
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_base_url_openai' => 'http://ollama.test:11434/v1'])->assertRedirect();
+        System::clearCache();
+        $this->get(admin_url('ai_guard'))->assertOk()->assertSee(exmtrans('ai_provider.data_use.internal'));
     }
 }

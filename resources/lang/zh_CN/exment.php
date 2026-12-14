@@ -9993,6 +9993,16 @@ ${document_summary}
         ],
     ],
     'ai_provider' => [
+        'data_use' => [
+            'not_trained' => '发送到 API 的内容默认不用于训练（服务的政策）。',
+            'azure' => '发送到 Azure OpenAI 的内容不用于训练或改进模型（Microsoft 的政策）。',
+            'gemini_paid_only' => '请只使用付费的 API 密钥（免费额度中，输入可能被用于改进产品）。',
+            'internal' => '数据不会离开公司内部。',
+            'check_terms' => '请确认接收方公司的条款。',
+            'policy' => '查看政策',
+        ],
+        'gemini_paid' => '这是付费的 API 密钥',
+        'gemini_paid_required' => '要保存 Gemini 的密钥，请将「这是付费的 API 密钥」设为 YES。',
         'header' => '连接的 AI（BYO AI）',
         'description' => '直接使用您常用的 AI。也可以连接公司内部的 AI（本地 LLM）',
         'provider' => '使用的 AI',
@@ -10021,6 +10031,7 @@ ${document_summary}
             'none_local' => '无（公司内部的 AI 可以不需要）',
         ],
         'help' => [
+            'gemini_paid' => '保存 Gemini 的密钥时需要。请不要使用免费额度的密钥。',
             'description' => 'AI-OCR、聊天机器人和 AI 作业者使用此处选择的 AI。密钥加密保存，不再显示。遮蔽、发送记录以及功能的初始值（不使用）对所有 AI 都相同。',
             'provider' => 'OpenAI 兼容除 ChatGPT 外，也可连接相同形式的 API（Ollama、vLLM、LM Studio 等）。请更改基础 URL。',
             'key' => '仅在输入时保存（留空：不变）。优先使用此页面保存的密钥，没有时使用服务器设置（:name）。密钥不会显示。',
