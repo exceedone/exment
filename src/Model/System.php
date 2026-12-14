@@ -759,6 +759,17 @@ class System extends ModelBase
      */
     protected static function store()
     {
+        return static::keptStore();
+    }
+
+    /**
+     * The cache store of Exment (see store()), for a value that is kept under a version of its own
+     * whether the cache of Exment (EXMENT_USE_CACHE) is used or not (SchemaColumns).
+     *
+     * @return \Illuminate\Contracts\Cache\Repository
+     */
+    public static function keptStore()
+    {
         if (static::storeDriver() !== 'file') {
             return Cache::store();
         }
