@@ -28,6 +28,6 @@ class AiNoRedirectClient implements ClientInterface
         }
         $response->getBody()->close();
         // a redirect is never followed (it could lead to another host)
-        throw new AiProviderException(AiProviderException::API, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
+        throw new AiProviderException(AiProviderException::REDIRECT, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
     }
 }

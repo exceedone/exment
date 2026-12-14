@@ -59,7 +59,7 @@ $(document).off('click.exment_byo_ai_ocr').on('click.exment_byo_ai_ocr', '[data-
     var reading = null;
     var done = function () {
         $button.removeClass('disabled');
-        // the notice "reading" stays until the answer (filled or failed), then goes
+        // the notice "reading" stays until the answer (filled, failed or refused), then goes
         if (reading) {
             // the notice is shown where the button was pressed, so the mouse is often on it: the
             // hover of toastr keeps a notice shown, so it is taken off before the notice is cleared
@@ -67,6 +67,9 @@ $(document).off('click.exment_byo_ai_ocr').on('click.exment_byo_ai_ocr', '[data-
             toastr.clear(reading, {force: true});
             reading = null;
         }
+        // and gone at once, whatever toastr does (a refusal answers before the notice is shown
+        // whole; a notice not given back by toastr): every notice "reading" of AI-OCR is removed
+        $('.byo-ai-ocr-reading').stop(true, true).remove();
     };
     var fail = function (res) {
         done();
@@ -133,7 +136,7 @@ $(document).off('click.exment_byo_ai_ocr').on('click.exment_byo_ai_ocr', '[data-
         }
         $button.addClass('disabled');
         started = Date.now();
-        reading = toastr.info($button.data('byo-ai-ocr-reading'), '', {timeOut: 0, extendedTimeOut: 0});
+        reading = toastr.info($button.data('byo-ai-ocr-reading'), '', {timeOut: 0, extendedTimeOut: 0, toastClass: 'toast byo-ai-ocr-reading'}) || null;
         $.ajax({url: url, method: 'POST', data: data, processData: false, contentType: false, dataType: 'json'})
             .done(function (res) {
                 if (res && res.result && res.request_id) {

@@ -30,6 +30,9 @@ class AiProviderException extends \RuntimeException
     /** The address of the service may not be used (AiEndpoint: the metadata of a cloud, link-local, http to a public host...). */
     public const BLOCKED_URL = 'blocked_url';
 
+    /** The service answered with a redirect: never followed (it could lead to another host). */
+    public const REDIRECT = 'redirect';
+
     /** Another error of the service (as a request it refused). */
     public const API = 'api';
 

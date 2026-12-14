@@ -683,7 +683,10 @@ class AiProvidersTest extends FeatureTestBase
             'http://[::ffff:169.254.169.254]/' => AiEndpoint::BLOCKED,
             'http://metadata.google.internal/computeMetadata/v1' => AiEndpoint::BLOCKED,
             'https://meta.test/v1' => AiEndpoint::BLOCKED,
-            'http://0.0.0.0:11434/v1' => AiEndpoint::BLOCKED,
+            // "any address": never a destination, said apart (a local LLM is at localhost)
+            'http://0.0.0.0:11434/v1' => AiEndpoint::UNSPECIFIED,
+            'http://[::]:11434/v1' => AiEndpoint::UNSPECIFIED,
+            'http://[::ffff:0.0.0.0]:11434/v1' => AiEndpoint::UNSPECIFIED,
             'http://100.100.100.200/' => AiEndpoint::BLOCKED,
             // not an address of a service
             'ftp://ollama.test/v1' => AiEndpoint::INVALID,
@@ -712,6 +715,8 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame(AiEndpoint::BLOCKED, AiEndpoint::refusal('http://169.254.169.254/'));
         $this->assertNull(AiEndpoint::refusal('https://public.test/v1'));
         $this->assertNotSame('', strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::PRIVATE_BLOCKED)));
+        $this->assertSame(AiEndpoint::UNSPECIFIED, AiEndpoint::refusal('http://0.0.0.0:11434/v1'));
+        $this->assertStringContainsString('0.0.0.0', strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::UNSPECIFIED)));
     }
 
     public function testTheAddressIsCheckedAgainBeforeEachCall(): void
@@ -744,9 +749,13 @@ class AiProvidersTest extends FeatureTestBase
             AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'llama3.2']));
             $this->fail('a redirect');
         } catch (AiProviderException $e) {
-            $this->assertSame(AiProviderException::API, $e->reason);
+            $this->assertSame(AiProviderException::REDIRECT, $e->reason);
+            $this->assertSame('HTTP 302: the service answered with a redirect, not followed.', $e->getMessage());
         }
         Http::assertSentCount(2);
+        // the words of the person: a redirect refused, not "try again"
+        $this->assertSame(strval(exmtrans('byo_ai_feature.errors.redirect')), AiFeatureCall::failureText(AiProviderException::REDIRECT));
+        $this->assertNotSame(strval(exmtrans('byo_ai_feature.errors.api')), AiFeatureCall::failureText(AiProviderException::REDIRECT));
     }
 
     public function testThePageRefusesAnAddressAndKeepsTheChangesInTheLog(): void
@@ -802,6 +811,55 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME));
     }
 
+    /**
+     * A server that does not allow the private addresses (EXMENT_AI_ALLOW_PRIVATE_BASE_URL=false):
+     * the refusal is said for the URL that is private only; a URL saved before, or one of the server
+     * (.env), is said refused on the page, and does not stop the other settings from being saved.
+     */
+    public function testAPrivateAddressIsRefusedOnlyWhereItIs(): void
+    {
+        $this->screen([OpenAiProvider::NAME => ['base_url' => 'http://ollama.test:11434/v1']]);
+        config(['exment.ai_agent.allow_private_base_url' => false, 'exment.ai_agent.gemini.base_url' => 'http://10.0.0.5/gemini']);
+        AiProviders::reset();
+        $privateText = strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::PRIVATE_BLOCKED));
+        $this->login();
+
+        // the page: the saved URL and the one of the server are said refused, Anthropic (the service) is not
+        $refusedText = strval(exmtrans('ai_provider.base_url_refused', ['reason' => $privateText]));
+        $this->assertStringContainsString(e($refusedText), AiGuardController::baseUrlRefusalHtml(OpenAiProvider::NAME));
+        $this->assertStringContainsString(e($refusedText), AiGuardController::baseUrlRefusalHtml(GeminiProvider::NAME));
+        $this->assertSame('', AiGuardController::baseUrlRefusalHtml(AnthropicProvider::NAME));
+        $page = strval($this->get(admin_url('ai_guard'))->assertOk()->getContent());
+        $this->assertSame(2, substr_count($page, e($refusedText)), 'said for OpenAI-compatible and Gemini only');
+
+        // the saved private URL sent back as it is: another URL is saved, no error for any field
+        $this->post(admin_url('ai_guard'), [
+            'clients_unknown' => AiGuard::UNKNOWN_REFUSE,
+            'ai_base_url_openai' => 'http://ollama.test:11434/v1',
+            'ai_base_url_anthropic' => 'https://public.test/anthropic',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME));
+
+        // a private URL entered: the error is on its own field only
+        $this->post(admin_url('ai_guard'), [
+            'clients_unknown' => AiGuard::UNKNOWN_REFUSE,
+            'ai_base_url_openai' => 'http://ollama.test:11434/v1',
+            'ai_base_url_anthropic' => 'http://10.1.2.3/anthropic',
+        ])->assertRedirect()
+            ->assertSessionHasErrors(['ai_base_url_anthropic' => $privateText])
+            ->assertSessionDoesntHaveErrors(['ai_base_url_openai', 'ai_base_url_gemini']);
+        System::clearCache();
+        $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME), 'nothing saved');
+
+        // 0.0.0.0 entered: said as "any address", not as a private one
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_base_url_anthropic' => 'http://0.0.0.0:11434'])
+            ->assertRedirect()->assertSessionHasErrors(['ai_base_url_anthropic' => strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::UNSPECIFIED))]);
+
+        // the URL kept is still refused when the AI is called (checked again before each call)
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal(AiProviders::baseUrl(OpenAiProvider::NAME)));
+    }
+
     // ---------------------------------------------------------------- whether the data is used for training
 
     public function testWhetherWhatIsSentIsUsedForTraining(): void
@@ -820,8 +878,14 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame([AiProviders::DATA_AZURE, AiProviders::DATA_POLICIES[AiProviders::DATA_AZURE]], AiProviders::dataUse(OpenAiProvider::NAME));
         $base(OpenAiProvider::NAME, 'http://ollama.test:11434/v1');
         $this->assertSame([AiProviders::DATA_INTERNAL, null], AiProviders::dataUse(OpenAiProvider::NAME));
+        // inside: only "the data does not leave", never "check the rules of this address" with it
+        $html = AiGuardController::dataUseHtml(OpenAiProvider::NAME);
+        $this->assertStringContainsString(e(strval(exmtrans('ai_provider.data_use.internal'))), $html);
+        $this->assertStringNotContainsString('data-ai-data-use-check', $html);
+        $this->assertStringNotContainsString(e(strval(exmtrans('ai_provider.data_use.check_terms'))), $html);
         $base(OpenAiProvider::NAME, 'https://public.test/v1');
         $this->assertSame(AiProviders::DATA_CHECK_TERMS, $use(OpenAiProvider::NAME));
+        $this->assertSame(1, substr_count(AiGuardController::dataUseHtml(OpenAiProvider::NAME), e(strval(exmtrans('ai_provider.data_use.check_terms')))), 'said once');
         // Anthropic through another address
         $base(AnthropicProvider::NAME, 'http://ollama.test/anthropic');
         $this->assertSame(AiProviders::DATA_INTERNAL, $use(AnthropicProvider::NAME));
@@ -869,6 +933,18 @@ class AiProvidersTest extends FeatureTestBase
             ->assertRedirect()->assertSessionHasNoErrors();
         System::clearCache();
         $this->assertSame('AIzaPaid00000000000000', AiProviders::screenKey(GeminiProvider::NAME));
+        // "a paid API key" is kept: YES when the page is opened again
+        $values = function (): array {
+            $method = new \ReflectionMethod(AiGuardController::class, 'values');
+            return $method->invoke(new AiGuardController());
+        };
+        $this->assertTrue(AiModels::screen(GeminiProvider::NAME)['paid'] ?? null);
+        $this->assertSame('1', $values()['ai_gemini_paid']);
+        // and NO when set to NO
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_gemini_paid' => '0'])->assertRedirect()->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertSame('0', $values()['ai_gemini_paid']);
+        $this->assertSame('AIzaPaid00000000000000', AiProviders::screenKey(GeminiProvider::NAME), 'the key kept');
 
         // a local LLM: the data does not leave
         $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_base_url_openai' => 'http://ollama.test:11434/v1'])->assertRedirect();

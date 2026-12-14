@@ -578,7 +578,7 @@ class AiProviderTest extends UnitTestBase
                 $client->sendRequest(new \GuzzleHttp\Psr7\Request('POST', 'https://ai.example.invalid/v1/messages', [], '{}'));
                 $this->fail('a redirect ' . $status);
             } catch (AiProviderException $e) {
-                $this->assertSame(AiProviderException::API, $e->reason, strval($status));
+                $this->assertSame(AiProviderException::REDIRECT, $e->reason, strval($status));
                 $this->assertSame('HTTP ' . $status . ': the service answered with a redirect, not followed.', $e->getMessage());
             }
             $this->assertCount(1, $sent, 'one request only: ' . $status);
@@ -609,12 +609,14 @@ class AiProviderTest extends UnitTestBase
                 $provider->run(new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 30));
                 $this->fail('a redirect ' . $status);
             } catch (AiProviderException $e) {
-                $this->assertSame(AiProviderException::API, $e->reason, strval($status));
+                $this->assertSame(AiProviderException::REDIRECT, $e->reason, strval($status));
                 $this->assertSame('HTTP ' . $status . ': the service answered with a redirect, not followed.', $e->getMessage());
             }
             $this->assertCount(1, $sent, 'one request only: ' . $status);
             $this->assertSame('ai.example.invalid', $sent[0]['request']->getUri()->getHost());
         }
+        // the words of the person: the same as for OpenAI-compatible and Gemini
+        $this->assertSame(strval(exmtrans('byo_ai_feature.errors.redirect')), \Exceedone\Exment\Services\AiFeatures\AiFeatureCall::failureText(AiProviderException::REDIRECT));
     }
 
     /**

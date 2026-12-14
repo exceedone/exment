@@ -243,6 +243,9 @@ class ByoAiOcrTest extends FeatureTestBase
         // the notice "reading" is cleared even with the mouse on it (the hover of toastr keeps a notice shown)
         $page->assertSee("reading.off('mouseenter mouseleave')", false);
         $page->assertSee('toastr.clear(reading, {force: true})', false);
+        // and removed at once on any answer (a refusal too: the limits, the consent, the guard)
+        $page->assertSee("toastClass: 'toast byo-ai-ocr-reading'", false);
+        $page->assertSee("$('.byo-ai-ocr-reading').stop(true, true).remove()", false);
 
         // the feature off (the default): none, and its URL is refused
         $this->assertFalse(Features::definitions()[Features::BYO_AI_OCR]['default']);

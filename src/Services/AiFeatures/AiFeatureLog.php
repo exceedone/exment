@@ -45,7 +45,7 @@ class AiFeatureLog
             $feature = in_array($row->feature, static::FEATURES, true) ? strval(exmtrans('byo_ai_feature.features.' . $row->feature)) : strval($row->feature);
             $status = strval(exmtrans('byo_ai_feature.sent.statuses.' . (in_array($row->status, AiFeatureRequest::STATUSES, true) ? $row->status : AiFeatureRequest::PROCESSING)));
             if ($row->status === AiFeatureRequest::FAILED && !is_nullorempty($row->error_code)) {
-                $status .= ' (' . strval($row->error_code) . ')';
+                $status .= strval(exmtrans('ai_provider.paren', ['text' => strval($row->error_code)]));
             }
             $html .= '<tr>'
                 . '<td>' . esc_html(strval($row->created_at)) . '</td>'

@@ -89,6 +89,8 @@ class AiGuardController extends SystemSettingPageControllerBase
             'ai_base_url_' . GeminiProvider::NAME => strval(AiModels::screen(GeminiProvider::NAME)['base_url'] ?? ''),
             'ai_openai_model' => AiProviders::model(OpenAiProvider::NAME),
             'ai_gemini_model' => AiProviders::model(GeminiProvider::NAME),
+            // "a paid API key" as saved (shown again when the page is opened)
+            'ai_gemini_paid' => boolval(AiModels::screen(GeminiProvider::NAME)['paid'] ?? false) ? '1' : '0',
         ] + $this->costValues();
     }
 
@@ -209,7 +211,12 @@ class AiGuardController extends SystemSettingPageControllerBase
                 ->attribute(['placeholder' => AiProviders::defaultBaseUrl($provider)])
                 ->help(exmtrans('ai_provider.help.base_url_' . ($provider === OpenAiProvider::NAME ? 'openai' : 'service'), ['url' => AiProviders::defaultBaseUrl($provider)]));
             $form->display('ai_base_url_state_' . $provider, exmtrans('ai_provider.base_url_used'))
-                ->default(AiProviders::baseUrl($provider) . ' (' . static::sourceText(AiProviders::baseUrlSource($provider), $env) . ')');
+                ->default(AiProviders::baseUrl($provider) . strval(exmtrans('ai_provider.paren', ['text' => static::sourceText(AiProviders::baseUrlSource($provider), $env)])));
+            // the URL in use refused (as one of the server, .env, that this server does not allow): said here, not only when the AI is called
+            $refused = static::baseUrlRefusalHtml($provider);
+            if ($refused !== '') {
+                $form->descriptionHtml($refused);
+            }
             $form->descriptionHtml('<div class="alert alert-warning" style="margin-bottom:0" data-ai-provider-trust><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> '
                 . esc_html(exmtrans('ai_provider.trust_note')) . '</div>');
             $form->descriptionHtml(static::dataUseHtml($provider));
@@ -245,13 +252,31 @@ class AiGuardController extends SystemSettingPageControllerBase
             . esc_html(exmtrans('ai_provider.data_use.' . $kind));
         if (isset($url)) {
             $html .= ' <a href="' . esc_html($url) . '" target="_blank" rel="noopener noreferrer">' . esc_html(exmtrans('ai_provider.data_use.policy')) . '</a>'
-                . ' <span class="small">(' . esc_html(exmtrans('ai_provider.data_use.checked', ['date' => AiProviders::DATA_POLICIES_CHECKED])) . ')</span>';
+                . ' <span class="small">' . esc_html(exmtrans('ai_provider.paren', ['text' => strval(exmtrans('ai_provider.data_use.checked', ['date' => AiProviders::DATA_POLICIES_CHECKED]))])) . '</span>';
         }
-        // another address than the service: its rules are checked by the administrator
-        if (!AiProviders::officialEndpoint($provider) && $kind !== AiProviders::DATA_CHECK_TERMS) {
+        // another address than the service: its rules are checked by the administrator (not inside: the data does not leave)
+        if (!AiProviders::officialEndpoint($provider) && !in_array($kind, [AiProviders::DATA_CHECK_TERMS, AiProviders::DATA_INTERNAL], true)) {
             $html .= '<br><span data-ai-data-use-check><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_provider.data_use.check_terms')) . '</span>';
         }
         return $html . '</div>';
+    }
+
+    /**
+     * The URL in use of a provider, when it is refused (the screen or the server: AiEndpoint), with
+     * the reason; '' when it may be used or it is the URL of the service.
+     */
+    public static function baseUrlRefusalHtml(string $provider): string
+    {
+        if (AiProviders::baseUrlSource($provider) === AiProviders::SOURCE_DEFAULT) {
+            return '';
+        }
+        $refusal = AiEndpoint::refusal(AiProviders::baseUrl($provider));
+        if (is_null($refusal)) {
+            return '';
+        }
+        return '<div class="alert alert-danger" style="margin-bottom:0" data-ai-base-url-refused="' . esc_html($provider) . '">'
+            . '<i class="fa fa-ban" aria-hidden="true"></i> '
+            . esc_html(exmtrans('ai_provider.base_url_refused', ['reason' => strval(exmtrans('ai_provider.url_errors.' . $refusal))])) . '</div>';
     }
 
     /**
@@ -345,8 +370,11 @@ class AiGuardController extends SystemSettingPageControllerBase
                 if (is_null($normalized)) {
                     return [$field => strval(exmtrans('ai_provider.base_url_invalid'))];
                 }
-                // the address checked now (and again before each call): never the metadata of a cloud, https to a public host
-                $refusal = $normalized === '' ? null : AiEndpoint::refusal($normalized);
+                // the address checked now (and again before each call): never the metadata of a cloud, https to a public host.
+                // Only an address changed: one saved before (refused since, as by EXMENT_AI_ALLOW_PRIVATE_BASE_URL) does not
+                // stop the other settings from being saved; the page says it is refused (baseUrlRefusalHtml)
+                $saved = trim(strval($screen['base_url'] ?? ''));
+                $refusal = $normalized === '' || $normalized === $saved ? null : AiEndpoint::refusal($normalized);
                 if (!is_null($refusal)) {
                     return [$field => strval(exmtrans('ai_provider.url_errors.' . $refusal))];
                 }
@@ -357,6 +385,10 @@ class AiGuardController extends SystemSettingPageControllerBase
         // a key of Gemini: only a paid one (the free tier may use the inputs to improve the products)
         if ($keys[GeminiProvider::NAME] !== '' && !boolval($request->get('ai_gemini_paid'))) {
             return ['ai_gemini_paid' => strval(exmtrans('ai_provider.gemini_paid_required'))];
+        }
+        // "a paid API key" kept, to be shown again when the page is opened
+        if ($request->has('ai_gemini_paid')) {
+            $settings[GeminiProvider::NAME]['paid'] = boolval($request->get('ai_gemini_paid'));
         }
         if ($request->has('ai_provider')) {
             $provider = strval($request->get('ai_provider'));

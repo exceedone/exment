@@ -309,7 +309,7 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         $status = $response->status();
         if ($status >= 300 && $status < 400) {
             // a redirect is never followed (it could lead to another host)
-            throw new AiProviderException(AiProviderException::API, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
+            throw new AiProviderException(AiProviderException::REDIRECT, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
         }
         if ($status >= 400) {
             $json = $response->json();
