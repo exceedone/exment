@@ -23,6 +23,9 @@ use Illuminate\Support\Facades\Schema;
  * @property string|null $output_data
  * @property string|null $usage
  * @property int|null $created_user_id
+ * @property string|null $target the table a request was for (stage 2: the send log)
+ * @property int|null $bytes_sent the size of what was sent (never the data)
+ * @property int|null $masked how many values were masked before they were sent (AiMasking)
  * @property \Carbon\Carbon|null $finished_at
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
@@ -47,6 +50,8 @@ class AiServiceRequest extends Model
         'id' => 'integer',
         'attempts' => 'integer',
         'created_user_id' => 'integer',
+        'bytes_sent' => 'integer',
+        'masked' => 'integer',
         'next_poll_at' => 'datetime',
         'expires_at' => 'datetime',
         'finished_at' => 'datetime',

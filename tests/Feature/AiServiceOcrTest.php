@@ -1,0 +1,377 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Model\AiServiceRequest;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\AiService\AiService;
+use Exceedone\Exment\Services\AiService\AiServiceFeatures;
+use Exceedone\Exment\Services\AiService\AiServiceOcr;
+use Exceedone\Exment\Services\AiService\AiServiceRequests;
+use Exceedone\Exment\Services\AiService\Ocr\OcrMarketShape;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * The AI of exments.com, stage 2 (ISS03119): AI-OCR through AiServiceRequests::submit() against a
+ * fake market. The choice of the AI for AI-OCR ("byo" by default: nothing sent), the request as the
+ * market takes it (multipart, the token of the site, the names of the columns masked, not the name
+ * of the file), the send log (never the data), the polling of the result and the values given once
+ * to the person who asked, the errors, and the feature off.
+ */
+class AiServiceOcrTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    /** @var array<string, mixed> */
+    protected array $kept = [];
+
+    protected string $token = '';
+
+    protected const AJAX = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        $this->kept = [
+            'exment.features_locked' => config('exment.features_locked'),
+            'exment.ai_enable' => config('exment.ai_enable'),
+            'exment.ai_service' => config('exment.ai_service'),
+            'queue.default' => config('queue.default'),
+        ];
+        $this->token = 'test-ocr-token-' . bin2hex(random_bytes(8));
+        config([
+            'exment.features_locked' => '',
+            'exment.ai_enable' => true,
+            'exment.ai_service.host' => null,
+            'exment.ai_service.key' => $this->token,
+            'exment.ai_service.callback' => null,
+            'exment.ai_service.callback_secret' => null,
+            'exment.ai_service.rag' => null,
+            'queue.default' => 'sync',
+        ]);
+        AiServiceRequests::$client = null;
+        AiMasking::reset();
+        $this->feature(true);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        AiServiceRequests::$client = null;
+        System::ai_service_ocr(null);
+        config($this->kept);
+        System::clearCache();
+        AiMasking::reset();
+        Features::reset();
+        parent::tearDown();
+    }
+
+    protected function feature(bool $on): void
+    {
+        System::features([AiService::FEATURE => ['enabled' => $on, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+    }
+
+    protected function choose(string $choice): void
+    {
+        AiServiceFeatures::save(AiServiceFeatures::OCR, $choice);
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
+    protected function login(string $loginId = TestDefine::TESTDATA_USER_LOGINID_ADMIN): LoginUser
+    {
+        System::clearRequestSession();
+        $user = LoginUser::findOrFail($loginId);
+        $this->be($user);
+        return $user;
+    }
+
+    protected function table(): CustomTable
+    {
+        return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS);
+    }
+
+    protected function column(string $type): CustomColumn
+    {
+        /** @var CustomColumn $column */
+        $column = collect(AiServiceOcr::columns($this->table()))->first(fn (CustomColumn $column) => $column->column_type === $type);
+        $this->assertNotNull($column, "a column $type read by the AI-OCR");
+        return $column;
+    }
+
+    protected function upload(string $name = 'receipt of Taro.png'): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($name, "\x89PNG\r\n\x1a\nfake image");
+    }
+
+    protected function url(string $path = ''): string
+    {
+        return admin_urls('data', $this->table()->table_name, 'ai_ocr') . ($path !== '' ? '/' . $path : '');
+    }
+
+    // ---------------------------------------------------------------- the choice
+
+    public function testTheOwnAiIsTheDefaultAndNothingIsSent(): void
+    {
+        Http::fake();
+        $this->assertSame(AiServiceFeatures::BYO, AiServiceFeatures::choice(AiServiceFeatures::OCR));
+        $this->assertFalse(AiServiceFeatures::usesService(AiServiceFeatures::OCR));
+        $this->assertFalse(AiServiceOcr::available($this->table()));
+        // a feature not wired: the own AI
+        $this->assertSame(AiServiceFeatures::BYO, AiServiceFeatures::choice('chatbot'));
+
+        $this->login();
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
+        $this->get($this->url('00000000-0000-0000-0000-000000000000'), static::AJAX)->assertNotFound();
+        // no button on the form of a new row
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertDontSee('data-ai-ocr-url', false);
+        Http::assertNothingSent();
+
+        // the connection off: not found even when chosen
+        $this->choose(AiServiceFeatures::SERVICE);
+        $this->feature(false);
+        $this->assertFalse(AiServiceFeatures::usesService(AiServiceFeatures::OCR));
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
+        Http::assertNothingSent();
+
+        // on and chosen: the button is there
+        $this->feature(true);
+        $this->login();
+        $this->assertTrue(AiServiceOcr::available($this->table()));
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-ai-ocr-url', false);
+    }
+
+    public function testTheChoiceOnThePageAndTheSendLog(): void
+    {
+        $this->login();
+        $this->get(admin_url('ai_service'))->assertOk()
+            ->assertSee('ai_service_ocr', false)
+            ->assertSee(strval(exmtrans('ai_service.sent.empty')), false);
+
+        $this->post(admin_url('ai_service'), ['ai_service_ocr' => AiServiceFeatures::SERVICE])->assertRedirect();
+        System::clearCache();
+        $this->assertSame(AiServiceFeatures::SERVICE, AiServiceFeatures::choice(AiServiceFeatures::OCR));
+        // not a choice: the own AI
+        $this->post(admin_url('ai_service'), ['ai_service_ocr' => 'other'])->assertRedirect();
+        System::clearCache();
+        $this->assertSame(AiServiceFeatures::BYO, AiServiceFeatures::choice(AiServiceFeatures::OCR));
+
+        // a request sent is listed: the feature, the table, the size, the masked count; never the data
+        $row = AiServiceRequests::track('req-log-1', AiServiceOcr::ACTION_TYPE);
+        $row->target = $this->table()->table_name;
+        $row->bytes_sent = 2048;
+        $row->masked = 3;
+        $row->save();
+        $this->get(admin_url('ai_service'))->assertOk()
+            ->assertSee('data-ai-service-sent', false)
+            ->assertSee(strval($this->table()->table_view_name), false)
+            ->assertSee('2 KB', false)
+            ->assertDontSee('req-log-1', false);
+    }
+
+    // ---------------------------------------------------------------- the request
+
+    public function testADocumentIsSentAsTheMarketTakesIt(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-05 09:00:00'));
+        $this->choose(AiServiceFeatures::SERVICE);
+        $text = $this->column(ColumnType::TEXT);
+        Http::fake(function (ClientRequest $request) {
+            return Http::response(['request_id' => $request['request_id'], 'session_id' => null, 'action_type' => 'ocr_parse', 'status' => 'accepted'], 202);
+        });
+
+        $this->login();
+        $response = $this->post($this->url(), ['file' => $this->upload()], static::AJAX);
+        $response->assertOk()->assertJson(['result' => true, 'status' => AiServiceRequest::PENDING]);
+        $requestId = strval($response->json('request_id'));
+        $this->assertMatchesRegularExpression('/^[0-9a-f\-]{36}$/', $requestId);
+
+        Http::assertSentCount(1);
+        Http::assertSent(function (ClientRequest $request) use ($requestId, $text) {
+            $fields = json_decode(strval($request['fields']), true);
+            $this->assertIsArray($fields);
+            $names = array_column($fields, 'column_name');
+            $this->assertContains($text->column_name, $names);
+            $this->assertArrayHasKey('default_value', $fields[0]);
+            // the columns of several values are not asked
+            $this->assertNotContains('select_multiple', $names);
+            return $request->method() === 'POST'
+                && $request->url() === AiService::DEFAULT_HOST . '/api/' . OcrMarketShape::PATH
+                && $request->hasHeader('Authorization', 'Bearer ' . $this->token)
+                && $request->isMultipart()
+                && $request['request_id'] === $requestId
+                // the name of the file is not sent, only its extension
+                && $request->hasFile('file', null, 'document.png');
+        });
+
+        // kept to wait for its result, with the send log
+        /** @var AiServiceRequest $row */
+        $row = AiServiceRequest::query()->where('request_id', $requestId)->firstOrFail();
+        $this->assertSame(AiServiceOcr::ACTION_TYPE, $row->action_type);
+        $this->assertSame($this->table()->table_name, $row->target);
+        $this->assertSame(intval(\Exment::getUserId()), $row->created_user_id);
+        $this->assertGreaterThan(strlen("\x89PNG\r\n\x1a\nfake image"), intval($row->bytes_sent));
+        $this->assertSame(0, $row->masked);
+    }
+
+    public function testTheNamesOfTheColumnsAreMaskedBeforeTheyAreSent(): void
+    {
+        $this->choose(AiServiceFeatures::SERVICE);
+        $table = $this->table();
+        /** @var CustomColumn $text */
+        $text = collect(AiServiceOcr::columns($table))->first(fn (CustomColumn $column) => $column->column_type === ColumnType::TEXT);
+        // a name with an email address in it (not saved: the column of this table only)
+        $kept = $text->column_view_name;
+        $text->column_view_name = 'Contact taro@example.com';
+        Http::fake(function (ClientRequest $request) {
+            return Http::response(['request_id' => $request['request_id'], 'status' => 'accepted'], 202);
+        });
+        $this->login();
+
+        $row = AiServiceOcr::submit($table, 'fake image', 'scan.jpg');
+        $this->assertGreaterThanOrEqual(1, intval($row->masked));
+        Http::assertSent(function (ClientRequest $request) use ($text) {
+            $field = collect(json_decode(strval($request['fields']), true))->firstWhere('column_name', $text->column_name);
+            return is_array($field)
+                && !in_array('Contact taro@example.com', $field['keywords'], true)
+                && in_array('Contact ' . AiMasking::MASK, $field['keywords'], true)
+                && $request->hasFile('file', 'fake image', 'document.jpg');
+        });
+
+        // the masking off: as it is
+        AiMasking::save(false, [], []);
+        AiServiceOcr::submit($table, 'fake image', 'scan.jpg');
+        Http::assertSent(function (ClientRequest $request) use ($text) {
+            $field = collect(json_decode(strval($request['fields']), true))->firstWhere('column_name', $text->column_name);
+            return is_array($field) && in_array('Contact taro@example.com', $field['keywords'], true);
+        });
+        $text->column_view_name = $kept;
+    }
+
+    public function testTheResultFillsTheFormOnceForThePersonWhoAsked(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-05 09:00:00'));
+        $this->choose(AiServiceFeatures::SERVICE);
+        $text = $this->column(ColumnType::TEXT);
+        $valtext = $this->column(ColumnType::SELECT_VALTEXT);
+        $requestId = '';
+        /** @var array<string, mixed> $state */
+        $state = ['status' => 'processing'];
+        Http::fake(function (ClientRequest $request) use (&$requestId, &$state) {
+            if ($request->method() === 'POST') {
+                $requestId = strval($request['request_id']);
+                return Http::response(['request_id' => $requestId, 'action_type' => 'ocr_parse', 'status' => 'accepted'], 202);
+            }
+            return Http::response(['request_id' => $requestId, 'action_type' => 'ocr_parse'] + $state, 200);
+        });
+        $this->login();
+        $requestId = strval($this->post($this->url(), ['file' => $this->upload('a.pdf')], static::AJAX)->assertOk()->json('request_id'));
+
+        // before its time: pending, exments.com not asked
+        $this->get($this->url($requestId), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::PENDING]);
+        Http::assertSentCount(1);
+
+        // its time: asked, still processing
+        Carbon::setTestNow(Carbon::now()->addSeconds(AiServiceRequests::FIRST_POLL_SECONDS));
+        $this->get($this->url($requestId), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::PENDING]);
+        Http::assertSent(fn (ClientRequest $request) => $request->url() === AiService::DEFAULT_HOST . '/api/ai/requests/' . $requestId);
+
+        // completed: the values by column (the value of a choice from its text; what was not asked left out)
+        $state = ['status' => 'completed', 'output_data' => [
+            $text->column_name => ['value' => 'ACME Inc.', 'value_type' => 'text'],
+            $valtext->column_name => ['value' => 'BAR', 'value_type' => 'select_valtext'],
+            'not_asked' => ['value' => 'x', 'value_type' => 'text'],
+        ], 'error' => null];
+        Carbon::setTestNow(Carbon::now()->addMinutes(1));
+        $response = $this->get($this->url($requestId), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::COMPLETED]);
+        $values = (array)$response->json('values');
+        $this->assertSame('ACME Inc.', $values[$text->column_name]);
+        $this->assertSame('bar', $values[$valtext->column_name]);
+        $this->assertArrayNotHasKey('not_asked', $values);
+        $this->assertStringContainsString('2', strval($response->json('message')));
+
+        // given once: what the AI read is not kept
+        /** @var AiServiceRequest $row */
+        $row = AiServiceRequest::query()->where('request_id', $requestId)->firstOrFail();
+        $this->assertSame(AiServiceRequest::COMPLETED, $row->status);
+        $this->assertNull($row->output_data);
+
+        // another person: not given (not found, or not allowed on the table)
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->assertContains($this->get($this->url($requestId), static::AJAX)->status(), [403, 404]);
+    }
+
+    public function testTheErrors(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-05 09:00:00'));
+        $this->choose(AiServiceFeatures::SERVICE);
+        /** @var mixed $answer */
+        $answer = Http::response(['message' => 'x', 'error_code' => 'insufficient_credits', 'buy_url' => 'https://manage.exments.com/credits'], 429);
+        Http::fake(function () use (&$answer) {
+            return $answer;
+        });
+        $this->login();
+
+        // a file the market does not read: nothing sent
+        $this->post($this->url(), ['file' => UploadedFile::fake()->createWithContent('a.gif', 'GIF89a')], static::AJAX)
+            ->assertStatus(422)->assertJson(['result' => false, 'code' => 'file_invalid']);
+        $this->post($this->url(), [], static::AJAX)->assertStatus(422);
+        Http::assertNothingSent();
+
+        // no credits: the text of the code, and the page to buy them for an administrator; nothing kept
+        $before = AiServiceRequest::query()->count();
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['result' => false, 'code' => 'insufficient_credits', 'buy_url' => 'https://manage.exments.com/credits']);
+        $this->assertSame($before, AiServiceRequest::query()->count());
+
+        // not reached
+        $answer = Http::response('', 503);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'unreachable']);
+
+        // failed by the service: the text of the failure
+        $answer = Http::response(['request_id' => 'req-fail-1', 'status' => 'accepted'], 202);
+        $this->assertSame('req-fail-1', $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertOk()->json('request_id'));
+        $answer = Http::response(['request_id' => 'req-fail-1', 'status' => 'failed', 'output_data' => null, 'error' => ['code' => 'ocr_processing_failed', 'message' => 'OCR processing failed.']], 200);
+        Carbon::setTestNow(Carbon::now()->addSeconds(AiServiceRequests::FIRST_POLL_SECONDS));
+        $this->get($this->url('req-fail-1'), static::AJAX)->assertOk()->assertJson(['result' => false, 'status' => AiServiceRequest::FAILED]);
+
+        // waited too long: expired
+        $answer = Http::response(['request_id' => 'req-slow-1', 'status' => 'accepted'], 202);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertOk();
+        $answer = Http::response(['request_id' => 'req-slow-1', 'status' => 'processing'], 200);
+        Carbon::setTestNow(Carbon::now()->addMinutes(AiServiceRequests::PENDING_MINUTES + 1));
+        $this->get($this->url('req-slow-1'), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::FAILED, 'code' => 'expired']);
+    }
+
+    public function testTheShapeOfTheResult(): void
+    {
+        $this->assertSame([], OcrMarketShape::values(null, ['a']));
+        $this->assertSame(
+            ['a' => 'x', 'c' => '12'],
+            OcrMarketShape::values(['a' => ['value' => ' x ', 'value_type' => 'text'], 'b' => ['value' => ''], 'c' => ['value' => 12], 'd' => ['value' => 'y']], ['a', 'b', 'c'])
+        );
+        $field = OcrMarketShape::field('select', 'select', ['Kind'], ['A', 'B']);
+        $this->assertSame(['column_name' => 'select', 'value_type' => 'select', 'keywords' => ['Kind'], 'default_value' => null, 'options' => ['A', 'B']], $field);
+        $this->assertArrayNotHasKey('options', OcrMarketShape::field('text', 'text', ['Name']));
+        $this->assertTrue(AiServiceOcr::supports('a.PDF', 10));
+        $this->assertFalse(AiServiceOcr::supports('a.gif', 10));
+        $this->assertFalse(AiServiceOcr::supports('a.png', 0));
+        $this->assertFalse(AiServiceOcr::supports('a.png', OcrMarketShape::MAX_BYTES + 1));
+    }
+}

@@ -60,10 +60,12 @@ class AiServiceRequests
      * @param string $path under {host}/api/ (letters, digits, "_", "-", "/" only)
      * @param array<string, mixed> $body
      * @param array<string, string> $headers as X-Idempotency-Key
+     * @param array<int, array{name: string, contents: string, filename: string}> $files sent as multipart
+     *   with the body as its parts (the OCR: the document); none: JSON
      * @throws AiServiceException
      * @throws \InvalidArgumentException a path that is not one of the service
      */
-    public static function submit(string $actionType, string $path, array $body, array $headers = [], ?int $userId = null): AiServiceRequest
+    public static function submit(string $actionType, string $path, array $body, array $headers = [], ?int $userId = null, array $files = []): AiServiceRequest
     {
         if (!AiService::enabled()) {
             throw new AiServiceException(AiServiceException::DISABLED);
@@ -72,7 +74,15 @@ class AiServiceRequests
             throw new \InvalidArgumentException('The path of the AI service is not valid.');
         }
         try {
-            $answer = static::client()->post($path, $body, $headers);
+            if (count($files) > 0) {
+                $parts = [];
+                foreach ($body as $name => $value) {
+                    $parts[strval($name)] = is_scalar($value) ? strval($value) : strval(json_encode($value, JSON_UNESCAPED_UNICODE));
+                }
+                $answer = static::client()->postMultipart($path, $parts, $files, $headers);
+            } else {
+                $answer = static::client()->post($path, $body, $headers);
+            }
         } catch (AiServiceException $e) {
             if ($e->tokenRejected()) {
                 static::notifyInvalidToken();

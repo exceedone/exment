@@ -284,6 +284,9 @@ class Define
         'ai_service_rag' => ['type' => 'boolean', 'default' => '0', 'group' => 'ai_service'],
         'ai_service_key' => ['type' => 'password', 'group' => 'ai_service_secret', 'data_key' => true],
         'ai_service_token_notice_at' => ['type' => 'datetime', 'group' => 'ai_service_state'],
+        // which AI each feature uses (ISS03119, stage 2, AiServiceFeatures): "service" (the AI of
+        // exments.com) or "byo" (the AI of the site's own key; the default: nothing goes to exments.com)
+        'ai_service_ocr' => ['default' => 'byo', 'group' => 'ai_service'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

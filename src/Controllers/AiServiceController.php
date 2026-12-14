@@ -2,10 +2,12 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Model\AiServiceRequest;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AiService\AiService;
 use Exceedone\Exment\Services\AiService\AiServiceClient;
 use Exceedone\Exment\Services\AiService\AiServiceException;
+use Exceedone\Exment\Services\AiService\AiServiceFeatures;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Form\Tools;
@@ -29,6 +31,9 @@ class AiServiceController extends SystemSettingPageControllerBase
 
     /** The features of the service the page names (GET /api/ai/site: features). */
     public const FEATURES = ['chatbot', 'rag', 'ocr', 'assistant'];
+
+    /** The requests the page shows. */
+    public const SENT_ROWS = 50;
 
     public function __construct()
     {
@@ -65,6 +70,8 @@ class AiServiceController extends SystemSettingPageControllerBase
         $box = new Box($this->title(), $this->form());
         $box->tools(new Tools\SystemChangePageMenu());
         $content->row($box);
+        // what was sent (never the data): the last requests
+        $content->row(new Box(strval(exmtrans('ai_service.sent.header')), $this->sentHtml()));
         return $content;
     }
 
@@ -76,6 +83,7 @@ class AiServiceController extends SystemSettingPageControllerBase
         return [
             'ai_service_host' => strval(System::ai_service_host() ?? ''),
             'ai_service_rag' => AiService::rag() ? '1' : '0',
+            'ai_service_ocr' => AiServiceFeatures::choice(AiServiceFeatures::OCR),
         ];
     }
 
@@ -124,6 +132,67 @@ class AiServiceController extends SystemSettingPageControllerBase
             $form->switchbool('ai_service_rag', exmtrans('ai_service.rag'))
                 ->help(exmtrans('ai_service.help.rag'));
         }
+
+        // which AI each feature uses (only the features wired to the service)
+        $form->radio('ai_service_ocr', exmtrans('ai_service.ocr.choice'))
+            ->options([
+                AiServiceFeatures::SERVICE => exmtrans('ai_service.choices.service'),
+                AiServiceFeatures::BYO => exmtrans('ai_service.choices.byo'),
+            ])
+            ->default(AiServiceFeatures::BYO)
+            ->help(exmtrans('ai_service.ocr.choice_help'));
+    }
+
+    /**
+     * The last requests sent to the service: the date, the feature, the person, the table, the size,
+     * how many were masked, and the state (never what was sent or answered).
+     */
+    protected function sentHtml(): string
+    {
+        $rows = [];
+        try {
+            if (AiServiceRequest::tableExists()) {
+                $rows = AiServiceRequest::query()->orderByDesc('id')->limit(static::SENT_ROWS)->get();
+            }
+        } catch (\Throwable $e) {
+            $rows = [];
+        }
+        if (count($rows) === 0) {
+            return '<p class="text-muted" data-ai-service-sent>' . esc_html(exmtrans('ai_service.sent.empty')) . '</p>';
+        }
+        $html = '<p class="text-muted small">' . esc_html(exmtrans('ai_service.sent.help', ['count' => static::SENT_ROWS])) . '</p>'
+            . '<table class="table table-condensed" data-ai-service-sent><thead><tr>';
+        foreach (['date', 'feature', 'user', 'target', 'size', 'masked', 'status'] as $column) {
+            $html .= '<th>' . esc_html(exmtrans('ai_service.sent.' . $column)) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        foreach ($rows as $row) {
+            /** @var AiServiceRequest $row */
+            $feature = in_array($row->action_type, static::FEATURES, true) ? strval(exmtrans('ai_service.features.' . $row->action_type)) : strval($row->action_type);
+            $status = strval(exmtrans('ai_service.sent.statuses.' . (in_array($row->status, AiServiceRequest::STATUSES, true) ? $row->status : AiServiceRequest::PENDING)));
+            if ($row->status === AiServiceRequest::FAILED && !is_nullorempty($row->error_code)) {
+                $status .= ' (' . strval($row->error_code) . ')';
+            }
+            $html .= '<tr>'
+                . '<td>' . esc_html(strval($row->created_at)) . '</td>'
+                . '<td>' . esc_html($feature) . '</td>'
+                . '<td>' . esc_html(is_null($row->created_user_id) ? '-' : strval(getUserName($row->created_user_id))) . '</td>'
+                . '<td>' . esc_html($this->targetName($row->target)) . '</td>'
+                . '<td>' . esc_html(is_null($row->bytes_sent) ? '-' : bytesToHuman($row->bytes_sent)) . '</td>'
+                . '<td>' . esc_html(is_null($row->masked) ? '-' : strval($row->masked)) . '</td>'
+                . '<td>' . esc_html($status) . '</td>'
+                . '</tr>';
+        }
+        return $html . '</tbody></table>';
+    }
+
+    protected function targetName(?string $tableName): string
+    {
+        if (is_nullorempty($tableName)) {
+            return '-';
+        }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent($tableName);
+        return isset($table) ? strval($table->table_view_name) : strval($tableName);
     }
 
     /**
@@ -227,6 +296,9 @@ class AiServiceController extends SystemSettingPageControllerBase
         }
         if (AiService::ragSource() === AiService::SOURCE_SCREEN) {
             System::ai_service_rag(boolval($request->input('ai_service_rag')));
+        }
+        if ($request->has('ai_service_ocr')) {
+            AiServiceFeatures::save(AiServiceFeatures::OCR, strval($request->input('ai_service_ocr')));
         }
         if (AiService::keySource() !== AiService::SOURCE_SERVER) {
             $new = trim(strval($request->input('ai_service_key_new')));

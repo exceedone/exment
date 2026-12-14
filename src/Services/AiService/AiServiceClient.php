@@ -40,12 +40,13 @@ class AiServiceClient
         return $this->key ?? AiService::key();
     }
 
-    protected function http(): PendingRequest
+    protected function http(bool $json = true): PendingRequest
     {
         $key = strval($this->key());
-        return Http::withToken($key)
-            ->acceptJson()
-            ->asJson()
+        $http = Http::withToken($key)->acceptJson();
+        // a multipart body has its own Content-Type (with its boundary): not the one of JSON
+        $http = $json ? $http->asJson() : $http->asMultipart();
+        return $http
             ->timeout(max(1, intval(config('exment.ai_service.timeout', 30))))
             ->connectTimeout(max(1, intval(config('exment.ai_service.connect_timeout', 10))))
             ->withoutRedirecting();
@@ -94,6 +95,30 @@ class AiServiceClient
         $url = $this->url($path);
         try {
             $response = $this->http()->withHeaders($headers)->post($url, $body);
+        } catch (\Throwable $e) {
+            throw new AiServiceException(AiServiceException::UNREACHABLE, 0, null, get_class($e));
+        }
+        return static::decode($response, false);
+    }
+
+    /**
+     * POST {host}/api/{path} (multipart: the fields as parts, and the files)
+     *
+     * @param array<string, string> $fields
+     * @param array<int, array{name: string, contents: string, filename: string}> $files
+     * @param array<string, string> $headers
+     * @return array<string, mixed>
+     * @throws AiServiceException
+     */
+    public function postMultipart(string $path, array $fields, array $files, array $headers = []): array
+    {
+        $url = $this->url($path);
+        try {
+            $http = $this->http(false)->withHeaders($headers);
+            foreach ($files as $file) {
+                $http = $http->attach($file['name'], $file['contents'], $file['filename']);
+            }
+            $response = $http->post($url, $fields);
         } catch (\Throwable $e) {
             throw new AiServiceException(AiServiceException::UNREACHABLE, 0, null, get_class($e));
         }

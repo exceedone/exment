@@ -1,0 +1,141 @@
+<?php
+
+namespace Exceedone\Exment\Controllers;
+
+use Carbon\Carbon;
+use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Model\AiServiceRequest;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\AiService\AiService;
+use Exceedone\Exment\Services\AiService\AiServiceException;
+use Exceedone\Exment\Services\AiService\AiServiceFeatures;
+use Exceedone\Exment\Services\AiService\AiServiceOcr;
+use Exceedone\Exment\Services\AiService\AiServiceRequests;
+use Exceedone\Exment\Services\Features;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+
+/**
+ * AI-OCR with the AI of exments.com on the form of a new row (ISS03119, stage 2): the document is
+ * sent (submit), then the form asks for the result (status) until the AI read it; the values fill
+ * the fields of the form.
+ *
+ * Not found while the connection is off or AI-OCR is not set to exments.com, and for a table "Hidden
+ * from AI". Only for the people who may add rows to the table; a result only for the person who asked.
+ */
+class AiServiceOcrController extends Controller
+{
+    /**
+     * @return JsonResponse|\Symfony\Component\HttpFoundation\Response
+     */
+    public function submit(Request $request, string $tableKey)
+    {
+        $table = $this->table($tableKey);
+        if (!($table instanceof CustomTable)) {
+            return $table;
+        }
+        $file = $request->file('file');
+        if (!($file instanceof \Illuminate\Http\UploadedFile) || !$file->isValid()
+            || !AiServiceOcr::supports(strval($file->getClientOriginalName()), intval($file->getSize()))) {
+            return $this->error(strval(exmtrans('ai_service.ocr.file_invalid', ['max' => '20MB'])), 'file_invalid', 422);
+        }
+        $path = $file->getRealPath();
+        $contents = is_string($path) ? file_get_contents($path) : false;
+        if (!is_string($contents)) {
+            return $this->error(strval(exmtrans('ai_service.ocr.file_invalid', ['max' => '20MB'])), 'file_invalid', 422);
+        }
+        try {
+            $row = AiServiceOcr::submit($table, $contents, strval($file->getClientOriginalName()));
+        } catch (AiServiceException $e) {
+            // the page to buy credits: for the system administrators
+            $user = \Exment::user();
+            $buyUrl = isset($user) && $user->hasPermission(Permission::SYSTEM) ? $e->buyUrl : null;
+            return $this->error($e->text(), $e->errorCode, 422, $buyUrl);
+        } catch (\InvalidArgumentException $e) {
+            return $this->error(strval(exmtrans('ai_service.ocr.no_columns')), 'no_columns', 422);
+        }
+        return response()->json(['result' => true, 'request_id' => $row->request_id, 'status' => $row->status]);
+    }
+
+    /**
+     * The state of a request: pending (ask again), completed (the values, given once) or failed.
+     *
+     * @return JsonResponse|\Symfony\Component\HttpFoundation\Response
+     */
+    public function status(Request $request, string $tableKey, string $requestId)
+    {
+        $table = $this->table($tableKey);
+        if (!($table instanceof CustomTable)) {
+            return $table;
+        }
+        /** @var AiServiceRequest|null $row */
+        $row = AiServiceRequest::query()
+            ->where('request_id', $requestId)
+            ->where('action_type', AiServiceOcr::ACTION_TYPE)
+            ->where('target', $table->table_name)
+            ->where('created_user_id', \Exment::getUserId())
+            ->first();
+        if (is_null($row)) {
+            return response()->json(['result' => false, 'message' => 'not found'], 404);
+        }
+        // the form asks often; the service only when the time of the request came (or it waited too long)
+        if ($row->isOpen() && (is_null($row->next_poll_at) || Carbon::now()->greaterThanOrEqualTo($row->next_poll_at)
+            || (isset($row->expires_at) && Carbon::now()->greaterThanOrEqualTo($row->expires_at)))) {
+            $row = AiServiceRequests::poll($row);
+        }
+        if ($row->isOpen()) {
+            return response()->json(['result' => true, 'status' => AiServiceRequest::PENDING]);
+        }
+        if ($row->status === AiServiceRequest::FAILED) {
+            return response()->json([
+                'result' => false,
+                'status' => AiServiceRequest::FAILED,
+                'code' => $row->error_code,
+                'message' => AiServiceException::textOf(strval($row->error_code)),
+            ]);
+        }
+        $values = AiServiceOcr::values($row, $table);
+        // given once: what the AI read is not kept
+        $row->setOutput(null);
+        $row->save();
+        return response()->json([
+            'result' => true,
+            'status' => AiServiceRequest::COMPLETED,
+            'values' => (object)$values,
+            'message' => strval(exmtrans('ai_service.ocr.filled', ['count' => count($values)])),
+        ]);
+    }
+
+    /**
+     * The table, or the answer refusing it.
+     *
+     * @return CustomTable|\Symfony\Component\HttpFoundation\Response
+     */
+    protected function table(string $tableKey)
+    {
+        if (!AiService::enabled()) {
+            return Features::deny(AiService::FEATURE, request());
+        }
+        $table = CustomTable::getEloquent($tableKey);
+        if (!isset($table) || !AiServiceFeatures::usesService(AiServiceFeatures::OCR) || AiDataFilter::tableHidden($table)) {
+            return response()->json(['result' => false, 'message' => 'not found'], 404);
+        }
+        if ($table->enableCreate() !== true) {
+            return response()->json(['result' => false, 'message' => strval(\Exceedone\Exment\Enums\ErrorCode::PERMISSION_DENY()->getMessage())], 403);
+        }
+        return $table;
+    }
+
+    protected function error(string $message, string $code, int $status, ?string $buyUrl = null): JsonResponse
+    {
+        return response()->json(array_filter([
+            'result' => false,
+            'code' => $code,
+            'message' => $message,
+            'toastr' => $message,
+            'buy_url' => $buyUrl,
+        ], fn ($value) => !is_null($value)), $status);
+    }
+}
