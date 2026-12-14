@@ -3,7 +3,15 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Model\BrowserLog;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\DataAccessLog;
+use Exceedone\Exment\Model\LoginLog;
+use Exceedone\Exment\Model\McpLog;
+use Exceedone\Exment\Model\PermissionChangeLog;
+use Exceedone\Exment\Services\AccountSuspensions;
+use Exceedone\Exment\Services\AiVia;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -41,6 +49,20 @@ class HasColumnCacheApiTest extends ApiTestBase
         config(['exment.use_cache' => $this->useCacheBefore]);
         System::clearRequestSession();
         parent::tearDown();
+    }
+
+    /**
+     * A new request of a new PHP-FPM process: what the process kept is forgotten too.
+     */
+    protected function newProcess(): void
+    {
+        System::clearRequestSession();
+        \Auth::forgetGuards();
+        foreach ([DataAccessLog::class, LoginLog::class, BrowserLog::class, McpLog::class, PermissionChangeLog::class] as $log) {
+            $log::resetTableExists();
+        }
+        AiVia::reset();
+        AccountSuspensions::forgetColumns();
     }
 
     /**
@@ -83,9 +105,13 @@ class HasColumnCacheApiTest extends ApiTestBase
                 $counts = [];
                 // the first request (it reads the listings and keeps them), then the next one
                 foreach (['first', 'next'] as $turn) {
-                    System::clearRequestSession();
-                    \Auth::forgetGuards();
+                    $this->newProcess();
                     $queries = $this->schemaQueriesOf(function () use ($url, $token) {
+                        // what a new PHP-FPM request asks while the application starts (the providers,
+                        // the middleware): the tables of Exment
+                        foreach ([SystemTableName::SYSTEM, SystemTableName::CUSTOM_TABLE, SystemTableName::PLUGIN, SystemTableName::LOGIN_USER, SystemTableName::LOGIN_SETTINGS] as $name) {
+                            $this->assertTrue(hasTable($name), $name);
+                        }
                         $this->withHeaders(['Authorization' => "Bearer $token"])->get($url)->assertOk();
                     });
                     $counts[$turn] = count($queries);
@@ -93,7 +119,7 @@ class HasColumnCacheApiTest extends ApiTestBase
                         $this->assertSame([], $queries, "$url asked the schema again (EXMENT_USE_CACHE=" . ($useCache ? 'true' : 'false') . ')');
                     }
                 }
-                fwrite(STDERR, sprintf("\n[hasColumn] EXMENT_USE_CACHE=%s GET %s: %d queries of the schema in the first request, %d in the next\n", $useCache ? 'true' : 'false', strval(parse_url($url, PHP_URL_PATH)) . (parse_url($url, PHP_URL_QUERY) ? '?' . parse_url($url, PHP_URL_QUERY) : ''), $counts['first'], $counts['next']));
+                fwrite(STDERR, sprintf("\n[schema cache] EXMENT_USE_CACHE=%s GET %s: %d queries of the schema in the first request, %d in the next\n", $useCache ? 'true' : 'false', strval(parse_url($url, PHP_URL_PATH)) . (parse_url($url, PHP_URL_QUERY) ? '?' . parse_url($url, PHP_URL_QUERY) : ''), $counts['first'], $counts['next']));
             }
         }
     }

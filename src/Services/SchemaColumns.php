@@ -34,14 +34,65 @@ final class SchemaColumns
     /**
      * The columns of a table (empty when it is not there).
      *
+     * @param string|null $connection a connection of config/database.php, null: the default
      * @return array<int, string>
      */
-    public static function listing(string $table): array
+    public static function listing(string $table, ?string $connection = null): array
     {
-        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table);
-        $columns = System::requestSession($key, function () use ($table) {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, (isset($connection) ? $connection . ':' : '') . $table);
+        return static::kept($key, 'columns:' . $table, $connection, function () use ($table, $connection) {
+            return DB::connection($connection)->getSchemaBuilder()->getColumnListing($table);
+        });
+    }
+
+    /**
+     * Whether a table has a column (the name compared as Schema::hasColumn() does, case aside).
+     *
+     * @param string|null $connection a connection of config/database.php, null: the default
+     */
+    public static function hasColumn(string $table, string $column, ?string $connection = null): bool
+    {
+        return in_array(strtolower($column), array_map('strtolower', static::listing($table, $connection)), true);
+    }
+
+    /**
+     * The tables of the database of a connection (its own schema, unqualified).
+     *
+     * @param string|null $connection a connection of config/database.php, null: the default
+     * @return array<int, string>
+     */
+    public static function tables(?string $connection = null): array
+    {
+        $key = Define::SYSTEM_KEY_SESSION_ALL_DATABASE_TABLE_NAMES . (isset($connection) ? ':' . $connection : '');
+        return static::kept($key, 'tables', $connection, function () use ($connection) {
+            $schema = DB::connection($connection)->getSchemaBuilder();
+            return $schema->getTableListing($schema->getCurrentSchemaName(), false);
+        });
+    }
+
+    /**
+     * Whether the database of a connection has a table (the name compared as the schema of MySQL
+     * compares it, case aside).
+     *
+     * @param string|null $connection a connection of config/database.php, null: the default
+     */
+    public static function hasTable(string $table, ?string $connection = null): bool
+    {
+        $tables = static::tables($connection);
+        return in_array($table, $tables, true) || in_array(strtolower($table), array_map('strtolower', $tables), true);
+    }
+
+    /**
+     * A listing kept for the request and, under the version of the schema, in the cache store.
+     *
+     * @param \Closure(): array<mixed> $read
+     * @return array<int, string>
+     */
+    private static function kept(string $requestKey, string $what, ?string $connection, \Closure $read): array
+    {
+        $listing = System::requestSession($requestKey, function () use ($what, $connection, $read) {
             $version = static::version();
-            $storeKey = isset($version) ? static::storeKey($version, $table) : null;
+            $storeKey = isset($version) ? static::storeKey($version, $what, $connection) : null;
             if (isset($storeKey)) {
                 try {
                     $kept = System::keptStore()->get($storeKey);
@@ -53,18 +104,18 @@ final class SchemaColumns
                 }
             }
 
-            $columns = array_map('strval', DB::connection()->getSchemaBuilder()->getColumnListing($table));
+            $listing = array_values(array_map('strval', $read()));
 
             if (isset($storeKey)) {
                 try {
-                    System::keptStore()->put($storeKey, $columns, Define::CACHE_CLEAR_MINUTE);
+                    System::keptStore()->put($storeKey, $listing, Define::CACHE_CLEAR_MINUTE);
                 } catch (\Throwable $e) {
                     // read again next time
                 }
             }
-            return $columns;
+            return $listing;
         });
-        return is_array($columns) ? $columns : [];
+        return is_array($listing) ? $listing : [];
     }
 
     /**
@@ -92,7 +143,7 @@ final class SchemaColumns
     public static function changed(): void
     {
         System::clearRequestSessionPrefix(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, ''));
-        System::clearRequestSession(Define::SYSTEM_KEY_SESSION_ALL_DATABASE_TABLE_NAMES);
+        System::clearRequestSessionPrefix(Define::SYSTEM_KEY_SESSION_ALL_DATABASE_TABLE_NAMES);
         System::clearRequestSession(static::REQUEST_VERSION);
         AccountSuspensions::forgetColumns();
 
@@ -123,10 +174,10 @@ final class SchemaColumns
         return preg_match('/^\s*(create|alter|drop|rename|exec\s+sp_rename|sp_rename)\b/i', $sql) === 1;
     }
 
-    private static function storeKey(string $version, string $table): string
+    private static function storeKey(string $version, string $what, ?string $connection): string
     {
         try {
-            $database = strval(DB::connection()->getDatabaseName());
+            $database = strval(DB::connection($connection)->getDatabaseName());
         } catch (\Throwable $e) {
             $database = '';
         }
@@ -134,6 +185,6 @@ final class SchemaColumns
         // of Exment, under its generation too (read for the request already): clearing the cache
         // reads the listings again as well
         $generation = boolval(config('exment.use_cache', false)) ? System::cacheGeneration() . ':' : '';
-        return System::STORE_KEY_PREFIX . 'schema:' . $generation . $version . ':' . md5($database) . ':' . $table;
+        return System::STORE_KEY_PREFIX . 'schema:' . $generation . $version . ':' . md5(strval($connection) . '|' . $database) . ':' . $what;
     }
 }

@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
@@ -28,6 +29,8 @@ class HasColumnCacheTest extends FeatureTestBase
     protected const TABLE = 'exm_test_hascolumn_cache';
 
     protected const MIGRATED_TABLE = 'exm_test_hascolumn_migrated';
+
+    protected const MOVED_LOG_TABLE = 'exm_test_data_access_logs_moved';
 
     /** @var mixed */
     private $useCacheBefore;
@@ -56,6 +59,10 @@ class HasColumnCacheTest extends FeatureTestBase
     {
         Schema::dropIfExists(static::TABLE);
         Schema::dropIfExists(static::MIGRATED_TABLE);
+        if (Schema::hasTable(static::MOVED_LOG_TABLE) && !Schema::hasTable('data_access_logs')) {
+            Schema::rename(static::MOVED_LOG_TABLE, 'data_access_logs');
+        }
+        DataAccessLog::resetTableExists();
         if (isset($this->customTableName)) {
             $table = CustomTable::where('table_name', $this->customTableName)->first();
             if (isset($table)) {
@@ -125,8 +132,15 @@ class HasColumnCacheTest extends FeatureTestBase
 
         // not there yet: kept as such
         $this->assertFalse(hasColumn(static::TABLE, 'first_column'));
+        $this->assertFalse(hasTable(static::TABLE));
+        $this->assertFalse(SchemaColumns::hasTable(static::TABLE));
         $this->nextRequest();
-        $this->assertSame([], $this->schemaQueriesOf(fn () => $this->assertFalse(hasColumn(static::TABLE, 'first_column'))), 'kept from the request before');
+        $this->assertSame([], $this->schemaQueriesOf(function () {
+            $this->assertFalse(hasColumn(static::TABLE, 'first_column'));
+            $this->assertFalse(hasTable(static::TABLE));
+            $this->assertFalse(SchemaColumns::hasTable(static::TABLE));
+            $this->assertTrue(hasTable('systems'));
+        }), 'kept from the request before');
 
         // the table made: seen at once, in this request and the next
         $versionBefore = SchemaColumns::version();
@@ -135,7 +149,11 @@ class HasColumnCacheTest extends FeatureTestBase
             $table->string('first_column')->nullable();
         });
         $this->assertTrue(hasColumn(static::TABLE, 'first_column'), 'the table made, in the same request');
+        $this->assertTrue(hasTable(static::TABLE), 'the table made, in the same request');
+        $this->assertTrue(SchemaColumns::hasTable(static::TABLE));
         $this->nextRequest();
+        $this->assertTrue(hasTable(static::TABLE), 'the table made, in the next request');
+        $this->assertTrue(SchemaColumns::hasTable(static::TABLE));
         $this->assertNotSame($versionBefore, SchemaColumns::version(), 'a new version of the schema');
         $this->assertTrue(hasColumn(static::TABLE, 'first_column'), 'the table made, in the next request');
         $this->nextRequest();
@@ -170,8 +188,49 @@ class HasColumnCacheTest extends FeatureTestBase
         // the table dropped
         Schema::drop(static::TABLE);
         $this->assertFalse(hasColumn(static::TABLE, 'third_column'), 'the table dropped, in the same request');
+        $this->assertFalse(hasTable(static::TABLE), 'the table dropped, in the same request');
         $this->nextRequest();
         $this->assertFalse(hasColumn(static::TABLE, 'third_column'), 'the table dropped, in the next request');
+        $this->assertFalse(hasTable(static::TABLE), 'the table dropped, in the next request');
+        $this->assertFalse(SchemaColumns::hasTable(static::TABLE));
+        $this->nextRequest();
+        $this->assertSame([], $this->schemaQueriesOf(fn () => $this->assertFalse(hasTable(static::TABLE))), 'kept from the request before');
+    }
+
+    /**
+     * A log table asked by every request (DataAccessLog::tableExists() and the like): renamed away
+     * and back (as dropped and made), seen at once.
+     *
+     * @dataProvider useCache
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('useCache')]
+    public function testALogTable(bool $useCache): void
+    {
+        config(['exment.use_cache' => $useCache]);
+        System::clearCache();
+        $this->nextRequest();
+        DataAccessLog::resetTableExists();
+        $this->assertTrue(DataAccessLog::tableExists());
+
+        $this->nextRequest();
+        DataAccessLog::resetTableExists();
+        $this->assertSame([], $this->schemaQueriesOf(fn () => $this->assertTrue(DataAccessLog::tableExists())), 'kept from the request before');
+
+        Schema::rename('data_access_logs', static::MOVED_LOG_TABLE);
+        try {
+            DataAccessLog::resetTableExists();
+            $this->assertFalse(DataAccessLog::tableExists(), 'the table gone, in the same request');
+            $this->nextRequest();
+            DataAccessLog::resetTableExists();
+            $this->assertFalse(DataAccessLog::tableExists(), 'the table gone, in the next request');
+        } finally {
+            Schema::rename(static::MOVED_LOG_TABLE, 'data_access_logs');
+        }
+        DataAccessLog::resetTableExists();
+        $this->assertTrue(DataAccessLog::tableExists(), 'the table back, in the same request');
+        $this->nextRequest();
+        DataAccessLog::resetTableExists();
+        $this->assertTrue(DataAccessLog::tableExists(), 'the table back, in the next request');
     }
 
     /**
