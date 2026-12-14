@@ -245,7 +245,7 @@ class ExtendedBuilder extends Builder
      * a view and of a header are raw: "[exm__x].[id] desc" on SQL Server). A sort by id added
      * after such a query is the same column twice, which SQL Server refuses.
      *
-     * @param \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>|\Illuminate\Database\Query\Builder $query
+     * @param \Illuminate\Database\Eloquent\Builder<covariant \Illuminate\Database\Eloquent\Model>|\Illuminate\Database\Query\Builder $query
      */
     public static function sortsById($query, string $table): bool
     {
