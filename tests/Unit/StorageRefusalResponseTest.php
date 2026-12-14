@@ -13,6 +13,9 @@ use Illuminate\Http\Request;
  */
 class StorageRefusalResponseTest extends UnitTestBase
 {
+    /**
+     * @param array<mixed> $headers
+     */
     private function request(string $method, string $path, array $headers = []): Request
     {
         $server = [];
