@@ -20,7 +20,7 @@ class CheckConnectionCommand extends AdminInstallCommand
      *
      * @var string
      */
-    protected $description = 'Check connection database, if connect, return 1.';
+    protected $description = 'Check the connection of the database: exit code 0 when connected, 1 when not.';
 
     /**
      * Create a new command instance.
@@ -35,7 +35,9 @@ class CheckConnectionCommand extends AdminInstallCommand
     }
 
     /**
-     * Execute the console command.
+     * Execute the console command: "Connected" and 0 (success) when the database is connected,
+     * "Not Connected" and 1 (failure) when not, as other commands (before 7.3.13 / 8.0.0 it was
+     * the other way around).
      *
      * @return int
      */
@@ -43,9 +45,9 @@ class CheckConnectionCommand extends AdminInstallCommand
     {
         if (\ExmentDB::canConnection()) {
             $this->line('Connected');
-            return 1;
+            return self::SUCCESS;
         }
         $this->error('Not Connected');
-        return 0;
+        return self::FAILURE;
     }
 }
