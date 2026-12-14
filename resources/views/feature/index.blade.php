@@ -559,9 +559,20 @@
             if (el.defaultChecked && !el.checked) { stops.push(el.getAttribute('data-feature-stop')); }
         });
         form.querySelectorAll('[data-feature-all]').forEach(function (el) {
-            // everyone -> only the role groups chosen
+            if (el.value !== '0') { return; }
+            // only the role groups chosen, and none chosen: the system administrators only (as it is saved)
+            var box = el.parentNode ? el.parentNode.querySelector('[data-feature-groups]') : null;
+            var boxes = box ? Array.prototype.slice.call(box.querySelectorAll('input[type="checkbox"]')) : [];
+            var chosen = boxes.filter(function (c) { return c.checked; }).length;
             var groupsOnly = el.querySelector('option[value="0"]');
-            if (el.value === '0' && groupsOnly && !groupsOnly.defaultSelected) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
+            var fromAll = !!groupsOnly && !groupsOnly.defaultSelected;
+            var changed = fromAll || boxes.some(function (c) { return c.defaultChecked !== c.checked; });
+            if (chosen === 0) {
+                if (changed) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_none_confirm'))); }
+                return;
+            }
+            // everyone -> only the role groups chosen
+            if (fromAll) { stops.push(el.getAttribute('data-feature-label') + ' / ' + @json(exmtrans('feature.who_groups'))); }
         });
         if (stops.length > 0 && !confirm(@json(exmtrans('feature.confirm_stop')) + '\n\n- ' + stops.join('\n- '))) {
             e.preventDefault();

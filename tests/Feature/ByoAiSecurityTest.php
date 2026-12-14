@@ -495,6 +495,11 @@ class ByoAiSecurityTest extends FeatureTestBase
         // the page: for the system administrators (and Audit), never the data
         $html = strval($this->get(admin_url('ai_usage/records') . '?from=2027-04-01&to=2027-04-30')->assertOk()->getContent());
         $this->assertStringContainsString('data-ai-records', $html);
+        // the CSV is downloaded, not opened by pjax
+        $this->assertSame(1, preg_match('/<a [^>]*data-ai-records-csv[^>]*>/', $html, $link));
+        $this->assertStringContainsString('data-nopjax', $link[0]);
+        $this->assertStringContainsString(' download', $link[0]);
+        $this->assertStringContainsString('records.csv', $link[0]);
         $this->assertStringContainsString('claude-opus-5-5', $html);
         $this->assertStringContainsString('claude-haiku-5-5', $html);
         $this->assertStringContainsString('rate_limit', $html);
@@ -508,10 +513,13 @@ class ByoAiSecurityTest extends FeatureTestBase
         // the CSV
         $response = $this->get(admin_url('ai_usage/records.csv') . '?from=2027-04-01&to=2027-04-30');
         $response->assertOk();
+        $this->assertStringStartsWith('text/csv', strval($response->headers->get('Content-Type')));
         $csv = strval($response->streamedContent());
         $lines = array_values(array_filter(preg_split('/\r\n|\n/', $csv) ?: []));
         $this->assertCount(4, $lines);
-        $this->assertStringContainsString(implode(',', AiRecords::COLUMNS), $lines[0]);
+        // the header: the labels of the columns of the page
+        $labels = array_map(fn ($column) => strval(exmtrans('byo_ai_security.records.columns.' . $column)), AiRecords::COLUMNS);
+        $this->assertSame($labels, str_getcsv(substr($lines[0], 3), ',', '"', ''));
         $this->assertStringContainsString('claude-opus-5-5', $lines[1]);
         $this->assertStringContainsString('0.5000', $lines[1]);
         $this->assertStringNotContainsString('ACME', $csv);
@@ -524,6 +532,37 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertNotSame(200, $this->get(admin_url('ai_usage/records'), static::AJAX)->getStatusCode());
         $this->assertNotSame(200, $this->get(admin_url('ai_usage/records.csv'), static::AJAX)->getStatusCode());
+    }
+
+    public function testTheCsvOfTheDataGivenToAiIsDownloaded(): void
+    {
+        $this->login();
+        $html = strval($this->get(admin_url('ai_usage'))->assertOk()->getContent());
+        $this->assertSame(1, preg_match('/<a [^>]*data-ai-usage-csv[^>]*>/', $html, $link));
+        $this->assertStringContainsString('data-nopjax', $link[0]);
+        $this->assertStringContainsString(' download', $link[0]);
+        $this->assertSame(1, preg_match('/href="([^"]+)"/', $link[0], $href));
+        $response = $this->get(html_entity_decode($href[1]));
+        $response->assertOk();
+        $this->assertStringStartsWith('text/csv', strval($response->headers->get('Content-Type')));
+    }
+
+    public function testTheWordsOfTheScreens(): void
+    {
+        $ja = require exment_package_path('resources/lang/ja/exment.php');
+        // the consent: what is masked, plainly
+        $this->assertStringContainsString('いっしょに送る列の名前と選択肢だけを伏せ字にします', $ja['byo_ai_security']['consent']['text']);
+        $this->assertStringNotContainsString('＝', $ja['byo_ai_security']['consent']['text']);
+        // one name: the AI agents (as Feature management names them)
+        foreach (['ai_agent', 'ai_guard', 'ai_usage', 'ai_masking', 'byo_ai_security'] as $key) {
+            $this->assertStringNotContainsString('AI 作業者', strval(json_encode($ja[$key], JSON_UNESCAPED_UNICODE)), $key);
+        }
+        $this->assertSame('使った人', $ja['byo_ai_security']['records']['columns']['user']);
+
+        // Feature management: "only the role groups chosen" with none chosen says who may use it then
+        $this->login();
+        $this->get(admin_url('feature'))->assertOk()
+            ->assertSee(json_encode(strval(exmtrans('feature.who_none_confirm')), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), false);
     }
 
     public function testNoCellOfTheCsvIsAFormula(): void
