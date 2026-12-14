@@ -66,9 +66,21 @@ namespace Exment {
          * @param val 
          * @param expand 
          * @param linkage_text 
+         * @param keepValue true: keep the chosen value(s) and do not fire 'change' (only select2 is
+         *     updated), so no other linkage runs. For a row of a child table that was copied (#3043).
          */
-        public linkage($target: JQuery<Element>, uri: string, val: any, expand?: any, linkage_text?: string) {
+        public linkage($target: JQuery<Element>, uri: string, val: any, expand?: any, linkage_text?: string, keepValue?: boolean) {
             var $d = $.Deferred();
+
+            // the chosen options, to be chosen again in the new list
+            let kept = [];
+            if (keepValue) {
+                $target.find('option').each(function (index, option: HTMLOptionElement) {
+                    if (option.selected && hasValue(option.value)) {
+                        kept.push({id: option.value, text: option.text});
+                    }
+                });
+            }
 
             // create querystring
             if (!hasValue(expand)) { expand = {}; }
@@ -88,12 +100,24 @@ namespace Exment {
                 $.each(json, function(index, d){
                     options.push({id: hasValue(d.id) ? d.id : '', text: d[linkage_text]});
                 })
+                // a kept value that is not in the list stays, with its text
+                $.each(kept, function(index, k){
+                    if (!options.some((o) => String(o.id) === String(k.id))) {
+                        options.push(k);
+                    }
+                });
 
                 $target.select2({
                     data: options,
                     "allowClear": true,
                     "placeholder": $target.next().find('.select2-selection__placeholder').text(),
-                }).trigger('change');
+                });
+                if (keepValue) {
+                    let values = kept.map((k) => k.id);
+                    $target.val(($target.prop('multiple') ? values : (values.length ? values[0] : '')) as any).trigger('change.select2');
+                } else {
+                    $target.trigger('change');
+                }
 
                 $d.resolve();
             });

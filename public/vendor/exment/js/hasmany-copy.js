@@ -6,9 +6,32 @@
  * into it, field by field. The record id and the delete flag are not copied: the
  * copy is a new record. A file is not copied either: a browser cannot put a file
  * into a file input, so the copy starts without one.
+ *
+ * While the values are put in, the new row (and the child table, while the row
+ * is added) has the attribute data-exment-row-copying: the form linkage
+ * (changedata, linkage) does not run for it then, so it does not overwrite or
+ * clear the copied values (#3043). The 'change' fired on the inputs still updates
+ * select2, switches and calculations. Edits after the copy run the linkage as usual.
  */
 (function ($) {
     'use strict';
+
+    var COPYING = 'data-exment-row-copying';
+
+    // run fn with the attribute on $el; it is taken off again even when fn throws
+    function whileCopying($el, fn) {
+        var marked = !$el.is('[' + COPYING + ']');
+        if (marked) {
+            $el.attr(COPYING, '1');
+        }
+        try {
+            return fn();
+        } finally {
+            if (marked) {
+                $el.removeAttr(COPYING);
+            }
+        }
+    }
 
     // relation[key][value][column] -> key
     function keyOf($row, column) {
@@ -120,14 +143,17 @@
             });
         });
 
-        // the plugins (select2, iCheck, switches, calculations) follow the inputs
-        $.each(changed, function (i, el) {
-            var $el = $(el);
-            if ($el.iCheck && $el.closest('[class*="icheckbox"], [class*="iradio"]').length) {
-                $el.iCheck('update');
-            }
-            syncSwitch($el);
-            $el.trigger('change');
+        // the plugins (select2, iCheck, switches, calculations) follow the inputs;
+        // the form linkage does not run for the row meanwhile (#3043)
+        whileCopying($dst, function () {
+            $.each(changed, function (i, el) {
+                var $el = $(el);
+                if ($el.iCheck && $el.closest('[class*="icheckbox"], [class*="iradio"]').length) {
+                    $el.iCheck('update');
+                }
+                syncSwitch($el);
+                $el.trigger('change');
+            });
         });
     }
 
@@ -200,15 +226,21 @@
             return;
         }
         var before = $container.find(rowSelector).toArray();
-        $add.trigger('click');
-        var $dst = $container.find(rowSelector).filter(function () {
-            return before.indexOf(this) < 0;
-        }).last();
+        var $dst = whileCopying($container, function () {
+            // the linkage that fills a new row from the parent does not run for the copy
+            $add.trigger('click');
+            var $added = $container.find(rowSelector).filter(function () {
+                return before.indexOf(this) < 0;
+            }).last();
+            if ($added.length) {
+                $added.insertAfter($src);
+                copyValues($src, $added, column);
+            }
+            return $added;
+        });
         if (!$dst.length) {
             return;
         }
-        $dst.insertAfter($src);
-        copyValues($src, $dst, column);
         $dst.stop().css('background-color', '#FFFFCC').animate({ backgroundColor: 'rgba(0,0,0,0.0)' }, 1000);
         $dst.trigger('admin_hasmany_row_change');
     }
