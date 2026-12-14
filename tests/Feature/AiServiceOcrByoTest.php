@@ -254,9 +254,11 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->model('claude-sonnet-5-5');
         $text = $this->column(ColumnType::TEXT);
         $valtext = $this->column(ColumnType::SELECT_VALTEXT);
+        $date = $this->column(ColumnType::DATE);
         Http::fake([static::MESSAGES_URL => Http::response($this->answer([
             $text->column_name => 'ACME Inc.',
             $valtext->column_name => 'BAR',
+            $date->column_name => '2027年4月5日',
         ]), 200)]);
         $contents = "\x89PNG\r\n\x1a\nfake image";
 
@@ -301,6 +303,8 @@ class AiServiceOcrByoTest extends FeatureTestBase
             ->assertJson(['status' => AiServiceRequest::COMPLETED])->json('values');
         $this->assertSame('ACME Inc.', $values[$text->column_name]);
         $this->assertSame('bar', $values[$valtext->column_name]);
+        // the same normalization as with exments.com
+        $this->assertSame('2027-04-05', $values[$date->column_name]);
         $row->refresh();
         $this->assertNull($row->output_data);
         Http::assertSentCount(1);
