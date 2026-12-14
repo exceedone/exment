@@ -10079,6 +10079,7 @@ ${document_summary}
             'blocked' => 'この URL は使えません（クラウドのメタデータ・リンクローカルのアドレス）。',
             'https_required' => '社内（localhost・プライベートのアドレス）でない URL は https:// にしてください。',
             'unresolved' => 'このホスト名のアドレスがわかりません。',
+            'private_blocked' => 'このサーバーでは、社内（localhost・プライベート）のアドレスは使えません。',
         ],
     ],
     'ai_ocr' => [

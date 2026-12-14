@@ -323,7 +323,8 @@ class AiGuardController extends SystemSettingPageControllerBase
         foreach (AiProviders::PROVIDERS as $provider) {
             $screen = is_array($settings[$provider] ?? null) ? $settings[$provider] : [];
             $field = 'ai_base_url_' . $provider;
-            if ($request->has($field)) {
+            // the addresses: never on the demo site (as the keys)
+            if ($request->has($field) && !DemoMode::enabled()) {
                 $url = trim(strval($request->get($field)));
                 $normalized = $url === '' ? '' : AiProviders::normalizeBaseUrl($url);
                 if (is_null($normalized)) {

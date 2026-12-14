@@ -10053,6 +10053,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'blocked' => 'Esta dirección no se puede usar (metadatos de la nube, dirección de enlace local).',
             'https_required' => 'Use https:// para una dirección que no sea interna (localhost o dirección privada).',
             'unresolved' => 'No se conoce la dirección de este nombre de host.',
+            'private_blocked' => 'En este servidor no se pueden usar direcciones internas (localhost, direcciones privadas).',
         ],
     ],
     'ai_ocr' => [

@@ -10,7 +10,9 @@ namespace Exceedone\Exment\Services\Ai;
  * - http or https only; no user, no query, no fragment
  * - never: the metadata of the clouds and link-local addresses (169.254.0.0/16, fe80::/10,
  *   fd00:ec2::254, metadata.google.internal...), 0.0.0.0/8, multicast
- * - http only to localhost and the private ranges (a local LLM, as Ollama); https elsewhere
+ * - http only to localhost and the private ranges (a local LLM, as Ollama); https elsewhere. A
+ *   server shared by many sites (a SaaS) refuses the private ranges altogether
+ *   (EXMENT_AI_ALLOW_PRIVATE_BASE_URL=false): its own network is not for its tenants
  * - the host resolved and its addresses checked when the address is saved AND before each call
  *   (an address that changes after the check, DNS rebinding: the call is pinned to the addresses
  *   checked, AiHttpProvider), and no redirect is followed
@@ -25,6 +27,8 @@ class AiEndpoint
     public const BLOCKED = 'blocked';
     public const HTTPS_REQUIRED = 'https_required';
     public const UNRESOLVED = 'unresolved';
+    /** A private address on a server that does not allow them (config exment.ai_agent.allow_private_base_url: a SaaS). */
+    public const PRIVATE_BLOCKED = 'private_blocked';
 
     /** The names of the metadata services of the clouds. */
     public const BLOCKED_HOSTS = [
@@ -106,6 +110,15 @@ class AiEndpoint
                 return $result;
             }
             $private = $private && static::inRanges($ip, static::PRIVATE_RANGES);
+        }
+        // any private address (with a public one too) on a server that does not allow them
+        $anyPrivate = false;
+        foreach ($ips as $ip) {
+            $anyPrivate = $anyPrivate || static::inRanges(static::unmapped($ip), static::PRIVATE_RANGES);
+        }
+        if ($anyPrivate && !boolval(config('exment.ai_agent.allow_private_base_url', true))) {
+            $result['reason'] = static::PRIVATE_BLOCKED;
+            return $result;
         }
         if ($scheme === 'http' && !$private) {
             $result['reason'] = static::HTTPS_REQUIRED;

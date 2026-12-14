@@ -10053,6 +10053,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'blocked' => 'Không dùng được địa chỉ này (metadata của đám mây, địa chỉ link-local).',
             'https_required' => 'Địa chỉ không phải nội bộ (localhost, địa chỉ riêng) thì phải dùng https://.',
             'unresolved' => 'Không tìm được địa chỉ của tên máy chủ này.',
+            'private_blocked' => 'Máy chủ này không cho dùng địa chỉ nội bộ (localhost, địa chỉ riêng).',
         ],
     ],
     'ai_ocr' => [

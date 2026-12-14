@@ -10053,6 +10053,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'blocked' => 'Diese Adresse ist nicht erlaubt (Cloud-Metadaten, Link-Local-Adresse).',
             'https_required' => 'Verwenden Sie https:// für eine Adresse, die nicht intern ist (localhost oder private Adresse).',
             'unresolved' => 'Die Adresse dieses Hostnamens ist nicht bekannt.',
+            'private_blocked' => 'Interne Adressen (localhost, private Adressen) sind auf diesem Server nicht erlaubt.',
         ],
     ],
     'ai_ocr' => [

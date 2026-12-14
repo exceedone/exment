@@ -10053,6 +10053,7 @@ ${document_summary}
             'blocked' => '이 주소는 사용할 수 없습니다(클라우드 메타데이터, 링크 로컬 주소).',
             'https_required' => '사내(localhost, 사설 주소)가 아닌 주소는 https://로 하세요.',
             'unresolved' => '이 호스트 이름의 주소를 알 수 없습니다.',
+            'private_blocked' => '이 서버에서는 사내(localhost, 사설) 주소를 사용할 수 없습니다.',
         ],
     ],
     'ai_ocr' => [

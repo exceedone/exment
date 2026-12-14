@@ -1898,6 +1898,9 @@ return [
         ],
         'timeout' => env('EXMENT_AI_AGENT_TIMEOUT', 120),
         'max_retries' => env('EXMENT_AI_AGENT_MAX_RETRIES', 2),
+        // the base URLs of the providers (set on the screen) may be localhost and the private ranges
+        // (a local LLM, as Ollama); false on a server shared by many sites (a SaaS)
+        'allow_private_base_url' => env('EXMENT_AI_ALLOW_PRIVATE_BASE_URL', true),
         // the wait before a retry of openai and gemini (milliseconds, longer at each retry)
         'retry_wait_ms' => env('EXMENT_AI_AGENT_RETRY_WAIT_MS', 1000),
         'max_input_tokens' => env('EXMENT_AI_AGENT_MAX_INPUT_TOKENS', 50000),

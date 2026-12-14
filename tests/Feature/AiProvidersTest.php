@@ -389,6 +389,19 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame('fine', $response->text);
         $this->assertSame('llama3.2', Http::recorded()[1][0]->data()['model']);
 
+        // a PDF: never to a fallback model that does not read PDFs
+        $this->answers = [Http::response('overloaded', 503), Http::response($this->completion('wrong', 'stop', [], 'llava'))];
+        $pdf = AiProviders::request('s', 'u', [], null, ['model' => 'qwen2.5vl:7b', 'fallbacks' => 'llava']);
+        $pdf->attachments = [['media_type' => 'application/pdf', 'data' => base64_encode('%PDF')]];
+        try {
+            AiProviders::make()->run($pdf);
+            $this->fail('no fallback that reads PDFs');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::UNAVAILABLE, $e->reason);
+        }
+        $this->assertCount(3, Http::recorded(), 'llava never asked');
+        $this->answers = [];
+
         // refused: never another model
         $this->answers = [Http::response(['choices' => [['message' => ['role' => 'assistant', 'content' => null, 'refusal' => 'No.'], 'finish_reason' => 'stop']]])];
         $this->assertSame(AiResponse::STATUS_REFUSED, AiProviders::make()->run($request)->status);
@@ -687,6 +700,18 @@ class AiProvidersTest extends FeatureTestBase
         }
         $this->assertSame('ollama.test:11434:192.168.1.10', AiEndpoint::resolveEntry(AiEndpoint::inspect('http://ollama.test:11434/v1')));
         $this->assertSame('localhost:80:127.0.0.1', AiEndpoint::resolveEntry(AiEndpoint::inspect('http://localhost/v1')), 'IPv4 first');
+        $this->assertTrue(AiEndpoint::internal('http://ollama.test:11434/v1'));
+        $this->assertFalse(AiEndpoint::internal('https://public.test/v1'));
+        $this->assertFalse(AiEndpoint::internal('https://mixed.test/v1'), 'a public address among them: not inside');
+
+        // a server shared by many sites (a SaaS): no private address at all
+        config(['exment.ai_agent.allow_private_base_url' => false]);
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('http://ollama.test:11434/v1'));
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://10.0.0.5/v1'));
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://mixed.test/v1'));
+        $this->assertSame(AiEndpoint::BLOCKED, AiEndpoint::refusal('http://169.254.169.254/'));
+        $this->assertNull(AiEndpoint::refusal('https://public.test/v1'));
+        $this->assertNotSame('', strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::PRIVATE_BLOCKED)));
     }
 
     public function testTheAddressIsCheckedAgainBeforeEachCall(): void

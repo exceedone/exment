@@ -10053,6 +10053,7 @@ ${document_summary}
             'blocked' => '此地址不能使用（云的元数据、链路本地地址）。',
             'https_required' => '非内部地址（localhost、私有地址）请使用 https://。',
             'unresolved' => '无法解析此主机名的地址。',
+            'private_blocked' => '此服务器不能使用内部地址（localhost、私有地址）。',
         ],
     ],
     'ai_ocr' => [

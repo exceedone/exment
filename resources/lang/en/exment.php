@@ -10080,6 +10080,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'blocked' => 'This address cannot be used (cloud metadata, a link-local address).',
             'https_required' => 'Use https:// for an address that is not internal (localhost or a private address).',
             'unresolved' => 'The address of this host name is not known.',
+            'private_blocked' => 'Internal addresses (localhost, private addresses) cannot be used on this server.',
         ],
     ],
     'ai_ocr' => [

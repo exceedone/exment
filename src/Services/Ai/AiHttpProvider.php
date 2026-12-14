@@ -110,7 +110,9 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         $toolCalls = 0;
         $requestIds = [];
         $model = $request->model;
-        $models = array_values(array_unique(array_merge([$request->model], $request->fallbackModels)));
+        // a fallback model only when it reads the documents of the request too (a PDF to a model that reads images only: never)
+        $fallbacks = array_filter($request->fallbackModels, fn ($fallback) => $this->readsAll($request->attachments, strval($fallback)));
+        $models = array_values(array_unique(array_merge([$request->model], $fallbacks)));
         $current = 0;
 
         while (true) {
@@ -211,12 +213,25 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
      */
     protected function checkDocuments(array $attachments, string $model): void
     {
+        if (!$this->readsAll($attachments, $model)) {
+            throw new AiProviderException(AiProviderException::API, 'The model ' . $model . ' does not read the documents given (' . $this->name() . ').');
+        }
+    }
+
+    /**
+     * Whether a model reads every document given (images; PDFs only with a model that reads PDFs).
+     *
+     * @param array<int, array{media_type: string, data: string}> $attachments
+     */
+    public function readsAll(array $attachments, string $model): bool
+    {
         foreach ($attachments as $attachment) {
             $pdf = strval($attachment['media_type']) === 'application/pdf';
             if (!$this->readsDocuments($model) || $pdf && !$this->readsPdf($model)) {
-                throw new AiProviderException(AiProviderException::API, 'The model ' . $model . ' does not read ' . ($pdf ? 'PDFs' : 'images') . ' (' . $this->name() . ').');
+                return false;
             }
         }
+        return true;
     }
 
     /**
