@@ -51,13 +51,21 @@ class SystemCacheNullValueTest extends UnitTestBase
     {
         $row = \DB::table('systems')->where('system_name', Define::SYSTEM_KEY_CACHE_GENERATION);
         if ($this->generationRow) {
-            $row->update(['system_value' => $this->generationRow->system_value]);
+            $row->update(['system_value' => data_get($this->generationRow, 'system_value')]);
         } else {
             $row->delete();
         }
         config(['exment.use_cache' => $this->useCacheBefore, 'exment.features_locked' => '']);
         System::clearRequestSession();
         parent::tearDown();
+    }
+
+    /**
+     * System::cache() with a loader, as a value of any type.
+     */
+    private function read(string $key, \Closure $load): mixed
+    {
+        return System::cache($key, $load);
     }
 
     public function testANullIsReadFromTheStoreOnceARequest(): void
@@ -90,10 +98,10 @@ class SystemCacheNullValueTest extends UnitTestBase
         $this->assertNull(System::cache('system_cache_null_test_value', fn () => null));
         // set in the request: the null kept before is replaced
         System::cache('system_cache_null_test_value', 'set');
-        $this->assertSame('set', System::cache('system_cache_null_test_value', fn () => 'not read'));
+        $this->assertSame('set', $this->read('system_cache_null_test_value', fn () => 'not read'));
         // and kept in the store for the next request
         System::clearRequestSession();
-        $this->assertSame('set', System::cache('system_cache_null_test_value', fn () => 'not read'));
+        $this->assertSame('set', $this->read('system_cache_null_test_value', fn () => 'not read'));
 
         // a value that is not null is kept from one request to the next, as before
         $calls = 0;
@@ -101,9 +109,9 @@ class SystemCacheNullValueTest extends UnitTestBase
             $calls++;
             return 'value';
         };
-        $this->assertSame('value', System::cache('system_cache_null_test_kept', $load));
+        $this->assertSame('value', $this->read('system_cache_null_test_kept', $load));
         System::clearRequestSession();
-        $this->assertSame('value', System::cache('system_cache_null_test_kept', $load));
+        $this->assertSame('value', $this->read('system_cache_null_test_kept', $load));
         $this->assertSame(1, $calls);
     }
 

@@ -62,10 +62,10 @@ class ApiRequestOverheadTest extends ApiTestBase
      */
     protected function queriesOf(\Closure $run): array
     {
-        $queries = [];
-        $listening = true;
-        DB::listen(function ($query) use (&$queries, &$listening) {
-            if (!$listening) {
+        // a holder of its own for each call: the listener stays, and fills it only while $run runs
+        $box = new \ArrayObject(['on' => true, 'queries' => []]);
+        DB::listen(function ($query) use ($box) {
+            if ($box['on'] !== true) {
                 return;
             }
             // where it was asked from (the first frame of Exment), to tell an unexpected query apart
@@ -77,13 +77,17 @@ class ApiRequestOverheadTest extends ApiTestBase
                     break;
                 }
             }
+            $queries = $box['queries'];
             $queries[] = $query->sql . $from;
+            $box['queries'] = $queries;
         });
         try {
             $result = $run();
         } finally {
-            $listening = false;
+            $box['on'] = false;
         }
+        /** @var array<int, string> $queries */
+        $queries = $box['queries'];
         return [$result, $queries];
     }
 
