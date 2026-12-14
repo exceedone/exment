@@ -371,6 +371,8 @@ class Permission
             case "ai_masking":
             // the guard of BYO AI: the AI allowed
             case "ai_guard":
+            // the AI of exments.com: the host, the token of the site, the connection test (ISS03119)
+            case "ai_service":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

@@ -247,6 +247,18 @@ class Features
             'ai' => true,
             'action' => ['label' => 'exment::exment.ai_agent.open', 'url' => admin_url('ai_agents')],
         ]);
+        // the AI of exments.com (ISS03119): the site calls the AI service of exments.com with its token
+        // (not BYO AI). Off until a system administrator turns it on (the AI data policy agreed, with
+        // what each feature sends); its page answers "not found" while it is off, and so do its callbacks
+        $core[AiService\AiService::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.ai_service',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.ai_service_help',
+            'endpoints' => ['ai_service'],
+            'who' => false,
+            'ai' => true,
+            'action' => ['label' => 'exment::exment.ai_service.open', 'url' => admin_url('ai_service')],
+        ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every
         // site it was on before keeps it on (the migration keep_safety_check_feature);

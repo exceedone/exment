@@ -454,6 +454,8 @@ class FeatureController extends AdminControllerBase
             'ai' => $isAi,
             'ai_consent' => $isAi ? Features::aiConsent($key) : null,
             'ai_policy_url' => $isAi ? Features::aiPolicyUrl() : null,
+            // what the features of the AI of exments.com send (ISS03119), read before it is turned on
+            'ai_sends' => $key === \Exceedone\Exment\Services\AiService\AiService::FEATURE ? exmtrans('ai_service.consent') : null,
         ];
     }
 

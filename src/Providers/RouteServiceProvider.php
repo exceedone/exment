@@ -82,6 +82,7 @@ class RouteServiceProvider extends ServiceProvider
         $this->mapExmentAnonymousWebRotes();
         $this->mapExmentFileServerDavRoute();
         $this->mapExmentLineWebhookRoute();
+        $this->mapExmentAiServiceCallbackRoute();
         $this->mapExmentLineLinkRoute();
         $this->mapExmentSafetyCheckRoute();
         $this->mapExmentSafetyAnswerRoute();
@@ -156,6 +157,23 @@ class RouteServiceProvider extends ServiceProvider
             'middleware' => ['exment.maintenance:public'],
         ], function (Router $router) {
             $router->post('line/webhook', 'LineWebhookController@handle')->name('exment.line_webhook');
+        });
+    }
+
+    /**
+     * The callbacks of the AI of exments.com (ISS03119, push): signed by the service, no session.
+     *
+     * @return void
+     */
+    protected function mapExmentAiServiceCallbackRoute()
+    {
+        Route::group([
+            'prefix'    => config('admin.route.prefix'),
+            'namespace' => $this->namespace,
+            // maintenance mode: from outside, as the public forms
+            'middleware' => ['exment.maintenance:public'],
+        ], function (Router $router) {
+            $router->post('ai_service/callback', 'AiServiceCallbackController@handle')->name('exment.ai_service_callback');
         });
     }
 
@@ -523,6 +541,10 @@ class RouteServiceProvider extends ServiceProvider
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');
             $router->post('ai_masking', 'AiMaskingController@post');
+            // the AI of exments.com (ISS03119): the host, the token of the site, the connection test
+            $router->get('ai_service', 'AiServiceController@index');
+            $router->post('ai_service', 'AiServiceController@post');
+            $router->post('ai_service/test', 'AiServiceController@test');
             // a pack: bring it up to date, or undo its last update
             $router->post('feature/pack/{key}/update', 'FeatureController@packUpdate');
             $router->post('feature/pack/{key}/undo', 'FeatureController@packUndo');

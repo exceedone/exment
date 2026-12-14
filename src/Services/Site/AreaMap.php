@@ -29,7 +29,7 @@ class AreaMap
 
     /** The first parts of the path of the settings (admin). */
     public const ADMIN_PATHS = [
-        'access_reviews', 'account_inactivity', 'ai_agent_runs', 'ai_agents', 'ai_guard', 'ai_masking', 'ai_usage', 'appearance', 'api_keys', 'api_rate_raises', 'api_setting', 'automations',
+        'access_reviews', 'account_inactivity', 'ai_agent_runs', 'ai_agents', 'ai_guard', 'ai_masking', 'ai_service', 'ai_usage', 'appearance', 'api_keys', 'api_rate_raises', 'api_setting', 'automations',
         'backup', 'cell_style_preset', 'column', 'copy', 'country_filter',
         'data_archive', 'data_maintenance', 'document_issuer', 'document_layout',
         'feature', 'form', 'formpriority', 'formpublic', 'guests', 'insights',
@@ -55,6 +55,8 @@ class AreaMap
         'auth/insights' => self::ADMIN,
         'auth/setting' => self::SITE,
         'auth/api_keys' => self::SITE,
+        // the callbacks of the AI of exments.com (ISS03119): not a screen
+        'ai_service/callback' => self::NONE,
         'auth/change' => self::SITE,
     ];
 
