@@ -220,12 +220,14 @@ class ExtendedBuilder extends Builder
         if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
             return;
         }
+        // the id sorted already (a sort of the view or of the header by id, an "orderby=id" of the
+        // API): not twice. SQL Server refuses a column twice in ORDER BY ("A column has been
+        // specified more than once in the order by list"); MySQL took it.
+        if (static::sortsById($this, $table)) {
+            return;
+        }
         $direction = 'asc';
         foreach ((array)($this->query->orders ?? []) as $order) {
-            $column = strval($order['column'] ?? '');
-            if (in_array(str_replace('`', '', $column), [$table . '.id', 'id'], true)) {
-                return;
-            }
             if (isset($order['direction'])) {
                 $direction = strtolower(strval($order['direction'])) === 'desc' ? 'desc' : 'asc';
             } elseif (($order['type'] ?? '') === 'Raw') {
@@ -235,5 +237,39 @@ class ExtendedBuilder extends Builder
             }
         }
         $this->orderBy($table . '.id', $direction);
+    }
+
+    /**
+     * Whether the query is sorted by the id of the table already: "id" or "<table>.id", quoted or
+     * not (`id`, [id], "id"), in either direction, by an orderBy() or an orderByRaw() (the sorts of
+     * a view and of a header are raw: "[exm__x].[id] desc" on SQL Server). A sort by id added
+     * after such a query is the same column twice, which SQL Server refuses.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>|\Illuminate\Database\Query\Builder $query
+     */
+    public static function sortsById($query, string $table): bool
+    {
+        $base = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getQuery() : $query;
+        $ids = [strtolower($table . '.id'), 'id'];
+        foreach ((array)($base->orders ?? []) as $order) {
+            $order = (array)$order;
+            if (($order['type'] ?? '') === 'Raw') {
+                // the parts of the raw sort; a part with a comma of a function is not the id anyway
+                $parts = explode(',', strval($order['sql'] ?? ''));
+            } else {
+                $column = $order['column'] ?? '';
+                if ($column instanceof \Illuminate\Contracts\Database\Query\Expression) {
+                    $column = $base->getGrammar()->getValue($column);
+                }
+                $parts = [is_scalar($column) ? strval($column) : ''];
+            }
+            foreach ($parts as $part) {
+                $name = preg_replace('/\s+(asc|desc)$/i', '', trim($part)) ?? '';
+                if (in_array(strtolower(str_replace(['`', '[', ']', '"', ' '], '', $name)), $ids, true)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

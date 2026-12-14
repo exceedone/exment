@@ -891,6 +891,41 @@ exit 2");
         $this->assertSame($before, \Exceedone\Exment\Model\BackupRun::query()->count(), 'no run is recorded');
     }
 
+    /**
+     * No backup at all (an empty backup folder): a message and exit 1, not the exception of a
+     * choice of no item ("Choice question must have at least 1 choice available"). With the name of
+     * a file, the file that is not there is said.
+     */
+    public function testRestoreCommandSaysWhenThereIsNoBackup(): void
+    {
+        \Storage::fake(\Exceedone\Exment\Model\Define::DISKNAME_BACKUP_SYNC);
+        $restore = new \Exceedone\Exment\Services\BackupRestore\Restore();
+        $restore->initBackupRestore();
+        $this->assertSame([], $restore->list(), 'the backup folder is empty');
+        $before = \Exceedone\Exment\Model\BackupRun::query()->count();
+
+        $this->runArtisan('exment:restore', ['--yes' => true])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.restore_no_backup')))
+            ->assertExitCode(1)
+            ->run();
+
+        // asked to confirm first, as before: then the same message
+        $caution = (string) preg_replace('/<br>/u', '', exmtrans('backup.message.restore_caution'));
+        $this->runArtisan('exment:restore')
+            ->expectsConfirmation($caution, 'yes')
+            ->expectsOutputToContain(strval(exmtrans('backup.message.restore_no_backup')))
+            ->assertExitCode(1)
+            ->run();
+
+        $this->runArtisan('exment:restore', ['file' => '20991231000000', '--yes' => true])
+            ->expectsOutputToContain(strval(exmtrans('backup.message.restore_file_not_found', ['name' => '20991231000000'])))
+            ->assertExitCode(1)
+            ->run();
+
+        $this->assertFalse(app()->isDownForMaintenance(), 'nothing was started');
+        $this->assertSame($before, \Exceedone\Exment\Model\BackupRun::query()->count(), 'no run is recorded');
+    }
+
     public function testRestoreCommandStopsWhenTheCautionIsNotConfirmed(): void
     {
         $caution = (string) preg_replace('/<br>/u', '', exmtrans('backup.message.restore_caution'));
