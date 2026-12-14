@@ -497,9 +497,10 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertStringContainsString('data-ai-records', $html);
         // the CSV is downloaded, not opened by pjax
         $this->assertSame(1, preg_match('/<a [^>]*data-ai-records-csv[^>]*>/', $html, $link));
-        $this->assertStringContainsString('data-nopjax', $link[0]);
-        $this->assertStringContainsString(' download', $link[0]);
-        $this->assertStringContainsString('records.csv', $link[0]);
+        $tag = strval($link[0] ?? '');
+        $this->assertStringContainsString('data-nopjax', $tag);
+        $this->assertStringContainsString(' download', $tag);
+        $this->assertStringContainsString('records.csv', $tag);
         $this->assertStringContainsString('claude-opus-5-5', $html);
         $this->assertStringContainsString('claude-haiku-5-5', $html);
         $this->assertStringContainsString('rate_limit', $html);
@@ -539,10 +540,11 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->login();
         $html = strval($this->get(admin_url('ai_usage'))->assertOk()->getContent());
         $this->assertSame(1, preg_match('/<a [^>]*data-ai-usage-csv[^>]*>/', $html, $link));
-        $this->assertStringContainsString('data-nopjax', $link[0]);
-        $this->assertStringContainsString(' download', $link[0]);
-        $this->assertSame(1, preg_match('/href="([^"]+)"/', $link[0], $href));
-        $response = $this->get(html_entity_decode($href[1]));
+        $tag = strval($link[0] ?? '');
+        $this->assertStringContainsString('data-nopjax', $tag);
+        $this->assertStringContainsString(' download', $tag);
+        $this->assertSame(1, preg_match('/href="([^"]+)"/', $tag, $href));
+        $response = $this->get(html_entity_decode(strval($href[1] ?? '')));
         $response->assertOk();
         $this->assertStringStartsWith('text/csv', strval($response->headers->get('Content-Type')));
     }
@@ -562,7 +564,7 @@ class ByoAiSecurityTest extends FeatureTestBase
         // Feature management: "only the role groups chosen" with none chosen says who may use it then
         $this->login();
         $this->get(admin_url('feature'))->assertOk()
-            ->assertSee(json_encode(strval(exmtrans('feature.who_none_confirm')), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), false);
+            ->assertSee(strval(json_encode(strval(exmtrans('feature.who_none_confirm')), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)), false);
     }
 
     public function testNoCellOfTheCsvIsAFormula(): void
