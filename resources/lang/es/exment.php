@@ -1674,6 +1674,7 @@ return [
             'restore_file_error' => 'Error en la restauración. Compruebe el archivo cargado.',
             'restore_ended_with_errors' => 'La restauración llegó al final, pero algunos pasos fallaron. Consulte el registro (log) de la ejecución.',
             'restore_file_not_found' => 'No se encontró el archivo de la copia de seguridad: :name',
+            'restore_no_backup' => 'No hay ninguna copia de seguridad para restaurar. Cree una primero con "php artisan exment:backup" o en la página de copias de seguridad.',
             'restore_config_skipped' => 'No se restauraron los archivos de configuración de la copia de seguridad, porque la copia se realizó con otra versión de Laravel (o antes de que se registrara la información de versión). Si es necesario, extráigalos del zip de la copia de seguridad y aplíquelos manualmente.',
             'restore_secrets_missing' => 'Faltan en el .env de este servidor secretos que la copia no contenía: :names. Sus valores nunca estuvieron en la copia: póngalos en .env (las funciones que los usan pueden no funcionar).',
             'restore_app_key_differs' => 'El APP_KEY no es el del sitio donde se hizo la copia. Los valores cifrados con APP_KEY (claves de la verificación en 2 pasos, secretos de SSO y LDAP, columnas de contraseña, enlaces compartidos...) no se pueden leer. Ponga en .env el APP_KEY de ese sitio.',

@@ -1674,6 +1674,7 @@ return [
             'restore_file_error' => '복원에 실패했습니다. 업로드한 파일을 확인하십시오.',
             'restore_ended_with_errors' => '복원은 끝까지 진행되었지만 실패한 단계가 있습니다. 실행 기록(로그)을 확인하세요.',
             'restore_file_not_found' => '백업 파일을 찾을 수 없습니다: :name',
+            'restore_no_backup' => '복원할 백업이 없습니다. 먼저 "php artisan exment:backup" 또는 백업 화면에서 백업을 만드십시오.',
             'restore_config_skipped' => '백업 시의 Laravel 버전이 현재와 다르기 때문에(또는 버전 정보가 기록되지 않았기 때문에) 백업의 설정 파일은 복원하지 않았습니다. 필요한 경우 백업 zip 파일에서 꺼내 직접 반영하십시오.',
             'restore_secrets_missing' => '백업에 들어 있지 않고 이 서버의 .env에도 없는 비밀이 있습니다: :names. 값은 백업에 들어 있지 않으니 .env에 넣어 주세요(이를 쓰는 기능이 작동하지 않을 수 있습니다).',
             'restore_app_key_differs' => 'APP_KEY가 백업을 만든 사이트의 것과 다릅니다. APP_KEY로 암호화한 값(2단계 인증 키, SSO·LDAP 비밀, 비밀번호 열, 공유 링크 등)을 읽을 수 없습니다. 그 사이트의 APP_KEY를 .env에 넣어 주세요.',
