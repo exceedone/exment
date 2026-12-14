@@ -234,7 +234,10 @@ class ByoAiOcrTest extends FeatureTestBase
         $this->model('claude-sonnet-5-5');
         $this->assertTrue(ByoAiOcr::enabled());
         $this->assertTrue(ByoAiOcr::available($this->table()));
-        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-byo-ai-ocr-url', false);
+        $page = $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-byo-ai-ocr-url', false);
+        // the notice "reading" is cleared even with the mouse on it (the hover of toastr keeps a notice shown)
+        $page->assertSee("reading.off('mouseenter mouseleave')", false);
+        $page->assertSee('toastr.clear(reading, {force: true})', false);
 
         // the feature off (the default): none, and its URL is refused
         $this->assertFalse(Features::definitions()[Features::BYO_AI_OCR]['default']);

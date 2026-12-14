@@ -52,7 +52,10 @@ $(document).off('click.exment_byo_ai_ocr').on('click.exment_byo_ai_ocr', '[data-
         $button.removeClass('disabled');
         // the notice "reading" stays until the answer (filled or failed), then goes
         if (reading) {
-            toastr.clear(reading);
+            // the notice is shown where the button was pressed, so the mouse is often on it: the
+            // hover of toastr keeps a notice shown, so it is taken off before the notice is cleared
+            reading.off('mouseenter mouseleave');
+            toastr.clear(reading, {force: true});
             reading = null;
         }
     };

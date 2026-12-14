@@ -511,11 +511,15 @@ return [
         // extra options of the client commands, separated by spaces (each one is escaped), e.g.
         // "--ssl-mode=DISABLED" (MySQL client) or "--skip-ssl-verify-server-cert" (MariaDB client).
         // The TLS files of the PDO options the connection has (MYSQL_ATTR_SSL_CA of .env) are
-        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key when
-        // the options have them; the --ssl-capath of the MariaDB client works only when it is built
-        // with OpenSSL); these options come after them and can change them.
-        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false is not given: add e.g.
-        // "--skip-ssl-verify-server-cert" or "--ssl-mode=REQUIRED" here for that.
+        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key /
+        // --ssl-cipher when the options have them; the --ssl-capath of the MariaDB client works only
+        // when it is built with OpenSSL); these options come after them and can change them.
+        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT, when the options have it (true or false), is given as
+        // --ssl-verify-server-cert / --skip-ssl-verify-server-cert (MariaDB client) or
+        // --ssl-mode=VERIFY_IDENTITY / --ssl-mode=REQUIRED (MySQL client). When it is false, the CA
+        // (--ssl-ca / --ssl-capath) is not given: the clients check the chain with it, PDO does not.
+        // Without any TLS option, PDO connects without TLS, but the MariaDB client 11.4 or later uses
+        // TLS by default: it is given --skip-ssl (unless these options have a TLS option, e.g. --ssl).
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
@@ -1849,7 +1853,10 @@ return [
     | the limits of one run: timeout (seconds of one call), max_retries (of the package, for a busy
     |   service), max_input_tokens (all the turns together), max_output_tokens (one answer),
     |   max_tool_calls, max_cost_per_run (US dollars, 0: none); monthly_cost_limit: of the site
-    |   (US dollars, 0: none)
+    |   (US dollars, 0: none), for every use of AI by the server (the AI workers, AI-OCR, the
+    |   chatbot). Not set: 30 (Services\Ai\AiCostLimits::DEFAULT_MONTHLY_LIMIT). The screen
+    |   (BYO AI: guard) is taken over .env for monthly_cost_limit, max_cost_per_run and
+    |   max_output_tokens.
     | keep_full_text: keep the text sent to the AI and its answer with the run (off: the personal data
     |   of the rows is not kept twice), for keep_full_text_days days
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
@@ -1907,7 +1914,8 @@ return [
         'max_output_tokens' => env('EXMENT_AI_AGENT_MAX_OUTPUT_TOKENS', 16000),
         'max_tool_calls' => env('EXMENT_AI_AGENT_MAX_TOOL_CALLS', 10),
         'max_cost_per_run' => env('EXMENT_AI_AGENT_MAX_COST_PER_RUN', 1.0),
-        'monthly_cost_limit' => env('EXMENT_AI_AGENT_MONTHLY_COST_LIMIT', 0),
+        // not set (null): the screen, else 30 US dollars (AiCostLimits); 0: no limit
+        'monthly_cost_limit' => env('EXMENT_AI_AGENT_MONTHLY_COST_LIMIT'),
         'keep_full_text' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT', false),
         'keep_full_text_days' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT_DAYS', 30),
         'prices' => [

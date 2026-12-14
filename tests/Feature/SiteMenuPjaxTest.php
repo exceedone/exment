@@ -170,7 +170,7 @@ class SiteMenuPjaxTest extends FeatureTestBase
         $this->assertCount(1, $site[2]['children']);
     }
 
-    public function testAFolderOfTheSettingsWithOneItemIsDrawnAsThatItem(): void
+    public function testAFolderWithOneItemIsDrawnAsThatItem(): void
     {
         $tree = [
             ['id' => 1, 'title' => 'automation', 'menu_name' => 'admin_automation', 'icon' => 'fa-random', 'children' => [
@@ -180,23 +180,28 @@ class SiteMenuPjaxTest extends FeatureTestBase
                 ['id' => 4, 'title' => 'log', 'uri' => 'log_management'],
                 ['id' => 5, 'title' => 'operation', 'uri' => 'auth/logs'],
             ]],
-            // a folder a person made keeps its one item in it
+            // a folder a person made: the same (MenuVisibility::withoutGroupsOfOne)
             ['id' => 6, 'title' => 'work', 'menu_name' => 'work', 'children' => [
                 ['id' => 7, 'title' => 'customers', 'uri' => 'data/customer'],
             ]],
-            // a folder of the settings with a folder in it: kept
+            // a folder with a folder of one in it: the item
             ['id' => 8, 'title' => 'tools', 'menu_name' => 'admin_tools', 'children' => [
                 ['id' => 9, 'title' => 'inner', 'menu_name' => 'inner', 'children' => [['id' => 10, 'title' => 'backup', 'uri' => 'backup']]],
             ]],
+            // only the link "More settings in the admin screens": the folder stays
+            ['id' => 11, 'title' => 'site settings', 'menu_name' => 'admin_users', 'children' => [
+                ['id' => '', 'title' => 'more', 'uri' => 'table', 'site_more_settings' => true],
+            ]],
         ];
-        $drawn = SiteMenu::withoutFoldersOfOne($tree);
-        $this->assertSame(['workflow', 'logs', 'work', 'tools'], array_column($drawn, 'title'));
+        $drawn = \Exceedone\Exment\Services\MenuVisibility::withoutGroupsOfOne($tree);
+        $this->assertSame(['workflow', 'logs', 'customers', 'backup', 'site settings'], array_column($drawn, 'title'));
         $this->assertSame(2, $drawn[0]['id']);
         $this->assertSame('workflow', $drawn[0]['uri']);
         $this->assertArrayNotHasKey('children', $drawn[0]);
         $this->assertCount(2, $drawn[1]['children']);
-        $this->assertCount(1, $drawn[2]['children']);
-        $this->assertCount(1, $drawn[3]['children']);
+        $this->assertSame('data/customer', $drawn[2]['uri']);
+        $this->assertSame(10, $drawn[3]['id']);
+        $this->assertCount(1, $drawn[4]['children']);
     }
 
     public function testAnAdministratorGetsTheWayIntoTheAdminScreensOnTheSite(): void

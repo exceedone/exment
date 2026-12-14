@@ -33,12 +33,17 @@ use Illuminate\Http\Request;
  * never the data).
  *
  * The providers of BYO AI (ISS03119): the provider (Anthropic, OpenAI-compatible, Gemini), the key
- * of each (encrypted, never shown again; the server first), the base URL of OpenAI-compatible (a
- * local LLM: Ollama, vLLM, LM Studio...) and the models of each with what each can do (read images,
+ * of each (encrypted, never shown again; the screen first, then the server), the base URL of each (a
+ * local LLM: Ollama, vLLM, LM Studio...; checked by AiEndpoint) and the models of each with what each can do (read images,
  * read PDFs, call tools: AiModels).
+ *
+ * The limits of the cost of AI (ISS03119, AiCostFields): the monthly limit of the site and of a
+ * person, the caps of one request, the prices of the models not known, and the use of this month.
  */
 class AiGuardController extends SystemSettingPageControllerBase
 {
+    use AiCostFields;
+
     public function __construct()
     {
         $this->setPageInfo(exmtrans('ai_guard.header'), exmtrans('ai_guard.header'), exmtrans('ai_guard.description'), 'fa-shield');
@@ -83,7 +88,7 @@ class AiGuardController extends SystemSettingPageControllerBase
             'ai_base_url_' . GeminiProvider::NAME => strval(AiModels::screen(GeminiProvider::NAME)['base_url'] ?? ''),
             'ai_openai_model' => AiProviders::model(OpenAiProvider::NAME),
             'ai_gemini_model' => AiProviders::model(GeminiProvider::NAME),
-        ];
+        ] + $this->costValues();
     }
 
     /**
@@ -92,6 +97,8 @@ class AiGuardController extends SystemSettingPageControllerBase
     public function index(Request $request, Content $content)
     {
         $content = parent::index($request, $content);
+        // what AI cost this month (an estimate)
+        $content->row(new Box(strval(exmtrans('ai_guard.cost.usage_header')), static::costUsageHtml()));
         // what the features of AI sent (never the data)
         $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
         return $content;
@@ -453,6 +460,11 @@ class AiGuardController extends SystemSettingPageControllerBase
     protected function setFields(WidgetForm $form): void
     {
         $form->descriptionHtml(esc_html(exmtrans('ai_guard.description')));
+        // the limit of the cost of the site: reached, near, or the default
+        $banner = static::costBannerHtml();
+        if ($banner !== '') {
+            $form->descriptionHtml($banner);
+        }
 
         $this->setProviderFields($form);
 
@@ -503,6 +515,9 @@ class AiGuardController extends SystemSettingPageControllerBase
             ->disableClear()
             ->help(exmtrans('ai_guard.chat.help'));
 
+        // the limits of the cost of AI (all the uses by the server)
+        $this->setCostFields($form);
+
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
@@ -512,7 +527,12 @@ class AiGuardController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
-        // the providers first: the models allowed and chosen below are those of the provider
+        // the limits of the cost first: a wrong number saves nothing
+        $errors = $this->saveCost($request);
+        if (!is_null($errors)) {
+            return back()->withInput($request->except(array_map(fn ($provider) => 'ai_key_new_' . $provider, AiProviders::PROVIDERS)))->withErrors($errors);
+        }
+        // then the providers: the models allowed and chosen below are those of the provider
         $error = $this->saveProviders($request);
         if (!is_null($error)) {
             return back()->withInput($request->except(array_map(fn ($provider) => 'ai_key_new_' . $provider, AiProviders::PROVIDERS)))->withErrors($error);

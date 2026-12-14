@@ -221,6 +221,37 @@ class MenuVisibility
     }
 
     /**
+     * The left menu as it is drawn: a group with one menu the user sees (after
+     * the permissions and everything else that hides a menu) is drawn as that
+     * menu, with its icon, title and link, at the place of the group - e.g. a
+     * group "Project" with only "Project management" in it for the user. Also
+     * for groups in groups: a group whose one menu is a group of one is drawn
+     * as the menu at the end. A group with nothing in it, or with two menus or
+     * more, stays as it is. Only the drawing: the menus are not changed.
+     *
+     * The link "More settings in the admin screens" of the site
+     * (site_more_settings) is not drawn alone in the place of its folder.
+     *
+     * @param array<int, mixed> $tree the tree of tree() (the menus the user sees)
+     * @return array<int, mixed>
+     */
+    public static function withoutGroupsOfOne(array $tree): array
+    {
+        $results = [];
+        foreach ($tree as $node) {
+            if (is_array($node) && isset($node['children']) && is_array($node['children']) && count($node['children']) > 0) {
+                $node['children'] = static::withoutGroupsOfOne($node['children']);
+                $children = array_values(array_filter($node['children'], 'is_array'));
+                if (count($node['children']) === 1 && count($children) === 1 && empty($children[0]['site_more_settings'])) {
+                    $node = $children[0];
+                }
+            }
+            $results[] = $node;
+        }
+        return $results;
+    }
+
+    /**
      * The menus a template takes: all of them, with the ones of the features
      * not used. With target tables, the menus of those tables the user sees,
      * and the groups they are in.
