@@ -396,6 +396,71 @@ exit 2");
         $this->assertSame(escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'), \Exceedone\Exment\Database\MySqlConnection::sslOptions());
     }
 
+    public function testTheCipherAndTheServerCheckOfPdoGoToTheMysqlClient(): void
+    {
+        // the client of MySQL (8.0 or later) has no --ssl-verify-server-cert: --ssl-mode
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        config(['exment.backup_info.dump_options' => null, 'exment.backup_info.restore_options' => null]);
+
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_CIPHER' => 'TLS_AES_256_GCM_SHA384', 'SSL_VERIFY_SERVER_CERT' => true]);
+        $expected = implode(' ', [
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-cipher=TLS_AES_256_GCM_SHA384'),
+            escapeshellarg('--ssl-mode=VERIFY_IDENTITY'),
+        ]);
+        $this->assertSame($expected, $connection::sslOptions('dump_options'));
+        $this->assertSame($expected, $connection::clientArguments('restore_options'));
+
+        // false is set: PDO does not check the server certificate, the client neither
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-mode=REQUIRED'),
+        ]), $connection::sslOptions('dump_options'));
+
+        // the check of the name of the server needs a CA on the client of MySQL
+        $this->setPdoOptions(['SSL_CERT' => '/etc/exment/client-cert.pem', 'SSL_VERIFY_SERVER_CERT' => true]);
+        $this->assertSame(escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'), $connection::sslOptions('dump_options'));
+
+        // without another TLS option, no --ssl-mode
+        $this->setPdoOptions(['SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame('', $connection::sslOptions('dump_options'));
+    }
+
+    public function testTheServerCheckOfPdoGoesToTheMariaDBClient(): void
+    {
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2", null, 'Ver 10.19 Distrib 10.11.6-MariaDB, for debian-linux-gnu (x86_64)');
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        config(['exment.backup_info.dump_options' => null, 'exment.backup_info.restore_options' => null]);
+
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_KEY' => '/etc/exment/client-key.pem', 'SSL_CERT' => '/etc/exment/client-cert.pem', 'SSL_VERIFY_SERVER_CERT' => true]);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'),
+            escapeshellarg('--ssl-key=/etc/exment/client-key.pem'),
+            escapeshellarg('--ssl-verify-server-cert'),
+        ]), $connection::clientArguments('restore_options'));
+
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--skip-ssl-verify-server-cert'),
+        ]), $connection::sslOptions('dump_options'));
+
+        // each one is one argument of mysqldump
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('[--ssl-ca=/etc/exment/ca.pem] [--skip-ssl-verify-server-cert]')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testAnEmptyCipherOfPdoIsNotGiven(): void
+    {
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_CIPHER' => '']);
+        $this->assertSame(escapeshellarg('--ssl-ca=/etc/exment/ca.pem'), \Exceedone\Exment\Database\MySqlConnection::sslOptions('restore_options'));
+    }
+
     public function testTheOptionsOfEnvComeAfterTheTlsOptionsOfPdo(): void
     {
         $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2");
@@ -775,7 +840,7 @@ exit 2");
      * A folder with a fake "mysqldump" and "mysql" (exment.backup_info.mysql_dir): they answer
      * "--version" and "--help", and run $body for a dump. Removed again in tearDown().
      */
-    private function fakeMysqlBin(string $body, ?string $mysqlBody = null): void
+    private function fakeMysqlBin(string $body, ?string $mysqlBody = null, string $version = 'Ver 8.0.0 (fake)'): void
     {
         if (DIRECTORY_SEPARATOR === '\\') {
             $this->markTestSkipped('the fake mysqldump is a shell script');
@@ -787,7 +852,7 @@ exit 2");
         $dir = sys_get_temp_dir() . '/exment-fake-mysql-' . bin2hex(random_bytes(4));
         mkdir($dir, 0700);
         foreach (['mysqldump' => $body, 'mysql' => $mysqlBody ?? $body] as $name => $run) {
-            $script = "#!/bin/sh\ncase \"\$1\" in\n  --version) echo '{$name}  Ver 8.0.0 (fake)'; exit 0;;\n  --help) echo 'fake'; exit 0;;\nesac\n{$run}\n";
+            $script = "#!/bin/sh\ncase \"\$1\" in\n  --version) echo '{$name}  {$version}'; exit 0;;\n  --help) echo 'fake'; exit 0;;\nesac\n{$run}\n";
             file_put_contents("{$dir}/{$name}", $script);
             chmod("{$dir}/{$name}", 0700);
         }
@@ -799,7 +864,9 @@ exit 2");
      * The TLS options of PDO of the connection (e.g. "SSL_CA" => path), in place of the TLS options
      * it has. The connection that is open already is not changed.
      *
-     * @param array<string, string> $files
+     * The options of "mysql" and of the default connection (e.g. "mariadb") are set.
+     *
+     * @param array<string, mixed> $files
      */
     private function setPdoOptions(array $files): void
     {
@@ -807,15 +874,22 @@ exit 2");
         if (is_null($connection::pdoMysqlAttribute('SSL_CA'))) {
             $this->markTestSkipped('pdo_mysql is not loaded');
         }
-        $options = config('database.connections.mysql.options');
-        $options = is_array($options) ? $options : [];
-        foreach (['SSL_CA', 'SSL_CAPATH', 'SSL_CERT', 'SSL_KEY'] as $name) {
-            unset($options[intval($connection::pdoMysqlAttribute($name))]);
+        foreach (array_unique(['mysql', strval(config('database.default'))]) as $name) {
+            $options = config("database.connections.{$name}.options");
+            $options = is_array($options) ? $options : [];
+            foreach ($connection::PDO_MYSQL_TLS_ATTRIBUTES as $attribute) {
+                if (!is_null($connection::pdoMysqlAttribute($attribute))) {
+                    unset($options[intval($connection::pdoMysqlAttribute($attribute))]);
+                }
+            }
+            foreach ($files as $attribute => $value) {
+                if (is_null($connection::pdoMysqlAttribute($attribute))) {
+                    $this->markTestSkipped("pdo_mysql has no {$attribute}");
+                }
+                $options[intval($connection::pdoMysqlAttribute($attribute))] = $value;
+            }
+            config(["database.connections.{$name}.options" => $options]);
         }
-        foreach ($files as $name => $value) {
-            $options[intval($connection::pdoMysqlAttribute($name))] = $value;
-        }
-        config(['database.connections.mysql.options' => $options]);
     }
 
     private function backupDisk(): Filesystem
