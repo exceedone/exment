@@ -49,17 +49,17 @@ trait MySqlClientTrait
     }
 
     /**
-     * Whether the client command (mysqldump or mysql) is the one of MariaDB, by its --version,
-     * asked once for each command. Only asked when the server certificate check of PDO is set.
+     * The output of --version of the client commands (mysqldump or mysql), asked once for each
+     * command: whether it is the one of MariaDB, and its version.
      *
-     * @var array<string, bool>
+     * @var array<string, string>
      */
-    protected static $isMariaDBClient = [];
+    protected static $clientVersionOutput = [];
 
     /**
      * The TLS options of PDO (the options of the connection of the database, as the connection
      * has them, e.g. MYSQL_ATTR_SSL_CA of .env) as the options of the client commands, each one
-     * escaped: the client checks the server in the same way as PDO.
+     * escaped, so that the client connects as PDO does:
      *
      * - MYSQL_ATTR_SSL_CA: --ssl-ca
      * - MYSQL_ATTR_SSL_CAPATH: --ssl-capath (the MariaDB client takes it only when it is built
@@ -72,8 +72,18 @@ trait MySqlClientTrait
      *   (8.0 or later, without --ssl-verify-server-cert) --ssl-mode=VERIFY_IDENTITY (with a CA) /
      *   --ssl-mode=REQUIRED (with another TLS option)
      *
+     * When MYSQL_ATTR_SSL_VERIFY_SERVER_CERT is false, PDO does not check the server certificate at
+     * all, even with a CA. The clients check the chain of the certificate with --ssl-ca or
+     * --ssl-capath, even with --skip-ssl-verify-server-cert (MariaDB) or --ssl-mode=REQUIRED (MySQL):
+     * so the CA is not given to them then (TLS is still used: --ssl of MariaDB, --ssl-mode=REQUIRED
+     * of MySQL).
+     *
+     * When no TLS option is set, PDO connects without TLS. The client of MariaDB 11.4 or later uses
+     * TLS by default and fails on a server without TLS ("SSL is required, but the server does not
+     * support it"): it is given --skip-ssl, unless the options of .env have an option of TLS.
+     *
      * The options of .env (EXMENT_DB_DUMP_OPTIONS, EXMENT_DB_RESTORE_OPTIONS) come after them, and
-     * can change them. Nothing when no TLS option is set.
+     * can change them (e.g. --ssl).
      *
      * @param string $key "dump_options" (mysqldump) or "restore_options" (mysql)
      */
@@ -81,8 +91,15 @@ trait MySqlClientTrait
     {
         $tls = static::pdoMysqlTlsOptions(static::clientPdoOptions());
         if (count($tls) === 0) {
+            if (static::clientUsesTlsByDefault($key) && !static::hasTlsOption(static::clientOptionList($key))) {
+                return escapeshellarg('--skip-ssl');
+            }
             return '';
         }
+
+        $verify = array_key_exists('SSL_VERIFY_SERVER_CERT', $tls)
+            ? filter_var($tls['SSL_VERIFY_SERVER_CERT'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+            : null;
 
         $arguments = [];
         $files = [];
@@ -92,24 +109,45 @@ trait MySqlClientTrait
                 continue;
             }
             $files[$name] = $value;
+            // PDO does not check the server certificate: the clients would check its chain with the CA
+            if ($verify === false && in_array($name, ['SSL_CA', 'SSL_CAPATH'], true)) {
+                continue;
+            }
             $arguments[] = escapeshellarg($option . '=' . $value);
         }
 
-        $verify = array_key_exists('SSL_VERIFY_SERVER_CERT', $tls)
-            ? filter_var($tls['SSL_VERIFY_SERVER_CERT'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
-            : null;
         if (!is_null($verify)) {
             if (static::isMariaDBClient($key)) {
+                if (!$verify && count($files) > 0) {
+                    // PDO uses TLS (it has a TLS file or cipher), without the CA here
+                    $arguments[] = escapeshellarg('--ssl');
+                }
                 $arguments[] = escapeshellarg($verify ? '--ssl-verify-server-cert' : '--skip-ssl-verify-server-cert');
             } elseif ($verify && (isset($files['SSL_CA']) || isset($files['SSL_CAPATH']))) {
                 // the client of MySQL checks the name of the server only with a CA
                 $arguments[] = escapeshellarg('--ssl-mode=VERIFY_IDENTITY');
             } elseif (!$verify && count($files) > 0) {
-                // with --ssl-ca and no --ssl-mode, the client of MySQL checks the certificate (VERIFY_CA): PDO does not
+                // TLS without a check of the certificate, as PDO
                 $arguments[] = escapeshellarg('--ssl-mode=REQUIRED');
             }
         }
         return implode(' ', $arguments);
+    }
+
+    /**
+     * Whether the options (of .env) have an option of TLS (--ssl, --ssl-..., --skip-ssl...,
+     * --tls-...): then the client is left as they set it.
+     *
+     * @param array<int, string> $options
+     */
+    protected static function hasTlsOption(array $options): bool
+    {
+        foreach ($options as $option) {
+            if (preg_match('/^--(?:skip-|disable-|enable-)?(?:ssl|tls)(?:[-_=]|$)/i', $option) === 1) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -175,19 +213,58 @@ trait MySqlClientTrait
     }
 
     /**
+     * The output of --version of the client command of $key, asked once for each command.
+     *
+     * @param string $key "dump_options" (mysqldump) or "restore_options" (mysql)
+     */
+    protected static function clientVersionOutput(string $key): string
+    {
+        $command = $key === 'restore_options' ? static::getMysqlPath() : static::getMysqlDumpPath();
+        if (!array_key_exists($command, static::$clientVersionOutput)) {
+            $output = [];
+            exec($command . ' --version 2>&1', $output);
+            static::$clientVersionOutput[$command] = implode("\n", $output);
+        }
+        return static::$clientVersionOutput[$command];
+    }
+
+    /**
      * Whether the client command of $key is the one of MariaDB (its --version says "MariaDB").
      *
      * @param string $key "dump_options" (mysqldump) or "restore_options" (mysql)
      */
     protected static function isMariaDBClient(string $key): bool
     {
-        $command = $key === 'restore_options' ? static::getMysqlPath() : static::getMysqlDumpPath();
-        if (!array_key_exists($command, static::$isMariaDBClient)) {
-            $output = [];
-            exec($command . ' --version 2>&1', $output);
-            static::$isMariaDBClient[$command] = stripos(implode("\n", $output), 'MariaDB') !== false;
+        return stripos(static::clientVersionOutput($key), 'MariaDB') !== false;
+    }
+
+    /**
+     * The version of MariaDB of the client command of $key (e.g. "11.8.9"), null when it is not
+     * the one of MariaDB or the version is not found.
+     *
+     * The output of --version: "mysqldump from 11.8.9-MariaDB, client 10.19 for ..." (11.x),
+     * "mysqldump  Ver 10.19 Distrib 10.11.6-MariaDB, for ..." (10.x).
+     *
+     * @param string $key "dump_options" (mysqldump) or "restore_options" (mysql)
+     */
+    public static function mariaDBClientVersion(string $key): ?string
+    {
+        if (preg_match('/(\d+\.\d+\.\d+)-MariaDB/i', static::clientVersionOutput($key), $match) === 1) {
+            return $match[1];
         }
-        return static::$isMariaDBClient[$command];
+        return null;
+    }
+
+    /**
+     * Whether the client command of $key uses TLS when it is given no option of TLS: the client of
+     * MariaDB 11.4 or later.
+     *
+     * @param string $key "dump_options" (mysqldump) or "restore_options" (mysql)
+     */
+    public static function clientUsesTlsByDefault(string $key): bool
+    {
+        $version = static::mariaDBClientVersion($key);
+        return !is_null($version) && version_compare($version, '11.4.0', '>=');
     }
 
     /**
