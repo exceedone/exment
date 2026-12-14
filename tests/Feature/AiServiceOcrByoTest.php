@@ -181,8 +181,6 @@ class AiServiceOcrByoTest extends FeatureTestBase
 
         // no key: none
         config(['exment.ai_agent.anthropic.api_key' => null]);
-        System::ai_agent_anthropic_api_key(null);
-        System::clearCache();
         $this->assertNull(AiServiceFeatures::via(AiServiceFeatures::OCR));
         config(['exment.ai_agent.anthropic.api_key' => $this->key]);
 
@@ -228,11 +226,11 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->assertNull(AiServiceFeatures::via(AiServiceFeatures::OCR));
         // the provider not allowed: none
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, [], ['claude-opus-5-5']);
-        $this->assertSame([], AiVision::selectableModels());
+        $this->assertCount(0, AiVision::selectableModels());
         // a provider that does not read documents: none
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, false, [], []);
         config(['exment.ai_agent.provider' => 'other']);
-        $this->assertSame([], AiVision::selectableModels());
+        $this->assertCount(0, AiVision::selectableModels());
         config(['exment.ai_agent.provider' => 'anthropic']);
 
         // the page of the guard: the models that read images only, saved

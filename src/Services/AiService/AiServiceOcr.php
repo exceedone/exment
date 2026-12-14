@@ -179,7 +179,7 @@ class AiServiceOcr
      */
     protected static function submitByo(CustomTable $table, string $contents, string $filename): AiServiceRequest
     {
-        $userId = \Exment::getUserId();
+        $userId = intval(\Exment::getUserId());
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         $mediaType = AiVision::mediaType($extension);
         $model = AiServiceFeatures::byoOcrModel();
