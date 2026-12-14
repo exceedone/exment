@@ -37,7 +37,7 @@ trait AiCostFields
 
     /**
      * The banner of the page: a limit of the site reached (100%), near (80%), the default used, or
-     * no limit at all.
+     * no limit at all (marked by classes: the description of the form keeps no data attribute).
      */
     public static function costBannerHtml(): string
     {
@@ -57,14 +57,14 @@ trait AiCostFields
         ];
         $html = '';
         if (!is_null($percent) && $percent >= 100) {
-            $html .= '<div class="alert alert-danger" data-ai-cost-banner="reached">' . esc_html(exmtrans('ai_guard.cost.banner_reached', $values)) . '</div>';
+            $html .= '<div class="alert alert-danger ai-cost-banner ai-cost-banner-reached">' . esc_html(exmtrans('ai_guard.cost.banner_reached', $values)) . '</div>';
         } elseif (!is_null($percent) && $percent >= AiCostLimits::WARN_PERCENT) {
-            $html .= '<div class="alert alert-warning" data-ai-cost-banner="warning">' . esc_html(exmtrans('ai_guard.cost.banner_warning', $values)) . '</div>';
+            $html .= '<div class="alert alert-warning ai-cost-banner ai-cost-banner-warning">' . esc_html(exmtrans('ai_guard.cost.banner_warning', $values)) . '</div>';
         }
         if ($limit['source'] === AiCostLimits::SOURCE_DEFAULT) {
-            $html .= '<div class="alert alert-info" data-ai-cost-banner="default">' . esc_html(exmtrans('ai_guard.cost.banner_default', $values)) . '</div>';
+            $html .= '<div class="alert alert-info ai-cost-banner ai-cost-banner-default">' . esc_html(exmtrans('ai_guard.cost.banner_default', $values)) . '</div>';
         } elseif (!$hasLimit) {
-            $html .= '<div class="alert alert-warning" data-ai-cost-banner="unlimited">' . esc_html(exmtrans('ai_guard.cost.banner_unlimited')) . '</div>';
+            $html .= '<div class="alert alert-warning ai-cost-banner ai-cost-banner-unlimited">' . esc_html(exmtrans('ai_guard.cost.banner_unlimited')) . '</div>';
         }
         return $html;
     }

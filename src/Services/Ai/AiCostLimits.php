@@ -274,8 +274,10 @@ class AiCostLimits
         $start = ($now ?? Carbon::now())->copy()->startOfMonth();
         $totals = ['cost' => 0.0, 'requests' => 0, 'tokens' => 0];
         if (AiAgentRun::tableExists()) {
-            // the runs given to an AI by the server (the AI of a person through MCP is not paid here)
-            $query = AiAgentRun::query()->where('created_at', '>=', $start)->whereNotNull('provider');
+            // the runs given to an AI by the server (the AI of a person through MCP is not paid here):
+            // those with a provider or a cost
+            $query = AiAgentRun::query()->where('created_at', '>=', $start)
+                ->where(fn ($q) => $q->whereNotNull('provider')->orWhereNotNull('cost'));
             if (isset($userId)) {
                 $query->where('requested_user_id', $userId);
             }
@@ -424,7 +426,8 @@ class AiCostLimits
         };
         if (AiAgentRun::tableExists()) {
             // only the runs given to an AI by the server (the AI of a person through MCP costs nothing here)
-            $rows = AiAgentRun::query()->where('created_at', '>=', $start)->whereNotNull('provider')
+            $rows = AiAgentRun::query()->where('created_at', '>=', $start)
+                ->where(fn ($q) => $q->whereNotNull('provider')->orWhereNotNull('cost'))
                 ->groupBy('requested_user_id', 'model')
                 ->selectRaw('requested_user_id, model, COUNT(*) as n_requests, SUM(input_tokens + cache_read_tokens + cache_write_tokens) as sum_input, SUM(output_tokens) as sum_output, SUM(cost) as sum_cost, COUNT(cost) as n_priced')
                 ->toBase()->get();
@@ -597,7 +600,7 @@ class AiCostLimits
                     ->send();
             }
         } catch (\Throwable $e) {
-            \Log::warning('[AiCostLimits] the mail of the limit: ' . get_class($e));
+            \Log::warning('[AiCostLimits] the mail of the limit: ' . get_class($e) . ': ' . $e->getMessage());
         }
     }
 

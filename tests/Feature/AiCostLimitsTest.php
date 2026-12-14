@@ -193,18 +193,18 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->inAnotherMonth();
         // nothing set: the default, said so
         $this->assertSame(['limit' => AiCostLimits::DEFAULT_MONTHLY_LIMIT, 'source' => AiCostLimits::SOURCE_DEFAULT], AiCostLimits::monthlyLimit());
-        $this->assertStringContainsString('data-ai-cost-banner="default"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringContainsString('ai-cost-banner-default', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
 
         // .env
         config(['exment.ai_agent.monthly_cost_limit' => '5']);
         $this->assertSame(['limit' => 5.0, 'source' => AiCostLimits::SOURCE_ENV], AiCostLimits::monthlyLimit());
         config(['exment.ai_agent.monthly_cost_limit' => 0]);
         $this->assertSame(['limit' => 0.0, 'source' => AiCostLimits::SOURCE_ENV], AiCostLimits::monthlyLimit());
-        $this->assertStringNotContainsString('data-ai-cost-banner="default"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringNotContainsString('ai-cost-banner-default', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         // no limit at all: the page suggests one
-        $this->assertStringContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringContainsString('ai-cost-banner-unlimited', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         AiCostLimits::save(['site_requests' => 100]);
-        $this->assertStringNotContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringNotContainsString('ai-cost-banner-unlimited', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         AiCostLimits::save(['site_requests' => 0]);
 
         // the screen over .env (0 on the screen: no limit)
@@ -279,6 +279,8 @@ class AiCostLimitsTest extends FeatureTestBase
     {
         $this->inAnotherMonth();
         Notification::fake();
+        // as a request of a person that used AI
+        $this->login();
         config(['exment.ai_agent.monthly_cost_limit' => 10]);
         $subject80 = strval(exmtrans('ai_guard.cost.notify_80_subject', ['percent' => 85]));
         $subject100 = strval(exmtrans('ai_guard.cost.notify_100_subject'));
@@ -298,6 +300,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->spendFeature('chat', 0.6);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80));
+        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::AI_COST_LIMIT)->exists(), 'the mail template');
         Notification::assertSentTimes(MailSendJob::class, $mails);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80), 'once a month');
@@ -309,7 +312,7 @@ class AiCostLimitsTest extends FeatureTestBase
         AiCostLimits::reset();
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80), 'told once when two requests end at once');
-        $this->assertStringContainsString('data-ai-cost-banner="warning"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringContainsString('ai-cost-banner-warning', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         $this->assertNull(AiCostLimits::refusal(null), 'still allowed');
 
         $this->spendFeature('ocr', 1.5);
@@ -318,7 +321,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame($admins, $count($subject100));
         Notification::assertSentTimes(MailSendJob::class, $mails * 2);
         $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
-        $this->assertStringContainsString('data-ai-cost-banner="reached"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringContainsString('ai-cost-banner-reached', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
 
         // the next month: counted again from 0, told again
         Carbon::setTestNow(Carbon::parse('2031-07-02 09:00:00'));
@@ -469,7 +472,7 @@ class AiCostLimitsTest extends FeatureTestBase
         config(['exment.ai_agent.monthly_cost_limit' => null]);
         $this->assertTrue(AiCostLimits::keepNoLimitForSitesThatUsedAi());
         $this->assertSame(['limit' => 0.0, 'source' => AiCostLimits::SOURCE_SCREEN], AiCostLimits::monthlyLimit());
-        $this->assertStringContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $this->assertStringContainsString('ai-cost-banner-unlimited', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
         // once: the screen decides now
         $this->assertFalse(AiCostLimits::keepNoLimitForSitesThatUsedAi());
     }
@@ -534,7 +537,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->login();
         $this->get(admin_url('ai_guard'))->assertOk()
             ->assertSee(exmtrans('ai_guard.cost.header'))
-            ->assertSee('data-ai-cost-banner="default"', false)
+            ->assertSee('ai-cost-banner-default', false)
             ->assertSee(exmtrans('ai_guard.cost.usage_header'))
             ->assertSee(exmtrans('ai_guard.cost.estimate'))
             ->assertSee('data-ai-cost-usage', false)
@@ -567,6 +570,6 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame(100000, $settings['user_tokens']);
         $this->assertSame(['local-model' => ['input' => 0.5, 'output' => 1.0]], $settings['prices']);
         $this->assertSame(AiCostLimits::SOURCE_SCREEN, AiCostLimits::monthlyLimit()['source']);
-        $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('data-ai-cost-banner="default"', false);
+        $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('ai-cost-banner-default', false);
     }
 }
