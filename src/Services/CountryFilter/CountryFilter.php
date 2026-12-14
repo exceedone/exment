@@ -201,7 +201,7 @@ class CountryFilter
     public static function knownCodes(): array
     {
         $names = trans('exment::countries', [], 'en');
-        return is_array($names) ? array_values(array_map('strval', array_keys($names))) : [];
+        return is_array($names) ? array_map('strval', array_keys($names)) : [];
     }
 
     /**
