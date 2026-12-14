@@ -277,6 +277,11 @@ class Define
         // the key of the AI agents entered on the screen (ISS03067, Ai\AiProviders): kept encrypted, never
         // shown again; the key of the server (.env, ServerSecrets) comes first
         'ai_agent_anthropic_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
+        // the keys of the other providers of BYO AI (ISS03119, Ai\AiProviders): the same; and the
+        // provider chosen, the base URL of OpenAI-compatible and the models with what each can do (Ai\AiModels)
+        'ai_openai_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
+        'ai_gemini_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
+        'ai_providers' => ['type' => 'json', 'default' => []],
         // the model of AI-OCR (ISS03119, Services\AiFeatures\ByoAiOcr): one of the models that read documents
         // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR
         'byo_ai_ocr_model' => ['default' => ''],

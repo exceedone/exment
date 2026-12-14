@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiEndpoint;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
@@ -42,6 +43,7 @@ class AiProviderTest extends UnitTestBase
 
     protected function tearDown(): void
     {
+        AiEndpoint::$resolver = null;
         config($this->kept);
         AiProviders::reset();
         Features::reset();
@@ -84,7 +86,7 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('', AiProviders::request('s', 'u')->effort, 'an effort not known is not sent');
     }
 
-    public function testTheKeyOfTheServerComesFirst(): void
+    public function testTheKeyOfTheScreenComesFirst(): void
     {
         $this->assertNull(AiProviders::anthropicKey());
         $this->assertNull(AiProviders::keySource());
@@ -98,8 +100,12 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('screen-key-123', AiProviders::anthropicKey());
         $this->assertSame(AiProviders::KEY_SCREEN, AiProviders::keySource());
 
-        // the server first
+        // the screen first (ISS03119, the owner's decision): the server only without a key of the screen
         config(['exment.ai_agent.anthropic.api_key' => 'server-key-456']);
+        $this->assertSame('screen-key-123', AiProviders::anthropicKey());
+        $this->assertSame(AiProviders::KEY_SCREEN, AiProviders::keySource());
+        AiProviders::saveScreenKey('');
+        System::clearCache();
         $this->assertSame('server-key-456', AiProviders::anthropicKey());
         $this->assertSame(AiProviders::KEY_SERVER, AiProviders::keySource());
 
@@ -560,6 +566,8 @@ class AiProviderTest extends UnitTestBase
             $this->markTestSkipped('anthropic-ai/sdk is not installed.');
         }
         config(['exment.ai_agent.anthropic.api_key' => 'test-key-not-real', 'exment.ai_agent.anthropic.base_url' => 'https://ai.example.invalid']);
+        // the base URL is checked before each run (AiEndpoint): the name of the test resolved to a public address, no DNS
+        AiEndpoint::$resolver = fn (string $host) => $host === 'ai.example.invalid' ? ['93.184.216.34'] : [];
         AiProviders::reset();
         return new \ArrayObject();
     }
@@ -578,9 +586,9 @@ class AiProviderTest extends UnitTestBase
         $provider = new class () extends AnthropicProvider {
             public static ?\GuzzleHttp\HandlerStack $stack = null;
 
-            public static function clientOptions(AiRequest $request): array
+            public static function clientOptions(AiRequest $request, ?array $endpoint = null): array
             {
-                $options = parent::clientOptions($request);
+                $options = parent::clientOptions($request, $endpoint);
                 // the HTTP client of the provider, with the handler of the test (the other options as made)
                 \PHPUnit\Framework\Assert::assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter'] ?? null);
                 $options['transporter'] = new \GuzzleHttp\Client(['handler' => static::$stack, 'timeout' => $request->timeout]);

@@ -113,6 +113,9 @@ class ServerSecrets
             'AWS_SECRET_ACCESS_KEY' => ['filesystems.disks.s3.secret'],
             // the key of the AI agents (ISS03067)
             'EXMENT_AI_ANTHROPIC_API_KEY' => ['exment.ai_agent.anthropic.api_key'],
+            // the keys of the other providers of BYO AI (ISS03119)
+            'EXMENT_AI_OPENAI_API_KEY' => ['exment.ai_agent.openai.api_key'],
+            'EXMENT_AI_GEMINI_API_KEY' => ['exment.ai_agent.gemini.api_key'],
         ];
         $added = [];
         foreach (explode(',', strval(config('exment.secrets.map_env', ''))) as $pair) {

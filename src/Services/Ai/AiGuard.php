@@ -74,6 +74,8 @@ class AiGuard
     /** The reasons of a work of the server given back. */
     public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';
     public const MODEL_NOT_ALLOWED = 'model_not_allowed';
+    /** The model of the AI workers does not call tools (or none is chosen): not run on the server (ISS03119). */
+    public const MODEL_NO_TOOLS = 'model_no_tools';
 
     /**
      * The settings (read once a request; a job of the queue reads them again).
@@ -310,12 +312,16 @@ class AiGuard
      */
     public static function serverRefusal(): ?string
     {
-        $provider = strval(config('exment.ai_agent.provider', AnthropicProvider::NAME));
-        if (!static::providerAllowed($provider === '' ? AnthropicProvider::NAME : $provider)) {
+        $provider = AiProviders::providerName();
+        if (!static::providerAllowed($provider)) {
             return static::PROVIDER_NOT_ALLOWED;
         }
-        $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
-        if (!static::modelAllowed($model === '' ? AiProviders::DEFAULT_MODEL : $model)) {
+        $model = AiProviders::model($provider);
+        // another provider than Anthropic: a model that calls tools and answers in a JSON form, as the administrator said
+        if ($provider !== AnthropicProvider::NAME && ($model === '' || !AiModels::can($provider, $model, AiModels::TOOLS))) {
+            return static::MODEL_NO_TOOLS;
+        }
+        if (!static::modelAllowed($model)) {
             return static::MODEL_NOT_ALLOWED;
         }
         return null;

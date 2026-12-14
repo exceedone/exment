@@ -27,6 +27,9 @@ class AiProviderException extends \RuntimeException
 
     /** The reasons for which another model may be tried (the service, not the request, is the cause). */
     public const AVAILABILITY = [self::TIMEOUT, self::CONNECTION, self::RATE_LIMIT, self::UNAVAILABLE];
+    /** The address of the service may not be used (AiEndpoint: the metadata of a cloud, link-local, http to a public host...). */
+    public const BLOCKED_URL = 'blocked_url';
+
     /** Another error of the service (as a request it refused). */
     public const API = 'api';
 

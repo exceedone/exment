@@ -23,6 +23,9 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
 {
     public const NAME = 'anthropic';
 
+    /** The base URL of the Messages API. */
+    public const DEFAULT_BASE_URL = 'https://api.anthropic.com';
+
     /** The longest error message kept (the record of the run, the log). */
     public const MESSAGE_LENGTH = 300;
 
@@ -272,18 +275,25 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
      * refuses both together ("timeout and streamIdleTimeout only work with a Guzzle or Symfony
      * client that the SDK finds. Set the timeout on your transporter instead.").
      *
+     * @param array{reason: string|null, host: string, port: int, ips: array<int, string>, internal: bool}|null $endpoint the base URL checked
      * @return array<string, mixed>
      */
-    public static function clientOptions(AiRequest $request): array
+    public static function clientOptions(AiRequest $request, ?array $endpoint = null): array
     {
         $options = [
             'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
         ];
         if (class_exists('\GuzzleHttp\Client')) {
-            $options['transporter'] = new \GuzzleHttp\Client([
+            // no redirect followed; the addresses checked are the addresses called (AiEndpoint)
+            $guzzle = [
                 'timeout' => $request->timeout,
                 'connect_timeout' => min(10, $request->timeout),
-            ]);
+                'allow_redirects' => false,
+            ];
+            if (isset($endpoint) && count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
+                $guzzle['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
+            }
+            $options['transporter'] = new \GuzzleHttp\Client($guzzle);
         } else {
             $options['timeout'] = floatval($request->timeout);
         }
@@ -295,15 +305,20 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
      */
     protected function makeClient(AiRequest $request): mixed
     {
+        // the base URL of the screen, else of the server, else the service (checked before each run: AiEndpoint)
+        $baseUrl = AiProviders::baseUrlSource(static::NAME) === AiProviders::SOURCE_DEFAULT ? '' : AiProviders::baseUrl(static::NAME);
+        $endpoint = $baseUrl === '' ? null : AiEndpoint::inspect($baseUrl);
+        if (isset($endpoint) && !is_null($endpoint['reason'])) {
+            throw new AiProviderException(AiProviderException::BLOCKED_URL, 'The address of the AI may not be used (' . $endpoint['reason'] . '): ' . $endpoint['host']);
+        }
         if (!static::available()) {
             throw new AiProviderException(AiProviderException::NOT_INSTALLED, 'The package anthropic-ai/sdk is not installed (composer require anthropic-ai/sdk).');
         }
         $key = AiProviders::anthropicKey();
         if (!isset($key)) {
-            throw new AiProviderException(AiProviderException::NO_KEY, 'No key of the AI: set EXMENT_AI_ANTHROPIC_API_KEY on the server, or save one on the screen.');
+            throw new AiProviderException(AiProviderException::NO_KEY, 'No key of the AI: save one on the screen, or set EXMENT_AI_ANTHROPIC_API_KEY on the server.');
         }
-        $options = static::clientOptions($request);
-        $baseUrl = trim(strval(config('exment.ai_agent.anthropic.base_url', '')));
+        $options = static::clientOptions($request, $endpoint);
         $class = '\Anthropic\Client';
         // @phpstan-ignore-next-line the package is installed by the site (suggest)
         return new $class(apiKey: $key, baseUrl: $baseUrl === '' ? null : $baseUrl, requestOptions: $options);

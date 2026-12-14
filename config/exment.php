@@ -1838,7 +1838,10 @@ return [
     | turned on in Feature management.
     |
     | provider: anthropic (the Messages API, with the package anthropic-ai/sdk: composer require
-    |   anthropic-ai/sdk)
+    |   anthropic-ai/sdk), openai (OpenAI and the APIs of the same form: Ollama, vLLM, LM Studio;
+    |   base_url as http://host:11434/v1) or gemini (Google). Not set: the one chosen on the screen.
+    |   openai and gemini need no package (the HTTP client of Laravel); their models and what each
+    |   can do (read images, read PDFs, call tools) are saved on the screen.
     | model: the model of the runs; effort: low, medium, high, xhigh, max ('' : the default of the model)
     | fallbacks: other models (names with commas, as claude-sonnet-5-5) tried in their order only
     |   when the service of the model is not available: overloaded (529), a server error (5xx), too
@@ -1865,7 +1868,8 @@ return [
     |   as the runs do (the provider, its key, timeout, max_retries and the limits above).
     */
     'ai_agent' => [
-        'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
+        // not set: the provider chosen on the screen (BYO AI: the guard page), else anthropic
+        'provider' => env('EXMENT_AI_AGENT_PROVIDER'),
         'model' => env('EXMENT_AI_AGENT_MODEL', 'claude-opus-5-5'),
         'effort' => env('EXMENT_AI_AGENT_EFFORT', 'medium'),
         'fallbacks' => env('EXMENT_AI_AGENT_FALLBACKS', ''),
@@ -1873,8 +1877,39 @@ return [
             'api_key' => env('EXMENT_AI_ANTHROPIC_API_KEY'),
             'base_url' => env('EXMENT_AI_ANTHROPIC_BASE_URL'),
         ],
+        // OpenAI (ChatGPT) and the APIs of the same form (Ollama, vLLM, LM Studio...): the key may be
+        // empty for another base URL (a local LLM); model: the model of the AI workers (else the
+        // screen); models: what the models of OpenAI can do until the screen saves a list
+        'openai' => [
+            'api_key' => env('EXMENT_AI_OPENAI_API_KEY'),
+            'base_url' => env('EXMENT_AI_OPENAI_BASE_URL'),
+            'model' => env('EXMENT_AI_OPENAI_MODEL'),
+            'models' => [
+                'gpt-6.3-astra' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gpt-6.2-sol' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gpt-6.1-terra' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gpt-6-luna' => ['documents' => true, 'pdf' => true, 'tools' => true],
+            ],
+        ],
+        // Gemini (Google), the Generative Language API
+        'gemini' => [
+            'api_key' => env('EXMENT_AI_GEMINI_API_KEY'),
+            'base_url' => env('EXMENT_AI_GEMINI_BASE_URL'),
+            'model' => env('EXMENT_AI_GEMINI_MODEL'),
+            'models' => [
+                'gemini-3.8-flash' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gemini-3.6-flash' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gemini-3.5-flash-lite' => ['documents' => true, 'pdf' => true, 'tools' => true],
+                'gemini-3.1-pro-preview' => ['documents' => true, 'pdf' => true, 'tools' => true],
+            ],
+        ],
         'timeout' => env('EXMENT_AI_AGENT_TIMEOUT', 120),
         'max_retries' => env('EXMENT_AI_AGENT_MAX_RETRIES', 2),
+        // the base URLs of the providers (set on the screen) may be localhost and the private ranges
+        // (a local LLM, as Ollama); false on a server shared by many sites (a SaaS)
+        'allow_private_base_url' => env('EXMENT_AI_ALLOW_PRIVATE_BASE_URL', true),
+        // the wait before a retry of openai and gemini (milliseconds, longer at each retry)
+        'retry_wait_ms' => env('EXMENT_AI_AGENT_RETRY_WAIT_MS', 1000),
         'max_input_tokens' => env('EXMENT_AI_AGENT_MAX_INPUT_TOKENS', 50000),
         'max_output_tokens' => env('EXMENT_AI_AGENT_MAX_OUTPUT_TOKENS', 16000),
         'max_tool_calls' => env('EXMENT_AI_AGENT_MAX_TOOL_CALLS', 10),
