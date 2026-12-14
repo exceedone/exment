@@ -117,13 +117,30 @@ class AiServiceOcrTest extends FeatureTestBase
     }
 
     /**
+     * A part of a multipart request sent (the parts as a list, or by name).
+     */
+    protected function part(ClientRequest $request, string $name): string
+    {
+        $data = $request->data();
+        if (array_key_exists($name, $data) && is_scalar($data[$name])) {
+            return strval($data[$name]);
+        }
+        foreach ($data as $part) {
+            if (is_array($part) && ($part['name'] ?? null) === $name && is_scalar($part['contents'] ?? null)) {
+                return strval($part['contents']);
+            }
+        }
+        return '';
+    }
+
+    /**
      * A field of the request sent (null: not asked).
      *
      * @return array<mixed>|null
      */
     protected function fieldOf(ClientRequest $request, string $columnName): ?array
     {
-        $fields = json_decode(strval($request['fields']), true);
+        $fields = json_decode(strval($this->part($request, 'fields')), true);
         foreach (is_array($fields) ? $fields : [] as $field) {
             if (is_array($field) && ($field['column_name'] ?? null) === $columnName) {
                 return $field;
@@ -210,7 +227,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->choose(AiServiceFeatures::SERVICE);
         $text = $this->column(ColumnType::TEXT);
         Http::fake(function (ClientRequest $request) {
-            return Http::response(['request_id' => $request['request_id'], 'session_id' => null, 'action_type' => 'ocr_parse', 'status' => 'accepted'], 202);
+            return Http::response(['request_id' => $this->part($request, 'request_id'), 'session_id' => null, 'action_type' => 'ocr_parse', 'status' => 'accepted'], 202);
         });
 
         $this->login();
@@ -221,7 +238,7 @@ class AiServiceOcrTest extends FeatureTestBase
 
         Http::assertSentCount(1);
         Http::assertSent(function (ClientRequest $request) use ($requestId, $text) {
-            $fields = json_decode(strval($request['fields']), true);
+            $fields = json_decode(strval($this->part($request, 'fields')), true);
             $this->assertIsArray($fields);
             $names = array_column($fields, 'column_name');
             $this->assertContains($text->column_name, $names);
@@ -232,7 +249,7 @@ class AiServiceOcrTest extends FeatureTestBase
                 && $request->url() === AiService::DEFAULT_HOST . '/api/' . OcrMarketShape::PATH
                 && $request->hasHeader('Authorization', 'Bearer ' . $this->token)
                 && $request->isMultipart()
-                && $request['request_id'] === $requestId
+                && $this->part($request, 'request_id') === $requestId
                 // the name of the file is not sent, only its extension
                 && $request->hasFile('file', null, 'document.png');
         });
@@ -256,7 +273,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $kept = $text->column_view_name;
         $text->column_view_name = 'Contact taro@example.com';
         Http::fake(function (ClientRequest $request) {
-            return Http::response(['request_id' => $request['request_id'], 'status' => 'accepted'], 202);
+            return Http::response(['request_id' => $this->part($request, 'request_id'), 'status' => 'accepted'], 202);
         });
         $this->login();
 
@@ -291,7 +308,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $state = ['status' => 'processing'];
         Http::fake(function (ClientRequest $request) use (&$requestId, &$state) {
             if ($request->method() === 'POST') {
-                $requestId = strval($request['request_id']);
+                $requestId = strval($this->part($request, 'request_id'));
                 return Http::response(['request_id' => $requestId, 'action_type' => 'ocr_parse', 'status' => 'accepted'], 202);
             }
             return Http::response(['request_id' => $requestId, 'action_type' => 'ocr_parse'] + $state, 200);
