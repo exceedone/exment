@@ -95,10 +95,6 @@ class AiServiceRequests
             if ($e->tokenRejected()) {
                 static::notifyInvalidToken();
             }
-            // the service pushes the results of this site: kept, so the features that wait for a result are not offered
-            if ($e->errorCode === AiServiceException::NEEDS_POLL) {
-                AiService::rememberSiteCallback(AiService::CALLBACK_PUSH);
-            }
             throw $e;
         }
         $requestId = $answer['request_id'] ?? null;

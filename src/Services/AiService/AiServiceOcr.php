@@ -47,7 +47,6 @@ class AiServiceOcr
     public static function available(CustomTable $table): bool
     {
         return AiServiceFeatures::usesService(AiServiceFeatures::OCR)
-            && !AiService::siteNeedsPoll()
             && !AiDataFilter::tableHidden($table)
             && count(static::columns($table)) > 0;
     }
@@ -121,10 +120,6 @@ class AiServiceOcr
         }
         if (!AiServiceFeatures::usesService(AiServiceFeatures::OCR)) {
             throw new AiServiceException(AiServiceException::DISABLED);
-        }
-        // the result of a site the service calls back cannot be asked for (8.0 only polls)
-        if (AiService::siteNeedsPoll()) {
-            throw new AiServiceException(AiServiceException::NEEDS_POLL);
         }
         AiMasking::takeTotal();
         $fields = static::fields($table);

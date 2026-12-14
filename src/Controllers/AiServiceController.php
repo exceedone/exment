@@ -202,11 +202,6 @@ class AiServiceController extends SystemSettingPageControllerBase
     protected function statusHtml(): string
     {
         $html = '';
-        // the service calls this site back (push): 8.0 only polls, so AI-OCR cannot be used
-        if (AiService::siteNeedsPoll()) {
-            $html .= '<p class="text-danger" data-ai-service-needs-poll><i class="fa fa-exclamation-triangle"></i> '
-                . esc_html(AiServiceException::textOf(AiServiceException::NEEDS_POLL)) . '</p>';
-        }
         $test = session(static::TEST_SESSION);
         $site = null;
         if (is_array($test) && !boolval($test['ok'] ?? false)) {

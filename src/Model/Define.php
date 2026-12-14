@@ -287,9 +287,6 @@ class Define
         // which AI each feature uses (ISS03119, stage 2, AiServiceFeatures): "service" (the AI of
         // exments.com) or "byo" (the AI of the site's own key; the default: nothing goes to exments.com)
         'ai_service_ocr' => ['default' => 'byo', 'group' => 'ai_service'],
-        // how the service gives this site its results, as the last connection test said (poll or
-        // push): 8.0 only polls, so a site the service calls back cannot use AI-OCR
-        'ai_service_site_callback' => ['group' => 'ai_service_state'],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page
