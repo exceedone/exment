@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiEndpoint;
+use Exceedone\Exment\Services\Ai\AiNoRedirectClient;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
@@ -447,7 +448,7 @@ class AiProviderTest extends UnitTestBase
         $options = AnthropicProvider::clientOptions($request);
         $this->assertTrue(class_exists('\\GuzzleHttp\\Client'));
         $this->assertArrayHasKey('transporter', $options);
-        $this->assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter']);
+        $this->assertInstanceOf(AiNoRedirectClient::class, $options['transporter'], 'a redirect is never followed');
         $this->assertArrayNotHasKey('timeout', $options);
         $this->assertArrayNotHasKey('streamIdleTimeout', $options);
         $this->assertArrayHasKey('maxRetries', $options);
@@ -556,6 +557,65 @@ class AiProviderTest extends UnitTestBase
     }
 
     /**
+     * A redirect is never followed, as with OpenAI-compatible and Gemini (AiHttpProvider): the
+     * client given to the package answers a 3xx as the same error, and the address it points to
+     * (here this host) is never called. The package itself follows a 3xx, whatever Guzzle says.
+     */
+    public function testTheClientOfThePackageNeverFollowsARedirect(): void
+    {
+        foreach ([301, 302, 303, 307, 308] as $status) {
+            $mock = new \GuzzleHttp\Handler\MockHandler([
+                new \GuzzleHttp\Psr7\Response($status, ['Location' => 'http://127.0.0.1:9/v1/messages']),
+                new \GuzzleHttp\Psr7\Response(200, [], 'reached'),
+            ]);
+            $sent = new \ArrayObject();
+            $stack = \GuzzleHttp\HandlerStack::create($mock);
+            $stack->push(\GuzzleHttp\Middleware::history($sent));
+            $client = new AiNoRedirectClient(new \GuzzleHttp\Client(['handler' => $stack, 'allow_redirects' => false]));
+            try {
+                $client->sendRequest(new \GuzzleHttp\Psr7\Request('POST', 'https://ai.example.invalid/v1/messages', [], '{}'));
+                $this->fail('a redirect ' . $status);
+            } catch (AiProviderException $e) {
+                $this->assertSame(AiProviderException::API, $e->reason, strval($status));
+                $this->assertSame('HTTP ' . $status . ': the service answered with a redirect, not followed.', $e->getMessage());
+            }
+            $this->assertCount(1, $sent, 'one request only: ' . $status);
+            $this->assertSame(1, $mock->count(), 'the redirect target is never reached: ' . $status);
+        }
+
+        // any other answer goes back as it came
+        $mock = new \GuzzleHttp\Handler\MockHandler([new \GuzzleHttp\Psr7\Response(200, [], 'ok'), new \GuzzleHttp\Psr7\Response(404, [], 'nf')]);
+        $client = new AiNoRedirectClient(new \GuzzleHttp\Client(['handler' => \GuzzleHttp\HandlerStack::create($mock), 'allow_redirects' => false, 'http_errors' => false]));
+        $this->assertSame('ok', (string)$client->sendRequest(new \GuzzleHttp\Psr7\Request('GET', 'https://ai.example.invalid/'))->getBody());
+        $this->assertSame(404, $client->sendRequest(new \GuzzleHttp\Psr7\Request('GET', 'https://ai.example.invalid/'))->getStatusCode());
+    }
+
+    /**
+     * With the package installed: a 302 or a 307 of the service is not followed by the package
+     * either. One request only, nothing sent to the address of the redirect, the same reason and
+     * message as OpenAI-compatible and Gemini, and no other model tried.
+     */
+    public function testARedirectIsNeverFollowedThroughThePackage(): void
+    {
+        foreach ([302, 307] as $status) {
+            $sent = $this->skipWithoutThePackage();
+            $provider = $this->providerOverThePackage($sent, [
+                new \GuzzleHttp\Psr7\Response($status, ['Location' => 'http://127.0.0.1:9/v1/messages']),
+                $this->answerOfThePackage('msg_01', 'end_turn', [['type' => 'text', 'text' => 'reached', 'citations' => null]], ['input_tokens' => 1, 'output_tokens' => 1]),
+            ]);
+            try {
+                $provider->run(new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 30));
+                $this->fail('a redirect ' . $status);
+            } catch (AiProviderException $e) {
+                $this->assertSame(AiProviderException::API, $e->reason, strval($status));
+                $this->assertSame('HTTP ' . $status . ': the service answered with a redirect, not followed.', $e->getMessage());
+            }
+            $this->assertCount(1, $sent, 'one request only: ' . $status);
+            $this->assertSame('ai.example.invalid', $sent[0]['request']->getUri()->getHost());
+        }
+    }
+
+    /**
      * Skips without the package (a site or a machine that did not install it; CI installs it).
      *
      * @return \ArrayObject<int, array<mixed, mixed>> the requests sent, as Guzzle keeps them
@@ -590,8 +650,8 @@ class AiProviderTest extends UnitTestBase
             {
                 $options = parent::clientOptions($request, $endpoint);
                 // the HTTP client of the provider, with the handler of the test (the other options as made)
-                \PHPUnit\Framework\Assert::assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter'] ?? null);
-                $options['transporter'] = new \GuzzleHttp\Client(['handler' => static::$stack, 'timeout' => $request->timeout]);
+                \PHPUnit\Framework\Assert::assertInstanceOf(AiNoRedirectClient::class, $options['transporter'] ?? null);
+                $options['transporter'] = new AiNoRedirectClient(new \GuzzleHttp\Client(['handler' => static::$stack, 'timeout' => $request->timeout, 'allow_redirects' => false]));
                 return $options;
             }
         };
