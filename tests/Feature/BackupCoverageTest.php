@@ -412,10 +412,13 @@ exit 2");
         $this->assertSame($expected, $connection::sslOptions('dump_options'));
         $this->assertSame($expected, $connection::clientArguments('restore_options'));
 
-        // false is set: PDO does not check the server certificate, the client neither
+        // false is set: PDO does not check the server certificate, the client neither. The client
+        // would check the chain of the certificate with --ssl-ca even with --ssl-mode=REQUIRED: no CA
         $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame(escapeshellarg('--ssl-mode=REQUIRED'), $connection::sslOptions('dump_options'));
+        $this->setPdoOptions(['SSL_CAPATH' => '/etc/ssl/certs', 'SSL_CERT' => '/etc/exment/client-cert.pem', 'SSL_VERIFY_SERVER_CERT' => false]);
         $this->assertSame(implode(' ', [
-            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'),
             escapeshellarg('--ssl-mode=REQUIRED'),
         ]), $connection::sslOptions('dump_options'));
 
@@ -442,17 +445,92 @@ exit 2");
             escapeshellarg('--ssl-verify-server-cert'),
         ]), $connection::clientArguments('restore_options'));
 
+        // false is set: PDO does not check the server certificate, even with a wrong CA. The client
+        // checks the chain with --ssl-ca even with --skip-ssl-verify-server-cert: TLS, without the CA
         $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_VERIFY_SERVER_CERT' => false]);
         $this->assertSame(implode(' ', [
-            escapeshellarg('--ssl-ca=/etc/exment/ca.pem'),
+            escapeshellarg('--ssl'),
+            escapeshellarg('--skip-ssl-verify-server-cert'),
+        ]), $connection::sslOptions('dump_options'));
+
+        // the key and the certificate of the client are kept
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem', 'SSL_KEY' => '/etc/exment/client-key.pem', 'SSL_CERT' => '/etc/exment/client-cert.pem', 'SSL_CIPHER' => 'TLS_AES_256_GCM_SHA384', 'SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--ssl-cert=/etc/exment/client-cert.pem'),
+            escapeshellarg('--ssl-key=/etc/exment/client-key.pem'),
+            escapeshellarg('--ssl-cipher=TLS_AES_256_GCM_SHA384'),
+            escapeshellarg('--ssl'),
             escapeshellarg('--skip-ssl-verify-server-cert'),
         ]), $connection::sslOptions('dump_options'));
 
         // each one is one argument of mysqldump
         $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
-            ->expectsOutputToContain('[--ssl-ca=/etc/exment/ca.pem] [--skip-ssl-verify-server-cert]')
+            ->expectsOutputToContain('[--ssl-key=/etc/exment/client-key.pem] [--ssl-cipher=TLS_AES_256_GCM_SHA384] [--ssl] [--skip-ssl-verify-server-cert]')
+            ->doesntExpectOutputToContain('--ssl-ca')
             ->assertExitCode(1)
             ->run();
+
+        // with only "false", PDO connects without TLS: the client of MariaDB before 11.4 too
+        $this->setPdoOptions(['SSL_VERIFY_SERVER_CERT' => false]);
+        $this->assertSame(escapeshellarg('--skip-ssl-verify-server-cert'), $connection::sslOptions('dump_options'));
+    }
+
+    public function testTheMariaDBClient114WithoutTlsIsGivenSkipSsl(): void
+    {
+        // the client of MariaDB 11.4 or later uses TLS by default; PDO without a TLS option does not
+        $this->fakeMysqlBin("for a in \"\$@\"; do printf '[%s] ' \"\$a\" >&2; done\nexit 2", null, 'from 11.8.9-MariaDB, client 10.19 for debian-linux-gnu (x86_64)');
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        $this->setPdoOptions([]);
+        config(['exment.backup_info.dump_options' => null, 'exment.backup_info.restore_options' => null]);
+
+        $this->assertSame('11.8.9', $connection::mariaDBClientVersion('dump_options'));
+        $this->assertTrue($connection::clientUsesTlsByDefault('restore_options'));
+        $this->assertSame(escapeshellarg('--skip-ssl'), $connection::sslOptions('dump_options'));
+        $this->assertSame(escapeshellarg('--skip-ssl'), $connection::clientArguments('restore_options'));
+
+        $this->runArtisan('exment:backup', ['--target' => BackupTarget::DATABASE])
+            ->expectsOutputToContain('[--skip-ssl]')
+            ->assertExitCode(1)
+            ->run();
+
+        // the options of .env come after it (and can turn TLS on again)
+        config(['exment.backup_info.dump_options' => '--defaults-extra-file=/etc/exment/my.cnf --quick']);
+        $this->assertSame(implode(' ', [
+            escapeshellarg('--defaults-extra-file=/etc/exment/my.cnf'),
+            escapeshellarg('--skip-ssl'),
+            escapeshellarg('--quick'),
+        ]), $connection::clientArguments('dump_options'));
+
+        // an option of TLS in .env: the client is left as it is set there
+        foreach (['--ssl', '--ssl-mode=REQUIRED', '--skip-ssl', '--ssl-ca=/etc/exment/ca.pem', '--tls-version=TLSv1.3'] as $option) {
+            config(['exment.backup_info.restore_options' => $option]);
+            $this->assertSame('', $connection::sslOptions('restore_options'), $option);
+            $this->assertSame(escapeshellarg($option), $connection::clientArguments('restore_options'), $option);
+        }
+
+        // with a TLS option of PDO, no --skip-ssl
+        config(['exment.backup_info.restore_options' => null]);
+        $this->setPdoOptions(['SSL_CA' => '/etc/exment/ca.pem']);
+        $this->assertSame(escapeshellarg('--ssl-ca=/etc/exment/ca.pem'), $connection::sslOptions('restore_options'));
+    }
+
+    public function testTheMariaDBClientBefore114IsNotGivenSkipSsl(): void
+    {
+        $connection = \Exceedone\Exment\Database\MySqlConnection::class;
+        foreach (['from 11.3.2-MariaDB, client 10.19 for debian-linux-gnu (x86_64)' => '11.3.2', 'Ver 10.19 Distrib 10.11.6-MariaDB, for debian-linux-gnu (x86_64)' => '10.11.6'] as $version => $expected) {
+            $this->fakeMysqlBin('exit 2', null, $version);
+            $this->setPdoOptions([]);
+            config(['exment.backup_info.dump_options' => null]);
+
+            $this->assertSame($expected, $connection::mariaDBClientVersion('dump_options'));
+            $this->assertFalse($connection::clientUsesTlsByDefault('dump_options'));
+            $this->assertSame('', $connection::sslOptions('dump_options'));
+        }
+
+        // the client of MySQL
+        $this->fakeMysqlBin('exit 2', null, 'Ver 8.4.3 for Linux on x86_64 (MySQL Community Server - GPL)');
+        $this->assertNull($connection::mariaDBClientVersion('dump_options'));
+        $this->assertSame('', $connection::sslOptions('dump_options'));
     }
 
     public function testAnEmptyCipherOfPdoIsNotGiven(): void
@@ -849,6 +927,14 @@ exit 2");
         }
         if (!in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $this->markTestSkipped('the dump of mysqldump is for MySQL and MariaDB');
+        }
+
+        // a fake made before in the same test
+        if (!is_null($this->fakeMysqlDir)) {
+            foreach (['mysqldump', 'mysql'] as $name) {
+                @unlink("{$this->fakeMysqlDir}/{$name}");
+            }
+            @rmdir($this->fakeMysqlDir);
         }
 
         $dir = sys_get_temp_dir() . '/exment-fake-mysql-' . bin2hex(random_bytes(4));
