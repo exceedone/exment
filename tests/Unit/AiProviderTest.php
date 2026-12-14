@@ -528,7 +528,7 @@ class AiProviderTest extends UnitTestBase
     /**
      * Skips without the package (a site or a machine that did not install it; CI installs it).
      *
-     * @return \ArrayObject<int, array<string, mixed>> the requests sent, as Guzzle keeps them
+     * @return \ArrayObject<int, array<mixed, mixed>> the requests sent, as Guzzle keeps them
      */
     protected function skipWithoutThePackage(): \ArrayObject
     {
@@ -544,7 +544,7 @@ class AiProviderTest extends UnitTestBase
      * The provider that makes its client as on a site, the handler of its HTTP client answering
      * the answers given (Guzzle's MockHandler) and keeping the requests in $sent.
      *
-     * @param \ArrayObject<int, array<string, mixed>> $sent
+     * @param \ArrayObject<int, array<mixed, mixed>> $sent
      * @param array<int, \GuzzleHttp\Psr7\Response> $answers
      */
     protected function providerOverThePackage(\ArrayObject $sent, array $answers): AnthropicProvider
