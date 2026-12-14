@@ -8,6 +8,9 @@ use PHPUnit\Framework\TestCase;
 
 class DrainAttestationTest extends TestCase
 {
+    /**
+     * @param array<mixed> $codes
+     */
     private function make(string $by, array $codes, string $measures): DrainAttestation
     {
         return new DrainAttestation($by, new \DateTimeImmutable(), array_fill_keys($codes, true), $measures);

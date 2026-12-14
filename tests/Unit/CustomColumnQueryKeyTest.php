@@ -166,6 +166,10 @@ class CustomColumnQueryKeyTest extends UnitTestBase
 
     // ---------------------------------------------------------------- SyncMeiliReferencesJob (caller-specific, unchanged)
 
+    /**
+     * @param array<mixed> $columns
+     * @return array<mixed>
+     */
     protected function referencingSql(array $columns, $valueId): array
     {
         $method = new \ReflectionMethod(SyncMeiliReferencesJob::class, 'referencingQuery');

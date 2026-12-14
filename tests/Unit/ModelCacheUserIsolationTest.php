@@ -63,7 +63,10 @@ class ModelCacheUserIsolationTest extends UnitTestBase
             ->map(fn($id) => (string)$id)->all();
     }
 
-    /** @return array<int, string> ids that getValueModel() answers with a record */
+    /**
+     * @param array<mixed> $ids
+     * @return array<int, string> ids that getValueModel() answers with a record
+     */
     protected function modelIds(string $tableName, array $ids): array
     {
         $table = $this->table($tableName);

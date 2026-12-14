@@ -43,6 +43,9 @@ class ImportParentLookupTest extends UnitTestBase
         return CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
     }
 
+    /**
+     * @param array<mixed> $values
+     */
     protected function createParent(CustomTable $table, array $values): void
     {
         $model = $table->getValueModel();
@@ -81,16 +84,26 @@ class ImportParentLookupTest extends UnitTestBase
         return $this->sqlServer() ? 0 : $mysql;
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function original(ParentItem $item, string $column, $value): array
     {
         return $item->getImportValue($value, ['target_column_name' => $column]);
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function viaLookup(ParentItem $item, ImportParentLookup $lookup, string $column, $value): array
     {
         return $item->getImportValue($value, ['target_column_name' => $column, 'parent_lookup' => $lookup]);
     }
 
+    /**
+     * @param array<mixed> $inputs
+     * @return array<mixed>
+     */
     protected function rowsFor(array $inputs): array
     {
         $rows = [];

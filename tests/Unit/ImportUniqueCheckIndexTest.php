@@ -16,6 +16,7 @@ class ImportUniqueCheckIndexTest extends TestCase
      * Legacy scan, written on resolved value names.
      *
      * @param iterable<mixed> $siblings
+     * @param array<mixed> $input
      * @param array<int, string> $names
      * @return array{0: bool, 1: array<int, string>}
      */
@@ -45,6 +46,7 @@ class ImportUniqueCheckIndexTest extends TestCase
      * @param array<int|string, mixed> $dataObjects
      * @param array<int, string> $names
      * @param int|string $currentKey
+     * @param array<mixed>|null $input
      * @return array{0: array{0: bool, 1: array<int, string>}, 1: array{0: bool, 1: array<int, string>}, 2: int}
      */
     protected function compare(array $dataObjects, array $names, $currentKey, ?array $input = null): array

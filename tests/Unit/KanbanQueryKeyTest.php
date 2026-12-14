@@ -204,7 +204,10 @@ class KanbanQueryKeyTest extends UnitTestBase
         return json_decode(json_encode($grid->columnStats()['flat']), true);
     }
 
-    /** Board key of a row, the way the board files it. */
+    /**
+     * Board key of a row, the way the board files it.
+     * @param array<mixed> $real_keys
+     */
     protected function boardKey($raw, array $real_keys): string
     {
         $raw = is_null($raw) ? null : strval($raw);
@@ -240,7 +243,10 @@ class KanbanQueryKeyTest extends UnitTestBase
         return $result;
     }
 
-    /** @return array<string, array<string, mixed>> */
+    /**
+     * @param array<mixed> $flat
+     * @return array<string, array<string, mixed>>
+     */
     protected function figures(array $flat): array
     {
         $result = [];
@@ -251,6 +257,10 @@ class KanbanQueryKeyTest extends UnitTestBase
         return $result;
     }
 
+    /**
+     * @param array<mixed> $expected
+     * @param array<mixed> $actual
+     */
     protected function assertFigures(array $expected, array $actual): void
     {
         $this->assertSame(array_keys($expected), array_keys($actual));
@@ -261,6 +271,9 @@ class KanbanQueryKeyTest extends UnitTestBase
         }
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function statsOptions(): array
     {
         return [

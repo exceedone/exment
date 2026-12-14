@@ -150,6 +150,9 @@ class KanbanMineKeysTest extends UnitTestBase
         return new KanbanGrid($view->custom_table, $view);
     }
 
+    /**
+     * @param array<mixed> $args
+     */
     protected function invoke($object, string $method, array $args = [])
     {
         $reflection = new \ReflectionMethod($object, $method);

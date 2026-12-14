@@ -283,6 +283,9 @@ class R1ReadPathQueryTest extends UnitTestBase
 
     // ------------------------------------------------------------------ getSum
 
+    /**
+     * @param array<mixed> $values
+     */
     protected function parentWithChildren(array $values): CustomValue
     {
         $now = \Carbon\Carbon::now();

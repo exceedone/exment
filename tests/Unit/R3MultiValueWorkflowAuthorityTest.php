@@ -113,7 +113,10 @@ class R3MultiValueWorkflowAuthorityTest extends UnitTestBase
         return $column;
     }
 
-    /** A fixture row standing on p10_waiting. */
+    /**
+     * A fixture row standing on p10_waiting.
+     * @param array<mixed> $value
+     */
     protected function row(array $value): int
     {
         $now = \Carbon\Carbon::now();
@@ -168,7 +171,10 @@ class R3MultiValueWorkflowAuthorityTest extends UnitTestBase
         return [$ids, implode("\n", array_column($log, 'query')), $bindings];
     }
 
-    /** A non-admin login and the organizations ColumnItem compares with (belong_organizations). */
+    /**
+     * A non-admin login and the organizations ColumnItem compares with (belong_organizations).
+     * @return array<mixed>
+     */
     protected function loginWithOrganization(): array
     {
         foreach (['2', '3', '5', '6', '7', '8', '9', '10', '4'] as $login) {
@@ -183,6 +189,9 @@ class R3MultiValueWorkflowAuthorityTest extends UnitTestBase
         $this->fail('precondition: a non-admin login that belongs to an organization');
     }
 
+    /**
+     * @param array<mixed> $orgs
+     */
     protected function otherOrganization(array $orgs): string
     {
         $other = \DB::table(getDBTableName(SystemTableName::ORGANIZATION))->whereNotIn('id', $orgs)->orderBy('id')->value('id');
