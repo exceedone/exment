@@ -214,7 +214,7 @@ class ListOrderTest extends FeatureTestBase
         preg_match_all('/order by (.*?)(?= limit| offset| fetch|\)|$)/i', $sql, $match);
         $counts = [];
         foreach ($match[1] as $clause) {
-            $counts[] = preg_match_all('/(^|[\s,])(' . preg_quote($db, '/') . '\.)?id( (asc|desc))?(?=,|\s|$)/i', $clause);
+            $counts[] = intval(preg_match_all('/(^|[\s,])(' . preg_quote($db, '/') . '\.)?id( (asc|desc))?(?=,|\s|$)/i', $clause));
         }
         return $counts;
     }
@@ -272,7 +272,7 @@ class ListOrderTest extends FeatureTestBase
             fn ($q) => $q->orderByRaw("{$db}.created_at desc, {$db}.id desc"),
             fn ($q) => $q->orderBy('id', 'desc'),
             fn ($q) => $q->orderBy("{$db}.id"),
-            fn ($q) => $q->orderBy(DB::raw("[{$db}].[id]"), 'desc'),
+            fn ($q) => $q->orderBy(new \Illuminate\Database\Query\Expression("[{$db}].[id]"), 'desc'),
         ];
         foreach ($sorted as $index => $sort) {
             $query = $table->getValueModel()::query();
