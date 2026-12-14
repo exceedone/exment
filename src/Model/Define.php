@@ -280,6 +280,8 @@ class Define
         // the model of AI-OCR (ISS03119, Services\AiFeatures\ByoAiOcr): one of the models that read documents
         // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR
         'byo_ai_ocr_model' => ['default' => ''],
+        // the model of the chatbot (ISS03119, Services\AiFeatures\ByoAiChat); empty (the default): no chatbot
+        'byo_ai_chat_model' => ['default' => ''],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

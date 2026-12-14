@@ -6152,6 +6152,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'ai_agent_help' => 'Eine KI erledigt einen Teil der Arbeit eines Workflow-Schritts (oder eines Plugins): Sie liest die Daten und die gewählten Tabellen und schreibt einen Entwurf (eine Antwort, eine Notiz) in die gewählten Spalten. Personen prüfen ihn, korrigieren ihn und führen die Arbeit weiter. Die Daten der gewählten Tabellen werden an den Dienst der KI gesendet. Für Systemadministratoren.',
             'byo_ai_ocr' => 'BYO AI: KI-OCR',
             'byo_ai_ocr_help' => 'Zeigt die Schaltfläche „Mit KI-OCR lesen“ im Formular einer neuen Zeile: Eine KI liest ein Dokument (ein Bild oder ein PDF) und trägt die gefundenen Werte in die Felder ein. Personen prüfen sie und speichern. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist, das Bilder und PDFs liest. Das Dokument wird unverändert an den Dienst der KI gesendet; die Namen der Spalten und die Auswahlwerte werden maskiert, der Dateiname wird nicht gesendet.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Zeigt oben auf dem Bildschirm die Schaltfläche des Chatbots, um einer KI Fragen zu stellen. Die Frage und das Gespräch davor (bis zu 10 Runden) werden maskiert an den Dienst der KI gesendet. Keine Daten von Exment (Tabellen, Zeilen, Dateien) werden gesendet. Verwendet BYO AI (die KI Ihres eigenen Schlüssels: derselbe Anbieter, Schlüssel und Schutz wie die KI-Agenten), nur wenn auf der Seite „BYO AI: Schutz“ ein Modell gewählt ist.',
             'template_plugins' => 'Plugins in Vorlagen',
             'template_plugins_help' => 'Eine exportierte Vorlage enthält die Plugins, die ihre Tabellen brauchen (etwa ein Ereignis-Plugin), damit sie auf der anderen Seite mit installiert werden. Ein Plugin ist ein Programm, das auf der Seite läuft: Ein enthaltenes Plugin wird nur installiert, wenn ein Systemadministrator beim Import die Liste sieht und „Auch die Plugins installieren“ wählt, mit denselben Prüfungen wie ein hochgeladenes Plugin. Auf einer Seite, auf der das Hochladen von Plugins abgeschaltet ist, und über eine gleiche oder neuere Version wird nichts installiert. Der Import nennt, was ausgelassen wurde, und was installiert wird, wird im Betriebsprotokoll festgehalten.',
             'safety_check' => 'Sicherheitsabfrage',
@@ -9868,6 +9870,12 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'next' => 'Nächster Monat',
     ],
     'ai_guard' => [
+        'chat' => [
+            'header' => 'Chatbot',
+            'model' => 'Modell des Chatbots',
+            'help' => 'Nur die oben erlaubten Modelle können gewählt werden. Ist eines gewählt und die Funktion „BYO AI: Chatbot“ an, erscheint oben auf dem Bildschirm die Schaltfläche des Chatbots. Die Frage und das Gespräch davor werden maskiert an dieses Modell gesendet.',
+            'open' => 'Modell des Chatbots wählen',
+        ],
         'ocr' => [
             'header' => 'KI-OCR',
             'model' => 'Modell für KI-OCR',
@@ -10009,7 +10017,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'daily_limit' => 'Das Tageslimit der an die KI gegebenen Daten ist erreicht.',
             'expired' => 'Die Wartezeit auf das Ergebnis ist abgelaufen. Bitte erneut versuchen.',
             'not_read' => 'Die Antwort der KI konnte nicht verwendet werden. Bitte erneut versuchen.',
-            'api' => 'Die KI konnte es nicht lesen.',
+            'api' => 'Die KI konnte nicht antworten. Bitte erneut versuchen.',
         ],
         'sent' => [
             'header' => 'Was die KI-Funktionen gesendet haben',
@@ -10031,6 +10039,17 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         ],
         'features' => [
             'ocr' => 'KI-OCR',
+            'chat' => 'Chatbot',
         ],
+    ],
+    'byo_ai_chat' => [
+        'header' => 'Chatbot',
+        'description' => 'Stellen Sie der KI Fragen. Das Gespräch bleibt nur in diesem Tab und wird nicht auf dem Server gespeichert.',
+        'clear' => 'Gespräch löschen',
+        'help' => 'Die Frage und bis zu :count Runden des Gesprächs davor werden maskiert an die KI gesendet. Keine Daten von Exment werden gesendet. Strg+Enter sendet ebenfalls.',
+        'placeholder' => 'Frage eingeben',
+        'send' => 'Senden',
+        'waiting' => 'Warte auf die Antwort...',
+        'question_invalid' => 'Geben Sie eine Frage mit bis zu :max Zeichen ein.',
     ],
 ];

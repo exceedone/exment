@@ -16,7 +16,7 @@ class AiFeatureLog
     public const ROWS = 50;
 
     /** The features of the log (byo_ai_feature.features.*). */
-    public const FEATURES = [ByoAiOcr::LOG_FEATURE];
+    public const FEATURES = [ByoAiOcr::LOG_FEATURE, ByoAiChat::LOG_FEATURE];
 
     public static function html(): string
     {

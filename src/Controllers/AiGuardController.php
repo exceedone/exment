@@ -6,6 +6,7 @@ use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -19,7 +20,8 @@ use Illuminate\Http\Request;
  * (Auth\Permission); "not found" while the feature of the AI workers is off (Features).
  *
  * The features of AI that use BYO AI (ISS03119): the model of AI-OCR (only the models that read
- * documents, AiVision; none by default: off), and what they sent (the send log, never the data).
+ * documents, AiVision) and of the chatbot (none by default: off), and what they sent (the send log,
+ * never the data).
  */
 class AiGuardController extends SystemSettingPageControllerBase
 {
@@ -60,6 +62,7 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_agent_rows' => $settings['limits']['agent_rows'],
             'limit_user_rows' => $settings['limits']['user_rows'],
             'byo_ai_ocr_model' => ByoAiOcr::model(),
+            'byo_ai_chat_model' => ByoAiChat::model(),
         ];
     }
 
@@ -83,6 +86,20 @@ class AiGuardController extends SystemSettingPageControllerBase
     {
         $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
         foreach (AiVision::selectableModels() as $model) {
+            $options[$model] = $model;
+        }
+        return $options;
+    }
+
+    /**
+     * The models the chatbot may use: those the guard allows ('' : none, off).
+     *
+     * @return array<string, string>
+     */
+    public static function chatModelOptions(): array
+    {
+        $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
+        foreach (ByoAiChat::models() as $model) {
             $options[$model] = $model;
         }
         return $options;
@@ -151,6 +168,13 @@ class AiGuardController extends SystemSettingPageControllerBase
             ->disableClear()
             ->help(exmtrans('ai_guard.ocr.help'));
 
+        // the chatbot: a model allowed (none: off)
+        $form->exmheader(exmtrans('ai_guard.chat.header'))->hr();
+        $form->select('byo_ai_chat_model', exmtrans('ai_guard.chat.model'))
+            ->options(static::chatModelOptions())
+            ->disableClear()
+            ->help(exmtrans('ai_guard.chat.help'));
+
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
@@ -177,6 +201,9 @@ class AiGuardController extends SystemSettingPageControllerBase
         // after the models allowed: a model no longer allowed is not kept
         if ($request->has('byo_ai_ocr_model')) {
             ByoAiOcr::saveModel(strval($request->get('byo_ai_ocr_model')));
+        }
+        if ($request->has('byo_ai_chat_model')) {
+            ByoAiChat::saveModel(strval($request->get('byo_ai_chat_model')));
         }
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));

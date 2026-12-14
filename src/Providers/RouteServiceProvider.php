@@ -626,6 +626,11 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('notify/{tableKey}/notify_action_target', 'CustomNotifyController@notify_action_target');
             $router->get('notify', 'NotifyController@index');
 
+            // the chatbot (ISS03119): its page, a question, and its answer
+            $router->get('byo_ai_chat', 'ByoAiChatController@index');
+            $router->post('byo_ai_chat', 'ByoAiChatController@ask');
+            $router->get('byo_ai_chat/{requestId}', 'ByoAiChatController@status')->where('requestId', '[A-Za-z0-9\-]{1,100}');
+
             $router->post("notify_navbar/batchAll/{type}", 'NotifyNavbarController@batchAll');
             $router->resource('notify_navbar', 'NotifyNavbarController', ['except' => ['edit']]);
             $router->get("notify_navbar/rowdetail/{id}", 'NotifyNavbarController@redirectTargetData');

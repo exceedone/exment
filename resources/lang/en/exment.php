@@ -6177,6 +6177,8 @@ If it was not you, change your password and tell the administrators.",
             'ai_agent_help' => 'An AI does a part of the work of a step of a workflow (or of a plugin): it reads the data and the tables chosen, and writes a draft (a reply, a memo) in the columns chosen. People check it, correct it and move the work on. The data of the tables chosen is sent to the service of the AI. For the system administrators.',
             'byo_ai_ocr' => 'BYO AI: AI-OCR',
             'byo_ai_ocr_help' => 'Shows the button "Read with AI-OCR" on the form of a new row: an AI reads a document (an image or a PDF) and puts the values it found in the fields. People check them and save. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model that reads images and PDFs is chosen on the page "BYO AI: guard". The document is sent to the service of the AI as it is; the names of the columns and the choices are masked, and the name of the file is not sent.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Shows the button of the chatbot at the top of the screen, to ask an AI questions. The question and the conversation just before it (up to 10 turns) are masked and sent to the service of the AI. No data of Exment (tables, rows, files) is sent. It uses BYO AI (the AI of your own key: the same provider, key and guard as the AI agents), only when a model is chosen on the page "BYO AI: guard".',
             'template_plugins' => 'Plugins in templates',
             'template_plugins_help' => 'A template exported carries the plugins its tables need (as an event plugin), so that they are installed with it on the other site. A plugin is a program that runs on the site: a plugin carried is installed only when a system administrator sees the list and chooses "Install the plugins too" on the import, with the same checks as a plugin uploaded. Nothing is installed on a site where plugin uploads are turned off, nor over the same or a newer version. The import says what was left out, and what is installed is kept in the operation log.',
             'safety_check' => 'Safety check',
@@ -9895,6 +9897,12 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'next' => 'Next month',
     ],
     'ai_guard' => [
+        'chat' => [
+            'header' => 'Chatbot',
+            'model' => 'The model of the chatbot',
+            'help' => 'Only the models allowed above can be chosen. When one is chosen and the feature "BYO AI: Chatbot" is on, the button of the chatbot appears at the top of the screen. The question and the conversation just before it are masked and sent to this model.',
+            'open' => 'Choose the model of the chatbot',
+        ],
         'ocr' => [
             'header' => 'AI-OCR',
             'model' => 'The model of AI-OCR',
@@ -10036,7 +10044,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'daily_limit' => 'The daily limit of the data given to AI was reached.',
             'expired' => 'The time to wait for the result has passed. Please try again.',
             'not_read' => 'The answer of the AI could not be used. Please try again.',
-            'api' => 'The AI could not read it.',
+            'api' => 'The AI could not answer. Please try again.',
         ],
         'sent' => [
             'header' => 'What the features of AI sent',
@@ -10058,6 +10066,17 @@ This link can be used until ${document_expires}. If you do not know why you rece
         ],
         'features' => [
             'ocr' => 'AI-OCR',
+            'chat' => 'Chatbot',
         ],
+    ],
+    'byo_ai_chat' => [
+        'header' => 'Chatbot',
+        'description' => 'Ask the AI questions. The conversation stays in this tab only; it is not kept on the server.',
+        'clear' => 'Clear the conversation',
+        'help' => 'The question and up to the last :count turns of the conversation are masked and sent to the AI. No data of Exment is sent. Ctrl+Enter also sends.',
+        'placeholder' => 'Type your question',
+        'send' => 'Send',
+        'waiting' => 'Waiting for the answer...',
+        'question_invalid' => 'Enter a question of up to :max characters.',
     ],
 ];

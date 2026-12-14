@@ -6152,6 +6152,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'ai_agent_help' => 'AI làm một phần công việc của một bước trong quy trình (hoặc của một plugin): đọc dữ liệu và các bảng đã chọn, rồi viết bản nháp (câu trả lời, ghi chú) vào các cột đã chọn. Con người kiểm tra, sửa và tiếp tục công việc. Dữ liệu của các bảng đã chọn được gửi đến dịch vụ AI. Dành cho quản trị viên hệ thống.',
             'byo_ai_ocr' => 'BYO AI: AI-OCR',
             'byo_ai_ocr_help' => 'Hiển thị nút “Đọc bằng AI-OCR” trên màn hình tạo dữ liệu mới: AI đọc tài liệu (ảnh hoặc PDF) và điền các giá trị tìm được vào các mục. Con người kiểm tra rồi lưu. Dùng BYO AI (AI bằng khóa của bạn: cùng nhà cung cấp, khóa và cơ chế bảo vệ với AI agent), chỉ khi đã chọn một mô hình đọc được ảnh và PDF ở màn hình “BYO AI: bảo vệ”. Tài liệu được gửi nguyên vẹn đến dịch vụ AI; tên cột và các lựa chọn được che, tên tệp không được gửi.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Hiển thị nút chatbot ở phía trên màn hình để hỏi AI. Câu hỏi và cuộc hội thoại ngay trước đó (tối đa 10 lượt) được che rồi gửi đến dịch vụ AI. Không gửi dữ liệu của Exment (bảng, dữ liệu, tệp). Dùng BYO AI (AI bằng khóa của bạn: cùng nhà cung cấp, khóa và cơ chế bảo vệ với AI agent), chỉ khi đã chọn mô hình ở màn hình “BYO AI: bảo vệ”.',
             'template_plugins' => 'Plugin trong mẫu',
             'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi quản trị viên hệ thống xem danh sách và chọn "Cài cả plugin" lúc nhập, với cùng các bước kiểm tra như khi tải plugin lên. Không cài gì trên trang đã tắt tải plugin lên, cũng không cài đè lên phiên bản bằng hoặc mới hơn. Việc nhập cho biết plugin nào bị bỏ qua, và những gì được cài được ghi vào nhật ký thao tác.',
             'safety_check' => 'Xác nhận an toàn',
@@ -9868,6 +9870,12 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'next' => 'Tháng sau',
     ],
     'ai_guard' => [
+        'chat' => [
+            'header' => 'Chatbot',
+            'model' => 'Mô hình dùng cho chatbot',
+            'help' => 'Chỉ chọn được các mô hình đã cho phép ở trên. Khi đã chọn và chức năng “BYO AI: Chatbot” đang bật, nút chatbot sẽ hiện ở phía trên màn hình. Câu hỏi và cuộc hội thoại ngay trước đó được che rồi gửi đến mô hình này.',
+            'open' => 'Chọn mô hình chatbot',
+        ],
         'ocr' => [
             'header' => 'AI-OCR',
             'model' => 'Mô hình dùng cho AI-OCR',
@@ -10009,7 +10017,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'daily_limit' => 'Đã đạt giới hạn dữ liệu giao cho AI trong ngày.',
             'expired' => 'Đã quá thời gian chờ kết quả. Vui lòng thử lại.',
             'not_read' => 'Không dùng được câu trả lời của AI. Vui lòng thử lại.',
-            'api' => 'AI không đọc được.',
+            'api' => 'AI không trả lời được. Vui lòng thử lại.',
         ],
         'sent' => [
             'header' => 'Những gì các chức năng AI đã gửi',
@@ -10031,6 +10039,17 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         ],
         'features' => [
             'ocr' => 'AI-OCR',
+            'chat' => 'Chatbot',
         ],
+    ],
+    'byo_ai_chat' => [
+        'header' => 'Chatbot',
+        'description' => 'Đặt câu hỏi cho AI. Cuộc hội thoại chỉ lưu trong tab này, không lưu trên máy chủ.',
+        'clear' => 'Xóa cuộc hội thoại',
+        'help' => 'Câu hỏi và tối đa :count lượt hội thoại gần nhất được che rồi gửi đến AI. Không gửi dữ liệu của Exment. Có thể gửi bằng Ctrl+Enter.',
+        'placeholder' => 'Nhập câu hỏi',
+        'send' => 'Gửi',
+        'waiting' => 'Đang chờ câu trả lời...',
+        'question_invalid' => 'Hãy nhập câu hỏi tối đa :max ký tự.',
     ],
 ];

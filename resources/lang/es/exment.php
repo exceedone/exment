@@ -6152,6 +6152,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'ai_agent_help' => 'Una IA hace una parte del trabajo de un paso de un flujo de trabajo (o de un plugin): lee los datos y las tablas elegidas y escribe un borrador (una respuesta, una nota) en las columnas elegidas. Las personas lo revisan, lo corrigen y continúan el trabajo. Los datos de las tablas elegidas se envían al servicio de la IA. Para los administradores del sistema.',
             'byo_ai_ocr' => 'BYO AI: OCR con IA',
             'byo_ai_ocr_help' => 'Muestra el botón «Leer con OCR de IA» en el formulario de una fila nueva: una IA lee un documento (una imagen o un PDF) y pone en los campos los valores que encuentra. Las personas los revisan y guardan. Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando en la página «BYO AI: protección» se elige un modelo que lee imágenes y PDF. El documento se envía tal cual al servicio de la IA; los nombres de las columnas y las opciones se enmascaran, y el nombre del archivo no se envía.',
+            'byo_ai_chat' => 'BYO AI: Chatbot',
+            'byo_ai_chat_help' => 'Muestra el botón del chatbot en la parte superior de la pantalla para hacer preguntas a una IA. La pregunta y la conversación anterior (hasta 10 turnos) se enmascaran y se envían al servicio de la IA. No se envían datos de Exment (tablas, filas, archivos). Usa BYO AI (la IA de su propia clave: el mismo proveedor, clave y protección que los agentes de IA), solo cuando se elige un modelo en la página «BYO AI: protección».',
             'template_plugins' => 'Plugins en plantillas',
             'template_plugins_help' => 'Una plantilla exportada lleva los plugins que necesitan sus tablas (como un plugin de evento), para instalarlos con ella en el otro sitio. Un plugin es un programa que se ejecuta en el sitio: un plugin incluido solo se instala si un administrador del sistema ve la lista y elige «Instalar también los plugins» al importar, con las mismas comprobaciones que un plugin subido. No se instala nada en un sitio donde la subida de plugins está desactivada, ni sobre una versión igual o más nueva. La importación indica lo omitido, y lo instalado queda en el registro de operaciones.',
             'safety_check' => 'Comprobación de seguridad del personal',
@@ -9868,6 +9870,12 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'next' => 'Mes siguiente',
     ],
     'ai_guard' => [
+        'chat' => [
+            'header' => 'Chatbot',
+            'model' => 'Modelo del chatbot',
+            'help' => 'Solo se pueden elegir los modelos permitidos arriba. Con uno elegido y la función «BYO AI: Chatbot» activada, el botón del chatbot aparece en la parte superior de la pantalla. La pregunta y la conversación anterior se enmascaran y se envían a este modelo.',
+            'open' => 'Elegir el modelo del chatbot',
+        ],
         'ocr' => [
             'header' => 'OCR con IA',
             'model' => 'Modelo del OCR con IA',
@@ -10009,7 +10017,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'daily_limit' => 'Se alcanzó el límite diario de datos entregados a la IA.',
             'expired' => 'Pasó el tiempo de espera del resultado. Inténtelo de nuevo.',
             'not_read' => 'No se pudo usar la respuesta de la IA. Inténtelo de nuevo.',
-            'api' => 'La IA no pudo leerlo.',
+            'api' => 'La IA no pudo responder. Inténtelo de nuevo.',
         ],
         'sent' => [
             'header' => 'Lo que enviaron las funciones de IA',
@@ -10031,6 +10039,17 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         ],
         'features' => [
             'ocr' => 'OCR con IA',
+            'chat' => 'Chatbot',
         ],
+    ],
+    'byo_ai_chat' => [
+        'header' => 'Chatbot',
+        'description' => 'Haga preguntas a la IA. La conversación solo queda en esta pestaña; no se guarda en el servidor.',
+        'clear' => 'Borrar la conversación',
+        'help' => 'La pregunta y hasta los últimos :count turnos de la conversación se enmascaran y se envían a la IA. No se envían datos de Exment. Ctrl+Intro también envía.',
+        'placeholder' => 'Escriba su pregunta',
+        'send' => 'Enviar',
+        'waiting' => 'Esperando la respuesta...',
+        'question_invalid' => 'Escriba una pregunta de hasta :max caracteres.',
     ],
 ];
