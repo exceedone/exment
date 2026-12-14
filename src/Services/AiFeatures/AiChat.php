@@ -130,7 +130,7 @@ class AiChat
                 'answer' => mb_substr($answer, 0, static::MAX_TURN_TEXT),
             ];
         }
-        return array_slice($turns, -static::MAX_HISTORY);
+        return array_slice($turns, max(0, count($turns) - static::MAX_HISTORY));
     }
 
     /**
