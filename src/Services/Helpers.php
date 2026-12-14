@@ -1618,13 +1618,8 @@ if (!function_exists('hasColumn')) {
      */
     function hasColumn($table_name, $column_name)
     {
-        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table_name);
-        $columns = System::cache($key, function () use ($table_name) {
-            // get all table names
-            return DB::connection()->getSchemaBuilder()->getColumnListing($table_name);
-        }, true);
-
-        return in_array($column_name, $columns);
+        // kept from one request to the next under the version of the schema (SchemaColumns)
+        return in_array($column_name, \Exceedone\Exment\Services\SchemaColumns::listing(strval($table_name)));
     }
 }
 
