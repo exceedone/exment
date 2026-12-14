@@ -2,7 +2,7 @@
 # What "composer update" does on a site made with an older composer.json, with this checkout of
 # Exment as the next version.
 #
-#   tests/composer-upgrade/check.sh <composer.json of the site> <expected exment version|old|blocked>
+#   tests/composer-upgrade/check.sh <composer.json of the site> <expected exment version|new|old|blocked>
 #
 # 1. The site as it was: its composer.json with exceedone/exment locked at OLD_VERSION (7.2.13).
 # 2. This checkout is added as exceedone/exment NEW_VERSION (a path repository next to
@@ -27,10 +27,31 @@
 set -euo pipefail
 
 SITE_JSON=$(realpath "${1:?composer.json of the site}")
-EXPECT=${2:?expected exment version, old or blocked}
+EXPECT=${2:?expected exment version, new, old or blocked}
 EXMENT_DIR=$(realpath "${EXMENT_DIR:-$(dirname "$0")/../..}")
 OLD_VERSION=${OLD_VERSION:-7.2.13}
-NEW_VERSION=${NEW_VERSION:-7.2.15}
+# NEW_VERSION: the version this checkout is offered as. By default the next patch after the
+# latest version of this line (EXMENT_LINE, 7.2) on Packagist, so that the check still means
+# "the next release" after each release (a fixed 7.2.15 / 7.2.16 fails once that is on Packagist).
+EXMENT_LINE=${EXMENT_LINE:-7.2}
+if [ -z "${NEW_VERSION:-}" ]; then
+  NEW_VERSION=$(php -r '
+    $line = $argv[1];
+    $json = @file_get_contents("https://repo.packagist.org/p2/exceedone/exment.json");
+    if ($json === false) { fwrite(STDERR, "Packagist could not be read\n"); exit(1); }
+    $latest = null;
+    foreach (json_decode($json, true)["packages"]["exceedone/exment"] ?? [] as $p) {
+      $v = ltrim($p["version"], "v");
+      if (preg_match("/^" . preg_quote($line, "/") . "\.\d+$/", $v) && ($latest === null || version_compare($v, $latest, ">"))) { $latest = $v; }
+    }
+    if ($latest === null) { fwrite(STDERR, "no $line.x on Packagist\n"); exit(1); }
+    $parts = explode(".", $latest);
+    $parts[2] = (string) ((int) $parts[2] + 1);
+    echo implode(".", $parts);' "$EXMENT_LINE")
+  echo "this checkout is offered as exceedone/exment $NEW_VERSION (the next after the latest $EXMENT_LINE.x on Packagist)"
+fi
+# "new": the version this checkout is offered as
+[ "$EXPECT" = new ] && EXPECT=$NEW_VERSION
 export COMPOSER_NO_INTERACTION=1
 composer --version
 
