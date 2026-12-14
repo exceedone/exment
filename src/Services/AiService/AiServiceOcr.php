@@ -149,9 +149,12 @@ class AiServiceOcr
         foreach (static::columns($table) as $column) {
             $columns[strval($column->column_name)] = $column;
         }
-        $values = OcrMarketShape::values($row->output(), array_keys($columns));
+        $values = OcrMarketShape::values($row->output(), array_map('strval', array_keys($columns)));
         foreach ($values as $name => $value) {
-            $column = $columns[$name];
+            $column = $columns[$name] ?? null;
+            if (is_null($column)) {
+                continue;
+            }
             if (!in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
                 continue;
             }
