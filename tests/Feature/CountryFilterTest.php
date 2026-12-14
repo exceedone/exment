@@ -424,4 +424,34 @@ class CountryFilterTest extends FeatureTestBase
             @rmdir($empty);
         }
     }
+
+    /**
+     * The time the data was made is kept with its offset and shown in the time zone of the site,
+     * whatever time zone the job that made it ran in.
+     */
+    public function testTheTimeOfTheDataIsShownInTheTimeZoneOfTheSite(): void
+    {
+        $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d([+-]\d\d:\d\d|Z)$/', strval(CountryData::meta()['made_at']));
+        $before = config('app.timezone');
+        try {
+            config(['app.timezone' => 'Asia/Tokyo']);
+            $this->assertSame('2026-12-14 11:40:47', CountryData::madeAtText('2026-12-14T02:40:47+00:00'));
+            $this->assertSame('2026-12-14 11:40:47', CountryData::madeAtText('2026-12-14T11:40:47+09:00'));
+            // kept before without an offset: read in the time zone of the site
+            $this->assertSame('2026-12-14 11:40:47', CountryData::madeAtText('2026-12-14 11:40:47'));
+            config(['app.timezone' => 'UTC']);
+            $this->assertSame('2026-12-14 02:40:47', CountryData::madeAtText('2026-12-14T11:40:47+09:00'));
+            $this->assertNull(CountryData::madeAtText(null));
+            $this->assertSame('not a time', CountryData::madeAtText('not a time'));
+        } finally {
+            config(['app.timezone' => $before]);
+        }
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        System::clearRequestSession();
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        $made = strval(CountryData::meta()['made_at']);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk()
+            ->assertSee('data-made-at="' . $made . '">' . CountryData::madeAtText($made) . ' (', false);
+    }
 }
