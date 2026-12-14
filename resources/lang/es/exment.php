@@ -10100,7 +10100,6 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'bad_response' => 'La IA de exments.com dio una respuesta inesperada. Compruebe el host.',
             'disabled' => 'La conexión con la IA de exments.com está desactivada (Gestión de funciones).',
             'unsupported_version' => 'La IA de exments.com respondió con un formato más nuevo. Actualice Exment (unsupported_version).',
-            'needs_poll' => 'Esta conexión necesita sondeo (polling): exments.com envía los resultados de este sitio por callback, que Exment 8.0 no recibe, así que no se puede usar AI-OCR. Pida a exments.com que configure el sitio con sondeo (needs_poll).',
         ],
     ],
 ];

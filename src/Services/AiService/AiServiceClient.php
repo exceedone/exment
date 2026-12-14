@@ -205,8 +205,6 @@ class AiServiceClient
             }
         }
         $site = static::normalizeSite($this->get('ai/site'));
-        // kept beyond the cache: a site the service calls back (push) cannot wait for results in 8.0
-        AiService::rememberSiteCallback(strval(array_get($site, 'site.callback')));
         Cache::put($cacheKey, $site, static::SITE_CACHE_SECONDS);
         return $site;
     }
@@ -232,7 +230,6 @@ class AiServiceClient
     {
         try {
             Cache::forget((new self())->siteCacheKey());
-            AiService::rememberSiteCallback(null);
         } catch (\Throwable $e) {
             // nothing kept
         }

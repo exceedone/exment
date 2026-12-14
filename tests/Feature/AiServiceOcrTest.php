@@ -72,7 +72,6 @@ class AiServiceOcrTest extends FeatureTestBase
         Carbon::setTestNow();
         AiServiceRequests::$client = null;
         System::ai_service_ocr(null);
-        System::ai_service_site_callback(null);
         config($this->kept);
         System::clearCache();
         AiMasking::reset();
@@ -252,6 +251,8 @@ class AiServiceOcrTest extends FeatureTestBase
                 && $request->hasHeader('Authorization', 'Bearer ' . $this->token)
                 && $request->isMultipart()
                 && $this->part($request, 'request_id') === $requestId
+                // the version of the shape
+                && $this->part($request, 'version') === '1'
                 // the name of the file is not sent, only its extension
                 && $request->hasFile('file', null, 'document.png');
         });
@@ -462,73 +463,6 @@ class AiServiceOcrTest extends FeatureTestBase
         ]);
     }
 
-    public function testASiteTheServiceCallsBackHasNoOcr(): void
-    {
-        $this->choose(AiServiceFeatures::SERVICE);
-        /** @var string $callback */
-        $callback = 'push';
-        Http::fake(function (ClientRequest $request) use (&$callback) {
-            if (str_ends_with($request->url(), '/api/ai/site')) {
-                return Http::response([
-                    'site' => ['uuid' => 'saas-uuid-1', 'name' => 'SaaS site', 'kind' => 'saas', 'callback' => $callback],
-                    'subscription' => ['active' => true, 'plan' => 'Pro', 'period_end' => null],
-                    'features' => ['ocr' => true],
-                    'credits' => ['available' => 1000],
-                    'token' => [],
-                ], 200);
-            }
-            return Http::response(['request_id' => $this->part($request, 'request_id'), 'status' => 'accepted'], 202);
-        });
-        $this->login();
-        $this->assertTrue(AiServiceOcr::available($this->table()));
-
-        // the connection test says push: kept beyond the cache of the site
-        \Exceedone\Exment\Services\AiService\AiServiceClient::make()->site(true);
-        System::clearCache();
-        $this->assertSame(AiService::CALLBACK_PUSH, System::ai_service_site_callback());
-        $this->assertTrue(AiService::siteNeedsPoll());
-        // no button, nothing sent, and the page warns the administrators
-        $this->assertFalse(AiServiceOcr::available($this->table()));
-        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertDontSee('data-ai-ocr-url', false);
-        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
-            ->assertStatus(422)
-            ->assertJson(['code' => AiServiceException::NEEDS_POLL, 'message' => strval(exmtrans('ai_service.errors.needs_poll'))]);
-        Http::assertNotSent(fn (ClientRequest $request) => str_contains($request->url(), OcrMarketShape::PATH));
-        $this->get(admin_url('ai_service'))->assertOk()->assertSee('data-ai-service-needs-poll', false);
-
-        // set to poll on exments.com: the next test gives it back
-        $callback = 'poll';
-        \Exceedone\Exment\Services\AiService\AiServiceClient::make()->site(true);
-        System::clearCache();
-        $this->assertFalse(AiService::siteNeedsPoll());
-        $this->assertTrue(AiServiceOcr::available($this->table()));
-        $this->get(admin_url('ai_service'))->assertOk()->assertDontSee('data-ai-service-needs-poll', false);
-
-        // another host or token: not known any more
-        System::ai_service_site_callback(AiService::CALLBACK_PUSH);
-        \Exceedone\Exment\Services\AiService\AiServiceClient::forgetSite();
-        System::clearCache();
-        $this->assertNull(System::ai_service_site_callback());
-    }
-
-    public function testTheServiceSaysTheSiteNeedsPoll(): void
-    {
-        $this->choose(AiServiceFeatures::SERVICE);
-        Http::fake(fn () => Http::response(['message' => 'This tenant receives AI results by callback.', 'error_code' => 'needs_poll'], 422));
-        $this->login();
-        $this->assertFalse(AiService::siteNeedsPoll());
-
-        // its own code and text, not bad_response
-        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
-            ->assertStatus(422)
-            ->assertJson(['code' => AiServiceException::NEEDS_POLL, 'message' => strval(exmtrans('ai_service.errors.needs_poll'))]);
-        // kept: no button and the warning, until the next connection test
-        System::clearCache();
-        $this->assertTrue(AiService::siteNeedsPoll());
-        $this->assertFalse(AiServiceOcr::available($this->table()));
-        $this->get(admin_url('ai_service'))->assertOk()->assertSee('data-ai-service-needs-poll', false);
-    }
-
     public function testTheCodesOfTheService(): void
     {
         $this->assertSame('insufficient_credits', AiServiceException::codeOf(429, null, false, 'insufficient_credits'));
@@ -537,8 +471,6 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('rate_limited', AiServiceException::codeOf(429, null, false, 'Too Many Attempts.'));
         $this->assertSame('rate_limited', AiServiceException::codeOf(429, null));
         $this->assertSame('site_inactive', AiServiceException::codeOf(403, 'site_inactive', false, 'insufficient_credits'));
-        // the market refuses a poll-only request of a site it pushes to
-        $this->assertSame('needs_poll', AiServiceException::codeOf(422, 'needs_poll'));
         // the market refuses a version of the request it does not read
         $this->assertSame('unsupported_version', AiServiceException::codeOf(422, 'unsupported_version'));
         $this->assertSame(strval(exmtrans('ai_service.errors.unsupported_version')), AiServiceOcr::failureText('unsupported_version'));
@@ -637,6 +569,18 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('1926-12-24', AiServiceOcr::normalize($date, 'T15.12.24'));
         $this->assertSame('1912-07-29', AiServiceOcr::normalize($date, 'M45.7.29'));
         $this->assertSame('2025-11-03', AiServiceOcr::normalize($date, 'Ｒ７．１１．３'));
+        // within its era only (the first and the last days)
+        $this->assertSame('2019-04-30', AiServiceOcr::normalize($date, 'H31.4.30'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'R1.4.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, '令和元年4月30日'));
+        $this->assertSame('2019-05-01', AiServiceOcr::normalize($date, 'R1.5.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'H32.1.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, '平成32年1月1日'));
+        $this->assertSame('1989-01-07', AiServiceOcr::normalize($date, 'S64.1.7'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'S64.1.8'));
+        $this->assertNull(AiServiceOcr::normalize($date, '昭和64年1月8日'));
+        $this->assertNull(AiServiceOcr::normalize($date, '大正15年12月25日'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'M45.7.30'));
         // a year without its era is not guessed
         $this->assertNull(AiServiceOcr::normalize($date, '7年11月3日'));
         $this->assertNull(AiServiceOcr::normalize($date, '7.11.3'));
@@ -651,6 +595,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('2019-05-01 15:30:00', AiServiceOcr::normalize($datetime, '令和元年5月1日午後3時30分'));
         $this->assertSame('2025-11-03 10:00:00', AiServiceOcr::normalize($datetime, 'R7.11.3 10:00'));
         $this->assertNull(AiServiceOcr::normalize($datetime, '7年11月3日 10:00'));
+        $this->assertNull(AiServiceOcr::normalize($datetime, 'R1.4.1 10:00'));
         $this->assertNull(AiServiceOcr::normalize($datetime, '2027-04-05 25:00'));
 
         $time = $this->column(ColumnType::TIME);
