@@ -300,6 +300,11 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->spendFeature('chat', 0.6);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80));
+        // the link once: in the mail template (page_url), never in the text
+        foreach (NotifyNavbar::query()->where('notify_subject', $subject80)->pluck('notify_body') as $body) {
+            $this->assertStringNotContainsString(admin_url('ai_guard'), strval($body));
+            $this->assertStringContainsString(AiCostLimits::money(8.5), strval($body));
+        }
         $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::AI_COST_LIMIT)->exists(), 'the mail template');
         Notification::assertSentTimes(MailSendJob::class, $mails);
         AiCostLimits::afterUse();
@@ -455,6 +460,56 @@ class AiCostLimitsTest extends FeatureTestBase
         AiCostLimits::save(['user_tokens' => 1101]);
         $this->assertNull(AiCostLimits::refusal($admin));
         $this->assertNull(AiCostLimits::refusal($user));
+    }
+
+    // ---------------------------------------------------------------- the words of a use
+
+    public function testAUseIsSaidAgainstEachOfItsLimits(): void
+    {
+        $locale = \App::getLocale();
+        try {
+            \App::setLocale('ja');
+            $this->assertSame(
+                '料金：$1.25 ／ $30.00・回数：5 回（上限なし）・トークン：1,100（上限なし）',
+                AiCostLimits::describe(['cost' => 1.25, 'requests' => 5, 'tokens' => 1100], ['cost' => 30.0, 'requests' => 0, 'tokens' => 0])
+            );
+            $this->assertSame(
+                '料金：$0.00（上限なし）・回数：2 回 ／ 2 回・トークン：1,100 ／ 50,000',
+                AiCostLimits::describe(['cost' => 0.0, 'requests' => 2, 'tokens' => 1100], ['cost' => 0.0, 'requests' => 2, 'tokens' => 50000])
+            );
+            \App::setLocale('en');
+            $this->assertSame(
+                'cost: $1.25 / $30.00; requests: 5 (no limit); tokens: 1,100 (no limit)',
+                AiCostLimits::describe(['cost' => 1.25, 'requests' => 5, 'tokens' => 1100], ['cost' => 30.0, 'requests' => 0, 'tokens' => 0])
+            );
+        } finally {
+            \App::setLocale($locale);
+        }
+    }
+
+    public function testThePercentOfTheUseIsThatOfTheNearestLimit(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 30]);
+        $this->spendFeature('chat', null, null, 'llama3.1:8b');
+        $this->spendFeature('chat', null, null, 'llama3.1:8b');
+        $this->assertSame(['key' => 'cost', 'percent' => 0], AiCostLimits::nearest());
+
+        // the requests reached: the percent and the name of that limit, as the banner says
+        AiCostLimits::save(['site_requests' => 2]);
+        $this->assertSame(['key' => 'requests', 'percent' => 100], AiCostLimits::nearest());
+        $this->assertSame(100, AiCostLimits::percent());
+        $this->assertStringContainsString('ai-cost-banner-reached', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        $html = \Exceedone\Exment\Controllers\AiGuardController::costUsageHtml();
+        $this->assertStringContainsString(e(strval(exmtrans('ai_guard.cost.nearest', ['limit' => exmtrans('ai_guard.cost.limit_names.requests'), 'percent' => 100]))), $html);
+        $this->assertStringContainsString(e(AiCostLimits::describe(AiCostLimits::totals(), AiCostLimits::siteLimits())), $html);
+
+        // no limit at all
+        config(['exment.ai_agent.monthly_cost_limit' => 0]);
+        AiCostLimits::save(['site_requests' => 0]);
+        $this->assertNull(AiCostLimits::nearest());
+        $this->assertNull(AiCostLimits::percent());
+        $this->assertStringContainsString(e(strval(exmtrans('ai_guard.cost.unlimited'))), \Exceedone\Exment\Controllers\AiGuardController::costUsageHtml());
     }
 
     // ---------------------------------------------------------------- the upgrade

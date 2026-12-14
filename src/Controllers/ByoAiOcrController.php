@@ -8,6 +8,7 @@ use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,10 +20,14 @@ use Illuminate\Routing\Controller;
  * answered; the values fill the fields of the form.
  *
  * Not found while AI-OCR is off (ByoAiOcr::enabled), and for a table "Hidden from AI". Only for the
- * people who may add rows to the table; a result only for the person who asked.
+ * people who may add rows to the table; a result only for the person who asked. The first time, the
+ * person agrees that the image or PDF goes to the AI as it is (ByoAiOcrConsent; 428 until then).
  */
 class ByoAiOcrController extends Controller
 {
+    /** The answer while the person has not agreed that the image goes to the AI as it is (ByoAiOcrConsent). */
+    public const CONSENT_REQUIRED = 'consent_required';
+
     /**
      * @return JsonResponse|\Symfony\Component\HttpFoundation\Response
      */
@@ -31,6 +36,13 @@ class ByoAiOcrController extends Controller
         $table = $this->table($tableKey);
         if (!($table instanceof CustomTable)) {
             return $table;
+        }
+        // an image or a PDF cannot be masked: the first time, the person agrees that it goes to the AI as it is
+        if (!ByoAiOcrConsent::given()) {
+            if (strval($request->input('consent')) !== '1') {
+                return $this->error(ByoAiOcrConsent::text(), static::CONSENT_REQUIRED, 428);
+            }
+            ByoAiOcrConsent::give();
         }
         $file = $request->file('file');
         if (!($file instanceof \Illuminate\Http\UploadedFile) || !$file->isValid()

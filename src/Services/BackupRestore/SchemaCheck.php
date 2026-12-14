@@ -29,6 +29,8 @@ class SchemaCheck
         \Exceedone\Exment\Services\Storage\TableStorage::forgetInstalled();
         \Exceedone\Exment\Services\AccountSuspensions::forgetColumns();
         \Exceedone\Exment\Services\AiVia::reset();
+        // the database was replaced or migrated (a restore by the mysql client is not seen by the connection)
+        \Exceedone\Exment\Services\SchemaColumns::changed();
         \Exceedone\Exment\Model\System::clearCache();
     }
 

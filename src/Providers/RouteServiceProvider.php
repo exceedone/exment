@@ -61,7 +61,7 @@ class RouteServiceProvider extends ServiceProvider
             $login_user = \Exment::user()?? \Auth::guard(Define::AUTHENTICATE_KEY_API)->user();
             // a temporary raise of the user or of the API client of the token (ISS00442)
             $token = $login_user instanceof \Exceedone\Exment\Model\LoginUser ? $login_user->token() : null;
-            $client_id = $token instanceof \Laravel\Passport\Token ? $token->client_id : null;
+            $client_id = static::clientIdOfToken($token);
             $per_minute = ApiRateRaises::perMinute($rate_limit, $login_user?->base_user_id, $client_id);
             // by the site too: the same user id or IP on another tenant has its own count
             $user = Limit::perMinute($per_minute)->by(\Exceedone\Exment\Services\UserApiKeys::siteHash() . ':' . ($login_user?->base_user_id ?: \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip())))
@@ -70,6 +70,27 @@ class RouteServiceProvider extends ServiceProvider
             return count($site) + count($writes) > 0 ? array_merge($writes, [$user], $site) : $user;
         });
     }
+    /**
+     * The API client of the access token of a request. Passport 13 gives an AccessToken (the
+     * claims of the bearer token: oauth_client_id), Passport 12 and before the Token model
+     * (client_id); a TransientToken (the cookie of the screens) and an API key of a user have none.
+     * Read from the claims: AccessToken::__get() would read the token row for a key it lacks.
+     *
+     * @param mixed $token
+     * @return string|null
+     */
+    public static function clientIdOfToken($token): ?string
+    {
+        if ($token instanceof \Laravel\Passport\AccessToken) {
+            $client_id = $token->toArray()['oauth_client_id'] ?? null;
+        } elseif ($token instanceof \Laravel\Passport\Token) {
+            $client_id = $token->client_id;
+        } else {
+            return null;
+        }
+        return is_nullorempty($client_id) ? null : strval($client_id);
+    }
+
     /**
      * Define the routes for the application.
      *
@@ -519,6 +540,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('ai_guard', 'AiGuardController@index');
             $router->get('ai_usage/export.csv', 'AiUsageController@export');
             $router->get('ai_usage', 'AiUsageController@index');
+            // the records of the calls of BYO AI (who, when, which feature, the model, the tokens, the cost; never the data)
+            $router->get('ai_usage/records.csv', 'ByoAiRecordController@export');
+            $router->get('ai_usage/records', 'ByoAiRecordController@index');
             $router->post('ai_guard', 'AiGuardController@post');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');

@@ -34,9 +34,10 @@ trait ApiDataTrait
      * find data by id
      * use select Changedata
      * @param mixed $id
+     * @param \Closure|null $found called with the record read, before it is changed for the answer
      * @return mixed
      */
-    protected function _dataFind(Request $request, $id)
+    protected function _dataFind(Request $request, $id, ?\Closure $found = null)
     {
         if (($code = $this->custom_table->enableAccess()) !== true) {
             /** @phpstan-ignore-next-line */
@@ -67,6 +68,10 @@ trait ApiDataTrait
         if (($code = $model->enableAccess()) !== true) {
             /** @phpstan-ignore-next-line */
             return abortJson(403, trans('admin.deny'), $code);
+        }
+
+        if (isset($found)) {
+            $found($model);
         }
 
         /** @phpstan-ignore-next-line */

@@ -1575,36 +1575,28 @@ if (!function_exists('hasTable')) {
      */
     function hasTable(string $table_name): bool
     {
-        $tables = System::cache(Define::SYSTEM_KEY_SESSION_ALL_DATABASE_TABLE_NAMES, function () {
-            // get all table names
-            try {
-                // Through the connection's own schema builder, so it follows
-                // whichever driver is configured (MySQL, MariaDB, SQL Server)
-                // and its socket / SSL / read-write settings (e.g. the TLS CA
-                // AWS RDS needs with require_secure_transport=ON). A separate
-                // DBAL connection built from host and port only would fail on
-                // any of those, and the empty list below would then read as
-                // "no tables".
-                // Scoped to the connection's own schema and unqualified: with no
-                // arguments Laravel 12 lists every schema on the server as
-                // "schema.table", which never matches $table_name below and, on a
-                // shared multi-tenant server, would read other tenants' databases.
-                return \Schema::getTableListing(\Schema::getCurrentSchemaName(), false);
-            } catch (\Throwable $e) {
-                // before the install the database of .env is not the site's yet (the defaults
-                // of the zip, before the database step): not an error of the site
-                // a cached config is an installed site; else .env tells (as the Initialize middleware)
-                // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
-                if (app()->configurationIsCached() || boolval(env('EXMENT_INITIALIZE', false))) {
-                    \Log::error('Error fetching table names: ' . $e->getMessage());
-                } else {
-                    \Log::debug('Error fetching table names (not installed yet): ' . $e->getMessage());
-                }
-                return [];
+        // kept from one request to the next under the version of the schema (SchemaColumns).
+        // Through the connection's own schema builder, so it follows whichever driver is configured
+        // (MySQL, MariaDB, SQL Server) and its socket / SSL / read-write settings (e.g. the TLS CA AWS
+        // RDS needs with require_secure_transport=ON); scoped to the connection's own schema and
+        // unqualified (with no arguments Laravel 12 lists every schema on the server as
+        // "schema.table", and on a shared multi-tenant server would read other tenants' databases).
+        try {
+            return in_array($table_name, \Exceedone\Exment\Services\SchemaColumns::tables(), true);
+        } catch (\Throwable $e) {
+            // before the install the database of .env is not the site's yet (the defaults
+            // of the zip, before the database step): not an error of the site
+            // a cached config is an installed site; else .env tells (as the Initialize middleware)
+            // @phpstan-ignore larastan.noEnvCallsOutsideOfConfig
+            if (app()->configurationIsCached() || boolval(env('EXMENT_INITIALIZE', false))) {
+                \Log::error('Error fetching table names: ' . $e->getMessage());
+            } else {
+                \Log::debug('Error fetching table names (not installed yet): ' . $e->getMessage());
             }
-        }, true);
-
-        return in_array($table_name, $tables, true);
+            // no table for the rest of the request, as before
+            System::setRequestSession(Define::SYSTEM_KEY_SESSION_ALL_DATABASE_TABLE_NAMES, []);
+            return false;
+        }
     }
 }
 
@@ -1618,13 +1610,8 @@ if (!function_exists('hasColumn')) {
      */
     function hasColumn($table_name, $column_name)
     {
-        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table_name);
-        $columns = System::cache($key, function () use ($table_name) {
-            // get all table names
-            return DB::connection()->getSchemaBuilder()->getColumnListing($table_name);
-        }, true);
-
-        return in_array($column_name, $columns);
+        // kept from one request to the next under the version of the schema (SchemaColumns)
+        return in_array($column_name, \Exceedone\Exment\Services\SchemaColumns::listing(strval($table_name)));
     }
 }
 

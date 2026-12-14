@@ -22,6 +22,7 @@ use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\Ai\FakeAiProvider;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcrPrompt;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -114,6 +115,10 @@ class ByoAiOcrTest extends FeatureTestBase
         System::clearRequestSession();
         $user = LoginUser::findOrFail($loginId);
         $this->be($user);
+        // agreed that the image goes to the AI as it is (asked the first time: ByoAiSecurityTest)
+        if (!ByoAiOcrConsent::given($user)) {
+            ByoAiOcrConsent::give($user);
+        }
         return $user;
     }
 
