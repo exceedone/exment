@@ -176,7 +176,7 @@ class AiServiceController extends SystemSettingPageControllerBase
             $html .= '<tr>'
                 . '<td>' . esc_html(strval($row->created_at)) . '</td>'
                 . '<td>' . esc_html($feature) . '</td>'
-                . '<td>' . esc_html(is_null($row->created_user_id) ? '-' : strval(getUserName($row->created_user_id))) . '</td>'
+                . '<td>' . esc_html(is_null($row->created_user_id) ? '-' : strval(getUserName(strval($row->created_user_id)))) . '</td>'
                 . '<td>' . esc_html($this->targetName($row->target)) . '</td>'
                 . '<td>' . esc_html(is_null($row->bytes_sent) ? '-' : bytesToHuman($row->bytes_sent)) . '</td>'
                 . '<td>' . esc_html(is_null($row->masked) ? '-' : strval($row->masked)) . '</td>'

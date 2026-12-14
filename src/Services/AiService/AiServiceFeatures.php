@@ -35,7 +35,7 @@ class AiServiceFeatures
         if (is_null($setting)) {
             return static::BYO;
         }
-        $value = strval(call_user_func([System::class, $setting]));
+        $value = static::read($setting);
         return in_array($value, static::CHOICES, true) ? $value : static::BYO;
     }
 
@@ -45,7 +45,21 @@ class AiServiceFeatures
         if (is_null($setting)) {
             throw new \InvalidArgumentException("No feature \"$feature\" of the AI service.");
         }
-        call_user_func([System::class, $setting], in_array($choice, static::CHOICES, true) ? $choice : static::BYO);
+        $choice = in_array($choice, static::CHOICES, true) ? $choice : static::BYO;
+        switch ($setting) {
+            case 'ai_service_ocr':
+                System::ai_service_ocr($choice);
+                break;
+        }
+    }
+
+    protected static function read(string $setting): string
+    {
+        switch ($setting) {
+            case 'ai_service_ocr':
+                return strval(System::ai_service_ocr());
+        }
+        return '';
     }
 
     /**

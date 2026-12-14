@@ -108,10 +108,28 @@ class AiServiceOcrTest extends FeatureTestBase
 
     protected function column(string $type): CustomColumn
     {
-        /** @var CustomColumn $column */
-        $column = collect(AiServiceOcr::columns($this->table()))->first(fn (CustomColumn $column) => $column->column_type === $type);
-        $this->assertNotNull($column, "a column $type read by the AI-OCR");
-        return $column;
+        foreach (AiServiceOcr::columns($this->table()) as $column) {
+            if ($column->column_type === $type) {
+                return $column;
+            }
+        }
+        $this->fail("no column $type read by the AI-OCR");
+    }
+
+    /**
+     * A field of the request sent (null: not asked).
+     *
+     * @return array<mixed>|null
+     */
+    protected function fieldOf(ClientRequest $request, string $columnName): ?array
+    {
+        $fields = json_decode(strval($request['fields']), true);
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            if (is_array($field) && ($field['column_name'] ?? null) === $columnName) {
+                return $field;
+            }
+        }
+        return null;
     }
 
     protected function upload(string $name = 'receipt of Taro.png'): UploadedFile
@@ -233,8 +251,7 @@ class AiServiceOcrTest extends FeatureTestBase
     {
         $this->choose(AiServiceFeatures::SERVICE);
         $table = $this->table();
-        /** @var CustomColumn $text */
-        $text = collect(AiServiceOcr::columns($table))->first(fn (CustomColumn $column) => $column->column_type === ColumnType::TEXT);
+        $text = $this->column(ColumnType::TEXT);
         // a name with an email address in it (not saved: the column of this table only)
         $kept = $text->column_view_name;
         $text->column_view_name = 'Contact taro@example.com';
@@ -246,7 +263,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $row = AiServiceOcr::submit($table, 'fake image', 'scan.jpg');
         $this->assertGreaterThanOrEqual(1, intval($row->masked));
         Http::assertSent(function (ClientRequest $request) use ($text) {
-            $field = collect(json_decode(strval($request['fields']), true))->firstWhere('column_name', $text->column_name);
+            $field = $this->fieldOf($request, $text->column_name);
             return is_array($field)
                 && !in_array('Contact taro@example.com', $field['keywords'], true)
                 && in_array('Contact ' . AiMasking::MASK, $field['keywords'], true)
@@ -257,7 +274,7 @@ class AiServiceOcrTest extends FeatureTestBase
         AiMasking::save(false, [], []);
         AiServiceOcr::submit($table, 'fake image', 'scan.jpg');
         Http::assertSent(function (ClientRequest $request) use ($text) {
-            $field = collect(json_decode(strval($request['fields']), true))->firstWhere('column_name', $text->column_name);
+            $field = $this->fieldOf($request, $text->column_name);
             return is_array($field) && in_array('Contact taro@example.com', $field['keywords'], true);
         });
         $text->column_view_name = $kept;
