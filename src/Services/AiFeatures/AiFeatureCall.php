@@ -12,7 +12,6 @@ use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiSent;
-use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Illuminate\Support\Str;
 
 /**
@@ -45,7 +44,7 @@ class AiFeatureCall
 
     /**
      * Whether an AI can be called now: the site not stopped by the guard of BYO AI, the provider of
-     * the settings known and allowed, and (Anthropic) a key.
+     * the settings known and allowed, and its key (when it needs one: not a local LLM).
      */
     public static function ready(): bool
     {
@@ -56,7 +55,7 @@ class AiFeatureCall
         if (is_null($provider) || !AiGuard::providerAllowed($provider->name())) {
             return false;
         }
-        return !($provider instanceof AnthropicProvider) || !is_null(AiProviders::anthropicKey());
+        return AiProviders::ready($provider->name());
     }
 
     /**

@@ -122,6 +122,9 @@ class AiOcrController extends Controller
      */
     public static function fileInvalidText(): string
     {
+        if (!AiOcr::readsPdf()) {
+            return strval(exmtrans('ai_ocr.file_invalid_image', ['image' => bytesToHuman(AiVision::MAX_IMAGE_BYTES)]));
+        }
         return strval(exmtrans('ai_ocr.file_invalid', [
             'image' => bytesToHuman(AiVision::MAX_IMAGE_BYTES),
             'pdf' => bytesToHuman(AiVision::MAX_PDF_BYTES),

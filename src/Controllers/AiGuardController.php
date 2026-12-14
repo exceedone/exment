@@ -3,9 +3,13 @@
 namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Services\Ai\AiGuard;
+use Exceedone\Exment\Services\Ai\AiModels;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
+use Exceedone\Exment\Services\Ai\GeminiProvider;
+use Exceedone\Exment\Services\Ai\OpenAiProvider;
+use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\AiFeatures\AiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
 use Exceedone\Exment\Services\AiFeatures\AiOcr;
@@ -22,6 +26,11 @@ use Illuminate\Http\Request;
  * The features of AI that use BYO AI (ISS03119): the model of AI-OCR (only the models that read
  * documents, AiVision) and of the chatbot (none by default: off), and what they sent (the send log,
  * never the data).
+ *
+ * The providers of BYO AI (ISS03119): the provider (Anthropic, OpenAI-compatible, Gemini), the key
+ * of each (encrypted, never shown again; the server first), the base URL of OpenAI-compatible (a
+ * local LLM: Ollama, vLLM, LM Studio...) and the models of each with what each can do (read images,
+ * read PDFs, call tools: AiModels).
  */
 class AiGuardController extends SystemSettingPageControllerBase
 {
@@ -63,6 +72,10 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_user_rows' => $settings['limits']['user_rows'],
             'ai_ocr_model' => AiOcr::model(),
             'ai_chat_model' => AiChat::model(),
+            'ai_provider' => AiProviders::providerName(),
+            'ai_openai_base_url' => strval(AiModels::screen(OpenAiProvider::NAME)['base_url'] ?? ''),
+            'ai_openai_model' => AiProviders::model(OpenAiProvider::NAME),
+            'ai_gemini_model' => AiProviders::model(GeminiProvider::NAME),
         ];
     }
 
@@ -106,27 +119,228 @@ class AiGuardController extends SystemSettingPageControllerBase
     }
 
     /**
-     * The models the server may be told to call: those of the prices of the settings, and the model
-     * of the settings.
+     * The models the server may be told to call: those of the provider of the settings (AiModels),
+     * and the model of the settings.
      *
      * @return array<string, string>
      */
     public static function modelOptions(): array
     {
-        $models = array_map('strval', array_keys((array)config('exment.ai_agent.prices', [])));
-        $models[] = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
+        $models = AiModels::names();
+        $model = AiProviders::model();
+        if ($model !== '') {
+            $models[] = $model;
+        }
         $options = [];
         foreach ($models as $model) {
-            if ($model !== '') {
+            $options[$model] = $model;
+        }
+        return $options;
+    }
+
+    /**
+     * The names of the providers.
+     *
+     * @return array<string, string>
+     */
+    public static function providerOptions(): array
+    {
+        $options = [];
+        foreach (AiProviders::PROVIDERS as $provider) {
+            $options[$provider] = strval(exmtrans('ai_provider.names.' . $provider));
+        }
+        return $options;
+    }
+
+    /**
+     * The models of a provider that may be the model of the AI workers: those that call tools.
+     *
+     * @return array<string, string>
+     */
+    public static function agentModelOptions(string $provider): array
+    {
+        $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
+        foreach (AiModels::list($provider) as $model => $can) {
+            if ($can[AiModels::TOOLS]) {
                 $options[$model] = $model;
             }
         }
         return $options;
     }
 
+    /**
+     * The fields of the providers: the provider, and by provider its key, base URL and models.
+     */
+    protected function setProviderFields(WidgetForm $form): void
+    {
+        $form->exmheader(exmtrans('ai_provider.header'))->hr();
+        $form->descriptionHtml('<p data-ai-provider-description><strong>' . esc_html(exmtrans('ai_provider.description')) . '</strong></p>'
+            . '<p class="text-muted small">' . esc_html(exmtrans('ai_provider.help.description')) . '</p>');
+        if (AiProviders::providerFromServer()) {
+            $form->display('ai_provider_server', exmtrans('ai_provider.provider'))
+                ->default(static::providerOptions()[AiProviders::providerName()] ?? AiProviders::providerName())
+                ->help(exmtrans('ai_provider.help.from_server', ['name' => 'EXMENT_AI_AGENT_PROVIDER']));
+        } else {
+            $form->radio('ai_provider', exmtrans('ai_provider.provider'))
+                ->options(static::providerOptions())
+                ->default(AnthropicProvider::NAME)
+                ->help(exmtrans('ai_provider.help.provider'));
+        }
+
+        foreach (AiProviders::PROVIDERS as $provider) {
+            $form->exmheader(static::providerOptions()[$provider])->no(5);
+            $this->setKeyFields($form, $provider);
+            if ($provider === OpenAiProvider::NAME) {
+                if (AiProviders::baseUrlFromServer($provider)) {
+                    $form->display('ai_openai_base_url_server', exmtrans('ai_provider.base_url'))
+                        ->default(AiProviders::baseUrl($provider))
+                        ->help(exmtrans('ai_provider.help.from_server', ['name' => 'EXMENT_AI_OPENAI_BASE_URL']));
+                } else {
+                    $form->url('ai_openai_base_url', exmtrans('ai_provider.base_url'))
+                        ->attribute(['placeholder' => OpenAiProvider::DEFAULT_BASE_URL])
+                        ->help(exmtrans('ai_provider.help.base_url'));
+                }
+            }
+            if ($provider === AnthropicProvider::NAME) {
+                $form->display('ai_anthropic_models', exmtrans('ai_provider.models'))
+                    ->default(implode(', ', AiModels::names($provider)))
+                    ->help(exmtrans('ai_provider.help.anthropic_models'));
+                continue;
+            }
+            $form->html(static::modelsTableHtml($provider), esc_html(exmtrans('ai_provider.models')));
+            $form->select('ai_' . $provider . '_model', exmtrans('ai_provider.agent_model'))
+                ->options(static::agentModelOptions($provider))
+                ->disableClear()
+                ->help(exmtrans('ai_provider.help.agent_model'));
+        }
+    }
+
+    /**
+     * The key of a provider: where it comes from, a new one, and to remove the one saved.
+     */
+    protected function setKeyFields(WidgetForm $form, string $provider): void
+    {
+        $source = AiProviders::keySource($provider);
+        $state = match ($source) {
+            AiProviders::KEY_SERVER => exmtrans('ai_provider.key_states.server'),
+            AiProviders::KEY_SCREEN => exmtrans('ai_provider.key_states.screen'),
+            default => exmtrans(AiProviders::needsKey($provider) ? 'ai_provider.key_states.none' : 'ai_provider.key_states.none_local'),
+        };
+        $form->display('ai_key_state_' . $provider, exmtrans('ai_provider.key'))->default(strval($state));
+        if ($source === AiProviders::KEY_SERVER) {
+            return;
+        }
+        $form->password('ai_key_new_' . $provider, exmtrans('ai_provider.key_new'))
+            ->default('')
+            ->attribute(['autocomplete' => 'new-password'])
+            ->help(exmtrans('ai_provider.help.key', ['name' => AiProviders::SERVER_KEY_NAMES[$provider]]));
+        if ($source === AiProviders::KEY_SCREEN) {
+            $form->switchbool('ai_key_clear_' . $provider, exmtrans('ai_provider.key_clear'))->default('0');
+        }
+    }
+
+    /**
+     * The models of a provider in a table: the name, and what each can do (checkboxes); empty
+     * rows to add models.
+     */
+    public static function modelsTableHtml(string $provider): string
+    {
+        $name = 'ai_models[' . $provider . ']';
+        $html = '<input type="hidden" name="ai_models_sent[' . esc_html($provider) . ']" value="1">'
+            . '<table class="table table-condensed" data-ai-models="' . esc_html($provider) . '" style="max-width:720px"><thead><tr>'
+            . '<th>' . esc_html(exmtrans('ai_provider.model_id')) . '</th>';
+        foreach (AiModels::CAPABILITIES as $capability) {
+            $html .= '<th class="text-center">' . esc_html(exmtrans('ai_provider.capabilities.' . $capability)) . '</th>';
+        }
+        $html .= '</tr></thead><tbody>';
+        $rows = AiModels::list($provider);
+        $index = 0;
+        foreach (array_merge($rows, array_fill_keys(['', ' ', '  '], null)) as $model => $can) {
+            $model = trim(strval($model));
+            $html .= '<tr><td><input type="text" class="form-control input-sm" maxlength="' . AiModels::MAX_ID . '" name="' . esc_html($name . '[' . $index . '][id]') . '" value="' . esc_html($model) . '"'
+                . ($model === '' ? ' placeholder="' . esc_html(exmtrans('ai_provider.model_placeholder')) . '"' : '') . '></td>';
+            foreach (AiModels::CAPABILITIES as $capability) {
+                $html .= '<td class="text-center"><input type="checkbox" value="1" name="' . esc_html($name . '[' . $index . '][' . $capability . ']') . '"'
+                    . (is_array($can) && $can[$capability] ? ' checked' : '') . ' aria-label="' . esc_html(exmtrans('ai_provider.capabilities.' . $capability)) . '"></td>';
+            }
+            $html .= '</tr>';
+            $index++;
+        }
+        $html .= '</tbody></table><span class="help-block"><i class="fa fa-info-circle"></i>&nbsp;' . esc_html(exmtrans('ai_provider.help.models', ['max' => AiModels::MAX_MODELS])) . '</span>';
+        return $html;
+    }
+
+    /**
+     * Save the providers (only what the page sent), or the error of a field.
+     *
+     * @return array<string, string>|null
+     */
+    protected function saveProviders(Request $request): ?array
+    {
+        $settings = AiModels::settings();
+        if ($request->has('ai_provider') && !AiProviders::providerFromServer()) {
+            $provider = strval($request->get('ai_provider'));
+            $settings['provider'] = in_array($provider, AiProviders::PROVIDERS, true) ? $provider : AnthropicProvider::NAME;
+        }
+        $openai = is_array($settings[OpenAiProvider::NAME] ?? null) ? $settings[OpenAiProvider::NAME] : [];
+        if ($request->has('ai_openai_base_url') && !AiProviders::baseUrlFromServer(OpenAiProvider::NAME)) {
+            $url = trim(strval($request->get('ai_openai_base_url')));
+            $normalized = $url === '' ? '' : AiProviders::normalizeBaseUrl($url);
+            if (is_null($normalized)) {
+                return ['ai_openai_base_url' => strval(exmtrans('ai_provider.base_url_invalid'))];
+            }
+            $openai['base_url'] = $normalized;
+        }
+        $settings[OpenAiProvider::NAME] = $openai;
+        foreach (AiModels::SCREEN_PROVIDERS as $provider) {
+            $screen = is_array($settings[$provider] ?? null) ? $settings[$provider] : [];
+            if (boolval(array_get((array)$request->get('ai_models_sent', []), $provider))) {
+                $rows = array_get((array)$request->get('ai_models', []), $provider, []);
+                $models = [];
+                foreach (AiModels::normalize(is_array($rows) ? array_values($rows) : []) as $id => $can) {
+                    $models[] = ['id' => $id] + $can;
+                }
+                $screen['models'] = $models;
+            }
+            $settings[$provider] = $screen;
+        }
+        // the model of the AI workers after the models: one that calls tools, else none
+        AiModels::save($settings);
+        foreach (AiModels::SCREEN_PROVIDERS as $provider) {
+            $key = 'ai_' . $provider . '_model';
+            if ($request->has($key)) {
+                $model = trim(strval($request->get($key)));
+                $settings[$provider]['model'] = $model !== '' && AiModels::can($provider, $model, AiModels::TOOLS) ? $model : '';
+            }
+        }
+        AiModels::save($settings);
+
+        // the keys: never on the demo site
+        if (DemoMode::enabled()) {
+            return null;
+        }
+        foreach (AiProviders::PROVIDERS as $provider) {
+            if (AiProviders::keySource($provider) === AiProviders::KEY_SERVER) {
+                continue;
+            }
+            $new = trim(strval($request->get('ai_key_new_' . $provider)));
+            if (mb_strlen($new) > 500) {
+                return ['ai_key_new_' . $provider => strval(exmtrans('ai_provider.key_invalid'))];
+            }
+            if ($new !== '') {
+                AiProviders::saveScreenKey($new, $provider);
+            } elseif (boolval($request->get('ai_key_clear_' . $provider))) {
+                AiProviders::saveScreenKey(null, $provider);
+            }
+        }
+        return null;
+    }
+
     protected function setFields(WidgetForm $form): void
     {
         $form->descriptionHtml(esc_html(exmtrans('ai_guard.description')));
+
+        $this->setProviderFields($form);
 
         $form->exmheader(exmtrans('ai_guard.allow.clients_header'))->hr();
         $form->switchbool('clients_enabled', exmtrans('ai_guard.allow.clients_enabled'))
@@ -148,7 +362,7 @@ class AiGuardController extends SystemSettingPageControllerBase
         $form->switchbool('server_enabled', exmtrans('ai_guard.allow.server_enabled'))
             ->help(exmtrans('ai_guard.allow.help.server_enabled'));
         $form->checkbox('server_providers', exmtrans('ai_guard.allow.server_providers'))
-            ->options([AnthropicProvider::NAME => 'Anthropic'])
+            ->options(static::providerOptions())
             ->help(exmtrans('ai_guard.allow.help.server_providers'));
         $form->checkbox('server_models', exmtrans('ai_guard.allow.server_models'))
             ->options(static::modelOptions())
@@ -184,13 +398,18 @@ class AiGuardController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
+        // the providers first: the models allowed and chosen below are those of the provider
+        $error = $this->saveProviders($request);
+        if (!is_null($error)) {
+            return back()->withInput($request->except(array_map(fn ($provider) => 'ai_key_new_' . $provider, AiProviders::PROVIDERS)))->withErrors($error);
+        }
         $list = fn (string $key) => array_values(array_filter(array_map('strval', (array)$request->get($key, [])), fn ($v) => $v !== ''));
         AiGuard::saveAllowed(
             boolval($request->get('clients_enabled')),
             AiGuard::namesOf(strval($request->get('client_names'))),
             strval($request->get('clients_unknown', AiGuard::UNKNOWN_REFUSE)),
             boolval($request->get('server_enabled')),
-            array_values(array_intersect($list('server_providers'), [AnthropicProvider::NAME])),
+            array_values(array_intersect($list('server_providers'), AiProviders::PROVIDERS)),
             array_values(array_intersect($list('server_models'), array_keys(static::modelOptions())))
         );
         AiGuard::saveLimits(

@@ -148,8 +148,8 @@ class AiAgentRunner
         \Exceedone\Exment\Services\Ai\AiSent::reset();
         $user = static::data($record, $run);
         $masked = AiMasking::takeCounts();
-        $model = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
-        $fallbacks = AiGuard::allowedModels(AiProviders::fallbackModelsOf(config('exment.ai_agent.fallbacks', ''), $model === '' ? AiProviders::DEFAULT_MODEL : $model));
+        $model = AiProviders::model();
+        $fallbacks = AiGuard::allowedModels(AiProviders::fallbackModelsOf(config('exment.ai_agent.fallbacks', ''), $model));
         $request = AiProviders::request($system, $user, [], static::outputSchema(count($run->writeRules()['children']) > 0), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
         $response = $provider->run($request);

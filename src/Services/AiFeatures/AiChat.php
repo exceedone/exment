@@ -6,6 +6,7 @@ use Exceedone\Exment\Model\AiFeatureRequest;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Ai\AiModels;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Features;
@@ -59,8 +60,8 @@ class AiChat
     }
 
     /**
-     * The models the chatbot may use: those the settings know (their prices, and the model of the
-     * settings), when the guard of BYO AI allows the provider and the model.
+     * The models the chatbot may use: those of the provider of the settings (AiModels), when the
+     * guard of BYO AI allows the provider and the model.
      *
      * @return array<int, string>
      */
@@ -70,12 +71,9 @@ class AiChat
         if (is_null($provider) || !AiGuard::providerAllowed($provider->name())) {
             return [];
         }
-        $models = array_map('strval', array_keys((array)config('exment.ai_agent.prices', [])));
-        $models[] = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
         $out = [];
-        foreach ($models as $model) {
-            $model = trim($model);
-            if ($model !== '' && preg_match('/\A[A-Za-z0-9._\-]+\z/', $model) === 1 && AiGuard::modelAllowed($model)) {
+        foreach (AiModels::names($provider->name()) as $model) {
+            if (AiGuard::modelAllowed($model)) {
                 $out[] = $model;
             }
         }

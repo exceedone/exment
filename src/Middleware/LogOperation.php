@@ -232,6 +232,12 @@ class LogOperation extends BaseLogOperation
             // the key of the AI agents (ISS03067): whoever has it uses the AI at the cost of the site
             'ai_agent_anthropic_api_key',
             'ai_agent_anthropic_api_key_new',
+            // the keys of the other providers of BYO AI (ISS03119)
+            'ai_openai_api_key',
+            'ai_gemini_api_key',
+            'ai_key_new_anthropic',
+            'ai_key_new_openai',
+            'ai_key_new_gemini',
         ];
     }
 

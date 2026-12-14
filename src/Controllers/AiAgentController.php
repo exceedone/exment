@@ -223,7 +223,7 @@ class AiAgentController extends AdminControllerBase
 
         // the server only when a key of the AI service is there
         $modes = [AiAgentRun::MODE_MCP => exmtrans('ai_agent.mode_options.mcp')];
-        if (AiProviders::anthropicKey() !== null && AiGuard::serverRefusal() === null) {
+        if (AiProviders::serverReady()) {
             $modes[AiAgentRun::MODE_SERVER] = exmtrans('ai_agent.mode_options.server');
         }
         $form->select('mode', exmtrans('ai_agent.mode'))->options($modes)->default(AiAgentRun::MODE_MCP)

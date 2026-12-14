@@ -145,7 +145,16 @@ class AiOcr
      */
     public static function supports(string $filename, int $size): bool
     {
-        return AiVision::supports($filename, $size);
+        return AiVision::supports($filename, $size) && (strtolower(pathinfo($filename, PATHINFO_EXTENSION)) !== 'pdf' || static::readsPdf());
+    }
+
+    /**
+     * Whether the model of AI-OCR reads PDFs (an OpenAI-compatible model may read images only).
+     */
+    public static function readsPdf(): bool
+    {
+        $provider = AiFeatureCall::provider();
+        return !is_null($provider) && AiVision::canReadType($provider, static::model(), 'application/pdf');
     }
 
     /**
@@ -155,7 +164,8 @@ class AiOcr
      */
     public static function extensions(): array
     {
-        return array_keys(AiVision::MEDIA_TYPES);
+        $extensions = array_keys(AiVision::MEDIA_TYPES);
+        return static::readsPdf() ? $extensions : array_values(array_diff($extensions, ['pdf']));
     }
 
     /**

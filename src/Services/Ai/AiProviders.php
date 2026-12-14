@@ -12,12 +12,34 @@ use Exceedone\Exment\Model\System;
  * name in the secrets service of ServerSecrets); else the key saved on the screen, encrypted with
  * Secrets (the system setting ai_agent_anthropic_api_key, never shown again).
  *
+ * The providers of BYO AI (ISS03119): anthropic, openai (OpenAI and the APIs of the same form, as a
+ * local LLM: Ollama, vLLM, LM Studio) and gemini. The provider: the server first (.env
+ * EXMENT_AI_AGENT_PROVIDER), else the one chosen on the screen (AiModels), else anthropic. Each has
+ * its key (the server first, else the screen, encrypted) and its models (AiModels).
+ *
  * The tests (and the tests of the plugins) give a fake: AiProviders::fake(new FakeAiProvider(...)).
  */
 class AiProviders
 {
     /** The system setting of the key entered on the screen (encrypted, Define::SYSTEM_SETTING_NAME_VALUE). */
     public const SCREEN_KEY_SETTING = 'ai_agent_anthropic_api_key';
+
+    /** The providers known. */
+    public const PROVIDERS = [AnthropicProvider::NAME, OpenAiProvider::NAME, GeminiProvider::NAME];
+
+    /** The system settings of the keys entered on the screen, by provider (encrypted). */
+    public const SCREEN_KEY_SETTINGS = [
+        AnthropicProvider::NAME => 'ai_agent_anthropic_api_key',
+        OpenAiProvider::NAME => 'ai_openai_api_key',
+        GeminiProvider::NAME => 'ai_gemini_api_key',
+    ];
+
+    /** The names of the keys on the server (.env, ServerSecrets), by provider. */
+    public const SERVER_KEY_NAMES = [
+        AnthropicProvider::NAME => 'EXMENT_AI_ANTHROPIC_API_KEY',
+        OpenAiProvider::NAME => 'EXMENT_AI_OPENAI_API_KEY',
+        GeminiProvider::NAME => 'EXMENT_AI_GEMINI_API_KEY',
+    ];
 
     /** Where the key came from. */
     public const KEY_SERVER = 'server';
@@ -38,11 +60,143 @@ class AiProviders
         if (isset(static::$fake)) {
             return static::$fake;
         }
-        $name = $name ?? strval(config('exment.ai_agent.provider', AnthropicProvider::NAME));
+        $name = $name ?? static::providerName();
         if ($name === '' || $name === AnthropicProvider::NAME) {
             return new AnthropicProvider();
         }
+        if ($name === OpenAiProvider::NAME) {
+            return new OpenAiProvider();
+        }
+        if ($name === GeminiProvider::NAME) {
+            return new GeminiProvider();
+        }
         throw new AiProviderException(AiProviderException::UNKNOWN_PROVIDER, 'The AI provider "' . $name . '" is not known.');
+    }
+
+    /**
+     * The name of the provider of the settings: the server (config exment.ai_agent.provider), else
+     * the one chosen on the screen, else anthropic.
+     */
+    public static function providerName(): string
+    {
+        $server = trim(strval(config('exment.ai_agent.provider', '')));
+        if ($server !== '') {
+            return $server;
+        }
+        $screen = AiModels::screenProvider();
+        return $screen !== '' ? $screen : AnthropicProvider::NAME;
+    }
+
+    /**
+     * Whether the provider is set on the server (then the screen only shows it).
+     */
+    public static function providerFromServer(): bool
+    {
+        return trim(strval(config('exment.ai_agent.provider', ''))) !== '';
+    }
+
+    /**
+     * The model of the AI workers (and the default of a request) of a provider: Anthropic, the
+     * model of the settings; the others, the server (config exment.ai_agent.<provider>.model),
+     * else the one chosen on the screen ('' : none).
+     */
+    public static function model(?string $provider = null): string
+    {
+        $provider = $provider ?? static::providerName();
+        if ($provider === AnthropicProvider::NAME || $provider === '') {
+            $model = trim(strval(config('exment.ai_agent.model', '')));
+            return $model === '' ? static::DEFAULT_MODEL : $model;
+        }
+        $server = trim(strval(config('exment.ai_agent.' . $provider . '.model', '')));
+        if ($server !== '') {
+            return $server;
+        }
+        return trim(strval(AiModels::screen($provider)['model'] ?? ''));
+    }
+
+    /**
+     * The base URL of a provider: the server first, else the screen (OpenAI-compatible only), else
+     * the URL of the service.
+     */
+    public static function baseUrl(string $provider): string
+    {
+        $server = trim(strval(config('exment.ai_agent.' . $provider . '.base_url', '')));
+        if ($server !== '') {
+            return $server;
+        }
+        if ($provider === OpenAiProvider::NAME) {
+            $screen = trim(strval(AiModels::screen($provider)['base_url'] ?? ''));
+            return $screen !== '' ? $screen : OpenAiProvider::DEFAULT_BASE_URL;
+        }
+        return $provider === GeminiProvider::NAME ? GeminiProvider::DEFAULT_BASE_URL : '';
+    }
+
+    /**
+     * Whether the base URL is set on the server.
+     */
+    public static function baseUrlFromServer(string $provider): bool
+    {
+        return trim(strval(config('exment.ai_agent.' . $provider . '.base_url', ''))) !== '';
+    }
+
+    /**
+     * Whether a URL is the API of OpenAI (else another server of the same form, as a local LLM).
+     */
+    public static function isOpenAiHost(string $url): bool
+    {
+        $host = strtolower(strval(parse_url($url, PHP_URL_HOST)));
+        return $host === 'api.openai.com';
+    }
+
+    /**
+     * A base URL as the screen takes it: http or https, a host, no user, no query (null: not one).
+     */
+    public static function normalizeBaseUrl(string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '' || mb_strlen($url) > 500 || filter_var($url, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+        $parts = parse_url($url);
+        if (!is_array($parts) || !in_array(strtolower(strval($parts['scheme'] ?? '')), ['http', 'https'], true)
+            || strval($parts['host'] ?? '') === '' || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+        return rtrim($url, '/');
+    }
+
+    /**
+     * Whether a provider needs a key: OpenAI-compatible with another base URL (a local LLM) may have none.
+     */
+    public static function needsKey(?string $provider = null): bool
+    {
+        $provider = $provider ?? static::providerName();
+        if ($provider === OpenAiProvider::NAME) {
+            return static::isOpenAiHost(static::baseUrl($provider));
+        }
+        return true;
+    }
+
+    /**
+     * Whether the provider can be called: known, and its key there when it needs one.
+     */
+    public static function ready(?string $provider = null): bool
+    {
+        $provider = $provider ?? static::providerName();
+        if (!in_array($provider, static::PROVIDERS, true)) {
+            // a provider given by a test or a plugin: its own key
+            return true;
+        }
+        return !static::needsKey($provider) || !is_null(static::key($provider));
+    }
+
+    /**
+     * Whether the AI workers may run on the server: the provider ready, its model calls tools
+     * (and answers in a JSON form), and the guard of BYO AI allows them.
+     */
+    public static function serverReady(): bool
+    {
+        return static::ready() && AiGuard::serverRefusal() === null;
     }
 
     /**
@@ -74,7 +228,13 @@ class AiProviders
             $value = config('exment.ai_agent.' . $key);
             return is_null($value) || $value === '' ? $default : $value;
         };
-        $model = strval($setting('model', static::DEFAULT_MODEL));
+        $model = isset($overrides['model']) && $overrides['model'] !== '' ? strval($overrides['model']) : static::model();
+        $fallbacks = static::fallbackModelsOf($overrides['fallbacks'] ?? config('exment.ai_agent.fallbacks', ''), $model);
+        $provider = static::providerName();
+        if ($provider !== AnthropicProvider::NAME) {
+            // the fallbacks of another provider: only its models
+            $fallbacks = array_values(array_intersect($fallbacks, AiModels::names($provider)));
+        }
         return new AiRequest(
             system: $system,
             user: $user,
@@ -82,7 +242,7 @@ class AiProviders
             outputSchema: $outputSchema,
             model: $model,
             effort: static::effortOf($overrides['effort'] ?? config('exment.ai_agent.effort', 'medium')),
-            fallbackModels: static::fallbackModelsOf($overrides['fallbacks'] ?? config('exment.ai_agent.fallbacks', ''), $model),
+            fallbackModels: $fallbacks,
             maxOutputTokens: max(1, intval($setting('max_output_tokens', 16000))),
             maxInputTokens: max(1, intval($setting('max_input_tokens', 50000))),
             maxToolCalls: max(0, intval($setting('max_tool_calls', 10))),
@@ -102,8 +262,8 @@ class AiProviders
         $models = [];
         foreach ($list as $name) {
             $name = trim(strval($name));
-            // a model name: letters, digits, "-", ".", "_" (as claude-sonnet-5-5)
-            if ($name !== '' && $name !== $model && preg_match('/\A[A-Za-z0-9._\-]+\z/', $name) === 1) {
+            // a model name (as claude-sonnet-5-5, llama3.2:3b)
+            if ($name !== $model && AiModels::validId($name)) {
                 $models[] = $name;
             }
         }
@@ -122,32 +282,44 @@ class AiProviders
     // ---------------------------------------------------------------- the key
 
     /**
-     * The key of the service (null: none).
+     * The key of Anthropic (null: none).
      */
     public static function anthropicKey(): ?string
     {
-        return static::anthropicKeyWithSource()[0];
+        return static::keyWithSource(AnthropicProvider::NAME)[0];
     }
 
     /**
-     * Where the key comes from: server, screen, or null (no key). The key itself is not given.
+     * The key of a provider (the provider of the settings when none is given; null: none).
      */
-    public static function keySource(): ?string
+    public static function key(?string $provider = null): ?string
     {
-        return static::anthropicKeyWithSource()[1];
+        return static::keyWithSource($provider ?? static::providerName())[0];
+    }
+
+    /**
+     * Where the key of a provider comes from: server, screen, or null (no key). The key itself is not given.
+     */
+    public static function keySource(?string $provider = null): ?string
+    {
+        return static::keyWithSource($provider ?? static::providerName())[1];
     }
 
     /**
      * @return array{0: string|null, 1: string|null}
      */
-    protected static function anthropicKeyWithSource(): array
+    protected static function keyWithSource(string $provider): array
     {
-        $server = trim(strval(config('exment.ai_agent.anthropic.api_key', '')));
+        $setting = static::SCREEN_KEY_SETTINGS[$provider] ?? null;
+        if (!isset($setting)) {
+            return [null, null];
+        }
+        $server = trim(strval(config('exment.ai_agent.' . $provider . '.api_key', '')));
         if ($server !== '') {
             return [$server, static::KEY_SERVER];
         }
         try {
-            $screen = trim(strval(System::ai_agent_anthropic_api_key() ?? ''));
+            $screen = trim(strval(call_user_func([System::class, $setting]) ?? ''));
         } catch (\Throwable $e) {
             // the keys of the encrypted columns not reached: as no key (the reason is in the log, not the key)
             \Log::warning('[AiProviders] the key saved on the screen cannot be read: ' . get_class($e));
@@ -157,12 +329,16 @@ class AiProviders
     }
 
     /**
-     * Save the key entered on the screen (encrypted; null or '' removes it).
+     * Save the key of a provider entered on the screen (encrypted; null or '' removes it).
      */
-    public static function saveScreenKey(?string $key): void
+    public static function saveScreenKey(?string $key, string $provider = AnthropicProvider::NAME): void
     {
+        $setting = static::SCREEN_KEY_SETTINGS[$provider] ?? null;
+        if (!isset($setting)) {
+            return;
+        }
         $key = is_null($key) ? '' : trim($key);
-        System::ai_agent_anthropic_api_key($key === '' ? null : $key);
+        call_user_func([System::class, $setting], $key === '' ? null : $key);
     }
 
     // ---------------------------------------------------------------- the cost

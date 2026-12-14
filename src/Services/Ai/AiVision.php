@@ -71,7 +71,20 @@ class AiVision
         if (!AiGuard::providerAllowed($provider->name())) {
             return [];
         }
-        return array_values(array_filter(static::visionModels(), fn ($model) => static::canRead($provider, $model) && AiGuard::modelAllowed($model)));
+        $models = in_array($provider->name(), AiModels::SCREEN_PROVIDERS, true) ? AiModels::names($provider->name()) : static::visionModels();
+        return array_values(array_filter($models, fn ($model) => static::canRead($provider, $model) && AiGuard::modelAllowed($model)));
+    }
+
+    /**
+     * Whether a provider reads a document of a media type with a model: a PDF only when the
+     * provider says it reads PDFs with it (AiReadsPdf; a provider without it reads them).
+     */
+    public static function canReadType(AiProvider $provider, string $model, string $mediaType): bool
+    {
+        if (!static::canRead($provider, $model)) {
+            return false;
+        }
+        return $mediaType !== 'application/pdf' || !($provider instanceof AiReadsPdf) || $provider->readsPdf($model);
     }
 
     /**
