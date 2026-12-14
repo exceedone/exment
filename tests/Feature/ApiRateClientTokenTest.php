@@ -146,8 +146,8 @@ class ApiRateClientTokenTest extends ApiTestBase
         $this->assertNull(ApiRateRaises::setFixed(['target_type' => 'client', 'target_id' => $this->clientId(), 'per_minute' => 2], null));
         $this->clearCounts();
 
-        // with the rate limit (ApiTestBase turns it off)
-        $this->withMiddleware();
+        // with the rate limit (ApiTestBase puts a pass-through in place of ThrottleRequests)
+        $this->app->offsetUnset(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         $url = exment_api_urls('api', 'version');
         $statuses = [];
         for ($i = 0; $i < 4; $i++) {
