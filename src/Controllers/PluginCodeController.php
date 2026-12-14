@@ -45,12 +45,11 @@ class PluginCodeController extends AdminControllerBase
         $this->AdminContent($content);
         session()->forget(static::node_key);
 
-        $this->plugin = Plugin::getEloquent($id);
-
         if (!static::canEditCode()) {
             Checker::error();
             return false;
         }
+        $this->plugin = static::findPluginOrAbort($id);
         $content->row(function (Row $row) use ($request, $id) {
             // get nodeid
             $json = $this->getTreeDataJson($request);
@@ -96,11 +95,11 @@ class PluginCodeController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function getTreeData(Request $request, $id)
     {
-        $this->plugin = Plugin::getEloquent($id);
         if (!static::canEditCode()) {
             Checker::error();
             return false;
         }
+        $this->plugin = static::findPluginOrAbort($id);
 
         return response()->json($this->getTreeDataJson($request));
     }
@@ -140,12 +139,11 @@ class PluginCodeController extends AdminControllerBase
         if (!config('exment.plugin_upload_enabled', true)) {
             abort(403);
         }
-        $this->plugin = Plugin::getEloquent($id);
-
         if (!static::canEditCode()) {
             Checker::error();
             return false;
         }
+        $this->plugin = static::findPluginOrAbort($id);
 
         $validator = \Validator::make($request->all(), [
             'nodeid' => 'required',
@@ -188,7 +186,7 @@ class PluginCodeController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function getFileEditForm(Request $request, $id)
     {
-        $this->plugin = Plugin::getEloquent($id);
+        $this->plugin = static::findPluginOrAbort($id);
 
         list($view, $isBox) = $this->getFileEditFormView($request, $id);
 
@@ -341,11 +339,11 @@ class PluginCodeController extends AdminControllerBase
         if (!config('exment.plugin_upload_enabled', true)) {
             abort(403);
         }
-        $this->plugin = Plugin::getEloquent($id);
         if (!static::canEditCode()) {
             Checker::error();
             return false;
         }
+        $this->plugin = static::findPluginOrAbort($id);
 
         $validator = Validator::make($request->all(), [
             'nodeid' => 'required',
@@ -395,11 +393,11 @@ class PluginCodeController extends AdminControllerBase
         if (!config('exment.plugin_upload_enabled', true)) {
             abort(403);
         }
-        $this->plugin = Plugin::getEloquent($id);
         if (!static::canEditCode()) {
             Checker::error();
             return false;
         }
+        $this->plugin = static::findPluginOrAbort($id);
 
         $validator = Validator::make($request->all(), [
             'nodeid' => 'required',
@@ -461,6 +459,22 @@ class PluginCodeController extends AdminControllerBase
     protected function getFilePaths($folder)
     {
         return $this->plugin->getPluginFilePaths($folder, false);
+    }
+
+    /**
+     * The plugin of the id in the url. An id of no plugin (deleted, or typed by hand)
+     * answers 404 instead of failing later on null.
+     *
+     * @param mixed $id
+     * @return Plugin
+     */
+    protected static function findPluginOrAbort($id): Plugin
+    {
+        $plugin = Plugin::getEloquent($id);
+        if (!$plugin instanceof Plugin) {
+            abort(404);
+        }
+        return $plugin;
     }
 
     /**

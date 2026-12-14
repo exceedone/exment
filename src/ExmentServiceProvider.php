@@ -80,6 +80,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MeiliExtractTextCommand::class,
         \Exceedone\Exment\Console\FileTextBackfillCommand::class,
         \Exceedone\Exment\Console\VersionCommand::class,
+        \Exceedone\Exment\Console\UpgradeCommand::class,
         \Exceedone\Exment\Console\InstallCommand::class,
         \Exceedone\Exment\Console\InstallStepCommand::class,
         \Exceedone\Exment\Console\UpdateCommand::class,

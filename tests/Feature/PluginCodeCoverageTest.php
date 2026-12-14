@@ -139,4 +139,20 @@ class PluginCodeCoverageTest extends FeatureTestBase
 
         $this->assertSame($paths, array_column($this->tree(), 'path'));
     }
+
+    /**
+     * An id of no plugin (deleted, or typed by hand) answers 404 on every page and action of
+     * the code editor, instead of 500 on null.
+     */
+    public function testAnUnknownPluginIdAnswers404(): void
+    {
+        $id = intval(Plugin::max('id')) + 1000;
+
+        $this->get(admin_url("plugin/edit_code/{$id}"))->assertStatus(404);
+        $this->get(admin_url("plugin/edit_code/{$id}/getTree"))->assertStatus(404);
+        $this->get(admin_url("plugin/edit_code/{$id}/selectFile?nodeid=1"))->assertStatus(404);
+        $this->post(admin_url("plugin/edit_code/{$id}/fileupload"), ['nodeid' => '1'])->assertStatus(404);
+        $this->post(admin_url("plugin/edit_code/{$id}"), ['nodeid' => '1', 'edit_file' => 'x'])->assertStatus(404);
+        $this->delete(admin_url("plugin/edit_code/{$id}"), ['nodeid' => '1'])->assertStatus(404);
+    }
 }

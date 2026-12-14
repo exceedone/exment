@@ -342,6 +342,14 @@ class PluginInstaller
 
                 //If json pass validation, prepare data to do continue
                 $plugin = static::prepareData($json);
+                // the titles of its entry of the menu in the languages of the plugin (a plugin that is
+                // installed: its files are not read for one refused below)
+                if ($isPluginUpdate || (is_null($plugineExistByName) && is_null($plugineExistByUUID))) {
+                    $plugin->options = PluginMenuNames::options(
+                        is_array($plugin->options) ? $plugin->options : [],
+                        PluginMenuNames::read(dirname($config_path), $json)
+                    );
+                }
                 //Make path of folder where contain plugin with name is plugin's name
                 $pluginFolder = $plugin->getPath();
                 $diskService->initDiskService($plugin);
@@ -361,6 +369,7 @@ class PluginInstaller
                     $plugin->saveOrFail();
                     // the files are there now (the row was saved after them)
                     \Exceedone\Exment\Services\Features::forgetPluginsCache();
+                    static::applyMenuNames($plugin);
                     if (false === static::migrationInstall($plugin)) {
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
@@ -382,6 +391,7 @@ class PluginInstaller
                     $plugin->save();
                     // the files are there now (the row was saved after them)
                     \Exceedone\Exment\Services\Features::forgetPluginsCache();
+                    static::applyMenuNames($plugin);
                     if (false === static::migrationInstall($plugin)) {
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
@@ -404,6 +414,19 @@ class PluginInstaller
             } else {
                 return back()->with('errorMess', $checkRuleConfig);
             }
+        }
+    }
+
+    /**
+     * The entries the plugin made in the menu whose title is still the plugin's get its titles in
+     * the other languages (PluginMenuNames). Never stops the install.
+     */
+    protected static function applyMenuNames(Plugin $plugin): void
+    {
+        try {
+            PluginMenuNames::applyMenus($plugin);
+        } catch (\Throwable $e) {
+            \Log::warning('PluginInstaller: the names of the menu of [' . strval($plugin->plugin_name) . '] were not given: ' . $e->getMessage());
         }
     }
 

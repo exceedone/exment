@@ -53,11 +53,43 @@ class NavbarPollTest extends UnitTestBase
         $key = NotifyNav::userKey();
         $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $key);
 
+        // the answers kept in the browser: under the user and the language of the page
+        $pollKey = NotifyNav::pollKey();
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $pollKey);
+
         $bell = (new NotifyNav())->render();
-        $this->assertStringContainsString('id="notify_navbar_interval" type="hidden" value="' . NotifyNav::interval() . '" data-user="' . $key . '"', $bell);
+        $this->assertStringContainsString('id="notify_navbar_interval" type="hidden" value="' . NotifyNav::interval() . '" data-user="' . $pollKey . '"', $bell);
 
         $tasks = (new WorkflowTaskNav())->render();
-        $this->assertStringContainsString('id="workflow_task_navbar_interval" type="hidden" value="' . WorkflowTaskNav::interval() . '" data-user="' . $key . '"', $tasks);
+        $this->assertStringContainsString('id="workflow_task_navbar_interval" type="hidden" value="' . WorkflowTaskNav::interval() . '" data-user="' . $pollKey . '"', $tasks);
+    }
+
+    /**
+     * An answer of a poll has texts in the language it was asked in: the key the browser keeps it
+     * under changes with the language, so that a page in another language asks again instead of
+     * drawing the answer in the language before. The key of the user does not change.
+     *
+     * @return void
+     */
+    public function testThePollKeyChangesWithTheLanguage()
+    {
+        $this->be(\Exceedone\Exment\Model\LoginUser::first());
+        $before = \App::getLocale();
+        try {
+            \App::setLocale('ja');
+            $userKey = NotifyNav::userKey();
+            $ja = NotifyNav::pollKey();
+            \App::setLocale('en');
+            $this->assertSame($userKey, NotifyNav::userKey());
+            $en = NotifyNav::pollKey();
+            $this->assertNotSame($ja, $en);
+            $this->assertNotSame($userKey, $en);
+            $this->assertStringContainsString('data-user="' . $en . '"', (new NotifyNav())->render());
+            \App::setLocale('ja');
+            $this->assertSame($ja, NotifyNav::pollKey());
+        } finally {
+            \App::setLocale($before);
+        }
     }
 
     /**

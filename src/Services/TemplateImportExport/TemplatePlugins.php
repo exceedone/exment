@@ -75,14 +75,18 @@ class TemplatePlugins
     // export ------------------------------------------------------------------
 
     /**
-     * The plugins that may be chosen on the export page: [id => name (version)].
+     * The plugins that may be chosen on the export page: [id => name (version)], the name in the
+     * language of the user (the export page has the names as stored, NameLocales::OFF_PATHS: the
+     * plugin is chosen by its id, the name is a label only).
      *
      * @return array<int|string, string>
      */
     public static function options(): array
     {
-        return Plugin::query()->orderBy('plugin_view_name')->get()->mapWithKeys(function ($plugin) {
-            return [$plugin->id => $plugin->plugin_view_name . ' (' . $plugin->plugin_name . ' ' . $plugin->version . ')'];
+        return Plugin::query()->get()->mapWithKeys(function ($plugin) {
+            return [$plugin->id => $plugin->viewNameIn() . ' (' . $plugin->plugin_name . ' ' . $plugin->version . ')'];
+        })->sort(function ($a, $b) {
+            return strnatcasecmp(strval($a), strval($b));
         })->toArray();
     }
 

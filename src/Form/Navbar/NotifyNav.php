@@ -31,6 +31,19 @@ class NotifyNav implements Renderable
         return md5(admin_url() . '|' . (string) \Exment::getUserId());
     }
 
+    /**
+     * The key of the answers of the polls the browser keeps (navbar_poll.js, localStorage): the
+     * user and the language of the page. An answer has texts in the language it was asked in (the
+     * message when there is nothing, the names of the tables, the statuses of the workflows):
+     * after the user changes the language, the answer kept in the other language is not drawn
+     * again (it was, until the interval passed). userKey() stays as it is (the app keeps the
+     * drafts under it).
+     */
+    public static function pollKey(): string
+    {
+        return md5(static::userKey() . '|' . app()->getLocale());
+    }
+
     public function render()
     {
         if (config('exment.notify_navbar', true) === false) {
@@ -44,7 +57,7 @@ class NotifyNav implements Renderable
         $read_all = esc_html(exmtrans('notify_navbar.read_all'));
         $read_all_url = esc_html(admin_url('notify_navbar/batchAll/read'));
         $interval = static::interval();
-        $user_key = static::userKey();
+        $user_key = static::pollKey();
 
        return <<<EOT
             <input id="notify_navbar_noitem" type="hidden" value="$no_newitem" />

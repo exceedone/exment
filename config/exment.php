@@ -26,6 +26,37 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | php artisan exment:upgrade
+    |--------------------------------------------------------------------------
+    |
+    | (php artisan exment:update does the same when something needs fixing.)
+    | The command that updates the site to the newest version of its line in one
+    | step (composer.json, composer update, exment:update). true: on, false: off.
+    | Not set: on, except on a server whose updates are done by its operator (the
+    | update button off, EXMENT_TUNING_SERVER_ACTIONS=false or the tuning locked,
+    | e.g. a SaaS). composer is never run from the screens.
+    |
+    */
+    'upgrade_command' => env('EXMENT_UPGRADE_COMMAND'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | composer from php artisan exment:update
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json or the packages keep the site from the newest version of
+    | its line (aacotroneo/laravel-saml2 or old SAML libraries, one version of
+    | Exment, the advisory of TCPDF), "php artisan exment:update" fixes composer.json and runs
+    | composer itself (as exment:upgrade). false: never (the server runs composer
+    | itself, e.g. Docker images, a SaaS, the update scripts of exment.net; the
+    | same as --no-composer). Not set: as EXMENT_UPGRADE_COMMAND (off on a server
+    | whose updates are done by its operator).
+    |
+    */
+    'update_runs_composer' => env('EXMENT_UPDATE_RUNS_COMPOSER'),
+
+    /*
+    |--------------------------------------------------------------------------
     | setup token of the web installer
     |--------------------------------------------------------------------------
     |
@@ -355,6 +386,18 @@ return [
     |
     */
     'disable_latest_version_dashboard' => env('EXMENT_DISABLE_LATEST_VERSION_DASHBOARD', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Upgrade Block Fix Command
+    |--------------------------------------------------------------------------
+    |
+    | When composer.json keeps composer update from bringing a new version of Exment
+    | (UpgradeBlockSecurity), the dashboard shows this command to the system administrators
+    | (the same with composer is shown folded, for a server where it cannot be used).
+    |
+    */
+    'upgrade_block_fix_command' => env('EXMENT_UPGRADE_BLOCK_FIX_COMMAND', 'php artisan exment:update'),
 
     /*
     |--------------------------------------------------------------------------

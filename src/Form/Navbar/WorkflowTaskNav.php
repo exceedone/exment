@@ -75,7 +75,7 @@ class WorkflowTaskNav implements Renderable
         $list = exmtrans('workflow_task.header');
         $list_url = admin_url('workflow_task');
         $interval = static::interval();
-        $user_key = NotifyNav::userKey();
+        $user_key = NotifyNav::pollKey();
 
         return <<<EOT
         <input id="workflow_task_navbar_noitem" type="hidden" value="$no_newitem" />

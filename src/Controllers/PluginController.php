@@ -94,7 +94,10 @@ class PluginController extends AdminControllerBase
         });
 
         $grid->column('plugin_name', exmtrans("plugin.plugin_name"))->sortable();
-        $grid->column('plugin_view_name', exmtrans("plugin.plugin_view_name"))->sortable();
+        // the name in the language of the user (plugin_view_name_<locale> of config.json)
+        $grid->column('plugin_view_name', exmtrans("plugin.plugin_view_name"))->display(function ($name, $column = null, $row = null) {
+            return $row instanceof Plugin ? $row->viewNameIn() : $name;
+        })->sortable();
         $grid->column('plugin_types', exmtrans("plugin.plugin_type"))->display(function ($plugin_types) {
             return implode(exmtrans('common.separate_word'), collect($plugin_types)->map(function ($plugin_type) {
                 $enum = PluginType::getEnum($plugin_type);
