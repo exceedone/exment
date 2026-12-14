@@ -222,7 +222,7 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertCount(1, $client->messages->calls);
         System::clearRequestSession();
         $this->assertTrue(ByoAiOcrConsent::given($user));
-        $saved = $user->getSettingValue(ByoAiOcrConsent::SETTING_KEY);
+        $saved = ByoAiOcrConsent::saved($user);
         $this->assertSame('anthropic', $saved['provider'] ?? null);
 
         // not asked again

@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Services\AiFeatures;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\UserSetting;
 
 /**
  * The consent of a person to AI-OCR (ISS03119): an image (or a PDF) cannot be masked, so it goes to
@@ -25,12 +26,28 @@ class ByoAiOcrConsent
         if (!isset($user)) {
             return false;
         }
-        try {
-            $value = $user->getSettingValue(static::SETTING_KEY);
-        } catch (\Throwable $e) {
-            return false;
-        }
+        $value = static::saved($user);
         return is_array($value) && !is_nullorempty($value['at'] ?? null);
+    }
+
+    /**
+     * What is kept for the person (read from the user settings of that person: not the settings of
+     * the request, which are those of the login user).
+     *
+     * @return mixed
+     */
+    public static function saved(LoginUser $user)
+    {
+        try {
+            $id = $user->getUserId();
+            if (is_nullorempty($id)) {
+                return null;
+            }
+            $setting = UserSetting::query()->where('base_user_id', $id)->first();
+            return $setting instanceof UserSetting ? $setting->getSetting(static::SETTING_KEY) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
