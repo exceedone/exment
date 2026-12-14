@@ -1182,6 +1182,7 @@ return [
             'explain' => 'The checked settings are made from this page. The server settings (OPcache, cron, the queue...) are for the server administrator: see the items below.',
             'button' => 'Make the checked settings',
             'install_help' => 'The checked settings are made at the end of the install. Uncheck the ones you do not want. They can also be made later in Settings: System > Tuning.',
+            'config_cache_help' => 'When it is on, the settings are cached. After you change .env by hand, run php artisan config:clear (or config:cache). When Exment writes .env from its screens, the cache is removed by itself.',
             'confirm' => 'These settings will be made. Continue? (They are kept in the operation log.)',
             'none_checked' => 'Check the settings to make.',
             'nothing' => 'There is nothing to set now.',

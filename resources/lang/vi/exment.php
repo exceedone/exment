@@ -1161,6 +1161,7 @@ return [
             'explain' => 'Các cài đặt được đánh dấu sẽ được áp dụng từ màn hình này. Cài đặt máy chủ (OPcache, cron, hàng đợi...) do quản trị viên máy chủ thực hiện: vui lòng xem các mục bên dưới.',
             'button' => 'Áp dụng các cài đặt đã đánh dấu',
             'install_help' => 'Các cài đặt được đánh dấu sẽ được áp dụng ở cuối quá trình cài đặt. Vui lòng bỏ đánh dấu những mục không muốn áp dụng. Cũng có thể áp dụng sau tại "Cài đặt: Hệ thống" > "Tinh chỉnh hiệu năng".',
+            'config_cache_help' => 'Khi bật, cấu hình sẽ được lưu vào bộ nhớ đệm. Nếu sau đó bạn sửa .env bằng tay, hãy chạy php artisan config:clear (hoặc config:cache). Khi Exment ghi .env từ màn hình của Exment, bộ nhớ đệm sẽ tự động được xóa.',
             'confirm' => 'Các cài đặt sau sẽ được áp dụng. Bạn có muốn tiếp tục không? (Sẽ được ghi vào nhật ký thao tác)',
             'none_checked' => 'Vui lòng đánh dấu các cài đặt cần áp dụng.',
             'nothing' => 'Hiện không có cài đặt nào có thể áp dụng.',

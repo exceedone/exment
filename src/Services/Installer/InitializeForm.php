@@ -48,7 +48,8 @@ class InitializeForm
             $form->checkbox('auto_tuning', exmtrans('tuning.auto.header'))
                 ->options($autoItems)
                 ->default(array_keys($autoItems))
-                ->help(exmtrans('tuning.auto.install_help'));
+                // the config cache keeps .env as it was: a change by hand needs config:clear
+                ->help(exmtrans('tuning.auto.install_help') . (isset($autoItems['config_cache']) ? ' ' . exmtrans('tuning.auto.config_cache_help') : ''));
         }
 
         // the features that install a set of tables (as sales): chosen here, installed after the setup is saved
