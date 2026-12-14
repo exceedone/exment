@@ -136,7 +136,8 @@ class AiAgentRunner
     {
         // the provider and the model of the settings, when the administrators limit them (BYO AI)
         $limit = AiGuard::limitReached(isset($run->ai_agent_id) ? intval($run->ai_agent_id) : null, isset($run->requested_user_id) ? intval($run->requested_user_id) : null);
-        $refusal = AiGuard::serverRefusal() ?? (isset($limit) ? AiGuard::limitReason($limit) : null);
+        $refusal = AiGuard::serverRefusal() ?? (isset($limit) ? AiGuard::limitReason($limit) : null)
+            ?? \Exceedone\Exment\Services\Ai\AiCostLimits::refusal(isset($run->requested_user_id) ? intval($run->requested_user_id) : null);
         if (isset($refusal)) {
             static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed($refusal));
             return;
@@ -152,7 +153,8 @@ class AiAgentRunner
         $fallbacks = AiGuard::allowedModels(AiProviders::fallbackModelsOf(config('exment.ai_agent.fallbacks', ''), $model === '' ? AiProviders::DEFAULT_MODEL : $model));
         $request = AiProviders::request($system, $user, [], static::outputSchema(count($run->writeRules()['children']) > 0), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
-        $response = $provider->run($request);
+        // the caps of one request of the screen (the cost, the output tokens)
+        $response = $provider->run(\Exceedone\Exment\Services\Ai\AiCostLimits::cap($request));
         \Exceedone\Exment\Services\Ai\AiSent::forRun($run);
         \Exceedone\Exment\Services\Ai\AiSent::flush(
             \Exceedone\Exment\Services\Ai\AiSent::CHANNEL_SERVER,
@@ -166,7 +168,8 @@ class AiAgentRunner
             'tool_calls' => $response->toolCalls,
             'provider' => $provider->name(),
             'model' => $response->model,
-            'cost' => $response->cost,
+            // a model the settings do not know: by the prices of the screen, else none
+            'cost' => \Exceedone\Exment\Services\Ai\AiCostLimits::costOf($response->cost, $response->model, $response->usage),
             'request_ids' => $response->requestIds,
             'masked' => $masked,
         ];
@@ -198,6 +201,7 @@ class AiAgentRunner
         if ($finished) {
             $finished->keepFullText($system . "\n\n" . $user, $response->text);
         }
+        \Exceedone\Exment\Services\Ai\AiCostLimits::afterUse();
     }
 
     /**

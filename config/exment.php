@@ -1846,7 +1846,10 @@ return [
     | the limits of one run: timeout (seconds of one call), max_retries (of the package, for a busy
     |   service), max_input_tokens (all the turns together), max_output_tokens (one answer),
     |   max_tool_calls, max_cost_per_run (US dollars, 0: none); monthly_cost_limit: of the site
-    |   (US dollars, 0: none)
+    |   (US dollars, 0: none), for every use of AI by the server (the AI workers, AI-OCR, the
+    |   chatbot). Not set: 30 (Services\Ai\AiCostLimits::DEFAULT_MONTHLY_LIMIT). The screen
+    |   (BYO AI: guard) is taken over .env for monthly_cost_limit, max_cost_per_run and
+    |   max_output_tokens.
     | keep_full_text: keep the text sent to the AI and its answer with the run (off: the personal data
     |   of the rows is not kept twice), for keep_full_text_days days
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
@@ -1872,7 +1875,8 @@ return [
         'max_output_tokens' => env('EXMENT_AI_AGENT_MAX_OUTPUT_TOKENS', 16000),
         'max_tool_calls' => env('EXMENT_AI_AGENT_MAX_TOOL_CALLS', 10),
         'max_cost_per_run' => env('EXMENT_AI_AGENT_MAX_COST_PER_RUN', 1.0),
-        'monthly_cost_limit' => env('EXMENT_AI_AGENT_MONTHLY_COST_LIMIT', 0),
+        // not set (null): the screen, else 30 US dollars (AiCostLimits); 0: no limit
+        'monthly_cost_limit' => env('EXMENT_AI_AGENT_MONTHLY_COST_LIMIT'),
         'keep_full_text' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT', false),
         'keep_full_text_days' => env('EXMENT_AI_AGENT_KEEP_FULL_TEXT_DAYS', 30),
         'prices' => [

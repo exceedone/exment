@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\AiFeatures;
 use Carbon\Carbon;
 use Exceedone\Exment\Model\AiFeatureRequest;
 use Exceedone\Exment\Services\Ai\AiAsyncProvider;
+use Exceedone\Exment\Services\Ai\AiCostLimits;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProvider;
 use Exceedone\Exment\Services\Ai\AiProviderException;
@@ -31,7 +32,8 @@ use Illuminate\Support\Str;
  * AiAsyncProvider), and every feature uses it as it is.
  *
  * Every call is counted in the data given to AI of BYO AI (AiSent) and stopped by its daily limits
- * (AiGuard). Never kept: what was sent.
+ * (AiGuard), and by the monthly limits of the cost (AiCostLimits: of the site, of the person; the
+ * caps of one request of the screen). Never kept: what was sent.
  */
 class AiFeatureCall
 {
@@ -108,6 +110,13 @@ class AiFeatureCall
             $row->bytes_sent = 0;
             return static::fail($row, static::DAILY_LIMIT, $limit);
         }
+        // the monthly limits of the cost (of the site, of the person): nothing sent
+        $refusal = AiCostLimits::refusal($userId);
+        if (!is_null($refusal)) {
+            $row->bytes_sent = 0;
+            return static::fail($row, $refusal, 'The monthly limit of the cost of AI is reached.');
+        }
+        AiCostLimits::cap($request);
         $row->save();
 
         $client = $row->provider . ' ' . $request->model . ' ' . $feature;
@@ -121,7 +130,9 @@ class AiFeatureCall
             'input' => $response->usage->totalInputTokens(),
             'output' => $response->usage->outputTokens,
         ]);
-        return static::apply($row, $response, $keep);
+        $row = static::apply($row, $response, $keep);
+        AiCostLimits::afterUse();
+        return $row;
     }
 
     /**
@@ -147,7 +158,9 @@ class AiFeatureCall
         } catch (AiProviderException $e) {
             return static::fail($row, $e->reason, $e->getMessage());
         }
-        return static::apply($row, $response, $keep);
+        $row = static::apply($row, $response, $keep);
+        AiCostLimits::afterUse();
+        return $row;
     }
 
     /**
@@ -176,12 +189,14 @@ class AiFeatureCall
             $row->save();
             return $row;
         }
+        $model = $response->model !== '' ? $response->model : strval($row->model);
         $row->usage = strval(json_encode([
             'provider' => $row->provider,
-            'model' => $response->model !== '' ? $response->model : $row->model,
+            'model' => $model,
             'input_tokens' => $response->usage->totalInputTokens(),
             'output_tokens' => $response->usage->outputTokens,
-            'cost' => $response->cost,
+            // a model the settings do not know: by the prices of the screen, else none (counted, not paid)
+            'cost' => AiCostLimits::costOf($response->cost, $model, $response->usage),
         ]));
         if (!$response->ok()) {
             // refused, a limit of the settings, cut, or not the form asked: nothing given
@@ -217,6 +232,9 @@ class AiFeatureCall
     public static function failureText(?string $code): string
     {
         $code = strval($code);
+        if (in_array($code, [AiCostLimits::MONTHLY_LIMIT, AiCostLimits::MONTHLY_LIMIT_USER], true)) {
+            return AiCostLimits::refusalText($code);
+        }
         $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
         return strval(exmtrans('ai_feature.errors.' . (in_array($code, $known, true) ? $code : 'api')));
     }
