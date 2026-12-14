@@ -10146,7 +10146,6 @@ ${document_summary}
             'bad_response' => 'exments.com の AI から、思っていない答えが返りました。接続先を確かめてください。',
             'disabled' => 'exments.com の AI の接続がオフになっています（機能の管理）。',
             'unsupported_version' => 'exments.com の AI が新しい形で答えました。Exment を新しい版にしてください（unsupported_version）。',
-            'needs_poll' => 'この接続では exments.com の AI（AI-OCR・チャットボット）は使えません。exments.com はこのサイトの結果をコールバックで送る設定ですが、Exment 8.0 はコールバックを受け取りません。exments.com でポーリングに切り替えてもらったあと、接続テストをもう一度してください（needs_poll）。',
         ],
     ],
 ];

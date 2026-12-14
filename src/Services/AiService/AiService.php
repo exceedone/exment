@@ -158,39 +158,14 @@ class AiService
 
     /**
      * How the site gets the results: poll, in 8.0 always (EXMENT_AI_SERVICE_CALLBACK is not read).
+     * The service keeps the result of every request that carries "version" (all of 8.0) for the
+     * poll, whatever it does for the tenant otherwise (push or poll): any site can poll.
      * The push of the service (exments.com calling the site back) is not offered yet: the service
      * does not sign its callbacks as the site checks them (CallbackSignature).
      */
     public static function callback(): string
     {
         return static::CALLBACK_POLL;
-    }
-
-    /**
-     * Whether the service gives this site its results by push (as the last connection test said:
-     * site.callback). 8.0 only polls, so then the results cannot be asked for (404): the features
-     * that wait for a result (AI-OCR) are not offered, and the page warns.
-     */
-    public static function siteNeedsPoll(): bool
-    {
-        try {
-            return strval(System::ai_service_site_callback()) === static::CALLBACK_PUSH;
-        } catch (\Throwable $e) {
-            return false;
-        }
-    }
-
-    /**
-     * Keep how the service gives this site its results (site.callback of GET /api/ai/site); null:
-     * not known (the host or the token changed).
-     */
-    public static function rememberSiteCallback(?string $callback): void
-    {
-        $value = in_array($callback, [static::CALLBACK_POLL, static::CALLBACK_PUSH], true) ? $callback : null;
-        if (System::ai_service_site_callback() !== $value) {
-            System::ai_service_site_callback($value);
-            System::clearCache();
-        }
     }
 
     /**

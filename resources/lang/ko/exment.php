@@ -10120,7 +10120,6 @@ ${document_summary}
             'bad_response' => 'exments.com AI에서 예상하지 못한 응답이 왔습니다. 연결 대상을 확인하세요.',
             'disabled' => 'exments.com AI 연결이 꺼져 있습니다(기능 관리).',
             'unsupported_version' => 'exments.com AI가 더 새로운 형식으로 응답했습니다. Exment를 업데이트하세요(unsupported_version).',
-            'needs_poll' => '이 연결에서는 exments.com의 AI(AI-OCR, 챗봇)를 사용할 수 없습니다. exments.com이 이 사이트의 결과를 콜백으로 보내도록 설정되어 있지만 Exment 8.0은 콜백을 받지 않습니다. exments.com에 폴링으로 바꿔 달라고 요청한 뒤 연결 테스트를 다시 하세요(needs_poll).',
         ],
     ],
 ];

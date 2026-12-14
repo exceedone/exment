@@ -89,7 +89,6 @@ class AiServiceChatbotTest extends FeatureTestBase
         AiServiceRequests::$client = null;
         System::ai_service_chatbot(null);
         System::ai_chatbot_byo_model('');
-        System::ai_service_site_callback(null);
         System::ai_guard($this->keptGuard ?? []);
         AiGuard::reset();
         config($this->kept);
@@ -387,25 +386,6 @@ class AiServiceChatbotTest extends FeatureTestBase
         $answer = Http::response(['request_id' => 'req-chat-3', 'status' => 'processing'], 200);
         Carbon::setTestNow(Carbon::now()->addMinutes(AiServiceRequests::PENDING_MINUTES + 1));
         $this->get($this->url('req-chat-3'), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::FAILED, 'code' => 'expired']);
-    }
-
-    public function testASiteTheServiceCallsBackCannotUseIt(): void
-    {
-        Http::fake();
-        $this->features(true, true);
-        $this->choose(AiServiceFeatures::SERVICE);
-        $this->assertTrue(AiServiceChatbot::available());
-        System::ai_service_site_callback(AiService::CALLBACK_PUSH);
-        System::clearCache();
-        $this->assertFalse(AiServiceChatbot::available());
-        $this->login();
-        $this->post($this->url(), ['question' => 'hi'], static::AJAX)->assertNotFound();
-        Http::assertNothingSent();
-
-        // BYO AI is not concerned
-        $this->choose(AiServiceFeatures::BYO);
-        $this->model('claude-sonnet-5-5');
-        $this->assertTrue(AiServiceChatbot::available());
     }
 
     // ---------------------------------------------------------------- BYO AI

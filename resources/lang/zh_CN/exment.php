@@ -10120,7 +10120,6 @@ ${document_summary}
             'bad_response' => 'exments.com AI 返回了意外的响应。请检查连接地址。',
             'disabled' => 'exments.com AI 的连接已关闭（功能管理）。',
             'unsupported_version' => 'exments.com AI 以更新的格式作答。请更新 Exment（unsupported_version）。',
-            'needs_poll' => '此连接无法使用 exments.com 的 AI（AI-OCR、聊天机器人）：exments.com 以回调方式发送此站点的结果，但 Exment 8.0 不接收回调。请联系 exments.com 改为轮询，然后再次进行连接测试（needs_poll）。',
         ],
     ],
 ];

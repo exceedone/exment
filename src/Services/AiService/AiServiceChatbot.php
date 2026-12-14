@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
  * (AiServiceFeatures) answers.
  *
  * - off by default: only when a system administrator chose the AI of exments.com for it (the
- *   connection on, and a site exments.com does not call back: 8.0 only polls), or a model of BYO AI
+ *   connection on), or a model of BYO AI
  *   (the AI workers on, the guard of BYO AI allows it, a key)
  * - sent: the question and the turns before it (the last ChatbotMarketShape::MAX_HISTORY), masked
  *   (AiMasking); no data of Exment (no table, no row, no file)
@@ -42,12 +42,10 @@ class AiServiceChatbot
     public static function available(): bool
     {
         try {
-            $via = AiServiceFeatures::via(AiServiceFeatures::CHATBOT);
+            return !is_null(AiServiceFeatures::via(AiServiceFeatures::CHATBOT));
         } catch (\Throwable $e) {
             return false;
         }
-        // a site the service calls back cannot use the AI of exments.com (8.0 only polls); BYO AI is not concerned
-        return !is_null($via) && ($via === AiServiceFeatures::BYO || !AiService::siteNeedsPoll());
     }
 
     /**
@@ -110,10 +108,6 @@ class AiServiceChatbot
 
         if ($via === AiServiceFeatures::BYO) {
             return static::submitByo($question, $turns, $masked);
-        }
-        // the result of a site the service calls back cannot be asked for (8.0 only polls)
-        if (AiService::siteNeedsPoll()) {
-            throw new AiServiceException(AiServiceException::NEEDS_POLL);
         }
         $userId = intval(\Exment::getUserId());
         $body = ChatbotMarketShape::body((string)Str::uuid(), $userId, $question, $turns);

@@ -233,12 +233,6 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->assertTrue(AiServiceOcr::available($this->table()));
         $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-ai-ocr-url', false);
 
-        // a site exments.com calls back (needs poll): only for the AI of exments.com, not BYO AI
-        System::ai_service_site_callback(AiService::CALLBACK_PUSH);
-        System::clearCache();
-        $this->assertTrue(AiServiceOcr::available($this->table()));
-        System::ai_service_site_callback(null);
-        System::clearCache();
 
         // the AI workers off: none
         $this->features(false, false);
