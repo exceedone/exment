@@ -12,8 +12,17 @@ class PhpSpreadsheetDeprecationNoticeTest extends UnitTestBase
 {
     public function testTheSwitchIsOnAfterBoot(): void
     {
-        $this->assertTrue(defined('PHPSPREADSHEET_SILENCE_DEPRECATION'));
-        $this->assertTrue(constant('PHPSPREADSHEET_SILENCE_DEPRECATION'));
+        $name = static::constantName();
+        $this->assertTrue(defined($name));
+        $this->assertSame(true, constant($name));
+    }
+
+    /**
+     * The name, as a plain string (PHPStan already knows the constant from the provider).
+     */
+    protected static function constantName(): string
+    {
+        return 'PHPSPREADSHEET_SILENCE_DEPRECATION';
     }
 
     public function testNewSpreadsheetGivesNoNotice(): void
