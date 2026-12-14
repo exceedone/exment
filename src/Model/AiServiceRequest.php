@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Schema;
  * @property string|null $target the table a request was for (stage 2: the send log)
  * @property int|null $bytes_sent the size of what was sent (never the data)
  * @property int|null $masked how many values were masked before they were sent (AiMasking)
+ * @property string|null $via the AI it went to: service (the AI of exments.com; null for the rows made before) or byo (stage 2b)
  * @property \Carbon\Carbon|null $finished_at
  * @property \Carbon\Carbon|null $created_at
  * @property \Carbon\Carbon|null $updated_at
@@ -37,6 +38,10 @@ class AiServiceRequest extends Model
     public const COMPLETED = 'completed';
     public const FAILED = 'failed';
     public const OPEN = [self::PENDING, self::PROCESSING];
+
+    /** The AI a request went to (the column "via"). */
+    public const VIA_SERVICE = 'service';
+    public const VIA_BYO = 'byo';
     public const STATUSES = [self::PENDING, self::PROCESSING, self::COMPLETED, self::FAILED];
 
     /** The longest error kept. */

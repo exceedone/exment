@@ -287,6 +287,9 @@ class Define
         // which AI each feature uses (ISS03119, stage 2, AiServiceFeatures): "service" (the AI of
         // exments.com) or "byo" (the AI of the site's own key; the default: nothing goes to exments.com)
         'ai_service_ocr' => ['default' => 'byo', 'group' => 'ai_service'],
+        // the model of AI-OCR with BYO AI (ISS03119, stage 2b): one of the models that read images
+        // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR with BYO AI
+        'ai_ocr_byo_model' => ['default' => ''],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

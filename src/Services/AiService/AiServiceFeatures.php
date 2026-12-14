@@ -3,6 +3,10 @@
 namespace Exceedone\Exment\Services\AiService;
 
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiGuard;
+use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\Ai\AiVision;
+use Exceedone\Exment\Services\AiAgent\AiAgents;
 
 /**
  * Which AI each feature uses (ISS03119, stage 2): the AI of exments.com ("service", with the token
@@ -12,6 +16,11 @@ use Exceedone\Exment\Model\System;
  *
  * "byo" by default: nothing goes to exments.com until an administrator chooses it (and the feature
  * "exments.com AI connection" is on).
+ *
+ * AI-OCR with BYO AI (stage 2b) is off too until a system administrator turns it on: the feature of
+ * the AI workers (BYO AI on the server) is on, and a model that reads images is chosen for AI-OCR on
+ * the page of the guard of BYO AI (empty by default). The guard (the site stopped, the providers and
+ * the models allowed) and the key of BYO AI apply.
  */
 class AiServiceFeatures
 {
@@ -69,5 +78,53 @@ class AiServiceFeatures
     public static function usesService(string $feature): bool
     {
         return AiService::enabled() && static::choice($feature) === static::SERVICE;
+    }
+
+    /**
+     * Whether a feature reads with the AI of the site's own key now (AI-OCR only): set to byo, the
+     * AI workers on, a model that reads images chosen and still allowed, the site not stopped, and a key.
+     */
+    public static function usesByo(string $feature): bool
+    {
+        if ($feature !== static::OCR || static::choice($feature) !== static::BYO || !AiAgents::enabled()) {
+            return false;
+        }
+        $model = static::byoOcrModel();
+        if ($model === '' || !in_array($model, AiVision::selectableModels(), true)) {
+            return false;
+        }
+        return AiGuard::siteStopped() === null && AiProviders::anthropicKey() !== null;
+    }
+
+    /**
+     * The AI a feature uses now: service, byo, or null (none: the feature is not there).
+     */
+    public static function via(string $feature): ?string
+    {
+        if (static::usesService($feature)) {
+            return static::SERVICE;
+        }
+        return static::usesByo($feature) ? static::BYO : null;
+    }
+
+    /**
+     * The model of AI-OCR with BYO AI ('' : none chosen).
+     */
+    public static function byoOcrModel(): string
+    {
+        try {
+            return trim(strval(System::ai_ocr_byo_model() ?? ''));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Save the model of AI-OCR with BYO AI: one of the models that may be chosen, else none.
+     */
+    public static function saveByoOcrModel(?string $model): void
+    {
+        $model = trim(strval($model));
+        System::ai_ocr_byo_model($model !== '' && in_array($model, AiVision::selectableModels(), true) ? $model : '');
     }
 }

@@ -9862,6 +9862,13 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'next' => 'Tháng sau',
     ],
     'ai_guard' => [
+        'ocr' => [
+            'header' => 'AI-OCR (AI dùng key riêng)',
+            'model' => 'Model dùng cho AI-OCR',
+            'none' => '(không dùng)',
+            'help' => 'Chỉ chọn được các model đọc được ảnh và PDF (và được cho phép ở trên). Khi chọn, màn hình tạo dữ liệu mới có nút "Đọc bằng AI-OCR", và tài liệu được gửi nguyên vẹn đến model này (ảnh không che được). Tên cột và lựa chọn được che trước khi gửi, tên tệp không được gửi. Nếu trên màn hình "AI của exments.com" AI-OCR được đặt là exments.com thì dùng bên đó.',
+            'sent_header' => 'Đã gửi bằng AI-OCR (AI dùng key riêng)',
+        ],
         'limits' => [
             'header' => 'Giới hạn hằng ngày của dữ liệu đưa cho AI',
             'help' => 'Khi đạt giới hạn, các công cụ MCP đọc dữ liệu sẽ trả lời rằng đã đạt giới hạn, và nhân viên AI của máy chủ không bắt đầu, cho đến 0:00. 0: không giới hạn. Một lần gọi có thể vượt giới hạn một chút.',
@@ -9983,8 +9990,20 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'filled' => 'Đã điền :count mục từ tài liệu. Hãy kiểm tra trước khi lưu.',
             'file_invalid' => 'Tài liệu phải là ảnh (jpg, png, tif, bmp, webp) hoặc PDF, tối đa :max.',
             'no_columns' => 'Bảng này không có cột nào AI-OCR đọc được.',
+            'reading_byo' => 'Đang đọc tài liệu bằng AI dùng key riêng. Vui lòng chờ một chút.',
+            'file_invalid_byo' => 'AI dùng key riêng đọc được ảnh (jpg, png, gif, webp) tối đa :image, hoặc tệp PDF tối đa :pdf.',
+            'byo_errors' => [
+                'no_key' => 'Chưa có key của AI dùng key riêng. Vui lòng báo cho quản trị viên hệ thống.',
+                'auth' => 'AI dùng key riêng không chấp nhận key. Vui lòng báo cho quản trị viên hệ thống.',
+                'timeout' => 'AI dùng key riêng không trả lời kịp. Vui lòng thử lại.',
+                'connection' => 'Không kết nối được AI dùng key riêng. Vui lòng thử lại sau.',
+                'rate_limit' => 'Quá nhiều yêu cầu đến AI dùng key riêng. Vui lòng thử lại sau.',
+                'unavailable' => 'AI dùng key riêng đang bận hoặc không dùng được. Vui lòng thử lại sau.',
+                'daily_limit' => 'Đã đạt giới hạn trong ngày của dữ liệu đưa cho AI.',
+                'api' => 'AI dùng key riêng không đọc được tài liệu.',
+            ],
             'choice' => 'AI dùng cho AI-OCR',
-            'choice_help' => 'Khi chọn "AI của exments.com", màn hình tạo dữ liệu mới sẽ có nút "Đọc bằng AI-OCR". Tài liệu được gửi nguyên vẹn đến exments.com (ảnh không che được). Tên cột và lựa chọn được che trước khi gửi, tên tệp không được gửi. AI dùng key riêng (BYO AI) chưa có OCR.',
+            'choice_help' => 'Khi chọn "AI của exments.com", tài liệu được gửi nguyên vẹn đến exments.com (ảnh không che được). Khi chọn "AI dùng key riêng (BYO AI)", tài liệu được gửi đến AI dùng key riêng (chỉ khi tính năng "BYO AI: Tác tử AI" đang bật và đã chọn model AI-OCR trên màn hình "BYO AI: bảo vệ"). Cả hai cách: tên cột và lựa chọn được che trước khi gửi, tên tệp không được gửi, và mỗi lần gửi đều được ghi lại (không lưu nội dung).',
         ],
         'choices' => [
             'service' => 'AI của exments.com',
@@ -9996,6 +10015,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'help' => ':count yêu cầu gần nhất. Chỉ lưu thời gian, chức năng, người, bảng, kích thước và số giá trị đã che; không lưu nội dung đã gửi.',
             'date' => 'Thời gian',
             'feature' => 'Chức năng',
+            'via' => 'AI',
             'user' => 'Người',
             'target' => 'Bảng',
             'size' => 'Kích thước',

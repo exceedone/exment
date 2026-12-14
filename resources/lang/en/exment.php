@@ -9889,6 +9889,13 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'next' => 'Next month',
     ],
     'ai_guard' => [
+        'ocr' => [
+            'header' => 'AI-OCR (your own AI)',
+            'model' => 'Model of AI-OCR',
+            'none' => '(not used)',
+            'help' => 'Only the models that read images and PDF files (and are allowed above) can be chosen. When one is chosen, the button "Read with AI-OCR" appears on the screen of a new record, and the document is sent to this model as it is (an image cannot be masked). The names and choices of the columns are masked before they are sent, and the file name is not sent. When AI-OCR is set to exments.com on the page "exments.com AI", that is used instead.',
+            'sent_header' => 'Sent by AI-OCR (your own AI)',
+        ],
         'limits' => [
             'header' => 'Daily limits of the data given to AI',
             'help' => 'When a limit is reached, the MCP tools that read data answer that the limit is reached, and the AI workers of the server do not start, until 0:00. 0: no limit. A call may go a little past a limit.',
@@ -10010,8 +10017,20 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'filled' => 'Filled :count fields from the document. Check them before you save.',
             'file_invalid' => 'The document must be an image (jpg, png, tif, bmp, webp) or a PDF, up to :max.',
             'no_columns' => 'This table has no columns AI-OCR can read.',
+            'reading_byo' => 'Reading the document with your own AI. Please wait a moment.',
+            'file_invalid_byo' => 'Your own AI reads images (jpg, png, gif, webp) up to :image, or PDF files up to :pdf.',
+            'byo_errors' => [
+                'no_key' => 'There is no key of your own AI. Please tell a system administrator.',
+                'auth' => 'Your own AI did not accept the key. Please tell a system administrator.',
+                'timeout' => 'Your own AI did not answer in time. Please try again.',
+                'connection' => 'Your own AI cannot be reached. Please try again later.',
+                'rate_limit' => 'Too many requests to your own AI. Please try again later.',
+                'unavailable' => 'Your own AI is busy or not available. Please try again later.',
+                'daily_limit' => 'The daily limit of the data given to AI has been reached.',
+                'api' => 'Your own AI could not read the document.',
+            ],
             'choice' => 'AI used for AI-OCR',
-            'choice_help' => 'With "exments.com AI", the button "Read with AI-OCR" appears on the screen of a new record. The document is sent to exments.com as it is (an image cannot be masked). The names and choices of the columns are masked before they are sent, and the file name is not sent. Your own AI (BYO AI) has no OCR yet.',
+            'choice_help' => 'With "exments.com AI", the document is sent to exments.com as it is (an image cannot be masked). With "Your own AI (BYO AI)", the document is sent to the AI of your own key (only when the feature "BYO AI: AI agents" is on and a model of AI-OCR is chosen on the page "BYO AI: guard"). Either way, the names and choices of the columns are masked before they are sent, the file name is not sent, and each sending is logged (never its content).',
         ],
         'choices' => [
             'service' => 'exments.com AI',
@@ -10023,6 +10042,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'help' => 'The last :count requests. Only the date, feature, person, table, size and number of masked values are kept, never what was sent.',
             'date' => 'Date',
             'feature' => 'Feature',
+            'via' => 'AI',
             'user' => 'Person',
             'target' => 'Table',
             'size' => 'Size',

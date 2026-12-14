@@ -9862,6 +9862,13 @@ ${document_summary}
         'next' => '下个月',
     ],
     'ai_guard' => [
+        'ocr' => [
+            'header' => 'AI-OCR（自有密钥的 AI）',
+            'model' => 'AI-OCR 使用的模型',
+            'none' => '（不使用）',
+            'help' => '只能选择可读取图片和 PDF 的模型（且已在上方允许）。选择后，新建数据的画面会出现“用 AI-OCR 读取”按钮，文档会原样发送到该模型（图片无法遮盖）。列名和选项遮盖后发送，不发送文件名。如果在“exments.com 的 AI”画面将 AI-OCR 设为 exments.com，则使用那一方。',
+            'sent_header' => 'AI-OCR 发送的内容（自有密钥的 AI）',
+        ],
         'limits' => [
             'header' => '每日提供给 AI 的数据上限',
             'help' => '达到上限后，直到 0:00，读取数据的 MCP 工具会回答已达到上限，服务器的 AI 工作者不会开始。0：无上限。一次调用可能会稍微超过上限。',
@@ -9983,8 +9990,20 @@ ${document_summary}
             'filled' => '已从文档填入 :count 个项目。请确认后再保存。',
             'file_invalid' => '文档须为图片（jpg、png、tif、bmp、webp）或 PDF，最大 :max。',
             'no_columns' => '此表没有 AI-OCR 可读取的列。',
+            'reading_byo' => '正在用自有密钥的 AI 读取文档，请稍候。',
+            'file_invalid_byo' => '自有密钥的 AI 可读取的文档：图片（jpg、png、gif、webp）最大 :image，或 PDF 最大 :pdf。',
+            'byo_errors' => [
+                'no_key' => '没有自有密钥的 AI 的密钥。请告知系统管理员。',
+                'auth' => '自有密钥的 AI 不接受该密钥。请告知系统管理员。',
+                'timeout' => '自有密钥的 AI 未能及时回答。请重试。',
+                'connection' => '无法连接自有密钥的 AI。请稍后重试。',
+                'rate_limit' => '对自有密钥的 AI 的请求过多。请稍后重试。',
+                'unavailable' => '自有密钥的 AI 繁忙或不可用。请稍后重试。',
+                'daily_limit' => '今天交给 AI 的数据已达上限。',
+                'api' => '自有密钥的 AI 未能读取文档。',
+            ],
             'choice' => 'AI-OCR 使用的 AI',
-            'choice_help' => '选择“exments.com 的 AI”后，新建数据的画面会出现“用 AI-OCR 读取”按钮。文档会原样发送到 exments.com（图片无法遮盖）。列名和选项遮盖后发送，不发送文件名。自有密钥的 AI（BYO AI）尚无 OCR。',
+            'choice_help' => '选择“exments.com 的 AI”时，文档会原样发送到 exments.com（图片无法遮盖）。选择“自有密钥的 AI（BYO AI）”时，文档会发送到自有密钥的 AI（仅当 “BYO AI：AI 代理”功能已开启，并在“BYO AI：防护”画面选择了 AI-OCR 的模型时）。无论哪种，列名和选项都会遮盖后发送，不发送文件名，并记录每次发送（不保留内容）。',
         ],
         'choices' => [
             'service' => 'exments.com 的 AI',
@@ -9996,6 +10015,7 @@ ${document_summary}
             'help' => '最近 :count 条。只保留发送的时间、功能、人员、表、大小和遮盖数量，不保留发送的内容。',
             'date' => '时间',
             'feature' => '功能',
+            'via' => 'AI',
             'user' => '人员',
             'target' => '表',
             'size' => '大小',

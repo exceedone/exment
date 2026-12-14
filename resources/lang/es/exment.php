@@ -9862,6 +9862,13 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'next' => 'Mes siguiente',
     ],
     'ai_guard' => [
+        'ocr' => [
+            'header' => 'AI-OCR (su propia IA)',
+            'model' => 'Modelo de AI-OCR',
+            'none' => '(no se usa)',
+            'help' => 'Solo se pueden elegir los modelos que leen imágenes y archivos PDF (y que se permiten arriba). Al elegir uno, aparece el botón «Leer con AI-OCR» en la pantalla de un registro nuevo y el documento se envía tal cual a este modelo (una imagen no se puede enmascarar). Los nombres y opciones de las columnas se envían enmascarados y no se envía el nombre del archivo. Si AI-OCR está configurado con exments.com en la página «IA de exments.com», se usa esa.',
+            'sent_header' => 'Enviado por AI-OCR (su propia IA)',
+        ],
         'limits' => [
             'header' => 'Límites diarios de los datos dados a la IA',
             'help' => 'Al alcanzar un límite, las herramientas MCP que leen datos responden que se alcanzó el límite y los trabajadores de IA del servidor no empiezan, hasta las 0:00. 0: sin límite. Una llamada puede pasar un poco un límite.',
@@ -9983,8 +9990,20 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'filled' => 'Se rellenaron :count campos desde el documento. Revíselos antes de guardar.',
             'file_invalid' => 'El documento debe ser una imagen (jpg, png, tif, bmp, webp) o un PDF, de hasta :max.',
             'no_columns' => 'Esta tabla no tiene columnas que AI-OCR pueda leer.',
+            'reading_byo' => 'Leyendo el documento con su propia IA. Espere un momento.',
+            'file_invalid_byo' => 'Su propia IA lee imágenes (jpg, png, gif, webp) de hasta :image o archivos PDF de hasta :pdf.',
+            'byo_errors' => [
+                'no_key' => 'No hay clave para su propia IA. Avise a un administrador del sistema.',
+                'auth' => 'Su propia IA no aceptó la clave. Avise a un administrador del sistema.',
+                'timeout' => 'Su propia IA no respondió a tiempo. Inténtelo de nuevo.',
+                'connection' => 'No se puede conectar con su propia IA. Inténtelo más tarde.',
+                'rate_limit' => 'Demasiadas solicitudes a su propia IA. Inténtelo más tarde.',
+                'unavailable' => 'Su propia IA está ocupada o no está disponible. Inténtelo más tarde.',
+                'daily_limit' => 'Se ha alcanzado el límite diario de datos entregados a la IA.',
+                'api' => 'Su propia IA no pudo leer el documento.',
+            ],
             'choice' => 'IA para AI-OCR',
-            'choice_help' => 'Con «IA de exments.com», aparece el botón «Leer con AI-OCR» en la pantalla de un registro nuevo. El documento se envía tal cual a exments.com (una imagen no se puede enmascarar). Los nombres y opciones de las columnas se envían enmascarados y no se envía el nombre del archivo. Su propia IA (BYO AI) todavía no tiene OCR.',
+            'choice_help' => 'Con «IA de exments.com», el documento se envía tal cual a exments.com (una imagen no se puede enmascarar). Con «Su propia IA (BYO AI)», el documento se envía a la IA de su propia clave (solo si la función «BYO AI: agentes de IA» está activada y se ha elegido un modelo de AI-OCR en la página «BYO AI: protección»). En ambos casos, los nombres y opciones de las columnas se envían enmascarados, no se envía el nombre del archivo y cada envío queda registrado (nunca su contenido).',
         ],
         'choices' => [
             'service' => 'IA de exments.com',
@@ -9996,6 +10015,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'help' => 'Las últimas :count solicitudes. Solo se guardan la fecha, la función, la persona, la tabla, el tamaño y el número de valores enmascarados, nunca el contenido.',
             'date' => 'Fecha',
             'feature' => 'Función',
+            'via' => 'IA',
             'user' => 'Persona',
             'target' => 'Tabla',
             'size' => 'Tamaño',

@@ -2,12 +2,18 @@
 
 namespace Exceedone\Exment\Services\AiService;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\AiServiceRequest;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Ai\AiProviderException;
+use Exceedone\Exment\Services\Ai\AiSent;
+use Exceedone\Exment\Services\Ai\AiVision;
+use Exceedone\Exment\Services\AiService\Ocr\OcrByoShape;
 use Exceedone\Exment\Services\AiService\Ocr\OcrMarketShape;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Illuminate\Support\Str;
@@ -28,6 +34,12 @@ use Illuminate\Support\Str;
  *   the document. The values read are given once to the person who asked, then forgotten.
  *
  * The shape of the request and of the result is in Ocr\OcrMarketShape only.
+ *
+ * With BYO AI (stage 2b: AiServiceFeatures::usesByo, the AI of the site's own key): the same fields
+ * (masked the same way), the document read at once by a model that reads images (Ai\AiVision; the
+ * name of the file not sent), the answer kept as the output_data of the market (Ocr\OcrByoShape) in
+ * the same send log (via "byo"), so the values fill the form the same way. Also counted in the data
+ * given to AI of BYO AI (AiSent), and stopped by its daily limit of the site.
  */
 class AiServiceOcr
 {
@@ -46,7 +58,7 @@ class AiServiceOcr
      */
     public static function available(CustomTable $table): bool
     {
-        return AiServiceFeatures::usesService(AiServiceFeatures::OCR)
+        return !is_null(AiServiceFeatures::via(AiServiceFeatures::OCR))
             && !AiDataFilter::tableHidden($table)
             && count(static::columns($table)) > 0;
     }
@@ -98,12 +110,26 @@ class AiServiceOcr
     }
 
     /**
-     * Whether a file can be read (its extension and its size).
+     * Whether a file can be read (its extension and its size), by the AI used now (or the AI given).
      */
-    public static function supports(string $filename, int $size): bool
+    public static function supports(string $filename, int $size, ?string $via = null): bool
     {
+        $via = $via ?? AiServiceFeatures::via(AiServiceFeatures::OCR);
         $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
-        return in_array($extension, OcrMarketShape::EXTENSIONS, true) && $size > 0 && $size <= OcrMarketShape::MAX_BYTES;
+        if (!in_array($extension, static::extensions($via), true) || $size <= 0) {
+            return false;
+        }
+        return $size <= ($via === AiServiceFeatures::BYO ? AiVision::maxBytes($extension) : OcrMarketShape::MAX_BYTES);
+    }
+
+    /**
+     * The extensions read by an AI (service or byo).
+     *
+     * @return array<int, string>
+     */
+    public static function extensions(?string $via): array
+    {
+        return $via === AiServiceFeatures::BYO ? array_keys(AiVision::MEDIA_TYPES) : OcrMarketShape::EXTENSIONS;
     }
 
     /**
@@ -115,11 +141,15 @@ class AiServiceOcr
      */
     public static function submit(CustomTable $table, string $contents, string $filename): AiServiceRequest
     {
-        if (!static::supports($filename, strlen($contents))) {
+        $via = AiServiceFeatures::via(AiServiceFeatures::OCR);
+        if (is_null($via)) {
+            throw new AiServiceException(AiServiceException::DISABLED);
+        }
+        if (!static::supports($filename, strlen($contents), $via)) {
             throw new \InvalidArgumentException('The file cannot be read by the AI-OCR.');
         }
-        if (!AiServiceFeatures::usesService(AiServiceFeatures::OCR)) {
-            throw new AiServiceException(AiServiceException::DISABLED);
+        if ($via === AiServiceFeatures::BYO) {
+            return static::submitByo($table, $contents, $filename);
         }
         AiMasking::takeTotal();
         $fields = static::fields($table);
@@ -133,8 +163,113 @@ class AiServiceOcr
         $row->target = mb_substr(strval($table->table_name), 0, 100);
         $row->bytes_sent = strlen($contents) + strlen($body['fields']);
         $row->masked = $masked;
+        if (static::hasVia()) {
+            $row->via = AiServiceRequest::VIA_SERVICE;
+        }
         $row->save();
         return $row;
+    }
+
+    /**
+     * Read a document with the AI of the site's own key (BYO AI, stage 2b), now: the request is kept
+     * in the send log, completed (its values kept encrypted until the person takes them) or failed.
+     *
+     * @throws AiProviderException the AI could not read it (kept in the send log as failed)
+     * @throws \InvalidArgumentException a table without columns to read
+     */
+    protected static function submitByo(CustomTable $table, string $contents, string $filename): AiServiceRequest
+    {
+        $userId = \Exment::getUserId();
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $mediaType = AiVision::mediaType($extension);
+        $model = AiServiceFeatures::byoOcrModel();
+        if (is_null($mediaType)) {
+            throw new \InvalidArgumentException('The file cannot be read by the AI-OCR.');
+        }
+        AiMasking::takeTotal();
+        $fields = static::fields($table);
+        $masked = AiMasking::takeTotal();
+        if (count($fields) === 0) {
+            throw new \InvalidArgumentException('The table has no columns the AI-OCR can read.');
+        }
+        $system = OcrByoShape::system();
+        $text = OcrByoShape::text($fields);
+        $bytes = strlen($contents) + strlen($text);
+
+        $now = Carbon::now();
+        $row = new AiServiceRequest();
+        $row->fill([
+            'request_id' => (string)Str::uuid(),
+            'action_type' => static::ACTION_TYPE,
+            'status' => AiServiceRequest::PROCESSING,
+            'attempts' => 0,
+            'expires_at' => $now->copy()->addMinutes(AiServiceRequests::PENDING_MINUTES),
+            'created_user_id' => $userId,
+            'target' => mb_substr(strval($table->table_name), 0, 100),
+            'bytes_sent' => $bytes,
+            'masked' => $masked,
+        ]);
+        if (static::hasVia()) {
+            $row->via = AiServiceRequest::VIA_BYO;
+        }
+
+        // the daily limit of the data given to AI (the guard of BYO AI): nothing sent
+        $limit = AiGuard::limitReached(null, $userId);
+        if (!is_null($limit)) {
+            $row->bytes_sent = 0;
+            static::failByo($row, new AiProviderException('daily_limit', $limit));
+        }
+        $row->save();
+
+        try {
+            $result = AiVision::read($model, $system, $contents, $mediaType, $text, OcrByoShape::schema($fields));
+        } catch (AiProviderException $e) {
+            AiSent::flush(AiSent::CHANNEL_SERVER, $userId, AiVision::provider() . ' ' . $model . ' ocr', $bytes);
+            static::failByo($row, $e);
+        }
+        $row->setOutput(OcrByoShape::output($result['data'], $fields));
+        $row->usage = strval(json_encode([
+            'provider' => AiVision::provider(),
+            'model' => $result['model'],
+            'input_tokens' => $result['usage']->totalInputTokens(),
+            'output_tokens' => $result['usage']->outputTokens,
+        ]));
+        $row->status = AiServiceRequest::COMPLETED;
+        $row->finished_at = Carbon::now();
+        $row->save();
+        AiSent::flush(AiSent::CHANNEL_SERVER, $userId, AiVision::provider() . ' ' . $model . ' ocr', $bytes, [
+            'input' => $result['usage']->totalInputTokens(),
+            'output' => $result['usage']->outputTokens,
+        ]);
+        return $row;
+    }
+
+    /**
+     * Keep a reading of BYO AI as failed (the reason, never the document), and throw.
+     *
+     * @return never
+     * @throws AiProviderException
+     */
+    protected static function failByo(AiServiceRequest $row, AiProviderException $e)
+    {
+        $row->status = AiServiceRequest::FAILED;
+        $row->error_code = mb_substr('byo_' . $e->reason, 0, 50);
+        $row->error_message = mb_substr($e->getMessage(), 0, AiServiceRequest::ERROR_LENGTH);
+        $row->finished_at = Carbon::now();
+        $row->save();
+        throw $e;
+    }
+
+    /** @var bool|null whether the column "via" is there (asked once a process) */
+    protected static ?bool $hasVia = null;
+
+    protected static function hasVia(): bool
+    {
+        try {
+            return static::$hasVia ??= \Illuminate\Support\Facades\Schema::hasColumn('ai_service_requests', 'via');
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /**

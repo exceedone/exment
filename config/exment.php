@@ -1852,6 +1852,10 @@ return [
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
     |   change; a model not here: its cost is not counted). cache_read / cache_write: the prompt
     |   read from its cache or written to it (not given: a tenth of the input, 1.25 times the input).
+    | vision_models: the models that can read images and PDFs (AI-OCR with BYO AI, ISS03119 stage 2b):
+    |   only these can be chosen for AI-OCR. A model not here is never sent a document. Names with
+    |   commas in EXMENT_AI_VISION_MODELS replace the list.
+    | ocr_max_output_tokens, ocr_timeout: one reading of AI-OCR with BYO AI
     */
     'ai_agent' => [
         'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
@@ -1880,6 +1884,12 @@ return [
             'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
         ],
+        // the models that read images and PDFs (Messages API of Anthropic: every Claude model here does)
+        'vision_models' => env('EXMENT_AI_VISION_MODELS')
+            ? array_values(array_filter(array_map('trim', explode(',', strval(env('EXMENT_AI_VISION_MODELS'))))))
+            : ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5'],
+        'ocr_max_output_tokens' => env('EXMENT_AI_OCR_MAX_OUTPUT_TOKENS', 8000),
+        'ocr_timeout' => env('EXMENT_AI_OCR_TIMEOUT', 120),
     ],
 
     /*

@@ -7,6 +7,9 @@ use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\AiServiceRequest;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiProviderException;
+use Exceedone\Exment\Services\Ai\AiVision;
+use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiService\AiService;
 use Exceedone\Exment\Services\AiService\AiServiceException;
 use Exceedone\Exment\Services\AiService\AiServiceFeatures;
@@ -22,8 +25,11 @@ use Illuminate\Routing\Controller;
  * sent (submit), then the form asks for the result (status) until the AI read it; the values fill
  * the fields of the form.
  *
- * Not found while the connection is off or AI-OCR is not set to exments.com, and for a table "Hidden
- * from AI". Only for the people who may add rows to the table; a result only for the person who asked.
+ * With BYO AI (stage 2b), the document is read at once by the AI of the site's own key; the form
+ * takes the values the same way (status).
+ *
+ * Not found while AI-OCR has no AI (AiServiceFeatures::via), and for a table "Hidden from AI". Only
+ * for the people who may add rows to the table; a result only for the person who asked.
  */
 class AiServiceOcrController extends Controller
 {
@@ -39,12 +45,12 @@ class AiServiceOcrController extends Controller
         $file = $request->file('file');
         if (!($file instanceof \Illuminate\Http\UploadedFile) || !$file->isValid()
             || !AiServiceOcr::supports(strval($file->getClientOriginalName()), intval($file->getSize()))) {
-            return $this->error(strval(exmtrans('ai_service.ocr.file_invalid', ['max' => '20MB'])), 'file_invalid', 422);
+            return $this->error(static::fileInvalidText(), 'file_invalid', 422);
         }
         $path = $file->getRealPath();
         $contents = is_string($path) ? file_get_contents($path) : false;
         if (!is_string($contents)) {
-            return $this->error(strval(exmtrans('ai_service.ocr.file_invalid', ['max' => '20MB'])), 'file_invalid', 422);
+            return $this->error(static::fileInvalidText(), 'file_invalid', 422);
         }
         try {
             $row = AiServiceOcr::submit($table, $contents, strval($file->getClientOriginalName()));
@@ -53,6 +59,9 @@ class AiServiceOcrController extends Controller
             $user = \Exment::user();
             $buyUrl = isset($user) && $user->hasPermission(Permission::SYSTEM) ? $e->buyUrl : null;
             return $this->error($e->text(), $e->errorCode, 422, $buyUrl);
+        } catch (AiProviderException $e) {
+            // BYO AI: the reason only (the message of the provider is in the send log)
+            return $this->error(static::byoFailedText('byo_' . $e->reason), 'byo_' . $e->reason, 422);
         } catch (\InvalidArgumentException $e) {
             return $this->error(strval(exmtrans('ai_service.ocr.no_columns')), 'no_columns', 422);
         }
@@ -80,6 +89,13 @@ class AiServiceOcrController extends Controller
         if (is_null($row)) {
             return response()->json(['result' => false, 'message' => 'not found'], 404);
         }
+        // BYO AI reads at once: one still open was cut off (it is not asked of exments.com)
+        if ($row->isOpen() && $row->via === AiServiceRequest::VIA_BYO) {
+            $row->status = AiServiceRequest::FAILED;
+            $row->error_code = 'byo_' . AiProviderException::API;
+            $row->finished_at = Carbon::now();
+            $row->save();
+        }
         // the form asks often; the service only when the time of the request came (or it waited too long)
         if ($row->isOpen() && (is_null($row->next_poll_at) || Carbon::now()->greaterThanOrEqualTo($row->next_poll_at)
             || (isset($row->expires_at) && Carbon::now()->greaterThanOrEqualTo($row->expires_at)))) {
@@ -93,7 +109,7 @@ class AiServiceOcrController extends Controller
                 'result' => false,
                 'status' => AiServiceRequest::FAILED,
                 'code' => $row->error_code,
-                'message' => AiServiceException::textOf(strval($row->error_code)),
+                'message' => str_starts_with(strval($row->error_code), 'byo_') ? static::byoFailedText(strval($row->error_code)) : AiServiceException::textOf(strval($row->error_code)),
             ]);
         }
         $values = AiServiceOcr::values($row, $table);
@@ -115,17 +131,41 @@ class AiServiceOcrController extends Controller
      */
     protected function table(string $tableKey)
     {
-        if (!AiService::enabled()) {
+        if (!AiService::enabled() && !AiAgents::enabled()) {
             return Features::deny(AiService::FEATURE, request());
         }
         $table = CustomTable::getEloquent($tableKey);
-        if (!isset($table) || !AiServiceFeatures::usesService(AiServiceFeatures::OCR) || AiDataFilter::tableHidden($table)) {
+        if (!isset($table) || is_null(AiServiceFeatures::via(AiServiceFeatures::OCR)) || AiDataFilter::tableHidden($table)) {
             return response()->json(['result' => false, 'message' => 'not found'], 404);
         }
         if ($table->enableCreate() !== true) {
             return response()->json(['result' => false, 'message' => strval(\Exceedone\Exment\Enums\ErrorCode::PERMISSION_DENY()->getMessage())], 403);
         }
         return $table;
+    }
+
+    /**
+     * The text of a file not read, for the AI used now.
+     */
+    public static function fileInvalidText(): string
+    {
+        if (AiServiceFeatures::via(AiServiceFeatures::OCR) === AiServiceFeatures::BYO) {
+            return strval(exmtrans('ai_service.ocr.file_invalid_byo', [
+                'image' => bytesToHuman(AiVision::MAX_IMAGE_BYTES),
+                'pdf' => bytesToHuman(AiVision::MAX_PDF_BYTES),
+            ]));
+        }
+        return strval(exmtrans('ai_service.ocr.file_invalid', ['max' => '20MB']));
+    }
+
+    /**
+     * The text of a reading of BYO AI that failed (byo_ and the reason).
+     */
+    public static function byoFailedText(string $code): string
+    {
+        $reason = substr($code, 4);
+        $key = in_array($reason, ['no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'daily_limit'], true) ? $reason : 'api';
+        return strval(exmtrans('ai_service.ocr.byo_errors.' . $key));
     }
 
     protected function error(string $message, string $code, int $status, ?string $buyUrl = null): JsonResponse

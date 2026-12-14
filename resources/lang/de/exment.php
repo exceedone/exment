@@ -9862,6 +9862,13 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'next' => 'Nächster Monat',
     ],
     'ai_guard' => [
+        'ocr' => [
+            'header' => 'AI-OCR (eigene KI)',
+            'model' => 'Modell für AI-OCR',
+            'none' => '(nicht verwendet)',
+            'help' => 'Nur Modelle, die Bilder und PDF-Dateien lesen (und oben erlaubt sind), können gewählt werden. Wenn eines gewählt ist, erscheint auf dem Bildschirm eines neuen Datensatzes die Schaltfläche „Mit AI-OCR lesen“, und das Dokument wird unverändert an dieses Modell gesendet (ein Bild kann nicht maskiert werden). Spaltennamen und Auswahlwerte werden maskiert gesendet, der Dateiname wird nicht gesendet. Ist AI-OCR auf der Seite „KI von exments.com“ auf exments.com gestellt, wird diese verwendet.',
+            'sent_header' => 'Von AI-OCR gesendet (eigene KI)',
+        ],
         'limits' => [
             'header' => 'Tageslimits der an KI gegebenen Daten',
             'help' => 'Ist ein Limit erreicht, antworten die MCP-Werkzeuge, die Daten lesen, dass das Limit erreicht ist, und die KI-Mitarbeiter des Servers starten nicht, bis 0:00. 0: kein Limit. Ein Aufruf kann ein Limit etwas überschreiten.',
@@ -9983,8 +9990,20 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'filled' => ':count Felder aus dem Dokument ausgefüllt. Bitte vor dem Speichern prüfen.',
             'file_invalid' => 'Das Dokument muss ein Bild (jpg, png, tif, bmp, webp) oder ein PDF sein, höchstens :max.',
             'no_columns' => 'Diese Tabelle hat keine Spalten, die AI-OCR lesen kann.',
+            'reading_byo' => 'Das Dokument wird mit Ihrer eigenen KI gelesen. Bitte einen Moment warten.',
+            'file_invalid_byo' => 'Ihre eigene KI liest Bilder (jpg, png, gif, webp) bis :image oder PDF-Dateien bis :pdf.',
+            'byo_errors' => [
+                'no_key' => 'Es gibt keinen Schlüssel für Ihre eigene KI. Bitte informieren Sie einen Systemadministrator.',
+                'auth' => 'Ihre eigene KI hat den Schlüssel nicht angenommen. Bitte informieren Sie einen Systemadministrator.',
+                'timeout' => 'Ihre eigene KI hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.',
+                'connection' => 'Ihre eigene KI ist nicht erreichbar. Bitte später erneut versuchen.',
+                'rate_limit' => 'Zu viele Anfragen an Ihre eigene KI. Bitte später erneut versuchen.',
+                'unavailable' => 'Ihre eigene KI ist ausgelastet oder nicht verfügbar. Bitte später erneut versuchen.',
+                'daily_limit' => 'Das Tageslimit der an die KI gegebenen Daten ist erreicht.',
+                'api' => 'Ihre eigene KI konnte das Dokument nicht lesen.',
+            ],
             'choice' => 'KI für AI-OCR',
-            'choice_help' => 'Mit „KI von exments.com“ erscheint auf dem Bildschirm eines neuen Datensatzes die Schaltfläche „Mit AI-OCR lesen“. Das Dokument wird unverändert an exments.com gesendet (ein Bild kann nicht maskiert werden). Spaltennamen und Auswahlwerte werden maskiert gesendet, der Dateiname wird nicht gesendet. Die eigene KI (BYO AI) hat noch kein OCR.',
+            'choice_help' => 'Mit „KI von exments.com“ wird das Dokument unverändert an exments.com gesendet (ein Bild kann nicht maskiert werden). Mit „Eigene KI (BYO AI)“ wird das Dokument an die KI mit Ihrem eigenen Schlüssel gesendet (nur wenn die Funktion „BYO AI: KI-Agenten“ aktiv ist und auf der Seite „BYO AI: Schutz“ ein Modell für AI-OCR gewählt ist). In beiden Fällen werden Spaltennamen und Auswahlwerte maskiert gesendet, der Dateiname wird nicht gesendet, und jede Sendung wird protokolliert (nie ihr Inhalt).',
         ],
         'choices' => [
             'service' => 'KI von exments.com',
@@ -9996,6 +10015,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'help' => 'Die letzten :count Anfragen. Gespeichert werden nur Datum, Funktion, Person, Tabelle, Größe und Anzahl der maskierten Werte, nie der Inhalt.',
             'date' => 'Datum',
             'feature' => 'Funktion',
+            'via' => 'KI',
             'user' => 'Person',
             'target' => 'Tabelle',
             'size' => 'Größe',
