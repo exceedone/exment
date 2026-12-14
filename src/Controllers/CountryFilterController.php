@@ -39,13 +39,12 @@ class CountryFilterController extends AdminControllerBase
         $mine = CountryFilter::country($request->ip());
         $codes = $meta['countries'];
         if (count($codes) === 0) {
-            $codes = $settings['countries'];
+            // no data of the ranges yet: all the countries known by name, to be chosen before it
+            // comes (nothing is stopped until then)
+            $codes = CountryFilter::knownCodes();
         }
-        $countries = [];
-        foreach (array_unique(array_merge($codes, $settings['countries'])) as $code) {
-            $countries[$code] = CountryFilter::name($code) . ' (' . $code . ')';
-        }
-        asort($countries);
+        // the names in the language of the page, sorted by them; the codes are what is saved
+        $countries = CountryFilter::labels(array_merge($codes, $settings['countries'], ['JP']));
         $this->AdminContent($content);
         // shown to the viewer only (not kept)
         $viewerIp = $request->ip();
@@ -56,7 +55,8 @@ class CountryFilterController extends AdminControllerBase
             'hasData' => CountryData::exists(),
             'ip' => $viewerIp,
             'mine' => $mine,
-            'mineName' => isset($mine) ? CountryFilter::name($mine) : null,
+            'mineLabel' => isset($mine) ? CountryFilter::label($mine) : null,
+            'japan' => CountryFilter::name('JP'),
             'active' => CountryFilter::active(),
             'disabledByServer' => boolval(config('exment.country_filter.disabled', false)),
             'blockedToday' => CountryFilter::countToday(),
@@ -110,7 +110,7 @@ class CountryFilterController extends AdminControllerBase
             // told to the one who saves (not kept)
             $viewerIp = strval($request->ip());
             return back()->withInput()->withErrors(['countries' => exmtrans('country_filter.self_blocked', [
-                'ip' => $viewerIp, 'country' => isset($mine) ? CountryFilter::name($mine) . ' (' . $mine . ')' : exmtrans('country_filter.unknown_country'),
+                'ip' => $viewerIp, 'country' => isset($mine) ? CountryFilter::label($mine) : exmtrans('country_filter.unknown_country'),
             ])])->with('country_filter_confirm', true);
         }
         CountryFilter::save($values);
