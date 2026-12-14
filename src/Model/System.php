@@ -455,9 +455,9 @@ class System extends ModelBase
     public static function cache($key, $value = null, $onlySetTrue = false)
     {
         if (is_null($value)) {
-            // first, check request session
-            if (!is_null($val = static::requestSession($key))) {
-                return $val;
+            // first, check request session (a null kept there too: worked out already in this request)
+            if (array_key_exists($key, static::$requestSession)) {
+                return static::$requestSession[$key];
             }
 
             // one read of the store: has() reads the value too, and a null is not kept (ISS00413)
@@ -468,8 +468,10 @@ class System extends ModelBase
 
             return null;
         } elseif ($value instanceof \Closure) {
-            if (!is_null($val = static::requestSession($key))) {
-                return $val;
+            // a null is kept for the request too: a setting that has no value was read from the
+            // store (and worked out) again on every call
+            if (array_key_exists($key, static::$requestSession)) {
+                return static::$requestSession[$key];
             }
 
             // the key in the store under the generation read now, before the value is worked out:
@@ -495,8 +497,9 @@ class System extends ModelBase
                 return $val;
             }
 
-            // set cache
-            if ($useCache) {
+            // set cache. Not a null: the store gives null for a key it does not have, so a null kept
+            // there would only be written again by every request
+            if ($useCache && !is_null($val)) {
                 static::writeStore($key, $val, $storeKey);
             }
             return $val;

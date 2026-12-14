@@ -265,14 +265,18 @@ class ApiDataController extends AdminControllerTableBase
     // @phpstan-ignore-next-line
     public function dataFind(Request $request, $tableKey, $id)
     {
-        $result = $this->_dataFind($request, $id);
-        // the version of the record (ISS02991): an update may send it back as If-Match
-        if (!($result instanceof Response) && \Exceedone\Exment\Services\EditConflict::enabled() && is_numeric($id)) {
-            // read again, not the model cached in the request: the version as the database has it
-            $custom_value = getModelName($this->custom_table)::query()->find($id);
-            if (isset($custom_value)) {
-                return response()->json($result)->header('ETag', \Exceedone\Exment\Services\EditConflict::etagOf($custom_value));
+        // the version of the record (ISS02991): an update may send it back as If-Match. Of the record
+        // just read from the database by this request (not a model cached in the request), before
+        // it is changed for the answer (masked, the images of the editor, valuetype): reading it
+        // again was one more query for the same row.
+        $etag = null;
+        $result = $this->_dataFind($request, $id, function ($custom_value) use (&$etag, $id) {
+            if (is_numeric($id) && \Exceedone\Exment\Services\EditConflict::enabled()) {
+                $etag = \Exceedone\Exment\Services\EditConflict::etagOf($custom_value);
             }
+        });
+        if (!($result instanceof Response) && isset($etag)) {
+            return response()->json($result)->header('ETag', $etag);
         }
         return $result;
     }
