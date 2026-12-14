@@ -12,6 +12,9 @@ use Illuminate\Routing\Controller;
  * The callback of the AI service of exments.com (ISS03119, push): the result of a request, with
  * the same body as the polling, given to the same handler (AiServiceRequests::apply()).
  *
+ * Not routed in 8.0: every site polls (AiService::callback()), the service does not sign its
+ * callbacks yet. Kept for when it does; until then it answers not found anyway.
+ *
  * Not found while the feature is off, or while the site polls (no secret of the callbacks). The
  * signature (X-Exment-Signature) must be good and less than 5 minutes old, and the same request_id
  * and time are taken once (CallbackSignature).

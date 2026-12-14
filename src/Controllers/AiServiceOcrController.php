@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\AiServiceRequest;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\AiService\AiService;
+use Exceedone\Exment\Services\AiService\AiServiceClient;
 use Exceedone\Exment\Services\AiService\AiServiceException;
 use Exceedone\Exment\Services\AiService\AiServiceFeatures;
 use Exceedone\Exment\Services\AiService\AiServiceOcr;
@@ -49,10 +50,7 @@ class AiServiceOcrController extends Controller
         try {
             $row = AiServiceOcr::submit($table, $contents, strval($file->getClientOriginalName()));
         } catch (AiServiceException $e) {
-            // the page to buy credits: for the system administrators
-            $user = \Exment::user();
-            $buyUrl = isset($user) && $user->hasPermission(Permission::SYSTEM) ? $e->buyUrl : null;
-            return $this->error($e->text(), $e->errorCode, 422, $buyUrl);
+            return $this->error($e->text(), $e->errorCode, 422, $this->buyUrl($e->errorCode, $e->buyUrl));
         } catch (\InvalidArgumentException $e) {
             return $this->error(strval(exmtrans('ai_service.ocr.no_columns')), 'no_columns', 422);
         }
@@ -89,12 +87,15 @@ class AiServiceOcrController extends Controller
             return response()->json(['result' => true, 'status' => AiServiceRequest::PENDING]);
         }
         if ($row->status === AiServiceRequest::FAILED) {
-            return response()->json([
+            $code = strval($row->error_code);
+            return response()->json(array_filter([
                 'result' => false,
                 'status' => AiServiceRequest::FAILED,
                 'code' => $row->error_code,
-                'message' => AiServiceException::textOf(strval($row->error_code)),
-            ]);
+                // the reason: a code of the contract, or of the OCR of the market (error.code)
+                'message' => AiServiceOcr::failureText($code),
+                'buy_url' => $this->buyUrl($code),
+            ], fn ($value) => !is_null($value)));
         }
         $values = AiServiceOcr::values($row, $table);
         // given once: what the AI read is not kept
@@ -126,6 +127,32 @@ class AiServiceOcrController extends Controller
             return response()->json(['result' => false, 'message' => strval(\Exceedone\Exment\Enums\ErrorCode::PERMISSION_DENY()->getMessage())], 403);
         }
         return $table;
+    }
+
+    /**
+     * The page to buy credits, for a system administrator when the credits ran out: the one the
+     * service gave with the error, else the one of the site kept from the connection test.
+     */
+    protected function buyUrl(string $code, ?string $given = null): ?string
+    {
+        if ($code !== AiServiceException::INSUFFICIENT_CREDITS) {
+            return null;
+        }
+        $user = \Exment::user();
+        if (!isset($user) || !$user->hasPermission(Permission::SYSTEM)) {
+            return null;
+        }
+        if (!is_null($given)) {
+            return $given;
+        }
+        try {
+            $site = AiServiceClient::make()->cachedSite();
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $credits = is_array($site) && is_array($site['credits'] ?? null) ? $site['credits'] : [];
+        $url = $credits['buy_url'] ?? null;
+        return is_string($url) ? AiServiceClient::safeUrl($url) : null;
     }
 
     protected function error(string $message, string $code, int $status, ?string $buyUrl = null): JsonResponse

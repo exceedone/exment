@@ -9985,6 +9985,12 @@ ${document_summary}
             'no_columns' => '이 테이블에는 AI-OCR로 읽을 수 있는 열이 없습니다.',
             'choice' => 'AI-OCR에 쓰는 AI',
             'choice_help' => '「exments.com의 AI」를 선택하면 새 데이터 화면에 「AI-OCR로 읽기」 버튼이 나옵니다. 문서는 그대로 exments.com에 보내집니다(이미지는 마스킹할 수 없습니다). 열 이름과 선택지는 마스킹해서 보내고 파일 이름은 보내지 않습니다. 자신의 키의 AI(BYO AI)에는 아직 OCR이 없습니다.',
+            'failures' => [
+                'processing_failed' => 'AI가 문서를 읽지 못했습니다. 문서가 선명한지 확인한 뒤 다시 시도하세요(:code).',
+                'unexpected_result' => 'AI 결과를 사용할 수 없는 형식이었습니다. 다시 시도하세요(:code).',
+                'input_unavailable' => 'exments.com이 문서를 받지 못했습니다. 다시 보내 주세요(:code).',
+                'failed' => 'AI-OCR로 문서를 읽지 못했습니다(:code).',
+            ],
         ],
         'choices' => [
             'service' => 'exments.com의 AI',
@@ -10000,6 +10006,7 @@ ${document_summary}
             'target' => '테이블',
             'size' => '크기',
             'masked' => '마스킹',
+            'credits' => '크레딧',
             'status' => '상태',
             'statuses' => [
                 'pending' => '대기',
@@ -10025,7 +10032,6 @@ ${document_summary}
         'callback' => '결과를 받는 방법',
         'callback_options' => [
             'poll' => '이 사이트에서 확인(폴링)',
-            'push' => 'exments.com에서 알림(콜백)',
         ],
         'rag' => '첨부 파일을 AI 검색에 사용',
         'test' => '연결 테스트',
@@ -10072,6 +10078,7 @@ ${document_summary}
             'not_configured' => '연결 대상 또는 토큰이 설정되지 않았습니다.',
             'bad_response' => 'exments.com AI에서 예상하지 못한 응답이 왔습니다. 연결 대상을 확인하세요.',
             'disabled' => 'exments.com AI 연결이 꺼져 있습니다(기능 관리).',
+            'unsupported_version' => 'exments.com AI가 더 새로운 형식으로 응답했습니다. Exment를 업데이트하세요(unsupported_version).',
         ],
     ],
 ];

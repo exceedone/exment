@@ -1895,9 +1895,8 @@ return [
     | host: the AI API of exments.com, https only (not set: https://api.exments.com)
     | key: the token of the site (also EXMENT_AI_SERVICE_KEY in the secrets service of
     |   EXMENT_SECRETS_PROVIDER)
-    | callback: poll (the site asks for the results; the default, and the only way of a site on its
-    |   own server in 8.0) or push (the service calls the site back: with callback_secret only)
-    | callback_secret: the secret the service signs its callbacks with (not the token)
+    | callback, callback_secret: not used in 8.0. A site asks the service for the results itself
+    |   (polling); the service does not call the site back (push) yet
     | rag: the attachments are given to the search of the service (true/false; not set: the page)
     | timeout, connect_timeout: the seconds of a call
     */

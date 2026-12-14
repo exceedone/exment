@@ -9985,6 +9985,12 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'no_columns' => 'Bảng này không có cột nào AI-OCR đọc được.',
             'choice' => 'AI dùng cho AI-OCR',
             'choice_help' => 'Khi chọn "AI của exments.com", màn hình tạo dữ liệu mới sẽ có nút "Đọc bằng AI-OCR". Tài liệu được gửi nguyên vẹn đến exments.com (ảnh không che được). Tên cột và lựa chọn được che trước khi gửi, tên tệp không được gửi. AI dùng key riêng (BYO AI) chưa có OCR.',
+            'failures' => [
+                'processing_failed' => 'AI không đọc được tài liệu. Hãy kiểm tra tài liệu có rõ không rồi thử lại (:code).',
+                'unexpected_result' => 'Kết quả của AI không dùng được. Hãy thử lại (:code).',
+                'input_unavailable' => 'exments.com không nhận được tài liệu. Hãy gửi lại (:code).',
+                'failed' => 'AI-OCR không đọc được tài liệu (:code).',
+            ],
         ],
         'choices' => [
             'service' => 'AI của exments.com',
@@ -10000,6 +10006,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'target' => 'Bảng',
             'size' => 'Kích thước',
             'masked' => 'Đã che',
+            'credits' => 'Credit',
             'status' => 'Trạng thái',
             'statuses' => [
                 'pending' => 'Đang chờ',
@@ -10025,7 +10032,6 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'callback' => 'Cách nhận kết quả',
         'callback_options' => [
             'poll' => 'Trang này tự hỏi (polling)',
-            'push' => 'exments.com gửi đến (callback)',
         ],
         'rag' => 'Dùng tệp đính kèm cho tìm kiếm của AI',
         'test' => 'Kiểm tra kết nối',
@@ -10072,6 +10078,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'not_configured' => 'Chưa đặt máy chủ hoặc token.',
             'bad_response' => 'AI của exments.com trả lời không như mong đợi. Hãy kiểm tra máy chủ.',
             'disabled' => 'Kết nối AI của exments.com đang tắt (Quản lý chức năng).',
+            'unsupported_version' => 'AI của exments.com trả lời theo dạng mới hơn. Hãy cập nhật Exment (unsupported_version).',
         ],
     ],
 ];

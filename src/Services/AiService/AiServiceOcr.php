@@ -138,8 +138,10 @@ class AiServiceOcr
     }
 
     /**
-     * The values read, by column name, as the fields of the form take them (the value of a choice
-     * "value,text" from its text). Only the columns read now.
+     * The values read, by column name, as the fields of the form take them: a choice by its value
+     * (from its text, or from its text as it was masked when it was sent), a date as Y-m-d, a date
+     * and time as Y-m-d H:i:s, a time as H:i:s, a number without its separators. What cannot be
+     * read so is left for the person. Only the columns read now.
      *
      * @return array<string, string>
      */
@@ -152,21 +154,156 @@ class AiServiceOcr
         $values = OcrMarketShape::values($row->output(), array_map('strval', array_keys($columns)));
         foreach ($values as $name => $value) {
             $column = $columns[$name] ?? null;
-            if (is_null($column)) {
-                continue;
-            }
-            if (!in_array($column->column_type, [ColumnType::SELECT, ColumnType::SELECT_VALTEXT], true)) {
-                continue;
-            }
-            $options = $column->createSelectOptions();
-            $key = array_search($value, $options, true);
-            if ($key !== false) {
-                $values[$name] = strval($key);
-            } elseif (!array_key_exists($value, $options)) {
-                // not one of the choices: left for the person
+            $value = is_null($column) ? null : static::normalize($column, $value);
+            if (is_null($value)) {
                 unset($values[$name]);
+                continue;
             }
+            $values[$name] = $value;
         }
         return $values;
+    }
+
+    /**
+     * A value read as the field of its column takes it; null: left for the person.
+     */
+    public static function normalize(CustomColumn $column, string $value): ?string
+    {
+        switch ($column->column_type) {
+            case ColumnType::SELECT:
+            case ColumnType::SELECT_VALTEXT:
+                return static::choice($column, $value);
+            case ColumnType::DATE:
+                $parts = static::dateParts($value);
+                return is_null($parts) ? null : $parts['date'];
+            case ColumnType::DATETIME:
+                $parts = static::dateParts($value);
+                return is_null($parts) ? null : $parts['date'] . ' ' . ($parts['time'] ?? '00:00:00');
+            case ColumnType::TIME:
+                return static::timeOf($value);
+            case ColumnType::INTEGER:
+            case ColumnType::DECIMAL:
+            case ColumnType::CURRENCY:
+                return static::number($value, $column->column_type === ColumnType::INTEGER);
+        }
+        return $value;
+    }
+
+    /**
+     * The value of a choice: from its value, its text, or its text as it was sent (masked). A masked
+     * text two choices share is not taken.
+     */
+    protected static function choice(CustomColumn $column, string $value): ?string
+    {
+        $options = $column->createSelectOptions();
+        $key = array_search($value, $options, true);
+        if ($key !== false) {
+            return strval($key);
+        }
+        if (array_key_exists($value, $options)) {
+            return $value;
+        }
+        // the choices were sent masked (AiMasking): the AI answers with the masked text
+        $masked = [];
+        foreach ($options as $optionKey => $label) {
+            if (!is_string($label) || $label === '') {
+                continue;
+            }
+            $text = AiMasking::mask($label);
+            if ($text === $label) {
+                continue;
+            }
+            $masked[$text][] = strval($optionKey);
+        }
+        // only counting the masks of what is sent
+        AiMasking::takeTotal();
+        AiMasking::takeCounts();
+        $keys = $masked[$value] ?? [];
+        return count($keys) === 1 ? $keys[0] : null;
+    }
+
+    /**
+     * A date (and its time) in the forms a document has: 2027-04-05, 2027/4/5, 2027.4.5,
+     * 2027年4月5日, with a time 9:30, 09:30:15 or 9時30分 (half or full width).
+     *
+     * @return array{date: string, time: string|null}|null
+     */
+    protected static function dateParts(string $value): ?array
+    {
+        $text = trim(mb_convert_kana($value, 'as'));
+        if (preg_match('/\A(\d{4})\s*[\-\/\.年]\s*(\d{1,2})\s*[\-\/\.月]\s*(\d{1,2})\s*日?(?:\s*\([^)]*\))?(?:(?:[\sT]+|(?=午))(.+))?\z/u', $text, $match) !== 1) {
+            return null;
+        }
+        if (!checkdate(intval($match[2]), intval($match[3]), intval($match[1]))) {
+            return null;
+        }
+        $date = sprintf('%04d-%02d-%02d', intval($match[1]), intval($match[2]), intval($match[3]));
+        $time = null;
+        if (isset($match[4]) && trim($match[4]) !== '') {
+            $time = static::timeOf($match[4]);
+            if (is_null($time)) {
+                return null;
+            }
+        }
+        return ['date' => $date, 'time' => $time];
+    }
+
+    /**
+     * A time as H:i:s: 9:30, 09:30:15, 9時30分(15秒), with AM/PM or 午前/午後; null: not a time.
+     */
+    protected static function timeOf(string $value): ?string
+    {
+        $text = trim(mb_convert_kana($value, 'as'));
+        $pm = null;
+        if (preg_match('/\A(午前|午後)\s*(.+)\z/u', $text, $match) === 1) {
+            $pm = $match[1] === '午後';
+            $text = $match[2];
+        } elseif (preg_match('/\A(.+?)\s*([AaPp])\.?[Mm]\.?\z/u', $text, $match) === 1) {
+            $pm = strtolower($match[2]) === 'p';
+            $text = $match[1];
+        }
+        if (preg_match('/\A(\d{1,2})\s*(?::|時)\s*(\d{1,2})\s*分?\s*(?:(?::)?\s*(\d{1,2})\s*秒?)?(?:\.\d+)?(?:Z|[+\-]\d{2}:?\d{2})?\z/u', $text, $match) !== 1) {
+            return null;
+        }
+        $hour = intval($match[1]);
+        $minute = intval($match[2]);
+        $second = isset($match[3]) && $match[3] !== '' ? intval($match[3]) : 0;
+        if (!is_null($pm)) {
+            if ($hour < 1 || $hour > 12) {
+                return null;
+            }
+            $hour = ($hour % 12) + ($pm ? 12 : 0);
+        }
+        if ($hour > 23 || $minute > 59 || $second > 59) {
+            return null;
+        }
+        return sprintf('%02d:%02d:%02d', $hour, $minute, $second);
+    }
+
+    /**
+     * A number without its separators and its currency (1,234円 → 1234); null: not a number.
+     */
+    protected static function number(string $value, bool $integer): ?string
+    {
+        $text = mb_convert_kana($value, 'as');
+        $text = str_replace([',', ' ', '¥', '￥', '$', '円', '€'], '', $text);
+        $pattern = $integer ? '/\A-?\d+(?:\.0+)?\z/' : '/\A-?\d+(?:\.\d+)?\z/';
+        if (preg_match($pattern, $text) !== 1) {
+            return null;
+        }
+        return $integer ? strval(preg_replace('/\.0+\z/', '', $text)) : $text;
+    }
+
+    /**
+     * The text of a failure for the person (the code of the contract, a reason of the OCR of the
+     * market, or "could not read" with its code).
+     */
+    public static function failureText(string $code): string
+    {
+        if (in_array($code, AiServiceException::CODES, true)) {
+            return AiServiceException::textOf($code);
+        }
+        $reason = OcrMarketShape::failureReason($code) ?? 'failed';
+        return strval(exmtrans('ai_service.ocr.failures.' . $reason, ['code' => strval(preg_replace('/[^a-z0-9_]/', '', $code))]));
     }
 }

@@ -9985,6 +9985,12 @@ ${document_summary}
             'no_columns' => '此表没有 AI-OCR 可读取的列。',
             'choice' => 'AI-OCR 使用的 AI',
             'choice_help' => '选择“exments.com 的 AI”后，新建数据的画面会出现“用 AI-OCR 读取”按钮。文档会原样发送到 exments.com（图片无法遮盖）。列名和选项遮盖后发送，不发送文件名。自有密钥的 AI（BYO AI）尚无 OCR。',
+            'failures' => [
+                'processing_failed' => 'AI 无法读取文档。请确认文档清晰后重试（:code）。',
+                'unexpected_result' => 'AI 返回的结果无法使用。请重试（:code）。',
+                'input_unavailable' => 'exments.com 无法接收文档。请重新发送（:code）。',
+                'failed' => 'AI-OCR 无法读取文档（:code）。',
+            ],
         ],
         'choices' => [
             'service' => 'exments.com 的 AI',
@@ -10000,6 +10006,7 @@ ${document_summary}
             'target' => '表',
             'size' => '大小',
             'masked' => '遮盖',
+            'credits' => '积分',
             'status' => '状态',
             'statuses' => [
                 'pending' => '等待',
@@ -10025,7 +10032,6 @@ ${document_summary}
         'callback' => '结果的接收方式',
         'callback_options' => [
             'poll' => '由本站点查询（轮询）',
-            'push' => '由 exments.com 通知（回调）',
         ],
         'rag' => '将附件用于 AI 搜索',
         'test' => '连接测试',
@@ -10072,6 +10078,7 @@ ${document_summary}
             'not_configured' => '未设置连接地址或令牌。',
             'bad_response' => 'exments.com AI 返回了意外的响应。请检查连接地址。',
             'disabled' => 'exments.com AI 的连接已关闭（功能管理）。',
+            'unsupported_version' => 'exments.com AI 以更新的格式作答。请更新 Exment（unsupported_version）。',
         ],
     ],
 ];

@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\AiService\AiService;
+use Exceedone\Exment\Services\AiService\AiServiceException;
 use Exceedone\Exment\Services\AiService\AiServiceFeatures;
 use Exceedone\Exment\Services\AiService\AiServiceOcr;
 use Exceedone\Exment\Services\AiService\AiServiceRequests;
@@ -381,9 +382,15 @@ class AiServiceOcrTest extends FeatureTestBase
         // failed by the service: the text of the failure
         $answer = Http::response(['request_id' => 'req-fail-1', 'status' => 'accepted'], 202);
         $this->assertSame('req-fail-1', $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertOk()->json('request_id'));
-        $answer = Http::response(['request_id' => 'req-fail-1', 'status' => 'failed', 'output_data' => null, 'error' => ['code' => 'ocr_processing_failed', 'message' => 'OCR processing failed.']], 200);
+        $answer = Http::response(['request_id' => 'req-fail-1', 'status' => 'failed', 'output_data' => null, 'error' => ['code' => 'ocr_processing_failed', 'message' => 'OCR processing failed.'], 'error_code' => null], 200);
         Carbon::setTestNow(Carbon::now()->addSeconds(AiServiceRequests::FIRST_POLL_SECONDS));
-        $this->get($this->url('req-fail-1'), static::AJAX)->assertOk()->assertJson(['result' => false, 'status' => AiServiceRequest::FAILED]);
+        // the reason from error.code (error_code null), not a "failed" without it
+        $this->get($this->url('req-fail-1'), static::AJAX)->assertOk()->assertJson([
+            'result' => false,
+            'status' => AiServiceRequest::FAILED,
+            'code' => 'ocr_processing_failed',
+            'message' => strval(exmtrans('ai_service.ocr.failures.processing_failed', ['code' => 'ocr_processing_failed'])),
+        ]);
 
         // waited too long: expired
         $answer = Http::response(['request_id' => 'req-slow-1', 'status' => 'accepted'], 202);
@@ -391,6 +398,199 @@ class AiServiceOcrTest extends FeatureTestBase
         $answer = Http::response(['request_id' => 'req-slow-1', 'status' => 'processing'], 200);
         Carbon::setTestNow(Carbon::now()->addMinutes(AiServiceRequests::PENDING_MINUTES + 1));
         $this->get($this->url('req-slow-1'), static::AJAX)->assertOk()->assertJson(['status' => AiServiceRequest::FAILED, 'code' => 'expired']);
+    }
+
+    public function testAShortageOfCreditsIsToldWithThePageToBuyThem(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-05 09:00:00'));
+        $this->choose(AiServiceFeatures::SERVICE);
+        // as the market answers its check of the balance: the code in "error", no error_code, no buy_url
+        /** @var mixed $answer */
+        $answer = Http::response([
+            'error' => 'insufficient_credits',
+            'message' => 'Your AI Credit balance is insufficient to fulfill this request.',
+            'available_credits' => 10,
+            'required_credits' => 50,
+        ], 429);
+        Http::fake(function (ClientRequest $request) use (&$answer) {
+            if (str_ends_with($request->url(), '/api/ai/site')) {
+                return Http::response([
+                    'site' => ['uuid' => 'site-uuid-1', 'name' => 'Test site', 'kind' => 'onprem', 'callback' => 'poll'],
+                    'subscription' => ['active' => true, 'plan' => 'Pro', 'period_end' => null],
+                    'features' => ['ocr' => true],
+                    'credits' => ['available' => 10, 'low' => true, 'buy_url' => 'https://manage.exments.com/ai/credits'],
+                    'token' => [],
+                ], 200);
+            }
+            return $answer;
+        });
+        $this->login();
+
+        // the code of the shortage (not rate_limited); no page known yet
+        $response = $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['result' => false, 'code' => 'insufficient_credits', 'message' => strval(exmtrans('ai_service.errors.insufficient_credits'))]);
+        $this->assertNull($response->json('buy_url'));
+
+        // the page of the site kept from the connection test
+        \Exceedone\Exment\Services\AiService\AiServiceClient::make()->site(true);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['code' => 'insufficient_credits', 'buy_url' => 'https://manage.exments.com/ai/credits']);
+
+        // another name of the code, with 402 and its own page
+        $answer = Http::response(['error_code' => 'credit_insufficient', 'buy_url' => 'https://manage.exments.com/buy'], 402);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['code' => 'insufficient_credits', 'buy_url' => 'https://manage.exments.com/buy']);
+
+        // a 429 without a code is still "too many requests"
+        $answer = Http::response(['message' => 'Too Many Attempts.'], 429);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'rate_limited']);
+
+        // the credits ran out while the document was read: error.code of the result
+        $answer = Http::response(['request_id' => 'req-credit-1', 'status' => 'accepted'], 202);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertOk();
+        $answer = Http::response(['request_id' => 'req-credit-1', 'status' => 'failed', 'output_data' => null, 'error' => ['code' => 'insufficient_credits', 'message' => 'OCR processing failed.'], 'error_code' => null], 200);
+        Carbon::setTestNow(Carbon::now()->addSeconds(AiServiceRequests::FIRST_POLL_SECONDS));
+        $this->get($this->url('req-credit-1'), static::AJAX)->assertOk()->assertJson([
+            'status' => AiServiceRequest::FAILED,
+            'code' => 'insufficient_credits',
+            'message' => strval(exmtrans('ai_service.errors.insufficient_credits')),
+            'buy_url' => 'https://manage.exments.com/ai/credits',
+        ]);
+    }
+
+    public function testTheCodesOfTheService(): void
+    {
+        $this->assertSame('insufficient_credits', AiServiceException::codeOf(429, null, false, 'insufficient_credits'));
+        $this->assertSame('insufficient_credits', AiServiceException::codeOf(429, null, false, ['code' => 'credit_insufficient']));
+        $this->assertSame('insufficient_credits', AiServiceException::codeOf(402, null));
+        $this->assertSame('rate_limited', AiServiceException::codeOf(429, null, false, 'Too Many Attempts.'));
+        $this->assertSame('rate_limited', AiServiceException::codeOf(429, null));
+        $this->assertSame('site_inactive', AiServiceException::codeOf(403, 'site_inactive', false, 'insufficient_credits'));
+
+        $this->assertSame('ocr_input_unavailable', AiServiceException::resultCode(['error' => ['code' => 'ocr_input_unavailable', 'message' => 'x'], 'error_code' => null]));
+        $this->assertSame('insufficient_credits', AiServiceException::resultCode(['error' => 'credit_insufficient']));
+        $this->assertSame('no_subscription', AiServiceException::resultCode(['error_code' => 'no_subscription', 'error' => ['code' => 'ocr_processing_failed']]));
+        $this->assertSame('failed', AiServiceException::resultCode(['error' => 'Something went wrong.']));
+        $this->assertSame('failed', AiServiceException::resultCode([]));
+
+        // the text of each reason
+        $this->assertSame(strval(exmtrans('ai_service.errors.insufficient_credits')), AiServiceOcr::failureText('insufficient_credits'));
+        $this->assertSame(strval(exmtrans('ai_service.ocr.failures.input_unavailable', ['code' => 'ocr_input_integrity_failed'])), AiServiceOcr::failureText('ocr_input_integrity_failed'));
+        $this->assertSame(strval(exmtrans('ai_service.ocr.failures.unexpected_result', ['code' => 'ocr_unexpected_result'])), AiServiceOcr::failureText('ocr_unexpected_result'));
+        $this->assertSame(strval(exmtrans('ai_service.ocr.failures.failed', ['code' => 'something_new'])), AiServiceOcr::failureText('something_new'));
+    }
+
+    public function testAFailedResultKeepsItsReasonAndItsCredits(): void
+    {
+        // the poll of a queue, if any, gets "processing"
+        Http::fake(fn () => Http::response(['status' => 'processing'], 200));
+        $row = AiServiceRequests::track('req-reason-1', AiServiceOcr::ACTION_TYPE);
+        $row = AiServiceRequests::apply($row, [
+            'request_id' => 'req-reason-1',
+            'status' => 'failed',
+            'output_data' => null,
+            'error' => ['code' => 'ocr_input_unavailable', 'message' => 'OCR input file is unavailable.'],
+            'error_code' => null,
+            'usage' => ['credits_used' => 3],
+        ]);
+        $this->assertSame(AiServiceRequest::FAILED, $row->status);
+        $this->assertSame('ocr_input_unavailable', $row->error_code);
+        $this->assertSame('OCR input file is unavailable.', $row->error_message);
+        $this->assertSame(3.0, $row->creditsUsed());
+
+        // the credits on the send log
+        $row = AiServiceRequests::track('req-credits-2', AiServiceOcr::ACTION_TYPE);
+        $row = AiServiceRequests::apply($row, ['request_id' => 'req-credits-2', 'status' => 'completed', 'output_data' => [], 'usage' => ['credits_used' => 12.5]]);
+        $this->assertSame(12.5, $row->creditsUsed());
+        $this->login();
+        $this->get(admin_url('ai_service'))->assertOk()
+            ->assertSee(strval(exmtrans('ai_service.sent.credits')), false)
+            ->assertSee('12.5', false);
+        // what the market gives now (no credits in its usage): not known
+        $row->usage = (string)json_encode(['service' => 'ocr', 'api_calls_limit' => 0, 'api_calls_count' => 4]);
+        $this->assertNull($row->creditsUsed());
+    }
+
+    public function testTheVersionOfTheShape(): void
+    {
+        $this->assertTrue(OcrMarketShape::versionSupported([]));
+        $this->assertTrue(OcrMarketShape::versionSupported(['version' => null]));
+        $this->assertTrue(OcrMarketShape::versionSupported(['version' => 1]));
+        $this->assertTrue(OcrMarketShape::versionSupported(['version' => '1.2']));
+        $this->assertFalse(OcrMarketShape::versionSupported(['version' => '2']));
+        $this->assertFalse(OcrMarketShape::versionSupported(['version' => 'two']));
+        $this->assertSame('1', OcrMarketShape::body('r', [])['version']);
+
+        Http::fake(fn () => Http::response(['status' => 'processing'], 200));
+        // a result of a newer version is not used
+        $row = AiServiceRequests::track('req-version-2', AiServiceOcr::ACTION_TYPE);
+        $row = AiServiceRequests::apply($row, ['request_id' => 'req-version-2', 'status' => 'completed', 'version' => '2', 'output_data' => ['a' => ['value' => 'x']]]);
+        $this->assertSame(AiServiceRequest::FAILED, $row->status);
+        $this->assertSame(AiServiceException::UNSUPPORTED_VERSION, $row->error_code);
+        $this->assertNull($row->output());
+        // none given: version 1
+        $row = AiServiceRequests::track('req-version-1', AiServiceOcr::ACTION_TYPE);
+        $row = AiServiceRequests::apply($row, ['request_id' => 'req-version-1', 'status' => 'completed', 'output_data' => ['a' => ['value' => 'x']]]);
+        $this->assertSame(AiServiceRequest::COMPLETED, $row->status);
+        // another feature: not checked here
+        $row = AiServiceRequests::track('req-version-other', 'assistant');
+        $row = AiServiceRequests::apply($row, ['request_id' => 'req-version-other', 'status' => 'completed', 'version' => '9', 'output_data' => []]);
+        $this->assertSame(AiServiceRequest::COMPLETED, $row->status);
+    }
+
+    public function testTheValuesAreReadAsTheFieldsTakeThem(): void
+    {
+        $date = $this->column(ColumnType::DATE);
+        $this->assertSame('2027-04-05', AiServiceOcr::normalize($date, '2027年4月5日'));
+        $this->assertSame('2027-04-05', AiServiceOcr::normalize($date, '2027/4/5 (月)'));
+        $this->assertSame('2027-04-05', AiServiceOcr::normalize($date, '２０２７－０４－０５'));
+        $this->assertSame('2027-04-05', AiServiceOcr::normalize($date, '2027-04-05 10:00'));
+        $this->assertNull(AiServiceOcr::normalize($date, '2027-02-30'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'April 5'));
+
+        $datetime = $this->column(ColumnType::DATETIME);
+        $this->assertSame('2027-04-05 09:30:00', AiServiceOcr::normalize($datetime, '2027/04/05 9:30'));
+        $this->assertSame('2027-04-05 09:30:15', AiServiceOcr::normalize($datetime, '2027-04-05T09:30:15+09:00'));
+        $this->assertSame('2027-04-05 15:05:00', AiServiceOcr::normalize($datetime, '2027年4月5日 午後3時5分'));
+        $this->assertSame('2027-04-05 15:05:00', AiServiceOcr::normalize($datetime, '2027年4月5日午後3時5分'));
+        $this->assertSame('2027-04-05 00:00:00', AiServiceOcr::normalize($datetime, '2027-04-05'));
+        $this->assertNull(AiServiceOcr::normalize($datetime, '2027-04-05 25:00'));
+
+        $time = $this->column(ColumnType::TIME);
+        $this->assertSame('09:30:00', AiServiceOcr::normalize($time, '9:30'));
+        $this->assertSame('15:05:00', AiServiceOcr::normalize($time, '3:05 PM'));
+        $this->assertSame('00:00:00', AiServiceOcr::normalize($time, '12:00 AM'));
+        $this->assertSame('10:20:30', AiServiceOcr::normalize($time, '10時20分30秒'));
+        $this->assertNull(AiServiceOcr::normalize($time, 'noon'));
+
+        $integer = $this->column(ColumnType::INTEGER);
+        $this->assertSame('1234', AiServiceOcr::normalize($integer, '1,234円'));
+        $this->assertSame('1200', AiServiceOcr::normalize($integer, '¥1,200'));
+        $this->assertNull(AiServiceOcr::normalize($integer, '12.5'));
+        $decimal = $this->column(ColumnType::DECIMAL);
+        $this->assertSame('1234.50', AiServiceOcr::normalize($decimal, '1,234.50'));
+        $this->assertSame('ACME', AiServiceOcr::normalize($this->column(ColumnType::TEXT), 'ACME'));
+    }
+
+    public function testAMaskedChoiceIsReadBackAsItsValue(): void
+    {
+        $column = $this->column(ColumnType::SELECT_VALTEXT);
+        $kept = $column->getOption('select_item_valtext');
+        $column->setOption('select_item_valtext', "a,Mail taro@example.com\nb,Plain");
+        // the text of the choice as it was sent, masked
+        $this->assertSame('a', AiServiceOcr::normalize($column, 'Mail ' . AiMasking::MASK));
+        $this->assertSame('b', AiServiceOcr::normalize($column, 'Plain'));
+        $this->assertSame('a', AiServiceOcr::normalize($column, 'Mail taro@example.com'));
+        $this->assertNull(AiServiceOcr::normalize($column, 'Other'));
+        // two choices masked the same: left for the person
+        $column->setOption('select_item_valtext', "a,Mail taro@example.com\nb,Mail hanako@example.com");
+        $this->assertNull(AiServiceOcr::normalize($column, 'Mail ' . AiMasking::MASK));
+        // the counts of what is sent are not changed by it
+        $this->assertSame(0, AiMasking::takeTotal());
+        $column->setOption('select_item_valtext', $kept);
     }
 
     public function testTheShapeOfTheResult(): void

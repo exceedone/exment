@@ -9985,6 +9985,12 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'no_columns' => 'Diese Tabelle hat keine Spalten, die AI-OCR lesen kann.',
             'choice' => 'KI für AI-OCR',
             'choice_help' => 'Mit „KI von exments.com“ erscheint auf dem Bildschirm eines neuen Datensatzes die Schaltfläche „Mit AI-OCR lesen“. Das Dokument wird unverändert an exments.com gesendet (ein Bild kann nicht maskiert werden). Spaltennamen und Auswahlwerte werden maskiert gesendet, der Dateiname wird nicht gesendet. Die eigene KI (BYO AI) hat noch kein OCR.',
+            'failures' => [
+                'processing_failed' => 'Die KI konnte das Dokument nicht lesen. Prüfen Sie, ob es gut lesbar ist, und versuchen Sie es erneut (:code).',
+                'unexpected_result' => 'Die KI hat ein unbrauchbares Ergebnis geliefert. Versuchen Sie es erneut (:code).',
+                'input_unavailable' => 'exments.com konnte das Dokument nicht annehmen. Senden Sie es erneut (:code).',
+                'failed' => 'AI-OCR konnte das Dokument nicht lesen (:code).',
+            ],
         ],
         'choices' => [
             'service' => 'KI von exments.com',
@@ -10000,6 +10006,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'target' => 'Tabelle',
             'size' => 'Größe',
             'masked' => 'Maskiert',
+            'credits' => 'Credits',
             'status' => 'Status',
             'statuses' => [
                 'pending' => 'Wartet',
@@ -10025,7 +10032,6 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'callback' => 'Empfang der Ergebnisse',
         'callback_options' => [
             'poll' => 'Diese Website fragt nach (Polling)',
-            'push' => 'exments.com sendet sie (Callback)',
         ],
         'rag' => 'Anhänge für die KI-Suche verwenden',
         'test' => 'Verbindungstest',
@@ -10072,6 +10078,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'not_configured' => 'Host oder Token ist nicht festgelegt.',
             'bad_response' => 'Die exments.com-KI hat unerwartet geantwortet. Prüfen Sie den Host.',
             'disabled' => 'Die Verbindung zur exments.com-KI ist ausgeschaltet (Funktionsverwaltung).',
+            'unsupported_version' => 'Die exments.com-KI hat in einem neueren Format geantwortet. Aktualisieren Sie Exment (unsupported_version).',
         ],
     ],
 ];

@@ -142,10 +142,12 @@ class AiServiceClient
             }
             return $json;
         }
-        $code = AiServiceException::codeOf($status, $json['error_code'] ?? null, $request);
+        $error = $json['error'] ?? null;
+        $code = AiServiceException::codeOf($status, $json['error_code'] ?? null, $request, $error);
         $retryAfter = $code === AiServiceException::RATE_LIMITED ? static::retryAfter($response->header('Retry-After')) : null;
-        $message = is_string($json['message'] ?? null) ? mb_substr(strval($json['message']), 0, 500) : '';
-        $buyUrl = static::safeUrl($json['buy_url'] ?? null);
+        $message = $json['message'] ?? (is_array($error) ? ($error['message'] ?? null) : null);
+        $message = is_string($message) ? mb_substr(strval($message), 0, 500) : '';
+        $buyUrl = static::safeUrl($json['buy_url'] ?? (is_array($error) ? ($error['buy_url'] ?? null) : null));
         throw new AiServiceException($code, $status, $retryAfter, $message, $buyUrl);
     }
 

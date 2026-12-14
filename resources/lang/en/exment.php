@@ -10012,6 +10012,12 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'no_columns' => 'This table has no columns AI-OCR can read.',
             'choice' => 'AI used for AI-OCR',
             'choice_help' => 'With "exments.com AI", the button "Read with AI-OCR" appears on the screen of a new record. The document is sent to exments.com as it is (an image cannot be masked). The names and choices of the columns are masked before they are sent, and the file name is not sent. Your own AI (BYO AI) has no OCR yet.',
+            'failures' => [
+                'processing_failed' => 'The AI could not read the document. Check that it is clear and try again (:code).',
+                'unexpected_result' => 'The AI gave a result that cannot be used. Try again (:code).',
+                'input_unavailable' => 'exments.com could not take the document. Send it again (:code).',
+                'failed' => 'AI-OCR could not read the document (:code).',
+            ],
         ],
         'choices' => [
             'service' => 'exments.com AI',
@@ -10027,6 +10033,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'target' => 'Table',
             'size' => 'Size',
             'masked' => 'Masked',
+            'credits' => 'Credits',
             'status' => 'Status',
             'statuses' => [
                 'pending' => 'Waiting',
@@ -10052,7 +10059,6 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'callback' => 'How the results are received',
         'callback_options' => [
             'poll' => 'This site asks for them (polling)',
-            'push' => 'exments.com sends them (callback)',
         ],
         'rag' => 'Use the attachments for the AI search',
         'test' => 'Connection test',
@@ -10099,6 +10105,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'not_configured' => 'The host or the token is not set.',
             'bad_response' => 'The exments.com AI gave an unexpected answer. Check the host.',
             'disabled' => 'The connection to the exments.com AI is turned off (Feature management).',
+            'unsupported_version' => 'The exments.com AI answered in a newer format. Update Exment (unsupported_version).',
         ],
     ],
 ];
