@@ -186,6 +186,7 @@ use Cache;
  * @method static string|void system_chatwork_user_column($arg = null)
  * @method static string|void ai_agent_anthropic_api_key($arg = null)
  * @method static string|void ai_ocr_model($arg = null)
+ * @method static string|void ai_chat_model($arg = null)
  * @method static string|void system_line_oa_basic_id($arg = null)
  * @method static boolean|void safety_check_auto_enabled($arg = null)
  * @method static int|void safety_check_min_scale($arg = null)

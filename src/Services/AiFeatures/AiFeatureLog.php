@@ -16,7 +16,7 @@ class AiFeatureLog
     public const ROWS = 50;
 
     /** The features of the log (ai_feature.features.*). */
-    public const FEATURES = [AiOcr::LOG_FEATURE];
+    public const FEATURES = [AiOcr::LOG_FEATURE, AiChat::LOG_FEATURE];
 
     public static function html(): string
     {

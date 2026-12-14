@@ -21,7 +21,8 @@ use Illuminate\Support\Str;
  * retries and limits). A feature builds its AiRequest (masked before), and gets back its request
  * kept in the send log (Model\AiFeatureRequest):
  *
- * - completed: the answer kept encrypted (what $keep makes of it) until the person takes it (take())
+ * - completed: the answer kept encrypted (what $keep makes of it; null: not usable, failed) until
+ *   the person takes it (take())
  * - failed: the reason (error_code: a reason of AiProviderException, "daily_limit", "expired")
  * - processing: a provider that answers later (AiAsyncProvider) took it; check() asks again
  *
@@ -186,7 +187,12 @@ class AiFeatureCall
             // refused, a limit of the settings, cut, or not the form asked: nothing given
             return static::fail($row, static::NOT_READ, 'The answer was not used: ' . $response->status);
         }
-        $row->setOutput($keep($response));
+        $kept = $keep($response);
+        if (is_null($kept)) {
+            // an answer the feature cannot use (as no text)
+            return static::fail($row, static::NOT_READ, 'The answer was not used: nothing to give.');
+        }
+        $row->setOutput($kept);
         $row->status = AiFeatureRequest::COMPLETED;
         $row->ticket = null;
         $row->finished_at = Carbon::now();
