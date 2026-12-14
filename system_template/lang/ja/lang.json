@@ -458,7 +458,7 @@
         {
             "menu_type": "parent_node",
             "menu_name": "master",
-            "title": "マスタ"
+            "title": "マスター"
         },
         {
             "menu_type": "table",
@@ -649,6 +649,11 @@
             "menu_type": "system",
             "menu_name": "maintenance",
             "title": "メンテナンスモード"
+        },
+        {
+            "menu_type": "system",
+            "menu_name": "storage_conversion",
+            "title": "テーブル保存方式の変換"
         },
         {
             "menu_type": "parent_node",

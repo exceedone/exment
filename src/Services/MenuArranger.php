@@ -23,11 +23,11 @@ use Illuminate\Support\Facades\DB;
  *   they are still the ones Exment gave them.
  * - The menu as it was before is kept (System::menu_arrange_backup), and
  *   restore() puts it back.
- * - A site made with the menu of 7.4.0 (the settings in the eight groups of
+ * - A site made with the menu of 8.0.0 (the settings in the eight groups of
  *   the admin screens, ISS03082) is arranged in those groups (GROUPED_LAYOUT);
  *   a site with the three groups of the settings before, in those (LAYOUT),
- *   unless its administrator chooses the groups of 7.4.0 (new self(true)).
- *   Then the three groups of the settings before take the names of 7.4.0
+ *   unless its administrator chooses the groups of 8.0.0 (new self(true)).
+ *   Then the three groups of the settings before take the names of 8.0.0
  *   while they still have the names Exment gave them; "Undo" puts back the
  *   names too, and removes the groups it made.
  */
@@ -41,7 +41,7 @@ class MenuArranger
         ['admin_data', [['system', 'custom_table'], ['system', 'studio'], ['system', 'menu'], ['system', 'workflow'], ['table', 'mail_template'], ['system', 'cell_style_preset'], ['system', 'template']]],
         ['admin_user', [['system', 'loginuser'], ['system', 'role_group'], ['system', 'login_setting'], ['system', 'api_setting'], ['system', 'operation_log']]],
         // the ones used most first (ISS03068): the system settings, the features, the plugins, the appearance, the backup
-        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'plugin'], ['system', 'appearance'], ['system', 'backup'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'tuning'], ['system', 'maintenance'], ['system', 'scheduled_jobs'], ['system', 'mail_queue'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'sync'], ['system', 'automations'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'insights'], ['system', 'security_check']]],
+        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'plugin'], ['system', 'appearance'], ['system', 'backup'], ['system', 'safety_check_setting'], ['system', 'meili_setting'], ['system', 'tuning'], ['system', 'maintenance'], ['system', 'scheduled_jobs'], ['system', 'mail_queue'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'sync'], ['system', 'automations'], ['system', 'guests'], ['system', 'account_inactivity'], ['system', 'access_reviews'], ['system', 'log_management'], ['system', 'insights'], ['system', 'security_check'], ['system', 'storage_conversion']]],
     ];
 
     /**
@@ -49,7 +49,7 @@ class MenuArranger
      * "Admin Setting" of a site in the order of LAYOUT only while it is still in an order Exment
      * gave it (this one, or the one of the updates): never a group an administrator ordered.
      */
-    public const ADMIN_ORDER_BEFORE_800 = ['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'storage_usage', 'mail_queue', 'automations', 'insights', 'maintenance'];
+    public const ADMIN_ORDER_BEFORE_800 = ['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'storage_usage', 'mail_queue', 'automations', 'insights', 'maintenance', 'storage_conversion'];
 
     /**
      * The menus at the top and their order there (ISS03068): the trash is a page of every day
@@ -61,7 +61,7 @@ class MenuArranger
     public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-user-circle', 92], 'admin' => ['fa-cogs', 93]];
 
     /**
-     * The menu of a new site since 7.4.0 (system_template, ISS03082): the settings in the eight
+     * The menu of a new site since 8.0.0 (system_template, ISS03082): the settings in the eight
      * groups of the admin screens (the same groups as the admin area of 7.5). "admin" keeps its
      * name (Admin: Settings), so what an update or a feature adds under it still finds it.
      */
@@ -74,7 +74,7 @@ class MenuArranger
         ['admin_automation', [['system', 'workflow'], ['system', 'automations'], ['system', 'scheduled_jobs'], ['system', 'sync']]],
         ['admin_appearance', [['system', 'appearance'], ['system', 'menu']]],
         ['admin_plugins', [['system', 'plugin']]],
-        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance']]],
+        ['admin', [['system', 'system'], ['system', 'feature'], ['system', 'safety_check_setting'], ['system', 'tuning'], ['system', 'maintenance'], ['system', 'storage_conversion']]],
         ['admin_logs', [['system', 'log_management'], ['system', 'operation_log'], ['system', 'log_alerts'], ['system', 'log_integrity'], ['system', 'insights'], ['system', 'security_check']]],
         ['admin_tools', [['system', 'backup'], ['system', 'version_thinning'], ['system', 'storage_usage'], ['system', 'mail_queue']]],
     ];
@@ -92,7 +92,7 @@ class MenuArranger
         'admin_tools' => ['fa-wrench', 98, 'menu.admin_groups.tools'],
     ];
 
-    /** The groups only GROUPED_LAYOUT has: a site with one of them has the menu of 7.4.0. */
+    /** The groups only GROUPED_LAYOUT has: a site with one of them has the menu of 8.0.0. */
     public const GROUPS_SINCE_740 = ['admin_automation', 'admin_appearance', 'admin_plugins', 'admin_logs', 'admin_tools'];
 
     /** The menus of the official plugins: [plugin_name => group]. */
@@ -101,22 +101,22 @@ class MenuArranger
     /** Titles that change while they are still the ones Exment gave: menu_name => [titles of Exment, lang key of the new one] */
     public const TITLES = [
         'home' => [['HOME', 'Home'], 'menu.arrange.title_home'],
-        'master' => [['マスター管理', 'Manage Master', 'Master'], 'menu.arrange.title_master'],
+        'master' => [['マスター管理', 'Manage Master', 'Master', 'マスタ'], 'menu.arrange.title_master'],
         'admin' => [['管理者設定', 'Admin Setting'], 'menu.system_definitions.admin_system'],
     ];
 
-    /** The groups of the settings before 7.4.0 that GROUPED_LAYOUT keeps, with the lang key of their names then. */
+    /** The groups of the settings before 8.0.0 that GROUPED_LAYOUT keeps, with the lang key of their names then. */
     public const GROUPS_BEFORE_740 = ['admin_data' => 'admin_data', 'admin_user' => 'admin_user', 'admin' => 'admin_system'];
 
     protected string $table;
 
     /**
-     * @var bool|null true: the groups of 7.4.0 (GROUPED_LAYOUT), false: the layout before, null: the one the site has
+     * @var bool|null true: the groups of 8.0.0 (GROUPED_LAYOUT), false: the layout before, null: the one the site has
      */
     protected ?bool $groupedLayout;
 
     /**
-     * @param bool|null $grouped true: arrange in the groups of 7.4.0 (an administrator chose it), null: in the layout the site has
+     * @param bool|null $grouped true: arrange in the groups of 8.0.0 (an administrator chose it), null: in the layout the site has
      */
     public function __construct(?bool $grouped = null)
     {
@@ -125,7 +125,7 @@ class MenuArranger
     }
 
     /**
-     * Whether the site has the menu of 7.4.0 (the eight groups of the admin screens).
+     * Whether the site has the menu of 8.0.0 (the eight groups of the admin screens).
      */
     public function siteGrouped(): bool
     {
@@ -133,7 +133,7 @@ class MenuArranger
     }
 
     /**
-     * Whether this arranges in the groups of 7.4.0: when chosen, else when the site has them.
+     * Whether this arranges in the groups of 8.0.0: when chosen, else when the site has them.
      */
     public function grouped(): bool
     {
@@ -141,7 +141,7 @@ class MenuArranger
     }
 
     /**
-     * The layout of this site: GROUPED_LAYOUT on a site with the menu of 7.4.0, else LAYOUT.
+     * The layout of this site: GROUPED_LAYOUT on a site with the menu of 8.0.0, else LAYOUT.
      *
      * @return array<int, array{0: ?string, 1: array<int, array{0: string, 1: string}>}>
      */
@@ -151,7 +151,7 @@ class MenuArranger
     }
 
     /**
-     * The group a system menu has in the menu of 7.4.0, when the site has that menu and that
+     * The group a system menu has in the menu of 8.0.0, when the site has that menu and that
      * group (for a menu made later, e.g. when a feature is turned on), else null.
      */
     public static function groupOf(string $menuName): ?string
@@ -360,7 +360,7 @@ class MenuArranger
     }
 
     /**
-     * The groups of the settings before 7.4.0 kept by GROUPED_LAYOUT: the names of 7.4.0, while
+     * The groups of the settings before 8.0.0 kept by GROUPED_LAYOUT: the names of 8.0.0, while
      * they still have a name Exment gave them (in any language).
      *
      * @return array<int, string> id => new title

@@ -8,7 +8,7 @@ use Exceedone\Exment\Tests\TestTrait;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The first menu of a new site (system_template, ISS02819; since 7.4.0 ISS03082):
+ * The first menu of a new site (system_template, ISS02819; since 8.0.0 ISS03082):
  * the settings in the eight groups of the admin screens, the master data under
  * "Master", the file server under "Groupware". "admin" (Admin: Settings) keeps
  * its name, so what is added under it later (the migrations, the feature
@@ -46,8 +46,9 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertSame(['appearance', 'menu'], $this->children('admin_appearance'));
         $this->assertSame(['plugin'], $this->children('admin_plugins'));
         // the safety check is added under "admin" by its installer, and the table of the system logs
-        // (a site that has it, 7.0) by the migration 2026_11_18 (a test before may have made that table)
-        $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
+        // (a site that has it, 7.0) by the migration 2026_11_18 (a test before may have made that table);
+        // the storage conversion is in the system template (and added by its migration on a site before)
+        $this->assertSame(['system', 'feature', 'safety_check_setting', 'tuning', 'maintenance', 'storage_conversion'], array_values(array_diff($this->children('admin'), ['safety_check', 'system_logs'])));
         // the operation log with the log management
         $this->assertSame(['log_management', 'operation_log', 'log_alerts', 'log_integrity', 'insights', 'security_check'], $this->children('admin_logs'));
         $this->assertSame(['backup', 'version_thinning', 'storage_usage', 'mail_queue'], $this->children('admin_tools'));
@@ -71,6 +72,25 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertTrue(DB::table('admin_menu')->where('id', $elsewhere)->exists());
         $this->assertTrue(DB::table('admin_menu')->where('id', $withChild)->exists());
         $this->assertSame(['custom_table', 'studio', 'template', 'cell_style_preset', 'mail_template', 'document_layout', 'document_issuer', 'meili_setting'], array_values(array_diff($this->children('admin_data'), ['notify'])));
+    }
+
+    public function testTheSystemTemplateAndTheLayoutHaveTheStorageConversionMenuLast(): void
+    {
+        $config = json_decode(strval(file_get_contents(dirname(__DIR__, 2) . '/system_template/config.json')), true);
+        $admin = array_values(array_map(function ($m) {
+            return $m['menu_name'];
+        }, array_filter($config['admin_menu'], function ($m) {
+            return ($m['parent_name'] ?? null) === 'admin' && $m['menu_type'] === 'system';
+        })));
+        $this->assertSame('storage_conversion', end($admin));
+        $layout = collect(\Exceedone\Exment\Services\MenuArranger::LAYOUT)->first(function ($g) {
+            return $g[0] === 'admin';
+        });
+        $this->assertSame(['system', 'storage_conversion'], end($layout[1]));
+        $grouped = collect(\Exceedone\Exment\Services\MenuArranger::GROUPED_LAYOUT)->first(function ($g) {
+            return $g[0] === 'admin';
+        });
+        $this->assertSame(['system', 'storage_conversion'], end($grouped[1]));
     }
 
     public function testTheGroupsAreInOrder(): void
@@ -109,7 +129,7 @@ class NewSiteMenuGroupsTest extends FeatureTestBase
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware']));
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => []]));
         $this->assertTrue($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'groupware', 'children' => [['menu_type' => 'custom', 'uri' => 'https://example.com/']]]));
-        // a group of the admin screens of 7.4.0 with nothing in it to show
+        // a group of the admin screens of 8.0.0 with nothing in it to show
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_logs', 'children' => []]));
         $this->assertFalse($admin->visible(['menu_type' => 'parent_node', 'menu_name' => 'admin_tools']));
         // a parent an administrator made, empty: shown as before (MenuNullUriTest)

@@ -33,6 +33,9 @@ class SiteAreaMapTest extends FeatureTestBase
         $this->assertSame([], array_values(array_intersect(AreaMap::ADMIN_PATHS, AreaMap::SITE_PATHS)));
         $this->assertSame([], array_values(array_intersect(AreaMap::ADMIN_PATHS, AreaMap::NONE_PATHS)));
         $this->assertSame([], array_values(array_intersect(AreaMap::SITE_PATHS, AreaMap::NONE_PATHS)));
+        $this->assertSame([], array_values(array_intersect(AreaMap::PUBLIC_PATHS, AreaMap::ADMIN_PATHS)));
+        $this->assertSame([], array_values(array_intersect(AreaMap::PUBLIC_PATHS, AreaMap::SITE_PATHS)));
+        $this->assertSame([], array_values(array_intersect(AreaMap::PUBLIC_PATHS, AreaMap::NONE_PATHS)));
     }
 
     public function testTheAreaOfAPath(): void
@@ -46,6 +49,11 @@ class SiteAreaMapTest extends FeatureTestBase
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($p('data/customer')));
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($prefix));
         $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath($p('api/data/customer')));
+        // the pages before the login (ISS03105): where they are now
+        $this->assertSame(AreaMap::PUBLIC, AreaMap::areaOfPath('publicform/abc'));
+        $this->assertSame(AreaMap::PUBLIC, AreaMap::areaOfPath('share/token'));
+        $this->assertSame(AreaMap::PUBLIC, AreaMap::areaOfPath('receive/token'));
+        $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath('publicformapi/abc'));
         $this->assertNull(AreaMap::areaOfPath($p('not-a-screen-of-exment')));
     }
 

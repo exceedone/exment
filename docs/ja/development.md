@@ -204,3 +204,13 @@ CI（`.github/workflows/` の GitHub Actions）は、プルリクエストのた
 | 7.2.x | `develop/7.2.<n>`（7.2.x のリリースを準備しているあいだだけ） | `exceedone/exment-admin-core` の 1.x（`^1.0.6`） |
 
 どれも PHP 8.3 以上（8.4 推奨）と Laravel 13 が要ります。上の手順で `exment-admin-core` もクローンしたときは、合うブランチにします（8.0 と 8.1 は `3.x`、7.3 は `2.x`、7.2.x は `1.x`）。
+
+## Guzzle 7 と 8
+Exment 8.0 以降（と公式プラグイン）は、`guzzlehttp/guzzle` の 7.x と 8.x のどちらでも動くようにします。次のサイトは Guzzle 7 のままです。
+- 古い boilerplate から作ったサイト（`spatie/dropbox-api` と `microsoft/azure-storage-common` のため）
+- SAML ログインを使うサイト（`onelogin/php-saml` 4.6 は `phpseclib/phpseclib` 3 が要るため、`laravel/socialite` は 5.30.0、Guzzle は 7.x になります）
+
+そのため、
+- Guzzle 8 だけを受ける制約を書きません（書くなら `"guzzlehttp/guzzle": "^7.10|^8.0"` の形、または書かない）。
+- 両方にあるものだけを使います。リクエストのオプション、`Client`、`HandlerStack`、`Psr7`、`Promise\Create`、受け取る例外のクラス（`GuzzleException`・`RequestException`・`ConnectException`）です。
+- テストで、8 でコンストラクターが変わった例外（`TransferException`・`RequestException`）を作りません。両方で同じ `ConnectException($message, $request, $previous)` を使います。

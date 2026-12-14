@@ -265,8 +265,11 @@ class PluginServiceProvider extends ServiceProvider
         // (its 3rd part, the plugin id), so the next ones get ".1", ".2" at the end.
         $named = [];
         foreach (stringToArray($prefix) as $p) {
+            // "api/<uri>" under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app
+            // prefix when not set), the rest under the app prefix
+            $base = $isApi && str_starts_with(ltrim(strval($p), '/'), 'api/') ? \Exceedone\Exment\Services\Site\RoutePrefixes::apiPrefix() : config('admin.route.prefix');
             Route::group([
-                'prefix'        => url_join(config('admin.route.prefix'), $p),
+                'prefix'        => url_join($base, $p),
                 'namespace'     => 'Exceedone\Exment\Services\Plugin',
                 'middleware'    => $this->resolveRouteMiddleware($json, $isApi),
             ], function (Router $router) use ($plugin, $isApi, $defaultFunction, $pluginPage, $plugin_type, $json, &$named) {

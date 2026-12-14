@@ -46,6 +46,9 @@ env:
   EXMENT_BOILERPLATE_REPOSITORY: exceedone/exment-boilerplate
   # the parts the feature tests are run in, side by side
   FEATURE_PARTS: 3
+  # the shards the conversion tests of the hybrid storage are run in, side by side (about 40 files at
+  # 75-90 s each did not fit in 90 minutes on one job)
+  STORAGE_PARTS: 3
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -77,8 +80,8 @@ jobs:
         env:
           FULL: ${{ github.event_name != 'pull_request' }}
           # the other versions of PHP of the whole matrix (unit and feature, MySQL), and those
-          # that do not block (their failure is shown, the run stays green): develop/8.0.0 and later run on PHP 8.3 to
-          # 8.5; 8.5 does not block until their dependencies (Laravel 13) are in
+          # that do not block (their failure is shown, the run stays green): 8.0 runs on PHP 8.3 to
+          # 8.5; 8.5 does not block until the dependencies of 8.0 (Laravel 13) are in
           MORE_PHP: '8.4'
           OPTIONAL_PHP: '8.5'
         run: |
@@ -87,6 +90,7 @@ jobs:
           import json, os, sys
           default = sys.argv[1]
           parts = int(os.environ['FEATURE_PARTS'])
+          storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -95,6 +99,12 @@ jobs:
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               for test in tests:
                   add('default', default, db, test)
+          # storage: the tests of the hybrid storage that convert real tables (tests/Support/run-storage-tests.sh);
+          # they are not transactional, so they run apart from the unit and feature parts, on a database of their own,
+          # in STORAGE_PARTS shards (storage-1, storage-2, storage-3)
+          for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              for i in range(1, storage_parts + 1):
+                  add('default', default, db, f'storage-{i}')
           add('default', default, 'mysql', 'skeleton')
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
@@ -177,7 +187,7 @@ jobs:
         with:
           repository: exceedone/exment-admin-core
           # Exment 7.3 is built on the 2.x line of admin-core (ISS02862).
-          # Laravel 13: the 3.x line of admin-core (3.0.0 with develop/8.0.0 and later)
+          # Laravel 13: the 3.x line of admin-core (3.0.0 with Exment 8.0)
           ref: 3.x
           path: ./docker-exment/exment-boilerplate/exment-admin-core
 
@@ -243,7 +253,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T php cp composer.dev.json composer.json
           docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
           # admin-core 2.x (ISS02862): the boilerplate takes it as "dev-master as 1.0.x". Here
-          # dev-master stands for 3.99.0 (the newest of the 3.x line, develop/8.0.0 and later), in the json and in the lock (its alias, and the requirement
+          # dev-master stands for 3.99.0 (the newest of the 3.x line, Exment 8.0), in the json and in the lock (its alias, and the requirement
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as [12]\.[0-9.]+"/"dev-master as 3.99.0"/' -e 's/"alias": "[12]\.[0-9.]+"/"alias": "3.99.0"/' -e 's/"alias_normalized": "[12]\.[0-9.]+"/"alias_normalized": "3.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^[12]\.[0-9.]+"#"exceedone/exment-admin-core": "^3.0"#' composer.json composer.lock
@@ -283,6 +293,47 @@ jobs:
           echo "::error::the database did not accept the app user in 120 seconds"
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml logs ${{ matrix.db }} | tail -50
           exit 1
+
+      # The conversion tests wipe their database and leave tables behind: they get a database of their
+      # own, named with "test" (a guard of IsolatedConversionExecutionProvider), never the one of the
+      # other jobs' data. The root account and the app user come from the environment of the database
+      # container, so no password is written here.
+      - name: Create the database of the conversion tests
+        if: startsWith(matrix.test, 'storage-')
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
+
+      # MariaDB: the app user may read the histograms (mysql.column_stats), so the tests of the statistics check
+      # the histogram itself, not only what ANALYZE reported (ISS00064). Read only; nothing else of mysql.
+      - name: Let the conversion tests read the histograms (MariaDB)
+        if: startsWith(matrix.test, 'storage-') && matrix.db == 'mariadb'
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.mariadb.yml exec -T mariadb sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -e "GRANT SELECT ON mysql.column_stats TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
+
+      # One file per process, each on a freshly initialised database; fails when the guards do not pass
+      # (every test would skip itself) and when a file ends without its PHPUnit summary. The database
+      # host is the docker service (mysql, mariadb), which the guard accepts when it is named. Each job runs
+      # one shard of STORAGE_PARTS (the script deals the files out in turn).
+      - name: PHPUnit Test (the conversion of the hybrid storage)
+        if: startsWith(matrix.test, 'storage-')
+        # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
+        # (2026-12-11); in 2 shards a shard took 37-39 min on MySQL (about 120 s a file), so 3 shards: about 26 min
+        timeout-minutes: 60
+        working-directory: docker-exment
+        run: |
+          set -o pipefail
+          part="${{ matrix.test }}"; part="${part#storage-}"
+          docker compose -f docker-compose.yml exec -T \
+            -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
+            -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
+            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
+          # the script ends with "files run: n, failed: 0" when every file passed: without that line, it did not
+          if ! grep -qE '^files run: [1-9][0-9]*, failed: 0,' "$RUNNER_TEMP/storage.log"; then
+            echo "::error::the conversion tests ended without their summary line, or with a failure"
+            exit 1
+          fi
 
       - name: PHPUnit Test
         if: matrix.test == 'unit' || matrix.test == 'browser'

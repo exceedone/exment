@@ -89,7 +89,7 @@ class AiGuardAllowTest extends ApiTestBase
     {
         \Auth::forgetGuards();
         System::clearRequestSession();
-        $response = $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        $response = $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $bearer",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',

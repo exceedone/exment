@@ -328,13 +328,25 @@ EOT;
             $throttle = (int) System::safety_check_resend_throttle_minutes();
             if ($throttle > 0) {
                 $cutoff = now()->subMinutes($throttle)->format('Y-m-d H:i:s');
-                $reserved = \DB::table(getDBTableName($eventTable))
-                    ->where('id', $event->id)
-                    ->where(function ($query) use ($cutoff) {
-                        $query->whereNull('value->resent_at')
-                            ->orWhere('value->resent_at', '<=', $cutoff);
-                    })
-                    ->update(['value->resent_at' => now()->format('Y-m-d H:i:s')]);
+                $eventDbTable = getDBTableName($eventTable);
+                // hybrid storage (ISS00064): a converted table keeps resent_at in its typed column too;
+                // the JSON statement runs under the storage write protocol and the column follows it
+                $reserved = \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
+                    $eventDbTable,
+                    function () use ($eventDbTable, $event, $cutoff) {
+                        return \DB::table($eventDbTable)
+                            ->where('id', $event->id)
+                            ->where(function ($query) use ($cutoff) {
+                                $query->whereNull('value->resent_at')
+                                    ->orWhere('value->resent_at', '<=', $cutoff);
+                            })
+                            ->update(['value->resent_at' => now()->format('Y-m-d H:i:s')]);
+                    },
+                    null,
+                    function ($storageTable) use ($eventDbTable, $event) {
+                        \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $eventDbTable, $event->id, 'resent_at');
+                    }
+                );
                 if (!$reserved) {
                     $eventLock->release();
                     admin_toastr(exmtrans('safety.message_resend_throttled', ['minutes' => $throttle]), 'error');

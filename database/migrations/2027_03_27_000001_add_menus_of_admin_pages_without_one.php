@@ -12,7 +12,7 @@ return new class extends Migration
      * from the system template.
      *
      * A site that does not have one gets it at the end of its group: the group of the admin
-     * screens of 7.4.0 when the site has it, else the group of the settings before it has
+     * screens of 8.0.0 when the site has it, else the group of the settings before it has
      * ("Settings: Data & Screens", "Settings: Users & Permissions", "Admin Setting"). Nothing
      * else moves. A site with none of those groups gets nothing. Who sees them: the system
      * administrators, and only when the feature is used (Features: hidden while it is off).

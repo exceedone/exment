@@ -367,7 +367,7 @@ class MaintenanceModeTest extends FeatureTestBase
         $this->get(admin_url(''))->assertStatus(503);
         $this->get(admin_urls('auth', 'login'))->assertStatus(503);
         // the API without a token: 503, not 401
-        $this->getJson(admin_urls('api', 'table'))->assertStatus(503)->assertJson(['code' => 'maintenance']);
+        $this->getJson(exment_api_urls('api', 'table'))->assertStatus(503)->assertJson(['code' => 'maintenance']);
         // from outside
         $this->postJson(admin_urls('line', 'webhook'), [])->assertStatus(503);
         $this->get(admin_urls('safety', 'answer'))->assertStatus(503);

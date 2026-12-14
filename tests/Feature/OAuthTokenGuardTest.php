@@ -40,7 +40,7 @@ class OAuthTokenGuardTest extends ApiTestBase
 
         [$client_id, $client_secret] = $this->getClientIdAndSecretAndKey();
 
-        $this->post(admin_urls('oauth', 'token'), [
+        $this->post(exment_api_urls('oauth', 'token'), [
             'grant_type' => 'api_key',
             'client_id' => $client_id,
             'client_secret' => $client_secret,

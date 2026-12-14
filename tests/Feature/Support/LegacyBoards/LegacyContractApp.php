@@ -11,7 +11,7 @@ use Exceedone\Exment\Services\Features;
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
  * the page made by the database must give the same figures and lists.
  *
- * The page of the contracts (the contract pack of 7.4, made an application): the contracts in
+ * The page of the contracts (the contract pack of 8.0, made an application): the contracts in
  * force, the ones that end soon, the ones whose notice of cancellation is due soon, and their
  * amounts. Read from the table of the pack ("legal_contract"), as the person who looks may read it
  * (the permissions of the table). Off until it is turned on in Feature management.

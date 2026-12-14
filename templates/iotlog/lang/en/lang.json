@@ -148,7 +148,7 @@
                 {
                     "row_no": "1",
                     "column_no": "1",
-                    "dashboard_box_view_name": "Infomation List"
+                    "dashboard_box_view_name": "Information List"
                 },
                 {
                     "row_no": "2",
@@ -175,7 +175,7 @@
             "menu_name": "hardware"
         },
         {
-            "title": "Hardware-Serial infomation",
+            "title": "Hardware-Serial information",
             "menu_type": "table",
             "menu_name": "hardware-serial"
         },

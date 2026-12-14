@@ -11,7 +11,7 @@ use Exceedone\Exment\Services\SystemRequire\Security\SamlLibrarySecurity;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 
 /**
- * onelogin/php-saml is only suggested by Exment 7.4: a site with a SAML login setting and without
+ * onelogin/php-saml is only suggested by Exment 8.0: a site with a SAML login setting and without
  * the library is told what to install (the error of the login, exment:update, the security check).
  */
 class SamlLibraryMissingTest extends FeatureTestBase
@@ -65,7 +65,7 @@ class SamlLibraryMissingTest extends FeatureTestBase
         $this->assertTrue(SamlAuth::missingForSettings());
         $item = new SamlLibrarySecurity();
         $this->assertSame(SystemRequireResult::WARNING, $item->checkResult());
-        $this->assertSame('composer require onelogin/php-saml:^4.3', $item->getFixText());
+        $this->assertSame('composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0', $item->getFixText());
         $this->assertStringContainsString('onelogin/php-saml', strval($item->getMessage()));
 
         // installed: nothing to tell
@@ -82,7 +82,7 @@ class SamlLibraryMissingTest extends FeatureTestBase
             LoginSetting::getSamlAuth('saml-library-test');
             $this->fail('no exception');
         } catch (\Exception $e) {
-            $this->assertStringContainsString('composer require onelogin/php-saml:^4.3', $e->getMessage());
+            $this->assertStringContainsString('composer require -W onelogin/php-saml:^4.6 laravel/socialite:5.30.0', $e->getMessage());
         }
     }
 }

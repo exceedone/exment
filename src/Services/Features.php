@@ -74,6 +74,14 @@ class Features
     public const CONTRACT = 'contract';
     /** The site design: the settings and the screens of every day apart, themes (ISS03011). */
     public const SITE_THEME = 'site_theme';
+    /**
+     * The three layers of the screens (ISS03105): the settings in their own place (the manage
+     * prefix), the bar at the top, the public site. Registered and off; hidden until a screen
+     * uses them.
+     */
+    public const ADMIN_AREA = 'admin_area';
+    public const ADMIN_BAR = 'admin_bar';
+    public const PUBLIC_SITE = 'public_site';
 
     /** The key of the menu flag of a plugin in the setting. */
     public const PLUGIN_PREFIX = 'plugin:';
@@ -334,7 +342,7 @@ class Features
         ]);
         // the favorites and the search of the left menu (Services\MenuFavorites, ISS00357): off
         // until it is turned on; for every user, or the role groups chosen
-        // the page of the contracts (Services\ContractApp): the contract pack of 7.4 made an application;
+        // the page of the contracts (Services\ContractApp): the contract pack of 8.0 made an application;
         // off until it is turned on; the people see the contracts they may read
         // the page of the sales outlook (Services\SalesApp): the sales pack made an application; off
         // until it is turned on; the people see what they may read of its tables
@@ -667,6 +675,35 @@ class Features
             // the whole site: not given to some of the users
             'who' => false,
         ]);
+        // the three layers of the screens (ISS03105, Services\Site\RoutePrefixes). Off, and hidden
+        // ("hidden": not on Feature management, not told as new) until a screen uses them. Their
+        // URLs answer "not found" while they are off: the settings in their own place under the
+        // app prefix ("<app>/manage" when EXMENT_MANAGE_ROUTE_PREFIX is not set), the bar from webapi.
+        // The public pages are outside the app prefix: their routes ask it themselves
+        // ("admin.feature:public_site", Site\PublicFormPaths)
+        $core[static::ADMIN_AREA] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_area',
+            'description' => 'exment::exment.feature.features.admin_area_help',
+            'endpoints' => [Site\RoutePrefixes::MANAGE_SEGMENT],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        $core[static::ADMIN_BAR] = static::definition([
+            'label' => 'exment::exment.feature.features.admin_bar',
+            'description' => 'exment::exment.feature.features.admin_bar_help',
+            'endpoints' => ['admin_bar'],
+            'api' => ['admin_bar'],
+            'who' => false,
+            'hidden' => true,
+        ]);
+        // the public site: on Feature management since the public forms use it (they open under
+        // the public prefix too, "<public>/forms/{key}"; the old "/publicform/{key}" stays). Off
+        $core[static::PUBLIC_SITE] = static::definition([
+            'label' => 'exment::exment.feature.features.public_site',
+            'description' => 'exment::exment.feature.features.public_site_help',
+            'manual' => 'publicform',
+            'who' => false,
+        ]);
         // maintenance mode (Services\MaintenanceMode): the system administrators only
         $core[MaintenanceMode::FEATURE] = static::definition([
             'label' => 'exment::exment.feature.features.maintenance_mode',
@@ -741,6 +778,19 @@ class Features
             'manual' => 'column',
             'who' => false,
         ]);
+        // the typed (physical) columns of the hybrid storage (ISS00064): the conversion of a table and the
+        // creation of a table with typed columns. Listed only when the server allows it
+        // (EXMENT_STORAGE_CONVERSION_ENABLED); off until it is turned on. No endpoints: the conversion page
+        // stays open for the steps back to JSON (Storage\ConversionSwitch). Its menu (storage_conversion, in
+        // "Admin Setting") shows while it is on, so Feature management shows it as the menu of the feature
+        if (Storage\ConversionSwitch::serverEnabled()) {
+            $core[Storage\ConversionSwitch::FEATURE] = static::definition([
+                'label' => 'exment::exment.feature.features.storage_conversion',
+                'description' => 'exment::exment.feature.features.storage_conversion_help',
+                'menu' => 'storage_conversion',
+                'who' => false,
+            ]);
+        }
         return $core;
     }
 
@@ -998,6 +1048,8 @@ class Features
             'plugin' => array_get($definition, 'plugin'),
             'existing' => boolval(array_get($definition, 'existing', false)),
             'default' => boolval(array_get($definition, 'default', false)),
+            // not shown yet (no screen uses it): not on Feature management, not told as new
+            'hidden' => boolval(array_get($definition, 'hidden', false)),
             'who' => boolval(array_get($definition, 'who', true)),
             'requires' => is_string($requires) && $requires !== '' ? $requires : null,
             'manual' => static::manualOf(array_get($definition, 'manual')),
@@ -1548,7 +1600,7 @@ class Features
         $used = static::enabled($key);
         $status = $used ? 403 : 404;
         $message = strval(exmtrans($used ? 'feature.message_not_allowed' : 'feature.message_not_used'));
-        if ($request->expectsJson() || $request->ajax() || $request->is(trim(strval(config('admin.route.prefix')) . '/api', '/') . '/*')) {
+        if ($request->expectsJson() || $request->ajax() || \Exceedone\Exment\Services\Site\RoutePrefixes::isApiPath($request->path())) {
             return response()->json(['result' => false, 'message' => $message, 'toastr' => $message], $status, [static::DENIED_HEADER => $key]);
         }
 
@@ -1601,12 +1653,10 @@ class Features
     {
         // the routes match the decoded path (/admin/%73tudio is /admin/studio)
         $path = trim(rawurldecode($request->decodedPath()), '/');
-        $prefix = trim(strval(config('admin.route.prefix')), '/');
-        if ($prefix !== '') {
-            if ($path !== $prefix && !str_starts_with($path, $prefix . '/')) {
-                return null;
-            }
-            $path = ltrim(substr($path, strlen($prefix)), '/');
+        // after the app prefix, or after the API's own prefix for "api/" (EXMENT_API_ROUTE_PREFIX)
+        $path = \Exceedone\Exment\Services\Site\RoutePrefixes::relativePath($path);
+        if ($path === null) {
+            return null;
         }
         $api = false;
         foreach (['api/', 'webapi/'] as $segment) {

@@ -71,9 +71,10 @@ class ApiContentType
      */
     public static function apiPath(Request $request): string
     {
-        $prefix = trim(url_join(config('admin.route.prefix'), 'api'), '/');
+        // under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105; the app prefix when not set)
         $path = trim($request->path(), '/');
-        return $prefix !== '' && str_starts_with($path, $prefix . '/') ? substr($path, strlen($prefix) + 1) : $path;
+        $rest = \Exceedone\Exment\Services\Site\RoutePrefixes::relativePath($path);
+        return $rest !== null && str_starts_with($rest, 'api/') ? substr($rest, 4) : $path;
     }
 
     public static function isMcp(Request $request): bool

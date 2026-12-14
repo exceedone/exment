@@ -72,7 +72,7 @@ expect 0 'help in Japanese' --help --lang ja
 has 'help in Japanese' 'オプション'
 expect 0 'version' --version
 
-# 7.4: PHP 8.3 at least, pdftotext for the search of the attachments, Meilisearch only with --lock
+# Exment 8.0: PHP 8.3 at least, pdftotext for the search of the attachments, Meilisearch only with --lock
 expect 1 'meilisearch without --lock' --meilisearch --dry-run --non-interactive
 has 'meilisearch goes with --lock' '--lock --meilisearch'
 
@@ -120,7 +120,7 @@ has 'steps with HTTPS' '==> [14/14]'
 expect 0 'dry run, MySQL' --dry-run --non-interactive --db mysql
 has 'MySQL server' 'mysql-server'
 
-# 7.4 needs MariaDB 10.11 / MySQL 8.0: Ubuntu 22.04's MariaDB (10.6) stops before anything is done
+# Exment 8.0 needs MariaDB 10.11 / MySQL 8.0: Ubuntu 22.04's MariaDB (10.6) stops before anything is done
 if [ "$ID" = 'ubuntu' ] && [ "$VERSION_ID" = '22.04' ]; then
     expect 1 'MariaDB of Ubuntu 22.04 is too old' --dry-run --non-interactive --db mariadb
     has 'says what is needed' 'MariaDB 10.11 or later'

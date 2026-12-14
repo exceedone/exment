@@ -38,8 +38,8 @@
         },
         {
             "table_name": "client_manage",
-            "table_view_name": "Client infomation",
-            "description": "Client infomation",
+            "table_view_name": "Client information",
+            "description": "Client information",
             "custom_columns": [
                 {
                     "column_name": "major_class",
@@ -133,7 +133,7 @@
             "menu_name": "minor_class"
         },
         {
-            "title": "Client infomation",
+            "title": "Client information",
             "menu_type": "table",
             "menu_name": "client_manage"
         }

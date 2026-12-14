@@ -466,7 +466,7 @@ class FileServerDavTest extends FeatureTestBase
         System::features([Features::API_KEYS => ['enabled' => true, 'role_groups' => null], Features::FILE_SERVER => ['enabled' => true], Features::FILE_SERVER_DAV => ['enabled' => true]]);
         System::clearCache();
         Features::reset();
-        $apiAnswer = $this->withHeaders(['Authorization' => 'Bearer ' . $me[1], 'X-Requested-With' => 'XMLHttpRequest'])->get(admin_url('api/me'));
+        $apiAnswer = $this->withHeaders(['Authorization' => 'Bearer ' . $me[1], 'X-Requested-With' => 'XMLHttpRequest'])->get(exment_api_url('api/me'));
         $this->assertContains($apiAnswer->getStatusCode(), [401, 403]);
         $this->flushHeaders();
 

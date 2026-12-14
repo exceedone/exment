@@ -376,6 +376,14 @@ class MenuVisibility
             }
         }
 
+        // the page of the storage conversion: only where the conversion is offered (the permission, the system
+        // administrator only, is checked below like any page; the page and its actions check both again)
+        if (array_get($item, 'menu_type') == MenuType::SYSTEM
+            && array_get($item, 'menu_name') === 'storage_conversion'
+            && !app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
+            return false;
+        }
+
         // if organization and not use org setting, return false
         if (array_get($item, 'menu_type') == MenuType::TABLE
             && array_get($item, 'table_name') == SystemTableName::ORGANIZATION
@@ -396,7 +404,7 @@ class MenuVisibility
         // in it to show: the menus of the features turned off are taken out of
         // the tree before this, and a template or a plugin may make the group
         // before anything goes in it. A parent an administrator made empty
-        // still shows, as before. The same for the groups of the admin screens of the menu of 7.4.0
+        // still shows, as before. The same for the groups of the admin screens of the menu of 8.0.0
         // (MenuArranger::GROUPS_SINCE_740), e.g. when every feature of one is off.
         if (array_get($item, 'menu_type') == MenuType::PARENT_NODE
             && empty(array_get($item, 'children'))

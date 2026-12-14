@@ -13,6 +13,7 @@ use Laravel\Passport\Bridge;
 use Laravel\Passport\Bridge\RefreshTokenRepository;
 use League\OAuth2\Server\AuthorizationServer;
 use Laravel\Passport\Passport;
+use Exceedone\Exment\Services\Site\RoutePrefixes;
 
 class RouteOAuthServiceProvider extends ServiceProvider
 {
@@ -60,6 +61,12 @@ class RouteOAuthServiceProvider extends ServiceProvider
                 'uses' => 'DenyAuthorizationController@deny',
             ]);
         });
+
+        // the API elsewhere (EXMENT_API_ROUTE_PREFIX): "<api>/oauth/authorize" (beside
+        // "<api>/oauth/token") goes to the consent screen under the app prefix, with its query
+        if (RoutePrefixes::apiSeparated()) {
+            Route::get(url_join(RoutePrefixes::apiPrefix(), 'oauth', 'authorize'), [\Exceedone\Exment\Controllers\TopController::class, 'oauthAuthorize']);
+        }
     }
 
     /**
@@ -160,7 +167,8 @@ class RouteOAuthServiceProvider extends ServiceProvider
     protected function getOauthDefaultOptions()
     {
         return [
-            'prefix' => url_join(config('admin.route.prefix'), 'oauth'),
+            // the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105): the app prefix when not set
+            'prefix' => url_join(RoutePrefixes::apiPrefix(), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
             'middleware' => 'adminapi'
         ];
@@ -171,7 +179,7 @@ class RouteOAuthServiceProvider extends ServiceProvider
     protected function getOauthAnonymousOptions()
     {
         return [
-            'prefix' => url_join(config('admin.route.prefix'), 'oauth'),
+            'prefix' => url_join(RoutePrefixes::apiPrefix(), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
             'middleware' => ['adminapi_anonymous'],
         ];
@@ -182,6 +190,9 @@ class RouteOAuthServiceProvider extends ServiceProvider
     protected function getOauthWebOptions()
     {
         return [
+            // with the login of the screens: the cookie of the session has the path of the app
+            // prefix (exment-admin-core Session), so these stay under it even when the API is
+            // elsewhere (EXMENT_API_ROUTE_PREFIX); forAuthorization() sends the API's place here
             'prefix' => url_join(config('admin.route.prefix'), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
             'middleware' => ['adminweb', 'adminapioauth'],

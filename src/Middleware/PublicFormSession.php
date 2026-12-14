@@ -42,7 +42,7 @@ class PublicFormSession extends \ExmentAdminCore\Admin\Middleware\Session
         if ($public_form) {
             $path .= '/' . trim($public_form->getBasePath(), '/');
         } else {
-            $path .= '/' . url_join(public_form_base_path(), make_uuid());
+            $path .= '/' . url_join(\Exceedone\Exment\Services\Site\PublicFormPaths::base(), make_uuid());
         }
 
         return $path;

@@ -46,7 +46,7 @@ PPA_LIST='/etc/apt/sources.list.d/exment-ondrej-php.list'
 PPA_KEY_FILE=${EXMENT_INSTALL_PPA_KEY_FILE:-}
 # the PHP Exment needs: at least this (and the php_min of the release), below PHP_MAX
 PHP_MIN_DEFAULT='8.3'
-# the database Exment 7.4 needs (Define::DATABASE_VERSION "min"): exment:install stops below it
+# the database Exment 8.0 needs (Define::DATABASE_VERSION "min"): exment:install stops below it
 MARIADB_MIN='10.11'
 MYSQL_MIN='8.0'
 PHP_MAX='8.5'
@@ -692,7 +692,7 @@ check_db_version() {
         name='MySQL'
     fi
     if [ -n "$version" ] && ! ver_ge "$version" "$min"; then
-        die "$(m "This server has $name $version: Exment 7.4 needs $name $min or later. Nothing was changed. Update the database server, or use --db external with a database of a supported version." "このサーバーの $name は $version です。Exment 7.4 には $name $min 以上が要ります。何も変えていません。データベースのサーバーを新しくするか、対応する版のデータベースを --db external で使ってください。")"
+        die "$(m "This server has $name $version: Exment 8.0 needs $name $min or later. Nothing was changed. Update the database server, or use --db external with a database of a supported version." "このサーバーの $name は $version です。Exment 8.0 には $name $min 以上が要ります。何も変えていません。データベースのサーバーを新しくするか、対応する版のデータベースを --db external で使ってください。")"
     fi
 }
 
@@ -809,7 +809,7 @@ validate_options() {
 }
 
 # the database: the one asked, or on its own the one of the server (MariaDB 10.11 or later where
-# the distribution has it; Ubuntu 22.04 has 10.6, so MySQL 8.0 there). Exment 7.4 needs MariaDB
+# the distribution has it; Ubuntu 22.04 has 10.6, so MySQL 8.0 there). Exment 8.0 needs MariaDB
 # 10.11 / MySQL 8.0: an older one stops the run here, before anything is changed.
 choose_db() {
     local existing
@@ -836,7 +836,7 @@ choose_db() {
     if [ "$DB_SERVER_WAS_THERE" = 1 ]; then
         check_db_version "$DB_KIND" "$(existing_db_version)"
     elif [ "$DB_KIND" = 'mariadb' ] && [ "$OS_FAMILY" = 'debian' ] && [ "$OS_VERSION" = '22.04' ]; then
-        die "$(m "Ubuntu 22.04 has MariaDB 10.6: Exment 7.4 needs MariaDB $MARIADB_MIN or later. Nothing was changed. Use --db mysql (MySQL 8.0, the default here), or --db external." "Ubuntu 22.04 の MariaDB は 10.6 です。Exment 7.4 には MariaDB $MARIADB_MIN 以上が要ります。何も変えていません。--db mysql（MySQL 8.0。ここでの標準）か --db external を使ってください。")"
+        die "$(m "Ubuntu 22.04 has MariaDB 10.6: Exment 8.0 needs MariaDB $MARIADB_MIN or later. Nothing was changed. Use --db mysql (MySQL 8.0, the default here), or --db external." "Ubuntu 22.04 の MariaDB は 10.6 です。Exment 8.0 には MariaDB $MARIADB_MIN 以上が要ります。何も変えていません。--db mysql（MySQL 8.0。ここでの標準）か --db external を使ってください。")"
     fi
     if [ "$DB_KIND" = 'mariadb' ]; then
         DB_SERVICE='mariadb'
@@ -939,7 +939,7 @@ preflight() {
     fi
     # RHEL 9: MariaDB 10.11 is a module stream (9.4 or later); the default stream (10.5) is too old
     if [ "$DRY_RUN" = 0 ] && [ "$OS_FAMILY" = 'rhel' ] && [ "$DB_KIND" = 'mariadb' ] && [ "$DB_SERVER_WAS_THERE" = 0 ] && ! mariadb_stream_offered; then
-        problems+=("$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 7.4 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 7.4 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")")
+        problems+=("$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 8.0 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 8.0 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")")
     fi
     # port 80: another web server (as Apache) would stop nginx from starting
     if have ss; then
@@ -1196,7 +1196,7 @@ EOF
     elif [[ " $streams " == *' 8.3 '* ]]; then
         PHP_VER='8.3'
     else
-        die "$(m "This server has no PHP 8.3 or 8.4 (module streams: ${streams:-none}). Exment 7.4 needs PHP 8.3 or later (RHEL 9.4 or later offers it)." "このサーバーには PHP 8.3 も 8.4 もありません（モジュール: ${streams:-なし}）。Exment 7.4 には PHP 8.3 以上が要ります（RHEL 9.4 以降にあります）。")"
+        die "$(m "This server has no PHP 8.3 or 8.4 (module streams: ${streams:-none}). Exment 8.0 needs PHP 8.3 or later (RHEL 9.4 or later offers it)." "このサーバーには PHP 8.3 も 8.4 もありません（モジュール: ${streams:-なし}）。Exment 8.0 には PHP 8.3 以上が要ります（RHEL 9.4 以降にあります）。")"
     fi
     if ! ver_ge "$PHP_VER" "$REL_PHP_MIN"; then
         die "$(m "Exment $REL_VERSION needs PHP $REL_PHP_MIN; this server has PHP $PHP_VER at most." "Exment $REL_VERSION には PHP $REL_PHP_MIN が要りますが、このサーバーの PHP は $PHP_VER までです。")"
@@ -1207,7 +1207,7 @@ EOF
     if [ "$DB_KIND" = 'mariadb' ] && [ "$DB_SERVER_WAS_THERE" = 0 ]; then
         # checked before anything was changed (preflight); checked again here
         if [ "$DRY_RUN" = 0 ] && ! mariadb_stream_offered; then
-            die "$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 7.4 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 7.4 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")"
+            die "$(m "MariaDB $MARIADB_MIN is not offered here (dnf module list mariadb), and Exment 8.0 needs it. Use --db mysql (MySQL 8.0), or --db external." "ここには MariaDB $MARIADB_MIN がありません（dnf module list mariadb）。Exment 8.0 には必要です。--db mysql（MySQL 8.0）か --db external を使ってください。")"
         fi
         run dnf -y -q module reset mariadb
         run dnf -y -q module enable "mariadb:$MARIADB_MIN"

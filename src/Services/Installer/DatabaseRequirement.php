@@ -8,7 +8,7 @@ use Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity;
 /**
  * The database this version of Exment needs (Define::DATABASE_VERSION "min"): the web installer
  * checks it on its form (DatabaseForm); exment:install and exment:update check it here, before they
- * change anything, so an update to 7.4 on MySQL 5.7 stops with a message instead of failing half way.
+ * change anything, so an update to 8.0 on MySQL 5.7 stops with a message instead of failing half way.
  */
 class DatabaseRequirement
 {

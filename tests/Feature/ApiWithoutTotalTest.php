@@ -18,31 +18,31 @@ class ApiWithoutTotalTest extends ApiTestBase
 
     public function testDataList(): void
     {
-        $this->assertSamePages(admin_urls('api', 'data', 'custom_value_access_all'), ['count' => 7]);
+        $this->assertSamePages(exment_api_urls('api', 'data', 'custom_value_access_all'), ['count' => 7]);
     }
 
     public function testDataListOrdered(): void
     {
-        $this->assertSamePages(admin_urls('api', 'data', 'custom_value_access_all'), ['count' => 9, 'orderby' => 'id desc']);
+        $this->assertSamePages(exment_api_urls('api', 'data', 'custom_value_access_all'), ['count' => 9, 'orderby' => 'id desc']);
     }
 
     public function testDataListAsUser(): void
     {
         // the records a user may see: the permissions filter both the same
         $token = $this->getUser1AccessToken([ApiScope::VALUE_READ]);
-        $this->assertSamePages(admin_urls('api', 'data', 'custom_value_edit'), ['count' => 6], $token);
+        $this->assertSamePages(exment_api_urls('api', 'data', 'custom_value_edit'), ['count' => 6], $token);
     }
 
     public function testDataQuery(): void
     {
-        $this->assertSamePages(admin_urls('api', 'data', 'custom_value_access_all', 'query'), ['q' => 'index', 'count' => 8]);
+        $this->assertSamePages(exment_api_urls('api', 'data', 'custom_value_access_all', 'query'), ['q' => 'index', 'count' => 8]);
     }
 
     public function testViewData(): void
     {
         $custom_view = CustomView::where('view_view_name', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL . '-view-all')->first();
         $this->assertNotNull($custom_view);
-        $this->assertSamePages(admin_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid), ['count' => 5]);
+        $this->assertSamePages(exment_api_urls('api', 'viewdata', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $custom_view->suuid), ['count' => 5]);
     }
 
     public function testWithTotalIsAsBefore(): void
@@ -50,7 +50,7 @@ class ApiWithoutTotalTest extends ApiTestBase
         // total=1, or no total: as it always was
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         foreach (['', '&total=1'] as $param) {
-            $json = $this->getJsonOf(admin_urls('api', 'data', 'custom_value_access_all') . '?count=5' . $param, $token);
+            $json = $this->getJsonOf(exment_api_urls('api', 'data', 'custom_value_access_all') . '?count=5' . $param, $token);
             $this->assertArrayHasKey('total', $json);
             $this->assertArrayHasKey('last_page', $json);
         }

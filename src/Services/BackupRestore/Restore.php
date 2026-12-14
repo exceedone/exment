@@ -13,6 +13,8 @@ use Exceedone\Exment\Services\ZipService;
 use Exceedone\Exment\Storage\Disk\BackupDiskService;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Services\BulkLoad\BulkLoadContext;
+use Exceedone\Exment\Services\BulkLoad\BulkLoadPreflight;
 use Exceedone\Exment\Model\CustomTable;
 use File;
 
@@ -168,8 +170,14 @@ class Restore
             // unzip backup file (the stage "extract" starts when the file is checked)
             $this->unzipFile($file, $tmp);
 
+            // ask before the first table, file or .env of this installation is replaced
+            $this->preflight($file);
+
             // a backup of a newer Exment is not restored: nothing is changed yet
             $this->refuseNewerBackup();
+            // a backup whose database cannot be brought to this version (4.x or older, no rows of
+            // the migrations): refused here, nothing is changed yet
+            $this->refuseUnusableBackup();
 
             // before anything is changed: every file to import has data, and the client connects
             \ExmentDB::checkRestore($this->diskService->tmpDiskItem()->dirFullPath());
@@ -206,6 +214,8 @@ class Restore
             // copy env
             $progress->stage('finish', 2);
             $this->updateEnv();
+            // the APP_KEY of the backup is used from here (migrate and exment:update encrypt with it)
+            $this->useRestoredAppKey($progress);
             // the secrets the backup did not carry, and this server does not have (ISS00152)
             $missing = $this->missingSecrets();
             if (count($missing) > 0) {
@@ -252,6 +262,8 @@ class Restore
                 if (!$this->runUpdate($progress)) {
                     $result = -1;
                 }
+                // the encrypted values of the backup: read with the keys of this site?
+                $this->checkReadableValues($progress);
             }
 
             // after migrate: the views read the columns of the current schema
@@ -477,6 +489,8 @@ class Restore
         try {
             // --force: this runs unattended (queue worker, cron applier, CLI restore), and
             // migrate refuses to touch a production database without it.
+            // the schema of the backup, not the one this process started with
+            SchemaCheck::forgetProcessCaches();
             $before = static::ranMigrations();
             $exitCode = \Artisan::call('migrate', ['--force' => true]);
             $output = \Artisan::output();
@@ -511,6 +525,37 @@ class Restore
     }
 
     /**
+     * BulkLoadPreflight for this restore: the target is the whole database of the connection;
+     * the tables the unzipped backup holds data files for are backup metadata. Throws to refuse.
+     *
+     * @param string|null $file
+     */
+    protected function preflight($file): void
+    {
+        $directory = $this->diskService->tmpDiskItem()->dirFullPath();
+        $definition = config('exment.backup_info.def_file');
+        $tables = [];
+        if (\File::isDirectory($directory)) {
+            foreach (\File::files($directory) as $item) {
+                if (!preg_match('/\.(sql|tsv)$/i', $item->getFilename()) || $item->getFilename() === $definition) {
+                    continue;
+                }
+                $tables[] = $item->getBasename('.' . $item->getExtension());
+            }
+        }
+        $tables = array_values(array_unique($tables));
+        sort($tables);
+
+        app(BulkLoadPreflight::class)->check(BulkLoadContext::restore(
+            \DB::getDefaultConnection(),
+            is_null($file) ? null : strval($file),
+            $directory,
+            $tables,
+            is_string($definition) && \File::exists(path_join($directory, $definition))
+        ));
+    }
+
+    /**
      * After migrate: the tables with rows set aside for a migration of the application, back under
      * their names. False (told) when one stays under its kept name.
      */
@@ -537,7 +582,7 @@ class Restore
     protected function runUpdate(RunProgress $progress): bool
     {
         try {
-            $exitCode = \Artisan::call('exment:update', ['--force' => true]);
+            $exitCode = \Artisan::call('exment:update', ['--force' => true, '--no-composer' => true]);
         } catch (\Throwable $e) {
             \Log::error('Restore: exment:update threw after restoring the database.', ['exception' => $e]);
             $progress->error(strval(exmtrans('backup.message.restore_update_failed')));
@@ -1195,7 +1240,7 @@ class Restore
 
     /**
      * Whether a backup whose Exment version could not be compared is clearly of an older line of
-     * Exment than this one: it has no version file (backups before 7.3.2 did not write it), or the
+     * Exment than this one: it has no version file (backups of 6.x and older did not write it), or the
      * Laravel version it records is of an older major version than the running one (7.3 runs on
      * Laravel 12, 8.0 on Laravel 13).
      */
@@ -1233,6 +1278,7 @@ class Restore
         }
         try {
             $json = $zip->getFromName(Define::BACKUP_VERSION_FILE);
+            $unusable = BackupCompatibility::problemOfZip($zip);
         } finally {
             $zip->close();
         }
@@ -1240,6 +1286,107 @@ class Restore
         $current = \Exment::getExmentCurrentVersion();
         if (static::isNewerExmentVersion($backup, $current) === true) {
             throw static::newerBackupException(strval($backup), strval($current));
+        }
+        if (isset($unusable)) {
+            throw RestoreFailedException::nothingChanged($unusable);
+        }
+    }
+
+    /**
+     * Stop the restore of a backup whose database cannot be brought to this version
+     * (BackupCompatibility): made by Exment 4.x or older, or without the rows of the migrations.
+     *
+     * @throws RestoreFailedException nothing was restored
+     */
+    protected function refuseUnusableBackup(): void
+    {
+        $dir = $this->diskService->tmpDiskItem()->dirFullPath();
+        $def = path_join($dir, strval(config('exment.backup_info.def_file', 'table_definition.sql')));
+        $file = path_join($dir, BackupCompatibility::migrationsFile());
+        $sql = \File::exists($file) ? strval(\File::get($file)) : null;
+        $migrations = is_null($sql) ? [] : BackupCompatibility::migrationsIn($sql);
+        $this->progress()->info('check: the migrations of the backup', [
+            'count' => count($migrations),
+            'newest' => BackupCompatibility::newest($migrations) ?? '(none)',
+        ]);
+        $problem = BackupCompatibility::problem(\File::exists($def), $sql, fn () => strval(\File::get($def)));
+        if (isset($problem)) {
+            throw RestoreFailedException::nothingChanged($problem);
+        }
+    }
+
+    /**
+     * After .env is restored: its APP_KEY (the one of the backup) for the rest of this process.
+     * The migrations and exment:update after the restore encrypt values (the tokens of the shared
+     * links, the secrets moved): with the key this process started with, those values could not
+     * be read by the restored site.
+     */
+    protected function useRestoredAppKey(RunProgress $progress): void
+    {
+        $env = \File::exists(base_path('.env')) ? strval(\File::get(base_path('.env'))) : '';
+        if (preg_match('/^[ \t]*APP_KEY[ \t]*=[ \t]*"?([^"\r\n]*)"?/m', $env, $m) !== 1) {
+            return;
+        }
+        $key = trim($m[1]);
+        if ($key === '' || hash_equals(strval(config('app.key')), $key)) {
+            return;
+        }
+        static::useAppKey($key);
+        $progress->info('the APP_KEY of the restored .env is used for the rest of the restore (migrate, update)');
+    }
+
+    /**
+     * Use an APP_KEY in this process: the config, and the encrypter made again with it.
+     */
+    public static function useAppKey(string $key): void
+    {
+        config(['app.key' => $key]);
+        app()->forgetInstance('encrypter');
+        \Illuminate\Support\Facades\Facade::clearResolvedInstance('encrypter');
+    }
+
+    /**
+     * After the update: whether the encrypted values of the restored data are read with the keys of
+     * this site. Values encrypted with the APP_KEY of another site (a backup without .env, or the
+     * APP_KEY changed by hand), and values of encrypted columns whose keys (DATA_ENCRYPTION_KEYS)
+     * this site does not have, are told with the steps; the run ends as "warning". Counts and key
+     * ids only, never a value.
+     */
+    protected function checkReadableValues(RunProgress $progress): void
+    {
+        try {
+            $unreadable = [];
+            foreach (\Exceedone\Exment\Services\Encryption\AppKeyMigration::status() as $kind => $counts) {
+                $count = intval($counts['unreadable'] ?? 0);
+                if ($count > 0) {
+                    $unreadable[$kind] = $count;
+                }
+            }
+            if (count($unreadable) > 0) {
+                $progress->info('encrypted values not read with the keys of this site', $unreadable);
+                // the fingerprint of the backup already told another APP_KEY: the counts in the log only
+                if (!in_array(strval(exmtrans('backup.message.restore_app_key_differs')), $this->keyWarnings, true)) {
+                    $this->keyWarnings[] = strval(exmtrans('backup.message.restore_values_unreadable', [
+                        'count' => array_sum($unreadable),
+                        'kinds' => implode(', ', array_keys($unreadable)),
+                    ]));
+                    $progress->warn(end($this->keyWarnings));
+                }
+            }
+        } catch (\Throwable $e) {
+            $progress->info('the encrypted values could not be checked: ' . get_class($e));
+        }
+
+        try {
+            $check = \Exceedone\Exment\Services\Encryption\DataKeyCheck::run();
+            if (\Exceedone\Exment\Services\Encryption\DataKeyCheck::hasProblem($check)) {
+                $ids = array_values(array_unique(array_merge(array_keys($check['missing']), array_keys($check['failed']))));
+                $progress->info('values of encrypted columns not read with the keys of this site', ['missing' => $check['missing'], 'failed' => $check['failed']]);
+                $this->keyWarnings[] = strval(exmtrans('backup.message.restore_data_keys_missing', ['ids' => implode(', ', array_map('strval', $ids))]));
+                $progress->warn(end($this->keyWarnings));
+            }
+        } catch (\Throwable $e) {
+            $progress->info('the keys of the encrypted columns could not be checked: ' . get_class($e));
         }
     }
 
@@ -1467,7 +1614,9 @@ class Restore
         // Never import keys that control external binary paths from a restored .env:
         // a crafted backup could point them at attacker payloads (command injection).
         // Mirrors the exclusion list used when creating a backup (Backup::getMatchedEnv).
-        $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR'];
+        // The options of the mysqldump / mysql client (EXMENT_DB_DUMP_OPTIONS, EXMENT_DB_RESTORE_OPTIONS)
+        // belong to this server too: the site keeps its own values, those of the backup are ignored.
+        $ignoreKeys = ['EXMENT_COMPOSER_PATH', 'EXMENT_MYSQL_BIN_DIR', 'EXMENT_DB_DUMP_OPTIONS', 'EXMENT_DB_RESTORE_OPTIONS'];
 
         foreach ($matchKeys as $item) {
             foreach ($item['keys'] as $key) {

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Checks the forms and views for what an import of a template left before 7.3.6 / 7.4.0.
+ * Checks the forms and views for what an import of a template left before 7.3.6 / 8.0.0.
  *
  * Such an import found the forms and views of the template by their suuid alone. When a form or
  * view of the site had the same suuid (the same template imported again with its table renamed),

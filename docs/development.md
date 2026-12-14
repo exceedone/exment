@@ -203,3 +203,13 @@ The CI (GitHub Actions in `.github/workflows/`) runs the unit, feature and brows
 | 7.2.x | `develop/7.2.<n>` (only while a 7.2.x release is being prepared) | `exceedone/exment-admin-core` 1.x (`^1.0.6`) |
 
 All need PHP 8.3 or later (8.4 recommended) and Laravel 13. When you clone `exment-admin-core` next to Exment (see above), check out the branch that matches: `3.x` for 8.0 and 8.1, `2.x` for 7.3, `1.x` for 7.2.x.
+
+## Guzzle 7 and 8
+Exment 8.0 and later (and the official plugins) must work with both `guzzlehttp/guzzle` 7.x and 8.x. Sites keep Guzzle 7 in these cases:
+- sites made from an older boilerplate, because of `spatie/dropbox-api` and `microsoft/azure-storage-common`;
+- sites with the SAML login: `onelogin/php-saml` 4.6 needs `phpseclib/phpseclib` 3, so `laravel/socialite` stays on 5.30.0 and Guzzle on 7.x.
+
+So:
+- do not write a constraint that takes only Guzzle 8: write `"guzzlehttp/guzzle": "^7.10|^8.0"`, or leave Guzzle out;
+- use only what both versions have: request options, `Client`, `HandlerStack`, `Psr7`, `Promise\Create`, and the exception classes that are caught (`GuzzleException`, `RequestException`, `ConnectException`);
+- in tests, do not build Guzzle exceptions whose constructor changed in 8 (`TransferException`, `RequestException`): use `ConnectException($message, $request, $previous)`, which is the same in both.

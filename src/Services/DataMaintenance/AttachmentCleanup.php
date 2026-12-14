@@ -364,9 +364,22 @@ class AttachmentCleanup
             $value[$column->column_name] = null;
         }
         // not save(): no notify, no workflow, the last updater stays
-        DB::table($record->getTable())->where('id', $record->id)->update([
-            'value' => json_encode($value, JSON_UNESCAPED_UNICODE),
-        ]);
+        // hybrid storage (ISS00064): on a converted table the typed column follows the JSON
+        $dbTable = $record->getTable();
+        $id = $record->id;
+        \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
+            $dbTable,
+            function () use ($dbTable, $id, $value) {
+                return DB::table($dbTable)->where('id', $id)->update([
+                    'value' => json_encode($value, JSON_UNESCAPED_UNICODE),
+                ]);
+            },
+            null,
+            function ($storageTable) use ($dbTable, $id) {
+                // the statement wrote the whole value: every typed column follows it
+                \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $dbTable, $id);
+            }
+        );
     }
 
     /**

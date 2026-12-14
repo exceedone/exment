@@ -123,11 +123,11 @@ class CountryFilterTest extends FeatureTestBase
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->withHeaders(['X-Forwarded-For' => '203.0.113.7'])
             ->get(admin_url('auth/login'))->assertStatus(403);
         // the API: 403 before the token is looked at (401 when let through)
-        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->getJson(admin_urls('api', 'data', 'information'))->assertStatus(403);
-        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->getJson(admin_urls('api', 'data', 'information'))->assertStatus(401);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->getJson(exment_api_urls('api', 'data', 'information'))->assertStatus(403);
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->getJson(exment_api_urls('api', 'data', 'information'))->assertStatus(401);
         // the login only: the API is not stopped
         $this->on(['scope' => 'login']);
-        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->getJson(admin_urls('api', 'data', 'information'))->assertStatus(401);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->getJson(exment_api_urls('api', 'data', 'information'))->assertStatus(401);
         $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.9'])->get(admin_url('auth/login'))->assertStatus(403);
     }
 

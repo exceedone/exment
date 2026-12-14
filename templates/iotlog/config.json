@@ -1,5 +1,6 @@
 {
     "template_name": "iotlog",
+    "locale": "ja",
     "version": "v1.2.0",
     "template_view_name": "IoTログ管理",
     "description": "IoTのログを収集・分析するためのテンプレートです。",

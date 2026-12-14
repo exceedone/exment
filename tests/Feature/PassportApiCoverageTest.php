@@ -37,7 +37,7 @@ class PassportApiCoverageTest extends ApiTestBase
         $token = $this->getAdminAccessToken();
 
         $response = $this->withHeaders(['Authorization' => "Bearer {$token}"])
-            ->get(admin_urls('oauth', 'scopes'))
+            ->get(exment_api_urls('oauth', 'scopes'))
             ->assertOk();
 
         // ExmentServiceProvider::bootPassport() registers every ApiScope with its translated text
@@ -53,12 +53,12 @@ class PassportApiCoverageTest extends ApiTestBase
 
         // TestDataSeeder::createApiSetting() gives the admin the password-grant client the API tests use
         $seeded = ApiClient::withoutGlobalScope('only_self')->where('name', Define::API_FEATURE_TEST)->firstOrFail();
-        $this->withHeaders($headers)->get(admin_urls('oauth', 'clients'))
+        $this->withHeaders($headers)->get(exment_api_urls('oauth', 'clients'))
             ->assertOk()
             ->assertJsonFragment(['id' => $seeded->id, 'name' => Define::API_FEATURE_TEST]);
 
         // a new model answers 201; Passport 13 stores the secret hashed and shows the plain one once
-        $created = $this->withHeaders($headers)->post(admin_urls('oauth', 'clients'), [
+        $created = $this->withHeaders($headers)->post(exment_api_urls('oauth', 'clients'), [
             'name' => 'Claude coverage passport client',
             'redirect' => 'http://localhost/claude-passport',
         ])->assertCreated()
@@ -77,7 +77,7 @@ class PassportApiCoverageTest extends ApiTestBase
             'revoked' => 0,
         ]);
 
-        $this->withHeaders($headers)->put(admin_urls('oauth', 'clients', $clientId), [
+        $this->withHeaders($headers)->put(exment_api_urls('oauth', 'clients', $clientId), [
             'name' => 'Claude coverage passport client (put)',
             'redirect' => 'http://localhost/claude-passport-put',
         ])->assertOk()
@@ -93,10 +93,10 @@ class PassportApiCoverageTest extends ApiTestBase
         ]);
 
         // destroy() revokes the client (and its tokens) instead of deleting the row
-        $this->withHeaders($headers)->delete(admin_urls('oauth', 'clients', $clientId))->assertNoContent();
+        $this->withHeaders($headers)->delete(exment_api_urls('oauth', 'clients', $clientId))->assertNoContent();
         $this->assertDatabaseHas('oauth_clients', ['id' => $clientId, 'revoked' => 1]);
 
-        $listed = collect((array) $this->withHeaders($headers)->get(admin_urls('oauth', 'clients'))->assertOk()->json())->pluck('id')->all();
+        $listed = collect((array) $this->withHeaders($headers)->get(exment_api_urls('oauth', 'clients'))->assertOk()->json())->pluck('id')->all();
         $this->assertNotContains($clientId, $listed);
         $this->assertContains($seeded->id, $listed);
     }
@@ -111,7 +111,7 @@ class PassportApiCoverageTest extends ApiTestBase
         // operator creates once ("php artisan passport:client --personal"); the test data has none
         $this->clientWithLoadableId(fn () => app(ClientRepository::class)->createPersonalAccessGrantClient('Claude coverage personal access client'));
 
-        $created = $this->withHeaders($headers)->post(admin_urls('oauth', 'personal-access-tokens'), [
+        $created = $this->withHeaders($headers)->post(exment_api_urls('oauth', 'personal-access-tokens'), [
             'name' => 'Claude coverage token',
             'scopes' => [ApiScope::ME],
         ])->assertOk()
@@ -129,15 +129,15 @@ class PassportApiCoverageTest extends ApiTestBase
 
         // the bearer's password-grant token is not a personal access token and is not listed
         $this->forgetTheOtherTokensOf($adminId, [$this->tokenId($bearer), $tokenId]);
-        $this->withHeaders($headers)->get(admin_urls('oauth', 'personal-access-tokens'))
+        $this->withHeaders($headers)->get(exment_api_urls('oauth', 'personal-access-tokens'))
             ->assertOk()
             ->assertJsonCount(1)
             ->assertJsonPath('0.id', $tokenId);
 
-        $this->withHeaders($headers)->delete(admin_urls('oauth', 'personal-access-tokens', $tokenId))->assertNoContent();
+        $this->withHeaders($headers)->delete(exment_api_urls('oauth', 'personal-access-tokens', $tokenId))->assertNoContent();
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $tokenId, 'revoked' => 1]);
 
-        $this->withHeaders($headers)->get(admin_urls('oauth', 'personal-access-tokens'))->assertOk()->assertExactJson([]);
+        $this->withHeaders($headers)->get(exment_api_urls('oauth', 'personal-access-tokens'))->assertOk()->assertExactJson([]);
     }
 
     public function testAuthorizedTokensListAndRevokeAThirdPartyClientsToken(): void
@@ -161,17 +161,17 @@ class PassportApiCoverageTest extends ApiTestBase
         // Passport 13 lists the tokens of every client that is not first party (no owner). Exment's
         // clients always have an owner (user_id), so the bearer's password-grant token is listed too.
         $this->forgetTheOtherTokensOf($adminId, [$this->tokenId($bearer), $apiKeyTokenId]);
-        $listed = $this->withHeaders($headers)->get(admin_urls('oauth', 'tokens'))
+        $listed = $this->withHeaders($headers)->get(exment_api_urls('oauth', 'tokens'))
             ->assertOk()
             ->assertJsonCount(2);
         $this->assertContains($apiKeyTokenId, array_column($listed->json(), 'id'));
 
-        $this->withHeaders($headers)->delete(admin_urls('oauth', 'tokens', $apiKeyTokenId))->assertNoContent();
+        $this->withHeaders($headers)->delete(exment_api_urls('oauth', 'tokens', $apiKeyTokenId))->assertNoContent();
         $this->assertDatabaseHas('oauth_access_tokens', ['id' => $apiKeyTokenId, 'revoked' => 1]);
         $this->assertDatabaseHas('oauth_refresh_tokens', ['access_token_id' => $apiKeyTokenId, 'revoked' => 1]);
         $this->assertDatabaseMissing('oauth_refresh_tokens', ['access_token_id' => $apiKeyTokenId, 'revoked' => 0]);
 
-        $after = $this->withHeaders($headers)->get(admin_urls('oauth', 'tokens'))->assertOk()->json();
+        $after = $this->withHeaders($headers)->get(exment_api_urls('oauth', 'tokens'))->assertOk()->json();
         $this->assertNotContains($apiKeyTokenId, array_column($after, 'id'));
     }
 
@@ -262,7 +262,7 @@ class PassportApiCoverageTest extends ApiTestBase
      */
     private function issueToken(array $parameters): string
     {
-        $token = $this->post(admin_urls('oauth', 'token'), $parameters)->assertOk()->json('access_token');
+        $token = $this->post(exment_api_urls('oauth', 'token'), $parameters)->assertOk()->json('access_token');
         $this->assertIsString($token);
 
         return $token;

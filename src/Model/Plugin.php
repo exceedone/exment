@@ -63,6 +63,56 @@ class Plugin extends ModelBase
     }
 
     /**
+     * The name of the plugin in the language of the page. config.json may give it in each language
+     * (plugin_view_name_en, plugin_view_name_vi...): the install keeps those in the options as
+     * name_locale_<locale> (PluginInstaller::localeOptions). The stored name when the language has
+     * none, and always where the names are as stored (NameLocales::active(): the API, raw()).
+     *
+     * @param mixed $value the stored name
+     * @return mixed
+     */
+    public function getPluginViewNameAttribute($value)
+    {
+        $options = $this->options;
+        return \Exceedone\Exment\Services\NameLocales::pick(is_array($options) ? $options : null, $value);
+    }
+
+    /**
+     * The description of the plugin in the language of the page (description_<locale> of
+     * config.json, kept as description_locale_<locale>), as the name.
+     *
+     * @param mixed $value the stored description
+     * @return mixed
+     */
+    public function getDescriptionAttribute($value)
+    {
+        $options = $this->options;
+        return \Exceedone\Exment\Services\NameLocales::pickField(is_array($options) ? $options : null, 'description', $value);
+    }
+
+    /**
+     * The name of the plugin in a language (the language of the page when null), also on the pages
+     * where the names are as stored (NameLocales::OFF_PATHS: the export of a template lists the
+     * plugins to choose by it). For a label only: what is saved, searched or sent keeps the stored
+     * name. The stored name when the language has none.
+     */
+    public function viewNameIn(?string $locale = null): string
+    {
+        $options = $this->options;
+        $key = \Exceedone\Exment\Services\NameLocales::key($locale ?? strval(app()->getLocale()));
+        $name = is_array($options) ? ($options[$key] ?? null) : null;
+        return is_string($name) && trim($name) !== '' ? $name : $this->storedViewName();
+    }
+
+    /**
+     * The name as stored (the language of config.json), whatever the language of the page.
+     */
+    public function storedViewName(): string
+    {
+        return strval($this->getAttributes()['plugin_view_name'] ?? '');
+    }
+
+    /**
      * Whether this model disable delete
      *
      * @return boolean
@@ -974,7 +1024,7 @@ class Plugin extends ModelBase
         if ($plugin_type == PluginType::PAGE || $plugin_type == PluginType::CRUD) {
             return admin_urls($this->getRouteUri());
         } elseif ($plugin_type == PluginType::API) {
-            return admin_urls('api', $this->getRouteUri());
+            return exment_api_urls('api', $this->getRouteUri());
         }
         return '';
     }

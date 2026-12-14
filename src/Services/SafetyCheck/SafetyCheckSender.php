@@ -472,7 +472,21 @@ class SafetyCheckSender
             $update['value->' . $key] = $value;
         }
         try {
-            \DB::table(getDBTableName($eventValue->custom_table))->where('id', $eventValue->id)->update($update);
+            $dbTable = getDBTableName($eventValue->custom_table);
+            $id = $eventValue->id;
+            // hybrid storage (ISS00064): on a converted table the typed columns follow the JSON
+            \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
+                $dbTable,
+                function () use ($dbTable, $id, $update) {
+                    return \DB::table($dbTable)->where('id', $id)->update($update);
+                },
+                null,
+                function ($storageTable) use ($dbTable, $id, $values) {
+                    foreach (array_keys($values) as $key) {
+                        \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $dbTable, $id, (string)$key);
+                    }
+                }
+            );
         } catch (\Throwable $e) {
             Log::warning('safety check send progress not saved', ['event_id' => $eventValue->id, 'exception' => $e]);
         }

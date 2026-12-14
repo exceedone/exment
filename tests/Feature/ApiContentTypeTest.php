@@ -53,7 +53,7 @@ class ApiContentTypeTest extends ApiTestBase
     public function testOffAsBefore(): void
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE, ApiScope::VALUE_READ]);
-        $uri = admin_urls('api', 'data', 'custom_value_edit_all');
+        $uri = exment_api_urls('api', 'data', 'custom_value_edit_all');
         $response = $this->send('POST', $uri, $token, 'application/x-www-form-urlencoded', 'value%5Btext%5D=off', ['value' => ['text' => 'off']]);
         $this->assertNotSame(415, $response->getStatusCode());
     }
@@ -62,7 +62,7 @@ class ApiContentTypeTest extends ApiTestBase
     {
         config(['exment.api_strict_content_type' => true]);
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE, ApiScope::VALUE_READ]);
-        $uri = admin_urls('api', 'data', 'custom_value_edit_all');
+        $uri = exment_api_urls('api', 'data', 'custom_value_edit_all');
         $json = (string)json_encode(['value' => ['text' => 'strict json']]);
 
         // JSON (with a charset too): as before
@@ -77,11 +77,11 @@ class ApiContentTypeTest extends ApiTestBase
         $this->json415($this->send('POST', $uri, $token, 'multipart/form-data; boundary=x', '', ['value' => ['text' => 'multi']]));
 
         // PUT and PATCH too
-        $this->json415($this->send('PUT', admin_urls('api', 'data', 'custom_value_edit_all', 1), $token, 'text/plain', $json));
+        $this->json415($this->send('PUT', exment_api_urls('api', 'data', 'custom_value_edit_all', 1), $token, 'text/plain', $json));
 
         // GET and a request without a body: not checked
         $this->assertNotSame(415, $this->send('GET', $uri, $token, 'text/plain')->getStatusCode());
-        $this->assertNotSame(415, $this->send('POST', admin_urls('api', 'data', 'custom_value_edit_all', 1), $token, null)->getStatusCode());
+        $this->assertNotSame(415, $this->send('POST', exment_api_urls('api', 'data', 'custom_value_edit_all', 1), $token, null)->getStatusCode());
     }
 
     public function testMultipartForTheDocument(): void
@@ -89,7 +89,7 @@ class ApiContentTypeTest extends ApiTestBase
         config(['exment.api_strict_content_type' => true]);
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE, ApiScope::VALUE_READ]);
 
-        $response = $this->send('POST', admin_urls('api', 'document', 'custom_value_edit', 1), $token, 'multipart/form-data; boundary=x', '', [
+        $response = $this->send('POST', exment_api_urls('api', 'document', 'custom_value_edit', 1), $token, 'multipart/form-data; boundary=x', '', [
             'name' => 'strict.txt',
             'base64' => TestDefine::FILE_BASE64,
         ]);
@@ -97,7 +97,7 @@ class ApiContentTypeTest extends ApiTestBase
 
         // nowhere else, unless the path is added
         config(['exment.api_strict_content_type_multipart' => []]);
-        $this->json415($this->send('POST', admin_urls('api', 'document', 'custom_value_edit', 1), $token, 'multipart/form-data; boundary=x', '', [
+        $this->json415($this->send('POST', exment_api_urls('api', 'document', 'custom_value_edit', 1), $token, 'multipart/form-data; boundary=x', '', [
             'name' => 'strict.txt',
             'base64' => TestDefine::FILE_BASE64,
         ]));
@@ -112,12 +112,12 @@ class ApiContentTypeTest extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::TABLE_READ]);
         $ping = (string)json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping']);
 
-        $refused = $this->send('POST', admin_urls('api', 'mcp'), $token, 'text/plain', $ping);
+        $refused = $this->send('POST', exment_api_urls('api', 'mcp'), $token, 'text/plain', $ping);
         $refused->assertStatus(415);
         $this->assertSame('2.0', $refused->json('jsonrpc'));
         $this->assertSame(-32600, $refused->json('error.code'));
 
-        $this->send('POST', admin_urls('api', 'mcp'), $token, 'application/json', $ping)->assertOk();
+        $this->send('POST', exment_api_urls('api', 'mcp'), $token, 'application/json', $ping)->assertOk();
         Features::reset();
     }
 }

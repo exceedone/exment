@@ -35,7 +35,7 @@ foreach (array('ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN') as $l) {
     ok(isset($texts[$l]['check_php_support'], $texts[$l]['check_php_support_ends'], $texts[$l]['check_php_support_fix']), 'the words of the warning in ' . $l);
 }
 ok(exi_php_range('v7.2.8', null) === array('8.1', '8.5'), '7.2 needs PHP 8.1 to 8.4');
-ok(exi_php_range('v7.4.0', array('php' => array('8.3', '8.6'))) === array('8.3', '8.6'), 'the manifest may say it');
+ok(exi_php_range('v8.0.0', array('php' => array('8.3', '8.6'))) === array('8.3', '8.6'), 'the manifest may say it');
 ok(exi_php_range('v7.2.8', array('php_min' => '8.2')) === array('8.2', '8.5'), 'php_min of exment.json (the libraries of the zip)');
 ok(exi_php_range('v7.2.8', array('php_min' => 'x')) === array('8.1', '8.5'), 'a php_min that is not a version is not used');
 

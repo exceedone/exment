@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Services\Installer;
 
 use Exceedone\Exment\Enums\InitializeStatus;
+use Exceedone\Exment\Services\Site\RoutePrefixes;
+use Exceedone\Exment\Services\Site\RoutePrefixMessages;
 
 /**
  *
@@ -30,7 +32,37 @@ class InstallingForm
                 'pollMs' => max(500, intval(config('exment.install_poll_ms', 1500))),
             ]);
         }
-        return view('exment::install.installing');
+        return view('exment::install.installing', static::prefixViewData());
+    }
+
+    /**
+     * The data of the three fields of the prefixes (ISS03105): the values of a new site, and the
+     * rules for the check while typing (the server checks again with RoutePrefixes::validate()).
+     *
+     * @return array<string, mixed>
+     */
+    public static function prefixViewData(): array
+    {
+        $errors = [RoutePrefixes::ERROR_FORMAT, RoutePrefixes::ERROR_RESERVED, RoutePrefixes::ERROR_SAME, RoutePrefixes::ERROR_NESTED, RoutePrefixes::ERROR_USED];
+        $messages = [];
+        foreach ([RoutePrefixes::PUBLIC, RoutePrefixes::APP, RoutePrefixes::MANAGE] as $layer) {
+            foreach ($errors as $error) {
+                $messages[$layer][$error] = RoutePrefixMessages::message($layer, $error);
+            }
+        }
+        return [
+            'prefixDefaults' => [
+                'EXMENT_PUBLIC_ROUTE_PREFIX' => '',
+                'ADMIN_ROUTE_PREFIX' => 'app',
+                'EXMENT_MANAGE_ROUTE_PREFIX' => 'admin',
+            ],
+            'prefixRules' => [
+                'reserved' => RoutePrefixes::RESERVED,
+                'used' => RoutePrefixes::appSegments(),
+                'manageSegment' => RoutePrefixes::MANAGE_SEGMENT,
+                'messages' => $messages,
+            ],
+        ];
     }
 
     /**
@@ -50,6 +82,42 @@ class InstallingForm
         return $basePath === '' ? [] : ['SESSION_PATH' => $basePath];
     }
 
+    /**
+     * The prefixes typed on the setup page (public, app, manage). A field not sent (an old form):
+     * public none, manage computed from the app prefix.
+     *
+     * @return array<string, string|null>
+     */
+    public static function prefixesFromRequest(): array
+    {
+        $manage = request()->get('EXMENT_MANAGE_ROUTE_PREFIX');
+        return [
+            RoutePrefixes::PUBLIC => strval(request()->get('EXMENT_PUBLIC_ROUTE_PREFIX')),
+            RoutePrefixes::APP => strval(request()->get('ADMIN_ROUTE_PREFIX')),
+            RoutePrefixes::MANAGE => is_null($manage) ? null : strval($manage),
+        ];
+    }
+
+    /**
+     * What a new site writes to .env (the prefixes checked by validate()): the three of the
+     * page, the manage prefix computed when it was left empty, and the API apart from the
+     * screens (EXMENT_API_ROUTE_PREFIX empty: /api, /oauth; not shown on the page).
+     *
+     * @param array<string, string|null> $prefixes
+     * @return array<string, string>
+     */
+    public static function prefixEnv(array $prefixes): array
+    {
+        $app = strval(RoutePrefixes::normalize($prefixes[RoutePrefixes::APP] ?? '', 1));
+        $manage = RoutePrefixes::normalize($prefixes[RoutePrefixes::MANAGE] ?? '', 2);
+        return [
+            'EXMENT_PUBLIC_ROUTE_PREFIX' => strval(RoutePrefixes::normalize($prefixes[RoutePrefixes::PUBLIC] ?? '', 1)),
+            'ADMIN_ROUTE_PREFIX' => $app,
+            'EXMENT_MANAGE_ROUTE_PREFIX' => is_null($manage) || $manage === '' ? RoutePrefixes::computedManagePrefix($app) : $manage,
+            'EXMENT_API_ROUTE_PREFIX' => '',
+        ];
+    }
+
     // @phpstan-ignore-next-line
     public function post()
     {
@@ -63,19 +131,19 @@ class InstallingForm
 
         // Merge session DB inputs with the APP_DEBUG flag from this form,
         // then write everything to .env in one shot (EnvService deduplicates).
-        // the value in front of the URLs of Exment (empty: none, the default from 7.2.1)
-        $prefix = \Exceedone\Exment\Services\LegacyAdminRedirect::normalizePrefix(request()->get('ADMIN_ROUTE_PREFIX'));
-        if (is_null($prefix)) {
-            return back()->withInput()->withErrors([
-                'ADMIN_ROUTE_PREFIX' => exmtrans('install.error.admin_route_prefix'),
-            ]);
+        // the prefixes of the three layers (ISS03105), checked as everywhere (RoutePrefixes::validate)
+        $prefixes = static::prefixesFromRequest();
+        $errors = RoutePrefixMessages::errorsForFields($prefixes);
+        if (count($errors) > 0) {
+            return back()->withInput()->withErrors($errors);
         }
+        $env = static::prefixEnv($prefixes);
+        $prefix = $env['ADMIN_ROUTE_PREFIX'];
 
         try {
             $merged = array_merge(InstallService::getInputParams(), [
                 'APP_DEBUG' => boolval(request()->get('APP_DEBUG')) ? 'true' : 'false',
-                'ADMIN_ROUTE_PREFIX' => $prefix,
-            ], static::sessionPath());
+            ], $env, static::sessionPath());
             $this->setEnv($merged);
             // with a config cache (php artisan config:cache), .env is not read: the
             // database and the URL prefix just written would not apply

@@ -145,7 +145,7 @@ class ApiCommentTest extends ApiTestBase
         $this->forgetUser();
 
         $token = $this->getUser2AccessToken([ApiScope::VALUE_WRITE]);
-        $url = admin_urls('api', 'data', $table, 1, 'comments');
+        $url = exment_api_urls('api', 'data', $table, 1, 'comments');
 
         $this->api($token)->get($url)
             ->assertStatus(403)
@@ -282,7 +282,7 @@ class ApiCommentTest extends ApiTestBase
     {
         $id = array_shift($paths);
 
-        return admin_urls('api', 'data', static::TABLE, $id, 'comments', ...$paths);
+        return exment_api_urls('api', 'data', static::TABLE, $id, 'comments', ...$paths);
     }
 
     protected function createValue(): CustomValue

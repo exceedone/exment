@@ -563,6 +563,9 @@ class InsightReport
     {
         $features = [];
         foreach (Features::definitions() as $key => $definition) {
+            if (!empty($definition['hidden'])) {
+                continue;
+            }
             // the features of the AI: only on a site with the AI (as on Feature management)
             if (($definition['category'] ?? null) === Features::CATEGORY_AI && !Features::aiEnabled()) {
                 continue;

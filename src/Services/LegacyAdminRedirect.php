@@ -23,19 +23,21 @@ class LegacyAdminRedirect
      */
     public static function normalizePrefix(?string $value): ?string
     {
-        $value = trim(trim(strval($value)), '/');
-        if ($value === '') {
-            return '';
-        }
-        return preg_match('/^[A-Za-z0-9_-]{1,64}$/', $value) ? $value : null;
+        return \Exceedone\Exment\Services\Site\RoutePrefixes::normalize($value, 1);
     }
 
     /**
      * Whether the site has no admin prefix, so the old "/admin" links are redirected.
+     * Not when the prefix of the settings starts with "admin" (EXMENT_MANAGE_ROUTE_PREFIX,
+     * ISS03105): "/admin/..." is theirs then.
      */
     public static function enabled(): bool
     {
-        return trim(strval(config('admin.route.prefix')), '/') === '';
+        if (\Exceedone\Exment\Services\Site\RoutePrefixes::appPrefix() !== '') {
+            return false;
+        }
+        $manage = \Exceedone\Exment\Services\Site\RoutePrefixes::managePrefix();
+        return strtolower(\Exceedone\Exment\Services\Site\RoutePrefixes::firstSegment($manage)) !== static::SEGMENT;
     }
 
     /**

@@ -1,0 +1,118 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\DashboardBoxType;
+use Exceedone\Exment\Enums\SummaryCondition;
+use Exceedone\Exment\Enums\ViewKindType;
+use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\DashboardBoxItems\ChartItem;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\DashboardBox;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The GROUP BY of a summary view on a table that reads physical (ISS00064 H-13): which column the
+ * statement groups by. ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ */
+class StorageGroupByColumnTest extends FeatureTestBase
+{
+    use IsolatedStorageFixture;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->isolatedStorageSetUp();
+    }
+
+    /** @return array{0: CustomTable, 1: array<string, CustomColumn>} */
+    private function convertedTable(): array
+    {
+        $table = $this->newTable('hyb_grp_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['label', ColumnType::TEXT, []],
+            ['day', ColumnType::DATE, ['index_enabled' => '1']],
+            ['status', ColumnType::SELECT, ['index_enabled' => '1', 'select_item' => "a\nb\nc"]],
+            ['amount', ColumnType::INTEGER, []],
+            ['qty', ColumnType::INTEGER, ['index_enabled' => '1']],
+        ]);
+        foreach ([['x', '2026-01-05', 'a', '10', '1'], ['y', '2026-01-20', 'b', '20', '2'], ['z', '2026-02-03', 'a', '30', '1']] as [$label, $day, $status, $amount, $qty]) {
+            $m = $table->getValueModel();
+            $m->setValue(['label' => $label, 'day' => $day, 'status' => $status, 'amount' => $amount, 'qty' => $qty])->save();
+        }
+        $this->toPhysicalRead($table);
+        $table = CustomTable::getEloquent($table->table_name);
+        $columns = [];
+        foreach (['label', 'day', 'status', 'amount', 'qty'] as $name) {
+            $columns[$name] = CustomColumn::getEloquent($name, $table);
+        }
+        return [$table, $columns];
+    }
+
+    /** the GROUP BY statement a chart box of an aggregate view grouped by $group (and summing amount) runs */
+    private function groupBySql(CustomTable $table, CustomColumn $group, CustomColumn $sum, array $groupOptions = []): string
+    {
+        $viewId = DB::table('custom_views')->insertGetId([
+            'suuid' => short_uuid(), 'custom_table_id' => $table->id, 'view_view_name' => 'h13', 'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::AGGREGATE, 'options' => '{}',
+        ]);
+        $columnId = DB::table('custom_view_columns')->insertGetId([
+            'suuid' => short_uuid(), 'custom_view_id' => $viewId, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $group->id, 'order' => 1,
+            'options' => json_encode((object)$groupOptions),
+        ]);
+        $summaryId = DB::table('custom_view_summaries')->insertGetId([
+            'suuid' => short_uuid(), 'custom_view_id' => $viewId, 'view_column_type' => 0, 'view_column_table_id' => $table->id, 'view_column_target_id' => $sum->id,
+            'view_summary_condition' => SummaryCondition::SUM, 'options' => '{}',
+        ]);
+        System::clearRequestSession();
+
+        $box = new DashboardBox();
+        $box->dashboard_box_type = DashboardBoxType::CHART;
+        $box->suuid = short_uuid();
+        $box->options = [
+            'target_table_id' => $table->id, 'target_view_id' => $viewId, 'chart_type' => 'bar',
+            'chart_axisx' => ViewKindType::DEFAULT . '_' . $columnId, 'chart_axisy' => ViewKindType::AGGREGATE . '_' . $summaryId,
+        ];
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        try {
+            (string)(new ChartItem($box))->body();
+        } finally {
+            app('events')->forget(\Illuminate\Database\Events\QueryExecuted::class);
+        }
+        $name = preg_quote(getDBTableName($table), '/');
+        $found = array_values(preg_grep('/from [`"\[]?' . $name . '[`"\]]?.* group by /is', $queries));
+        $this->assertNotEmpty($found, "no GROUP BY query among:\n" . implode("\n", $queries));
+        return strtolower($found[0]);
+    }
+
+    /** the column the statement selects and groups by is the typed column of a date and of a number */
+    public function testADateAndANumberGroupByTheirTypedColumn(): void
+    {
+        [$table, $c] = $this->convertedTable();
+        foreach (['day', 'qty', 'amount'] as $name) {
+            $sql = $this->groupBySql($table, $c[$name], $c['qty']);
+            $this->assertStringContainsString(strtolower(PhysicalNaming::stagingColumn($c[$name])), $sql, $name);
+            $this->assertStringNotContainsString('`column_', $sql, $name . ': no generated index column of the JSON shadow');
+        }
+    }
+
+    /**
+     * A string column groups by the generated index column of the JSON shadow, as before the conversion. That is
+     * deliberate (D-6): the typed string is utf8mb4_unicode_ci, the generated index column utf8mb3_general_ci,
+     * so grouping by the typed column would put values together that the JSON-era statement keeps apart.
+     * This test pins the behavior until the collation is decided; it is not a statement that it is right.
+     */
+    public function testAStringColumnKeepsTheIndexColumnOfTheShadowUntilTheCollationIsDecided(): void
+    {
+        [$table, $c] = $this->convertedTable();
+        $sql = $this->groupBySql($table, $c['status'], $c['amount']);
+        $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
+        $this->assertStringNotContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
+    }
+}

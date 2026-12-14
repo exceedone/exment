@@ -28,7 +28,7 @@ class LegacyAssetApp
     /** The states of an asset shown as figures (a disposed asset is not counted). */
     public const STATES = ['in_use', 'stock', 'lending', 'repair'];
 
-    /** The dates of an asset that come due (columns of the pack since 7.4; a site that installed it before may not have them). */
+    /** The dates of an asset that come due (columns of the pack since 8.0; a site that installed it before may not have them). */
     public const DUE_COLUMNS = ['warranty_end', 'next_maintenance'];
 
     /** The days looked ahead for the warranties and the maintenance. */

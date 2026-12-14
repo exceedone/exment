@@ -89,7 +89,7 @@ class AiMaskingMcpTest extends ApiTestBase
     {
         $key = UserApiKeys::create((int)$this->admin()->base_user_id, 'masking test', UserApiKeys::readOnlyScopes())[1];
         \Auth::forgetGuards();
-        $response = $this->call('POST', admin_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        $response = $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $key",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',

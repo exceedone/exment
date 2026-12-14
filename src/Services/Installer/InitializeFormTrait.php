@@ -550,7 +550,7 @@ trait InitializeFormTrait
         // template search url
         $template_search_url = System::initialized()
             ? admin_urls('webapi', 'template', 'search')
-            : admin_urls('api', 'template', 'search');
+            : exment_api_urls('api', 'template', 'search');
         $script = <<<EOT
 
     $(function(){

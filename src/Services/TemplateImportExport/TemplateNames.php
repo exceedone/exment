@@ -59,7 +59,47 @@ class TemplateNames
      */
     public static function apply(string $dir): int
     {
-        return static::applyViews($dir) + static::applyTables($dir) + static::applyCopies($dir) + static::applyForms($dir);
+        return static::applyViews($dir) + static::applyTables($dir) + static::applyCopies($dir) + static::applyForms($dir)
+            + static::applyMenus($dir);
+    }
+
+    /**
+     * The titles of the groups and of the custom menus of one template folder (「総務」 of the
+     * general affairs pack: "General affairs", "Hành chính"...), the same menu by its type and its
+     * name, when the title is still as the template has it (in any of its languages). A title the
+     * site changed, and a language the menu has already, are left as they are.
+     *
+     * @return int how many menus got titles
+     */
+    public static function applyMenus(string $dir): int
+    {
+        $versions = static::versions($dir);
+        if (count($versions) < 2) {
+            return 0;
+        }
+        $config = reset($versions);
+        $count = 0;
+        NameLocales::raw(function () use ($versions, $config, &$count) {
+            foreach ((array) array_get($config, 'admin_menu', []) as $menu) {
+                if (!TemplateImporter::takesNames($menu)) {
+                    continue;
+                }
+                $model = \Exceedone\Exment\Model\Menu::query()->where('menu_type', $menu['menu_type'])->where('menu_name', $menu['menu_name'])->first();
+                if (!isset($model)) {
+                    continue;
+                }
+                $count += static::give($model, [
+                    'name' => static::byLocale($versions, function ($v) use ($menu) {
+                        $same = TemplateImporter::sameMenu($v, $menu);
+                        return is_array($same) ? array_get($same, 'title') : null;
+                    }),
+                ], ['name' => $model->getAttributes()['title'] ?? null]);
+            }
+        });
+        if ($count > 0) {
+            \Exceedone\Exment\Model\System::clearCache();
+        }
+        return $count;
     }
 
     /**
@@ -331,8 +371,7 @@ class TemplateNames
         if (!is_array($config)) {
             return [];
         }
-        $configLocale = array_get($config, 'locale');
-        $configLocale = is_string($configLocale) && preg_match('/\A[A-Za-z_]+\z/', $configLocale) === 1 ? $configLocale : 'en';
+        $configLocale = TemplateImporter::configLocale($config, $dir);
         $out = [$configLocale => $config];
         $importer = new class () extends TemplateImporter {
             /**
@@ -388,8 +427,7 @@ class TemplateNames
         if (!is_array($config)) {
             return [];
         }
-        $configLocale = array_get($config, 'locale');
-        $configLocale = is_string($configLocale) && preg_match('/\A[A-Za-z_]+\z/', $configLocale) === 1 ? $configLocale : 'en';
+        $configLocale = TemplateImporter::configLocale($config, $dir);
         $languages = [];
         foreach (File::glob("$dir/lang/*/lang.json") ?: [] as $file) {
             $lang = static::read($file);

@@ -66,6 +66,45 @@ class SummaryCacheTest extends SecurityRegressionTestCase
         $this->assertSame(1, $this->countAggregations($queries));
     }
 
+    /**
+     * A version changed before the commit holds the rows as they were: a load between the touch and the
+     * commit kept them under the new version until they expired (ISS00064 H-03).
+     */
+    public function test_the_version_changes_after_the_commit_not_before(): void
+    {
+        $id = $this->table()->id;
+        $key = 'exment_dashboard_data_version_' . $id;
+        $before = \Illuminate\Support\Facades\Cache::get($key);
+
+        \DB::beginTransaction();
+        SummaryCache::touch($id);
+        $this->assertSame($before, \Illuminate\Support\Facades\Cache::get($key), 'not changed inside the transaction');
+        \DB::commit();
+        $this->assertNotSame($before, \Illuminate\Support\Facades\Cache::get($key), 'changed at the commit');
+    }
+
+    public function test_a_rolled_back_save_keeps_the_version(): void
+    {
+        $id = $this->table()->id;
+        $key = 'exment_dashboard_data_version_' . $id;
+        $before = \Illuminate\Support\Facades\Cache::get($key);
+
+        \DB::beginTransaction();
+        SummaryCache::touch($id);
+        \DB::rollBack();
+        $this->assertSame($before, \Illuminate\Support\Facades\Cache::get($key), 'nothing was saved, nothing to aggregate again');
+    }
+
+    public function test_outside_a_transaction_the_version_changes_at_once(): void
+    {
+        $id = $this->table()->id;
+        $key = 'exment_dashboard_data_version_' . $id;
+        $before = \Illuminate\Support\Facades\Cache::get($key);
+
+        SummaryCache::touch($id);
+        $this->assertNotSame($before, \Illuminate\Support\Facades\Cache::get($key));
+    }
+
     public function test_another_viewer_or_filter_aggregates_again(): void
     {
         $this->asAdmin();

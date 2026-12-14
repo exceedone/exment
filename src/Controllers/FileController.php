@@ -165,7 +165,8 @@ class FileController extends AdminControllerBase
     {
         $record = System::where('system_name', $key)->first();
 
-        if (!isset($record)) {
+        // no file set (or the setting was cleared): nothing to send
+        if (!isset($record) || is_nullorempty($record->system_value)) {
             return response('', 404);
         }
 

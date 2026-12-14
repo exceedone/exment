@@ -418,7 +418,7 @@ class SiteSpec
     {
         $out = [];
         foreach (Features::definitions() as $key => $definition) {
-            if (!empty($definition['plugin'])) {
+            if (!empty($definition['plugin']) || !empty($definition['hidden'])) {
                 continue;
             }
             $out[] = ['key' => strval($key), 'label' => Features::label(strval($key)), 'enabled' => Features::enabled(strval($key))];

@@ -390,6 +390,42 @@ if (!function_exists('admin_base_paths')) {
     }
 }
 
+if (!function_exists('exment_api_url')) {
+    /**
+     * The URL of the API or OAuth: $path starts with "api" or "oauth" ("api/mcp"). Under the
+     * prefix of the API (EXMENT_API_ROUTE_PREFIX, ISS03105), which is the prefix of the
+     * screens on a site that has not set it: then the same as admin_url().
+     *
+     * @param string $path
+     * @param array<mixed> $parameters
+     * @param bool|null $secure
+     */
+    function exment_api_url($path = '', $parameters = [], $secure = null): string
+    {
+        $path = strval($path);
+        if (!\Exceedone\Exment\Services\Site\RoutePrefixes::apiSeparated()) {
+            return strval(admin_url($path, $parameters, $secure));
+        }
+        // the scheme and the root as admin_url() sets them
+        admin_url('', [], $secure);
+        if (!isset($secure)) {
+            $secure = \Request::secure() === true ? true : (config('admin.https') || config('admin.secure'));
+        }
+        return url(\Exceedone\Exment\Services\Site\RoutePrefixes::apiBasePath($path), $parameters, $secure);
+    }
+}
+
+if (!function_exists('exment_api_urls')) {
+    /**
+     * Join the paths of the API (exment_api_url()): exment_api_urls('api', 'mcp').
+     */
+    // @phpstan-ignore-next-line
+    function exment_api_urls(...$pass_array): string
+    {
+        return exment_api_url(url_join($pass_array));
+    }
+}
+
 if (!function_exists('admin_urls_query')) {
     /**
      * Join admin url paths and query. Please set last arg
@@ -464,6 +500,21 @@ if (!function_exists('public_form_url')) {
     function public_form_url()
     {
         return asset(public_form_base_path());
+    }
+}
+
+if (!function_exists('public_form_urls')) {
+    /**
+     * The URLs of every place a public form answers at: the old one ("publicform") and,
+     * when it is another path, the one under the public prefix (ISS03105).
+     *
+     * @return string[]
+     */
+    function public_form_urls(): array
+    {
+        return array_map(function ($base) {
+            return asset($base);
+        }, \Exceedone\Exment\Services\Site\PublicFormPaths::bases());
     }
 }
 
