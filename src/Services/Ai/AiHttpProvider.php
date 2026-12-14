@@ -275,10 +275,7 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         $options = [];
         // the addresses checked are the addresses called (an address that changes after the check)
         if (count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
-            // an IPv4 address first (a server without IPv6 reaches it)
-            $v4 = array_values(array_filter($endpoint['ips'], fn ($ip) => !str_contains($ip, ':')));
-            $ip = $v4[0] ?? $endpoint['ips'][0];
-            $options['curl'] = [CURLOPT_RESOLVE => [$endpoint['host'] . ':' . $endpoint['port'] . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip)]];
+            $options['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
         }
         try {
             $response = Http::withHeaders($this->headers())

@@ -8,14 +8,13 @@ use Exceedone\Exment\Model\System;
  * The provider of the AI agents (ISS03067) as the settings say (config exment.ai_agent), its key,
  * the request with the limits of the settings, and the cost of a run.
  *
- * The key (decided with the owner): the server first (.env EXMENT_AI_ANTHROPIC_API_KEY, or the same
- * name in the secrets service of ServerSecrets); else the key saved on the screen, encrypted with
- * Secrets (the system setting ai_agent_anthropic_api_key, never shown again).
- *
  * The providers of BYO AI (ISS03119): anthropic, openai (OpenAI and the APIs of the same form, as a
- * local LLM: Ollama, vLLM, LM Studio) and gemini. The provider: the server first (.env
- * EXMENT_AI_AGENT_PROVIDER), else the one chosen on the screen (AiModels), else anthropic. Each has
- * its key (the server first, else the screen, encrypted) and its models (AiModels).
+ * local LLM: Ollama, vLLM, LM Studio) and gemini. The connection is set on the screen of the
+ * administrators (decided with the owner, 12/14): the value saved on the screen if there is one,
+ * else the server (.env, or the secrets service of ServerSecrets), else the default. So: the
+ * provider (EXMENT_AI_AGENT_PROVIDER), and by provider its key (EXMENT_AI_<PROVIDER>_API_KEY; on the
+ * screen encrypted with Secrets, never shown again), its base URL (EXMENT_AI_<PROVIDER>_BASE_URL;
+ * checked by AiEndpoint) and its models (AiModels).
  *
  * The tests (and the tests of the plugins) give a fake: AiProviders::fake(new FakeAiProvider(...)).
  */
@@ -44,6 +43,8 @@ class AiProviders
     /** Where the key came from. */
     public const KEY_SERVER = 'server';
     public const KEY_SCREEN = 'screen';
+    /** Neither: the default (of a provider, a base URL). */
+    public const SOURCE_DEFAULT = 'default';
 
     /** The model when the settings name none. */
     public const DEFAULT_MODEL = 'claude-opus-5-5';
@@ -74,31 +75,42 @@ class AiProviders
     }
 
     /**
-     * The name of the provider of the settings: the server (config exment.ai_agent.provider), else
-     * the one chosen on the screen, else anthropic.
+     * The name of the provider of the settings: the one chosen on the screen, else the server
+     * (config exment.ai_agent.provider), else anthropic.
      */
     public static function providerName(): string
     {
-        $server = trim(strval(config('exment.ai_agent.provider', '')));
-        if ($server !== '') {
-            return $server;
-        }
-        $screen = AiModels::screenProvider();
-        return $screen !== '' ? $screen : AnthropicProvider::NAME;
+        return static::providerWithSource()[0];
     }
 
     /**
-     * Whether the provider is set on the server (then the screen only shows it).
+     * Where the provider comes from: screen, server or default.
      */
-    public static function providerFromServer(): bool
+    public static function providerSource(): string
     {
-        return trim(strval(config('exment.ai_agent.provider', ''))) !== '';
+        return static::providerWithSource()[1];
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    protected static function providerWithSource(): array
+    {
+        $screen = AiModels::screenProvider();
+        if ($screen !== '') {
+            return [$screen, static::KEY_SCREEN];
+        }
+        $server = trim(strval(config('exment.ai_agent.provider', '')));
+        if ($server !== '') {
+            return [$server, static::KEY_SERVER];
+        }
+        return [AnthropicProvider::NAME, static::SOURCE_DEFAULT];
     }
 
     /**
      * The model of the AI workers (and the default of a request) of a provider: Anthropic, the
-     * model of the settings; the others, the server (config exment.ai_agent.<provider>.model),
-     * else the one chosen on the screen ('' : none).
+     * model of the settings; the others, the one chosen on the screen, else the server
+     * (config exment.ai_agent.<provider>.model) ('' : none).
      */
     public static function model(?string $provider = null): string
     {
@@ -107,36 +119,56 @@ class AiProviders
             $model = trim(strval(config('exment.ai_agent.model', '')));
             return $model === '' ? static::DEFAULT_MODEL : $model;
         }
-        $server = trim(strval(config('exment.ai_agent.' . $provider . '.model', '')));
-        if ($server !== '') {
-            return $server;
+        $screen = trim(strval(AiModels::screen($provider)['model'] ?? ''));
+        if ($screen !== '') {
+            return $screen;
         }
-        return trim(strval(AiModels::screen($provider)['model'] ?? ''));
+        return trim(strval(config('exment.ai_agent.' . $provider . '.model', '')));
     }
 
     /**
-     * The base URL of a provider: the server first, else the screen (OpenAI-compatible only), else
-     * the URL of the service.
+     * The base URL of a provider: the one saved on the screen, else the server, else the URL of the service.
      */
     public static function baseUrl(string $provider): string
     {
-        $server = trim(strval(config('exment.ai_agent.' . $provider . '.base_url', '')));
-        if ($server !== '') {
-            return $server;
-        }
-        if ($provider === OpenAiProvider::NAME) {
-            $screen = trim(strval(AiModels::screen($provider)['base_url'] ?? ''));
-            return $screen !== '' ? $screen : OpenAiProvider::DEFAULT_BASE_URL;
-        }
-        return $provider === GeminiProvider::NAME ? GeminiProvider::DEFAULT_BASE_URL : '';
+        return static::baseUrlWithSource($provider)[0];
     }
 
     /**
-     * Whether the base URL is set on the server.
+     * Where the base URL of a provider comes from: screen, server or default.
      */
-    public static function baseUrlFromServer(string $provider): bool
+    public static function baseUrlSource(string $provider): string
     {
-        return trim(strval(config('exment.ai_agent.' . $provider . '.base_url', ''))) !== '';
+        return static::baseUrlWithSource($provider)[1];
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    protected static function baseUrlWithSource(string $provider): array
+    {
+        $screen = trim(strval(AiModels::screen($provider)['base_url'] ?? ''));
+        if ($screen !== '') {
+            return [$screen, static::KEY_SCREEN];
+        }
+        $server = trim(strval(config('exment.ai_agent.' . $provider . '.base_url', '')));
+        if ($server !== '') {
+            return [$server, static::KEY_SERVER];
+        }
+        return [static::defaultBaseUrl($provider), static::SOURCE_DEFAULT];
+    }
+
+    /**
+     * The base URL of the service of a provider.
+     */
+    public static function defaultBaseUrl(string $provider): string
+    {
+        return match ($provider) {
+            OpenAiProvider::NAME => OpenAiProvider::DEFAULT_BASE_URL,
+            GeminiProvider::NAME => GeminiProvider::DEFAULT_BASE_URL,
+            AnthropicProvider::NAME => AnthropicProvider::DEFAULT_BASE_URL,
+            default => '',
+        };
     }
 
     /**
@@ -314,10 +346,6 @@ class AiProviders
         if (!isset($setting)) {
             return [null, null];
         }
-        $server = trim(strval(config('exment.ai_agent.' . $provider . '.api_key', '')));
-        if ($server !== '') {
-            return [$server, static::KEY_SERVER];
-        }
         try {
             $screen = trim(strval(static::screenKeyOf($provider) ?? ''));
         } catch (\Throwable $e) {
@@ -325,7 +353,24 @@ class AiProviders
             \Log::warning('[AiProviders] the key saved on the screen cannot be read: ' . get_class($e));
             $screen = '';
         }
-        return $screen !== '' ? [$screen, static::KEY_SCREEN] : [null, null];
+        if ($screen !== '') {
+            return [$screen, static::KEY_SCREEN];
+        }
+        $server = trim(strval(config('exment.ai_agent.' . $provider . '.api_key', '')));
+        return $server !== '' ? [$server, static::KEY_SERVER] : [null, null];
+    }
+
+    /**
+     * The key of a provider saved on the screen (null: none; the key is never shown).
+     */
+    public static function screenKey(string $provider): ?string
+    {
+        try {
+            $key = trim(strval(static::screenKeyOf($provider) ?? ''));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        return $key === '' ? null : $key;
     }
 
     /**

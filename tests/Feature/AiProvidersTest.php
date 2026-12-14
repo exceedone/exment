@@ -4,7 +4,9 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Controllers\AiGuardController;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\OperationLog;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiEndpoint;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiModels;
 use Exceedone\Exment\Services\Ai\AiProviderException;
@@ -12,12 +14,14 @@ use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiVision;
+use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\Ai\GeminiProvider;
 use Exceedone\Exment\Services\Ai\OpenAiProvider;
 use Exceedone\Exment\Services\AiFeatures\AiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use Exceedone\Exment\Services\AiFeatures\AiOcr;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use GuzzleHttp\Exception\ConnectException;
@@ -42,6 +46,16 @@ class AiProvidersTest extends FeatureTestBase
 
     /** @var mixed */
     protected $keptGuard;
+
+    /** @var array<string, array<int, string>> the addresses of the hosts of the tests (no DNS) */
+    protected array $hosts = [
+        'ollama.test' => ['192.168.1.10'],
+        'localhost' => ['127.0.0.1', '::1'],
+        'public.test' => ['93.184.216.34'],
+        'meta.test' => ['169.254.169.254'],
+        'rebind.test' => ['192.168.1.20'],
+        'mixed.test' => ['192.168.1.30', '93.184.216.35'],
+    ];
 
     /** @var array<int, mixed> the answers of the services, in their order (Http::response, or a callable of the request) */
     protected array $answers = [];
@@ -72,6 +86,10 @@ class AiProvidersTest extends FeatureTestBase
         ]);
         System::ai_guard([]);
         System::ai_providers([]);
+        System::ai_openai_api_key(null);
+        System::ai_gemini_api_key(null);
+        System::ai_agent_anthropic_api_key(null);
+        AiEndpoint::$resolver = fn (string $host) => $this->hosts[$host] ?? [];
         System::clearCache();
         AiGuard::reset();
         AiProviders::reset();
@@ -89,6 +107,7 @@ class AiProvidersTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        AiEndpoint::$resolver = null;
         System::ai_providers([]);
         System::ai_guard($this->keptGuard ?? []);
         System::ai_chat_model('');
@@ -547,7 +566,7 @@ class AiProvidersTest extends FeatureTestBase
         $this->post(admin_url('ai_guard'), [
             'clients_unknown' => AiGuard::UNKNOWN_REFUSE,
             'ai_provider' => OpenAiProvider::NAME,
-            'ai_openai_base_url' => 'http://ollama.test:11434/v1/',
+            'ai_base_url_openai' => 'http://ollama.test:11434/v1/',
             'ai_models_sent' => [OpenAiProvider::NAME => '1', GeminiProvider::NAME => '1'],
             'ai_models' => [
                 OpenAiProvider::NAME => [
@@ -578,8 +597,8 @@ class AiProvidersTest extends FeatureTestBase
         $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('AIzaPageKey000000000000');
 
         // a base URL that is not one: nothing saved
-        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_openai_base_url' => 'ftp://x.test'])
-            ->assertRedirect()->assertSessionHasErrors('ai_openai_base_url');
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_base_url_openai' => 'ftp://x.test'])
+            ->assertRedirect()->assertSessionHasErrors('ai_base_url_openai');
         System::clearCache();
         $this->assertSame('http://ollama.test:11434/v1', AiProviders::baseUrl(OpenAiProvider::NAME));
 
@@ -592,19 +611,166 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame(OpenAiProvider::NAME, AiProviders::providerName());
     }
 
-    public function testTheProviderOfTheServerComesFirst(): void
+    public function testTheScreenComesFirstThenTheServerThenTheDefault(): void
     {
-        $this->screen(['provider' => GeminiProvider::NAME]);
-        config(['exment.ai_agent.provider' => 'anthropic']);
-        $this->assertSame('anthropic', AiProviders::providerName());
-        $this->assertTrue(AiProviders::providerFromServer());
-        config(['exment.ai_agent.provider' => null]);
-        $this->assertSame(GeminiProvider::NAME, AiProviders::providerName());
-        $this->assertFalse(AiProviders::providerFromServer());
-        // nothing chosen: Anthropic, as before
-        $this->screen([]);
-        $this->assertSame('anthropic', AiProviders::providerName());
-        $this->assertSame(strval(config('exment.ai_agent.model') ?: AiProviders::DEFAULT_MODEL), AiProviders::model());
-        $this->assertInstanceOf(AiRequest::class, AiProviders::request('s', 'u'));
+        // the provider
+        $this->assertSame([AnthropicProvider::NAME, AiProviders::SOURCE_DEFAULT], [AiProviders::providerName(), AiProviders::providerSource()]);
+        config(['exment.ai_agent.provider' => GeminiProvider::NAME]);
+        $this->assertSame([GeminiProvider::NAME, AiProviders::KEY_SERVER], [AiProviders::providerName(), AiProviders::providerSource()]);
+        $this->screen(['provider' => OpenAiProvider::NAME]);
+        $this->assertSame([OpenAiProvider::NAME, AiProviders::KEY_SCREEN], [AiProviders::providerName(), AiProviders::providerSource()]);
+
+        // the base URL, of every provider (Anthropic too)
+        foreach (AiProviders::PROVIDERS as $provider) {
+            $this->assertSame(AiProviders::SOURCE_DEFAULT, AiProviders::baseUrlSource($provider), $provider);
+            $this->assertSame(AiProviders::defaultBaseUrl($provider), AiProviders::baseUrl($provider), $provider);
+            config(['exment.ai_agent.' . $provider . '.base_url' => 'https://public.test/' . $provider]);
+            $this->assertSame(['https://public.test/' . $provider, AiProviders::KEY_SERVER], [AiProviders::baseUrl($provider), AiProviders::baseUrlSource($provider)]);
+            $this->screen(array_merge(AiModels::settings(), [$provider => ['base_url' => 'http://ollama.test:11434/' . $provider]]));
+            $this->assertSame(['http://ollama.test:11434/' . $provider, AiProviders::KEY_SCREEN], [AiProviders::baseUrl($provider), AiProviders::baseUrlSource($provider)]);
+        }
+        $this->assertSame('https://api.anthropic.com', AiProviders::defaultBaseUrl(AnthropicProvider::NAME));
+
+        // the key, of every provider: the screen, else the server
+        foreach (AiProviders::PROVIDERS as $provider) {
+            config(['exment.ai_agent.' . $provider . '.api_key' => 'server-' . $provider]);
+            $this->assertSame(['server-' . $provider, AiProviders::KEY_SERVER], [AiProviders::key($provider), AiProviders::keySource($provider)]);
+            AiProviders::saveScreenKey('screen-' . $provider, $provider);
+            System::clearCache();
+            $this->assertSame(['screen-' . $provider, AiProviders::KEY_SCREEN], [AiProviders::key($provider), AiProviders::keySource($provider)]);
+        }
+        $this->assertSame('screen-anthropic', AiProviders::anthropicKey());
+    }
+
+    // ---------------------------------------------------------------- the guard of the addresses
+
+    public function testTheAddressesThatMayBeUsed(): void
+    {
+        $cases = [
+            // a local LLM: http to localhost and the private ranges
+            'http://ollama.test:11434/v1' => null,
+            'http://localhost:11434/v1' => null,
+            'http://127.0.0.1:11434/v1' => null,
+            'http://10.1.2.3/v1' => null,
+            'http://[::1]:11434/v1' => null,
+            'http://100.64.0.5/v1' => null,
+            // https elsewhere
+            'https://public.test/v1' => null,
+            'http://public.test/v1' => AiEndpoint::HTTPS_REQUIRED,
+            'http://8.8.8.8/v1' => AiEndpoint::HTTPS_REQUIRED,
+            // a name with a public address among its private ones: https
+            'http://mixed.test/v1' => AiEndpoint::HTTPS_REQUIRED,
+            // never: the metadata of the clouds, link-local, this host
+            'http://169.254.169.254/latest/meta-data' => AiEndpoint::BLOCKED,
+            'https://169.254.169.254/' => AiEndpoint::BLOCKED,
+            'http://[fd00:ec2::254]/' => AiEndpoint::BLOCKED,
+            'http://[fe80::1]/' => AiEndpoint::BLOCKED,
+            'http://[::ffff:169.254.169.254]/' => AiEndpoint::BLOCKED,
+            'http://metadata.google.internal/computeMetadata/v1' => AiEndpoint::BLOCKED,
+            'https://meta.test/v1' => AiEndpoint::BLOCKED,
+            'http://0.0.0.0:11434/v1' => AiEndpoint::BLOCKED,
+            'http://100.100.100.200/' => AiEndpoint::BLOCKED,
+            // not an address of a service
+            'ftp://ollama.test/v1' => AiEndpoint::INVALID,
+            'https://user:pw@public.test/v1' => AiEndpoint::INVALID,
+            'https://public.test/v1?x=1' => AiEndpoint::INVALID,
+            'https://unknown.test/v1' => AiEndpoint::UNRESOLVED,
+            // the services themselves: known, not resolved
+            'https://api.openai.com/v1' => null,
+            'https://generativelanguage.googleapis.com/v1beta' => null,
+            'https://api.anthropic.com' => null,
+        ];
+        foreach ($cases as $url => $reason) {
+            $this->assertSame($reason, AiEndpoint::refusal($url), $url);
+        }
+        $this->assertSame('ollama.test:11434:192.168.1.10', AiEndpoint::resolveEntry(AiEndpoint::inspect('http://ollama.test:11434/v1')));
+        $this->assertSame('localhost:80:127.0.0.1', AiEndpoint::resolveEntry(AiEndpoint::inspect('http://localhost/v1')), 'IPv4 first');
+    }
+
+    public function testTheAddressIsCheckedAgainBeforeEachCall(): void
+    {
+        $this->screen([
+            'provider' => OpenAiProvider::NAME,
+            OpenAiProvider::NAME => ['base_url' => 'http://rebind.test/v1', 'models' => [['id' => 'llama3.2', 'tools' => true]]],
+            AnthropicProvider::NAME => ['base_url' => 'http://rebind.test/anthropic'],
+        ]);
+        $this->answers = [Http::response($this->completion('fine', 'stop', [], 'llama3.2'))];
+        $this->assertSame('fine', AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'llama3.2']))->text);
+
+        // the name now points to the metadata of the cloud (DNS rebinding): nothing sent
+        $this->hosts['rebind.test'] = ['169.254.169.254'];
+        foreach ([AiProviders::make(), new AnthropicProvider()] as $provider) {
+            try {
+                $provider->run(AiProviders::request('s', 'u', [], null, ['model' => 'llama3.2']));
+                $this->fail('blocked: ' . $provider->name());
+            } catch (AiProviderException $e) {
+                $this->assertSame(AiProviderException::BLOCKED_URL, $e->reason, $provider->name());
+            }
+        }
+        Http::assertSentCount(1);
+        $this->assertSame(strval(exmtrans('ai_feature.errors.blocked_url')), AiFeatureCall::failureText(AiProviderException::BLOCKED_URL));
+
+        // a redirect is not followed
+        $this->hosts['rebind.test'] = ['192.168.1.20'];
+        $this->answers = [Http::response('', 302, ['Location' => 'http://169.254.169.254/latest'])];
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'llama3.2']));
+            $this->fail('a redirect');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+        }
+        Http::assertSentCount(2);
+    }
+
+    public function testThePageRefusesAnAddressAndKeepsTheChangesInTheLog(): void
+    {
+        $this->login();
+        $this->get(admin_url('ai_guard'))->assertOk()
+            ->assertSee(exmtrans('ai_provider.trust_note'))
+            ->assertSee('ai_base_url_anthropic', false)
+            ->assertSee('ai_base_url_gemini', false);
+
+        foreach ([
+            'http://169.254.169.254/v1' => AiEndpoint::BLOCKED,
+            'http://metadata.google.internal/v1' => AiEndpoint::BLOCKED,
+            'http://public.test/v1' => AiEndpoint::HTTPS_REQUIRED,
+        ] as $url => $reason) {
+            foreach (AiProviders::PROVIDERS as $provider) {
+                $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_base_url_' . $provider => $url, 'ai_key_new_' . $provider => 'sk-never-saved-000000'])
+                    ->assertRedirect()->assertSessionHasErrors(['ai_base_url_' . $provider => strval(exmtrans('ai_provider.url_errors.' . $reason))]);
+                System::clearCache();
+                $this->assertSame(AiProviders::SOURCE_DEFAULT, AiProviders::baseUrlSource($provider), $url);
+                $this->assertNull(AiProviders::screenKey($provider), 'nothing saved');
+            }
+        }
+
+        // Anthropic through a proxy of the site, with the key on the screen
+        $this->post(admin_url('ai_guard'), [
+            'clients_unknown' => AiGuard::UNKNOWN_REFUSE,
+            'ai_base_url_anthropic' => 'https://public.test/anthropic',
+            'ai_key_new_anthropic' => 'sk-ant-page-key-123456',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        System::clearCache();
+        $this->assertSame(['https://public.test/anthropic', AiProviders::KEY_SCREEN], [AiProviders::baseUrl(AnthropicProvider::NAME), AiProviders::baseUrlSource(AnthropicProvider::NAME)]);
+        $this->assertSame('sk-ant-page-key-123456', AiProviders::anthropicKey());
+        $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('sk-ant-page-key-123456')
+            ->assertSee(exmtrans('ai_provider.sources.screen'));
+
+        // the operation log: what changed, never the key
+        LogWriter::flush();
+        /** @var OperationLog|null $row */
+        $row = OperationLog::query()->where('path', 'ai_guard/providers')->orderByDesc('id')->first();
+        $this->assertNotNull($row);
+        $input = json_decode(strval($row->input), true);
+        $this->assertSame('set', $input['ai_providers']['anthropic_key']);
+        $this->assertSame('https://public.test/anthropic', $input['ai_providers']['anthropic_base_url']['to']);
+        $this->assertSame(0, OperationLog::query()->where('input', 'like', '%sk-ant-page-key-123456%')->count(), 'the key never in the log');
+        $this->assertSame(0, OperationLog::query()->where('input', 'like', '%sk-never-saved%')->count());
+
+        // only the system administrators
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->post(admin_url('ai_guard'), ['ai_base_url_anthropic' => 'https://public.test/other']);
+        System::clearCache();
+        $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME));
     }
 }

@@ -45,7 +45,7 @@ class AiEndpoint
     ];
 
     /** The addresses of the services (https): not resolved. */
-    public const KNOWN_HOSTS = ['api.openai.com', 'generativelanguage.googleapis.com'];
+    public const KNOWN_HOSTS = ['api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com'];
 
     /**
      * For the tests: the addresses of a host (null: the DNS).
@@ -114,6 +114,19 @@ class AiEndpoint
         $result['reason'] = null;
         $result['ips'] = $literal ? [] : array_values(array_unique($ips));
         return $result;
+    }
+
+    /**
+     * The address checked as curl takes it to call it (CURLOPT_RESOLVE: host:port:address; an
+     * IPv4 address first, as a server without IPv6 reaches it).
+     *
+     * @param array{reason: string|null, host: string, port: int, ips: array<int, string>} $endpoint
+     */
+    public static function resolveEntry(array $endpoint): string
+    {
+        $v4 = array_values(array_filter($endpoint['ips'], fn ($ip) => !str_contains($ip, ':')));
+        $ip = $v4[0] ?? ($endpoint['ips'][0] ?? '');
+        return $endpoint['host'] . ':' . $endpoint['port'] . ':' . (str_contains($ip, ':') ? '[' . $ip . ']' : $ip);
     }
 
     /**

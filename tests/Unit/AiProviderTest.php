@@ -83,7 +83,7 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('', AiProviders::request('s', 'u')->effort, 'an effort not known is not sent');
     }
 
-    public function testTheKeyOfTheServerComesFirst(): void
+    public function testTheKeyOfTheScreenComesFirst(): void
     {
         $this->assertNull(AiProviders::anthropicKey());
         $this->assertNull(AiProviders::keySource());
@@ -97,8 +97,12 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('screen-key-123', AiProviders::anthropicKey());
         $this->assertSame(AiProviders::KEY_SCREEN, AiProviders::keySource());
 
-        // the server first
+        // the screen first (ISS03119, the owner's decision): the server only without a key of the screen
         config(['exment.ai_agent.anthropic.api_key' => 'server-key-456']);
+        $this->assertSame('screen-key-123', AiProviders::anthropicKey());
+        $this->assertSame(AiProviders::KEY_SCREEN, AiProviders::keySource());
+        AiProviders::saveScreenKey('');
+        System::clearCache();
         $this->assertSame('server-key-456', AiProviders::anthropicKey());
         $this->assertSame(AiProviders::KEY_SERVER, AiProviders::keySource());
 
