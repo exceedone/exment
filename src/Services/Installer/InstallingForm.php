@@ -45,7 +45,8 @@ class InstallingForm
         }
 
         try {
-            \Artisan::call('key:generate');
+            // --force: also on a site whose APP_ENV is production, where it would otherwise ask
+            \Artisan::call('key:generate', ['--force' => true]);
             \Artisan::call('passport:keys');
             $exitCode = \Artisan::call('exment:install');
             if ($exitCode !== 0) {
