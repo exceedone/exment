@@ -563,7 +563,18 @@ class MeiliSearchService
 
         try {
             $attributes = $this->client->index($this->indexName)->getFilterableAttributes();
-            $this->filterableAttributes = array_map('strval', (array) $attributes);
+            // names, or (Meilisearch 1.14 and later, granular filters) {attributePatterns: [...], features: ...}
+            $names = [];
+            foreach ((array) $attributes as $attribute) {
+                if (is_string($attribute)) {
+                    $names[] = $attribute;
+                } elseif (is_array($attribute)) {
+                    foreach ((array) ($attribute['attributePatterns'] ?? []) as $pattern) {
+                        $names[] = strval($pattern);
+                    }
+                }
+            }
+            $this->filterableAttributes = $names;
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('[Meili] filterable attributes unavailable: ' . $e->getMessage());
             $this->filterableAttributes = null;
@@ -650,6 +661,22 @@ class MeiliSearchService
     }
 
     /**
+     * @param array<int,string> $names
+     * @return list<non-empty-string>
+     */
+    private static function nonEmptyNames(array $names): array
+    {
+        $out = [];
+        foreach ($names as $name) {
+            $name = strval($name);
+            if ($name !== '') {
+                $out[] = $name;
+            }
+        }
+        return $out;
+    }
+
+    /**
      * The SearchQuery objects for one multi-search attempt.
      *
      * @param array<int,array{filters:MeiliFilters,attributes:array<int,string>,searchOn?:array<int,string>|null}> $queries
@@ -665,7 +692,7 @@ class MeiliSearchService
                 ->setIndexUid($this->indexName)
                 ->setQuery(self::normalizeQuery($q))
                 ->setLimit(0)
-                ->setFacets(array_values($spec['attributes']));
+                ->setFacets(self::nonEmptyNames($spec['attributes']));
 
             $expr = self::buildFilterExpression(null, $spec['filters']);
             if ($expr !== '') {
@@ -675,6 +702,8 @@ class MeiliSearchService
             /** @var array<int,non-empty-string>|null $searchOn attribute names, never empty */
             $searchOn = $spec['searchOn'] ?? null;
             if ($searchOn !== null) {
+                // an empty list is sent on purpose: Meilisearch answers it with zero hits (fail closed)
+                // @phpstan-ignore argument.type
                 $search->setAttributesToSearchOn(array_values($searchOn));
             }
 
