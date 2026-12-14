@@ -193,7 +193,7 @@ return [
         'back' => '戻る',
 
         'message' => [
-            'confirm_execute' => '%sを実行します。\r\nよろしいですか？',
+            'confirm_execute' => '%sを実行します。よろしいですか？',
             'success_execute' => '実行完了しました！',
             'copy_execute' => 'コピーしました！',
             'error_execute' => '実行失敗しました。',
