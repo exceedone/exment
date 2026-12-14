@@ -224,7 +224,7 @@ class AiChatTest extends FeatureTestBase
         };
         $owner = function (string $html): string {
             $this->assertSame(1, preg_match('/data-ai-chat-owner="([0-9a-f]{16})"/', $html, $m));
-            return $m[1];
+            return strval($m[1] ?? '');
         };
         $this->login();
         $html = $page();
