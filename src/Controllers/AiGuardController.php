@@ -59,6 +59,7 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_agent_rows' => $settings['limits']['agent_rows'],
             'limit_user_rows' => $settings['limits']['user_rows'],
             'ai_ocr_byo_model' => AiServiceFeatures::byoOcrModel(),
+            'ai_chatbot_byo_model' => AiServiceFeatures::byoModel(AiServiceFeatures::CHATBOT),
         ];
     }
 
@@ -82,6 +83,20 @@ class AiGuardController extends SystemSettingPageControllerBase
     {
         $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
         foreach (AiVision::selectableModels() as $model) {
+            $options[$model] = $model;
+        }
+        return $options;
+    }
+
+    /**
+     * The models the chatbot may use: those the guard allows ('' : none, off).
+     *
+     * @return array<string, string>
+     */
+    public static function chatbotModelOptions(): array
+    {
+        $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
+        foreach (AiServiceFeatures::byoModels(AiServiceFeatures::CHATBOT) as $model) {
             $options[$model] = $model;
         }
         return $options;
@@ -150,6 +165,13 @@ class AiGuardController extends SystemSettingPageControllerBase
             ->disableClear()
             ->help(exmtrans('ai_guard.ocr.help'));
 
+        // the chatbot with BYO AI (ISS03119, stage 3): a model allowed (none: off)
+        $form->exmheader(exmtrans('ai_guard.chatbot.header'))->hr();
+        $form->select('ai_chatbot_byo_model', exmtrans('ai_guard.chatbot.model'))
+            ->options(static::chatbotModelOptions())
+            ->disableClear()
+            ->help(exmtrans('ai_guard.chatbot.help'));
+
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
@@ -176,6 +198,9 @@ class AiGuardController extends SystemSettingPageControllerBase
         // after the models allowed: a model no longer allowed is not kept
         if ($request->has('ai_ocr_byo_model')) {
             AiServiceFeatures::saveByoOcrModel(strval($request->get('ai_ocr_byo_model')));
+        }
+        if ($request->has('ai_chatbot_byo_model')) {
+            AiServiceFeatures::saveByoModel(AiServiceFeatures::CHATBOT, strval($request->get('ai_chatbot_byo_model')));
         }
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));

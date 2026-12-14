@@ -192,6 +192,8 @@ use Cache;
  * @method static string|void ai_service_ocr($arg = null)
  * @method static string|void ai_service_site_callback($arg = null)
  * @method static string|void ai_ocr_byo_model($arg = null)
+ * @method static string|void ai_service_chatbot($arg = null)
+ * @method static string|void ai_chatbot_byo_model($arg = null)
  * @method static string|void system_line_oa_basic_id($arg = null)
  * @method static boolean|void safety_check_auto_enabled($arg = null)
  * @method static int|void safety_check_min_scale($arg = null)

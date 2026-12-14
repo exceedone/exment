@@ -43,6 +43,7 @@ class AiServiceRequests
      */
     public const SHAPES = [
         AiServiceFeatures::OCR => Ocr\OcrMarketShape::class,
+        AiServiceFeatures::CHATBOT => Chatbot\ChatbotMarketShape::class,
     ];
 
     /** @var AiServiceClient|null the client (a test sets it) */

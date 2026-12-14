@@ -293,6 +293,10 @@ class Define
         // the model of AI-OCR with BYO AI (ISS03119, stage 2b): one of the models that read images
         // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR with BYO AI
         'ai_ocr_byo_model' => ['default' => ''],
+        // the chatbot (ISS03119, stage 3): which AI it uses ("byo" by default), and the model of BYO AI
+        // for it (empty, the default: no chatbot with BYO AI)
+        'ai_service_chatbot' => ['default' => 'byo', 'group' => 'ai_service'],
+        'ai_chatbot_byo_model' => ['default' => ''],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

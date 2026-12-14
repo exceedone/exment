@@ -9869,6 +9869,11 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'help' => 'Chỉ chọn được các model đọc được ảnh và PDF (và được cho phép ở trên). Khi chọn, màn hình tạo dữ liệu mới có nút "Đọc bằng AI-OCR", và tài liệu được gửi nguyên vẹn đến model này (ảnh không che được). Tên cột và lựa chọn được che trước khi gửi, tên tệp không được gửi. Nếu trên màn hình "AI của exments.com" AI-OCR được đặt là exments.com thì dùng bên đó.',
             'sent_header' => 'Đã gửi bằng AI-OCR (AI dùng key riêng)',
         ],
+        'chatbot' => [
+            'header' => 'Chatbot (AI dùng key riêng)',
+            'model' => 'Model dùng cho chatbot',
+            'help' => 'Chỉ chọn được các model đã cho phép ở trên. Khi chọn, nút chatbot hiện ở phía trên màn hình; câu hỏi và đoạn hội thoại ngay trước đó được che rồi gửi đến model này. Nếu trên màn hình "AI của exments.com" chatbot được đặt là exments.com thì dùng AI đó.',
+        ],
         'limits' => [
             'header' => 'Giới hạn hằng ngày của dữ liệu đưa cho AI',
             'help' => 'Khi đạt giới hạn, các công cụ MCP đọc dữ liệu sẽ trả lời rằng đã đạt giới hạn, và nhân viên AI của máy chủ không bắt đầu, cho đến 0:00. 0: không giới hạn. Một lần gọi có thể vượt giới hạn một chút.',
@@ -10011,6 +10016,21 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
                 'input_unavailable' => 'exments.com không nhận được tài liệu. Hãy gửi lại (:code).',
                 'failed' => 'AI-OCR không đọc được tài liệu (:code).',
             ],
+        ],
+        'chatbot' => [
+            'header' => 'Chatbot',
+            'description' => 'Đặt câu hỏi cho AI. Cuộc hội thoại chỉ được giữ trong tab này, không lưu trên máy chủ.',
+            'choice' => 'AI dùng cho chatbot',
+            'choice_help' => 'Chọn "AI của exments.com" thì câu hỏi và đoạn hội thoại ngay trước đó (đã che) được gửi đến exments.com. Chọn "AI dùng key riêng (BYO AI)" thì được gửi đến AI của key riêng (chỉ khi tính năng "BYO AI: Tác tử AI" đang bật và đã chọn model cho chatbot trên màn hình "BYO AI: bảo vệ"). Cả hai cách đều không gửi dữ liệu của Exment (bảng, dữ liệu, tệp), và việc gửi được ghi lại (không lưu nội dung).',
+            'via' => 'AI đang dùng: :via',
+            'clear' => 'Xóa hội thoại',
+            'help' => 'Câu hỏi và :count lượt hội thoại gần nhất được che rồi gửi đến AI. Không gửi dữ liệu của Exment. Có thể gửi bằng Ctrl+Enter.',
+            'placeholder' => 'Nhập câu hỏi',
+            'send' => 'Gửi',
+            'waiting' => 'Đang chờ câu trả lời...',
+            'failed' => 'AI không trả lời được (:code). Vui lòng thử lại.',
+            'question_invalid' => 'Nhập câu hỏi tối đa :max ký tự.',
+            'byo_failed' => 'AI dùng key riêng không trả lời được. Vui lòng thử lại.',
         ],
         'choices' => [
             'service' => 'AI của exments.com',

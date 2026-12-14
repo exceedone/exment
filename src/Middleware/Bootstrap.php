@@ -124,6 +124,8 @@ class Bootstrap
             $navbar->left(Controllers\SearchController::renderSearchHeader());
             $navbar->left(new \Exceedone\Exment\Form\Navbar\Hidden());
             $navbar->right(new \Exceedone\Exment\Form\Navbar\WorkflowTaskNav());
+            // the chatbot (ISS03119, stage 3): only while it has an AI
+            $navbar->right(new \Exceedone\Exment\Form\Navbar\AiChatNav());
             $navbar->right(new \Exceedone\Exment\Form\Navbar\HelpNav());
             $navbar->right(new \Exceedone\Exment\Form\Navbar\NotifyNav());
             if (DemoMode::enabled()) {

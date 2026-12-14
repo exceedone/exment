@@ -9869,6 +9869,11 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'help' => 'Solo se pueden elegir los modelos que leen imágenes y archivos PDF (y que se permiten arriba). Al elegir uno, aparece el botón «Leer con AI-OCR» en la pantalla de un registro nuevo y el documento se envía tal cual a este modelo (una imagen no se puede enmascarar). Los nombres y opciones de las columnas se envían enmascarados y no se envía el nombre del archivo. Si AI-OCR está configurado con exments.com en la página «IA de exments.com», se usa esa.',
             'sent_header' => 'Enviado por AI-OCR (su propia IA)',
         ],
+        'chatbot' => [
+            'header' => 'Chatbot (IA con su propia clave)',
+            'model' => 'Modelo que usa el chatbot',
+            'help' => 'Solo se pueden elegir los modelos permitidos arriba. Al elegir uno, aparece un botón de chatbot en la parte superior de la pantalla, y la pregunta y la conversación justo anterior se enmascaran y se envían a este modelo. Si el chatbot está configurado en exments.com en la página «IA de exments.com», se usa esa.',
+        ],
         'limits' => [
             'header' => 'Límites diarios de los datos dados a la IA',
             'help' => 'Al alcanzar un límite, las herramientas MCP que leen datos responden que se alcanzó el límite y los trabajadores de IA del servidor no empiezan, hasta las 0:00. 0: sin límite. Una llamada puede pasar un poco un límite.',
@@ -10011,6 +10016,21 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
                 'input_unavailable' => 'exments.com no pudo recibir el documento. Envíelo de nuevo (:code).',
                 'failed' => 'AI-OCR no pudo leer el documento (:code).',
             ],
+        ],
+        'chatbot' => [
+            'header' => 'Chatbot',
+            'description' => 'Haga preguntas a la IA. La conversación solo queda en esta pestaña; no se guarda en el servidor.',
+            'choice' => 'IA que usa el chatbot',
+            'choice_help' => '«IA de exments.com»: la pregunta y la conversación justo anterior (enmascaradas) se envían a exments.com. «Su propia IA (BYO AI)»: se envían a la IA de su propia clave (solo cuando la función «BYO AI: agentes de IA» está activada y se elige un modelo para el chatbot en la página «BYO AI: protección»). En ambos casos no se envían datos de Exment (tablas, registros, archivos) y se registra el envío (sin su contenido).',
+            'via' => 'IA usada: :via',
+            'clear' => 'Borrar la conversación',
+            'help' => 'La pregunta y los últimos :count turnos de la conversación se enmascaran y se envían a la IA. No se envían datos de Exment. Ctrl+Intro también envía.',
+            'placeholder' => 'Escriba su pregunta',
+            'send' => 'Enviar',
+            'waiting' => 'Esperando la respuesta...',
+            'failed' => 'La IA no pudo responder (:code). Inténtelo de nuevo.',
+            'question_invalid' => 'Escriba una pregunta de hasta :max caracteres.',
+            'byo_failed' => 'La IA de su propia clave no pudo responder. Inténtelo de nuevo.',
         ],
         'choices' => [
             'service' => 'IA de exments.com',

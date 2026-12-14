@@ -47,7 +47,7 @@ class AnthropicProvider implements AiProvider
     public function run(AiRequest $request, ?callable $runTool = null): AiResponse
     {
         $client = $this->client ?? $this->makeClient($request);
-        $messages = [['role' => 'user', 'content' => static::userContent($request)]];
+        $messages = array_merge(static::historyMessages($request), [['role' => 'user', 'content' => static::userContent($request)]]);
         $usage = new AiUsage();
         $toolCalls = 0;
         $requestIds = [];
@@ -129,7 +129,34 @@ class AnthropicProvider implements AiProvider
     }
 
     /**
-     * The content of the first message: the request as text, or, with documents (AI-OCR), the
+     * The turns of the conversation before the request (the chatbot): a user turn then an assistant
+     * turn, the oldest first; a turn with no text, or out of its place, is left out so the messages
+     * begin with the user and take turns as the service asks.
+     *
+     * @return array<int, array{role: string, content: string}>
+     */
+    public static function historyMessages(AiRequest $request): array
+    {
+        $messages = [];
+        $next = 'user';
+        foreach ($request->history as $turn) {
+            $role = strval($turn['role']);
+            $content = strval($turn['content']);
+            if ($role !== $next || trim($content) === '') {
+                continue;
+            }
+            $messages[] = ['role' => $role, 'content' => $content];
+            $next = $next === 'user' ? 'assistant' : 'user';
+        }
+        // the request is a user turn: a user turn without its answer is left out
+        if ($next === 'assistant') {
+            array_pop($messages);
+        }
+        return $messages;
+    }
+
+    /**
+     * The content of the user message of the request: the request as text, or, with documents (AI-OCR), the
      * documents (an image block, or a document block for a PDF; in base64, as the package takes them)
      * and then the text.
      *

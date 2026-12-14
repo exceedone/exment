@@ -331,6 +331,8 @@ class Permission
                 return \Exceedone\Exment\Services\AccessReviews::hasOpenItems();
             case "notify_navbar":
             case "workflow_task":
+            // the chatbot (ISS03119, stage 3): every user; the page answers "not found" while it has no AI
+            case "ai_chat":
             case "tmpfiles":
             case "tmpimages":
                 return true;

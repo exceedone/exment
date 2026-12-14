@@ -9869,6 +9869,11 @@ ${document_summary}
             'help' => '只能选择可读取图片和 PDF 的模型（且已在上方允许）。选择后，新建数据的画面会出现“用 AI-OCR 读取”按钮，文档会原样发送到该模型（图片无法遮盖）。列名和选项遮盖后发送，不发送文件名。如果在“exments.com 的 AI”画面将 AI-OCR 设为 exments.com，则使用那一方。',
             'sent_header' => 'AI-OCR 发送的内容（自有密钥的 AI）',
         ],
+        'chatbot' => [
+            'header' => '聊天机器人（自有密钥的 AI）',
+            'model' => '聊天机器人使用的模型',
+            'help' => '只能选择上面允许的模型。选择后，屏幕上方会出现聊天机器人按钮，问题和之前的对话会遮盖后发送到此模型。如果在“exments.com 的 AI”页面将聊天机器人设为 exments.com，则使用该 AI。',
+        ],
         'limits' => [
             'header' => '每日提供给 AI 的数据上限',
             'help' => '达到上限后，直到 0:00，读取数据的 MCP 工具会回答已达到上限，服务器的 AI 工作者不会开始。0：无上限。一次调用可能会稍微超过上限。',
@@ -10011,6 +10016,21 @@ ${document_summary}
                 'input_unavailable' => 'exments.com 无法接收文档。请重新发送（:code）。',
                 'failed' => 'AI-OCR 无法读取文档（:code）。',
             ],
+        ],
+        'chatbot' => [
+            'header' => '聊天机器人',
+            'description' => '可以向 AI 提问。对话只保留在此标签页中，不会保存在服务器上。',
+            'choice' => '聊天机器人使用的 AI',
+            'choice_help' => '选择“exments.com 的 AI”时，问题和之前的对话（已遮盖）会发送到 exments.com。选择“自有密钥的 AI（BYO AI）”时，会发送到自有密钥的 AI（仅当功能“BYO AI：AI 代理”已开启，并在“BYO AI：防护”页面选择了聊天机器人的模型时）。无论哪种，都不会发送 Exment 的数据（表、数据、文件），并记录发送情况（不保存内容）。',
+            'via' => '使用的 AI：:via',
+            'clear' => '清除对话',
+            'help' => '问题和最近 :count 轮对话会遮盖后发送给 AI。不会发送 Exment 的数据。也可以按 Ctrl+Enter 发送。',
+            'placeholder' => '请输入问题',
+            'send' => '发送',
+            'waiting' => '正在等待回答…',
+            'failed' => 'AI 无法回答（:code）。请重试。',
+            'question_invalid' => '请输入不超过 :max 个字符的问题。',
+            'byo_failed' => '自有密钥的 AI 无法回答。请重试。',
         ],
         'choices' => [
             'service' => 'exments.com 的 AI',

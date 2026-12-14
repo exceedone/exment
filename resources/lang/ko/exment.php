@@ -9869,6 +9869,11 @@ ${document_summary}
             'help' => '이미지와 PDF를 읽을 수 있는 모델(위에서 허용한 것)만 선택할 수 있습니다. 선택하면 새 데이터 화면에 「AI-OCR로 읽기」 버튼이 나오고, 문서는 그대로 이 모델에 보내집니다(이미지는 마스킹할 수 없습니다). 열 이름과 선택지는 마스킹해서 보내고 파일 이름은 보내지 않습니다. 「exments.com의 AI」 화면에서 AI-OCR을 exments.com으로 설정한 경우에는 그쪽을 사용합니다.',
             'sent_header' => 'AI-OCR로 보낸 것(자신의 키의 AI)',
         ],
+        'chatbot' => [
+            'header' => '챗봇(자체 키 AI)',
+            'model' => '챗봇에 사용할 모델',
+            'help' => '위에서 허용한 모델만 선택할 수 있습니다. 선택하면 화면 위쪽에 챗봇 버튼이 나타나고, 질문과 직전의 대화를 마스킹하여 이 모델에 보냅니다. 「exments.com의 AI」 화면에서 챗봇을 exments.com으로 설정한 경우에는 그쪽을 사용합니다.',
+        ],
         'limits' => [
             'header' => 'AI에 주는 데이터의 하루 한도',
             'help' => '한도에 도달하면 0:00까지 데이터를 읽는 MCP 도구는 한도에 도달했다고 답하고, 서버의 AI 작업자는 시작하지 않습니다. 0: 한도 없음. 한 번의 호출로 한도를 조금 넘을 수 있습니다.',
@@ -10011,6 +10016,21 @@ ${document_summary}
                 'input_unavailable' => 'exments.com이 문서를 받지 못했습니다. 다시 보내 주세요(:code).',
                 'failed' => 'AI-OCR로 문서를 읽지 못했습니다(:code).',
             ],
+        ],
+        'chatbot' => [
+            'header' => '챗봇',
+            'description' => 'AI에게 질문할 수 있습니다. 대화는 이 탭 안에만 남고 서버에는 남지 않습니다.',
+            'choice' => '챗봇에 사용할 AI',
+            'choice_help' => '「exments.com의 AI」로 하면 질문과 직전의 대화(마스킹한 것)가 exments.com으로 전송됩니다. 「자신의 키의 AI(BYO AI)」로 하면 자체 키의 AI로 전송됩니다(기능 「BYO AI: AI 에이전트」가 켜져 있고 「BYO AI: 보호」 화면에서 챗봇 모델을 선택한 경우에만). 어느 쪽이든 Exment의 데이터(테이블, 데이터, 파일)는 보내지 않으며, 보낸 사실을 기록합니다(내용은 남기지 않습니다).',
+            'via' => '사용하는 AI: :via',
+            'clear' => '대화 지우기',
+            'help' => '질문과 직전 :count회의 대화를 마스킹하여 AI에 보냅니다. Exment의 데이터는 보내지 않습니다. Ctrl+Enter로도 보낼 수 있습니다.',
+            'placeholder' => '질문을 입력하세요',
+            'send' => '보내기',
+            'waiting' => '답변을 기다리는 중...',
+            'failed' => 'AI가 답변하지 못했습니다(:code). 다시 시도하세요.',
+            'question_invalid' => '질문을 :max자 이내로 입력하세요.',
+            'byo_failed' => '자체 키의 AI가 답변하지 못했습니다. 다시 시도하세요.',
         ],
         'choices' => [
             'service' => 'exments.com의 AI',

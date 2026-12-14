@@ -84,6 +84,7 @@ class AiServiceController extends SystemSettingPageControllerBase
             'ai_service_host' => strval(System::ai_service_host() ?? ''),
             'ai_service_rag' => AiService::rag() ? '1' : '0',
             'ai_service_ocr' => AiServiceFeatures::choice(AiServiceFeatures::OCR),
+            'ai_service_chatbot' => AiServiceFeatures::choice(AiServiceFeatures::CHATBOT),
         ];
     }
 
@@ -141,6 +142,13 @@ class AiServiceController extends SystemSettingPageControllerBase
             ])
             ->default(AiServiceFeatures::BYO)
             ->help(exmtrans('ai_service.ocr.choice_help'));
+        $form->radio('ai_service_chatbot', exmtrans('ai_service.chatbot.choice'))
+            ->options([
+                AiServiceFeatures::SERVICE => exmtrans('ai_service.choices.service'),
+                AiServiceFeatures::BYO => exmtrans('ai_service.choices.byo'),
+            ])
+            ->default(AiServiceFeatures::BYO)
+            ->help(exmtrans('ai_service.chatbot.choice_help'));
     }
 
     /**
@@ -311,6 +319,9 @@ class AiServiceController extends SystemSettingPageControllerBase
         }
         if ($request->has('ai_service_ocr')) {
             AiServiceFeatures::save(AiServiceFeatures::OCR, strval($request->input('ai_service_ocr')));
+        }
+        if ($request->has('ai_service_chatbot')) {
+            AiServiceFeatures::save(AiServiceFeatures::CHATBOT, strval($request->input('ai_service_chatbot')));
         }
         if (AiService::keySource() !== AiService::SOURCE_SERVER) {
             $new = trim(strval($request->input('ai_service_key_new')));

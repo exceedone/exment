@@ -9869,6 +9869,11 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'help' => 'Nur Modelle, die Bilder und PDF-Dateien lesen (und oben erlaubt sind), können gewählt werden. Wenn eines gewählt ist, erscheint auf dem Bildschirm eines neuen Datensatzes die Schaltfläche „Mit AI-OCR lesen“, und das Dokument wird unverändert an dieses Modell gesendet (ein Bild kann nicht maskiert werden). Spaltennamen und Auswahlwerte werden maskiert gesendet, der Dateiname wird nicht gesendet. Ist AI-OCR auf der Seite „KI von exments.com“ auf exments.com gestellt, wird diese verwendet.',
             'sent_header' => 'Von AI-OCR gesendet (eigene KI)',
         ],
+        'chatbot' => [
+            'header' => 'Chatbot (KI mit eigenem Schlüssel)',
+            'model' => 'Modell für den Chatbot',
+            'help' => 'Nur die oben erlaubten Modelle können gewählt werden. Wenn eines gewählt ist, erscheint oben auf dem Bildschirm eine Chatbot-Schaltfläche, und die Frage und das Gespräch direkt davor werden maskiert an dieses Modell gesendet. Ist der Chatbot auf der Seite „KI von exments.com“ auf exments.com gestellt, wird diese verwendet.',
+        ],
         'limits' => [
             'header' => 'Tageslimits der an KI gegebenen Daten',
             'help' => 'Ist ein Limit erreicht, antworten die MCP-Werkzeuge, die Daten lesen, dass das Limit erreicht ist, und die KI-Mitarbeiter des Servers starten nicht, bis 0:00. 0: kein Limit. Ein Aufruf kann ein Limit etwas überschreiten.',
@@ -10011,6 +10016,21 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
                 'input_unavailable' => 'exments.com konnte das Dokument nicht annehmen. Senden Sie es erneut (:code).',
                 'failed' => 'AI-OCR konnte das Dokument nicht lesen (:code).',
             ],
+        ],
+        'chatbot' => [
+            'header' => 'Chatbot',
+            'description' => 'Stellen Sie der KI Fragen. Das Gespräch bleibt nur in diesem Tab; es wird nicht auf dem Server gespeichert.',
+            'choice' => 'KI für den Chatbot',
+            'choice_help' => '„KI von exments.com“: Die Frage und das Gespräch direkt davor (maskiert) werden an exments.com gesendet. „Eigene KI (BYO AI)“: Sie werden an die KI Ihres eigenen Schlüssels gesendet (nur wenn die Funktion „BYO AI: KI-Agenten“ aktiv ist und auf der Seite „BYO AI: Schutz“ ein Modell für den Chatbot gewählt ist). In beiden Fällen werden keine Daten von Exment (Tabellen, Datensätze, Dateien) gesendet, und das Senden wird protokolliert (ohne Inhalt).',
+            'via' => 'Verwendete KI: :via',
+            'clear' => 'Gespräch löschen',
+            'help' => 'Die Frage und die letzten :count Runden des Gesprächs werden maskiert an die KI gesendet. Es werden keine Daten von Exment gesendet. Strg+Enter sendet ebenfalls.',
+            'placeholder' => 'Geben Sie Ihre Frage ein',
+            'send' => 'Senden',
+            'waiting' => 'Warte auf die Antwort...',
+            'failed' => 'Die KI konnte nicht antworten (:code). Bitte versuchen Sie es erneut.',
+            'question_invalid' => 'Geben Sie eine Frage mit höchstens :max Zeichen ein.',
+            'byo_failed' => 'Die KI Ihres eigenen Schlüssels konnte nicht antworten. Bitte versuchen Sie es erneut.',
         ],
         'choices' => [
             'service' => 'KI von exments.com',

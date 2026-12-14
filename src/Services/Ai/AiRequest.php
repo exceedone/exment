@@ -26,6 +26,9 @@ class AiRequest
      * @param array<int, array{media_type: string, data: string}> $attachments documents given with the
      *   request (AI-OCR, ISS03119 stage 2b): an image or a PDF, its bytes in base64, before the text
      *   of the request; only to a model that reads them (AiVision)
+     * @param array<int, array{role: string, content: string}> $history the turns of a conversation before
+     *   the request (the chatbot, ISS03119 stage 3): user and assistant in turn, the oldest first; the
+     *   request is the last user turn
      */
     public function __construct(
         public string $system,
@@ -41,6 +44,7 @@ class AiRequest
         public float $maxCost = 0.0,
         public int $timeout = 120,
         public array $attachments = [],
+        public array $history = [],
     ) {
     }
 }

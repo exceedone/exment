@@ -9896,6 +9896,11 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'help' => 'Only the models that read images and PDF files (and are allowed above) can be chosen. When one is chosen, the button "Read with AI-OCR" appears on the screen of a new record, and the document is sent to this model as it is (an image cannot be masked). The names and choices of the columns are masked before they are sent, and the file name is not sent. When AI-OCR is set to exments.com on the page "exments.com AI", that is used instead.',
             'sent_header' => 'Sent by AI-OCR (your own AI)',
         ],
+        'chatbot' => [
+            'header' => 'Chatbot (your own AI key)',
+            'model' => 'Model used by the chatbot',
+            'help' => 'Only the models allowed above can be chosen. When one is chosen, a chatbot button appears at the top of the screen, and the question and the conversation just before it are masked and sent to this model. When the chatbot is set to exments.com on the page "exments.com AI", that is used instead.',
+        ],
         'limits' => [
             'header' => 'Daily limits of the data given to AI',
             'help' => 'When a limit is reached, the MCP tools that read data answer that the limit is reached, and the AI workers of the server do not start, until 0:00. 0: no limit. A call may go a little past a limit.',
@@ -10038,6 +10043,21 @@ This link can be used until ${document_expires}. If you do not know why you rece
                 'input_unavailable' => 'exments.com could not take the document. Send it again (:code).',
                 'failed' => 'AI-OCR could not read the document (:code).',
             ],
+        ],
+        'chatbot' => [
+            'header' => 'Chatbot',
+            'description' => 'Ask the AI questions. The conversation stays in this tab only; it is not kept on the server.',
+            'choice' => 'AI used by the chatbot',
+            'choice_help' => '"exments.com AI": the question and the conversation just before it (masked) are sent to exments.com. "Your own AI (BYO AI)": they are sent to the AI of your own key (only when the feature "BYO AI: AI agents" is on and a model for the chatbot is chosen on the page "BYO AI: guard"). Either way, no data of Exment (tables, rows, files) is sent, and what was sent is logged (not its content).',
+            'via' => 'AI used: :via',
+            'clear' => 'Clear the conversation',
+            'help' => 'The question and the last :count turns of the conversation are masked and sent to the AI. No data of Exment is sent. Ctrl+Enter also sends.',
+            'placeholder' => 'Type your question',
+            'send' => 'Send',
+            'waiting' => 'Waiting for the answer...',
+            'failed' => 'The AI could not answer (:code). Please try again.',
+            'question_invalid' => 'Enter a question of up to :max characters.',
+            'byo_failed' => 'The AI of your own key could not answer. Please try again.',
         ],
         'choices' => [
             'service' => 'exments.com AI',

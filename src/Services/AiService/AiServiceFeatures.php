@@ -21,14 +21,26 @@ use Exceedone\Exment\Services\AiAgent\AiAgents;
  * the AI workers (BYO AI on the server) is on, and a model that reads images is chosen for AI-OCR on
  * the page of the guard of BYO AI (empty by default). The guard (the site stopped, the providers and
  * the models allowed) and the key of BYO AI apply.
+ *
+ * The chatbot (stage 3, no search of the files yet) is chosen the same way: off until a system
+ * administrator chooses the AI of exments.com for it (the connection on), or a model of BYO AI for it
+ * on the page of the guard of BYO AI (the AI workers on; empty by default).
  */
 class AiServiceFeatures
 {
     public const OCR = 'ocr';
+    public const CHATBOT = 'chatbot';
 
     /** The features wired to the service, with their system setting. */
     public const SETTINGS = [
         self::OCR => 'ai_service_ocr',
+        self::CHATBOT => 'ai_service_chatbot',
+    ];
+
+    /** The system setting of the model of BYO AI of each feature ('' : none chosen, off). */
+    public const BYO_MODEL_SETTINGS = [
+        self::OCR => 'ai_ocr_byo_model',
+        self::CHATBOT => 'ai_chatbot_byo_model',
     ];
 
     public const SERVICE = 'service';
@@ -59,6 +71,9 @@ class AiServiceFeatures
             case 'ai_service_ocr':
                 System::ai_service_ocr($choice);
                 break;
+            case 'ai_service_chatbot':
+                System::ai_service_chatbot($choice);
+                break;
         }
     }
 
@@ -67,6 +82,8 @@ class AiServiceFeatures
         switch ($setting) {
             case 'ai_service_ocr':
                 return strval(System::ai_service_ocr());
+            case 'ai_service_chatbot':
+                return strval(System::ai_service_chatbot());
         }
         return '';
     }
@@ -81,19 +98,86 @@ class AiServiceFeatures
     }
 
     /**
-     * Whether a feature reads with the AI of the site's own key now (AI-OCR only): set to byo, the
-     * AI workers on, a model that reads images chosen and still allowed, the site not stopped, and a key.
+     * Whether a feature uses the AI of the site's own key now (AI-OCR, the chatbot): set to byo, the
+     * AI workers on, a model chosen for it and still allowed (AI-OCR: one that reads images), the site
+     * not stopped, and a key.
      */
     public static function usesByo(string $feature): bool
     {
-        if ($feature !== static::OCR || static::choice($feature) !== static::BYO || !AiAgents::enabled()) {
+        if (!array_key_exists($feature, static::BYO_MODEL_SETTINGS) || static::choice($feature) !== static::BYO) {
             return false;
         }
-        $model = static::byoOcrModel();
-        if ($model === '' || !in_array($model, AiVision::selectableModels(), true)) {
+        // the model first: nothing chosen (the default) costs nothing more
+        $model = static::byoModel($feature);
+        if ($model === '' || !AiAgents::enabled() || !in_array($model, static::byoModels($feature), true)) {
             return false;
         }
         return AiGuard::siteStopped() === null && AiProviders::anthropicKey() !== null;
+    }
+
+    /**
+     * The models of BYO AI a feature may use: AI-OCR, those that read images (AiVision); the
+     * chatbot, those the settings know (their prices, and the model of the settings); both only
+     * when the guard of BYO AI allows the provider and the model.
+     *
+     * @return array<int, string>
+     */
+    public static function byoModels(string $feature): array
+    {
+        if ($feature === static::OCR) {
+            return AiVision::selectableModels();
+        }
+        if ($feature !== static::CHATBOT) {
+            return [];
+        }
+        $provider = AiVision::provider();
+        if ($provider !== AiVision::ANTHROPIC || !AiGuard::providerAllowed($provider)) {
+            return [];
+        }
+        $models = array_map('strval', array_keys((array)config('exment.ai_agent.prices', [])));
+        $models[] = strval(config('exment.ai_agent.model', AiProviders::DEFAULT_MODEL));
+        $out = [];
+        foreach ($models as $model) {
+            $model = trim($model);
+            if ($model !== '' && preg_match('/\A[A-Za-z0-9._\-]+\z/', $model) === 1 && AiGuard::modelAllowed($model)) {
+                $out[] = $model;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
+    /**
+     * The model of BYO AI of a feature ('' : none chosen).
+     */
+    public static function byoModel(string $feature): string
+    {
+        $setting = static::BYO_MODEL_SETTINGS[$feature] ?? null;
+        if (is_null($setting)) {
+            return '';
+        }
+        try {
+            return trim(strval(($setting === 'ai_chatbot_byo_model' ? System::ai_chatbot_byo_model() : System::ai_ocr_byo_model()) ?? ''));
+        } catch (\Throwable $e) {
+            return '';
+        }
+    }
+
+    /**
+     * Save the model of BYO AI of a feature: one of the models it may use, else none.
+     */
+    public static function saveByoModel(string $feature, ?string $model): void
+    {
+        $setting = static::BYO_MODEL_SETTINGS[$feature] ?? null;
+        if (is_null($setting)) {
+            throw new \InvalidArgumentException("No feature \"$feature\" of BYO AI.");
+        }
+        $model = trim(strval($model));
+        $model = $model !== '' && in_array($model, static::byoModels($feature), true) ? $model : '';
+        if ($setting === 'ai_chatbot_byo_model') {
+            System::ai_chatbot_byo_model($model);
+            return;
+        }
+        System::ai_ocr_byo_model($model);
     }
 
     /**
@@ -112,11 +196,7 @@ class AiServiceFeatures
      */
     public static function byoOcrModel(): string
     {
-        try {
-            return trim(strval(System::ai_ocr_byo_model() ?? ''));
-        } catch (\Throwable $e) {
-            return '';
-        }
+        return static::byoModel(static::OCR);
     }
 
     /**
@@ -124,7 +204,6 @@ class AiServiceFeatures
      */
     public static function saveByoOcrModel(?string $model): void
     {
-        $model = trim(strval($model));
-        System::ai_ocr_byo_model($model !== '' && in_array($model, AiVision::selectableModels(), true) ? $model : '');
+        static::saveByoModel(static::OCR, $model);
     }
 }
