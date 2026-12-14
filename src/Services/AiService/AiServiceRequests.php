@@ -61,6 +61,7 @@ class AiServiceRequests
      * @param array<string, mixed> $body
      * @param array<string, string> $headers as X-Idempotency-Key
      * @throws AiServiceException
+     * @throws \InvalidArgumentException a path that is not one of the service
      */
     public static function submit(string $actionType, string $path, array $body, array $headers = [], ?int $userId = null): AiServiceRequest
     {
