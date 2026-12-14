@@ -183,6 +183,30 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('claude-sonnet-5-5', (new AnthropicProvider(new \stdClass()))->params($request, [], 'claude-sonnet-5-5')['model']);
     }
 
+    public function testTheDocumentsGoBeforeTheText(): void
+    {
+        // AI-OCR (ISS03119): an image and a PDF as the package takes them, then the text
+        $request = AiProviders::request('s', 'read this', [], ['type' => 'object']);
+        $request->attachments = [
+            ['media_type' => 'image/png', 'data' => base64_encode('png')],
+            ['media_type' => 'application/pdf', 'data' => base64_encode('pdf')],
+        ];
+        $client = $this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => '{"a":"x"}']])]);
+        $response = (new AnthropicProvider($client))->run($request);
+        $this->assertSame(['a' => 'x'], $response->data);
+        $this->assertFalse($response->pending());
+        $this->assertSame([
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => base64_encode('png')]],
+            ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode('pdf')]],
+            ['type' => 'text', 'text' => 'read this'],
+        ], $client->messages->calls[0]['messages'][0]['content']);
+        // without documents: the text as it was
+        $this->assertSame('u', AnthropicProvider::userContent(AiProviders::request('s', 'u')));
+        // the models that read documents (the flag of the settings)
+        $this->assertTrue((new AnthropicProvider(new \stdClass()))->readsDocuments('claude-haiku-5-5'));
+        $this->assertFalse((new AnthropicProvider(new \stdClass()))->readsDocuments('claude-not-a-model'));
+    }
+
     public function testARefusalIsNeverAskedOfAnotherModel(): void
     {
         config(['exment.ai_agent.fallbacks' => 'claude-sonnet-5-5']);
@@ -601,5 +625,17 @@ class AiProviderTest extends UnitTestBase
     {
         $key = $request->getHeaderLine('x-api-key');
         return $key !== '' ? $key : (string)preg_replace('/^Bearer\s+/', '', $request->getHeaderLine('Authorization'));
+    }
+
+    /**
+     * The name of an exception without a namespace is kept whole in the message (JsonException).
+     */
+    public function testTheNameOfAnExceptionWithoutANamespace(): void
+    {
+        $e = AnthropicProvider::exceptionOf(new \JsonException('Syntax error'));
+        $this->assertSame(AiProviderException::API, $e->reason);
+        $this->assertStringStartsWith('JsonException: Syntax error', $e->getMessage());
+        $e = AnthropicProvider::exceptionOf(new \RuntimeException('x'));
+        $this->assertStringStartsWith('RuntimeException: x', $e->getMessage());
     }
 }

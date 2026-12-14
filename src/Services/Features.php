@@ -55,6 +55,8 @@ class Features
     public const MCP_BUILD = 'mcp_build';
     /** The AI agents (ISS03067): an AI does a part of the work of a workflow step or of a plugin. */
     public const AI_AGENT = 'ai_agent';
+    /** AI-OCR (ISS03119): an AI reads a document into the form of a new row, with BYO AI */
+    public const BYO_AI_OCR = 'byo_ai_ocr';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -246,6 +248,20 @@ class Features
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
             'action' => ['label' => 'exment::exment.ai_agent.open', 'url' => admin_url('ai_agents')],
+        ]);
+        // AI-OCR (ISS03119): on the form of a new row, an AI reads a document (an image or a PDF) into
+        // the fields; the person checks and saves. With BYO AI (the provider, the key and the guard of
+        // the AI agents, which it needs), and a model that reads documents chosen on the page of the
+        // guard (none by default). Off until a system administrator turns it on (the AI data policy agreed)
+        $core[static::BYO_AI_OCR] = static::definition([
+            'label' => 'exment::exment.feature.features.byo_ai_ocr',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.byo_ai_ocr_help',
+            'manual' => 'byo_ai',
+            'requires' => static::AI_AGENT,
+            // the document and the names of the columns (masked) go to the service of the AI
+            'ai' => true,
+            'action' => ['label' => 'exment::exment.ai_guard.ocr.open', 'url' => admin_url('ai_guard')],
         ]);
         // the safety check: its page, the answer page (SafetyCheckAnswerController),
         // the automatic sending (exment:safetywatch) and its LINE answers. Every

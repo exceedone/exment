@@ -1135,6 +1135,14 @@ EOT;
                 ]));
             }
 
+            // AI-OCR: read a document into the fields (ISS03119)
+            if (!$disableToolsButton && !isset($id)) {
+                $ocrButton = Tools\ByoAiOcrButton::render($custom_table);
+                if (!is_null($ocrButton)) {
+                    $tools->append($ocrButton);
+                }
+            }
+
             // Start the new record from a record of another table (#1828): one
             // button for each copy setting the admin put on this form.
             if (!$disableToolsButton && !isset($id)) {

@@ -16,8 +16,10 @@ namespace Exceedone\Exment\Services\Ai;
  *   (overloaded, a server error, too many requests, no answer in time, not reached), after the
  *   retries of the package; once used, the rest of the run stays on that model
  * - the key is given to the client (never read from the environment of the process)
+ * - documents (AI-OCR): an image or a PDF before the text of the request, only for the models that
+ *   read them (config exment.ai_agent.vision_models)
  */
-class AnthropicProvider implements AiProvider
+class AnthropicProvider implements AiProvider, AiReadsDocuments
 {
     public const NAME = 'anthropic';
 
@@ -47,7 +49,7 @@ class AnthropicProvider implements AiProvider
     public function run(AiRequest $request, ?callable $runTool = null): AiResponse
     {
         $client = $this->client ?? $this->makeClient($request);
-        $messages = [['role' => 'user', 'content' => $request->user]];
+        $messages = [['role' => 'user', 'content' => static::userContent($request)]];
         $usage = new AiUsage();
         $toolCalls = 0;
         $requestIds = [];
@@ -126,6 +128,35 @@ class AnthropicProvider implements AiProvider
             }
             return $made(AiResponse::STATUS_OK, ['text' => $text, 'data' => $data]);
         }
+    }
+
+    public function readsDocuments(string $model): bool
+    {
+        return in_array($model, AiVision::visionModels(), true);
+    }
+
+    /**
+     * The content of the message of the request: the request as text, or, with documents (AI-OCR),
+     * the documents (an image block, or a document block for a PDF; in base64, as the package takes
+     * them) and then the text.
+     *
+     * @return string|array<int, array<string, mixed>>
+     */
+    public static function userContent(AiRequest $request): string|array
+    {
+        if (count($request->attachments) === 0) {
+            return $request->user;
+        }
+        $content = [];
+        foreach ($request->attachments as $attachment) {
+            $mediaType = strval($attachment['media_type']);
+            $content[] = [
+                'type' => $mediaType === 'application/pdf' ? 'document' : 'image',
+                'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => strval($attachment['data'])],
+            ];
+        }
+        $content[] = ['type' => 'text', 'text' => $request->user];
+        return $content;
     }
 
     /**
@@ -257,7 +288,7 @@ class AnthropicProvider implements AiProvider
     public static function exceptionOf(\Throwable $e): AiProviderException
     {
         $class = get_class($e);
-        $name = substr($class, intval(strrpos($class, '\\')) + 1);
+        $name = class_basename($class);
         // the status of the answer of the service (APIStatusException of the package)
         $status = property_exists($e, 'status') && is_numeric($e->status) ? intval($e->status) : null;
         $reason = match (true) {

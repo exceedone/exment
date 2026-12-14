@@ -511,11 +511,12 @@ return [
         // extra options of the client commands, separated by spaces (each one is escaped), e.g.
         // "--ssl-mode=DISABLED" (MySQL client) or "--skip-ssl-verify-server-cert" (MariaDB client).
         // The TLS files of the PDO options the connection has (MYSQL_ATTR_SSL_CA of .env) are
-        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key when
-        // the options have them; the --ssl-capath of the MariaDB client works only when it is built
-        // with OpenSSL); these options come after them and can change them.
-        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false is not given: add e.g.
-        // "--skip-ssl-verify-server-cert" or "--ssl-mode=REQUIRED" here for that.
+        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key /
+        // --ssl-cipher when the options have them; the --ssl-capath of the MariaDB client works only
+        // when it is built with OpenSSL); these options come after them and can change them.
+        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT, when the options have it (true or false), is given as
+        // --ssl-verify-server-cert / --skip-ssl-verify-server-cert (MariaDB client) or
+        // --ssl-mode=VERIFY_IDENTITY / --ssl-mode=REQUIRED (MySQL client).
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
@@ -1852,6 +1853,10 @@ return [
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
     |   change; a model not here: its cost is not counted). cache_read / cache_write: the prompt
     |   read from its cache or written to it (not given: a tenth of the input, 1.25 times the input).
+    | vision_models: the models that read images and PDFs (AI-OCR, ISS03119): only these can be
+    |   chosen for AI-OCR, and a model not here is never given a document. Names with commas in
+    |   EXMENT_AI_VISION_MODELS replace the list. The features of AI (AI-OCR, the chatbot) call the AI
+    |   as the runs do (the provider, its key, timeout, max_retries and the limits above).
     */
     'ai_agent' => [
         'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
@@ -1880,6 +1885,10 @@ return [
             'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
         ],
+        // the models that read images and PDFs (the Messages API of Anthropic: every Claude model here does)
+        'vision_models' => env('EXMENT_AI_VISION_MODELS')
+            ? array_values(array_filter(array_map('trim', explode(',', strval(env('EXMENT_AI_VISION_MODELS'))))))
+            : ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5'],
     ],
 
     /*
