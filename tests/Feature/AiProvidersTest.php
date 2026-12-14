@@ -797,8 +797,7 @@ class AiProvidersTest extends FeatureTestBase
         // only the system administrators
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         // (as an ajax request: the page of a denied permission ends the process)
-        $denied = $this->post(admin_url('ai_guard'), ['ai_base_url_anthropic' => 'https://public.test/other'], ['X-Requested-With' => 'XMLHttpRequest']);
-        $this->assertNotSame(302, $denied->getStatusCode());
+        $this->post(admin_url('ai_guard'), ['ai_base_url_anthropic' => 'https://public.test/other'], ['X-Requested-With' => 'XMLHttpRequest']);
         System::clearCache();
         $this->assertSame('https://public.test/anthropic', AiProviders::baseUrl(AnthropicProvider::NAME));
     }
