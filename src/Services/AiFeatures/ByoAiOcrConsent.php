@@ -11,10 +11,10 @@ use Exceedone\Exment\Model\LoginUser;
  * AI as it is") and asks; the answer is kept for the person (the user settings: when, and the
  * provider of then). Nothing is sent before it.
  */
-class AiOcrConsent
+class ByoAiOcrConsent
 {
     /** The key of the user settings. */
-    public const SETTING_KEY = 'ai_ocr_image_consent';
+    public const SETTING_KEY = 'byo_ai_ocr_image_consent';
 
     /**
      * Whether the person agreed already.
@@ -66,6 +66,6 @@ class AiOcrConsent
      */
     public static function text(): string
     {
-        return strval(exmtrans('ai_security.consent.text'));
+        return strval(exmtrans('byo_ai_security.consent.text'));
     }
 }

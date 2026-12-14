@@ -8,7 +8,7 @@ namespace Exceedone\Exment\Services\AiFeatures;
  * instructions, the text of the request and the JSON schema of the answer; and the values read from
  * the answer ({column_name: value}).
  */
-class AiOcrPrompt
+class ByoAiOcrPrompt
 {
     /**
      * One field to read.

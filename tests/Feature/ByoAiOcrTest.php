@@ -21,9 +21,9 @@ use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\Ai\FakeAiProvider;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
-use Exceedone\Exment\Services\AiFeatures\AiOcrConsent;
-use Exceedone\Exment\Services\AiFeatures\AiOcrPrompt;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrPrompt;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -39,7 +39,7 @@ use Illuminate\Http\UploadedFile;
  * Japanese eras, the numbers, the choices); a provider that answers later works without a change of
  * the feature.
  */
-class AiOcrTest extends FeatureTestBase
+class ByoAiOcrTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
@@ -82,7 +82,7 @@ class AiOcrTest extends FeatureTestBase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
-        System::ai_ocr_model('');
+        System::byo_ai_ocr_model('');
         System::ai_guard($this->keptGuard ?? []);
         AiGuard::reset();
         config($this->kept);
@@ -95,7 +95,7 @@ class AiOcrTest extends FeatureTestBase
     protected function features(bool $ocr, bool $agents): void
     {
         System::features([
-            Features::AI_OCR => ['enabled' => $ocr, 'role_groups' => null],
+            Features::BYO_AI_OCR => ['enabled' => $ocr, 'role_groups' => null],
             Features::AI_AGENT => ['enabled' => $agents, 'role_groups' => null],
         ]);
         System::clearCache();
@@ -105,7 +105,7 @@ class AiOcrTest extends FeatureTestBase
 
     protected function model(string $model): void
     {
-        System::ai_ocr_model($model);
+        System::byo_ai_ocr_model($model);
         System::clearCache();
         System::clearRequestSession();
     }
@@ -115,9 +115,9 @@ class AiOcrTest extends FeatureTestBase
         System::clearRequestSession();
         $user = LoginUser::findOrFail($loginId);
         $this->be($user);
-        // agreed that the image goes to the AI as it is (asked the first time: AiSecurityTest)
-        if (!AiOcrConsent::given($user)) {
-            AiOcrConsent::give($user);
+        // agreed that the image goes to the AI as it is (asked the first time: ByoAiSecurityTest)
+        if (!ByoAiOcrConsent::given($user)) {
+            ByoAiOcrConsent::give($user);
         }
         return $user;
     }
@@ -129,7 +129,7 @@ class AiOcrTest extends FeatureTestBase
 
     protected function column(string $type): CustomColumn
     {
-        foreach (AiOcr::columns($this->table()) as $column) {
+        foreach (ByoAiOcr::columns($this->table()) as $column) {
             if ($column->column_type === $type) {
                 return $column;
             }
@@ -139,7 +139,7 @@ class AiOcrTest extends FeatureTestBase
 
     protected function url(string $path = ''): string
     {
-        return admin_urls('data', $this->table()->table_name, 'ai_ocr') . ($path !== '' ? '/' . $path : '');
+        return admin_urls('data', $this->table()->table_name, 'byo_ai_ocr') . ($path !== '' ? '/' . $path : '');
     }
 
     protected function upload(string $name = 'invoice-of-Hanako-Yamada.png', string $contents = "\x89PNG\r\n\x1a\nfake image"): UploadedFile
@@ -228,39 +228,39 @@ class AiOcrTest extends FeatureTestBase
     {
         $client = $this->client([]);
         // the feature on, no model: no AI-OCR
-        $this->assertSame('', AiOcr::model());
-        $this->assertFalse(AiOcr::enabled());
-        $this->assertFalse(AiOcr::available($this->table()));
+        $this->assertSame('', ByoAiOcr::model());
+        $this->assertFalse(ByoAiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::available($this->table()));
         $this->login();
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
-        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertDontSee('data-ai-ocr-url', false);
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertDontSee('data-byo-ai-ocr-url', false);
 
         // a model chosen: the button
         $this->model('claude-sonnet-5-5');
-        $this->assertTrue(AiOcr::enabled());
-        $this->assertTrue(AiOcr::available($this->table()));
-        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-ai-ocr-url', false);
+        $this->assertTrue(ByoAiOcr::enabled());
+        $this->assertTrue(ByoAiOcr::available($this->table()));
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-byo-ai-ocr-url', false);
 
         // the feature off (the default): none, and its URL is refused
-        $this->assertFalse(Features::definitions()[Features::AI_OCR]['default']);
+        $this->assertFalse(Features::definitions()[Features::BYO_AI_OCR]['default']);
         $this->features(false, true);
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
         // the AI agents off (BYO AI on the server, which it needs): none
         $this->features(true, false);
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
         $this->features(true, true);
 
         // no key: none
         config(['exment.ai_agent.anthropic.api_key' => null]);
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
         config(['exment.ai_agent.anthropic.api_key' => $this->key]);
 
         // the site stopped by the guard: none
         AiGuard::stopAll($this->login(), 'test');
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
         AiGuard::resumeAll($this->login());
-        $this->assertTrue(AiOcr::enabled());
+        $this->assertTrue(ByoAiOcr::enabled());
         $this->assertCount(0, $client->messages->calls);
     }
 
@@ -274,21 +274,21 @@ class AiOcrTest extends FeatureTestBase
         $this->assertContains('claude-haiku-5-5', AiVision::selectableModels());
 
         // not a model that reads images: not kept
-        AiOcr::saveModel('claude-not-a-model');
+        ByoAiOcr::saveModel('claude-not-a-model');
         System::clearCache();
-        $this->assertSame('', AiOcr::model());
+        $this->assertSame('', ByoAiOcr::model());
 
         // a model taken out of the flag: not used any more
         $this->model('claude-sonnet-5-5');
         config(['exment.ai_agent.vision_models' => ['claude-opus-5-5']]);
         $this->assertSame(['claude-opus-5-5'], AiVision::selectableModels());
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
 
         // the guard of BYO AI: only the models allowed
         config(['exment.ai_agent.vision_models' => ['claude-opus-5-5', 'claude-sonnet-5-5']]);
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, ['anthropic'], ['claude-opus-5-5']);
         $this->assertSame(['claude-opus-5-5'], AiVision::selectableModels());
-        $this->assertFalse(AiOcr::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
         // the provider not allowed: none
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, [], ['claude-opus-5-5']);
         $this->assertCount(0, AiVision::selectableModels());
@@ -301,15 +301,15 @@ class AiOcrTest extends FeatureTestBase
         // the page of the guard: the models that read images only, saved
         $this->login();
         $this->get(admin_url('ai_guard'))->assertOk()
-            ->assertSee('ai_ocr_model', false)
+            ->assertSee('byo_ai_ocr_model', false)
             ->assertSee('claude-sonnet-5-5', false)
-            ->assertSee(strval(exmtrans('ai_feature.sent.header')), false);
-        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_ocr_model' => 'claude-sonnet-5-5'])->assertRedirect();
+            ->assertSee(strval(exmtrans('byo_ai_feature.sent.header')), false);
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'byo_ai_ocr_model' => 'claude-sonnet-5-5'])->assertRedirect();
         System::clearCache();
-        $this->assertSame('claude-sonnet-5-5', AiOcr::model());
-        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'ai_ocr_model' => 'claude-not-a-model'])->assertRedirect();
+        $this->assertSame('claude-sonnet-5-5', ByoAiOcr::model());
+        $this->post(admin_url('ai_guard'), ['clients_unknown' => AiGuard::UNKNOWN_REFUSE, 'byo_ai_ocr_model' => 'claude-not-a-model'])->assertRedirect();
         System::clearCache();
-        $this->assertSame('', AiOcr::model());
+        $this->assertSame('', ByoAiOcr::model());
     }
 
     // ---------------------------------------------------------------- the request (Anthropic)
@@ -352,7 +352,7 @@ class AiOcrTest extends FeatureTestBase
         // the send log: the feature, the table, the size, the provider and the model; the values kept until taken
         /** @var AiFeatureRequest $row */
         $row = AiFeatureRequest::query()->where('request_id', $requestId)->firstOrFail();
-        $this->assertSame(AiOcr::LOG_FEATURE, $row->feature);
+        $this->assertSame(ByoAiOcr::LOG_FEATURE, $row->feature);
         $this->assertSame($this->table()->table_name, $row->target);
         $this->assertSame('anthropic', $row->provider);
         $this->assertSame('claude-sonnet-5-5', $row->model);
@@ -406,7 +406,7 @@ class AiOcrTest extends FeatureTestBase
         $client = $this->client([$this->answer([])]);
         $this->login();
 
-        $row = AiOcr::submit($table, 'fake image', 'scan.jpg');
+        $row = ByoAiOcr::submit($table, 'fake image', 'scan.jpg');
         $this->assertSame(AiFeatureRequest::COMPLETED, $row->status);
         $this->assertGreaterThanOrEqual(1, intval($row->masked));
         $params = $client->messages->calls[0];
@@ -428,14 +428,14 @@ class AiOcrTest extends FeatureTestBase
         $this->post($this->url(), ['file' => $this->upload('big.png', str_repeat('x', AiVision::MAX_IMAGE_BYTES + 1))], static::AJAX)
             ->assertStatus(422)->assertJson(['code' => 'file_invalid']);
         $this->assertCount(0, $client->messages->calls);
-        $this->assertTrue(AiOcr::supports('a.gif', 10));
-        $this->assertTrue(AiOcr::supports('a.PDF', AiVision::MAX_IMAGE_BYTES + 1));
-        $this->assertFalse(AiOcr::supports('a.png', 0));
+        $this->assertTrue(ByoAiOcr::supports('a.gif', 10));
+        $this->assertTrue(ByoAiOcr::supports('a.PDF', AiVision::MAX_IMAGE_BYTES + 1));
+        $this->assertFalse(ByoAiOcr::supports('a.png', 0));
 
         // the key refused: the reason, kept in the send log as failed (never the key)
         $client->messages->throw = new AiProviderException(AiProviderException::AUTH, 'AuthenticationException: invalid x-api-key');
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
-            ->assertStatus(422)->assertJson(['result' => false, 'code' => 'auth', 'message' => strval(exmtrans('ai_feature.errors.auth'))]);
+            ->assertStatus(422)->assertJson(['result' => false, 'code' => 'auth', 'message' => strval(exmtrans('byo_ai_feature.errors.auth'))]);
         /** @var AiFeatureRequest $row */
         $row = AiFeatureRequest::query()->orderByDesc('id')->firstOrFail();
         $this->assertSame(AiFeatureRequest::FAILED, $row->status);
@@ -445,7 +445,7 @@ class AiOcrTest extends FeatureTestBase
         // the package not installed: told as the AI agents tell it
         $client->messages->throw = new AiProviderException(AiProviderException::NOT_INSTALLED);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
-            ->assertStatus(422)->assertJson(['code' => 'not_installed', 'message' => strval(exmtrans('ai_feature.errors.not_installed'))]);
+            ->assertStatus(422)->assertJson(['code' => 'not_installed', 'message' => strval(exmtrans('byo_ai_feature.errors.not_installed'))]);
 
         // busy, too many requests (the errors of the package, as the AI agents read them)
         $client->messages->throw = $this->statusError(529);
@@ -553,7 +553,7 @@ class AiOcrTest extends FeatureTestBase
         $row = new AiFeatureRequest();
         $row->fill([
             'request_id' => 'cut-off-1',
-            'feature' => AiOcr::LOG_FEATURE,
+            'feature' => ByoAiOcr::LOG_FEATURE,
             'status' => AiFeatureRequest::PROCESSING,
             'provider' => 'anthropic',
             'target' => $this->table()->table_name,
@@ -565,74 +565,188 @@ class AiOcrTest extends FeatureTestBase
             ->assertJson(['result' => false, 'status' => AiFeatureRequest::FAILED, 'code' => AiProviderException::API]);
     }
 
+    /**
+     * A provider that fails with an error of any kind (not an AiProviderException): failed with the
+     * reason "api", the answer of a failure (never "no columns"), and no request left processing.
+     */
+    public function testAnErrorOfAnyKindOfTheProviderFails(): void
+    {
+        $provider = new class () implements AiAsyncProvider, AiReadsDocuments {
+            public bool $later = false;
+
+            public function name(): string
+            {
+                return 'broken';
+            }
+
+            public function readsDocuments(string $model): bool
+            {
+                return true;
+            }
+
+            public function run(AiRequest $request, ?callable $runTool = null): AiResponse
+            {
+                if ($this->later) {
+                    return new AiResponse(AiResponse::STATUS_PENDING, ticket: 'ticket-broken');
+                }
+                throw new \RuntimeException('the transporter was refused');
+            }
+
+            public function poll(string $ticket): AiResponse
+            {
+                throw new \TypeError('a value of the wrong type');
+            }
+        };
+        AiProviders::fake($provider);
+        $this->model('claude-sonnet-5-5');
+        $this->login();
+
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['result' => false, 'code' => AiProviderException::API, 'message' => strval(exmtrans('byo_ai_feature.errors.api'))]);
+        /** @var AiFeatureRequest $row */
+        $row = AiFeatureRequest::query()->orderByDesc('id')->firstOrFail();
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiProviderException::API, $row->error_code);
+        $this->assertStringContainsString('RuntimeException', strval($row->error_message));
+
+        // the error when the answer is asked again: failed too
+        $provider->later = true;
+        $requestId = strval($this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertOk()->assertJson(['status' => AiFeatureRequest::PROCESSING])->json('request_id'));
+        $this->get($this->url($requestId), static::AJAX)->assertOk()
+            ->assertJson(['result' => false, 'status' => AiFeatureRequest::FAILED, 'code' => AiProviderException::API]);
+        $this->assertSame(0, AiFeatureRequest::query()->where('feature', ByoAiOcr::LOG_FEATURE)->where('status', AiFeatureRequest::PROCESSING)->count());
+    }
+
+    /**
+     * An answer never taken (the browser closed) is not kept past its time: removed at the next
+     * request and by exment:schedule (AiFeatureCall::purgeExpired); one still processing fails.
+     */
+    public function testAnAnswerNeverTakenIsRemovedPastItsTime(): void
+    {
+        $this->model('claude-sonnet-5-5');
+        $text = $this->column(ColumnType::TEXT);
+        $this->client([
+            $this->answer([$text->column_name => 'ACME Inc.']),
+            $this->answer([$text->column_name => 'Other Inc.']),
+        ]);
+        $this->login();
+
+        // read, never taken: the answer kept (encrypted) until its time
+        $requestId = strval($this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertOk()->assertJson(['status' => AiFeatureRequest::COMPLETED])->json('request_id'));
+        /** @var AiFeatureRequest $row */
+        $row = AiFeatureRequest::query()->where('request_id', $requestId)->firstOrFail();
+        $this->assertNotNull($row->output_data);
+        $this->assertSame(0, AiFeatureCall::purgeExpired());
+        $row->refresh();
+        $this->assertNotNull($row->output_data);
+
+        // one still processing (its process stopped)
+        $open = new AiFeatureRequest();
+        $open->fill([
+            'request_id' => 'never-answered-1',
+            'feature' => ByoAiOcr::LOG_FEATURE,
+            'status' => AiFeatureRequest::PROCESSING,
+            'provider' => 'anthropic',
+            'ticket' => 'ticket-x',
+            'target' => $this->table()->table_name,
+            'created_user_id' => intval(\Exment::getUserId()),
+            'expires_at' => Carbon::now()->addMinutes(AiFeatureCall::EXPIRES_MINUTES),
+        ]);
+        $open->save();
+
+        // past its time: removed by the schedule
+        Carbon::setTestNow(Carbon::now()->addMinutes(AiFeatureCall::EXPIRES_MINUTES + 1));
+        $this->assertGreaterThanOrEqual(2, AiFeatureCall::purgeExpired());
+        $row->refresh();
+        $this->assertNull($row->output_data);
+        $this->assertSame(AiFeatureRequest::COMPLETED, $row->status);
+        $open->refresh();
+        $this->assertSame(AiFeatureRequest::FAILED, $open->status);
+        $this->assertSame(AiFeatureCall::EXPIRED, $open->error_code);
+        $this->assertNull($open->ticket);
+
+        // the next request removes the others past their time too
+        $second = strval($this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertOk()->json('request_id'));
+        /** @var AiFeatureRequest $kept */
+        $kept = AiFeatureRequest::query()->where('request_id', $second)->firstOrFail();
+        $this->assertNotNull($kept->output_data);
+        Carbon::setTestNow(Carbon::now()->addMinutes(AiFeatureCall::EXPIRES_MINUTES + 1));
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX);
+        $kept->refresh();
+        $this->assertNull($kept->output_data);
+    }
+
     // ---------------------------------------------------------------- the values as the fields take them
 
     public function testTheValuesAreReadAsTheFieldsTakeThem(): void
     {
         $date = $this->column(ColumnType::DATE);
-        $this->assertSame('2027-04-05', AiOcr::normalize($date, '2027年4月5日'));
-        $this->assertSame('2027-04-05', AiOcr::normalize($date, '2027/4/5 (月)'));
-        $this->assertSame('2027-04-05', AiOcr::normalize($date, '２０２７－０４－０５'));
-        $this->assertSame('2027-04-05', AiOcr::normalize($date, '2027-04-05 10:00'));
-        $this->assertNull(AiOcr::normalize($date, '2027-02-30'));
-        $this->assertNull(AiOcr::normalize($date, 'April 5'));
+        $this->assertSame('2027-04-05', ByoAiOcr::normalize($date, '2027年4月5日'));
+        $this->assertSame('2027-04-05', ByoAiOcr::normalize($date, '2027/4/5 (月)'));
+        $this->assertSame('2027-04-05', ByoAiOcr::normalize($date, '２０２７－０４－０５'));
+        $this->assertSame('2027-04-05', ByoAiOcr::normalize($date, '2027-04-05 10:00'));
+        $this->assertNull(ByoAiOcr::normalize($date, '2027-02-30'));
+        $this->assertNull(ByoAiOcr::normalize($date, 'April 5'));
         // the years of the Japanese eras
-        $this->assertSame('2025-11-03', AiOcr::normalize($date, '令和7年11月3日'));
-        $this->assertSame('2019-05-01', AiOcr::normalize($date, '令和元年5月1日'));
-        $this->assertSame('1989-01-08', AiOcr::normalize($date, '平成元年1月8日'));
-        $this->assertSame('2019-04-30', AiOcr::normalize($date, '平成31年4月30日'));
-        $this->assertSame('1988-12-31', AiOcr::normalize($date, '昭和 63 年 12 月 31 日'));
-        $this->assertSame('2025-11-03', AiOcr::normalize($date, '令和７年１１月３日'));
+        $this->assertSame('2025-11-03', ByoAiOcr::normalize($date, '令和7年11月3日'));
+        $this->assertSame('2019-05-01', ByoAiOcr::normalize($date, '令和元年5月1日'));
+        $this->assertSame('1989-01-08', ByoAiOcr::normalize($date, '平成元年1月8日'));
+        $this->assertSame('2019-04-30', ByoAiOcr::normalize($date, '平成31年4月30日'));
+        $this->assertSame('1988-12-31', ByoAiOcr::normalize($date, '昭和 63 年 12 月 31 日'));
+        $this->assertSame('2025-11-03', ByoAiOcr::normalize($date, '令和７年１１月３日'));
         // the letters of the eras
-        $this->assertSame('2025-11-03', AiOcr::normalize($date, 'R7.11.3'));
-        $this->assertSame('2019-04-30', AiOcr::normalize($date, 'H31/4/30'));
-        $this->assertSame('1988-12-31', AiOcr::normalize($date, 'S63-12-31'));
-        $this->assertSame('1926-12-24', AiOcr::normalize($date, 'T15.12.24'));
-        $this->assertSame('1912-07-29', AiOcr::normalize($date, 'M45.7.29'));
-        $this->assertSame('2025-11-03', AiOcr::normalize($date, 'Ｒ７．１１．３'));
+        $this->assertSame('2025-11-03', ByoAiOcr::normalize($date, 'R7.11.3'));
+        $this->assertSame('2019-04-30', ByoAiOcr::normalize($date, 'H31/4/30'));
+        $this->assertSame('1988-12-31', ByoAiOcr::normalize($date, 'S63-12-31'));
+        $this->assertSame('1926-12-24', ByoAiOcr::normalize($date, 'T15.12.24'));
+        $this->assertSame('1912-07-29', ByoAiOcr::normalize($date, 'M45.7.29'));
+        $this->assertSame('2025-11-03', ByoAiOcr::normalize($date, 'Ｒ７．１１．３'));
         // within its era only (the first and the last days)
-        $this->assertSame('2019-04-30', AiOcr::normalize($date, 'H31.4.30'));
-        $this->assertNull(AiOcr::normalize($date, 'R1.4.1'));
-        $this->assertNull(AiOcr::normalize($date, '令和元年4月30日'));
-        $this->assertSame('2019-05-01', AiOcr::normalize($date, 'R1.5.1'));
-        $this->assertNull(AiOcr::normalize($date, 'H32.1.1'));
-        $this->assertNull(AiOcr::normalize($date, '平成32年1月1日'));
-        $this->assertSame('1989-01-07', AiOcr::normalize($date, 'S64.1.7'));
-        $this->assertNull(AiOcr::normalize($date, 'S64.1.8'));
-        $this->assertNull(AiOcr::normalize($date, '昭和64年1月8日'));
-        $this->assertNull(AiOcr::normalize($date, '大正15年12月25日'));
-        $this->assertNull(AiOcr::normalize($date, 'M45.7.30'));
+        $this->assertSame('2019-04-30', ByoAiOcr::normalize($date, 'H31.4.30'));
+        $this->assertNull(ByoAiOcr::normalize($date, 'R1.4.1'));
+        $this->assertNull(ByoAiOcr::normalize($date, '令和元年4月30日'));
+        $this->assertSame('2019-05-01', ByoAiOcr::normalize($date, 'R1.5.1'));
+        $this->assertNull(ByoAiOcr::normalize($date, 'H32.1.1'));
+        $this->assertNull(ByoAiOcr::normalize($date, '平成32年1月1日'));
+        $this->assertSame('1989-01-07', ByoAiOcr::normalize($date, 'S64.1.7'));
+        $this->assertNull(ByoAiOcr::normalize($date, 'S64.1.8'));
+        $this->assertNull(ByoAiOcr::normalize($date, '昭和64年1月8日'));
+        $this->assertNull(ByoAiOcr::normalize($date, '大正15年12月25日'));
+        $this->assertNull(ByoAiOcr::normalize($date, 'M45.7.30'));
         // a year without its era is not guessed
-        $this->assertNull(AiOcr::normalize($date, '7年11月3日'));
-        $this->assertNull(AiOcr::normalize($date, '7.11.3'));
+        $this->assertNull(ByoAiOcr::normalize($date, '7年11月3日'));
+        $this->assertNull(ByoAiOcr::normalize($date, '7.11.3'));
 
         $datetime = $this->column(ColumnType::DATETIME);
-        $this->assertSame('2027-04-05 09:30:00', AiOcr::normalize($datetime, '2027/04/05 9:30'));
-        $this->assertSame('2027-04-05 09:30:15', AiOcr::normalize($datetime, '2027-04-05T09:30:15+09:00'));
-        $this->assertSame('2027-04-05 15:05:00', AiOcr::normalize($datetime, '2027年4月5日 午後3時5分'));
-        $this->assertSame('2027-04-05 15:05:00', AiOcr::normalize($datetime, '2027年4月5日午後3時5分'));
-        $this->assertSame('2027-04-05 00:00:00', AiOcr::normalize($datetime, '2027-04-05'));
-        $this->assertSame('2025-11-03 10:00:00', AiOcr::normalize($datetime, '令和7年11月3日 10:00'));
-        $this->assertSame('2019-05-01 15:30:00', AiOcr::normalize($datetime, '令和元年5月1日午後3時30分'));
-        $this->assertSame('2025-11-03 10:00:00', AiOcr::normalize($datetime, 'R7.11.3 10:00'));
-        $this->assertNull(AiOcr::normalize($datetime, '7年11月3日 10:00'));
-        $this->assertNull(AiOcr::normalize($datetime, 'R1.4.1 10:00'));
-        $this->assertNull(AiOcr::normalize($datetime, '2027-04-05 25:00'));
+        $this->assertSame('2027-04-05 09:30:00', ByoAiOcr::normalize($datetime, '2027/04/05 9:30'));
+        $this->assertSame('2027-04-05 09:30:15', ByoAiOcr::normalize($datetime, '2027-04-05T09:30:15+09:00'));
+        $this->assertSame('2027-04-05 15:05:00', ByoAiOcr::normalize($datetime, '2027年4月5日 午後3時5分'));
+        $this->assertSame('2027-04-05 15:05:00', ByoAiOcr::normalize($datetime, '2027年4月5日午後3時5分'));
+        $this->assertSame('2027-04-05 00:00:00', ByoAiOcr::normalize($datetime, '2027-04-05'));
+        $this->assertSame('2025-11-03 10:00:00', ByoAiOcr::normalize($datetime, '令和7年11月3日 10:00'));
+        $this->assertSame('2019-05-01 15:30:00', ByoAiOcr::normalize($datetime, '令和元年5月1日午後3時30分'));
+        $this->assertSame('2025-11-03 10:00:00', ByoAiOcr::normalize($datetime, 'R7.11.3 10:00'));
+        $this->assertNull(ByoAiOcr::normalize($datetime, '7年11月3日 10:00'));
+        $this->assertNull(ByoAiOcr::normalize($datetime, 'R1.4.1 10:00'));
+        $this->assertNull(ByoAiOcr::normalize($datetime, '2027-04-05 25:00'));
 
         $time = $this->column(ColumnType::TIME);
-        $this->assertSame('09:30:00', AiOcr::normalize($time, '9:30'));
-        $this->assertSame('15:05:00', AiOcr::normalize($time, '3:05 PM'));
-        $this->assertSame('00:00:00', AiOcr::normalize($time, '12:00 AM'));
-        $this->assertSame('10:20:30', AiOcr::normalize($time, '10時20分30秒'));
-        $this->assertNull(AiOcr::normalize($time, 'noon'));
+        $this->assertSame('09:30:00', ByoAiOcr::normalize($time, '9:30'));
+        $this->assertSame('15:05:00', ByoAiOcr::normalize($time, '3:05 PM'));
+        $this->assertSame('00:00:00', ByoAiOcr::normalize($time, '12:00 AM'));
+        $this->assertSame('10:20:30', ByoAiOcr::normalize($time, '10時20分30秒'));
+        $this->assertNull(ByoAiOcr::normalize($time, 'noon'));
 
         $integer = $this->column(ColumnType::INTEGER);
-        $this->assertSame('1234', AiOcr::normalize($integer, '1,234円'));
-        $this->assertSame('1200', AiOcr::normalize($integer, '¥1,200'));
-        $this->assertNull(AiOcr::normalize($integer, '12.5'));
+        $this->assertSame('1234', ByoAiOcr::normalize($integer, '1,234円'));
+        $this->assertSame('1200', ByoAiOcr::normalize($integer, '¥1,200'));
+        $this->assertNull(ByoAiOcr::normalize($integer, '12.5'));
         $decimal = $this->column(ColumnType::DECIMAL);
-        $this->assertSame('1234.50', AiOcr::normalize($decimal, '1,234.50'));
-        $this->assertSame('ACME', AiOcr::normalize($this->column(ColumnType::TEXT), 'ACME'));
+        $this->assertSame('1234.50', ByoAiOcr::normalize($decimal, '1,234.50'));
+        $this->assertSame('ACME', ByoAiOcr::normalize($this->column(ColumnType::TEXT), 'ACME'));
     }
 
     public function testAMaskedChoiceIsReadBackAsItsValue(): void
@@ -641,13 +755,13 @@ class AiOcrTest extends FeatureTestBase
         $kept = $column->getOption('select_item_valtext');
         $column->setOption('select_item_valtext', "a,Mail taro@example.com\nb,Plain");
         // the text of the choice as it was sent, masked
-        $this->assertSame('a', AiOcr::normalize($column, 'Mail ' . AiMasking::MASK));
-        $this->assertSame('b', AiOcr::normalize($column, 'Plain'));
-        $this->assertSame('a', AiOcr::normalize($column, 'Mail taro@example.com'));
-        $this->assertNull(AiOcr::normalize($column, 'Other'));
+        $this->assertSame('a', ByoAiOcr::normalize($column, 'Mail ' . AiMasking::MASK));
+        $this->assertSame('b', ByoAiOcr::normalize($column, 'Plain'));
+        $this->assertSame('a', ByoAiOcr::normalize($column, 'Mail taro@example.com'));
+        $this->assertNull(ByoAiOcr::normalize($column, 'Other'));
         // two choices masked the same: left for the person
         $column->setOption('select_item_valtext', "a,Mail taro@example.com\nb,Mail hanako@example.com");
-        $this->assertNull(AiOcr::normalize($column, 'Mail ' . AiMasking::MASK));
+        $this->assertNull(ByoAiOcr::normalize($column, 'Mail ' . AiMasking::MASK));
         // the counts of what is sent are not changed by it
         $this->assertSame(0, AiMasking::takeTotal());
         $column->setOption('select_item_valtext', $kept);
@@ -656,19 +770,19 @@ class AiOcrTest extends FeatureTestBase
     public function testThePrompt(): void
     {
         $fields = [
-            AiOcrPrompt::field('a', 'text', ['A']),
-            AiOcrPrompt::field('b', 'select', ['B'], ['X', 'Y']),
+            ByoAiOcrPrompt::field('a', 'text', ['A']),
+            ByoAiOcrPrompt::field('b', 'select', ['B'], ['X', 'Y']),
         ];
         $this->assertArrayNotHasKey('options', $fields[0]);
-        $schema = AiOcrPrompt::schema($fields);
+        $schema = ByoAiOcrPrompt::schema($fields);
         $this->assertSame(['a', 'b'], $schema['required']);
         $this->assertFalse($schema['additionalProperties']);
-        $this->assertStringContainsString('"options":["X","Y"]', AiOcrPrompt::text($fields));
-        $this->assertSame([], AiOcrPrompt::values(null, ['a']));
+        $this->assertStringContainsString('"options":["X","Y"]', ByoAiOcrPrompt::text($fields));
+        $this->assertSame([], ByoAiOcrPrompt::values(null, ['a']));
         $this->assertSame(
             ['a' => 'x', 'c' => '12'],
-            AiOcrPrompt::values(['a' => ' x ', 'b' => '', 'c' => 12, 'd' => 'y'], ['a', 'b', 'c'])
+            ByoAiOcrPrompt::values(['a' => ' x ', 'b' => '', 'c' => 12, 'd' => 'y'], ['a', 'b', 'c'])
         );
-        $this->assertSame(['a' => 'x'], AiOcrPrompt::values(['a' => ['value' => 'x']], ['a']));
+        $this->assertSame(['a' => 'x'], ByoAiOcrPrompt::values(['a' => ['value' => 'x']], ['a']));
     }
 }

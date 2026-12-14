@@ -15,7 +15,7 @@ use Exceedone\Exment\Model\CustomTable;
  * send log of the features, Model\AiFeatureRequest, and the runs of the AI workers, Model\AiAgentRun,
  * without their texts).
  *
- * For the page "BYO AI: the records" (Controllers\AiRecordController) and its CSV. The totals of a
+ * For the page "BYO AI: the records" (Controllers\ByoAiRecordController) and its CSV. The totals of a
  * month are on the page "BYO AI: data given to AI" (AiUsageController): this is the detail.
  */
 class AiRecords
@@ -24,7 +24,7 @@ class AiRecords
     public const AGENT = 'agent';
 
     /** The features (ai_feature.features.*, and the AI workers). */
-    public const FEATURES = [AiOcr::LOG_FEATURE, AiChat::LOG_FEATURE, self::AGENT];
+    public const FEATURES = [ByoAiOcr::LOG_FEATURE, ByoAiChat::LOG_FEATURE, self::AGENT];
 
     /** The states as the page shows them (the runs of the AI workers too). */
     public const STATUSES = [AiFeatureRequest::PROCESSING, AiFeatureRequest::COMPLETED, AiFeatureRequest::FAILED];
@@ -266,11 +266,11 @@ class AiRecords
     public static function display(array $row): array
     {
         $feature = strval($row['feature']);
-        $status = strval(exmtrans('ai_feature.sent.statuses.' . $row['status']));
+        $status = strval(exmtrans('byo_ai_feature.sent.statuses.' . $row['status']));
         $number = fn ($value) => is_null($value) ? '' : strval($value);
         return [
             'date' => strval($row['date']),
-            'feature' => $feature === static::AGENT ? strval(exmtrans('ai_security.records.agent')) : (in_array($feature, static::FEATURES, true) ? strval(exmtrans('ai_feature.features.' . $feature)) : $feature),
+            'feature' => $feature === static::AGENT ? strval(exmtrans('byo_ai_security.records.agent')) : (in_array($feature, static::FEATURES, true) ? strval(exmtrans('byo_ai_feature.features.' . $feature)) : $feature),
             'agent' => strval($row['agent']),
             'user' => is_null($row['user_id']) ? '' : static::userName(intval($row['user_id'])),
             'target' => static::targetName(strval($row['target'])),

@@ -15,8 +15,8 @@ class AiFeatureLog
     /** The requests shown. */
     public const ROWS = 50;
 
-    /** The features of the log (ai_feature.features.*). */
-    public const FEATURES = [AiOcr::LOG_FEATURE, AiChat::LOG_FEATURE];
+    /** The features of the log (byo_ai_feature.features.*). */
+    public const FEATURES = [ByoAiOcr::LOG_FEATURE, ByoAiChat::LOG_FEATURE];
 
     public static function html(): string
     {
@@ -28,22 +28,22 @@ class AiFeatureLog
         } catch (\Throwable $e) {
             $rows = [];
         }
-        // every record, with filters and as CSV (AiRecordController)
+        // every record, with filters and as CSV (ByoAiRecordController)
         $link = '<p><a href="' . esc_html(admin_url('ai_usage/records')) . '" data-ai-records-link><i class="fa fa-list" aria-hidden="true"></i> '
-            . esc_html(exmtrans('ai_security.records.open')) . '</a></p>';
+            . esc_html(exmtrans('byo_ai_security.records.open')) . '</a></p>';
         if (count($rows) === 0) {
-            return '<p class="text-muted" data-ai-feature-sent>' . esc_html(exmtrans('ai_feature.sent.empty')) . '</p>' . $link;
+            return '<p class="text-muted" data-ai-feature-sent>' . esc_html(exmtrans('byo_ai_feature.sent.empty')) . '</p>' . $link;
         }
-        $html = '<p class="text-muted small">' . esc_html(exmtrans('ai_feature.sent.help', ['count' => static::ROWS])) . '</p>'
+        $html = '<p class="text-muted small">' . esc_html(exmtrans('byo_ai_feature.sent.help', ['count' => static::ROWS])) . '</p>'
             . '<table class="table table-condensed" data-ai-feature-sent><thead><tr>';
         foreach (['date', 'feature', 'user', 'target', 'size', 'masked', 'model', 'status'] as $column) {
-            $html .= '<th>' . esc_html(exmtrans('ai_feature.sent.' . $column)) . '</th>';
+            $html .= '<th>' . esc_html(exmtrans('byo_ai_feature.sent.' . $column)) . '</th>';
         }
         $html .= '</tr></thead><tbody>';
         foreach ($rows as $row) {
             /** @var AiFeatureRequest $row */
-            $feature = in_array($row->feature, static::FEATURES, true) ? strval(exmtrans('ai_feature.features.' . $row->feature)) : strval($row->feature);
-            $status = strval(exmtrans('ai_feature.sent.statuses.' . (in_array($row->status, AiFeatureRequest::STATUSES, true) ? $row->status : AiFeatureRequest::PROCESSING)));
+            $feature = in_array($row->feature, static::FEATURES, true) ? strval(exmtrans('byo_ai_feature.features.' . $row->feature)) : strval($row->feature);
+            $status = strval(exmtrans('byo_ai_feature.sent.statuses.' . (in_array($row->status, AiFeatureRequest::STATUSES, true) ? $row->status : AiFeatureRequest::PROCESSING)));
             if ($row->status === AiFeatureRequest::FAILED && !is_nullorempty($row->error_code)) {
                 $status .= ' (' . strval($row->error_code) . ')';
             }

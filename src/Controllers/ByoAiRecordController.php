@@ -16,11 +16,11 @@ use Illuminate\Http\Request;
  * for the same people (the system administrators, "manage the AI workers" and Audit); "not found"
  * while the feature of the AI workers is off (Features).
  */
-class AiRecordController extends AdminControllerBase
+class ByoAiRecordController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(exmtrans('ai_security.records.header'), exmtrans('ai_security.records.header'), exmtrans('ai_security.records.description'), 'fa-list');
+        $this->setPageInfo(exmtrans('byo_ai_security.records.header'), exmtrans('byo_ai_security.records.header'), exmtrans('byo_ai_security.records.description'), 'fa-list');
     }
 
     /**
@@ -101,16 +101,16 @@ class AiRecordController extends AdminControllerBase
             'user' => $filters['user'] ?? '',
             'status' => $filters['status'] ?? '',
         ];
-        $t = fn (string $key) => esc_html(strval(exmtrans('ai_security.records.' . $key)));
-        $features = ['' => strval(exmtrans('ai_security.records.all'))];
+        $t = fn (string $key) => esc_html(strval(exmtrans('byo_ai_security.records.' . $key)));
+        $features = ['' => strval(exmtrans('byo_ai_security.records.all'))];
         foreach (AiRecords::FEATURES as $feature) {
-            $features[$feature] = $feature === AiRecords::AGENT ? strval(exmtrans('ai_security.records.agent')) : strval(exmtrans('ai_feature.features.' . $feature));
+            $features[$feature] = $feature === AiRecords::AGENT ? strval(exmtrans('byo_ai_security.records.agent')) : strval(exmtrans('byo_ai_feature.features.' . $feature));
         }
-        $statuses = ['' => strval(exmtrans('ai_security.records.all'))];
+        $statuses = ['' => strval(exmtrans('byo_ai_security.records.all'))];
         foreach (AiRecords::STATUSES as $status) {
-            $statuses[$status] = strval(exmtrans('ai_feature.sent.statuses.' . $status));
+            $statuses[$status] = strval(exmtrans('byo_ai_feature.sent.statuses.' . $status));
         }
-        $users = ['' => strval(exmtrans('ai_security.records.all'))] + AiRecords::users($filters);
+        $users = ['' => strval(exmtrans('byo_ai_security.records.all'))] + AiRecords::users($filters);
 
         $html = '<div class="box box-default" data-ai-records><div class="box-body">'
             . '<p class="help-block">' . $t('help') . '</p>'
@@ -127,7 +127,7 @@ class AiRecordController extends AdminControllerBase
         if (count($found['rows']) === 0) {
             return $html . '<p class="text-muted" data-ai-records-empty>' . $t('empty') . '</p></div></div>';
         }
-        $html .= '<p class="text-muted small">' . esc_html(strval(exmtrans('ai_security.records.count', ['count' => number_format($found['total'])]))) . '</p>'
+        $html .= '<p class="text-muted small">' . esc_html(strval(exmtrans('byo_ai_security.records.count', ['count' => number_format($found['total'])]))) . '</p>'
             . '<div class="table-responsive"><table class="table table-condensed table-hover"><thead><tr>';
         foreach (AiRecords::COLUMNS as $column) {
             $html .= '<th>' . $t('columns.' . $column) . '</th>';

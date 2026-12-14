@@ -16,7 +16,7 @@ use Exceedone\Exment\Services\Features;
 class AiFeatureAccess
 {
     /** The features shown (the person who uses them chooses what goes to the AI). */
-    public const FEATURES = [Features::AI_OCR, Features::AI_CHAT, Features::MCP];
+    public const FEATURES = [Features::BYO_AI_OCR, Features::BYO_AI_CHAT, Features::MCP];
 
     public const ALL = 'all';
     public const ADMINS = 'admins';
@@ -50,25 +50,25 @@ class AiFeatureAccess
      */
     public static function html(): string
     {
-        $html = '<p class="text-muted small">' . esc_html(exmtrans('ai_security.access.help')) . '</p>'
+        $html = '<p class="text-muted small">' . esc_html(exmtrans('byo_ai_security.access.help')) . '</p>'
             . '<table class="table table-condensed" data-ai-feature-access><thead><tr>'
-            . '<th>' . esc_html(exmtrans('ai_security.access.feature')) . '</th>'
-            . '<th>' . esc_html(exmtrans('ai_security.access.state')) . '</th>'
-            . '<th>' . esc_html(exmtrans('ai_security.access.who')) . '</th>'
+            . '<th>' . esc_html(exmtrans('byo_ai_security.access.feature')) . '</th>'
+            . '<th>' . esc_html(exmtrans('byo_ai_security.access.state')) . '</th>'
+            . '<th>' . esc_html(exmtrans('byo_ai_security.access.who')) . '</th>'
             . '</tr></thead><tbody>';
         foreach (static::FEATURES as $key) {
             $state = static::of($key);
             $label = Features::label($key);
             $who = $state['who'] === static::GROUPS
-                ? strval(exmtrans('ai_security.access.groups', ['groups' => implode(', ', $state['groups'])]))
-                : strval(exmtrans('ai_security.access.' . $state['who']));
+                ? strval(exmtrans('byo_ai_security.access.groups', ['groups' => implode(', ', $state['groups'])]))
+                : strval(exmtrans('byo_ai_security.access.' . $state['who']));
             $html .= '<tr data-ai-feature-access-key="' . esc_html($key) . '">'
                 . '<td>' . esc_html($label) . '</td>'
-                . '<td>' . esc_html(strval(exmtrans('ai_security.access.states.' . ($state['reason'] ?? 'on')))) . '</td>'
+                . '<td>' . esc_html(strval(exmtrans('byo_ai_security.access.states.' . ($state['reason'] ?? 'on')))) . '</td>'
                 . '<td>' . esc_html(is_null($state['reason']) ? $who : '-') . '</td>'
                 . '</tr>';
         }
         return $html . '</tbody></table>'
-            . '<a href="' . esc_html(admin_url('feature')) . '"><i class="fa fa-toggle-on" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_security.access.open')) . '</a>';
+            . '<a href="' . esc_html(admin_url('feature')) . '"><i class="fa fa-toggle-on" aria-hidden="true"></i> ' . esc_html(exmtrans('byo_ai_security.access.open')) . '</a>';
     }
 }

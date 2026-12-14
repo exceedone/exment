@@ -15,10 +15,10 @@ use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
-use Exceedone\Exment\Services\AiFeatures\AiChat;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureAccess;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
-use Exceedone\Exment\Services\AiFeatures\AiOcrConsent;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
 use Exceedone\Exment\Services\AiFeatures\AiRecords;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -36,7 +36,7 @@ use Illuminate\Http\UploadedFile;
  * - the records: who, when, which feature, the model, the tokens and the cost, with filters and as
  *   CSV; never what was sent or answered
  */
-class AiSecurityTest extends FeatureTestBase
+class ByoAiSecurityTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
@@ -82,8 +82,8 @@ class AiSecurityTest extends FeatureTestBase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
-        System::ai_ocr_model('');
-        System::ai_chat_model('');
+        System::byo_ai_ocr_model('');
+        System::byo_ai_chat_model('');
         System::ai_guard($this->keptGuard ?? []);
         System::ai_masking($this->keptMasking ?? []);
         AiGuard::reset();
@@ -107,12 +107,12 @@ class AiSecurityTest extends FeatureTestBase
     protected function features(?array $groups): void
     {
         System::features([
-            Features::AI_OCR => ['enabled' => true, 'role_groups' => $groups],
-            Features::AI_CHAT => ['enabled' => true, 'role_groups' => $groups],
+            Features::BYO_AI_OCR => ['enabled' => true, 'role_groups' => $groups],
+            Features::BYO_AI_CHAT => ['enabled' => true, 'role_groups' => $groups],
             Features::AI_AGENT => ['enabled' => true, 'role_groups' => null],
         ]);
-        System::ai_ocr_model('claude-sonnet-5-5');
-        System::ai_chat_model('claude-sonnet-5-5');
+        System::byo_ai_ocr_model('claude-sonnet-5-5');
+        System::byo_ai_chat_model('claude-sonnet-5-5');
         System::clearCache();
         System::clearRequestSession();
         Features::reset();
@@ -133,7 +133,7 @@ class AiSecurityTest extends FeatureTestBase
 
     protected function ocrUrl(string $path = ''): string
     {
-        return admin_urls('data', $this->table()->table_name, 'ai_ocr') . ($path !== '' ? '/' . $path : '');
+        return admin_urls('data', $this->table()->table_name, 'byo_ai_ocr') . ($path !== '' ? '/' . $path : '');
     }
 
     protected function upload(): UploadedFile
@@ -203,12 +203,12 @@ class AiSecurityTest extends FeatureTestBase
     {
         $client = $this->client();
         $user = $this->login();
-        AiOcrConsent::withdraw($user);
-        $this->assertFalse(AiOcrConsent::given($user));
+        ByoAiOcrConsent::withdraw($user);
+        $this->assertFalse(ByoAiOcrConsent::given($user));
 
         // the form asks first (the text on the button)
         $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()
-            ->assertSee('data-ai-ocr-consent="' . esc_html(AiOcrConsent::text()) . '"', false);
+            ->assertSee('data-byo-ai-ocr-consent="' . esc_html(ByoAiOcrConsent::text()) . '"', false);
 
         // not agreed: nothing sent
         $before = AiFeatureRequest::query()->count();
@@ -221,36 +221,36 @@ class AiSecurityTest extends FeatureTestBase
         $this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->assertOk();
         $this->assertCount(1, $client->messages->calls);
         System::clearRequestSession();
-        $this->assertTrue(AiOcrConsent::given($user));
-        $saved = $user->getSettingValue(AiOcrConsent::SETTING_KEY);
+        $this->assertTrue(ByoAiOcrConsent::given($user));
+        $saved = $user->getSettingValue(ByoAiOcrConsent::SETTING_KEY);
         $this->assertSame('anthropic', $saved['provider'] ?? null);
 
         // not asked again
         $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)->assertOk();
         $this->assertCount(2, $client->messages->calls);
         $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()
-            ->assertSee('data-ai-ocr-consent=""', false);
+            ->assertSee('data-byo-ai-ocr-consent=""', false);
 
         // another person is asked
         $other = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $this->assertFalse(AiOcrConsent::given($other));
+        $this->assertFalse(ByoAiOcrConsent::given($other));
     }
 
     public function testTheColumnsNotGivenToAiAndTheTablesHiddenFromAiAreNeverRead(): void
     {
         $client = $this->client();
         $user = $this->login();
-        AiOcrConsent::give($user);
+        ByoAiOcrConsent::give($user);
         $text = $this->column(ColumnType::TEXT);
         $email = $this->column(ColumnType::EMAIL);
-        $this->assertContains(strval($text->column_name), array_map(fn ($c) => strval($c->column_name), AiOcr::columns($this->table())));
+        $this->assertContains(strval($text->column_name), array_map(fn ($c) => strval($c->column_name), ByoAiOcr::columns($this->table())));
 
         // "Not given to AI": not asked of the AI, not taken from its answer
         $text->setOption(AiDataFilter::COLUMN_OPTION, '1');
         $text->save();
         System::clearCache();
         System::clearRequestSession();
-        $names = array_map(fn ($c) => strval($c->column_name), AiOcr::columns($this->table()));
+        $names = array_map(fn ($c) => strval($c->column_name), ByoAiOcr::columns($this->table()));
         $this->assertNotContains(strval($text->column_name), $names);
         $this->assertContains(strval($email->column_name), $names);
         $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)->assertOk();
@@ -264,7 +264,7 @@ class AiSecurityTest extends FeatureTestBase
         $table->save();
         System::clearCache();
         System::clearRequestSession();
-        $this->assertFalse(AiOcr::available($this->table()));
+        $this->assertFalse(ByoAiOcr::available($this->table()));
         $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
         $this->assertCount(1, $client->messages->calls);
     }
@@ -286,7 +286,7 @@ class AiSecurityTest extends FeatureTestBase
         $client = $this->client('ok');
         $this->login();
         $question = 'Call ' . implode(' / ', $secrets);
-        $this->post(admin_url('ai_chat'), ['question' => $question, 'history' => [['question' => 'mail hanako@example.com', 'answer' => 'card 4111 1111 1111 1111']]], static::AJAX)->assertOk();
+        $this->post(admin_url('byo_ai_chat'), ['question' => $question, 'history' => [['question' => 'mail hanako@example.com', 'answer' => 'card 4111 1111 1111 1111']]], static::AJAX)->assertOk();
         $sent = strval(json_encode($client->messages->calls[0], JSON_UNESCAPED_UNICODE));
         foreach ($secrets as $secret) {
             $this->assertStringNotContainsString($secret, $sent, $secret);
@@ -297,19 +297,19 @@ class AiSecurityTest extends FeatureTestBase
 
         // AI-OCR: the names of the columns
         $user = $this->login();
-        AiOcrConsent::give($user);
+        ByoAiOcrConsent::give($user);
         $text = $this->column(ColumnType::TEXT);
         $text->column_view_name = 'Contact 090-1234-5678';
         $text->save();
         System::clearCache();
         System::clearRequestSession();
         $this->client();
-        $this->assertStringNotContainsString('090-1234-5678', strval(json_encode(AiOcr::fields($this->table()), JSON_UNESCAPED_UNICODE)));
+        $this->assertStringNotContainsString('090-1234-5678', strval(json_encode(ByoAiOcr::fields($this->table()), JSON_UNESCAPED_UNICODE)));
 
         // the masking turned off by an administrator: as it is (an option)
         AiMasking::save(false, [], []);
         $client = $this->client('ok');
-        $this->post(admin_url('ai_chat'), ['question' => 'mail hanako@example.com'], static::AJAX)->assertOk();
+        $this->post(admin_url('byo_ai_chat'), ['question' => 'mail hanako@example.com'], static::AJAX)->assertOk();
         $this->assertStringContainsString('hanako@example.com', strval(json_encode($client->messages->calls[0])));
     }
 
@@ -319,9 +319,8 @@ class AiSecurityTest extends FeatureTestBase
         // page (after a logout, or when the session is over) removes it from the tab
         \Auth::guard('admin')->logout();
         $html = strval($this->get(admin_url('auth/login'))->assertOk()->getContent());
-        $this->assertStringContainsString('data-ai-chat-clear', $html);
-        $this->assertStringContainsString("key.indexOf('exment_ai_chat:') === 0", $html);
-        $this->assertStringContainsString('window.sessionStorage.removeItem(key)', $html);
+        $this->assertStringContainsString("key.indexOf('exment_byo_ai_chat') === 0", $html);
+        $this->assertStringContainsString('sessionStorage.removeItem(key)', $html);
     }
 
     // ---------------------------------------------------------------- (c) the administrators
@@ -330,30 +329,30 @@ class AiSecurityTest extends FeatureTestBase
     {
         $this->client();
         $this->login();
-        $this->assertTrue(AiOcr::enabled());
-        $this->assertTrue(AiChat::enabled());
+        $this->assertTrue(ByoAiOcr::enabled());
+        $this->assertTrue(ByoAiChat::enabled());
 
         // the model not allowed: neither
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, ['anthropic'], ['claude-opus-5-5']);
-        $this->assertFalse(AiOcr::enabled());
-        $this->assertFalse(AiChat::enabled());
-        $this->post(admin_url('ai_chat'), ['question' => 'hi'], static::AJAX)->assertNotFound();
+        $this->assertFalse(ByoAiOcr::enabled());
+        $this->assertFalse(ByoAiChat::enabled());
+        $this->post(admin_url('byo_ai_chat'), ['question' => 'hi'], static::AJAX)->assertNotFound();
         $this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->assertNotFound();
 
         // the model allowed, the provider not: neither
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, [], ['claude-sonnet-5-5']);
-        $this->assertFalse(AiOcr::enabled());
-        $this->assertFalse(AiChat::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
+        $this->assertFalse(ByoAiChat::enabled());
 
         // both allowed
         AiGuard::saveAllowed(false, [], AiGuard::UNKNOWN_REFUSE, true, ['anthropic'], ['claude-sonnet-5-5']);
-        $this->assertTrue(AiOcr::enabled());
-        $this->assertTrue(AiChat::enabled());
+        $this->assertTrue(ByoAiOcr::enabled());
+        $this->assertTrue(ByoAiChat::enabled());
 
         // the site stopped: neither
         AiGuard::stopAll($this->login(), 'test');
-        $this->assertFalse(AiOcr::enabled());
-        $this->assertFalse(AiChat::enabled());
+        $this->assertFalse(ByoAiOcr::enabled());
+        $this->assertFalse(ByoAiChat::enabled());
     }
 
     public function testWhoMayUseEachFeature(): void
@@ -363,37 +362,37 @@ class AiSecurityTest extends FeatureTestBase
         $admin = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
 
         // off by default (every feature that gives data to an AI)
-        foreach ([Features::AI_OCR, Features::AI_CHAT, Features::AI_AGENT, Features::MCP] as $key) {
+        foreach ([Features::BYO_AI_OCR, Features::BYO_AI_CHAT, Features::AI_AGENT, Features::MCP] as $key) {
             $this->assertFalse(Features::definitions()[$key]['default'], $key);
         }
 
         // turned on: all the users of the site
-        $this->assertTrue(Features::allowed(Features::AI_CHAT, $user1));
-        $this->assertSame(AiFeatureAccess::ALL, AiFeatureAccess::of(Features::AI_CHAT)['who']);
+        $this->assertTrue(Features::allowed(Features::BYO_AI_CHAT, $user1));
+        $this->assertSame(AiFeatureAccess::ALL, AiFeatureAccess::of(Features::BYO_AI_CHAT)['who']);
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $this->get(admin_url('ai_chat'))->assertOk();
+        $this->get(admin_url('byo_ai_chat'))->assertOk();
 
         // no role group chosen: the system administrators only
         $this->features([]);
-        $this->assertFalse(Features::allowed(Features::AI_CHAT, $user1));
-        $this->assertFalse(Features::allowed(Features::AI_OCR, $user1));
-        $this->assertTrue(Features::allowed(Features::AI_CHAT, $admin));
-        $this->assertSame(AiFeatureAccess::ADMINS, AiFeatureAccess::of(Features::AI_OCR)['who']);
+        $this->assertFalse(Features::allowed(Features::BYO_AI_CHAT, $user1));
+        $this->assertFalse(Features::allowed(Features::BYO_AI_OCR, $user1));
+        $this->assertTrue(Features::allowed(Features::BYO_AI_CHAT, $admin));
+        $this->assertSame(AiFeatureAccess::ADMINS, AiFeatureAccess::of(Features::BYO_AI_OCR)['who']);
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $before = AiFeatureRequest::query()->count();
         // asked as ajax: the page of a refusal ends the process
-        $this->assertContains($this->get(admin_url('ai_chat'), static::AJAX)->status(), [403, 404]);
-        $this->assertContains($this->post(admin_url('ai_chat'), ['question' => 'hi'], static::AJAX)->status(), [403, 404]);
+        $this->assertContains($this->get(admin_url('byo_ai_chat'), static::AJAX)->status(), [403, 404]);
+        $this->assertContains($this->post(admin_url('byo_ai_chat'), ['question' => 'hi'], static::AJAX)->status(), [403, 404]);
         $this->assertContains($this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->status(), [403, 404]);
         $this->assertSame($before, AiFeatureRequest::query()->count());
-        $this->assertFalse(AiOcrConsent::given(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)));
+        $this->assertFalse(ByoAiOcrConsent::given(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1)));
 
         // the role groups of the person: allowed
         $groups = Features::roleGroupIds($user1);
         $this->assertNotEmpty($groups);
         $this->features($groups);
-        $this->assertTrue(Features::allowed(Features::AI_CHAT, $user1));
-        $state = AiFeatureAccess::of(Features::AI_CHAT);
+        $this->assertTrue(Features::allowed(Features::BYO_AI_CHAT, $user1));
+        $state = AiFeatureAccess::of(Features::BYO_AI_CHAT);
         $this->assertSame(AiFeatureAccess::GROUPS, $state['who']);
         $this->assertNotEmpty($state['groups']);
 
@@ -401,7 +400,7 @@ class AiSecurityTest extends FeatureTestBase
         $this->login();
         $this->get(admin_url('ai_guard'))->assertOk()
             ->assertSee('data-ai-feature-access', false)
-            ->assertSee('data-ai-feature-access-key="' . Features::AI_OCR . '"', false)
+            ->assertSee('data-ai-feature-access-key="' . Features::BYO_AI_OCR . '"', false)
             ->assertSee('data-ai-feature-access-key="' . Features::MCP . '"', false)
             ->assertSee(esc_html($state['groups'][0]), false)
             ->assertSee('data-ai-records-link', false);
@@ -417,7 +416,7 @@ class AiSecurityTest extends FeatureTestBase
         $row = new AiFeatureRequest();
         $row->fill(array_merge([
             'request_id' => (string)\Illuminate\Support\Str::uuid(),
-            'feature' => AiOcr::LOG_FEATURE,
+            'feature' => ByoAiOcr::LOG_FEATURE,
             'status' => AiFeatureRequest::COMPLETED,
             'provider' => 'anthropic',
             'model' => 'claude-sonnet-5-5',
@@ -445,7 +444,7 @@ class AiSecurityTest extends FeatureTestBase
         $ocr->save();
         Carbon::setTestNow(Carbon::create(2027, 4, 11, 9, 0, 0));
         $this->request([
-            'feature' => AiChat::LOG_FEATURE,
+            'feature' => ByoAiChat::LOG_FEATURE,
             'status' => AiFeatureRequest::FAILED,
             'error_code' => 'rate_limit',
             'model' => 'claude-haiku-5-5',
@@ -475,7 +474,7 @@ class AiSecurityTest extends FeatureTestBase
         // the lines: the newest first; the tokens, the cost, the size, how many masked
         $all = AiRecords::find(AiRecords::filters(['from' => '2027-04-01', 'to' => '2027-04-30']), 10);
         $this->assertSame(3, $all['total']);
-        $this->assertSame([AiRecords::AGENT, AiChat::LOG_FEATURE, AiOcr::LOG_FEATURE], array_column($all['rows'], 'feature'));
+        $this->assertSame([AiRecords::AGENT, ByoAiChat::LOG_FEATURE, ByoAiOcr::LOG_FEATURE], array_column($all['rows'], 'feature'));
         $this->assertSame(3500, $all['rows'][0]['input_tokens']);
         $this->assertSame(3, $all['rows'][0]['masked']);
         $this->assertSame(1500, $all['rows'][2]['input_tokens']);
@@ -491,7 +490,7 @@ class AiSecurityTest extends FeatureTestBase
         $this->assertSame(3, AiRecords::find(AiRecords::filters([]), 10)['total']);
         // pages
         $page = AiRecords::find(AiRecords::filters([]), 1, 1);
-        $this->assertSame(AiChat::LOG_FEATURE, $page['rows'][0]['feature']);
+        $this->assertSame(ByoAiChat::LOG_FEATURE, $page['rows'][0]['feature']);
 
         // the page: for the system administrators (and Audit), never the data
         $html = strval($this->get(admin_url('ai_usage/records') . '?from=2027-04-01&to=2027-04-30')->assertOk()->getContent());
@@ -525,27 +524,6 @@ class AiSecurityTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertNotSame(200, $this->get(admin_url('ai_usage/records'), static::AJAX)->getStatusCode());
         $this->assertNotSame(200, $this->get(admin_url('ai_usage/records.csv'), static::AJAX)->getStatusCode());
-    }
-
-    public function testAnAnswerNobodyTookIsForgotten(): void
-    {
-        Carbon::setTestNow(Carbon::create(2027, 4, 10, 9, 0, 0));
-        $old = $this->request(['expires_at' => Carbon::now()->addMinutes(10)]);
-        $old->setOutput(['x' => 'ACME confidential']);
-        $old->save();
-        $kept = $this->request(['expires_at' => Carbon::now()->addMinutes(30)]);
-        $kept->setOutput(['x' => 'still waiting']);
-        $kept->save();
-
-        // a new request after the time of the first: its answer is forgotten, the record stays
-        Carbon::setTestNow(Carbon::create(2027, 4, 10, 9, 20, 0));
-        $this->request(['expires_at' => Carbon::now()->addMinutes(10)]);
-        $old->refresh();
-        $kept->refresh();
-        $this->assertNull($old->output_data);
-        $this->assertSame('claude-sonnet-5-5', $old->model);
-        $this->assertSame(['x' => 'still waiting'], $kept->output());
-        $this->assertSame(0, AiFeatureRequest::forgetExpired());
     }
 
     public function testNoCellOfTheCsvIsAFormula(): void

@@ -7,8 +7,8 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
-use Exceedone\Exment\Services\AiFeatures\AiOcrConsent;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,13 +19,13 @@ use Illuminate\Routing\Controller;
  * form takes the result (status): at once with a provider that answers at once, else when the AI
  * answered; the values fill the fields of the form.
  *
- * Not found while AI-OCR is off (AiOcr::enabled), and for a table "Hidden from AI". Only for the
+ * Not found while AI-OCR is off (ByoAiOcr::enabled), and for a table "Hidden from AI". Only for the
  * people who may add rows to the table; a result only for the person who asked. The first time, the
- * person agrees that the image goes to the AI as it is (AiOcrConsent; 428 until then).
+ * person agrees that the image or PDF goes to the AI as it is (ByoAiOcrConsent; 428 until then).
  */
-class AiOcrController extends Controller
+class ByoAiOcrController extends Controller
 {
-    /** The answer while the person has not agreed that the image goes to the AI as it is (AiOcrConsent). */
+    /** The answer while the person has not agreed that the image goes to the AI as it is (ByoAiOcrConsent). */
     public const CONSENT_REQUIRED = 'consent_required';
 
     /**
@@ -37,16 +37,16 @@ class AiOcrController extends Controller
         if (!($table instanceof CustomTable)) {
             return $table;
         }
-        // an image cannot be masked: the first time, the person agrees that it goes to the AI as it is
-        if (!AiOcrConsent::given()) {
+        // an image or a PDF cannot be masked: the first time, the person agrees that it goes to the AI as it is
+        if (!ByoAiOcrConsent::given()) {
             if (strval($request->input('consent')) !== '1') {
-                return $this->error(AiOcrConsent::text(), static::CONSENT_REQUIRED, 428);
+                return $this->error(ByoAiOcrConsent::text(), static::CONSENT_REQUIRED, 428);
             }
-            AiOcrConsent::give();
+            ByoAiOcrConsent::give();
         }
         $file = $request->file('file');
         if (!($file instanceof \Illuminate\Http\UploadedFile) || !$file->isValid()
-            || !AiOcr::supports(strval($file->getClientOriginalName()), intval($file->getSize()))) {
+            || !ByoAiOcr::supports(strval($file->getClientOriginalName()), intval($file->getSize()))) {
             return $this->error(static::fileInvalidText(), 'file_invalid', 422);
         }
         $path = $file->getRealPath();
@@ -55,9 +55,9 @@ class AiOcrController extends Controller
             return $this->error(static::fileInvalidText(), 'file_invalid', 422);
         }
         try {
-            $row = AiOcr::submit($table, $contents, strval($file->getClientOriginalName()));
+            $row = ByoAiOcr::submit($table, $contents, strval($file->getClientOriginalName()));
         } catch (\InvalidArgumentException $e) {
-            return $this->error(strval(exmtrans('ai_ocr.no_columns')), 'no_columns', 422);
+            return $this->error(strval(exmtrans('byo_ai_ocr.no_columns')), 'no_columns', 422);
         }
         if ($row->status === AiFeatureRequest::FAILED) {
             // the reason only (the message of the provider is in the send log)
@@ -80,14 +80,14 @@ class AiOcrController extends Controller
         /** @var AiFeatureRequest|null $row */
         $row = AiFeatureRequest::query()
             ->where('request_id', $requestId)
-            ->where('feature', AiOcr::LOG_FEATURE)
+            ->where('feature', ByoAiOcr::LOG_FEATURE)
             ->where('target', $table->table_name)
             ->where('created_user_id', \Exment::getUserId())
             ->first();
         if (is_null($row)) {
             return response()->json(['result' => false, 'message' => 'not found'], 404);
         }
-        $row = AiOcr::check($row);
+        $row = ByoAiOcr::check($row);
         if ($row->isOpen()) {
             return response()->json(['result' => true, 'status' => AiFeatureRequest::PROCESSING]);
         }
@@ -100,12 +100,12 @@ class AiOcrController extends Controller
             ]);
         }
         // given once: what the AI read is not kept
-        $values = AiOcr::take($row, $table);
+        $values = ByoAiOcr::take($row, $table);
         return response()->json([
             'result' => true,
             'status' => AiFeatureRequest::COMPLETED,
             'values' => (object)$values,
-            'message' => strval(exmtrans('ai_ocr.filled', ['count' => count($values)])),
+            'message' => strval(exmtrans('byo_ai_ocr.filled', ['count' => count($values)])),
         ]);
     }
 
@@ -116,11 +116,11 @@ class AiOcrController extends Controller
      */
     protected function table(string $tableKey)
     {
-        if (!Features::allowed(AiOcr::FEATURE)) {
-            return Features::deny(AiOcr::FEATURE, request());
+        if (!Features::allowed(ByoAiOcr::FEATURE)) {
+            return Features::deny(ByoAiOcr::FEATURE, request());
         }
         $table = CustomTable::getEloquent($tableKey);
-        if (!isset($table) || !AiOcr::enabled() || AiDataFilter::tableHidden($table)) {
+        if (!isset($table) || !ByoAiOcr::enabled() || AiDataFilter::tableHidden($table)) {
             return response()->json(['result' => false, 'message' => 'not found'], 404);
         }
         if ($table->enableCreate() !== true) {
@@ -134,7 +134,7 @@ class AiOcrController extends Controller
      */
     public static function fileInvalidText(): string
     {
-        return strval(exmtrans('ai_ocr.file_invalid', [
+        return strval(exmtrans('byo_ai_ocr.file_invalid', [
             'image' => bytesToHuman(AiVision::MAX_IMAGE_BYTES),
             'pdf' => bytesToHuman(AiVision::MAX_PDF_BYTES),
         ]));
