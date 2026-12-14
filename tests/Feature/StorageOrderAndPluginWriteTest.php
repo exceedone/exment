@@ -47,6 +47,9 @@ class StorageOrderAndPluginWriteTest extends FeatureTestBase
         return [CustomTable::getEloquent($table->table_name), $ids];
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function sortedIds(CustomTable $table, string $columnName, int $sort): array
     {
         $column = CustomColumn::getEloquent($columnName, $table);
@@ -82,7 +85,12 @@ class StorageOrderAndPluginWriteTest extends FeatureTestBase
         $this->assertSame([$a, $d, [$b, $c]], $this->grouped($this->sortedIds($table, 'qty', -1), [1, 1, 2]));
     }
 
-    /** cut the ids into runs of the given sizes; a run of several ids is sorted (their order is a tie) */
+    /**
+     * cut the ids into runs of the given sizes; a run of several ids is sorted (their order is a tie)
+     * @param array<mixed> $ids
+     * @param array<mixed> $sizes
+     * @return array<mixed>
+     */
     private function grouped(array $ids, array $sizes): array
     {
         $out = [];
@@ -112,7 +120,10 @@ class StorageOrderAndPluginWriteTest extends FeatureTestBase
         $this->assertSame($ids[0], array_slice($this->sortedIds($table, 'day', 1), -1)[0]);
     }
 
-    /** the typed value and the JSON of one row, read from the value table */
+    /**
+     * the typed value and the JSON of one row, read from the value table
+     * @return array<mixed>
+     */
     private function rawRow(CustomTable $table, int $id): array
     {
         $row = (array)\Illuminate\Support\Facades\DB::table(getDBTableName($table))->where('id', $id)->first();

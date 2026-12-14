@@ -432,7 +432,10 @@ class BulkLoadPreflightTest extends FeatureTestBase
 
     // -------------------------------------------------------------- bulkinsert
 
-    /** A bulkinsert folder with one csv per [table_name => rows]; returns its name. */
+    /**
+     * A bulkinsert folder with one csv per [table_name => rows]; returns its name.
+     * @param array<mixed> $files
+     */
     private function bulkDir(array $files): string
     {
         $name = 'w4_' . uniqid();
@@ -450,6 +453,9 @@ class BulkLoadPreflightTest extends FeatureTestBase
         return $name;
     }
 
+    /**
+     * @return array<mixed>|null
+     */
     private function bulkRow(string $table, int $id): ?array
     {
         $value = \DB::table(getDBTableName($table))->where('id', $id)->value('value');

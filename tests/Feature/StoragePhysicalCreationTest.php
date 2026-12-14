@@ -64,6 +64,9 @@ class StoragePhysicalCreationTest extends FeatureTestBase
 
     // ------------------------------------------------------------------ helpers
 
+    /**
+     * @param array<mixed> $options
+     */
     private function newTable(string $name, array $options = []): CustomTable
     {
         CustomTable::create([
@@ -78,6 +81,9 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         return $table;
     }
 
+    /**
+     * @param array<mixed> $options
+     */
     private function addColumn(CustomTable $table, string $name, string $type, array $options = []): CustomColumn
     {
         $column = CustomColumn::create([
@@ -141,6 +147,9 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         System::clearCache();
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function auditOperations(CustomTable $table): array
     {
         return DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->orderBy('id')->get()
@@ -322,6 +331,9 @@ class StoragePhysicalCreationTest extends FeatureTestBase
 
     // ------------------------------------------------------------------ column lifecycle
 
+    /**
+     * @param array<mixed> $tableOptions
+     */
     private function physicalTable(string $name, array $tableOptions = []): CustomTable
     {
         $table = $this->newTable($name, $tableOptions);
@@ -628,7 +640,10 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, $this->initializer()->initialize($dst, 1)->state());
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param array<mixed> $columns
+     * @return array<string, mixed>
+     */
     private function templateJson(string $table, array $columns): array
     {
         return ['custom_tables' => [[

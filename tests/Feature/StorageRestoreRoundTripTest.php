@@ -79,6 +79,9 @@ class StorageRestoreRoundTripTest extends FeatureTestBase
         return pathinfo($created[0], PATHINFO_FILENAME);
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function labels(string $table): array
     {
         $labels = DB::table(getDBTableName($table))->orderBy('id')->pluck('value')->map(function ($json) {

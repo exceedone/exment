@@ -59,6 +59,9 @@ class StorageMixedModeTest extends FeatureTestBase
         return new DrainAttestation('integration-test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'isolated test database');
     }
 
+    /**
+     * @param array<mixed> $columns
+     */
     private function newTable(string $name, array $columns): CustomTable
     {
         $table = CustomTable::create([
@@ -212,7 +215,11 @@ class StorageMixedModeTest extends FeatureTestBase
         }
     }
 
-    /** @return array<string, mixed> everything observed through the production paths, keyed by row key not by id */
+    /**
+     * @param array<mixed> $pids
+     * @param array<mixed> $cids
+     * @return array<string, mixed> everything observed through the production paths, keyed by row key not by id
+     */
     private function observe(CustomTable $p, CustomTable $c, array $pids, array $cids): array
     {
         System::clearCache();
@@ -371,6 +378,9 @@ class StorageMixedModeTest extends FeatureTestBase
         return $out;
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function viewSort(CustomTable $c, CustomTable $p, CustomColumn $ref, string $column, \Closure $keys): array
     {
         $view = \Exceedone\Exment\Model\CustomView::create([
@@ -397,6 +407,9 @@ class StorageMixedModeTest extends FeatureTestBase
         return ['keys' => $keys($query), 'has_order' => stripos($sql, 'order by') !== false, 'qualified' => (bool)preg_match('/order by [`\[\"][^`\]\"]+[`\]\"]\./i', $sql)];
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function gridSort(CustomTable $c, CustomTable $p, CustomColumn $ref, string $column, \Closure $keys): array
     {
         $viewColumn = new \Exceedone\Exment\Model\CustomViewColumn([

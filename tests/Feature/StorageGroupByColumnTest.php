@@ -53,7 +53,10 @@ class StorageGroupByColumnTest extends FeatureTestBase
         return [$table, $columns];
     }
 
-    /** the GROUP BY statement a chart box of an aggregate view grouped by $group (and summing amount) runs */
+    /**
+     * the GROUP BY statement a chart box of an aggregate view grouped by $group (and summing amount) runs
+     * @param array<mixed> $groupOptions
+     */
     private function groupBySql(CustomTable $table, CustomColumn $group, CustomColumn $sum, array $groupOptions = []): string
     {
         $viewId = DB::table('custom_views')->insertGetId([

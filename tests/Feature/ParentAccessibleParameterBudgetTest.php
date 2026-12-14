@@ -118,7 +118,10 @@ class ParentAccessibleParameterBudgetTest extends UnitTestBase
             ->where(getDBTableName($table) . '.id', $parent)->exists();
     }
 
-    /** @return array<int, int> the ids a login user is expected to see among the rows made here, sorted */
+    /**
+     * @param array<mixed> $rows
+     * @return array<int, int> the ids a login user is expected to see among the rows made here, sorted
+     */
     protected function expectedIds(array $rows): array
     {
         $ids = [];

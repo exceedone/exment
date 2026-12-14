@@ -119,7 +119,10 @@ class StorageEncryptedColumnConversionTest extends FeatureTestBase
         return $column;
     }
 
-    /** the typed column and the JSON of a row, as the database holds them */
+    /**
+     * the typed column and the JSON of a row, as the database holds them
+     * @return array<mixed>
+     */
     private function stored(CustomTable $table, int $id, string $name): array
     {
         $row = DB::table(getDBTableName($table))->where('id', $id)->first();

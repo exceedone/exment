@@ -96,6 +96,9 @@ class ValueWriteObservationTest extends FeatureTestBase
         return intval(\DB::table(getDBTableName($table))->whereNull('deleted_at')->orderBy('id')->value('id'));
     }
 
+    /**
+     * @return array<mixed>
+     */
     private function stored(CustomTable $table, int $id): array
     {
         return json_decode(\DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
