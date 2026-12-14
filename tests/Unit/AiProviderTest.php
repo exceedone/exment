@@ -460,4 +460,16 @@ class AiProviderTest extends UnitTestBase
         $client = new $class(apiKey: 'test-key', baseUrl: 'http://127.0.0.1:9', requestOptions: AnthropicProvider::clientOptions($request));
         $this->assertIsObject($client);
     }
+
+    /**
+     * The name of an exception without a namespace is kept whole in the message (JsonException).
+     */
+    public function testTheNameOfAnExceptionWithoutANamespace(): void
+    {
+        $e = AnthropicProvider::exceptionOf(new \JsonException('Syntax error'));
+        $this->assertSame(AiProviderException::API, $e->reason);
+        $this->assertStringStartsWith('JsonException: Syntax error', $e->getMessage());
+        $e = AnthropicProvider::exceptionOf(new \RuntimeException('x'));
+        $this->assertStringStartsWith('RuntimeException: x', $e->getMessage());
+    }
 }
