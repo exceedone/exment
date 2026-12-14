@@ -235,7 +235,8 @@ class AiServiceOcr
      */
     protected static function dateParts(string $value): ?array
     {
-        $text = static::westernYear(trim(mb_convert_kana($value, 'as')));
+        $era = null;
+        $text = static::westernYear(trim(mb_convert_kana($value, 'as')), $era);
         if (preg_match('/\A(\d{4})\s*[\-\/\.年]\s*(\d{1,2})\s*[\-\/\.月]\s*(\d{1,2})\s*日?(?:\s*\([^)]*\))?(?:(?:[\sT]+|(?=午))(.+))?\z/u', $text, $match) !== 1) {
             return null;
         }
@@ -243,6 +244,10 @@ class AiServiceOcr
             return null;
         }
         $date = sprintf('%04d-%02d-%02d', intval($match[1]), intval($match[2]), intval($match[3]));
+        // a date of an era must be within it (R1.4.1, H32.1.1, S64.1.8 are not dates)
+        if (!is_null($era) && ($date < static::ERAS[$era][1] || (!is_null(static::ERAS[$era][2]) && $date > static::ERAS[$era][2]))) {
+            return null;
+        }
         $time = null;
         if (isset($match[4]) && trim($match[4]) !== '') {
             $time = static::timeOf($match[4]);
@@ -254,21 +259,44 @@ class AiServiceOcr
     }
 
     /**
+     * The Japanese eras: name => [its letter, its first day, its last day (null: the current one)].
+     */
+    public const ERAS = [
+        '明治' => ['M', '1868-10-23', '1912-07-29'],
+        '大正' => ['T', '1912-07-30', '1926-12-24'],
+        '昭和' => ['S', '1926-12-25', '1989-01-07'],
+        '平成' => ['H', '1989-01-08', '2019-04-30'],
+        '令和' => ['R', '2019-05-01', null],
+    ];
+
+    /**
      * The year of a Japanese era as the western year: 令和7年 → 2025年, 平成元年 → 1989年, and the
      * letters R7.11.3 → 2025.11.3 (M, T, S, H, R; Meiji to Reiwa). Other text as it is; a year
      * without its era (7年11月3日) is not guessed (left for the person).
+     *
+     * @param string|null $era set to the name of the era read (null: none)
+     * @param-out string|null $era
      */
-    protected static function westernYear(string $text): string
+    protected static function westernYear(string $text, ?string &$era = null): string
     {
-        $eras = ['明治' => 1868, '大正' => 1912, '昭和' => 1926, '平成' => 1989, '令和' => 2019,
-            'M' => 1868, 'T' => 1912, 'S' => 1926, 'H' => 1989, 'R' => 2019];
-        $text = strval(preg_replace_callback('/\A(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年/u', function ($match) use ($eras) {
-            $year = $match[2] === '元' ? 1 : intval($match[2]);
-            return strval($eras[$match[1]] + $year - 1) . '年';
-        }, $text));
-        return strval(preg_replace_callback('/\A([MTSHRmtshr])\s*(元|\d{1,2})\s*([\.\-\/年])/u', function ($match) use ($eras) {
-            $year = $match[2] === '元' ? 1 : intval($match[2]);
-            return strval($eras[strtoupper($match[1])] + $year - 1) . $match[3];
+        $era = null;
+        $names = [];
+        foreach (static::ERAS as $name => $item) {
+            $names[$item[0]] = $name;
+        }
+        $convert = function (string $name, string $year) use (&$era): string {
+            $era = $name;
+            $first = intval(substr(static::ERAS[$name][1], 0, 4));
+            return strval($first + ($year === '元' ? 1 : intval($year)) - 1);
+        };
+        $text = strval(preg_replace_callback('/\A(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年/u', function ($match) use ($convert) {
+            return $convert($match[1], $match[2]) . '年';
+        }, $text, -1, $count));
+        if ($count > 0) {
+            return $text;
+        }
+        return strval(preg_replace_callback('/\A([MTSHRmtshr])\s*(元|\d{1,2})\s*([\.\-\/年])/u', function ($match) use ($convert, $names) {
+            return $convert($names[strtoupper($match[1])], $match[2]) . $match[3];
         }, $text));
     }
 

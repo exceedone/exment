@@ -252,6 +252,8 @@ class AiServiceOcrTest extends FeatureTestBase
                 && $request->hasHeader('Authorization', 'Bearer ' . $this->token)
                 && $request->isMultipart()
                 && $this->part($request, 'request_id') === $requestId
+                // the version of the shape
+                && $this->part($request, 'version') === '1'
                 // the name of the file is not sent, only its extension
                 && $request->hasFile('file', null, 'document.png');
         });
@@ -637,6 +639,18 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('1926-12-24', AiServiceOcr::normalize($date, 'T15.12.24'));
         $this->assertSame('1912-07-29', AiServiceOcr::normalize($date, 'M45.7.29'));
         $this->assertSame('2025-11-03', AiServiceOcr::normalize($date, 'Ｒ７．１１．３'));
+        // within its era only (the first and the last days)
+        $this->assertSame('2019-04-30', AiServiceOcr::normalize($date, 'H31.4.30'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'R1.4.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, '令和元年4月30日'));
+        $this->assertSame('2019-05-01', AiServiceOcr::normalize($date, 'R1.5.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'H32.1.1'));
+        $this->assertNull(AiServiceOcr::normalize($date, '平成32年1月1日'));
+        $this->assertSame('1989-01-07', AiServiceOcr::normalize($date, 'S64.1.7'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'S64.1.8'));
+        $this->assertNull(AiServiceOcr::normalize($date, '昭和64年1月8日'));
+        $this->assertNull(AiServiceOcr::normalize($date, '大正15年12月25日'));
+        $this->assertNull(AiServiceOcr::normalize($date, 'M45.7.30'));
         // a year without its era is not guessed
         $this->assertNull(AiServiceOcr::normalize($date, '7年11月3日'));
         $this->assertNull(AiServiceOcr::normalize($date, '7.11.3'));
@@ -651,6 +665,7 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('2019-05-01 15:30:00', AiServiceOcr::normalize($datetime, '令和元年5月1日午後3時30分'));
         $this->assertSame('2025-11-03 10:00:00', AiServiceOcr::normalize($datetime, 'R7.11.3 10:00'));
         $this->assertNull(AiServiceOcr::normalize($datetime, '7年11月3日 10:00'));
+        $this->assertNull(AiServiceOcr::normalize($datetime, 'R1.4.1 10:00'));
         $this->assertNull(AiServiceOcr::normalize($datetime, '2027-04-05 25:00'));
 
         $time = $this->column(ColumnType::TIME);
