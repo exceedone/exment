@@ -6149,8 +6149,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, đưa bảng vào menu, và tạo quan hệ, quy trình, thông báo và dữ liệu thử (dữ liệu: người được thêm dữ liệu vào bảng, dùng khóa có phạm vi "Thêm, cập nhật và xóa dữ liệu") qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
             'ai_agent' => 'BYO AI: Tác tử AI',
             'ai_agent_help' => 'AI làm một phần công việc của một bước trong quy trình (hoặc của một plugin): đọc dữ liệu và các bảng đã chọn, rồi viết bản nháp (câu trả lời, ghi chú) vào các cột đã chọn. Con người kiểm tra, sửa và tiếp tục công việc. Dữ liệu của các bảng đã chọn được gửi đến dịch vụ AI. Dành cho quản trị viên hệ thống.',
-            'ai_ocr' => 'BYO AI: AI-OCR',
-            'ai_ocr_help' => 'Hiển thị nút “Đọc bằng AI-OCR” trên màn hình tạo dữ liệu mới: AI đọc tài liệu (ảnh hoặc PDF) và điền các giá trị tìm được vào các mục. Con người kiểm tra rồi lưu. Dùng BYO AI (AI bằng khóa của bạn: cùng nhà cung cấp, khóa và cơ chế bảo vệ với AI agent), chỉ khi đã chọn một mô hình đọc được ảnh và PDF ở màn hình “BYO AI: bảo vệ”. Tài liệu được gửi nguyên vẹn đến dịch vụ AI; tên cột và các lựa chọn được che, tên tệp không được gửi.',
+            'byo_ai_ocr' => 'BYO AI: AI-OCR',
+            'byo_ai_ocr_help' => 'Hiển thị nút “Đọc bằng AI-OCR” trên màn hình tạo dữ liệu mới: AI đọc tài liệu (ảnh hoặc PDF) và điền các giá trị tìm được vào các mục. Con người kiểm tra rồi lưu. Dùng BYO AI (AI bằng khóa của bạn: cùng nhà cung cấp, khóa và cơ chế bảo vệ với AI agent), chỉ khi đã chọn một mô hình đọc được ảnh và PDF ở màn hình “BYO AI: bảo vệ”. Tài liệu được gửi nguyên vẹn đến dịch vụ AI; tên cột và các lựa chọn được che, tên tệp không được gửi.',
             'template_plugins' => 'Plugin trong mẫu',
             'template_plugins_help' => 'Mẫu được xuất mang theo các plugin mà bảng của nó cần (như plugin sự kiện), để cài cùng với mẫu ở trang khác. Plugin là chương trình chạy trên trang: plugin mang theo chỉ được cài khi quản trị viên hệ thống xem danh sách và chọn "Cài cả plugin" lúc nhập, với cùng các bước kiểm tra như khi tải plugin lên. Không cài gì trên trang đã tắt tải plugin lên, cũng không cài đè lên phiên bản bằng hoặc mới hơn. Việc nhập cho biết plugin nào bị bỏ qua, và những gì được cài được ghi vào nhật ký thao tác.',
             'safety_check' => 'Xác nhận an toàn',
@@ -9982,14 +9982,14 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'deleted_partial' => 'Đã xóa :count tệp tạm (:size). Chưa xong trong thời gian cho phép nên vẫn còn một số tệp. Hãy chạy lại.',
         ],
     ],
-    'ai_ocr' => [
+    'byo_ai_ocr' => [
         'button' => 'Đọc bằng AI-OCR',
         'reading' => 'AI đang đọc tài liệu. Vui lòng chờ một chút.',
         'filled' => 'Đã điền :count mục từ tài liệu. Hãy kiểm tra trước khi lưu.',
         'file_invalid' => 'Tài liệu đọc được là ảnh (jpg, png, gif, webp) tối đa :image, hoặc PDF tối đa :pdf.',
         'no_columns' => 'Bảng này không có cột nào AI-OCR đọc được.',
     ],
-    'ai_feature' => [
+    'byo_ai_feature' => [
         'errors' => [
             'not_installed' => 'Chưa cài gói để gọi AI (anthropic-ai/sdk). Hãy báo cho quản trị viên hệ thống.',
             'no_key' => 'Không có khóa AI. Hãy báo cho quản trị viên hệ thống.',

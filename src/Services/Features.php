@@ -56,7 +56,7 @@ class Features
     /** The AI agents (ISS03067): an AI does a part of the work of a workflow step or of a plugin. */
     public const AI_AGENT = 'ai_agent';
     /** AI-OCR (ISS03119): an AI reads a document into the form of a new row, with BYO AI */
-    public const AI_OCR = 'ai_ocr';
+    public const BYO_AI_OCR = 'byo_ai_ocr';
     public const SAFETY_CHECK = 'safety_check';
     public const DATA_MAINTENANCE = 'data_maintenance';
     public const TEAMS_NOTIFY = 'teams_notify';
@@ -253,10 +253,10 @@ class Features
         // the fields; the person checks and saves. With BYO AI (the provider, the key and the guard of
         // the AI agents, which it needs), and a model that reads documents chosen on the page of the
         // guard (none by default). Off until a system administrator turns it on (the AI data policy agreed)
-        $core[static::AI_OCR] = static::definition([
-            'label' => 'exment::exment.feature.features.ai_ocr',
+        $core[static::BYO_AI_OCR] = static::definition([
+            'label' => 'exment::exment.feature.features.byo_ai_ocr',
             'category' => static::CATEGORY_AI,
-            'description' => 'exment::exment.feature.features.ai_ocr_help',
+            'description' => 'exment::exment.feature.features.byo_ai_ocr_help',
             'manual' => 'byo_ai',
             'requires' => static::AI_AGENT,
             // the document and the names of the columns (masked) go to the service of the AI

@@ -7,7 +7,7 @@ use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Box;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
@@ -59,7 +59,7 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_site_mb' => intdiv($settings['limits']['site_bytes'], 1048576),
             'limit_agent_rows' => $settings['limits']['agent_rows'],
             'limit_user_rows' => $settings['limits']['user_rows'],
-            'ai_ocr_model' => AiOcr::model(),
+            'byo_ai_ocr_model' => ByoAiOcr::model(),
         ];
     }
 
@@ -70,7 +70,7 @@ class AiGuardController extends SystemSettingPageControllerBase
     {
         $content = parent::index($request, $content);
         // what the features of AI sent (never the data)
-        $content->row(new Box(strval(exmtrans('ai_feature.sent.header')), AiFeatureLog::html()));
+        $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
         return $content;
     }
 
@@ -146,7 +146,7 @@ class AiGuardController extends SystemSettingPageControllerBase
 
         // AI-OCR: only a model that reads documents (none: off)
         $form->exmheader(exmtrans('ai_guard.ocr.header'))->hr();
-        $form->select('ai_ocr_model', exmtrans('ai_guard.ocr.model'))
+        $form->select('byo_ai_ocr_model', exmtrans('ai_guard.ocr.model'))
             ->options(static::ocrModelOptions())
             ->disableClear()
             ->help(exmtrans('ai_guard.ocr.help'));
@@ -175,8 +175,8 @@ class AiGuardController extends SystemSettingPageControllerBase
             max(0, intval($request->get('limit_user_rows')))
         );
         // after the models allowed: a model no longer allowed is not kept
-        if ($request->has('ai_ocr_model')) {
-            AiOcr::saveModel(strval($request->get('ai_ocr_model')));
+        if ($request->has('byo_ai_ocr_model')) {
+            ByoAiOcr::saveModel(strval($request->get('byo_ai_ocr_model')));
         }
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));

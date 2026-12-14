@@ -866,8 +866,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->post('data/{tableKey}/preview', 'CustomValueController@preview')->name('exment.data.preview');
             $router->post('data/{tableKey}/{id}/preview', 'CustomValueController@preview');
             // AI-OCR on the form of a new row (ISS03119)
-            $router->post('data/{tableKey}/ai_ocr', 'AiOcrController@submit')->name('exment.data.ai_ocr');
-            $router->get('data/{tableKey}/ai_ocr/{requestId}', 'AiOcrController@status')->where('requestId', '[A-Za-z0-9\-]{1,100}');
+            $router->post('data/{tableKey}/byo_ai_ocr', 'ByoAiOcrController@submit')->name('exment.data.byo_ai_ocr');
+            $router->get('data/{tableKey}/byo_ai_ocr/{requestId}', 'ByoAiOcrController@status')->where('requestId', '[A-Za-z0-9\-]{1,100}');
 
             $router->get('data/{tableKey}/{id}/lazy-relation/{blockId}', 'CustomValueController@lazyRelation')->name('exment.data.lazy-relation');
             $this->setTableResouce($router, 'data', 'CustomValueController', true);
