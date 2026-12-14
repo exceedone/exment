@@ -80,4 +80,77 @@ class DiagSearchPerfTest extends FeatureTestBase
         }
         $this->assertTrue(true);
     }
+
+    public function testProfile(): void
+    {
+        if (!class_exists(\ExcimerProfiler::class)) {
+            fwrite(STDERR, "no excimer\n");
+            $this->assertTrue(true);
+            return;
+        }
+        $tableNames = CustomTable::all()->pluck('table_name')->implode(',');
+        $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $urls = [
+            'page' => admin_url('search') . '?query=test',
+            'header' => admin_url('search/header') . '?query=test',
+            'lists' => admin_url('search/lists') . '?query=test&table_names=' . $tableNames,
+            'dashboard' => admin_url(''),
+        ];
+        foreach ($urls as $label => $url) {
+            $this->get($url);
+            $this->get($url);
+            $prof = new \ExcimerProfiler();
+            $prof->setPeriod(0.0002);
+            $prof->setEventType(EXCIMER_CPU);
+            $prof->start();
+            $start = microtime(true);
+            for ($i = 0; $i < 20; $i++) {
+                $this->get($url);
+            }
+            $elapsed = (microtime(true) - $start) * 1000 / 20;
+            $prof->stop();
+            $log = $prof->flush();
+            $self = [];
+            $incl = [];
+            $total = 0;
+            foreach ($log as $entry) {
+                $n = $entry->getEventCount();
+                $total += $n;
+                $trace = $entry->getTrace();
+                $seen = [];
+                foreach ($trace as $i => $frame) {
+                    $name = (isset($frame['class']) ? $frame['class'] . '::' : '') . ($frame['function'] ?? basename($frame['file'] ?? '?'));
+                    if (isset($frame['closure_line'])) {
+                        $name = '{closure}' . basename($frame['file'] ?? '') . ':' . $frame['closure_line'];
+                    }
+                    if ($i === 0) {
+                        $self[$name] = ($self[$name] ?? 0) + $n;
+                    }
+                    if (!isset($seen[$name])) {
+                        $seen[$name] = true;
+                        $incl[$name] = ($incl[$name] ?? 0) + $n;
+                    }
+                }
+            }
+            arsort($self);
+            arsort($incl);
+            $out = "\n#### PROFILE $label avg " . round($elapsed, 1) . " ms, samples $total\n-- self\n";
+            foreach (array_slice($self, 0, 40, true) as $k => $v) {
+                $out .= sprintf("  %5.1f%% %s\n", $v * 100 / max(1, $total), $k);
+            }
+            $out .= "-- inclusive (Exceedone / ExmentAdminCore / Illuminate)\n";
+            $c = 0;
+            foreach ($incl as $k => $v) {
+                if (!preg_match('/Exceedone|ExmentAdminCore|Illuminate\\\\View|closure/', $k)) {
+                    continue;
+                }
+                $out .= sprintf("  %5.1f%% %s\n", $v * 100 / max(1, $total), $k);
+                if (++$c >= 120) {
+                    break;
+                }
+            }
+            @file_put_contents(storage_path('logs/diag-search.log'), $out, FILE_APPEND);
+        }
+        $this->assertTrue(true);
+    }
 }

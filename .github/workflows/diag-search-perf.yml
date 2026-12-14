@@ -57,6 +57,11 @@ jobs:
           docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E ${{ matrix.sed }} composer.json composer.lock
+      - name: excimer
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T -u root php sh -c 'pecl install excimer && docker-php-ext-enable excimer' || docker compose -f docker-compose.yml exec -T -u root php sh -c '(apt-get update && apt-get install -y $PHPIZE_DEPS || apk add $PHPIZE_DEPS); pecl install excimer && docker-php-ext-enable excimer' || true
+          docker compose -f docker-compose.yml exec -T php php -m | grep -i excimer || echo "excimer missing"
       - name: init
         working-directory: docker-exment
         run: make mysql-init
