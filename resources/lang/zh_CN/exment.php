@@ -1161,6 +1161,7 @@ return [
             'explain' => '从本页面应用勾选的设置。服务器的设置（OPcache、cron、队列等）请由服务器管理员参照下方项目进行设置。',
             'button' => '应用勾选的设置',
             'install_help' => '勾选的设置将在安装的最后应用。不需要的请取消勾选。之后也可在“设置：系统”>“性能调优”中应用。',
+            'config_cache_help' => '启用后，设置将被缓存。之后手动修改 .env 时，请运行 php artisan config:clear（或 config:cache）。通过 Exment 的界面写入 .env 时，缓存会自动删除。',
             'confirm' => '将应用以下设置。确定继续吗？（会记录在操作日志中）',
             'none_checked' => '请勾选要应用的设置。',
             'nothing' => '当前没有可应用的设置。',
