@@ -42,9 +42,10 @@ class CustomValueModelScope implements Scope
     public function apply(Builder $builder, Model $model)
     {
         // hybrid storage (02 §16): a table created as physical is closed to application data access
-        // until its schema is published; administration does not go through this scope
-        if (\Exceedone\Exment\Services\Storage\TableStorage::installed()
-            && \Exceedone\Exment\Services\Storage\TableStorage::fromModel($model->custom_table)->refusesDataAccess()) {
+        // until its schema is published; administration does not go through this scope.
+        // From the loaded custom_tables row: asking the schema first (TableStorage::installed()) was
+        // one query of information_schema in every request.
+        if (\Exceedone\Exment\Services\Storage\TableStorage::refusesDataAccessOf($model->custom_table)) {
             throw new \Exceedone\Exment\Exceptions\StorageConversionException('data access refused: table ' . $model->custom_table->table_name . ' is being initialized as physical', []);
         }
 
