@@ -1333,13 +1333,13 @@ parameters:
 			path: vendor/exceedone/exment/src/Form/Field/Tinymce.php
 
 		-
-			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\|string given\.$#'
+			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\<mixed\>\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Form/Field/Workflow/Options.php
 
 		-
-			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\|string given\.$#'
+			message: '#^Parameter \#1 \$value of function collect expects Illuminate\\Contracts\\Support\\Arrayable\<\(int\|string\), mixed\>\|iterable\<\(int\|string\), mixed\>\|null, array\<mixed\>\|string given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/src/Form/Field/Workflow/StatusSelects.php
