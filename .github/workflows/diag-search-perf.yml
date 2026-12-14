@@ -1,0 +1,82 @@
+name: diag-search-perf
+
+# Temporary diagnostics (not for merge): query counts and rough times of the search screen on 7.3 and 8.0.
+on:
+  push:
+    branches:
+      - 'diag/search-perf'
+
+jobs:
+  diag:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: v73
+            exment: develop/7.3.3
+            boilerplate: ''
+            admincore: 2.x
+            sed: "-e 's/\"dev-master as 1\\.[0-9.]+\"/\"dev-master as 2.99.0\"/' -e 's/\"alias\": \"1\\.[0-9.]+\"/\"alias\": \"2.99.0\"/' -e 's/\"alias_normalized\": \"1\\.[0-9.]+\"/\"alias_normalized\": \"2.99.0.0\"/' -e 's#\"exceedone/exment-admin-core\": \"\\^1\\.[0-9.]+\"#\"exceedone/exment-admin-core\": \"^2.0\"#'"
+          - name: v80
+            exment: develop/8.0.0
+            boilerplate: feature/laravel-13-upgrade
+            admincore: 3.x
+            sed: "-e 's/\"dev-master as [12]\\.[0-9.]+\"/\"dev-master as 3.99.0\"/' -e 's/\"alias\": \"[12]\\.[0-9.]+\"/\"alias\": \"3.99.0\"/' -e 's/\"alias_normalized\": \"[12]\\.[0-9.]+\"/\"alias_normalized\": \"3.99.0.0\"/' -e 's#\"exceedone/exment-admin-core\": \"\\^[12]\\.[0-9.]+\"#\"exceedone/exment-admin-core\": \"^3.0\"#'"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ./diag
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/docker-exment
+          path: ./docker-exment
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/exment-boilerplate
+          ref: ${{ matrix.boilerplate }}
+          path: ./docker-exment/exment-boilerplate
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.exment }}
+          path: ./docker-exment/exment-boilerplate/exment
+      - uses: actions/checkout@v4
+        with:
+          repository: exceedone/exment-admin-core
+          ref: ${{ matrix.admincore }}
+          path: ./docker-exment/exment-boilerplate/exment-admin-core
+      - name: the diag test
+        run: cp diag/diag/DiagSearchPerfTest.php docker-exment/exment-boilerplate/exment/tests/Feature/
+      - name: up
+        working-directory: docker-exment
+        run: make mysql-up
+      - name: composer
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php cp composer.dev.json composer.json
+          docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
+          git -C exment-boilerplate/exment-admin-core checkout -B master
+          docker compose -f docker-compose.yml exec -T php sed -i -E ${{ matrix.sed }} composer.json composer.lock
+      - name: init
+        working-directory: docker-exment
+        run: make mysql-init
+      - name: wait db
+        working-directory: docker-exment
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose -f docker-compose.yml exec -T php php artisan exment:check-connection 2>/dev/null | grep -qx 'Connected'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: run
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T php php -v
+          docker compose -f docker-compose.yml exec -T php php -i | grep -iE 'opcache.enable|xdebug' || true
+          docker compose -f docker-compose.yml exec -T php ./vendor/bin/phpunit -d memory_limit=1024M vendor/exceedone/exment/tests/Feature/DiagSearchPerfTest.php 2>&1 | tee "$RUNNER_TEMP/diag.log" || true
+          docker compose -f docker-compose.yml exec -T php cat storage/logs/diag-search.log > "$RUNNER_TEMP/diag-search.log" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: diag-${{ matrix.name }}
+          path: ${{ runner.temp }}/diag*.log
