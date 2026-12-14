@@ -825,12 +825,12 @@ class AiProvidersTest extends FeatureTestBase
         $this->login();
 
         // the page: the saved URL and the one of the server are said refused, Anthropic (the service) is not
-        $this->get(admin_url('ai_guard'))->assertOk()
-            ->assertSee('data-ai-base-url-refused="openai"', false)
-            ->assertSee('data-ai-base-url-refused="gemini"', false)
-            ->assertDontSee('data-ai-base-url-refused="anthropic"', false)
-            ->assertSee(e($privateText), false);
+        $refusedText = strval(exmtrans('ai_provider.base_url_refused', ['reason' => $privateText]));
+        $this->assertStringContainsString(e($refusedText), AiGuardController::baseUrlRefusalHtml(OpenAiProvider::NAME));
+        $this->assertStringContainsString(e($refusedText), AiGuardController::baseUrlRefusalHtml(GeminiProvider::NAME));
         $this->assertSame('', AiGuardController::baseUrlRefusalHtml(AnthropicProvider::NAME));
+        $page = strval($this->get(admin_url('ai_guard'))->assertOk()->getContent());
+        $this->assertSame(2, substr_count($page, e($refusedText)), 'said for OpenAI-compatible and Gemini only');
 
         // the saved private URL sent back as it is: another URL is saved, no error for any field
         $this->post(admin_url('ai_guard'), [
