@@ -21,7 +21,7 @@
             <tr><th>{{ exmtrans('country_filter.your_ip') }}</th>
                 <td data-mine="{{ $mine ?? '' }}">{{ $ip }} — {{ $mineLabel ?? exmtrans('country_filter.unknown_country') }}</td></tr>
             <tr><th>{{ exmtrans('country_filter.data') }}</th>
-                <td>{{ $meta['made_at'] ?? '-' }} ({{ number_format($meta['v4']) }} / {{ number_format($meta['v6']) }})
+                <td data-made-at="{{ $meta['made_at'] ?? '' }}">{{ $madeAt ?? '-' }} ({{ number_format($meta['v4']) }} / {{ number_format($meta['v6']) }})
                     @if($failures > 0)<br><span class="text-danger">{{ exmtrans('country_filter.failures', ['days' => $failures]) }}</span>@endif</td></tr>
             <tr><th>{{ exmtrans('country_filter.blocked_today') }}</th><td data-blocked="{{ $blockedToday }}">{{ number_format($blockedToday) }}</td></tr>
         </table>

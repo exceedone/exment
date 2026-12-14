@@ -52,6 +52,7 @@ class CountryFilterController extends AdminControllerBase
             'settings' => $settings,
             'countries' => $countries,
             'meta' => $meta,
+            'madeAt' => CountryData::madeAtText($meta['made_at']),
             'hasData' => CountryData::exists(),
             'ip' => $viewerIp,
             'mine' => $mine,
