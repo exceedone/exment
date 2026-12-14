@@ -75,6 +75,12 @@ class RestoreCommand extends Command
             $file = $this->getFile();
             $tmp = boolval($this->option("tmp"));
 
+            // no file given and no backup to choose from
+            if (is_nullorempty($file)) {
+                $this->error(strval(exmtrans('backup.message.restore_no_backup')));
+                return 1;
+            }
+
             if (!$this->backupFileExists(strval($file), $tmp)) {
                 $this->error(strval(exmtrans('backup.message.restore_file_not_found', ['name' => strval($file)])));
                 return 1;
@@ -227,8 +233,9 @@ class RestoreCommand extends Command
         // get backup file list
         $list = $this->restore->list();
 
+        // nothing to choose from: the caller says so (a choice of no item cannot be asked)
         if (count($list) == 0) {
-            $this->info('Backup file not found.');
+            return null;
         }
 
         $file = $this->choice('Please choice backup file.', collect($list)->pluck('file_name')->toArray());

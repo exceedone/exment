@@ -1674,6 +1674,7 @@ return [
             'restore_file_error' => 'Khôi phục thất bại. Vui lòng kiểm tra tệp đã tải lên.',
             'restore_ended_with_errors' => 'Quá trình khôi phục đã chạy đến cuối, nhưng có bước bị lỗi. Hãy xem nhật ký (log) của lần chạy.',
             'restore_file_not_found' => 'Không tìm thấy tệp sao lưu: :name',
+            'restore_no_backup' => 'Không có bản sao lưu nào để khôi phục. Hãy tạo bản sao lưu trước bằng "php artisan exment:backup" hoặc trên màn hình sao lưu.',
             'restore_config_skipped' => 'Các tệp cấu hình trong bản sao lưu không được khôi phục, vì phiên bản Laravel khi sao lưu khác với hiện tại (hoặc chưa ghi lại thông tin phiên bản). Nếu cần, vui lòng lấy chúng ra từ tệp zip sao lưu và áp dụng thủ công.',
             'restore_secrets_missing' => 'Có bí mật không nằm trong bản sao lưu và cũng không có trong .env của máy chủ này: :names. Giá trị của chúng không có trong bản sao lưu; hãy đặt vào .env (các chức năng dùng chúng có thể không chạy).',
             'restore_app_key_differs' => 'APP_KEY khác với APP_KEY của trang đã tạo bản sao lưu. Không đọc được các giá trị mã hóa bằng APP_KEY (khóa xác thực 2 bước, bí mật SSO và LDAP, cột mật khẩu, liên kết chia sẻ...). Hãy đặt APP_KEY của trang đó vào .env.',

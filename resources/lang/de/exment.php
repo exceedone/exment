@@ -1674,6 +1674,7 @@ return [
             'restore_file_error' => 'Die Wiederherstellung ist fehlgeschlagen. Bitte prüfen Sie die hochgeladene Datei.',
             'restore_ended_with_errors' => 'Die Wiederherstellung lief bis zum Ende, aber einige Schritte sind fehlgeschlagen. Sehen Sie sich das Protokoll des Laufs an.',
             'restore_file_not_found' => 'Die Sicherungsdatei wurde nicht gefunden: :name',
+            'restore_no_backup' => 'Es gibt keine Sicherung zum Wiederherstellen. Erstellen Sie zuerst eine mit "php artisan exment:backup" oder auf der Sicherungsseite.',
             'restore_config_skipped' => 'Die Konfigurationsdateien der Sicherung wurden nicht wiederhergestellt, da die Sicherung mit einer anderen Laravel-Version erstellt wurde (oder bevor Versionsinformationen aufgezeichnet wurden). Entnehmen Sie sie bei Bedarf der Sicherungs-zip-Datei und übernehmen Sie sie manuell.',
             'restore_secrets_missing' => 'Geheimnisse, die nicht in der Sicherung waren, fehlen in der .env dieses Servers: :names. Ihre Werte waren nie in der Sicherung: tragen Sie sie in .env ein (Funktionen, die sie nutzen, funktionieren sonst evtl. nicht).',
             'restore_app_key_differs' => 'Der APP_KEY ist nicht der der Seite, auf der die Sicherung erstellt wurde. Mit APP_KEY verschlüsselte Werte (Schlüssel der 2-Schritt-Verifizierung, Geheimnisse von SSO und LDAP, Passwortspalten, geteilte Links...) können nicht gelesen werden. Tragen Sie den APP_KEY jener Seite in .env ein.',

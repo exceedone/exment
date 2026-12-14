@@ -1721,6 +1721,7 @@ return [
             'restore_file_error' => 'Restore failed. Please check upload file.',
             'restore_ended_with_errors' => 'The restore went to the end, but some steps failed. See the record (log) of the run.',
             'restore_file_not_found' => 'The backup file was not found: :name',
+            'restore_no_backup' => 'There is no backup to restore. Make one first with "php artisan exment:backup" or on the backup page.',
             'restore_config_skipped' => 'The config files in the backup were not restored, because the backup was taken on another Laravel version (or before version information was recorded). If needed, take them from the backup zip and merge them by hand.',
             'restore_secrets_missing' => 'Secrets the backup did not carry are not in the .env of this server: :names. Their values were never in the backup: set them in .env (the features that use them may not work).',
             'restore_app_key_differs' => 'The APP_KEY is not the one of the site the backup was taken on. Values encrypted with APP_KEY (the keys of the 2-step verification, the secrets of SSO and LDAP, the password columns, the shared links...) cannot be read. Set the APP_KEY of that site in .env.',
