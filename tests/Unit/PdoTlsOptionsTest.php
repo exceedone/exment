@@ -28,7 +28,7 @@ class PdoTlsOptionsTest extends UnitTestBase
 
     public function testEachTlsOptionOfMysqlIsKept(): void
     {
-        Config::set('database.connections.mysql.options', $this->options([
+        Config::set('database.connections.mysql.options', $this->pdoOptions([
             'SSL_CA' => '/etc/exment/ca.pem',
             'SSL_CAPATH' => '/etc/ssl/certs',
             'SSL_CERT' => '/etc/exment/client-cert.pem',
@@ -57,7 +57,7 @@ class PdoTlsOptionsTest extends UnitTestBase
 
     public function testFalseIsKept(): void
     {
-        Config::set('database.connections.mysql.options', $this->options([
+        Config::set('database.connections.mysql.options', $this->pdoOptions([
             'SSL_CA' => '/etc/exment/ca.pem',
             'SSL_VERIFY_SERVER_CERT' => false,
         ]));
@@ -71,7 +71,7 @@ class PdoTlsOptionsTest extends UnitTestBase
 
     public function testNullAndEmptyFilesAreNotSet(): void
     {
-        Config::set('database.connections.mysql.options', $this->options([
+        Config::set('database.connections.mysql.options', $this->pdoOptions([
             'SSL_CERT' => null,
             'SSL_KEY' => '',
             'SSL_VERIFY_SERVER_CERT' => null,
@@ -86,12 +86,12 @@ class PdoTlsOptionsTest extends UnitTestBase
 
     public function testTheTlsOptionsOfMariadbAreKept(): void
     {
-        Config::set('database.connections.mysql.options', $this->options([
+        Config::set('database.connections.mysql.options', $this->pdoOptions([
             'SSL_CA' => '/etc/exment/ca.pem',
             'SSL_CERT' => '/etc/exment/mysql-cert.pem',
         ]));
         // DB_CONNECTION=mariadb: the TLS options set on the mariadb connection itself
-        Config::set('database.connections.mariadb.options', $this->options([
+        Config::set('database.connections.mariadb.options', $this->pdoOptions([
             'SSL_CERT' => '/etc/exment/mariadb-cert.pem',
             'SSL_KEY' => '/etc/exment/mariadb-key.pem',
             'SSL_VERIFY_SERVER_CERT' => false,
@@ -142,12 +142,12 @@ class PdoTlsOptionsTest extends UnitTestBase
 
     public function testTheConfigCanBeCachedAndSetAgain(): void
     {
-        Config::set('database.connections.mysql.options', $this->options([
+        Config::set('database.connections.mysql.options', $this->pdoOptions([
             'SSL_CA' => '/etc/exment/ca.pem',
             'SSL_KEY' => '/etc/exment/client-key.pem',
             'SSL_VERIFY_SERVER_CERT' => false,
         ]));
-        Config::set('database.connections.mariadb.options', $this->options([
+        Config::set('database.connections.mariadb.options', $this->pdoOptions([
             'SSL_CERT' => '/etc/exment/mariadb-cert.pem',
         ]));
         Initialize::initializeConfig(false);
@@ -172,7 +172,7 @@ class PdoTlsOptionsTest extends UnitTestBase
      * @param array<string, mixed> $tls
      * @return array<int, mixed>
      */
-    private function options(array $tls): array
+    private function pdoOptions(array $tls): array
     {
         $options = [];
         foreach ($tls as $name => $value) {
