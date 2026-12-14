@@ -267,6 +267,30 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
     }
 
     /**
+     * The request options of the package: the timeout is set on the HTTP client given to the
+     * package (Guzzle); the package takes its own timeout only when no client is given, and
+     * refuses both together ("timeout and streamIdleTimeout only work with a Guzzle or Symfony
+     * client that the SDK finds. Set the timeout on your transporter instead.").
+     *
+     * @return array<string, mixed>
+     */
+    public static function clientOptions(AiRequest $request): array
+    {
+        $options = [
+            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
+        ];
+        if (class_exists('\GuzzleHttp\Client')) {
+            $options['transporter'] = new \GuzzleHttp\Client([
+                'timeout' => $request->timeout,
+                'connect_timeout' => min(10, $request->timeout),
+            ]);
+        } else {
+            $options['timeout'] = floatval($request->timeout);
+        }
+        return $options;
+    }
+
+    /**
      * The client of the package, with the key of the settings and the timeout of the request.
      */
     protected function makeClient(AiRequest $request): mixed
@@ -278,17 +302,7 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
         if (!isset($key)) {
             throw new AiProviderException(AiProviderException::NO_KEY, 'No key of the AI: set EXMENT_AI_ANTHROPIC_API_KEY on the server, or save one on the screen.');
         }
-        $options = [
-            'timeout' => floatval($request->timeout),
-            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
-        ];
-        // the package leaves the timeout to the HTTP client
-        if (class_exists('\GuzzleHttp\Client')) {
-            $options['transporter'] = new \GuzzleHttp\Client([
-                'timeout' => $request->timeout,
-                'connect_timeout' => min(10, $request->timeout),
-            ]);
-        }
+        $options = static::clientOptions($request);
         $baseUrl = trim(strval(config('exment.ai_agent.anthropic.base_url', '')));
         $class = '\Anthropic\Client';
         // @phpstan-ignore-next-line the package is installed by the site (suggest)

@@ -55,7 +55,7 @@ class CountryFilterCommand extends Command
         $meta = CountryData::meta();
         $this->line('on: ' . ($settings['on'] ? 'yes' : 'no') . ', stopping now: ' . (CountryFilter::active() ? 'yes' : 'no'));
         $this->line('countries: ' . implode(',', $settings['countries']) . ', unknown pass: ' . ($settings['unknown'] ? 'yes' : 'no') . ', where: ' . $settings['scope']);
-        $this->line('data: ' . ($meta['made_at'] ?? 'none') . ' (' . $meta['v4'] . ' IPv4 / ' . $meta['v6'] . ' IPv6 ranges)');
+        $this->line('data: ' . (CountryData::madeAtText($meta['made_at']) ?? 'none') . ' (' . $meta['v4'] . ' IPv4 / ' . $meta['v6'] . ' IPv6 ranges)');
         return 0;
     }
 }

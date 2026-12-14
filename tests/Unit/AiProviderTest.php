@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Unit;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\Ai\AiRequest;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiUsage;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
@@ -428,5 +429,35 @@ class AiProviderTest extends UnitTestBase
             }
         };
         return (object)['messages' => $messages];
+    }
+
+    /**
+     * The package refuses a timeout together with a client given ("Set the timeout on your
+     * transporter instead"): the timeout is on the client given, and only then.
+     */
+    public function testTheTimeoutIsOnTheClientGivenNotBoth(): void
+    {
+        $request = new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 45);
+        $options = AnthropicProvider::clientOptions($request);
+        $this->assertTrue(class_exists('\\GuzzleHttp\\Client'));
+        $this->assertArrayHasKey('transporter', $options);
+        $this->assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter']);
+        $this->assertArrayNotHasKey('timeout', $options);
+        $this->assertArrayNotHasKey('streamIdleTimeout', $options);
+        $this->assertArrayHasKey('maxRetries', $options);
+    }
+
+    /**
+     * With the package installed: its client is made with these options (no request is sent).
+     */
+    public function testThePackageTakesTheOptions(): void
+    {
+        if (!class_exists('\\Anthropic\\Client')) {
+            $this->markTestSkipped('anthropic-ai/sdk is not installed.');
+        }
+        $request = new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 30);
+        $class = '\\Anthropic\\Client';
+        $client = new $class(apiKey: 'test-key', baseUrl: 'http://127.0.0.1:9', requestOptions: AnthropicProvider::clientOptions($request));
+        $this->assertIsObject($client);
     }
 }
