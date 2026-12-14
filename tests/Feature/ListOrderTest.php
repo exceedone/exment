@@ -272,7 +272,7 @@ class ListOrderTest extends FeatureTestBase
             fn ($q) => $q->orderByRaw("{$db}.created_at desc, {$db}.id desc"),
             fn ($q) => $q->orderBy('id', 'desc'),
             fn ($q) => $q->orderBy("{$db}.id"),
-            fn ($q) => $q->orderBy(new \Illuminate\Database\Query\Expression("[{$db}].[id]"), 'desc'),
+            fn ($q) => $q->orderBy(new \Illuminate\Database\Query\Expression('[id]'), 'desc'),
         ];
         foreach ($sorted as $index => $sort) {
             $query = $table->getValueModel()::query();
