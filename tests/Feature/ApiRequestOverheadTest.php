@@ -25,6 +25,13 @@ class ApiRequestOverheadTest extends ApiTestBase
 
     protected const STORAGE_COLUMNS = ['storage_mode', 'storage_state', 'storage_generation'];
 
+    /** @var array<int, string> the SQL run inside queriesOf() */
+    protected array $queryLog = [];
+
+    protected bool $listening = false;
+
+    protected bool $recording = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -62,33 +69,33 @@ class ApiRequestOverheadTest extends ApiTestBase
      */
     protected function queriesOf(\Closure $run): array
     {
-        // a holder of its own for each call: the listener stays, and fills it only while $run runs
-        $box = new \ArrayObject(['on' => true, 'queries' => []]);
-        DB::listen(function ($query) use ($box) {
-            if ($box['on'] !== true) {
-                return;
-            }
-            // where it was asked from (the first frame of Exment), to tell an unexpected query apart
-            $from = '';
-            foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 60) as $frame) {
-                $file = str_replace('\\', '/', strval($frame['file'] ?? ''));
-                if ($file !== '' && str_contains($file, '/src/') && !str_contains($file, '/vendor/')) {
-                    $from = ' @ ' . basename($file) . ':' . strval($frame['line'] ?? '');
-                    break;
+        $this->queryLog = [];
+        if (!$this->listening) {
+            // one listener for the test: it fills the log only while $run runs
+            $this->listening = true;
+            DB::listen(function ($query) {
+                if (!$this->recording) {
+                    return;
                 }
-            }
-            $queries = $box['queries'];
-            $queries[] = $query->sql . $from;
-            $box['queries'] = $queries;
-        });
+                // where it was asked from (the first frame of Exment), to tell an unexpected query apart
+                $from = '';
+                foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 60) as $frame) {
+                    $file = str_replace('\\', '/', strval($frame['file'] ?? ''));
+                    if (str_contains($file, '/exment/src/')) {
+                        $from = ' @ ' . basename($file) . ':' . strval($frame['line'] ?? '');
+                        break;
+                    }
+                }
+                $this->queryLog[] = $query->sql . $from;
+            });
+        }
+        $this->recording = true;
         try {
             $result = $run();
         } finally {
-            $box['on'] = false;
+            $this->recording = false;
         }
-        /** @var array<int, string> $queries */
-        $queries = $box['queries'];
-        return [$result, $queries];
+        return [$result, $this->queryLog];
     }
 
     /**

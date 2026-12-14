@@ -61,7 +61,9 @@ class SystemCacheNullValueTest extends UnitTestBase
     }
 
     /**
-     * System::cache() with a loader, as a value of any type.
+     * System::cache() with a loader: read again on each call.
+     *
+     * @phpstan-impure
      */
     private function read(string $key, \Closure $load): mixed
     {
