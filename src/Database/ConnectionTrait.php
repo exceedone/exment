@@ -13,6 +13,53 @@ use Throwable;
  */
 trait ConnectionTrait
 {
+    /** @var int statements running (MariaDBConnection runs the statement() of MySqlConnection) */
+    protected $exmentStatementDepth = 0;
+
+    /**
+     * Execute an SQL statement. A statement that changes the schema (Schema::create / table /
+     * drop, the migrations, the columns of Exment) gives the schema a new version: the columns
+     * kept by hasColumn() are read again (SchemaColumns).
+     *
+     * @param  string  $query
+     * @param  array<mixed>  $bindings
+     * @return bool
+     */
+    public function statement($query, $bindings = [])
+    {
+        $this->exmentStatementDepth++;
+        try {
+            $result = parent::statement($query, $bindings);
+        } finally {
+            $this->exmentStatementDepth--;
+        }
+        if ($this->exmentStatementDepth === 0 && \Exceedone\Exment\Services\SchemaColumns::changesSchema(strval($query))) {
+            \Exceedone\Exment\Services\SchemaColumns::changed();
+        }
+        return $result;
+    }
+
+    /**
+     * Run a raw, unprepared query (see statement()).
+     *
+     * @param  string  $query
+     * @return bool
+     */
+    public function unprepared($query)
+    {
+        $this->exmentStatementDepth++;
+        try {
+            /** @phpstan-ignore argument.type (the query of the caller, passed on as it is) */
+            $result = parent::unprepared($query);
+        } finally {
+            $this->exmentStatementDepth--;
+        }
+        if ($this->exmentStatementDepth === 0 && \Exceedone\Exment\Services\SchemaColumns::changesSchema(strval($query))) {
+            \Exceedone\Exment\Services\SchemaColumns::changed();
+        }
+        return $result;
+    }
+
     /**
      * Get a new query builder instance.
      *

@@ -50,8 +50,7 @@ trait AiCostFields
         }
         $percent = AiCostLimits::percent($totals);
         $values = [
-            'usage' => AiCostLimits::describe($totals),
-            'limits' => AiCostLimits::describe(AiCostLimits::siteLimits(), true),
+            'usage' => AiCostLimits::describe($totals, AiCostLimits::siteLimits()),
             'percent' => $percent,
             'limit' => AiCostLimits::money($limit['limit']),
         ];
@@ -219,18 +218,21 @@ trait AiCostFields
     {
         try {
             $usage = AiCostLimits::usage();
-            $limit = AiCostLimits::monthlyLimit()['limit'];
+            $limits = AiCostLimits::siteLimits();
         } catch (\Throwable $e) {
             return '';
         }
         $note = '<p class="text-muted small">' . esc_html(exmtrans('ai_guard.cost.estimate')) . '</p>';
         $total = $usage['total'];
-        $percent = $limit > 0 ? intval(floor($total['cost'] * 100 / $limit)) : null;
+        // against every limit of the site; the percent of the one it is nearest to (as the banner)
+        $totals = ['cost' => $total['cost'], 'requests' => $total['requests'], 'tokens' => $total['input'] + $total['output']];
+        $nearest = AiCostLimits::nearest($totals);
         $html = '<div data-ai-cost-usage><p><strong>' . esc_html(exmtrans('ai_guard.cost.usage_total')) . ':</strong> '
-            . esc_html($limit > 0
-                ? exmtrans('ai_guard.cost.spent_of', ['spent' => AiCostLimits::money($total['cost']), 'limit' => AiCostLimits::money($limit), 'percent' => $percent])
-                : AiCostLimits::money($total['cost']) . ' (' . exmtrans('ai_guard.cost.unlimited') . ')')
-            . '</p>';
+            . esc_html(AiCostLimits::describe($totals, $limits))
+            . '<br><span data-ai-cost-nearest>' . esc_html(is_null($nearest)
+                ? exmtrans('ai_guard.cost.unlimited')
+                : exmtrans('ai_guard.cost.nearest', ['limit' => exmtrans('ai_guard.cost.limit_names.' . $nearest['key']), 'percent' => $nearest['percent']]))
+            . '</span></p>';
         if ($total['requests'] === 0) {
             return $html . '<p>' . esc_html(exmtrans('ai_guard.cost.none')) . '</p>' . $note . '</div>';
         }

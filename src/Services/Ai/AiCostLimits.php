@@ -353,18 +353,60 @@ class AiCostLimits
     }
 
     /**
-     * A use (or limits) in words: the cost, the requests, the tokens (a limit of 0: "none").
+     * A use against its limits in words, part by part: "cost: $8.50 / $10.00", "requests: 5 (no
+     * limit)", "tokens: 1,100 (no limit)" (as the language says).
      *
-     * @param array{cost: float, requests: int, tokens: int} $values
+     * @param array{cost: float, requests: int, tokens: int} $totals
+     * @param array{cost: float, requests: int, tokens: int} $limits
      */
-    public static function describe(array $values, bool $limits = false): string
+    public static function describe(array $totals, array $limits): string
     {
-        $none = strval(exmtrans('ai_guard.cost.none_mark'));
-        return strval(exmtrans('ai_guard.cost.usage_line', [
-            'cost' => $limits && $values['cost'] <= 0 ? $none : static::money($values['cost']),
-            'requests' => $limits && $values['requests'] <= 0 ? $none : number_format($values['requests']),
-            'tokens' => $limits && $values['tokens'] <= 0 ? $none : number_format($values['tokens']),
-        ]));
+        $parts = [];
+        foreach (['cost', 'requests', 'tokens'] as $key) {
+            $value = static::valueText($key, $totals[$key]);
+            $value = $limits[$key] > 0
+                ? strval(exmtrans('ai_guard.cost.value_of', ['value' => $value, 'limit' => static::valueText($key, $limits[$key])]))
+                : strval(exmtrans('ai_guard.cost.value_no_limit', ['value' => $value]));
+            $parts[] = strval(exmtrans('ai_guard.cost.part_' . $key, ['value' => $value]));
+        }
+        return implode(strval(exmtrans('ai_guard.cost.separator')), $parts);
+    }
+
+    /**
+     * One value in words: the cost as money, the requests as a count, the tokens as a number.
+     *
+     * @param float|int $value
+     */
+    protected static function valueText(string $key, $value): string
+    {
+        return match ($key) {
+            'cost' => static::money(floatval($value)),
+            'requests' => strval(exmtrans('ai_guard.cost.requests_count', ['count' => number_format(intval($value))])),
+            default => number_format(intval($value)),
+        };
+    }
+
+    /**
+     * The limit of the site the use is nearest to, and its percent (null: no limit): the cost,
+     * the requests or the tokens.
+     *
+     * @param array{cost: float, requests: int, tokens: int}|null $totals
+     * @return array{key: string, percent: int}|null
+     */
+    public static function nearest(?array $totals = null): ?array
+    {
+        $limits = static::siteLimits();
+        $totals = $totals ?? static::totals();
+        $nearest = null;
+        foreach (['cost', 'requests', 'tokens'] as $key) {
+            if ($limits[$key] > 0) {
+                $percent = intval(floor($totals[$key] * 100 / $limits[$key]));
+                if (is_null($nearest) || $percent > $nearest['percent']) {
+                    $nearest = ['key' => $key, 'percent' => $percent];
+                }
+            }
+        }
+        return $nearest;
     }
 
     /**
@@ -472,15 +514,7 @@ class AiCostLimits
      */
     public static function percent(?array $totals = null): ?int
     {
-        $limits = static::siteLimits();
-        $totals = $totals ?? static::totals();
-        $percent = null;
-        foreach (['cost', 'requests', 'tokens'] as $key) {
-            if ($limits[$key] > 0) {
-                $percent = max($percent ?? 0, intval(floor($totals[$key] * 100 / $limits[$key])));
-            }
-        }
-        return $percent;
+        return static::nearest($totals)['percent'] ?? null;
     }
 
     // ---------------------------------------------------------------- the stop
@@ -552,7 +586,8 @@ class AiCostLimits
             $saved = is_array($saved) ? $saved : [];
             $saved['notified'] = $notified;
             static::put($saved);
-            $values = ['usage' => static::describe(static::totals(null, $now)), 'limits' => static::describe(static::siteLimits(), true), 'percent' => $percent, 'url' => admin_url('ai_guard')];
+            // the link is in the mail template (page_url) and the bell is on the site: not in the text
+            $values = ['usage' => static::describe(static::totals(null, $now), static::siteLimits()), 'percent' => $percent];
             static::tell(
                 strval(exmtrans('ai_guard.cost.notify_' . $level . '_subject', $values)),
                 strval(exmtrans('ai_guard.cost.notify_' . $level . '_body', $values))
