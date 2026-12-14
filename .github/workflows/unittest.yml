@@ -271,6 +271,20 @@ jobs:
         run: |
           make ${{ matrix.db }}-init
 
+      # anthropic-ai/sdk is only suggested (a site installs it for the AI agents): the unit tests run
+      # with the real package, so what only the package does is tested too (AiProviderTest: the
+      # options it refuses, the request it sends, the answer it reads). Added here only, in no lock;
+      # its discovery plugin is not needed (Guzzle is there).
+      - name: The package of the AI for the unit tests (anthropic-ai/sdk)
+        if: matrix.test == 'unit'
+        working-directory: docker-exment
+        env:
+          ANTHROPIC_SDK_VERSION: '^1.20'
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer config --no-plugins allow-plugins.php-http/discovery false
+          docker compose -f docker-compose.yml exec -T php composer require --dev --no-interaction --no-scripts "anthropic-ai/sdk:$ANTHROPIC_SDK_VERSION"
+          docker compose -f docker-compose.yml exec -T php composer show anthropic-ai/sdk | head -5
+
       # the whole unit suite reached PHP's default 512M near its end (2400+ tests);
       # 1024M, written in M because SystemRequireTest compares the value without "M"
       - name: Raise the PHP memory limit for the tests
