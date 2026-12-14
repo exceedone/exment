@@ -8282,6 +8282,7 @@ ${document_summary}
             'countries_no_result' => '未找到国家/地区',
             'countries_only' => '仅:name',
             'countries_clear' => '全部移除',
+            'countries_no_data' => '尚无各国家/地区的 IP 范围数据。点击［:button］获取后，按国家/地区的判定才会生效。',
             'unknown' => '也允许国家/地区未知的 IP 地址',
             'ips' => '不论国家/地区始终允许的 IP 地址',
             'ips_help' => '每行一个；也可以写范围（如 192.0.2.0/24）。填写公司或分支机构的固定 IP，可防止被拒之门外。初始已包含内部网络（如 10.0.0.0/8）；如果网站不在代理之后，可以删除。',

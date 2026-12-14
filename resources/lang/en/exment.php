@@ -8311,6 +8311,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'countries_no_result' => 'No country found',
             'countries_only' => ':name only',
             'countries_clear' => 'Remove all',
+            'countries_no_data' => 'There is no data on the IP ranges of the countries yet. Get it with [:button] to make the check by country work.',
             'unknown' => 'Let through the addresses whose country is not known',
             'ips' => 'Addresses that always pass',
             'ips_help' => 'One a line; ranges (192.0.2.0/24) too. The fixed addresses of the offices keep you from being shut out. At first the inside networks (10.0.0.0/8 and the like) are in it; take them away if the site is not behind a proxy.',
