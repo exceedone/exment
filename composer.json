@@ -57,7 +57,7 @@
     "require-dev": {
         "laravel/browser-kit-testing": "^7.2.7",
         "spatie/phpunit-watcher": "^1.22.0",
-        "meilisearch/meilisearch-php": "^1.10"
+        "meilisearch/meilisearch-php": "^1.17"
     },
     "minimum-stability": "dev",
     "prefer-stable": true,

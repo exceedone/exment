@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Console\MeiliSetupCommand;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Meili\MeiliVersion;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Testing\PendingCommand;
 use Symfony\Component\Process\Process;
@@ -65,6 +66,42 @@ class MeiliSetupCommandTest extends FeatureTestBase
         $this->assertTrue(System::meili_global_search());
         // the key is checked on a call that needs it, not only on /health
         $this->assertNotEmpty($this->requestsTo('GET', '/version'));
+    }
+
+    /**
+     * Older than RECOMMENDED (1.13): it works for the full-text search, so a warning, not a stop
+     * (ISS03137 stage 0).
+     */
+    public function testWarnsAboutAVersionWithoutTheSearchByMeaning(): void
+    {
+        $host = $this->startFakeMeilisearch('1.10.3');
+
+        $this->runArtisan('exment:meili-setup', ['--host' => $host, '--key' => 'setup-test-key-0123456789', '--skip-env' => true, '--skip-index' => true])
+            ->expectsOutputToContain('OK, version 1.10.3')
+            ->expectsOutputToContain('Meilisearch 1.10.3 works for the full-text search, but the search by meaning (Exment 8.1) needs 1.13.0 or later')
+            ->assertExitCode(0)
+            ->run();
+    }
+
+    public function testStopsOnAVersionTooOld(): void
+    {
+        $host = $this->startFakeMeilisearch('1.9.0');
+
+        $this->runArtisan('exment:meili-setup', ['--host' => $host, '--key' => 'setup-test-key-0123456789', '--skip-env' => true, '--skip-index' => true])
+            ->expectsOutputToContain('Meilisearch 1.9.0 is too old: use 1.10.0 or later')
+            ->assertExitCode(1)
+            ->run();
+    }
+
+    public function testNoWarningOnTheInstalledVersion(): void
+    {
+        $host = $this->startFakeMeilisearch(MeiliVersion::INSTALLED);
+
+        $this->runArtisan('exment:meili-setup', ['--host' => $host, '--key' => 'setup-test-key-0123456789', '--skip-env' => true, '--skip-index' => true])
+            ->expectsOutputToContain('OK, version ' . MeiliVersion::INSTALLED)
+            ->doesntExpectOutputToContain('search by meaning')
+            ->assertExitCode(0)
+            ->run();
     }
 
     public function testSkipIndexLeavesGlobalSearchOff(): void
@@ -155,7 +192,7 @@ class MeiliSetupCommandTest extends FeatureTestBase
         return $pending;
     }
 
-    private function startFakeMeilisearch(): string
+    private function startFakeMeilisearch(string $version = ''): string
     {
         $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
         if ($socket === false) {
@@ -169,7 +206,7 @@ class MeiliSetupCommandTest extends FeatureTestBase
         $this->server = new Process(
             [PHP_BINARY, '-S', "127.0.0.1:{$port}", dirname(__DIR__) . '/tmpfile/fake_meilisearch/router.php'],
             null,
-            ['FAKE_MEILI_LOG' => $this->requestLog, 'FAKE_MEILI_HITS' => '[]', 'FAKE_MEILI_DOCS' => '0']
+            ['FAKE_MEILI_LOG' => $this->requestLog, 'FAKE_MEILI_HITS' => '[]', 'FAKE_MEILI_DOCS' => '0', 'FAKE_MEILI_VERSION' => $version]
         );
         $this->server->start();
 

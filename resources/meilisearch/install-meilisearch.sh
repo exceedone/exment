@@ -8,6 +8,10 @@
 #   1. Meilisearch: the binary in /usr/local/bin, the user "meilisearch", /var/lib/meilisearch,
 #      /etc/meilisearch.conf with a new master key, and the service "meilisearch" (127.0.0.1:7700 only)
 #   2. Exment: php artisan exment:meili-setup (.env, tables, system settings, index)
+#      Another version of Meilisearch there (an upgrade, e.g. from v1.10.3): its data folder
+#      /var/lib/meilisearch/data.ms is moved aside (data.ms.v<old version>.<date>, not deleted) and
+#      the index is built again in step 2. The database of a version older than 1.12 cannot be
+#      upgraded in place, and the index of Exment is made from the data of Exment.
 #   3. the queue worker as the service "exment-meili-worker"
 #   4. the scheduler in the crontab of the web user (php artisan schedule:run every minute)
 #
@@ -21,12 +25,12 @@
 #   --no-cron          do not add the scheduler to the crontab
 set -eu
 
-MEILI_VERSION="v1.10.3"
+MEILI_VERSION="v1.60.1"
 # the sha256 of the binaries of the default version (from the release of Meilisearch on GitHub):
 # the download is checked against them, and refused when it differs
-MEILI_DEFAULT_VERSION="v1.10.3"
-MEILI_SHA256_AMD64="8946358502de404c89ba2f0c9d8e0b1aa639d1a285e94311da4d16e8d43ec62f"
-MEILI_SHA256_AARCH64="b9c1e5aa1ec0e08a4d57ad81dc1839aa6b086c64b3be9766b892581fa8396200"
+MEILI_DEFAULT_VERSION="v1.60.1"
+MEILI_SHA256_AMD64="26c0be1309175050ce9b4d86b0f7653575af77595c1c4504a9892c1d1ecf7a27"
+MEILI_SHA256_AARCH64="c5a527e4b6eef3e1e31d557439388669711a4443f978899349cb50d8a47772a1"
 MEILI_SHA256=""
 EXMENT_DIR="$(pwd)"
 WEB_USER=""
@@ -43,7 +47,7 @@ for arg in "$@"; do
         --sha256=*) MEILI_SHA256="${arg#*=}" ;;
         --index=*) INDEX="${arg#*=}" ;;
         --no-cron) ADD_CRON=0 ;;
-        -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
         *) echo "Unknown option: $arg (see --help)" >&2; exit 1 ;;
     esac
 done
@@ -104,6 +108,13 @@ else
     "$tmp" --version >/dev/null || fail "the downloaded file does not run."
     # stop the old one before replacing the binary
     systemctl stop meilisearch 2>/dev/null || true
+    # the data of another version does not open with this one: moved aside, the index is built again
+    if [ -x /usr/local/bin/meilisearch ] && [ -d /var/lib/meilisearch/data.ms ]; then
+        old_version="$(/usr/local/bin/meilisearch --version 2>/dev/null | sed -n 's/^meilisearch[^0-9]*\([0-9][0-9.]*\).*/\1/p' | head -n 1)"
+        old_data="/var/lib/meilisearch/data.ms.v${old_version:-old}.$(date +%Y%m%d%H%M%S)"
+        mv /var/lib/meilisearch/data.ms "$old_data"
+        echo "upgrade from Meilisearch ${old_version:-?}: its data moved to $old_data (delete it when the search works)"
+    fi
     mv "$tmp" /usr/local/bin/meilisearch
     /usr/local/bin/meilisearch --version
 fi

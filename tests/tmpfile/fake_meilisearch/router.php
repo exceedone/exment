@@ -7,7 +7,8 @@
  * Each request is appended as one json line to the file FAKE_MEILI_LOG names, so a test can
  * check what a command sent. Writes answer an enqueued task and every task reads back as
  * succeeded. FAKE_MEILI_HITS (a json list) are the search hits, FAKE_MEILI_DOCS the document
- * count the index stats report; the index holds no documents otherwise.
+ * count the index stats report, FAKE_MEILI_VERSION the version /version answers (default 1.10.0);
+ * the index holds no documents otherwise.
  */
 
 $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
@@ -31,7 +32,8 @@ $status = 200;
 if ($path === '/health') {
     $response = ['status' => 'available'];
 } elseif ($path === '/version') {
-    $response = ['commitSha' => 'fake', 'commitDate' => $now, 'pkgVersion' => '1.10.0'];
+    $version = getenv('FAKE_MEILI_VERSION');
+    $response = ['commitSha' => 'fake', 'commitDate' => $now, 'pkgVersion' => is_string($version) && $version !== '' ? $version : '1.10.0'];
 } elseif (preg_match('#^/tasks/(\d+)$#', $path, $match) === 1) {
     $response = [
         'uid' => (int) $match[1],

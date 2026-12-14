@@ -23,8 +23,8 @@ env:
   # 2.3.7 / 3.15.0 with phpstan-baseline.neon made by them (25/11/2026). Newer versions report more; update them with their fixes.
   PHPSTAN_VERSION: 2.3.7
   LARASTAN_VERSION: 3.15.0
-  # the types of meilisearch-php 1.17 add 3 errors in MeiliSearchService.php
-  MEILISEARCH_VERSION: 1.10.0
+  # the client the tests use (composer.dev.lock of exment-boilerplate); works with Meilisearch 1.10 to 1.60 (ISS03137)
+  MEILISEARCH_VERSION: 1.17.0
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
