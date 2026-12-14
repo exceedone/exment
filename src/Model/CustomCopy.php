@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @method static int count($columns = '*')
  * @method static ExtendedBuilder whereIn($column, $values, $boolean = 'and', $not = false)
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterface
 {

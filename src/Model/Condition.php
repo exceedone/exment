@@ -21,7 +21,7 @@ use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
  * @property mixed $view_filter_condition_value_text
  * @property mixed $view_column_type
  * @property mixed $view_column_target_id
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  * @phpstan-consistent-constructor
  */
 class Condition extends ModelBase

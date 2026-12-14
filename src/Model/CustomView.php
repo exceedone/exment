@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property mixed $created_user_id
  * @method static int count($columns = '*')
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
- * @method static static create(array $attributes = [])
+ * @method static static create(array<mixed> $attributes = [])
  */
 class CustomView extends ModelBase implements Interfaces\TemplateImporterInterface
 {

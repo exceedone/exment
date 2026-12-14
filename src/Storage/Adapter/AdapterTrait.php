@@ -6,7 +6,7 @@ use Exceedone\Exment\Model\File;
 
 /**
  *
- * @method static getMergeConfigKeys(string $mergeFrom, array $options = []);
+ * @method static getMergeConfigKeys(string $mergeFrom, array<mixed> $options = []);
  */
 trait AdapterTrait
 {

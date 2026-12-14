@@ -5,8 +5,8 @@ namespace Exceedone\Exment\Controllers;
 /**
  *
  * @static string $node_key
- * @method array getDirectoryPaths($folder)
- * @method array getFilePaths($folder)
+ * @method array<mixed> getDirectoryPaths($folder)
+ * @method array<mixed> getFilePaths($folder)
  */
 trait CodeTreeTrait
 {

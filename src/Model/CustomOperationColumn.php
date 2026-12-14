@@ -12,7 +12,7 @@ use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
  * @property mixed $custom_operation
  * @method static int count($columns = '*')
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomOperationColumn extends ModelBase
 {

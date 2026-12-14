@@ -41,7 +41,7 @@ class Options extends Select
     /**
      * Set form element class.
      *
-     * @param string|array $class
+     * @param string|array<mixed> $class
      *
      * @return $this
      */

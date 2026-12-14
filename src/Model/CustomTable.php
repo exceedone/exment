@@ -68,7 +68,7 @@ use Illuminate\Support\Facades\Request;
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
  * @method static ExtendedBuilder whereNotIn($column, $values, $boolean = 'and')
  * @method static ExtendedBuilder join($table, $first, $operator = null, $second = null, $type = 'inner', $where = false)
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterface
 {
@@ -2724,7 +2724,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      * Set select table's field info.
      *
      * @param \ExmentAdminCore\Admin\Form\Field $field
-     * @param array $options
+     * @param array<mixed> $options
      * @return \ExmentAdminCore\Admin\Form\Field
      */
     public function setSelectTableField(\ExmentAdminCore\Admin\Form\Field $field, array $options = []): \ExmentAdminCore\Admin\Form\Field

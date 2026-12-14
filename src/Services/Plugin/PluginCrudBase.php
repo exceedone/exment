@@ -142,6 +142,7 @@ abstract class PluginCrudBase extends PluginPublicBase
     /**
      * set form info
      *
+     * @param array<mixed> $options
      * @return Form|null
      */
     public function setForm(Form $form, bool $isCreate, array $options = []) : ?Form

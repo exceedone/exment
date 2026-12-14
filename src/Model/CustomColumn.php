@@ -28,7 +28,7 @@ use Illuminate\Support\Collection;
  * @method static ExtendedBuilder whereNotIn($column, $values, $boolean = 'and')
  * @method static ExtendedBuilder whereNotNull($columns, $boolean = 'and')
  * @method static ExtendedBuilder orderBy($column, $direction = 'asc')
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  * @method static ExtendedBuilder where($column, $operator = null, $value = null, $boolean = 'and')
  */
 class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInterface

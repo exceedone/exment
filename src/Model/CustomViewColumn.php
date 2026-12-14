@@ -15,7 +15,7 @@ use Exceedone\Exment\Enums\SystemColumn;
  * @property mixed $options
  * @property mixed $custom_view_id
  * @property mixed $custom_view
- * @method static ExtendedBuilder create(array $attributes = [])
+ * @method static ExtendedBuilder create(array<mixed> $attributes = [])
  */
 class CustomViewColumn extends ModelBase
 {
