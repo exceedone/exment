@@ -569,8 +569,10 @@ class AiProviderTest extends UnitTestBase
                 new \GuzzleHttp\Psr7\Response(200, [], 'reached'),
             ]);
             $sent = new \ArrayObject();
+            // the same object, given by reference (the type of $sent is kept for the assertions)
+            $history = $sent;
             $stack = \GuzzleHttp\HandlerStack::create($mock);
-            $stack->push(\GuzzleHttp\Middleware::history($sent));
+            $stack->push(\GuzzleHttp\Middleware::history($history));
             $client = new AiNoRedirectClient(new \GuzzleHttp\Client(['handler' => $stack, 'allow_redirects' => false]));
             try {
                 $client->sendRequest(new \GuzzleHttp\Psr7\Request('POST', 'https://ai.example.invalid/v1/messages', [], '{}'));
