@@ -52,14 +52,14 @@ class ApiDataValueShapeTest extends ApiTestBase
     #[DataProvider('badBodies')]
     public function testCreateRefusesABodyWithoutColumns(array $body): void
     {
-        $before = $this->count();
+        $before = $this->recordCount();
 
         $this->withHeaders($this->headers())
             ->postJson(admin_urls('api', 'data', static::TABLE), $body)
             ->assertStatus(400)
             ->assertJsonFragment(['code' => ErrorCode::VALIDATION_ERROR]);
 
-        $this->assertSame($before, $this->count());
+        $this->assertSame($before, $this->recordCount());
     }
 
     /**
@@ -91,7 +91,7 @@ class ApiDataValueShapeTest extends ApiTestBase
 
     public function testCreateOfAListStillSaves(): void
     {
-        $before = $this->count();
+        $before = $this->recordCount();
         $this->withHeaders($this->headers())
             ->postJson(admin_urls('api', 'data', static::TABLE), ['data' => [
                 ['value' => ['text' => 'shape-a' . date('YmdHis')]],
@@ -99,7 +99,7 @@ class ApiDataValueShapeTest extends ApiTestBase
             ]])
             ->assertStatus(200);
 
-        $this->assertSame($before + 2, $this->count());
+        $this->assertSame($before + 2, $this->recordCount());
     }
 
     public function testUpdateWithColumnsStillSaves(): void
@@ -122,7 +122,7 @@ class ApiDataValueShapeTest extends ApiTestBase
         return ['Authorization' => "Bearer $token"];
     }
 
-    protected function count(): int
+    protected function recordCount(): int
     {
         return CustomTable::getEloquent(static::TABLE)->getValueModel()->query()->count();
     }
