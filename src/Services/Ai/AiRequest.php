@@ -23,6 +23,9 @@ class AiRequest
      * @param int $maxToolCalls the most tool calls of the whole run
      * @param float $maxCost the most cost of the whole run, in US dollars (0: no limit)
      * @param int $timeout the seconds one call to the service may take
+     * @param array<int, array{media_type: string, data: string}> $attachments documents given with the
+     *   request (AI-OCR, ISS03119 stage 2b): an image or a PDF, its bytes in base64, before the text
+     *   of the request; only to a model that reads them (AiVision)
      */
     public function __construct(
         public string $system,
@@ -37,6 +40,7 @@ class AiRequest
         public int $maxToolCalls = 10,
         public float $maxCost = 0.0,
         public int $timeout = 120,
+        public array $attachments = [],
     ) {
     }
 }

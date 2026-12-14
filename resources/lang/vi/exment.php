@@ -9993,6 +9993,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'reading_byo' => 'Đang đọc tài liệu bằng AI dùng key riêng. Vui lòng chờ một chút.',
             'file_invalid_byo' => 'AI dùng key riêng đọc được ảnh (jpg, png, gif, webp) tối đa :image, hoặc tệp PDF tối đa :pdf.',
             'byo_errors' => [
+                'not_installed' => 'Chưa cài gói để gọi AI dùng key riêng (anthropic-ai/sdk). Vui lòng báo cho quản trị viên hệ thống.',
                 'no_key' => 'Chưa có key của AI dùng key riêng. Vui lòng báo cho quản trị viên hệ thống.',
                 'auth' => 'AI dùng key riêng không chấp nhận key. Vui lòng báo cho quản trị viên hệ thống.',
                 'timeout' => 'AI dùng key riêng không trả lời kịp. Vui lòng thử lại.',

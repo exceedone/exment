@@ -10,7 +10,10 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Ai\AiProviderException;
+use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiVision;
+use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiService\AiService;
 use Exceedone\Exment\Services\AiService\AiServiceFeatures;
@@ -19,15 +22,14 @@ use Exceedone\Exment\Services\AiService\Ocr\OcrByoShape;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
-use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
 
 /**
  * The AI of exments.com, stage 2b (ISS03119): AI-OCR with BYO AI (the AI of the site's own key).
  * Off by default (no model chosen); only the models that read images can be chosen (the capability
  * flag exment.ai_agent.vision_models, and the guard of BYO AI); the vision request of each provider
- * that reads documents (Anthropic: the Messages API) against a fake HTTP; the names of the columns
+ * that reads documents (Anthropic: the Messages API through the provider of the AI workers, with a
+ * client of the package that answers what the test wrote, as Unit\AiProviderTest); the names of the columns
  * and the choices masked, the name of the file never sent; the same send log; the values fill the
  * form the same way as with the AI of exments.com.
  */
@@ -44,8 +46,6 @@ class AiServiceOcrByoTest extends FeatureTestBase
     protected string $key = '';
 
     protected const AJAX = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
-
-    protected const MESSAGES_URL = AiVision::ANTHROPIC_BASE_URL . '/v1/messages';
 
     protected function setUp(): void
     {
@@ -70,6 +70,7 @@ class AiServiceOcrByoTest extends FeatureTestBase
         System::ai_guard([]);
         AiGuard::reset();
         AiMasking::reset();
+        AiProviders::reset();
         $this->features(false, true);
     }
 
@@ -82,6 +83,7 @@ class AiServiceOcrByoTest extends FeatureTestBase
         config($this->kept);
         $this->features(false, false);
         AiMasking::reset();
+        AiProviders::reset();
         parent::tearDown();
     }
 
@@ -137,29 +139,86 @@ class AiServiceOcrByoTest extends FeatureTestBase
     }
 
     /**
-     * An answer of the Messages API with the JSON object read.
+     * An answer of the Messages API as the package gives it (the properties read), as in the tests of
+     * the AI workers (Unit\AiProviderTest).
+     *
+     * @param array<int, object> $content
+     */
+    protected function message(string $stopReason, array $content, string $model = 'claude-sonnet-5-5'): object
+    {
+        return (object)[
+            'id' => 'msg_test_' . bin2hex(random_bytes(4)),
+            'model' => $model,
+            'stopReason' => $stopReason,
+            'stopDetails' => null,
+            'content' => $content,
+            'usage' => (object)['inputTokens' => 1500, 'outputTokens' => 60, 'cacheReadInputTokens' => 0, 'cacheCreationInputTokens' => 0],
+        ];
+    }
+
+    /**
+     * An answer with the JSON object read.
      *
      * @param array<string, mixed> $data
-     * @return array<string, mixed>
      */
-    protected function answer(array $data, string $stopReason = 'end_turn'): array
+    protected function answer(array $data, string $model = 'claude-sonnet-5-5'): object
     {
-        return [
-            'id' => 'msg_test_1',
-            'type' => 'message',
-            'role' => 'assistant',
-            'model' => 'claude-sonnet-5-5',
-            'content' => [['type' => 'text', 'text' => strval(json_encode($data))]],
-            'stop_reason' => $stopReason,
-            'usage' => ['input_tokens' => 1500, 'output_tokens' => 60],
-        ];
+        return $this->message('end_turn', [(object)['type' => 'text', 'text' => strval(json_encode($data))]], $model);
+    }
+
+    /**
+     * The client of the package for the provider of BYO AI (AiProviders::fake(new AnthropicProvider($client))),
+     * as in the tests of the AI workers: messages->create answers in their order, or throws.
+     *
+     * @param array<int, object> $answers
+     */
+    protected function client(array $answers): mixed
+    {
+        $messages = new class ($answers) {
+            /** @var array<int, array<int|string, mixed>> */
+            public array $calls = [];
+            public ?\Throwable $throw = null;
+
+            /** @param array<int, object> $answers */
+            public function __construct(public array $answers)
+            {
+            }
+
+            public function create(mixed ...$params): object
+            {
+                $this->calls[] = $params;
+                if (isset($this->throw)) {
+                    throw $this->throw;
+                }
+                return array_shift($this->answers) ?? throw new \RuntimeException('no answer left');
+            }
+        };
+        $client = (object)['messages' => $messages];
+        AiProviders::fake(new AnthropicProvider($client));
+        return $client;
+    }
+
+    /**
+     * An error of the package with the status of the answer (as APIStatusException).
+     */
+    protected function status(int $code): \RuntimeException
+    {
+        return new class ($code) extends \RuntimeException {
+            public ?int $status;
+
+            public function __construct(int $code)
+            {
+                parent::__construct('status ' . $code);
+                $this->status = $code;
+            }
+        };
     }
 
     // ---------------------------------------------------------------- off by default, the choice
 
     public function testOffUntilAModelThatReadsImagesIsChosen(): void
     {
-        Http::fake();
+        $client = $this->client([]);
         // the AI workers on, no model: no AI-OCR
         $this->assertSame('', AiServiceFeatures::byoOcrModel());
         $this->assertNull(AiServiceFeatures::via(AiServiceFeatures::OCR));
@@ -204,7 +263,7 @@ class AiServiceOcrByoTest extends FeatureTestBase
         // chosen but its connection off: nothing (not BYO AI behind the back of the administrator)
         $this->features(false, true);
         $this->assertNull(AiServiceFeatures::via(AiServiceFeatures::OCR));
-        Http::assertNothingSent();
+        $this->assertCount(0, $client->messages->calls);
     }
 
     public function testOnlyTheModelsThatReadImagesCanBeChosen(): void
@@ -262,11 +321,11 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $text = $this->column(ColumnType::TEXT);
         $valtext = $this->column(ColumnType::SELECT_VALTEXT);
         $date = $this->column(ColumnType::DATE);
-        Http::fake([static::MESSAGES_URL => Http::response($this->answer([
+        $client = $this->client([$this->answer([
             $text->column_name => 'ACME Inc.',
             $valtext->column_name => 'BAR',
             $date->column_name => '令和9年4月5日',
-        ]), 200)]);
+        ])]);
         $contents = "\x89PNG\r\n\x1a\nfake image";
 
         $this->login();
@@ -275,25 +334,20 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $response->assertOk()->assertJson(['result' => true, 'status' => AiServiceRequest::COMPLETED]);
         $requestId = strval($response->json('request_id'));
 
-        Http::assertSentCount(1);
-        Http::assertSent(function (ClientRequest $request) use ($contents, $text) {
-            $body = $request->data();
-            $content = $body['messages'][0]['content'] ?? [];
-            $schema = $body['output_config']['format']['schema'] ?? [];
-            return $request->method() === 'POST'
-                && $request->url() === static::MESSAGES_URL
-                && $request->hasHeader('x-api-key', $this->key)
-                && $request->hasHeader('anthropic-version', AiVision::ANTHROPIC_VERSION)
-                && ($body['model'] ?? null) === 'claude-sonnet-5-5'
-                && ($content[0]['type'] ?? null) === 'image'
-                && ($content[0]['source']['media_type'] ?? null) === 'image/png'
-                && ($content[0]['source']['data'] ?? null) === base64_encode($contents)
-                && str_contains(strval($content[1]['text'] ?? ''), strval($text->column_name))
-                && in_array($text->column_name, (array)($schema['required'] ?? []), true)
-                && ($schema['additionalProperties'] ?? null) === false
-                // the name of the file is never sent
-                && !str_contains($request->body(), 'Hanako');
-        });
+        // one call of the package, as the AI workers make it: the model, the image then the text, the form of the answer
+        $this->assertCount(1, $client->messages->calls);
+        $params = $client->messages->calls[0];
+        $this->assertSame('claude-sonnet-5-5', $params['model']);
+        $content = $params['messages'][0]['content'];
+        $this->assertSame(['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => base64_encode($contents)]], $content[0]);
+        $this->assertSame('text', $content[1]['type']);
+        $this->assertStringContainsString(strval($text->column_name), $content[1]['text']);
+        $schema = $params['outputConfig']['format']['schema'];
+        $this->assertContains($text->column_name, $schema['required']);
+        $this->assertFalse($schema['additionalProperties']);
+        $this->assertArrayNotHasKey('tools', $params);
+        // the name of the file is never sent
+        $this->assertStringNotContainsString('Hanako', strval(json_encode($params)));
 
         // the send log: via byo, the table, the size, the usage; the values kept until taken
         /** @var AiServiceRequest $row */
@@ -304,17 +358,17 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->assertGreaterThan(strlen($contents), intval($row->bytes_sent));
         $this->assertSame('claude-sonnet-5-5', $row->usageArray()['model'] ?? null);
         $this->assertSame(1500, $row->usageArray()['input_tokens'] ?? null);
+        $this->assertNull($row->creditsUsed());
 
-        // the form takes the values as with exments.com (the value of a choice from its text), once
+        // the form takes the values as with exments.com (a choice from its text, a date of an era), once
         $values = (array)$this->get($this->url($requestId), static::AJAX)->assertOk()
             ->assertJson(['status' => AiServiceRequest::COMPLETED])->json('values');
         $this->assertSame('ACME Inc.', $values[$text->column_name]);
         $this->assertSame('bar', $values[$valtext->column_name]);
-        // the same normalization as with exments.com
         $this->assertSame('2027-04-05', $values[$date->column_name]);
         $row->refresh();
         $this->assertNull($row->output_data);
-        Http::assertSentCount(1);
+        $this->assertCount(1, $client->messages->calls);
 
         // listed on the page of the guard (never the data)
         $this->get(admin_url('ai_guard'))->assertOk()
@@ -327,15 +381,12 @@ class AiServiceOcrByoTest extends FeatureTestBase
     public function testAPdfIsSentAsADocument(): void
     {
         $this->model('claude-opus-5-5');
-        Http::fake([static::MESSAGES_URL => Http::response($this->answer([]), 200)]);
+        $client = $this->client([$this->answer([], 'claude-opus-5-5')]);
         $this->login();
         $this->post($this->url(), ['file' => $this->upload('a.pdf', '%PDF-1.7 fake')], static::AJAX)->assertOk();
-        Http::assertSent(function (ClientRequest $request) {
-            $content = $request->data()['messages'][0]['content'] ?? [];
-            return ($content[0]['type'] ?? null) === 'document'
-                && ($content[0]['source']['media_type'] ?? null) === 'application/pdf'
-                && ($request->data()['model'] ?? null) === 'claude-opus-5-5';
-        });
+        $params = $client->messages->calls[0];
+        $this->assertSame('claude-opus-5-5', $params['model']);
+        $this->assertSame(['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode('%PDF-1.7 fake')]], $params['messages'][0]['content'][0]);
     }
 
     public function testTheNamesOfTheColumnsAreMaskedBeforeTheyAreSent(): void
@@ -345,28 +396,22 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $text = $this->column(ColumnType::TEXT);
         $kept = $text->column_view_name;
         $text->column_view_name = 'Contact taro@example.com';
-        Http::fake([static::MESSAGES_URL => Http::response($this->answer([]), 200)]);
+        $client = $this->client([$this->answer([])]);
         $this->login();
 
         $row = AiServiceOcr::submit($table, 'fake image', 'scan.jpg');
         $this->assertGreaterThanOrEqual(1, intval($row->masked));
-        Http::assertSent(function (ClientRequest $request) {
-            $text = strval($request->data()['messages'][0]['content'][1]['text'] ?? '');
-            return !str_contains($request->body(), 'taro@example.com')
-                && str_contains($text, 'Contact ' . AiMasking::MASK)
-                && ($request->data()['messages'][0]['content'][0]['source']['media_type'] ?? null) === 'image/jpeg';
-        });
+        $params = $client->messages->calls[0];
+        $this->assertStringNotContainsString('taro@example.com', strval(json_encode($params)));
+        $this->assertStringContainsString('Contact ' . AiMasking::MASK, $params['messages'][0]['content'][1]['text']);
+        $this->assertSame('image/jpeg', $params['messages'][0]['content'][0]['source']['mediaType']);
         $text->column_view_name = $kept;
     }
 
     public function testTheErrors(): void
     {
         $this->model('claude-sonnet-5-5');
-        /** @var mixed $answer */
-        $answer = Http::response(['type' => 'error', 'error' => ['type' => 'authentication_error', 'message' => 'invalid x-api-key']], 401);
-        Http::fake(function () use (&$answer) {
-            return $answer;
-        });
+        $client = $this->client([]);
         $this->login();
 
         // a file BYO AI does not read (tif), or too large: nothing sent
@@ -374,11 +419,12 @@ class AiServiceOcrByoTest extends FeatureTestBase
             ->assertStatus(422)->assertJson(['result' => false, 'code' => 'file_invalid']);
         $this->post($this->url(), ['file' => $this->upload('big.png', str_repeat('x', AiVision::MAX_IMAGE_BYTES + 1))], static::AJAX)
             ->assertStatus(422)->assertJson(['code' => 'file_invalid']);
-        Http::assertNothingSent();
+        $this->assertCount(0, $client->messages->calls);
         $this->assertTrue(AiServiceOcr::supports('a.gif', 10, AiServiceFeatures::BYO));
         $this->assertTrue(AiServiceOcr::supports('a.pdf', AiVision::MAX_IMAGE_BYTES + 1, AiServiceFeatures::BYO));
 
         // the key refused: the reason, kept in the send log as failed (never the key)
+        $client->messages->throw = new AiProviderException(AiProviderException::AUTH, 'AuthenticationException: invalid x-api-key');
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
             ->assertStatus(422)->assertJson(['result' => false, 'code' => 'byo_auth', 'message' => strval(exmtrans('ai_service.ocr.byo_errors.auth'))]);
         /** @var AiServiceRequest $row */
@@ -388,25 +434,33 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->assertSame(AiServiceRequest::VIA_BYO, $row->via);
         $this->assertStringNotContainsString($this->key, strval($row->error_message));
 
-        // declined by the model, or an answer not of the form asked
-        $answer = Http::response($this->answer([], 'refusal'), 200);
-        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_api']);
-        $answer = Http::response(['content' => [['type' => 'text', 'text' => 'not json']], 'stop_reason' => 'end_turn'], 200);
-        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_api']);
+        // the package not installed: told as the AI workers tell it
+        $client->messages->throw = new AiProviderException(AiProviderException::NOT_INSTALLED);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)->assertJson(['code' => 'byo_not_installed', 'message' => strval(exmtrans('ai_service.ocr.byo_errors.not_installed'))]);
 
-        // busy, not reached
-        $answer = Http::response(['type' => 'error', 'error' => ['type' => 'overloaded_error', 'message' => 'Overloaded']], 529);
+        // busy, too many requests (the errors of the package, as the AI workers read them)
+        $client->messages->throw = $this->status(529);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_unavailable']);
-        $answer = Http::response(['type' => 'error', 'error' => ['type' => 'rate_limit_error', 'message' => 'slow down']], 429);
+        $client->messages->throw = $this->status(429);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_rate_limit']);
 
+        // declined by the model, or an answer not of the form asked
+        $client->messages->throw = null;
+        $client->messages->answers = [
+            $this->message('refusal', []),
+            $this->message('end_turn', [(object)['type' => 'text', 'text' => 'not json']]),
+        ];
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_api']);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_api']);
+
         // the daily limit of the data given to AI: nothing more sent today
-        $answer = Http::response($this->answer([]), 200);
+        $client->messages->answers = [$this->answer([]), $this->answer([])];
         AiGuard::saveLimits(1, 0, 0);
+        $calls = count($client->messages->calls);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_daily_limit']);
-        $sent = count(Http::recorded());
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_daily_limit']);
-        $this->assertSame($sent, count(Http::recorded()));
+        $this->assertCount($calls, $client->messages->calls);
     }
 
     public function testTheShapeOfTheAnswer(): void

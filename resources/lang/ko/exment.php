@@ -9993,6 +9993,7 @@ ${document_summary}
             'reading_byo' => '자신의 키의 AI로 문서를 읽고 있습니다. 잠시 기다려 주세요.',
             'file_invalid_byo' => '자신의 키의 AI가 읽을 수 있는 문서는 이미지(jpg, png, gif, webp) :image까지, 또는 PDF :pdf까지입니다.',
             'byo_errors' => [
+                'not_installed' => '자신의 키의 AI를 호출하는 패키지(anthropic-ai/sdk)가 설치되어 있지 않습니다. 시스템 관리자에게 알려 주세요.',
                 'no_key' => '자신의 키의 AI 키가 없습니다. 시스템 관리자에게 알려 주세요.',
                 'auth' => '자신의 키의 AI가 키를 받아들이지 않았습니다. 시스템 관리자에게 알려 주세요.',
                 'timeout' => '자신의 키의 AI가 시간 안에 응답하지 않았습니다. 다시 시도해 주세요.',

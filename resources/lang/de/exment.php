@@ -9993,6 +9993,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'reading_byo' => 'Das Dokument wird mit Ihrer eigenen KI gelesen. Bitte einen Moment warten.',
             'file_invalid_byo' => 'Ihre eigene KI liest Bilder (jpg, png, gif, webp) bis :image oder PDF-Dateien bis :pdf.',
             'byo_errors' => [
+                'not_installed' => 'Das Paket zum Aufruf Ihrer eigenen KI (anthropic-ai/sdk) ist nicht installiert. Bitte informieren Sie einen Systemadministrator.',
                 'no_key' => 'Es gibt keinen Schlüssel für Ihre eigene KI. Bitte informieren Sie einen Systemadministrator.',
                 'auth' => 'Ihre eigene KI hat den Schlüssel nicht angenommen. Bitte informieren Sie einen Systemadministrator.',
                 'timeout' => 'Ihre eigene KI hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.',

@@ -182,6 +182,26 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame('claude-sonnet-5-5', (new AnthropicProvider(new \stdClass()))->params($request, [], 'claude-sonnet-5-5')['model']);
     }
 
+    public function testTheDocumentsGoBeforeTheText(): void
+    {
+        // AI-OCR (ISS03119 stage 2b): an image and a PDF as the package takes them, then the text
+        $request = AiProviders::request('s', 'read this', [], ['type' => 'object']);
+        $request->attachments = [
+            ['media_type' => 'image/png', 'data' => base64_encode('png')],
+            ['media_type' => 'application/pdf', 'data' => base64_encode('pdf')],
+        ];
+        $client = $this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => '{"a":"x"}']])]);
+        $response = (new AnthropicProvider($client))->run($request);
+        $this->assertSame(['a' => 'x'], $response->data);
+        $this->assertSame([
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => base64_encode('png')]],
+            ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode('pdf')]],
+            ['type' => 'text', 'text' => 'read this'],
+        ], $client->messages->calls[0]['messages'][0]['content']);
+        // without documents: the text as it was
+        $this->assertSame('u', AnthropicProvider::userContent(AiProviders::request('s', 'u')));
+    }
+
     public function testARefusalIsNeverAskedOfAnotherModel(): void
     {
         config(['exment.ai_agent.fallbacks' => 'claude-sonnet-5-5']);

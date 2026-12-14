@@ -10020,6 +10020,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'reading_byo' => 'Reading the document with your own AI. Please wait a moment.',
             'file_invalid_byo' => 'Your own AI reads images (jpg, png, gif, webp) up to :image, or PDF files up to :pdf.',
             'byo_errors' => [
+                'not_installed' => 'The package to call your own AI (anthropic-ai/sdk) is not installed. Please tell a system administrator.',
                 'no_key' => 'There is no key of your own AI. Please tell a system administrator.',
                 'auth' => 'Your own AI did not accept the key. Please tell a system administrator.',
                 'timeout' => 'Your own AI did not answer in time. Please try again.',

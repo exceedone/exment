@@ -9993,6 +9993,7 @@ ${document_summary}
             'reading_byo' => '正在用自有密钥的 AI 读取文档，请稍候。',
             'file_invalid_byo' => '自有密钥的 AI 可读取的文档：图片（jpg、png、gif、webp）最大 :image，或 PDF 最大 :pdf。',
             'byo_errors' => [
+                'not_installed' => '未安装调用自有密钥 AI 的软件包（anthropic-ai/sdk）。请告知系统管理员。',
                 'no_key' => '没有自有密钥的 AI 的密钥。请告知系统管理员。',
                 'auth' => '自有密钥的 AI 不接受该密钥。请告知系统管理员。',
                 'timeout' => '自有密钥的 AI 未能及时回答。请重试。',

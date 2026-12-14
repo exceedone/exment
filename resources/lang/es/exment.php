@@ -9993,6 +9993,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'reading_byo' => 'Leyendo el documento con su propia IA. Espere un momento.',
             'file_invalid_byo' => 'Su propia IA lee imágenes (jpg, png, gif, webp) de hasta :image o archivos PDF de hasta :pdf.',
             'byo_errors' => [
+                'not_installed' => 'El paquete para llamar a su propia IA (anthropic-ai/sdk) no está instalado. Avise a un administrador del sistema.',
                 'no_key' => 'No hay clave para su propia IA. Avise a un administrador del sistema.',
                 'auth' => 'Su propia IA no aceptó la clave. Avise a un administrador del sistema.',
                 'timeout' => 'Su propia IA no respondió a tiempo. Inténtelo de nuevo.',

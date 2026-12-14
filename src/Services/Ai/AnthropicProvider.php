@@ -47,7 +47,7 @@ class AnthropicProvider implements AiProvider
     public function run(AiRequest $request, ?callable $runTool = null): AiResponse
     {
         $client = $this->client ?? $this->makeClient($request);
-        $messages = [['role' => 'user', 'content' => $request->user]];
+        $messages = [['role' => 'user', 'content' => static::userContent($request)]];
         $usage = new AiUsage();
         $toolCalls = 0;
         $requestIds = [];
@@ -126,6 +126,30 @@ class AnthropicProvider implements AiProvider
             }
             return $made(AiResponse::STATUS_OK, ['text' => $text, 'data' => $data]);
         }
+    }
+
+    /**
+     * The content of the first message: the request as text, or, with documents (AI-OCR), the
+     * documents (an image block, or a document block for a PDF; in base64, as the package takes them)
+     * and then the text.
+     *
+     * @return string|array<int, array<string, mixed>>
+     */
+    public static function userContent(AiRequest $request): string|array
+    {
+        if (count($request->attachments) === 0) {
+            return $request->user;
+        }
+        $content = [];
+        foreach ($request->attachments as $attachment) {
+            $mediaType = strval($attachment['media_type']);
+            $content[] = [
+                'type' => $mediaType === 'application/pdf' ? 'document' : 'image',
+                'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => strval($attachment['data'])],
+            ];
+        }
+        $content[] = ['type' => 'text', 'text' => $request->user];
+        return $content;
     }
 
     /**

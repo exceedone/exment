@@ -165,7 +165,7 @@ class AiServiceOcrController extends Controller
     public static function byoFailedText(string $code): string
     {
         $reason = substr($code, 4);
-        $key = in_array($reason, ['no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'daily_limit'], true) ? $reason : 'api';
+        $key = in_array($reason, ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'daily_limit'], true) ? $reason : 'api';
         return strval(exmtrans('ai_service.ocr.byo_errors.' . $key));
     }
 
