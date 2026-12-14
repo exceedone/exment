@@ -6094,6 +6094,8 @@ IPアドレス: :ip
         'ai_consented' => 'AI データポリシーに同意しました（:at）',
         'ai_consent_needed' => '「:name」は AI にデータを渡します。AI データポリシーを読んで、同意のチェックを入れてから使うにしてください。',
         'requires' => '「:name」を使っているときだけ使えます。',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => '先に［:name］を使うにしてください。',
         'who_plugin' => 'このプラグインを使える人は、だれでも使えます',
         'who_system_admin' => 'システム管理者だけ（「設定」の画面）',
         'manual' => 'マニュアル',

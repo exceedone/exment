@@ -444,6 +444,55 @@ class FeatureManagementTest extends FeatureTestBase
         }
     }
 
+    /**
+     * The buttons of AI-OCR and of the chatbot go to the guard of the AI agents, which answers
+     * "not found" while the AI agents are off: then the row has a note to turn them on instead.
+     */
+    public function testTheButtonToAPageOfAFeatureThatIsOffIsANote(): void
+    {
+        config(['exment.ai_enable' => true]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $controller = app(\Exceedone\Exment\Controllers\FeatureController::class);
+        $method = new \ReflectionMethod($controller, 'featureRow');
+        $draw = function (string $key) use ($controller, $method) {
+            $row = $method->invoke($controller, $key, Features::definitions()[$key]);
+            return view('exment::feature._row', ['f' => $row, 'child' => false, 'muted' => false, 'role_groups' => [], 'menu_url' => admin_url('menu')])->render();
+        };
+        $guard = 'href="' . admin_url('ai_guard') . '" data-feature-action';
+        $note = e(strval(exmtrans('feature.action_requires', ['name' => Features::label(Features::AI_AGENT)])));
+        $this->assertStringContainsString(Features::label(Features::AI_AGENT), $note);
+
+        foreach ([false, true] as $agents) {
+            $this->setFeatures([
+                Features::AI_AGENT => ['enabled' => $agents, 'role_groups' => null, 'menu' => true],
+                Features::BYO_AI_OCR => ['enabled' => false, 'role_groups' => null, 'menu' => true],
+                Features::BYO_AI_CHAT => ['enabled' => false, 'role_groups' => null, 'menu' => true],
+            ]);
+            $this->assertSame($agents, Features::enabled(Features::AI_AGENT));
+            foreach ([Features::BYO_AI_OCR, Features::BYO_AI_CHAT] as $key) {
+                $html = $draw($key);
+                if ($agents) {
+                    $this->assertStringContainsString($guard, $html, $key);
+                    $this->assertStringNotContainsString('data-feature-action-requires', $html, $key);
+                } else {
+                    $this->assertStringNotContainsString('data-feature-action>', $html, $key . ': no button');
+                    $this->assertStringNotContainsString(admin_url('ai_guard'), $html, $key);
+                    $this->assertStringContainsString('data-feature-action-requires>' . $note . '</p>', $html, $key);
+                }
+            }
+
+            // the page itself
+            $page = strval($this->get(admin_url('feature'))->assertOk()->getContent());
+            if ($agents) {
+                $this->assertStringContainsString($guard, $page);
+                $this->assertStringNotContainsString('data-feature-action-requires>' . $note, $page);
+            } else {
+                $this->assertStringNotContainsString($guard, $page);
+                $this->assertSame(2, substr_count($page, 'data-feature-action-requires>' . $note));
+            }
+        }
+    }
+
     public function testRequiresAndWho(): void
     {
         Features::register('exment_test.desk', ['label' => 'Desk', 'endpoints' => ['plugins/exment_test']]);

@@ -6070,6 +6070,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'ai_consented' => 'Der KI-Datenrichtlinie zugestimmt (:at)',
         'ai_consent_needed' => '„:name“ gibt Daten an eine KI. Lesen Sie die KI-Datenrichtlinie und bestätigen Sie die Zustimmung, bevor Sie es aktivieren.',
         'requires' => 'Nur solange „:name“ verwendet wird.',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => 'Zuerst „:name“ verwenden.',
         'who_plugin' => 'Alle, die dieses Plugin nutzen dürfen, können es nutzen',
         'who_system_admin' => 'Nur Systemadministratoren (eine Einstellungsseite)',
         'manual' => 'Handbuch',

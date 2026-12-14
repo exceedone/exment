@@ -6070,6 +6070,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'ai_consented' => 'Aceptada la política de datos de IA (:at)',
         'ai_consent_needed' => '":name" entrega datos a una IA. Lea la política de datos de IA y marque la aceptación antes de activarlo.',
         'requires' => 'Solo mientras se usa «:name».',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => 'Primero active «:name».',
         'who_plugin' => 'Cualquier persona que pueda usar este plugin puede usarlo',
         'who_system_admin' => 'Solo administradores del sistema (una página de configuración)',
         'manual' => 'Manual',

@@ -6070,6 +6070,8 @@ IP 주소: :ip
         'ai_consented' => 'AI 데이터 정책에 동의했습니다(:at)',
         'ai_consent_needed' => '":name"은(는) AI에 데이터를 넘깁니다. AI 데이터 정책을 읽고 동의에 체크한 뒤 사용으로 하세요.',
         'requires' => '":name"을(를) 사용하는 동안에만 사용할 수 있습니다.',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => '먼저 ":name"을(를) 사용으로 설정하세요.',
         'who_plugin' => '이 플러그인을 사용할 수 있는 사람은 누구나 사용할 수 있습니다',
         'who_system_admin' => '시스템 관리자만(설정 화면)',
         'manual' => '매뉴얼',
