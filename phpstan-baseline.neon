@@ -4483,25 +4483,25 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$dataAndModel with no value type specified in iterable type array\.$#'
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$dataAndModel with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$dataObjects with no value type specified in iterable type array\.$#'
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$dataObjects with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) has parameter \$validate_columns with no value type specified in iterable type array\.$#'
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$validate_columns with no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:96\:\:validateDataRow\(\) return type has no value type specified in iterable type array\.$#'
+			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) return type has no value type specified in iterable type array\.$#'
 			identifier: missingType.iterableValue
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
@@ -4615,7 +4615,7 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:358\:\:getSelectTargetTableAttribute\(\) has no return type specified\.$#'
+			message: '#^Method Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:361\:\:getSelectTargetTableAttribute\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
@@ -4657,7 +4657,7 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
 
 		-
-			message: '#^Property Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:358\:\:\$p7target has no type specified\.$#'
+			message: '#^Property Exceedone\\Exment\\Model\\CustomColumn@anonymous/vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest\.php\:361\:\:\$p7target has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/KanbanMineKeysTest.php
@@ -4693,7 +4693,7 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
 
 		-
-			message: '#^Parameter \#1 \$view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:577 constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
+			message: '#^Parameter \#1 \$view of class Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:590 constructor expects Exceedone\\Exment\\Model\\CustomView, Exceedone\\Exment\\Model\\CustomView\|Illuminate\\Database\\Eloquent\\Collection\<int, Exceedone\\Exment\\Model\\CustomView\>\|null given\.$#'
 			identifier: argument.type
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
@@ -4705,7 +4705,7 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
 
 		-
-			message: '#^Property Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:577\:\:\$counting has no type specified\.$#'
+			message: '#^Property Exceedone\\Exment\\DataItems\\Grid\\KanbanGrid@anonymous/vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest\.php\:590\:\:\$counting has no type specified\.$#'
 			identifier: missingType.property
 			count: 1
 			path: vendor/exceedone/exment/tests/Unit/KanbanQueryKeyTest.php
