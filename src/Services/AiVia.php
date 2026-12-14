@@ -3,7 +3,6 @@
 namespace Exceedone\Exment\Services;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Whether what a request does came through an AI (ISS00150): the MCP server of Exment, or an AI
@@ -93,7 +92,9 @@ class AiVia
     {
         if (!array_key_exists($table, static::$hasColumn)) {
             try {
-                static::$hasColumn[$table] = Schema::hasColumn($table, static::COLUMN);
+                // kept from one request to the next under the version of the schema (every request
+                // asks it: the operation log, the logs of the data)
+                static::$hasColumn[$table] = SchemaColumns::hasColumn($table, static::COLUMN);
             } catch (\Throwable $e) {
                 static::$hasColumn[$table] = false;
             }

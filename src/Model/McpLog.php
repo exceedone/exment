@@ -53,7 +53,8 @@ class McpLog extends Model
     {
         if (!isset(static::$tableExists)) {
             try {
-                static::$tableExists = \Exceedone\Exment\Services\LogManagement\LogConnection::schema()->hasTable('mcp_logs');
+                // kept from one request to the next under the version of the schema
+                static::$tableExists = \Exceedone\Exment\Services\SchemaColumns::hasTable('mcp_logs', \Exceedone\Exment\Services\LogManagement\LogConnection::name());
             } catch (\Throwable $e) {
                 static::$tableExists = false;
             }
