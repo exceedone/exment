@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Unit;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\Ai\AiRequest;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiUsage;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
@@ -180,6 +181,30 @@ class AiProviderTest extends UnitTestBase
         $params = (new AnthropicProvider(new \stdClass()))->params($request, []);
         $this->assertArrayNotHasKey('fallbacks', $params);
         $this->assertSame('claude-sonnet-5-5', (new AnthropicProvider(new \stdClass()))->params($request, [], 'claude-sonnet-5-5')['model']);
+    }
+
+    public function testTheDocumentsGoBeforeTheText(): void
+    {
+        // AI-OCR (ISS03119): an image and a PDF as the package takes them, then the text
+        $request = AiProviders::request('s', 'read this', [], ['type' => 'object']);
+        $request->attachments = [
+            ['media_type' => 'image/png', 'data' => base64_encode('png')],
+            ['media_type' => 'application/pdf', 'data' => base64_encode('pdf')],
+        ];
+        $client = $this->client([$this->message('end_turn', [(object)['type' => 'text', 'text' => '{"a":"x"}']])]);
+        $response = (new AnthropicProvider($client))->run($request);
+        $this->assertSame(['a' => 'x'], $response->data);
+        $this->assertFalse($response->pending());
+        $this->assertSame([
+            ['type' => 'image', 'source' => ['type' => 'base64', 'mediaType' => 'image/png', 'data' => base64_encode('png')]],
+            ['type' => 'document', 'source' => ['type' => 'base64', 'mediaType' => 'application/pdf', 'data' => base64_encode('pdf')]],
+            ['type' => 'text', 'text' => 'read this'],
+        ], $client->messages->calls[0]['messages'][0]['content']);
+        // without documents: the text as it was
+        $this->assertSame('u', AnthropicProvider::userContent(AiProviders::request('s', 'u')));
+        // the models that read documents (the flag of the settings)
+        $this->assertTrue((new AnthropicProvider(new \stdClass()))->readsDocuments('claude-haiku-5-5'));
+        $this->assertFalse((new AnthropicProvider(new \stdClass()))->readsDocuments('claude-not-a-model'));
     }
 
     public function testARefusalIsNeverAskedOfAnotherModel(): void
@@ -404,5 +429,35 @@ class AiProviderTest extends UnitTestBase
             }
         };
         return (object)['messages' => $messages];
+    }
+
+    /**
+     * The package refuses a timeout together with a client given ("Set the timeout on your
+     * transporter instead"): the timeout is on the client given, and only then.
+     */
+    public function testTheTimeoutIsOnTheClientGivenNotBoth(): void
+    {
+        $request = new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 45);
+        $options = AnthropicProvider::clientOptions($request);
+        $this->assertTrue(class_exists('\\GuzzleHttp\\Client'));
+        $this->assertArrayHasKey('transporter', $options);
+        $this->assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter']);
+        $this->assertArrayNotHasKey('timeout', $options);
+        $this->assertArrayNotHasKey('streamIdleTimeout', $options);
+        $this->assertArrayHasKey('maxRetries', $options);
+    }
+
+    /**
+     * With the package installed: its client is made with these options (no request is sent).
+     */
+    public function testThePackageTakesTheOptions(): void
+    {
+        if (!class_exists('\\Anthropic\\Client')) {
+            $this->markTestSkipped('anthropic-ai/sdk is not installed.');
+        }
+        $request = new AiRequest(system: 's', user: 'u', model: 'claude-sonnet-5-5', timeout: 30);
+        $class = '\\Anthropic\\Client';
+        $client = new $class(apiKey: 'test-key', baseUrl: 'http://127.0.0.1:9', requestOptions: AnthropicProvider::clientOptions($request));
+        $this->assertIsObject($client);
     }
 }

@@ -16,8 +16,10 @@ namespace Exceedone\Exment\Services\Ai;
  *   (overloaded, a server error, too many requests, no answer in time, not reached), after the
  *   retries of the package; once used, the rest of the run stays on that model
  * - the key is given to the client (never read from the environment of the process)
+ * - documents (AI-OCR): an image or a PDF before the text of the request, only for the models that
+ *   read them (config exment.ai_agent.vision_models)
  */
-class AnthropicProvider implements AiProvider
+class AnthropicProvider implements AiProvider, AiReadsDocuments
 {
     public const NAME = 'anthropic';
 
@@ -47,7 +49,7 @@ class AnthropicProvider implements AiProvider
     public function run(AiRequest $request, ?callable $runTool = null): AiResponse
     {
         $client = $this->client ?? $this->makeClient($request);
-        $messages = [['role' => 'user', 'content' => $request->user]];
+        $messages = [['role' => 'user', 'content' => static::userContent($request)]];
         $usage = new AiUsage();
         $toolCalls = 0;
         $requestIds = [];
@@ -126,6 +128,35 @@ class AnthropicProvider implements AiProvider
             }
             return $made(AiResponse::STATUS_OK, ['text' => $text, 'data' => $data]);
         }
+    }
+
+    public function readsDocuments(string $model): bool
+    {
+        return in_array($model, AiVision::visionModels(), true);
+    }
+
+    /**
+     * The content of the message of the request: the request as text, or, with documents (AI-OCR),
+     * the documents (an image block, or a document block for a PDF; in base64, as the package takes
+     * them) and then the text.
+     *
+     * @return string|array<int, array<string, mixed>>
+     */
+    public static function userContent(AiRequest $request): string|array
+    {
+        if (count($request->attachments) === 0) {
+            return $request->user;
+        }
+        $content = [];
+        foreach ($request->attachments as $attachment) {
+            $mediaType = strval($attachment['media_type']);
+            $content[] = [
+                'type' => $mediaType === 'application/pdf' ? 'document' : 'image',
+                'source' => ['type' => 'base64', 'mediaType' => $mediaType, 'data' => strval($attachment['data'])],
+            ];
+        }
+        $content[] = ['type' => 'text', 'text' => $request->user];
+        return $content;
     }
 
     /**
@@ -209,6 +240,30 @@ class AnthropicProvider implements AiProvider
     }
 
     /**
+     * The request options of the package: the timeout is set on the HTTP client given to the
+     * package (Guzzle); the package takes its own timeout only when no client is given, and
+     * refuses both together ("timeout and streamIdleTimeout only work with a Guzzle or Symfony
+     * client that the SDK finds. Set the timeout on your transporter instead.").
+     *
+     * @return array<string, mixed>
+     */
+    public static function clientOptions(AiRequest $request): array
+    {
+        $options = [
+            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
+        ];
+        if (class_exists('\GuzzleHttp\Client')) {
+            $options['transporter'] = new \GuzzleHttp\Client([
+                'timeout' => $request->timeout,
+                'connect_timeout' => min(10, $request->timeout),
+            ]);
+        } else {
+            $options['timeout'] = floatval($request->timeout);
+        }
+        return $options;
+    }
+
+    /**
      * The client of the package, with the key of the settings and the timeout of the request.
      */
     protected function makeClient(AiRequest $request): mixed
@@ -220,17 +275,7 @@ class AnthropicProvider implements AiProvider
         if (!isset($key)) {
             throw new AiProviderException(AiProviderException::NO_KEY, 'No key of the AI: set EXMENT_AI_ANTHROPIC_API_KEY on the server, or save one on the screen.');
         }
-        $options = [
-            'timeout' => floatval($request->timeout),
-            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
-        ];
-        // the package leaves the timeout to the HTTP client
-        if (class_exists('\GuzzleHttp\Client')) {
-            $options['transporter'] = new \GuzzleHttp\Client([
-                'timeout' => $request->timeout,
-                'connect_timeout' => min(10, $request->timeout),
-            ]);
-        }
+        $options = static::clientOptions($request);
         $baseUrl = trim(strval(config('exment.ai_agent.anthropic.base_url', '')));
         $class = '\Anthropic\Client';
         // @phpstan-ignore-next-line the package is installed by the site (suggest)

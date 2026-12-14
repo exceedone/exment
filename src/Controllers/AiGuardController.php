@@ -4,7 +4,12 @@ namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
+use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
+use ExmentAdminCore\Admin\Layout\Content;
+use ExmentAdminCore\Admin\Widgets\Box;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use Illuminate\Http\Request;
 
@@ -12,6 +17,9 @@ use Illuminate\Http\Request;
  * The guard of BYO AI (ISS03067, stage 2): the AI apps a person may connect through MCP, what to do
  * with the others, and the providers and models the server may call. The system administrators
  * (Auth\Permission); "not found" while the feature of the AI workers is off (Features).
+ *
+ * The features of AI that use BYO AI (ISS03119): the model of AI-OCR (only the models that read
+ * documents, AiVision; none by default: off), and what they sent (the send log, never the data).
  */
 class AiGuardController extends SystemSettingPageControllerBase
 {
@@ -51,7 +59,33 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_site_mb' => intdiv($settings['limits']['site_bytes'], 1048576),
             'limit_agent_rows' => $settings['limits']['agent_rows'],
             'limit_user_rows' => $settings['limits']['user_rows'],
+            'byo_ai_ocr_model' => ByoAiOcr::model(),
         ];
+    }
+
+    /**
+     * @return Content
+     */
+    public function index(Request $request, Content $content)
+    {
+        $content = parent::index($request, $content);
+        // what the features of AI sent (never the data)
+        $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
+        return $content;
+    }
+
+    /**
+     * The models AI-OCR may use: those that read documents, allowed by the guard ('' : none, off).
+     *
+     * @return array<string, string>
+     */
+    public static function ocrModelOptions(): array
+    {
+        $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
+        foreach (AiVision::selectableModels() as $model) {
+            $options[$model] = $model;
+        }
+        return $options;
     }
 
     /**
@@ -110,6 +144,13 @@ class AiGuardController extends SystemSettingPageControllerBase
         $form->number('limit_agent_rows', exmtrans('ai_guard.limits.agent_rows'))->min(0)->default(0);
         $form->number('limit_user_rows', exmtrans('ai_guard.limits.user_rows'))->min(0)->default(0);
 
+        // AI-OCR: only a model that reads documents (none: off)
+        $form->exmheader(exmtrans('ai_guard.ocr.header'))->hr();
+        $form->select('byo_ai_ocr_model', exmtrans('ai_guard.ocr.model'))
+            ->options(static::ocrModelOptions())
+            ->disableClear()
+            ->help(exmtrans('ai_guard.ocr.help'));
+
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_usage')) . '"><i class="fa fa-bar-chart" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_usage.header')) . '</a>');
         $form->descriptionHtml('<a href="' . esc_html(admin_url('ai_masking')) . '"><i class="fa fa-eye-slash" aria-hidden="true"></i> ' . esc_html(exmtrans('ai_masking.header')) . '</a>');
     }
@@ -133,6 +174,10 @@ class AiGuardController extends SystemSettingPageControllerBase
             max(0, intval($request->get('limit_agent_rows'))),
             max(0, intval($request->get('limit_user_rows')))
         );
+        // after the models allowed: a model no longer allowed is not kept
+        if ($request->has('byo_ai_ocr_model')) {
+            ByoAiOcr::saveModel(strval($request->get('byo_ai_ocr_model')));
+        }
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));
     }
