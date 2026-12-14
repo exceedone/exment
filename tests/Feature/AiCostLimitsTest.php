@@ -24,6 +24,9 @@ use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
+use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Jobs\MailSendJob;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 
@@ -198,24 +201,29 @@ class AiCostLimitsTest extends FeatureTestBase
         config(['exment.ai_agent.monthly_cost_limit' => 0]);
         $this->assertSame(['limit' => 0.0, 'source' => AiCostLimits::SOURCE_ENV], AiCostLimits::monthlyLimit());
         $this->assertStringNotContainsString('data-ai-cost-banner="default"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        // no limit at all: the page suggests one
+        $this->assertStringContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        AiCostLimits::save(['site_requests' => 100]);
+        $this->assertStringNotContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        AiCostLimits::save(['site_requests' => 0]);
 
         // the screen over .env (0 on the screen: no limit)
-        AiCostLimits::save(12.5, 0, null, null, []);
+        AiCostLimits::save(['monthly_limit' => 12.5]);
         $this->assertSame(['limit' => 12.5, 'source' => AiCostLimits::SOURCE_SCREEN], AiCostLimits::monthlyLimit());
-        AiCostLimits::save(0, 0, null, null, []);
+        AiCostLimits::save(['monthly_limit' => 0]);
         $this->assertSame(['limit' => 0.0, 'source' => AiCostLimits::SOURCE_SCREEN], AiCostLimits::monthlyLimit());
         $this->spendAgent(100);
         $this->assertNull(AiCostLimits::refusal(null), 'no limit');
 
         // empty on the screen again: .env
-        AiCostLimits::save(null, 0, null, null, []);
+        AiCostLimits::save(['monthly_limit' => null]);
         config(['exment.ai_agent.monthly_cost_limit' => '7']);
         $this->assertSame(['limit' => 7.0, 'source' => AiCostLimits::SOURCE_ENV], AiCostLimits::monthlyLimit());
         $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
 
         // the other parts of the guard are kept
         AiGuard::saveLimits(1048576, 0, 0);
-        AiCostLimits::save(3, 0, null, null, []);
+        AiCostLimits::save(['monthly_limit' => 3]);
         AiGuard::reset();
         $this->assertSame(1048576, AiGuard::settings()['limits']['site_bytes']);
         $this->assertSame(3.0, AiCostLimits::monthlyLimit()['limit']);
@@ -270,12 +278,17 @@ class AiCostLimitsTest extends FeatureTestBase
     public function testTheWarningAt80AndTheStopAt100(): void
     {
         $this->inAnotherMonth();
+        Notification::fake();
         config(['exment.ai_agent.monthly_cost_limit' => 10]);
         $subject80 = strval(exmtrans('ai_guard.cost.notify_80_subject', ['percent' => 85]));
         $subject100 = strval(exmtrans('ai_guard.cost.notify_100_subject'));
         $count = fn (string $subject) => NotifyNavbar::query()->where('notify_subject', $subject)->count();
-        $admins = count(array_filter(array_unique(array_map('intval', (array)System::system_admin_users())), fn ($id) => $id > 0));
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()
+            ->whereIn('id', array_map('intval', (array)System::system_admin_users()))->get();
+        $admins = $users->count();
+        $mails = $users->filter(fn ($user) => strval($user->getValue('email')) !== '')->count();
         $this->assertGreaterThan(0, $admins);
+        $this->assertGreaterThan(0, $mails);
 
         $this->spendAgent(7.9);
         AiCostLimits::afterUse();
@@ -285,6 +298,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->spendFeature('chat', 0.6);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80));
+        Notification::assertSentTimes(MailSendJob::class, $mails);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80), 'once a month');
         // another request that ended at once, and read the setting before it was written: not told twice
@@ -302,6 +316,7 @@ class AiCostLimitsTest extends FeatureTestBase
         AiCostLimits::afterUse();
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject100));
+        Notification::assertSentTimes(MailSendJob::class, $mails * 2);
         $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
         $this->assertStringContainsString('data-ai-cost-banner="reached"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
 
@@ -377,7 +392,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->inAnotherMonth();
         $admin = $this->userId();
         $user = $this->userId(TestDefine::TESTDATA_USER_LOGINID_USER2);
-        AiCostLimits::save(null, 1.0, null, null, []);
+        AiCostLimits::save(['user_monthly_limit' => 1.0]);
         $this->spendFeature('chat', 0.6, $admin);
         $this->assertNull(AiCostLimits::refusal($admin));
         $this->spendAgent(0.4, $admin);
@@ -398,6 +413,67 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertCount(1, $fake->requests);
     }
 
+    // ---------------------------------------------------------------- the counts: also the models without a price
+
+    public function testTheCountsStopTheModelsWithoutAPrice(): void
+    {
+        $this->inAnotherMonth();
+        $admin = $this->userId();
+        $user = $this->userId(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        config(['exment.ai_agent.monthly_cost_limit' => 30]);
+        // a local LLM: no cost, never the limit of the cost
+        $this->spendFeature('chat', null, $admin, 'llama3.1:8b');
+        $this->spendFeature('chat', null, $admin, 'llama3.1:8b');
+        $this->assertSame(['cost' => 0.0, 'requests' => 2, 'tokens' => 1100], AiCostLimits::totals());
+        $this->assertNull(AiCostLimits::refusal($admin));
+
+        // the requests of the site
+        AiCostLimits::save(['site_requests' => 2]);
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal($user));
+        $this->assertSame(100, AiCostLimits::percent());
+        AiCostLimits::save(['site_requests' => 3]);
+        $this->assertNull(AiCostLimits::refusal($user));
+        $this->assertSame(66, AiCostLimits::percent());
+
+        // the tokens of the site (an AI worker counts its input, cache and output)
+        $this->spendAgent(0, $user, 'llama3.1:8b');
+        $this->assertSame(1100 + 1100, AiCostLimits::totals()['tokens']);
+        AiCostLimits::save(['site_requests' => 0, 'site_tokens' => 2200]);
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
+        AiCostLimits::save(['site_tokens' => 0]);
+
+        // the requests and the tokens of a person
+        AiCostLimits::save(['user_requests' => 2]);
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT_USER, AiCostLimits::refusal($admin));
+        $this->assertNull(AiCostLimits::refusal($user));
+        AiCostLimits::save(['user_requests' => 0, 'user_tokens' => 1100]);
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT_USER, AiCostLimits::refusal($admin));
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT_USER, AiCostLimits::refusal($user));
+        AiCostLimits::save(['user_tokens' => 1101]);
+        $this->assertNull(AiCostLimits::refusal($admin));
+        $this->assertNull(AiCostLimits::refusal($user));
+    }
+
+    // ---------------------------------------------------------------- the upgrade
+
+    public function testASiteThatUsedAiKeepsNoLimit(): void
+    {
+        $this->inAnotherMonth();
+        // .env decides: nothing saved
+        config(['exment.ai_agent.monthly_cost_limit' => '5']);
+        $this->spendAgent(0.1);
+        $this->assertFalse(AiCostLimits::keepNoLimitForSitesThatUsedAi());
+        $this->assertSame(AiCostLimits::SOURCE_ENV, AiCostLimits::monthlyLimit()['source']);
+
+        // nothing set, the AI workers of the server used: no limit kept, the page suggests one
+        config(['exment.ai_agent.monthly_cost_limit' => null]);
+        $this->assertTrue(AiCostLimits::keepNoLimitForSitesThatUsedAi());
+        $this->assertSame(['limit' => 0.0, 'source' => AiCostLimits::SOURCE_SCREEN], AiCostLimits::monthlyLimit());
+        $this->assertStringContainsString('data-ai-cost-banner="unlimited"', \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml());
+        // once: the screen decides now
+        $this->assertFalse(AiCostLimits::keepNoLimitForSitesThatUsedAi());
+    }
+
     // ---------------------------------------------------------------- one request; the prices
 
     public function testTheCapsOfOneRequestOnTheScreen(): void
@@ -410,7 +486,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame(1.0, $request->maxCost);
         $this->assertSame(16000, $request->maxOutputTokens);
 
-        AiCostLimits::save(null, 0, 0.25, 2000, []);
+        AiCostLimits::save(['max_cost_per_run' => 0.25, 'max_output_tokens' => 2000]);
         $this->assertSame(0.25, AiCostLimits::maxCostPerRun());
         $this->assertSame(2000, AiCostLimits::maxOutputTokens());
         $this->login();
@@ -437,7 +513,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertEqualsWithDelta(0.0, AiCostLimits::spent(), 0.000001);
 
         // a price on the screen: counted from then on
-        AiCostLimits::save(null, 0, null, null, [$model => ['input' => 1.0, 'output' => 2.0], 'bad model!' => ['input' => 1, 'output' => 1]]);
+        AiCostLimits::save(['prices' => [$model => ['input' => 1.0, 'output' => 2.0], 'bad model!' => ['input' => 1, 'output' => 1]]]);
         $this->assertSame([$model], array_keys(AiCostLimits::settings()['prices']));
         $this->assertSame(['input' => 1.0, 'output' => 2.0], AiCostLimits::pricesOf($model));
         $row = $this->startOcr(new FakeAiProvider([FakeAiProvider::answer('read')]), $model);
@@ -467,6 +543,7 @@ class AiCostLimitsTest extends FeatureTestBase
         // a wrong number: nothing saved
         $base = ['clients_unknown' => AiGuard::UNKNOWN_REFUSE];
         $this->post(admin_url('ai_guard'), $base + ['cost_monthly_limit' => '-1', 'cost_user_monthly_limit' => '0'])->assertRedirect()->assertSessionHasErrors('cost_monthly_limit');
+        $this->post(admin_url('ai_guard'), $base + ['cost_monthly_limit' => '10', 'cost_site_requests' => '1.5'])->assertRedirect()->assertSessionHasErrors('cost_site_requests');
         AiCostLimits::reset();
         $this->assertNull(AiCostLimits::settings()['monthly_limit']);
 
@@ -475,6 +552,8 @@ class AiCostLimitsTest extends FeatureTestBase
             'cost_user_monthly_limit' => '2.5',
             'cost_max_cost_per_run' => '',
             'cost_max_output_tokens' => '4000',
+            'cost_site_requests' => '500',
+            'cost_user_tokens' => '100000',
             'cost_prices' => [['model' => 'local-model', 'input' => '0.5', 'output' => '1'], ['model' => '', 'input' => '1', 'output' => '1']],
         ])->assertRedirect();
         AiCostLimits::reset();
@@ -483,6 +562,9 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame(2.5, $settings['user_monthly_limit']);
         $this->assertNull($settings['max_cost_per_run']);
         $this->assertSame(4000, $settings['max_output_tokens']);
+        $this->assertSame(500, $settings['site_requests']);
+        $this->assertSame(0, $settings['site_tokens']);
+        $this->assertSame(100000, $settings['user_tokens']);
         $this->assertSame(['local-model' => ['input' => 0.5, 'output' => 1.0]], $settings['prices']);
         $this->assertSame(AiCostLimits::SOURCE_SCREEN, AiCostLimits::monthlyLimit()['source']);
         $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('data-ai-cost-banner="default"', false);

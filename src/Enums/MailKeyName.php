@@ -38,4 +38,6 @@ class MailKeyName extends EnumBase
     public const ACCESS_REVIEW_REMIND = 'access_review_remind';
     /** the alerts of the logs, to the system administrators (ISS00150) */
     public const LOG_ALERTS = 'log_alerts';
+    /** the use of AI reached 80% or 100% of its monthly limit, to the system administrators (ISS03119) */
+    public const AI_COST_LIMIT = 'ai_cost_limit';
 }

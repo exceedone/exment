@@ -3,10 +3,14 @@
 namespace Exceedone\Exment\Services\Ai;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Enums\MailKeyName;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AiAgentRun;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\AiFeatureRequest;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Notifications\MailSender;
 
 /**
  * The limits of the cost of AI (BYO AI, ISS03119): what the site may spend on AI in a month, counted
@@ -16,8 +20,12 @@ use Exceedone\Exment\Model\System;
  *
  * The monthly limit of the site: the screen, else .env (EXMENT_AI_AGENT_MONTHLY_COST_LIMIT), else
  * DEFAULT_MONTHLY_LIMIT (a site that set nothing is not left without a limit; the page says so).
- * 0 on the screen or in .env: no limit. At WARN_PERCENT the system administrators are told once a
- * month (the bell); at 100% no new request is given to an AI (a request already working finishes).
+ * 0 on the screen or in .env: no limit. A site that used the AI workers of the server before this
+ * limit keeps no limit (keepNoLimitForSitesThatUsedAi(), at the upgrade; the page suggests one).
+ * The limits of the number of requests and of the tokens (of the site, of a person; 0: none) stop
+ * the models without a price too (a local LLM: its cost is 0). At WARN_PERCENT of the nearest limit
+ * of the site the system administrators are told once a month (the bell and a mail); at 100% too,
+ * and no new request is given to an AI (a request already working finishes).
  *
  * The cost is what Exment counts (the prices per million tokens), not the bill of the provider.
  * The limits are checked before a request: requests given to an AI at once may each pass, so the
@@ -62,7 +70,7 @@ class AiCostLimits
     /**
      * The settings saved on the screen (null: not set there).
      *
-     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
+     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
      */
     public static function settings(): array
     {
@@ -75,7 +83,7 @@ class AiCostLimits
     }
 
     /**
-     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
+     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
      */
     protected static function read(): array
     {
@@ -97,36 +105,70 @@ class AiCostLimits
             'user_monthly_limit' => $amount($saved['user_monthly_limit'] ?? null) ?? 0.0,
             'max_cost_per_run' => $amount($saved['max_cost_per_run'] ?? null),
             'max_output_tokens' => is_numeric($saved['max_output_tokens'] ?? null) ? max(1, min(1000000, intval($saved['max_output_tokens']))) : null,
+            'site_requests' => static::countOf($saved['site_requests'] ?? 0),
+            'site_tokens' => static::countOf($saved['site_tokens'] ?? 0),
+            'user_requests' => static::countOf($saved['user_requests'] ?? 0),
+            'user_tokens' => static::countOf($saved['user_tokens'] ?? 0),
             'prices' => $prices,
             'notified' => $notified,
         ];
     }
 
     /**
-     * Save the settings of the screen (null: not set there, .env and the default are used).
+     * Save the settings of the screen; a key not given is kept. monthly_limit, max_cost_per_run,
+     * max_output_tokens: null is "not set here" (.env and the default are used).
      *
-     * @param array<string, array{input: float, output: float}> $prices
+     * @param array{monthly_limit?: float|int|null, user_monthly_limit?: float|int, max_cost_per_run?: float|int|null, max_output_tokens?: int|null, site_requests?: int, site_tokens?: int, user_requests?: int, user_tokens?: int, prices?: array<string, array{input: float|int, output: float|int}>} $values
      */
-    public static function save(?float $monthlyLimit, float $userMonthlyLimit, ?float $maxCostPerRun, ?int $maxOutputTokens, array $prices): void
+    public static function save(array $values): void
     {
         $current = static::settings();
-        $kept = [];
-        foreach ($prices as $model => $price) {
-            if (count($kept) >= static::MAX_PRICES) {
-                break;
-            }
-            if (static::validModel(strval($model))) {
-                $kept[strval($model)] = ['input' => static::amountOf($price['input']), 'output' => static::amountOf($price['output'])];
+        $kept = $current['prices'];
+        if (array_key_exists('prices', $values)) {
+            $kept = [];
+            foreach ((array)$values['prices'] as $model => $price) {
+                if (count($kept) >= static::MAX_PRICES) {
+                    break;
+                }
+                if (static::validModel(strval($model))) {
+                    $kept[strval($model)] = ['input' => static::amountOf($price['input']), 'output' => static::amountOf($price['output'])];
+                }
             }
         }
+        $value = fn (string $key) => array_key_exists($key, $values) ? $values[$key] : $current[$key];
+        $monthly = $value('monthly_limit');
+        $perRun = $value('max_cost_per_run');
+        $tokens = $value('max_output_tokens');
         static::put([
-            'monthly_limit' => is_null($monthlyLimit) ? null : static::amountOf($monthlyLimit),
-            'user_monthly_limit' => static::amountOf($userMonthlyLimit),
-            'max_cost_per_run' => is_null($maxCostPerRun) ? null : static::amountOf($maxCostPerRun),
-            'max_output_tokens' => is_null($maxOutputTokens) ? null : max(1, min(1000000, $maxOutputTokens)),
+            'monthly_limit' => is_null($monthly) ? null : static::amountOf($monthly),
+            'user_monthly_limit' => static::amountOf($value('user_monthly_limit')),
+            'max_cost_per_run' => is_null($perRun) ? null : static::amountOf($perRun),
+            'max_output_tokens' => is_null($tokens) ? null : max(1, min(1000000, intval($tokens))),
+            'site_requests' => static::countOf($value('site_requests')),
+            'site_tokens' => static::countOf($value('site_tokens')),
+            'user_requests' => static::countOf($value('user_requests')),
+            'user_tokens' => static::countOf($value('user_tokens')),
             'prices' => $kept,
             'notified' => $current['notified'],
         ]);
+    }
+
+    /**
+     * At the upgrade (a migration): a site that used the AI workers of the server before these
+     * limits, with no limit in .env, keeps no limit (0 saved as of the screen) instead of the
+     * default; the page suggests a limit. A new site, or one that never used them, gets the
+     * default. Whether it saved.
+     */
+    public static function keepNoLimitForSitesThatUsedAi(): bool
+    {
+        if (static::monthlyLimit()['source'] !== static::SOURCE_DEFAULT) {
+            return false;
+        }
+        if (!AiAgentRun::tableExists() || !AiAgentRun::query()->whereNotNull('provider')->exists()) {
+            return false;
+        }
+        static::save(['monthly_limit' => 0]);
+        return true;
     }
 
     /**
@@ -222,23 +264,105 @@ class AiCostLimits
     // ---------------------------------------------------------------- what was spent
 
     /**
+     * What this month used: the cost (US dollars), the requests given to an AI and their tokens
+     * (input and output); of the site, or of one person (a base user id).
+     *
+     * @return array{cost: float, requests: int, tokens: int}
+     */
+    public static function totals(?int $userId = null, ?Carbon $now = null): array
+    {
+        $start = ($now ?? Carbon::now())->copy()->startOfMonth();
+        $totals = ['cost' => 0.0, 'requests' => 0, 'tokens' => 0];
+        if (AiAgentRun::tableExists()) {
+            // the runs given to an AI by the server (the AI of a person through MCP is not paid here)
+            $query = AiAgentRun::query()->where('created_at', '>=', $start)->whereNotNull('provider');
+            if (isset($userId)) {
+                $query->where('requested_user_id', $userId);
+            }
+            $row = $query->selectRaw('COUNT(*) as n_requests, SUM(input_tokens + cache_read_tokens + cache_write_tokens + output_tokens) as sum_tokens, SUM(cost) as sum_cost')
+                ->toBase()->first();
+            if (isset($row)) {
+                $totals['cost'] += floatval($row->sum_cost);
+                $totals['requests'] += intval($row->n_requests);
+                $totals['tokens'] += intval($row->sum_tokens);
+            }
+        }
+        foreach (static::featureRows($start, $userId) as $row) {
+            $totals['cost'] += $row['cost'];
+            $totals['requests']++;
+            $totals['tokens'] += $row['input'] + $row['output'];
+        }
+        $totals['cost'] = round($totals['cost'], 6);
+        return $totals;
+    }
+
+    /**
      * The cost of this month (US dollars): of the site, or of one person (a base user id).
      */
     public static function spent(?int $userId = null, ?Carbon $now = null): float
     {
-        $start = ($now ?? Carbon::now())->copy()->startOfMonth();
-        $total = 0.0;
-        if (AiAgentRun::tableExists()) {
-            $query = AiAgentRun::query()->where('created_at', '>=', $start);
-            if (isset($userId)) {
-                $query->where('requested_user_id', $userId);
+        return static::totals($userId, $now)['cost'];
+    }
+
+    /**
+     * The limits of the site (0: none): cost, requests, tokens.
+     *
+     * @return array{cost: float, requests: int, tokens: int}
+     */
+    public static function siteLimits(): array
+    {
+        $settings = static::settings();
+        return ['cost' => static::monthlyLimit()['limit'], 'requests' => $settings['site_requests'], 'tokens' => $settings['site_tokens']];
+    }
+
+    /**
+     * The limits of one person (0: none): cost, requests, tokens.
+     *
+     * @return array{cost: float, requests: int, tokens: int}
+     */
+    public static function userLimits(): array
+    {
+        $settings = static::settings();
+        return ['cost' => $settings['user_monthly_limit'], 'requests' => $settings['user_requests'], 'tokens' => $settings['user_tokens']];
+    }
+
+    /**
+     * Whether a use reached one of the limits (0: none).
+     *
+     * @param array{cost: float, requests: int, tokens: int} $totals
+     * @param array{cost: float, requests: int, tokens: int} $limits
+     */
+    protected static function reached(array $totals, array $limits): bool
+    {
+        foreach (['cost', 'requests', 'tokens'] as $key) {
+            if ($limits[$key] > 0 && $totals[$key] >= $limits[$key]) {
+                return true;
             }
-            $total += floatval($query->sum('cost'));
         }
-        foreach (static::featureRows($start, $userId) as $row) {
-            $total += $row['cost'];
-        }
-        return round($total, 6);
+        return false;
+    }
+
+    /**
+     * Whether the site has a limit at all.
+     */
+    public static function hasSiteLimit(): bool
+    {
+        return max(static::siteLimits()) > 0;
+    }
+
+    /**
+     * A use (or limits) in words: the cost, the requests, the tokens (a limit of 0: "none").
+     *
+     * @param array{cost: float, requests: int, tokens: int} $values
+     */
+    public static function describe(array $values, bool $limits = false): string
+    {
+        $none = strval(exmtrans('ai_guard.cost.none_mark'));
+        return strval(exmtrans('ai_guard.cost.usage_line', [
+            'cost' => $limits && $values['cost'] <= 0 ? $none : static::money($values['cost']),
+            'requests' => $limits && $values['requests'] <= 0 ? $none : number_format($values['requests']),
+            'tokens' => $limits && $values['tokens'] <= 0 ? $none : number_format($values['tokens']),
+        ]));
     }
 
     /**
@@ -337,15 +461,22 @@ class AiCostLimits
     }
 
     /**
-     * The percent of the monthly limit of the site spent (null: no limit).
+     * The percent of the nearest limit of the site (the cost, the requests, the tokens) this month
+     * used (null: no limit).
+     *
+     * @param array{cost: float, requests: int, tokens: int}|null $totals
      */
-    public static function percent(?float $spent = null): ?int
+    public static function percent(?array $totals = null): ?int
     {
-        $limit = static::monthlyLimit()['limit'];
-        if ($limit <= 0) {
-            return null;
+        $limits = static::siteLimits();
+        $totals = $totals ?? static::totals();
+        $percent = null;
+        foreach (['cost', 'requests', 'tokens'] as $key) {
+            if ($limits[$key] > 0) {
+                $percent = max($percent ?? 0, intval(floor($totals[$key] * 100 / $limits[$key])));
+            }
         }
-        return intval(floor(($spent ?? static::spent()) * 100 / $limit));
+        return $percent;
     }
 
     // ---------------------------------------------------------------- the stop
@@ -357,12 +488,12 @@ class AiCostLimits
     public static function refusal(?int $userId): ?string
     {
         try {
-            $limit = static::monthlyLimit()['limit'];
-            if ($limit > 0 && static::spent() >= $limit) {
+            $limits = static::siteLimits();
+            if (max($limits) > 0 && static::reached(static::totals(), $limits)) {
                 return static::MONTHLY_LIMIT;
             }
-            $userLimit = static::userMonthlyLimit();
-            if ($userLimit > 0 && isset($userId) && $userId > 0 && static::spent($userId) >= $userLimit) {
+            $limits = static::userLimits();
+            if (max($limits) > 0 && isset($userId) && $userId > 0 && static::reached(static::totals($userId), $limits)) {
                 return static::MONTHLY_LIMIT_USER;
             }
         } catch (\Throwable $e) {
@@ -390,12 +521,10 @@ class AiCostLimits
     {
         try {
             $now = $now ?? Carbon::now();
-            $limit = static::monthlyLimit()['limit'];
-            if ($limit <= 0) {
+            $percent = static::percent(static::totals(null, $now));
+            if (is_null($percent)) {
                 return;
             }
-            $spent = static::spent(null, $now);
-            $percent = static::percent($spent);
             $level = $percent >= 100 ? '100' : ($percent >= static::WARN_PERCENT ? '80' : null);
             $month = $now->format('Y-m');
             $notified = static::settings()['notified'];
@@ -415,7 +544,7 @@ class AiCostLimits
             $saved = is_array($saved) ? $saved : [];
             $saved['notified'] = $notified;
             static::put($saved);
-            $values = ['spent' => static::money($spent), 'limit' => static::money($limit), 'percent' => $percent, 'url' => admin_url('ai_guard')];
+            $values = ['usage' => static::describe(static::totals(null, $now)), 'limits' => static::describe(static::siteLimits(), true), 'percent' => $percent, 'url' => admin_url('ai_guard')];
             static::tell(
                 strval(exmtrans('ai_guard.cost.notify_' . $level . '_subject', $values)),
                 strval(exmtrans('ai_guard.cost.notify_' . $level . '_body', $values))
@@ -426,28 +555,63 @@ class AiCostLimits
     }
 
     /**
-     * Tell the system administrators with the bell.
+     * Tell the system administrators with the bell and a mail (as the alerts of the logs).
      */
     protected static function tell(string $subject, string $body): void
     {
-        $admins = array_unique(array_map('intval', (array)System::system_admin_users()));
-        foreach ($admins as $userId) {
-            if ($userId <= 0) {
-                continue;
-            }
+        $ids = array_values(array_filter(array_unique(array_map('intval', (array)(System::system_admin_users() ?? []))), fn ($id) => $id > 0));
+        if (count($ids) === 0) {
+            return;
+        }
+        $model = getModelName(SystemTableName::USER);
+        $admins = $model::query()->withoutGlobalScopes()->whereIn('id', $ids)->get();
+        foreach ($admins as $admin) {
             try {
                 $navbar = new NotifyNavbar();
                 $navbar->fill([
                     'notify_id' => 0,
-                    'target_user_id' => $userId,
+                    'target_user_id' => $admin->id,
                     'notify_subject' => mb_substr($subject, 0, 200),
                     'notify_body' => mb_substr($body, 0, 2000),
+                    'trigger_user_id' => null,
                 ]);
                 $navbar->save();
             } catch (\Throwable $e) {
-                \Log::warning('[AiCostLimits] the bell to user ' . $userId . ': ' . get_class($e));
+                \Log::warning('[AiCostLimits] the bell to user ' . $admin->id . ': ' . get_class($e));
             }
         }
+        try {
+            static::ensureMailTemplate();
+            foreach ($admins as $admin) {
+                $email = strval($admin->getValue('email'));
+                if ($email === '') {
+                    continue;
+                }
+                MailSender::make(MailKeyName::AI_COST_LIMIT, $email)
+                    ->prms(['ai_subject' => $subject, 'ai_body' => $body, 'page_url' => admin_url('ai_guard')])
+                    ->send();
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('[AiCostLimits] the mail of the limit: ' . get_class($e));
+        }
+    }
+
+    /**
+     * The mail template of the warnings (made when missing, in the language of the site).
+     */
+    public static function ensureMailTemplate(): void
+    {
+        $model = getModelName(SystemTableName::MAIL_TEMPLATE);
+        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::AI_COST_LIMIT)->exists()) {
+            return;
+        }
+        CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([
+            'mail_key_name' => MailKeyName::AI_COST_LIMIT,
+            'mail_view_name' => exmtrans('ai_guard.cost.mail_view_name'),
+            'mail_template_type' => 'body',
+            'mail_subject' => exmtrans('ai_guard.cost.mail_subject'),
+            'mail_body' => exmtrans('ai_guard.cost.mail_body'),
+        ])->save();
     }
 
     // ---------------------------------------------------------------- helpers
@@ -468,6 +632,16 @@ class AiCostLimits
     public static function amountOf($value): float
     {
         return round(min(static::MAX_AMOUNT, max(0.0, floatval($value))), 6);
+    }
+
+    /**
+     * A count (requests, tokens): 0 or more.
+     *
+     * @param mixed $value
+     */
+    public static function countOf($value): int
+    {
+        return is_numeric($value) ? max(0, min(PHP_INT_MAX, intval($value))) : 0;
     }
 
     /**

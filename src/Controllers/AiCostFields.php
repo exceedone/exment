@@ -28,22 +28,33 @@ trait AiCostFields
             'cost_user_monthly_limit' => $text($settings['user_monthly_limit']),
             'cost_max_cost_per_run' => $text($settings['max_cost_per_run']),
             'cost_max_output_tokens' => is_null($settings['max_output_tokens']) ? '' : strval($settings['max_output_tokens']),
+            'cost_site_requests' => strval($settings['site_requests']),
+            'cost_site_tokens' => strval($settings['site_tokens']),
+            'cost_user_requests' => strval($settings['user_requests']),
+            'cost_user_tokens' => strval($settings['user_tokens']),
         ];
     }
 
     /**
-     * The banner of the page: the limit of the site reached (100%), near (80%), or the default used.
+     * The banner of the page: a limit of the site reached (100%), near (80%), the default used, or
+     * no limit at all.
      */
     public static function costBannerHtml(): string
     {
         try {
             $limit = AiCostLimits::monthlyLimit();
-            $spent = AiCostLimits::spent();
+            $totals = AiCostLimits::totals();
+            $hasLimit = AiCostLimits::hasSiteLimit();
         } catch (\Throwable $e) {
             return '';
         }
-        $percent = AiCostLimits::percent($spent);
-        $values = ['spent' => AiCostLimits::money($spent), 'limit' => AiCostLimits::money($limit['limit']), 'percent' => $percent];
+        $percent = AiCostLimits::percent($totals);
+        $values = [
+            'usage' => AiCostLimits::describe($totals),
+            'limits' => AiCostLimits::describe(AiCostLimits::siteLimits(), true),
+            'percent' => $percent,
+            'limit' => AiCostLimits::money($limit['limit']),
+        ];
         $html = '';
         if (!is_null($percent) && $percent >= 100) {
             $html .= '<div class="alert alert-danger" data-ai-cost-banner="reached">' . esc_html(exmtrans('ai_guard.cost.banner_reached', $values)) . '</div>';
@@ -52,6 +63,8 @@ trait AiCostFields
         }
         if ($limit['source'] === AiCostLimits::SOURCE_DEFAULT) {
             $html .= '<div class="alert alert-info" data-ai-cost-banner="default">' . esc_html(exmtrans('ai_guard.cost.banner_default', $values)) . '</div>';
+        } elseif (!$hasLimit) {
+            $html .= '<div class="alert alert-warning" data-ai-cost-banner="unlimited">' . esc_html(exmtrans('ai_guard.cost.banner_unlimited')) . '</div>';
         }
         return $html;
     }
@@ -74,6 +87,14 @@ trait AiCostFields
             ->default('0')
             ->help(exmtrans('ai_guard.cost.help_user_monthly_limit'));
         $envCost = max(0.0, floatval(config('exment.ai_agent.max_cost_per_run', 0)));
+        // the counts: also the models without a price (a local LLM)
+        $count = ['type' => 'number', 'step' => '1', 'min' => '0'];
+        foreach (['site_requests', 'site_tokens', 'user_requests', 'user_tokens'] as $key) {
+            $form->text('cost_' . $key, exmtrans('ai_guard.cost.' . $key))
+                ->attribute($count)
+                ->default('0')
+                ->help(exmtrans('ai_guard.cost.help_counts'));
+        }
         $form->text('cost_max_cost_per_run', exmtrans('ai_guard.cost.max_cost_per_run'))
             ->attribute($amount)
             ->help(exmtrans('ai_guard.cost.help_max_cost_per_run', ['value' => $envCost > 0 ? AiCostLimits::money($envCost) : exmtrans('ai_guard.cost.unlimited')]));
@@ -153,6 +174,14 @@ trait AiCostFields
         if ($tokens !== '' && (preg_match('/\A\d+\z/', $tokens) !== 1 || intval($tokens) < 1 || intval($tokens) > 1000000)) {
             $errors['cost_max_output_tokens'] = strval(exmtrans('ai_guard.cost.invalid'));
         }
+        $counts = [];
+        foreach (['site_requests', 'site_tokens', 'user_requests', 'user_tokens'] as $key) {
+            $value = trim(strval($request->get('cost_' . $key)));
+            if ($value !== '' && preg_match('/\A\d{1,15}\z/', $value) !== 1) {
+                $errors['cost_' . $key] = strval(exmtrans('ai_guard.cost.invalid'));
+            }
+            $counts[$key] = intval($value);
+        }
         $prices = [];
         foreach ((array)$request->get('cost_prices', []) as $row) {
             $model = is_array($row) ? trim(strval($row['model'] ?? '')) : '';
@@ -173,7 +202,13 @@ trait AiCostFields
         if (count($errors) > 0) {
             return $errors;
         }
-        AiCostLimits::save($monthly, $user, $perRun, $tokens === '' ? null : intval($tokens), $prices);
+        AiCostLimits::save([
+            'monthly_limit' => $monthly,
+            'user_monthly_limit' => $user,
+            'max_cost_per_run' => $perRun,
+            'max_output_tokens' => $tokens === '' ? null : intval($tokens),
+            'prices' => $prices,
+        ] + $counts);
         return null;
     }
 
@@ -190,9 +225,10 @@ trait AiCostFields
         }
         $note = '<p class="text-muted small">' . esc_html(exmtrans('ai_guard.cost.estimate')) . '</p>';
         $total = $usage['total'];
+        $percent = $limit > 0 ? intval(floor($total['cost'] * 100 / $limit)) : null;
         $html = '<div data-ai-cost-usage><p><strong>' . esc_html(exmtrans('ai_guard.cost.usage_total')) . ':</strong> '
             . esc_html($limit > 0
-                ? exmtrans('ai_guard.cost.spent_of', ['spent' => AiCostLimits::money($total['cost']), 'limit' => AiCostLimits::money($limit), 'percent' => AiCostLimits::percent($total['cost'])])
+                ? exmtrans('ai_guard.cost.spent_of', ['spent' => AiCostLimits::money($total['cost']), 'limit' => AiCostLimits::money($limit), 'percent' => $percent])
                 : AiCostLimits::money($total['cost']) . ' (' . exmtrans('ai_guard.cost.unlimited') . ')')
             . '</p>';
         if ($total['requests'] === 0) {
