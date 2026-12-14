@@ -1054,7 +1054,8 @@ namespace Exment {
             if (!hasValue(linkages)) {
                 return;
             }
-            // While a row is copied, its select keeps the value copied into it (#3043).
+            // While a row is copied, its select keeps the value copied into it, and gets the choices
+            // of the copied value of $base, without running another linkage (#3043).
             var copying = CommonEvent.isRowCopying($base);
 
             // execute linkage event
@@ -1082,10 +1083,7 @@ namespace Exment {
                     }
                     continue;
                 }
-                if (copying) {
-                    continue;
-                }
-                WebApi.make().linkage($target, uri, $base.val(), expand);
+                WebApi.make().linkage($target, uri, $base.val(), expand, undefined, copying);
             }
         }
 
@@ -1094,9 +1092,11 @@ namespace Exment {
          */
         private static setLinkageEvent = (ev: JQueryEventObject) => {
             let $base = $(ev.target).closest('[data-linkage]');
-            if (!hasValue($base) || CommonEvent.isRowCopying($base)) {
+            if (!hasValue($base)) {
                 return;
             }
+            // while a row is copied, the targets keep the copied values (#3043)
+            let copying = CommonEvent.isRowCopying($base);
             let $parent = CommonEvent.getParentRow($base);
             let linkages = $base.data('linkage');
             if (!hasValue(linkages)) {
@@ -1137,7 +1137,7 @@ namespace Exment {
                     linkage_text = link.text;
                 }
                 var $target = $parent.find(CommonEvent.getClassKey(key));
-                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text);
+                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text, copying);
             }
         }
 

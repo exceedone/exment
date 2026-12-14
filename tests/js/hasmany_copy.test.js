@@ -276,3 +276,75 @@ test('the form linkage of common.js skips a row that is being copied', () => {
     const guards = source.match(/CommonEvent\.isRowCopying\(/g) || [];
     assert.ok(guards.length >= 5, 'the guard is in every linkage handler, found ' + guards.length);
 });
+
+// ---------------------------------------------------------------- the choices of a copied row
+
+// WebApi.linkage of webapi.js with a stand-in jQuery: the select of the row, the answer of the server
+function linkageRun(keepValue) {
+    const sel = select('rel[new_1][value][product]', [['', '', false], ['A', 'Product A', true]]);
+    sel.value = 'A';
+    const fired = [];
+    const wrapSel = {
+        find: (s) => {
+            assert.equal(s, 'option');
+            const opts = sel.options;
+            return {
+                each(fn) { opts.forEach((o, i) => fn.call(o, i, o)); },
+                remove() { sel.children = sel.children.filter((c) => c.tagName !== 'OPTION'); },
+            };
+        },
+        next: () => ({ find: () => ({ text: () => '' }) }),
+        select2(options) {
+            options.data.forEach((d) => sel.append(new Option(d.text, String(d.id), false, false)));
+            return wrapSel;
+        },
+        prop: (name) => (name === 'multiple' ? sel.multiple : undefined),
+        val(v) {
+            const values = Array.isArray(v) ? v : [v];
+            sel.options.forEach((o) => { o.selected = values.includes(o.value); });
+            sel.value = values[0];
+            return wrapSel;
+        },
+        trigger(type) { fired.push(type); return wrapSel; },
+    };
+    const $ = {
+        Deferred: () => ({ resolve() {}, promise() { return this; } }),
+        param: (o) => Object.keys(o).map((k) => k + '=' + o[k]).join('&'),
+        get: (url, fn) => {
+            $.url = url;
+            // the products of the category
+            fn([{ id: 'A', text: 'Product A' }, { id: 'B', text: 'Product B' }]);
+        },
+        each: (arr, fn) => arr.forEach((v, i) => fn(i, v)),
+    };
+    const context = { $, jQuery: $, hasValue: (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length), String, Object, Array };
+    context.window = context;
+    vm.createContext(context);
+    const file = path.join(__dirname, '..', '..', 'public', 'vendor', 'exment', 'js', 'webapi.js');
+    vm.runInContext(fs.readFileSync(file, 'utf8') + '\nthis.Exment = Exment;', context, { filename: file });
+    class Api extends context.Exment.WebApi { getFullUrl(uri) { return uri; } }
+    new Api().linkage(wrapSel, 'linkage/product', '1', {}, undefined, keepValue);
+    return { sel, fired, url: $.url };
+}
+
+test('a copied row gets all the choices of its category, keeps the copied product, and fires no linkage', () => {
+    const { sel, fired, url } = linkageRun(true);
+    assert.equal(url, 'linkage/product?q=1');
+    assert.deepEqual(sel.options.map((o) => o.value), ['', 'A', 'B']);
+    assert.deepEqual(sel.options.filter((o) => o.selected).map((o) => o.value), ['A']);
+    // only select2 is updated: no 'change', so no linkage or changedata runs
+    assert.deepEqual(fired, ['change.select2']);
+});
+
+test('without the copy, the linkage loads the choices and fires change as before', () => {
+    const { sel, fired } = linkageRun(false);
+    assert.deepEqual(sel.options.map((o) => o.value), ['', 'A', 'B']);
+    assert.deepEqual(fired, ['change']);
+});
+
+test('the related linkage and the linkage of common.js reload the choices of a copied row keeping its value', () => {
+    const file = path.join(__dirname, '..', '..', 'public', 'vendor', 'exment', 'js', 'common.js');
+    const source = fs.readFileSync(file, 'utf8');
+    assert.match(source, /WebApi\.make\(\)\.linkage\(\$target, uri, \$base\.val\(\), expand, undefined, copying\);/);
+    assert.match(source, /WebApi\.make\(\)\.linkage\(\$target, url, \$base\.val\(\), expand, linkage_text, copying\);/);
+});
