@@ -28,15 +28,15 @@
   var PIN_PREFIX = 'exment_grid_pin_';
   var PIN_RIGHT_PREFIX = 'exment_grid_pinright_';
   var PIN_HEAD_PREFIX = 'exment_grid_pinhead_';
-  var GROUP_PREFIX = 'exment_grid_group_';
   // Marks each row with the position the server gave it, so grouping can
   // be undone. On the element rather than in a variable because pjax
   // replaces the tbody wholesale and a stale index list would outlive it.
   var ROW_SEQ_ATTR = 'data-exm-row-seq';
   var NOWRAP_KEY = 'exment_grid_nowrap';
   // sessionStorage, both of them, and on purpose: which groups are folded
-  // and what the page is filtered on are "this sitting" state like the
-  // grouping column itself - none of it should ambush the user tomorrow.
+  // and what the page is filtered on hold cell values - data - and are
+  // "this sitting" state. The grouping column itself is a column name and
+  // is kept per view in localStorage (GROUP_VIEW_PREFIX, #3022).
   var GROUP_FOLD_PREFIX = 'exment_grid_groupfold_';
   var FILTER_PREFIX = 'exment_grid_pagefilter_';
 
@@ -58,6 +58,7 @@
     return null;
   }
 
+  // exm-grid-store:begin
   // Storage access is wrapped: private-browsing modes and locked-down
   // policies make localStorage throw on access rather than return null.
   function readStore(store, key) {
@@ -79,6 +80,7 @@
       /* preference simply does not survive the reload */
     }
   }
+  // exm-grid-store:end
 
   /**
    * An on/off preference whose default is not "off".
@@ -576,6 +578,7 @@
 
   /* --------------------------------------------------- column pin --- */
 
+  // exm-grid-pins:begin
   /**
    * The pinned set, or null when the user has never chosen one.
    *
@@ -598,6 +601,91 @@
     // An empty list is written, not removed - see readPins.
     writeStore('localStorage', PIN_PREFIX + key, JSON.stringify(list));
   }
+  // exm-grid-pins:end
+
+  // exm-grid-view-state:begin
+  /**
+   * The pinned columns and the grouping column are kept per view (#3022):
+   * a view lists its own columns, and keyed by table alone, setting either
+   * on one view threw away what had been set on another view of the table.
+   * Both are column names, never cell values, so they go to localStorage
+   * and are still there after the browser is closed.
+   *
+   * The key comes from the server (data-view-key: table, user and view -
+   * DefaultGrid::gridViewStorageKey). A box rendered without one keeps
+   * using data-key, the per-table key.
+   */
+  var GROUP_VIEW_PREFIX = 'exment_grid_groupview_';
+
+  function viewKeyOf(box) {
+    return box.getAttribute('data-view-key') || box.getAttribute('data-key') || '';
+  }
+
+  /**
+   * The column names a tool's menu offers - the columns this view has.
+   */
+  function menuColumns(box, itemSelector) {
+    var names = [];
+    Array.prototype.forEach.call(box.querySelectorAll(itemSelector), function (item) {
+      var name = item.getAttribute('data-col');
+      if (name) names.push(name);
+    });
+    return names;
+  }
+
+  /**
+   * The pinned set to use, from the set stored for this view (own) and
+   * the per-table set of earlier versions (legacy). Each is null when
+   * nothing is stored. Columns the view no longer has are dropped.
+   *
+   * null still means "never chosen" (defaultPins). A legacy set none of
+   * whose columns this view has counts as never chosen too - it was made
+   * for another view.
+   */
+  function storedPins(own, legacy, names) {
+    function keep(list) {
+      if (!names || !names.length) return list.slice();
+      return list.filter(function (name) { return names.indexOf(name) > -1; });
+    }
+    if (own !== null && own !== undefined) return keep(own);
+    if (legacy === null || legacy === undefined) return null;
+    var kept = keep(legacy);
+    return (legacy.length && !kept.length) ? null : kept;
+  }
+
+  function readViewPins(box) {
+    var key = box.getAttribute('data-key') || '';
+    var viewKey = viewKeyOf(box);
+    var own = readPins(viewKey);
+    var legacy = (own === null && key && viewKey !== key) ? readPins(key) : null;
+    return storedPins(own, legacy, menuColumns(box, '.exm-pin-item'));
+  }
+
+  function writeViewPins(box, list) {
+    writePins(viewKeyOf(box), list);
+  }
+
+  /**
+   * The grouping column to use: '' when none is stored, or when the
+   * stored one is not in this view's menu any more (the column was taken
+   * out of the view, or it is an image column).
+   */
+  function storedGroup(raw, names) {
+    if (!raw) return '';
+    return names.indexOf(raw) > -1 ? raw : '';
+  }
+
+  function readGroup(box) {
+    return storedGroup(
+      readStore('localStorage', GROUP_VIEW_PREFIX + viewKeyOf(box)),
+      menuColumns(box, '.exm-group-item')
+    );
+  }
+
+  function writeGroup(box, col) {
+    writeStore('localStorage', GROUP_VIEW_PREFIX + viewKeyOf(box), col || null);
+  }
+  // exm-grid-view-state:end
 
   /**
    * What freezes on a grid nobody has configured.
@@ -735,7 +823,7 @@
 
     // Measured after the height pass on purpose: capping the box is what
     // brings the vertical scrollbar in, and defaultPins compares widths.
-    var pinned = readPins(key);
+    var pinned = readViewPins(box);
     if (pinned === null) pinned = defaultPins(table);
 
     // Full reset first: the offsets are cumulative, so they can only be
@@ -1020,7 +1108,9 @@
     });
 
     var key = box.getAttribute('data-key');
-    var col = readStore('sessionStorage', GROUP_PREFIX + key) || '';
+    // Read after the image columns left the menu, so one of them stored
+    // before cannot come back through here.
+    var col = readGroup(box);
     if (col && isImageColumn(table, col)) col = '';
 
     markRowOrder(tbody);
@@ -1188,7 +1278,7 @@
     if (!table || !table.id) return '';
     var box = document.querySelector('.exm-grid-group[data-grid="' + table.id + '"]');
     if (!box) return '';
-    return readStore('sessionStorage', GROUP_PREFIX + box.getAttribute('data-key')) || '';
+    return readGroup(box);
   }
 
   /**
@@ -4210,9 +4300,8 @@
       e.stopPropagation();
       var pinBox = closest(pinItem, '.exm-grid-pin[data-key]');
       if (!pinBox) return;
-      var pinKey = pinBox.getAttribute('data-key');
       var pinTable = gridOf(pinBox);
-      var pins = readPins(pinKey);
+      var pins = readViewPins(pinBox);
       // The first tick on an untouched grid starts from what is on screen,
       // not from an empty list - otherwise the default pin would silently
       // vanish the moment the user pins a second column.
@@ -4224,7 +4313,7 @@
       } else {
         pins.push(col);
       }
-      writePins(pinKey, pins);
+      writeViewPins(pinBox, pins);
       applyPins(pinBox, true);
       return;
     }
@@ -4278,7 +4367,7 @@
       var table = gridOf(presetBox);
       if (!table) return;
       var take = parseInt(pinPreset.getAttribute('data-preset') || '0', 10);
-      writePins(presetBox.getAttribute('data-key'), dataColumnNames(table).slice(0, take));
+      writeViewPins(presetBox, dataColumnNames(table).slice(0, take));
       applyPins(presetBox, true);
       return;
     }
@@ -4289,7 +4378,7 @@
       var groupBox = closest(groupItem, '.exm-grid-group[data-key]');
       if (!groupBox) return;
       var groupCol = groupItem.getAttribute('data-col') || '';
-      writeStore('sessionStorage', GROUP_PREFIX + groupBox.getAttribute('data-key'), groupCol || null);
+      writeGroup(groupBox, groupCol);
       applyGroup(groupBox);
       return;
     }
