@@ -1821,6 +1821,7 @@ return [
             'restore_file_error' => '还原失败。请检查上传的文件。',
             'restore_ended_with_errors' => '还原已执行到最后，但有步骤失败。请查看运行记录（日志）。',
             'restore_file_not_found' => '找不到备份文件：:name',
+            'restore_no_backup' => '没有可以恢复的备份。请先使用"php artisan exment:backup"或在备份页面创建备份。',
             'restore_config_skipped' => '未还原备份中的配置文件，因为备份时的 Laravel 版本与当前不同（或未记录版本信息）。如有需要，请从备份 zip 文件中取出并手动合并。',
             'restore_secrets_missing' => '有备份中未包含、且本服务器 .env 中也没有的机密：:names。其值不在备份中，请在 .env 中设置（使用它们的功能可能无法运行）。',
             'restore_app_key_differs' => 'APP_KEY 与生成备份的站点不同。用 APP_KEY 加密的值（两步验证的密钥、SSO 和 LDAP 的机密、密码列、共享链接等）无法读取。请在 .env 中设置该站点的 APP_KEY。',
