@@ -554,6 +554,105 @@ class AiServiceTest extends FeatureTestBase
         $this->assertSame($admins * 3, $notices());
     }
 
+    // ---------------------------------------------------------------- sending a request
+
+    public function testSendingARequestWithTheTokenOfTheSite(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-04-05 09:00:00'));
+        System::ai_service_token_notice_at(null);
+        System::clearCache();
+        /** @var mixed $answer */
+        $answer = Http::response(['request_id' => 'req-submit-1', 'status' => 'pending'], 202);
+        $sent = 0;
+        Http::fake(function () use (&$answer, &$sent) {
+            $sent++;
+            if ($answer instanceof \Throwable) {
+                throw $answer;
+            }
+            return $answer;
+        });
+
+        // accepted (202): kept to wait for its result; the token as a Bearer token, the body as JSON
+        $row = AiServiceRequests::submit('ocr', 'ai/ocr', ['file_name' => 'a.pdf'], ['X-Idempotency-Key' => 'ocr:1:abc']);
+        $this->assertSame('req-submit-1', $row->request_id);
+        $this->assertSame('ocr', $row->action_type);
+        $this->assertSame(AiServiceRequest::PENDING, $row->status);
+        $this->assertTrue($row->isOpen());
+        Http::assertSent(function (ClientRequest $request) {
+            return $request->method() === 'POST'
+                && $request->url() === AiService::DEFAULT_HOST . '/api/ai/ocr'
+                && $request->hasHeader('Authorization', 'Bearer ' . $this->token)
+                && $request->hasHeader('X-Idempotency-Key', 'ocr:1:abc')
+                && $request['file_name'] === 'a.pdf';
+        });
+
+        // an answer already completed: kept as completed, its output encrypted
+        Event::fake([AiServiceRequestFinished::class]);
+        $answer = Http::response(['request_id' => 'req-submit-2', 'status' => 'completed', 'output_data' => ['text' => 'done']], 200);
+        $done = AiServiceRequests::submit('chatbot', 'ai/chatbot', ['question' => 'q']);
+        $this->assertSame(AiServiceRequest::COMPLETED, $done->status);
+        $this->assertFalse($done->isOpen());
+        Event::assertDispatched(AiServiceRequestFinished::class);
+
+        // an answer without a request_id: bad_response, nothing kept
+        $answer = Http::response(['status' => 'pending'], 202);
+        $this->assertSubmitFails(AiServiceException::BAD_RESPONSE);
+        // the errors of the service: thrown as they are, not tried again, nothing kept
+        $answer = Http::response(['message' => 'x', 'error_code' => 'insufficient_credits', 'buy_url' => 'https://manage.exments.com/credits'], 429);
+        $e = $this->assertSubmitFails(AiServiceException::INSUFFICIENT_CREDITS);
+        $this->assertSame('https://manage.exments.com/credits', $e->buyUrl);
+        $this->assertNotSame('', $e->text());
+        $answer = Http::response(['message' => 'x', 'error_code' => 'rate_limited'], 429, ['Retry-After' => '20']);
+        $e = $this->assertSubmitFails(AiServiceException::RATE_LIMITED);
+        $this->assertSame(20, $e->retryAfter);
+        $answer = Http::response([], 503);
+        $this->assertSubmitFails(AiServiceException::UNREACHABLE);
+        $answer = new ConnectionException('no answer');
+        $this->assertSubmitFails(AiServiceException::UNREACHABLE);
+
+        // a token not taken: the system administrators are told
+        $answer = Http::response(['message' => 'bad', 'error_code' => 'invalid_token'], 401);
+        $e = $this->assertSubmitFails(AiServiceException::INVALID_TOKEN);
+        $this->assertStringNotContainsString($this->token, $e->getMessage());
+        $this->assertNotNull(System::ai_service_token_notice_at());
+
+        // a path that is not one of the service: nothing sent
+        $before = $sent;
+        foreach (['../ai/site', 'https://evil.example/ai', 'ai/ocr?x=1', ''] as $path) {
+            try {
+                AiServiceRequests::submit('ocr', $path, []);
+                $this->fail("{$path}: no exception");
+            } catch (\InvalidArgumentException $e) {
+                $this->assertNotSame('', $e->getMessage());
+            }
+        }
+
+        // no token: not_configured, nothing sent
+        config(['exment.ai_service.key' => null]);
+        $this->assertSubmitFails(AiServiceException::NOT_CONFIGURED);
+        config(['exment.ai_service.key' => $this->token]);
+
+        // the feature off: disabled, nothing sent
+        $this->feature(false);
+        $e = $this->assertSubmitFails(AiServiceException::DISABLED);
+        $this->assertNotSame('', $e->text());
+        $this->assertSame($before, $sent, 'something was sent');
+        $this->assertSame(1, AiServiceRequest::query()->where('request_id', 'like', 'req-submit-%')->where('status', AiServiceRequest::PENDING)->count());
+    }
+
+    protected function assertSubmitFails(string $code): AiServiceException
+    {
+        $before = AiServiceRequest::query()->count();
+        try {
+            AiServiceRequests::submit('ocr', 'ai/ocr', ['file_name' => 'a.pdf']);
+        } catch (AiServiceException $e) {
+            $this->assertSame($code, $e->errorCode);
+            $this->assertSame($before, AiServiceRequest::query()->count(), "{$code}: a request was kept");
+            return $e;
+        }
+        $this->fail("{$code}: no exception");
+    }
+
     // ---------------------------------------------------------------- the callbacks
 
     /**

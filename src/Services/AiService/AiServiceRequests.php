@@ -46,6 +46,51 @@ class AiServiceRequests
     }
 
     /**
+     * Send a request to the AI service with the token of the site (POST {host}/api/{path}), and
+     * keep it to wait for its result: the frame the features of the next stages (OCR, chatbot,
+     * assistant, RAG) call. The service answers with a request_id (202 pending); an answer that is
+     * already completed or failed is kept as it is.
+     *
+     * Nothing is sent while the feature is off (disabled). An error of the service is thrown as it
+     * is, with its code (insufficient_credits with the page to buy credits, rate_limited with its
+     * Retry-After): it is not tried again by itself. A token not taken also tells the system
+     * administrators (once a day at most).
+     *
+     * @param string $actionType the feature (ocr, chatbot, assistant, rag...), kept with the request
+     * @param string $path under {host}/api/ (letters, digits, "_", "-", "/" only)
+     * @param array<string, mixed> $body
+     * @param array<string, string> $headers as X-Idempotency-Key
+     * @throws AiServiceException
+     */
+    public static function submit(string $actionType, string $path, array $body, array $headers = [], ?int $userId = null): AiServiceRequest
+    {
+        if (!AiService::enabled()) {
+            throw new AiServiceException(AiServiceException::DISABLED);
+        }
+        if (preg_match('#\A[a-z0-9_\-]+(/[a-z0-9_\-]+)*\z#i', $path) !== 1) {
+            throw new \InvalidArgumentException('The path of the AI service is not valid.');
+        }
+        try {
+            $answer = static::client()->post($path, $body, $headers);
+        } catch (AiServiceException $e) {
+            if ($e->tokenRejected()) {
+                static::notifyInvalidToken();
+            }
+            throw $e;
+        }
+        $requestId = $answer['request_id'] ?? null;
+        if (!is_string($requestId) || $requestId === '' || mb_strlen($requestId) > 100) {
+            throw new AiServiceException(AiServiceException::BAD_RESPONSE);
+        }
+        $row = static::track($requestId, $actionType, $userId);
+        $status = strval($answer['status'] ?? '');
+        if (in_array($status, [AiServiceRequest::COMPLETED, AiServiceRequest::FAILED], true)) {
+            return static::apply($row, $answer);
+        }
+        return $row;
+    }
+
+    /**
      * Keep a request the service accepted (its request_id), to wait for its result.
      */
     public static function track(string $requestId, string $actionType = '', ?int $userId = null): AiServiceRequest

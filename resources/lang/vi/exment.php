@@ -10040,6 +10040,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'unreachable' => 'Không thể kết nối với AI của exments.com. Hãy thử lại sau.',
             'not_configured' => 'Chưa đặt máy chủ hoặc token.',
             'bad_response' => 'AI của exments.com trả lời không như mong đợi. Hãy kiểm tra máy chủ.',
+            'disabled' => 'Kết nối AI của exments.com đang tắt (Quản lý chức năng).',
         ],
     ],
 ];

@@ -10040,6 +10040,7 @@ ${document_summary}
             'unreachable' => '无法连接到 exments.com AI。请稍后再试。',
             'not_configured' => '未设置连接地址或令牌。',
             'bad_response' => 'exments.com AI 返回了意外的响应。请检查连接地址。',
+            'disabled' => 'exments.com AI 的连接已关闭（功能管理）。',
         ],
     ],
 ];

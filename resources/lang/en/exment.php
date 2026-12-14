@@ -10067,6 +10067,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'unreachable' => 'The exments.com AI cannot be reached. Try again later.',
             'not_configured' => 'The host or the token is not set.',
             'bad_response' => 'The exments.com AI gave an unexpected answer. Check the host.',
+            'disabled' => 'The connection to the exments.com AI is turned off (Feature management).',
         ],
     ],
 ];

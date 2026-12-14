@@ -26,6 +26,8 @@ class AiServiceException extends \RuntimeException
     public const UNREACHABLE = 'unreachable';
     public const NOT_CONFIGURED = 'not_configured';
     public const BAD_RESPONSE = 'bad_response';
+    /** The feature "exments.com AI connection" is off: nothing is sent. */
+    public const DISABLED = 'disabled';
 
     public const SERVICE_CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
@@ -35,7 +37,7 @@ class AiServiceException extends \RuntimeException
     public const CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
         self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND,
-        self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE,
+        self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE, self::DISABLED,
     ];
 
     /** The token is not taken (wrong, revoked, or without the ability): the administrators are told. */

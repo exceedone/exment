@@ -10040,6 +10040,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'unreachable' => 'No se puede conectar con la IA de exments.com. Inténtelo más tarde.',
             'not_configured' => 'No se ha configurado el host o el token.',
             'bad_response' => 'La IA de exments.com dio una respuesta inesperada. Compruebe el host.',
+            'disabled' => 'La conexión con la IA de exments.com está desactivada (Gestión de funciones).',
         ],
     ],
 ];

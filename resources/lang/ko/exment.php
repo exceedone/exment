@@ -10040,6 +10040,7 @@ ${document_summary}
             'unreachable' => 'exments.com AI에 연결할 수 없습니다. 잠시 후 다시 시도하세요.',
             'not_configured' => '연결 대상 또는 토큰이 설정되지 않았습니다.',
             'bad_response' => 'exments.com AI에서 예상하지 못한 응답이 왔습니다. 연결 대상을 확인하세요.',
+            'disabled' => 'exments.com AI 연결이 꺼져 있습니다(기능 관리).',
         ],
     ],
 ];

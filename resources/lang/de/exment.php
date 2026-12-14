@@ -10040,6 +10040,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'unreachable' => 'Die exments.com-KI ist nicht erreichbar. Versuchen Sie es später erneut.',
             'not_configured' => 'Host oder Token ist nicht festgelegt.',
             'bad_response' => 'Die exments.com-KI hat unerwartet geantwortet. Prüfen Sie den Host.',
+            'disabled' => 'Die Verbindung zur exments.com-KI ist ausgeschaltet (Funktionsverwaltung).',
         ],
     ],
 ];

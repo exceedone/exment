@@ -10066,6 +10066,7 @@ ${document_summary}
             'unreachable' => 'exments.com の AI につながりません。しばらくして、もう一度ためしてください。',
             'not_configured' => '接続先かトークンが設定されていません。',
             'bad_response' => 'exments.com の AI から、思っていない答えが返りました。接続先を確かめてください。',
+            'disabled' => 'exments.com の AI の接続がオフになっています（機能の管理）。',
         ],
     ],
 ];
