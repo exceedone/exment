@@ -1,5 +1,5 @@
 {{-- the page of the chatbot (ISS03119): the conversation is kept by the browser (the tab), the answers are shown as text --}}
-<div class="box box-default" data-ai-chat-url="{{ $url }}" data-ai-chat-history="{{ $history }}"
+<div class="box box-default" data-ai-chat-url="{{ $url }}" data-ai-chat-history="{{ $history }}" data-ai-chat-owner="{{ $owner }}"
     data-ai-chat-waiting="{{ exmtrans('ai_chat.waiting') }}"
     data-ai-chat-failed="{{ exmtrans('ai_feature.errors.api') }}">
     <style>
