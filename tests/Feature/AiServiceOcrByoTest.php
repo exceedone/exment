@@ -201,7 +201,7 @@ class AiServiceOcrByoTest extends FeatureTestBase
     /**
      * An error of the package with the status of the answer (as APIStatusException).
      */
-    protected function status(int $code): \RuntimeException
+    protected function statusError(int $code): \RuntimeException
     {
         return new class ($code) extends \RuntimeException {
             public ?int $status;
@@ -440,9 +440,9 @@ class AiServiceOcrByoTest extends FeatureTestBase
             ->assertStatus(422)->assertJson(['code' => 'byo_not_installed', 'message' => strval(exmtrans('ai_service.ocr.byo_errors.not_installed'))]);
 
         // busy, too many requests (the errors of the package, as the AI workers read them)
-        $client->messages->throw = $this->status(529);
+        $client->messages->throw = $this->statusError(529);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_unavailable']);
-        $client->messages->throw = $this->status(429);
+        $client->messages->throw = $this->statusError(429);
         $this->post($this->url(), ['file' => $this->upload()], static::AJAX)->assertStatus(422)->assertJson(['code' => 'byo_rate_limit']);
 
         // declined by the model, or an answer not of the form asked
