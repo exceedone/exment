@@ -28,8 +28,11 @@ class AiFeatureLog
         } catch (\Throwable $e) {
             $rows = [];
         }
+        // every record, with filters and as CSV (AiRecordController)
+        $link = '<p><a href="' . esc_html(admin_url('ai_usage/records')) . '" data-ai-records-link><i class="fa fa-list" aria-hidden="true"></i> '
+            . esc_html(exmtrans('ai_security.records.open')) . '</a></p>';
         if (count($rows) === 0) {
-            return '<p class="text-muted" data-ai-feature-sent>' . esc_html(exmtrans('ai_feature.sent.empty')) . '</p>';
+            return '<p class="text-muted" data-ai-feature-sent>' . esc_html(exmtrans('ai_feature.sent.empty')) . '</p>' . $link;
         }
         $html = '<p class="text-muted small">' . esc_html(exmtrans('ai_feature.sent.help', ['count' => static::ROWS])) . '</p>'
             . '<table class="table table-condensed" data-ai-feature-sent><thead><tr>';
@@ -55,7 +58,7 @@ class AiFeatureLog
                 . '<td>' . esc_html($status) . '</td>'
                 . '</tr>';
         }
-        return $html . '</tbody></table>';
+        return $html . '</tbody></table>' . $link;
     }
 
     protected static function targetName(?string $tableName): string

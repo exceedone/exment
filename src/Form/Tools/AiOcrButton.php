@@ -4,12 +4,14 @@ namespace Exceedone\Exment\Form\Tools;
 
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\AiFeatures\AiOcr;
+use Exceedone\Exment\Services\AiFeatures\AiOcrConsent;
 use ExmentAdminCore\Admin\Facades\Admin;
 
 /**
  * The button "Read with AI-OCR" on the form of a new row (ISS03119): the person picks a document, an
  * AI reads it (AiOcrController), and the values read fill the fields of the form (nothing is saved
- * by itself).
+ * by itself). The first time, the person agrees that the image goes to the AI as it is (it cannot
+ * be masked: AiOcrConsent).
  */
 class AiOcrButton
 {
@@ -32,6 +34,8 @@ class AiOcrButton
                 'data-ai-ocr-accept' => '.' . implode(',.', AiOcr::extensions()),
                 'data-ai-ocr-reading' => exmtrans('ai_ocr.reading'),
                 'data-ai-ocr-timeout' => exmtrans('ai_feature.errors.expired'),
+                // the first time: the person agrees that the image goes to the AI as it is (AiOcrConsent)
+                'data-ai-ocr-consent' => AiOcrConsent::given() ? '' : AiOcrConsent::text(),
             ],
         ])->render();
     }
@@ -46,6 +50,11 @@ $(document).off('click.exment_ai_ocr').on('click.exment_ai_ocr', '[data-ai-ocr-u
         return;
     }
     var url = String($button.data('ai-ocr-url'));
+    // the first time: an image cannot be masked, the person agrees that it goes to the AI as it is
+    var consent = String($button.attr('data-ai-ocr-consent') || '');
+    if (consent !== '' && !window.confirm(consent)) {
+        return;
+    }
     var started = 0;
     var done = function () {
         $button.removeClass('disabled');
@@ -110,12 +119,17 @@ $(document).off('click.exment_ai_ocr').on('click.exment_ai_ocr', '[data-ai-ocr-u
         var data = new FormData();
         data.append('file', file);
         data.append('_token', LA.token);
+        if (consent !== '') {
+            data.append('consent', '1');
+        }
         $button.addClass('disabled');
         started = Date.now();
         toastr.info($button.data('ai-ocr-reading'));
         $.ajax({url: url, method: 'POST', data: data, processData: false, contentType: false, dataType: 'json'})
             .done(function (res) {
                 if (res && res.result && res.request_id) {
+                    // agreed: not asked again on this page
+                    $button.attr('data-ai-ocr-consent', '');
                     poll(res.request_id, res.status === 'completed' ? 0 : 3000);
                     return;
                 }
