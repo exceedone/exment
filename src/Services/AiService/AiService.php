@@ -167,6 +167,33 @@ class AiService
     }
 
     /**
+     * Whether the service gives this site its results by push (as the last connection test said:
+     * site.callback). 8.0 only polls, so then the results cannot be asked for (404): the features
+     * that wait for a result (AI-OCR) are not offered, and the page warns.
+     */
+    public static function siteNeedsPoll(): bool
+    {
+        try {
+            return strval(System::ai_service_site_callback()) === static::CALLBACK_PUSH;
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    /**
+     * Keep how the service gives this site its results (site.callback of GET /api/ai/site); null:
+     * not known (the host or the token changed).
+     */
+    public static function rememberSiteCallback(?string $callback): void
+    {
+        $value = in_array($callback, [static::CALLBACK_POLL, static::CALLBACK_PUSH], true) ? $callback : null;
+        if (System::ai_service_site_callback() !== $value) {
+            System::ai_service_site_callback($value);
+            System::clearCache();
+        }
+    }
+
+    /**
      * The secret the service signs the callbacks with (the server only; not the token).
      */
     public static function callbackSecret(): ?string

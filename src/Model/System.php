@@ -190,6 +190,7 @@ use Cache;
  * @method static string|void ai_service_key($arg = null)
  * @method static \Carbon\Carbon|void ai_service_token_notice_at($arg = null)
  * @method static string|void ai_service_ocr($arg = null)
+ * @method static string|void ai_service_site_callback($arg = null)
  * @method static string|void system_line_oa_basic_id($arg = null)
  * @method static boolean|void safety_check_auto_enabled($arg = null)
  * @method static int|void safety_check_min_scale($arg = null)
