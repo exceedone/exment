@@ -21,6 +21,9 @@ class ImportStep2CompatibilityTest extends UnitTestBase
 {
     protected const VOLATILE = ['id', 'suuid', 'created_at', 'updated_at', 'deleted_at', 'created_user_id', 'updated_user_id', 'auto_number'];
 
+    /**
+     * @var array<mixed>|null
+     */
     protected ?array $queryLog = null;
 
     protected function setUp(): void
@@ -263,6 +266,10 @@ class ImportStep2CompatibilityTest extends UnitTestBase
         }
     }
 
+    /**
+     * @param array<mixed> $expected
+     * @param array<mixed> $actual
+     */
     protected function firstDifference(array $expected, array $actual): string
     {
         foreach ($expected as $i => $value) {

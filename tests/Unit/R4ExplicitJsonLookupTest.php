@@ -82,6 +82,10 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
         return [$result, $log];
     }
 
+    /**
+     * @param array<mixed> $log
+     * @return array<mixed>
+     */
     protected function matching(array $log, string $needle): array
     {
         return array_values(array_filter($log, function ($q) use ($needle) {
@@ -89,7 +93,11 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
         }));
     }
 
-    /** The first query carrying $needle; fails with every logged query otherwise. */
+    /**
+     * The first query carrying $needle; fails with every logged query otherwise.
+     * @param array<mixed> $log
+     * @return array<mixed>
+     */
     protected function one(array $log, string $needle): array
     {
         $found = $this->matching($log, $needle);
@@ -97,7 +105,11 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
         return $found[0];
     }
 
-    /** Distinct text values "p11-<tag>-<id>" on the given rows, so a lookup by text is unique. */
+    /**
+     * Distinct text values "p11-<tag>-<id>" on the given rows, so a lookup by text is unique.
+     * @param array<mixed> $ids
+     * @return array<mixed>
+     */
     protected function uniqueTexts(CustomTable $table, array $ids, string $tag, string $key = 'text'): array
     {
         $texts = [];
@@ -140,6 +152,9 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
         \DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]);
     }
 
+    /**
+     * @param array<mixed> $value
+     */
     protected function insertRow(CustomTable $table, array $value): int
     {
         $now = \Carbon\Carbon::now();
@@ -149,7 +164,10 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
         ]));
     }
 
-    /** First login (user2, dev users) that sees only part of $table, with the ids it sees. */
+    /**
+     * First login (user2, dev users) that sees only part of $table, with the ids it sees.
+     * @return array<mixed>
+     */
     protected function restrictedLogin(CustomTable $table): array
     {
         $all = \DB::table(getDBTableName($table))->whereNull('deleted_at')->count();
@@ -397,6 +415,9 @@ class R4ExplicitJsonLookupTest extends UnitTestBase
 
     // ------------------------------------------ R4-e SyncMeiliReferencesJob
 
+    /**
+     * @param array<mixed> $columns
+     */
     protected function referencing(CustomTable $table, array $columns, int $valueId)
     {
         $method = new \ReflectionMethod(SyncMeiliReferencesJob::class, 'referencingQuery');

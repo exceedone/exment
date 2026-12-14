@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  */
 class DateMarkBoundaryTest extends UnitTestBase
 {
+    /**
+     * @return array<mixed>
+     */
     private function where(string $mark, bool $isDatetime, string $day = '2026-12-05'): array
     {
         $query = DB::table('custom_tables')->whereDateMarkExment('created_at', Carbon::parse($day), $mark, $isDatetime);

@@ -95,6 +95,9 @@ class CustomItemQueryPurposeTest extends UnitTestBase
         return $not ? '(' . $e . ' is not null AND json_type(' . $e . ') != ' . static::jsonNullType() . ')' : '(' . $e . ' is null OR json_type(' . $e . ') = ' . static::jsonNullType() . ')';
     }
 
+    /**
+     * @return array<mixed>
+     */
     protected function filterSql(int $option, CustomItem $item, $value = null): array
     {
         $query = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes();

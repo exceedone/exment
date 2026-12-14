@@ -239,6 +239,10 @@ class ImportSelectTablePreloadTest extends UnitTestBase
         $this->assertSame(3, ImportSelectTablePreload::preload($table, [$row((int)$ids[0]), $row("{$ids[1]}, {$ids[2]}"), $row([$ids[0], 'x'])]));
     }
 
+    /**
+     * @param array<mixed> $rows
+     * @return array<mixed>
+     */
     protected function runValidation(string $provider, CustomTable $table, array $rows): array
     {
         $this->clearModelCache();
@@ -271,6 +275,7 @@ class ImportSelectTablePreloadTest extends UnitTestBase
      * @param array<int, string> $viewAll
      * @param array<int, string> $edit
      * @param array<int, string> $users
+     * @return array<mixed>
      */
     protected function limitRows(CustomTable $table, array $viewAll, array $edit, array $users, int $nViewAll, int $nEdit, int $nUsers): array
     {
