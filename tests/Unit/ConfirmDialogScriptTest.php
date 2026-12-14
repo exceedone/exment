@@ -57,6 +57,23 @@ class ConfirmDialogScriptTest extends UnitTestBase
         $this->assertStringNotContainsString('Can', $outside);
     }
 
+    /**
+     * #3039: the text of the confirm dialog of an operation, a plugin, a copy and so on, as the script
+     * reads it back, has no "\r\n" left as letters in any language.
+     */
+    public function testTheConfirmExecuteTextInEveryLanguage(): void
+    {
+        $dirs = glob(dirname(__DIR__, 2) . '/resources/lang/*', GLOB_ONLYDIR) ?: [];
+        $this->assertNotEmpty($dirs);
+        foreach ($dirs as $dir) {
+            $locale = basename($dir);
+            app()->setLocale($locale);
+            $text = sprintf(exmtrans('common.message.confirm_execute'), 'X');
+            $this->assertStringContainsString('X', $text, $locale);
+            $this->assertStringNotContainsString('\\', strval(json_decode(esc_js_string($text))), $locale);
+        }
+    }
+
     public function testNoWordOfADialogIsPutBetweenQuotesAsItIs(): void
     {
         $src = dirname(__DIR__, 2) . '/src';

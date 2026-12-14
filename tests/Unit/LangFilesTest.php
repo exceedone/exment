@@ -134,6 +134,28 @@ class LangFilesTest extends TestCase
     }
 
     /**
+     * "\r\n" between single quotes stays a backslash and a letter: the screen shows "\r\n" as it is
+     * (#3039, the confirm dialog of common.message.confirm_execute in Japanese). A line break of a
+     * translation is written between double quotes.
+     */
+    public function testNoEscapeSequenceIsLeftAsItIs(): void
+    {
+        $found = [];
+        foreach (['resources/lang', 'resources/lang_vendor'] as $root) {
+            foreach (static::localeDirs($root) as $locale => $dir) {
+                foreach (glob($dir . '/*.php') ?: [] as $path) {
+                    foreach (static::flatten(require $path) as $key => $value) {
+                        if (is_string($value) && preg_match('/\\\\[nrt]/', $value) === 1) {
+                            $found[] = "$root/$locale/" . basename($path) . " $key";
+                        }
+                    }
+                }
+            }
+        }
+        $this->assertSame([], $found, 'a backslash and n, r or t left as it is in a translation');
+    }
+
+    /**
      * Template lang.json files only translate names and texts; the identifiers
      * (table_name, column_name, suuid, menu_name ...) must be the same in every language.
      */
