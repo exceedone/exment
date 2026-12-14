@@ -174,6 +174,13 @@ class AiServiceOcrByoTest extends FeatureTestBase
         $this->assertTrue(AiServiceOcr::available($this->table()));
         $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertSee('data-ai-ocr-url', false);
 
+        // a site exments.com calls back (needs poll): only for the AI of exments.com, not BYO AI
+        System::ai_service_site_callback(AiService::CALLBACK_PUSH);
+        System::clearCache();
+        $this->assertTrue(AiServiceOcr::available($this->table()));
+        System::ai_service_site_callback(null);
+        System::clearCache();
+
         // the AI workers off: none
         $this->features(false, false);
         $this->assertNull(AiServiceFeatures::via(AiServiceFeatures::OCR));
@@ -258,7 +265,7 @@ class AiServiceOcrByoTest extends FeatureTestBase
         Http::fake([static::MESSAGES_URL => Http::response($this->answer([
             $text->column_name => 'ACME Inc.',
             $valtext->column_name => 'BAR',
-            $date->column_name => '2027年4月5日',
+            $date->column_name => '令和9年4月5日',
         ]), 200)]);
         $contents = "\x89PNG\r\n\x1a\nfake image";
 

@@ -10099,6 +10099,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'bad_response' => 'AI của exments.com trả lời không như mong đợi. Hãy kiểm tra máy chủ.',
             'disabled' => 'Kết nối AI của exments.com đang tắt (Quản lý chức năng).',
             'unsupported_version' => 'AI của exments.com trả lời theo dạng mới hơn. Hãy cập nhật Exment (unsupported_version).',
+            'needs_poll' => 'Kết nối này cần polling: exments.com gửi kết quả của site này bằng callback, nhưng Exment 8.0 không nhận callback nên không dùng được AI-OCR. Hãy nhờ exments.com chuyển site sang polling (needs_poll).',
         ],
     ],
 ];

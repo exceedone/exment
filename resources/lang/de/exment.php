@@ -10099,6 +10099,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'bad_response' => 'Die exments.com-KI hat unerwartet geantwortet. Prüfen Sie den Host.',
             'disabled' => 'Die Verbindung zur exments.com-KI ist ausgeschaltet (Funktionsverwaltung).',
             'unsupported_version' => 'Die exments.com-KI hat in einem neueren Format geantwortet. Aktualisieren Sie Exment (unsupported_version).',
+            'needs_poll' => 'Diese Verbindung erfordert Polling: exments.com sendet die Ergebnisse dieser Site per Callback, den Exment 8.0 nicht empfängt, daher kann AI-OCR nicht verwendet werden. Bitten Sie exments.com, die Site auf Polling umzustellen (needs_poll).',
         ],
     ],
 ];

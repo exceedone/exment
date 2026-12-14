@@ -10126,6 +10126,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'bad_response' => 'The exments.com AI gave an unexpected answer. Check the host.',
             'disabled' => 'The connection to the exments.com AI is turned off (Feature management).',
             'unsupported_version' => 'The exments.com AI answered in a newer format. Update Exment (unsupported_version).',
+            'needs_poll' => 'This connection needs polling: exments.com sends the results of this site by callback, which Exment 8.0 does not receive, so AI-OCR cannot be used. Ask exments.com to set the site to polling (needs_poll).',
         ],
     ],
 ];

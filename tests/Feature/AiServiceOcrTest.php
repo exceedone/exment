@@ -72,6 +72,7 @@ class AiServiceOcrTest extends FeatureTestBase
         Carbon::setTestNow();
         AiServiceRequests::$client = null;
         System::ai_service_ocr(null);
+        System::ai_service_site_callback(null);
         config($this->kept);
         System::clearCache();
         AiMasking::reset();
@@ -461,6 +462,55 @@ class AiServiceOcrTest extends FeatureTestBase
         ]);
     }
 
+    public function testASiteTheServiceCallsBackHasNoOcr(): void
+    {
+        $this->choose(AiServiceFeatures::SERVICE);
+        /** @var string $callback */
+        $callback = 'push';
+        Http::fake(function (ClientRequest $request) use (&$callback) {
+            if (str_ends_with($request->url(), '/api/ai/site')) {
+                return Http::response([
+                    'site' => ['uuid' => 'saas-uuid-1', 'name' => 'SaaS site', 'kind' => 'saas', 'callback' => $callback],
+                    'subscription' => ['active' => true, 'plan' => 'Pro', 'period_end' => null],
+                    'features' => ['ocr' => true],
+                    'credits' => ['available' => 1000],
+                    'token' => [],
+                ], 200);
+            }
+            return Http::response(['request_id' => $this->part($request, 'request_id'), 'status' => 'accepted'], 202);
+        });
+        $this->login();
+        $this->assertTrue(AiServiceOcr::available($this->table()));
+
+        // the connection test says push: kept beyond the cache of the site
+        \Exceedone\Exment\Services\AiService\AiServiceClient::make()->site(true);
+        System::clearCache();
+        $this->assertSame(AiService::CALLBACK_PUSH, System::ai_service_site_callback());
+        $this->assertTrue(AiService::siteNeedsPoll());
+        // no button, nothing sent, and the page warns the administrators
+        $this->assertFalse(AiServiceOcr::available($this->table()));
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()->assertDontSee('data-ai-ocr-url', false);
+        $this->post($this->url(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(422)
+            ->assertJson(['code' => AiServiceException::NEEDS_POLL, 'message' => strval(exmtrans('ai_service.errors.needs_poll'))]);
+        Http::assertNotSent(fn (ClientRequest $request) => str_contains($request->url(), OcrMarketShape::PATH));
+        $this->get(admin_url('ai_service'))->assertOk()->assertSee('data-ai-service-needs-poll', false);
+
+        // set to poll on exments.com: the next test gives it back
+        $callback = 'poll';
+        \Exceedone\Exment\Services\AiService\AiServiceClient::make()->site(true);
+        System::clearCache();
+        $this->assertFalse(AiService::siteNeedsPoll());
+        $this->assertTrue(AiServiceOcr::available($this->table()));
+        $this->get(admin_url('ai_service'))->assertOk()->assertDontSee('data-ai-service-needs-poll', false);
+
+        // another host or token: not known any more
+        System::ai_service_site_callback(AiService::CALLBACK_PUSH);
+        \Exceedone\Exment\Services\AiService\AiServiceClient::forgetSite();
+        System::clearCache();
+        $this->assertNull(System::ai_service_site_callback());
+    }
+
     public function testTheCodesOfTheService(): void
     {
         $this->assertSame('insufficient_credits', AiServiceException::codeOf(429, null, false, 'insufficient_credits'));
@@ -469,6 +519,9 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('rate_limited', AiServiceException::codeOf(429, null, false, 'Too Many Attempts.'));
         $this->assertSame('rate_limited', AiServiceException::codeOf(429, null));
         $this->assertSame('site_inactive', AiServiceException::codeOf(403, 'site_inactive', false, 'insufficient_credits'));
+        // the market refuses a version of the request it does not read
+        $this->assertSame('unsupported_version', AiServiceException::codeOf(422, 'unsupported_version'));
+        $this->assertSame(strval(exmtrans('ai_service.errors.unsupported_version')), AiServiceOcr::failureText('unsupported_version'));
 
         $this->assertSame('ocr_input_unavailable', AiServiceException::resultCode(['error' => ['code' => 'ocr_input_unavailable', 'message' => 'x'], 'error_code' => null]));
         $this->assertSame('insufficient_credits', AiServiceException::resultCode(['error' => 'credit_insufficient']));
@@ -550,6 +603,13 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('2027-04-05', AiServiceOcr::normalize($date, '2027-04-05 10:00'));
         $this->assertNull(AiServiceOcr::normalize($date, '2027-02-30'));
         $this->assertNull(AiServiceOcr::normalize($date, 'April 5'));
+        // the years of the Japanese eras
+        $this->assertSame('2025-11-03', AiServiceOcr::normalize($date, '令和7年11月3日'));
+        $this->assertSame('2019-05-01', AiServiceOcr::normalize($date, '令和元年5月1日'));
+        $this->assertSame('1989-01-08', AiServiceOcr::normalize($date, '平成元年1月8日'));
+        $this->assertSame('2019-04-30', AiServiceOcr::normalize($date, '平成31年4月30日'));
+        $this->assertSame('1988-12-31', AiServiceOcr::normalize($date, '昭和 63 年 12 月 31 日'));
+        $this->assertSame('2025-11-03', AiServiceOcr::normalize($date, '令和７年１１月３日'));
 
         $datetime = $this->column(ColumnType::DATETIME);
         $this->assertSame('2027-04-05 09:30:00', AiServiceOcr::normalize($datetime, '2027/04/05 9:30'));
@@ -557,6 +617,8 @@ class AiServiceOcrTest extends FeatureTestBase
         $this->assertSame('2027-04-05 15:05:00', AiServiceOcr::normalize($datetime, '2027年4月5日 午後3時5分'));
         $this->assertSame('2027-04-05 15:05:00', AiServiceOcr::normalize($datetime, '2027年4月5日午後3時5分'));
         $this->assertSame('2027-04-05 00:00:00', AiServiceOcr::normalize($datetime, '2027-04-05'));
+        $this->assertSame('2025-11-03 10:00:00', AiServiceOcr::normalize($datetime, '令和7年11月3日 10:00'));
+        $this->assertSame('2019-05-01 15:30:00', AiServiceOcr::normalize($datetime, '令和元年5月1日午後3時30分'));
         $this->assertNull(AiServiceOcr::normalize($datetime, '2027-04-05 25:00'));
 
         $time = $this->column(ColumnType::TIME);

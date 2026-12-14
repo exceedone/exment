@@ -28,8 +28,10 @@ class AiServiceException extends \RuntimeException
     public const BAD_RESPONSE = 'bad_response';
     /** The feature "exments.com AI connection" is off: nothing is sent. */
     public const DISABLED = 'disabled';
-    /** A result in a shape newer than this site reads (its version): update Exment. */
+    /** A result in a shape newer than this site reads (its version): update Exment. Also an error of the service. */
     public const UNSUPPORTED_VERSION = 'unsupported_version';
+    /** The service gives this site its results by push (site.callback); 8.0 only polls. */
+    public const NEEDS_POLL = 'needs_poll';
 
     /**
      * Other names the service may give a code of the contract: read as that code.
@@ -42,13 +44,13 @@ class AiServiceException extends \RuntimeException
 
     public const SERVICE_CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
-        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND,
+        self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND, self::UNSUPPORTED_VERSION,
     ];
 
     public const CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
         self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND,
-        self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE, self::DISABLED, self::UNSUPPORTED_VERSION,
+        self::UNREACHABLE, self::NOT_CONFIGURED, self::BAD_RESPONSE, self::DISABLED, self::UNSUPPORTED_VERSION, self::NEEDS_POLL,
     ];
 
     /** The token is not taken (wrong, revoked, or without the ability): the administrators are told. */

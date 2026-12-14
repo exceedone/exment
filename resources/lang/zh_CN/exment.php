@@ -10099,6 +10099,7 @@ ${document_summary}
             'bad_response' => 'exments.com AI 返回了意外的响应。请检查连接地址。',
             'disabled' => 'exments.com AI 的连接已关闭（功能管理）。',
             'unsupported_version' => 'exments.com AI 以更新的格式作答。请更新 Exment（unsupported_version）。',
+            'needs_poll' => '此连接需要轮询：exments.com 以回调方式发送此站点的结果，但 Exment 8.0 不接收回调，因此无法使用 AI-OCR。请联系 exments.com 将站点改为轮询（needs_poll）。',
         ],
     ],
 ];

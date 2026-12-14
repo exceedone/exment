@@ -58,7 +58,10 @@ class AiServiceOcr
      */
     public static function available(CustomTable $table): bool
     {
-        return !is_null(AiServiceFeatures::via(AiServiceFeatures::OCR))
+        $via = AiServiceFeatures::via(AiServiceFeatures::OCR);
+        // a site the service calls back cannot use the AI of exments.com (8.0 only polls); BYO AI is not concerned
+        return !is_null($via)
+            && ($via === AiServiceFeatures::BYO || !AiService::siteNeedsPoll())
             && !AiDataFilter::tableHidden($table)
             && count(static::columns($table)) > 0;
     }
@@ -150,6 +153,10 @@ class AiServiceOcr
         }
         if ($via === AiServiceFeatures::BYO) {
             return static::submitByo($table, $contents, $filename);
+        }
+        // the result of a site the service calls back cannot be asked for (8.0 only polls)
+        if (AiService::siteNeedsPoll()) {
+            throw new AiServiceException(AiServiceException::NEEDS_POLL);
         }
         AiMasking::takeTotal();
         $fields = static::fields($table);
@@ -365,7 +372,7 @@ class AiServiceOcr
      */
     protected static function dateParts(string $value): ?array
     {
-        $text = trim(mb_convert_kana($value, 'as'));
+        $text = static::westernYear(trim(mb_convert_kana($value, 'as')));
         if (preg_match('/\A(\d{4})\s*[\-\/\.年]\s*(\d{1,2})\s*[\-\/\.月]\s*(\d{1,2})\s*日?(?:\s*\([^)]*\))?(?:(?:[\sT]+|(?=午))(.+))?\z/u', $text, $match) !== 1) {
             return null;
         }
@@ -381,6 +388,19 @@ class AiServiceOcr
             }
         }
         return ['date' => $date, 'time' => $time];
+    }
+
+    /**
+     * The year of a Japanese era as the western year: 令和7年 → 2025年, 平成元年 → 1989年 (Meiji to
+     * Reiwa). Other text as it is.
+     */
+    protected static function westernYear(string $text): string
+    {
+        $eras = ['明治' => 1868, '大正' => 1912, '昭和' => 1926, '平成' => 1989, '令和' => 2019];
+        return strval(preg_replace_callback('/\A(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年/u', function ($match) use ($eras) {
+            $year = $match[2] === '元' ? 1 : intval($match[2]);
+            return strval($eras[$match[1]] + $year - 1) . '年';
+        }, $text));
     }
 
     /**
