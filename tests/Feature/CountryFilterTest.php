@@ -380,4 +380,48 @@ class CountryFilterTest extends FeatureTestBase
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk()
             ->assertSee('<option value="DE"  selected >', false)->assertDontSee('<option value="US"  selected >', false);
     }
+
+    /**
+     * No data of the ranges yet: all the countries known by name can be chosen (and saved as
+     * codes), with a note near the field; with the data, the countries of the data.
+     */
+    public function testAllCountriesCanBeChosenBeforeTheData(): void
+    {
+        $known = CountryFilter::knownCodes();
+        $this->assertGreaterThanOrEqual(249, count($known));
+        foreach (['JP', 'RU', 'BR', 'US'] as $code) {
+            $this->assertContains($code, $known);
+        }
+
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        System::clearRequestSession();
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        // with the data: its countries only, no note
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk()
+            ->assertSee('<option value="DE"', false)->assertDontSee('<option value="RU"', false)->assertDontSee('data-countries-no-data', false);
+
+        // without it
+        $empty = $this->dir . '-empty';
+        config(['exment.country_filter.data_path' => $empty]);
+        Cache::flush();
+        try {
+            $this->assertFalse(CountryData::exists());
+            $response = $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->get(admin_url('country_filter'))->assertOk();
+            foreach (['RU', 'BR', 'JP'] as $code) {
+                $response->assertSee('<option value="' . $code . '"', false)->assertSee('>' . e(CountryFilter::label($code)) . '</option>', false);
+            }
+            $response->assertSee('data-countries-no-data="1"', false)
+                ->assertSee(e(exmtrans('country_filter.fields.countries_no_data', ['button' => exmtrans('country_filter.update_now')])), false);
+            $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->post(admin_url('country_filter'), [
+                'on' => '1', 'countries' => ['ru', 'BR'], 'scope' => 'all', 'ips' => '',
+            ])->assertRedirect();
+            System::clearCache();
+            $this->assertSame(['RU', 'BR'], CountryFilter::settings()['countries']);
+        } finally {
+            foreach (glob($empty . '/*') ?: [] as $file) {
+                @unlink($file);
+            }
+            @rmdir($empty);
+        }
+    }
 }

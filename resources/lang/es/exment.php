@@ -9324,6 +9324,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'countries_no_result' => 'No se encontró ningún país',
             'countries_only' => 'Solo :name',
             'countries_clear' => 'Quitar todos',
+            'countries_no_data' => 'Todavía no hay datos de los rangos de IP de los países. Obténgalos con [:button] para que funcione la comprobación por país.',
             'unknown' => 'Permitir también las direcciones IP de país desconocido',
             'ips' => 'Direcciones IP siempre permitidas, sea cual sea el país',
             'ips_help' => 'Una por línea; también rangos (como 192.0.2.0/24). Las IP fijas de la empresa o las sedes evitan quedarse sin acceso. Al principio contiene las redes internas (como 10.0.0.0/8); si el sitio no está detrás de un proxy, puede quitarlas.',

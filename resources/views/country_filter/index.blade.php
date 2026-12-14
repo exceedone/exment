@@ -54,17 +54,21 @@
             <div class="form-group row"><label class="col-sm-3 control-label">{{ exmtrans('country_filter.fields.countries') }}</label>
                 <div class="col-sm-9" id="country-filter-countries">
                     {{-- searched by the name or the code (select2); the codes are what is saved --}}
+                    {{-- above the field: the list of select2 opens below it and would hide them --}}
+                    <div style="margin-bottom:6px">
+                        <button type="button" class="btn btn-default btn-sm" data-countries-only="JP">{{ exmtrans('country_filter.fields.countries_only', ['name' => $japan]) }}</button>
+                        <button type="button" class="btn btn-default btn-sm" data-countries-clear="1">{{ exmtrans('country_filter.fields.countries_clear') }}</button>
+                    </div>
                     <select name="countries[]" multiple class="form-control" style="min-height:160px" data-countries="1"
                         data-placeholder="{{ exmtrans('country_filter.fields.countries_placeholder') }}" data-no-result="{{ exmtrans('country_filter.fields.countries_no_result') }}">
                         @foreach($countries as $code => $label)
                             <option value="{{ $code }}" @if(in_array($code, (array)old('countries', $settings['countries']), true)) selected @endif>{{ $label }}</option>
                         @endforeach
                     </select>
-                    <div style="margin-top:6px">
-                        <button type="button" class="btn btn-default btn-sm" data-countries-only="JP">{{ exmtrans('country_filter.fields.countries_only', ['name' => $japan]) }}</button>
-                        <button type="button" class="btn btn-default btn-sm" data-countries-clear="1">{{ exmtrans('country_filter.fields.countries_clear') }}</button>
-                    </div>
                     <p class="help-block">{{ exmtrans('country_filter.fields.countries_help') }}</p>
+                    @if(!$hasData)
+                    <p class="help-block text-warning" data-countries-no-data="1">{{ exmtrans('country_filter.fields.countries_no_data', ['button' => exmtrans('country_filter.update_now')]) }}</p>
+                    @endif
                 </div></div>
             <div class="form-group row"><div class="col-sm-offset-3 col-sm-9">
                 <label class="checkbox-inline"><input type="checkbox" name="unknown" value="1" @if(old('unknown', $settings['unknown'])) checked @endif> {{ exmtrans('country_filter.fields.unknown') }}</label>
