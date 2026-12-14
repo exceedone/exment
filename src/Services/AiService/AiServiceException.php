@@ -30,7 +30,7 @@ class AiServiceException extends \RuntimeException
     public const DISABLED = 'disabled';
     /** A result in a shape newer than this site reads (its version): update Exment. Also an error of the service. */
     public const UNSUPPORTED_VERSION = 'unsupported_version';
-    /** The service gives this site its results by push (site.callback); 8.0 only polls. */
+    /** The service gives this site its results by push (site.callback, or its 422 needs_poll); 8.0 only polls. */
     public const NEEDS_POLL = 'needs_poll';
 
     /**
@@ -45,6 +45,7 @@ class AiServiceException extends \RuntimeException
     public const SERVICE_CODES = [
         self::INVALID_TOKEN, self::MISSING_ABILITY, self::NO_SUBSCRIPTION, self::FEATURE_NOT_IN_PLAN, self::SITE_INACTIVE,
         self::INSUFFICIENT_CREDITS, self::RATE_LIMITED, self::EXPIRED, self::NOT_FOUND, self::UNSUPPORTED_VERSION,
+        self::NEEDS_POLL,
     ];
 
     public const CODES = [
