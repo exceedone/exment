@@ -6149,10 +6149,10 @@ IP 地址: :ip
             'mcp_build_help' => 'AI 通过 MCP 创建新表、向已有的表添加列和列表视图、把表加入菜单，并创建表之间的关联、工作流、通知和试用数据（试用数据：可向该表添加数据的用户，使用带有“登记、更新和删除数据”范围的密钥）：先给出方案，由人确认，再按方案执行。不会更改已有的内容，也不会删除任何内容。供系统管理员使用带有“创建表”范围的密钥。创建的内容会记录在操作日志中。',
             'ai_agent' => 'BYO AI：AI 代理',
             'ai_agent_help' => 'AI 完成工作流某个步骤（或插件）的一部分工作：读取数据和所选的表，并在所选的列中写入草稿（回复、备注）。由人来检查、修改并推进工作。所选表的数据会发送到 AI 服务。供系统管理员使用。',
-            'ai_ocr' => 'BYO AI：AI-OCR',
-            'ai_ocr_help' => '在新建数据的页面显示“用 AI-OCR 读取”按钮：AI 读取文档（图片或 PDF），并把找到的值填入各项目。由人确认后保存。使用 BYO AI（自己密钥的 AI：与 AI 代理相同的提供方、密钥和防护），仅在“BYO AI：防护”页面选择了能读取图片和 PDF 的模型时可用。文档会原样发送到 AI 服务；列名和选项经过遮盖后发送，不发送文件名。',
-            'ai_chat' => 'BYO AI：聊天机器人',
-            'ai_chat_help' => '在页面上方显示聊天机器人按钮，可以向 AI 提问。问题和之前的对话（最多 10 轮）经过遮盖后发送到 AI 服务。不发送 Exment 的数据（表、数据、文件）。使用 BYO AI（自己密钥的 AI：与 AI 代理相同的提供方、密钥和防护），仅在“BYO AI：防护”页面选择了模型时可用。',
+            'byo_ai_ocr' => 'BYO AI：AI-OCR',
+            'byo_ai_ocr_help' => '在新建数据的页面显示“用 AI-OCR 读取”按钮：AI 读取文档（图片或 PDF），并把找到的值填入各项目。由人确认后保存。使用 BYO AI（自己密钥的 AI：与 AI 代理相同的提供方、密钥和防护），仅在“BYO AI：防护”页面选择了能读取图片和 PDF 的模型时可用。文档会原样发送到 AI 服务；列名和选项经过遮盖后发送，不发送文件名。',
+            'byo_ai_chat' => 'BYO AI：聊天机器人',
+            'byo_ai_chat_help' => '在页面上方显示聊天机器人按钮，可以向 AI 提问。问题和之前的对话（最多 10 轮）经过遮盖后发送到 AI 服务。不发送 Exment 的数据（表、数据、文件）。使用 BYO AI（自己密钥的 AI：与 AI 代理相同的提供方、密钥和防护），仅在“BYO AI：防护”页面选择了模型时可用。',
             'template_plugins' => '模板中的插件',
             'template_plugins_help' => '导出的模板携带其表所需的插件（如事件插件），以便在另一个站点与模板一起安装。插件是在站点上运行的程序：携带的插件仅在系统管理员导入时查看列表并选择“同时安装插件”时，经过与上传插件相同的检查后安装。在禁止上传插件的站点不会安装，已有相同或更新版本时也不会安装。导入时会说明未安装的插件，安装的内容会记录在操作日志中。',
             'safety_check' => '安全确认',
@@ -9308,6 +9308,7 @@ ${document_summary}
         'inactive' => '未拦截',
         'your_ip' => '您的 IP 地址',
         'unknown_country' => '国家/地区未知',
+        'country_label' => ':name（:code）',
         'data' => '国家/地区数据（IPv4 / IPv6 范围）',
         'failures' => '已连续 :days 次未能重新获取（正在使用之前的数据）',
         'blocked_today' => '今日拦截数',
@@ -9315,14 +9316,19 @@ ${document_summary}
         'trusts_every_proxy' => '服务器信任所有代理（ADMIN_TRUST_PROXY_IPS 为“*”）。任何人都能写入 X-Forwarded-For，因此按国家/地区限制访问不可靠。请只填写前端负载均衡器或代理的 IP。在此设置下，任何人都能冒充“始终放行的 IP”中的内部 IP，因此 Exment 会用连接本身的 IP 来比对该列表。请按 IP 信任代理，或从列表中删除内部范围。',
         'inside_ip' => '您的 IP 地址（:ip）属于内部网络。如果网站位于代理或负载均衡器之后却没有设置 ADMIN_TRUST_PROXY_IPS，所有人都会显示为此地址，按国家/地区将不会拦截任何访问（若此地址在“始终放行的 IP”中，所有人都会通过）。',
         'error_help' => '判定国家/地区时发生错误的，将放行该请求（IP 限制和登录仍然有效）。',
-        'update_now' => '立即重新获取',
-        'updated' => '已重新获取国家/地区数据',
-        'update_failed' => '未能重新获取国家/地区数据（仍使用之前的数据）',
+        'update_now' => '立即更新',
+        'updated' => '已更新国家/地区数据',
+        'update_failed' => '未能更新国家/地区数据（仍使用之前的数据）',
         'settings' => '设置',
         'fields' => [
             'on' => '使用按国家/地区限制访问',
             'countries' => '允许的国家/地区',
-            'countries_help' => '按住 Ctrl（Mac 为 ⌘）可选择多个。',
+            'countries_help' => '输入国家/地区名称或代码即可搜索。可以选择多个；点击 × 即可移除。',
+            'countries_placeholder' => '按名称或代码搜索（如 JP）',
+            'countries_no_result' => '未找到国家/地区',
+            'countries_only' => '仅:name',
+            'countries_clear' => '全部移除',
+            'countries_no_data' => '尚无各国家/地区的 IP 范围数据。点击［:button］获取后，即可按国家/地区进行判定。',
             'unknown' => '也允许国家/地区未知的 IP 地址',
             'ips' => '不论国家/地区始终允许的 IP 地址',
             'ips_help' => '每行一个；也可以写范围（如 192.0.2.0/24）。填写公司或分支机构的固定 IP，可防止被拒之门外。初始已包含内部网络（如 10.0.0.0/8）；如果网站不在代理之后，可以删除。',
@@ -9340,7 +9346,7 @@ ${document_summary}
         'self_blocked' => '按此设置，您的 IP 地址（:ip，:country）将被拦截。请添加国家/地区，或将该 IP 地址填入“不论国家/地区始终允许的 IP 地址”。如仍要保存，请勾选下方的确认项。',
         'way_back' => '如果被拒之门外，可在服务器上运行 php artisan exment:country-filter --disable，或在 .env 中写入 EXMENT_COUNTRY_FILTER_DISABLED=true，即可解除限制。',
         'disabled_by_server' => '按国家/地区限制访问已被服务器设置（EXMENT_COUNTRY_FILTER_DISABLED）停用。',
-        'no_data' => '没有国家/地区数据。在获得数据之前，按国家/地区限制访问不会拦截任何访问。请点击“立即重新获取”（服务器需要能够访问外部网络）。',
+        'no_data' => '没有国家/地区数据。在获得数据之前，按国家/地区限制访问不会拦截任何访问。请点击“立即更新”（服务器需要能够访问外部网络）。',
         'failed_subject' => '未能重新获取国家/地区数据',
         'failed_body' => '“按国家/地区限制访问”的数据已连续 :days 天未能重新获取，正在使用之前的数据。请检查服务器能否访问外部网络。',
         'htaccess' => [
@@ -10057,7 +10063,7 @@ ${document_summary}
             'private_blocked' => '此服务器不能使用内部地址（localhost、私有地址）。',
         ],
     ],
-    'ai_ocr' => [
+    'byo_ai_ocr' => [
         'button' => '用 AI-OCR 读取',
         'reading' => 'AI 正在读取文档，请稍候。',
         'filled' => '已从文档填入 :count 个项目。请确认后再保存。',
@@ -10065,7 +10071,7 @@ ${document_summary}
         'file_invalid_image' => '此模型可读取的文件为图片（jpg、png、gif、webp），最大 :image（不能读取 PDF）。',
         'no_columns' => '此表没有 AI-OCR 能读取的列。',
     ],
-    'ai_feature' => [
+    'byo_ai_feature' => [
         'errors' => [
             'not_installed' => '未安装调用 AI 的软件包（anthropic-ai/sdk）。请通知系统管理员。',
             'no_key' => '没有 AI 的密钥。请通知系统管理员。',
@@ -10104,7 +10110,7 @@ ${document_summary}
             'chat' => '聊天机器人',
         ],
     ],
-    'ai_chat' => [
+    'byo_ai_chat' => [
         'header' => '聊天机器人',
         'description' => '可以向 AI 提问。对话只保留在此标签页中，不保存在服务器上。',
         'clear' => '清除对话',

@@ -37,9 +37,9 @@ use Exceedone\Exment\Services\Features;
  *   many were masked; never the document. The values read are given once to the person who asked,
  *   then forgotten.
  */
-class AiOcr
+class ByoAiOcr
 {
-    public const FEATURE = Features::AI_OCR;
+    public const FEATURE = Features::BYO_AI_OCR;
 
     /** The name of the feature in the send log. */
     public const LOG_FEATURE = 'ocr';
@@ -79,7 +79,7 @@ class AiOcr
     public static function model(): string
     {
         try {
-            return trim(strval(System::ai_ocr_model() ?? ''));
+            return trim(strval(System::byo_ai_ocr_model() ?? ''));
         } catch (\Throwable $e) {
             return '';
         }
@@ -91,7 +91,7 @@ class AiOcr
     public static function saveModel(?string $model): void
     {
         $model = trim(strval($model));
-        System::ai_ocr_model($model !== '' && in_array($model, AiVision::selectableModels(), true) ? $model : '');
+        System::byo_ai_ocr_model($model !== '' && in_array($model, AiVision::selectableModels(), true) ? $model : '');
     }
 
     /**
@@ -135,7 +135,7 @@ class AiOcr
                     }
                 }
             }
-            $fields[] = AiOcrPrompt::field(strval($column->column_name), strval($column->column_type), $keywords, $options);
+            $fields[] = ByoAiOcrPrompt::field(strval($column->column_name), strval($column->column_type), $keywords, $options);
         }
         return $fields;
     }
@@ -187,8 +187,8 @@ class AiOcr
         if (count($fields) === 0) {
             throw new \InvalidArgumentException('The table has no columns the AI-OCR can read.');
         }
-        $text = AiOcrPrompt::text($fields);
-        $request = AiProviders::request(AiOcrPrompt::system(), $text, [], AiOcrPrompt::schema($fields), [
+        $text = ByoAiOcrPrompt::text($fields);
+        $request = AiProviders::request(ByoAiOcrPrompt::system(), $text, [], ByoAiOcrPrompt::schema($fields), [
             'model' => static::model(),
             'fallbacks' => static::fallbacks(static::model()),
             'max_tool_calls' => 0,
@@ -248,7 +248,7 @@ class AiOcr
         foreach (static::columns($table) as $column) {
             $columns[strval($column->column_name)] = $column;
         }
-        $values = AiOcrPrompt::values(AiFeatureCall::take($row), array_map('strval', array_keys($columns)));
+        $values = ByoAiOcrPrompt::values(AiFeatureCall::take($row), array_map('strval', array_keys($columns)));
         foreach ($values as $name => $value) {
             $column = $columns[$name] ?? null;
             $value = is_null($column) ? null : static::normalize($column, $value);

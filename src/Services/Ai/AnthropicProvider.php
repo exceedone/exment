@@ -270,6 +270,37 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
     }
 
     /**
+     * The request options of the package: the timeout is set on the HTTP client given to the
+     * package (Guzzle); the package takes its own timeout only when no client is given, and
+     * refuses both together ("timeout and streamIdleTimeout only work with a Guzzle or Symfony
+     * client that the SDK finds. Set the timeout on your transporter instead.").
+     *
+     * @param array{reason: string|null, host: string, port: int, ips: array<int, string>, internal: bool}|null $endpoint the base URL checked
+     * @return array<string, mixed>
+     */
+    public static function clientOptions(AiRequest $request, ?array $endpoint = null): array
+    {
+        $options = [
+            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
+        ];
+        if (class_exists('\GuzzleHttp\Client')) {
+            // no redirect followed; the addresses checked are the addresses called (AiEndpoint)
+            $guzzle = [
+                'timeout' => $request->timeout,
+                'connect_timeout' => min(10, $request->timeout),
+                'allow_redirects' => false,
+            ];
+            if (isset($endpoint) && count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
+                $guzzle['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
+            }
+            $options['transporter'] = new \GuzzleHttp\Client($guzzle);
+        } else {
+            $options['timeout'] = floatval($request->timeout);
+        }
+        return $options;
+    }
+
+    /**
      * The client of the package, with the key of the settings and the timeout of the request.
      */
     protected function makeClient(AiRequest $request): mixed
@@ -287,23 +318,7 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
         if (!isset($key)) {
             throw new AiProviderException(AiProviderException::NO_KEY, 'No key of the AI: save one on the screen, or set EXMENT_AI_ANTHROPIC_API_KEY on the server.');
         }
-        $options = [
-            'timeout' => floatval($request->timeout),
-            'maxRetries' => max(0, intval(config('exment.ai_agent.max_retries', 2))),
-        ];
-        // the package leaves the timeout to the HTTP client; no redirect followed; the addresses
-        // checked are the addresses called
-        if (class_exists('\GuzzleHttp\Client')) {
-            $guzzle = [
-                'timeout' => $request->timeout,
-                'connect_timeout' => min(10, $request->timeout),
-                'allow_redirects' => false,
-            ];
-            if (isset($endpoint) && count($endpoint['ips']) > 0 && defined('CURLOPT_RESOLVE')) {
-                $guzzle['curl'] = [CURLOPT_RESOLVE => [AiEndpoint::resolveEntry($endpoint)]];
-            }
-            $options['transporter'] = new \GuzzleHttp\Client($guzzle);
-        }
+        $options = static::clientOptions($request, $endpoint);
         $class = '\Anthropic\Client';
         // @phpstan-ignore-next-line the package is installed by the site (suggest)
         return new $class(apiKey: $key, baseUrl: $baseUrl === '' ? null : $baseUrl, requestOptions: $options);

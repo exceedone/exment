@@ -1137,7 +1137,7 @@ EOT;
 
             // AI-OCR: read a document into the fields (ISS03119)
             if (!$disableToolsButton && !isset($id)) {
-                $ocrButton = Tools\AiOcrButton::render($custom_table);
+                $ocrButton = Tools\ByoAiOcrButton::render($custom_table);
                 if (!is_null($ocrButton)) {
                     $tools->append($ocrButton);
                 }

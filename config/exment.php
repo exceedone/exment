@@ -1926,6 +1926,20 @@ return [
     ],
 
     /*
+    |--------------------------------------------------------------------------
+    | The AI of exments.com (ISS03119)
+    |--------------------------------------------------------------------------
+    |
+    | The host of the AI service of exments.com (not BYO AI, the AI of the users themselves).
+    | Only the setting: nothing in Exment reads it or connects to it yet.
+    |
+    | host: the AI API of exments.com, https only (not set: https://api.exments.com)
+    */
+    'ai_service' => [
+        'host' => env('EXMENT_AI_SERVICE_HOST', 'https://api.exments.com'),
+    ],
+
+    /*
     | The Content-Type of the API checked strictly (ISS02915 #5): a POST, PUT or PATCH to api/* and
     | api/mcp is application/json, or multipart/form-data on the paths below (below the prefix of
     | the API); else 415 (code 114). Off by default.

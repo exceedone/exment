@@ -15,9 +15,9 @@ use Exceedone\Exment\Services\Ai\OpenAiProvider;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
-use Exceedone\Exment\Services\AiFeatures\AiChat;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Box;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
@@ -75,8 +75,8 @@ class AiGuardController extends SystemSettingPageControllerBase
             'limit_site_mb' => intdiv($settings['limits']['site_bytes'], 1048576),
             'limit_agent_rows' => $settings['limits']['agent_rows'],
             'limit_user_rows' => $settings['limits']['user_rows'],
-            'ai_ocr_model' => AiOcr::model(),
-            'ai_chat_model' => AiChat::model(),
+            'byo_ai_ocr_model' => ByoAiOcr::model(),
+            'byo_ai_chat_model' => ByoAiChat::model(),
             'ai_provider' => AiProviders::providerName(),
             'ai_base_url_' . AnthropicProvider::NAME => strval(AiModels::screen(AnthropicProvider::NAME)['base_url'] ?? ''),
             'ai_base_url_' . OpenAiProvider::NAME => strval(AiModels::screen(OpenAiProvider::NAME)['base_url'] ?? ''),
@@ -93,7 +93,7 @@ class AiGuardController extends SystemSettingPageControllerBase
     {
         $content = parent::index($request, $content);
         // what the features of AI sent (never the data)
-        $content->row(new Box(strval(exmtrans('ai_feature.sent.header')), AiFeatureLog::html()));
+        $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
         return $content;
     }
 
@@ -119,7 +119,7 @@ class AiGuardController extends SystemSettingPageControllerBase
     public static function chatModelOptions(): array
     {
         $options = ['' => strval(exmtrans('ai_guard.ocr.none'))];
-        foreach (AiChat::models() as $model) {
+        foreach (ByoAiChat::models() as $model) {
             $options[$model] = $model;
         }
         return $options;
@@ -491,14 +491,14 @@ class AiGuardController extends SystemSettingPageControllerBase
 
         // AI-OCR: only a model that reads documents (none: off)
         $form->exmheader(exmtrans('ai_guard.ocr.header'))->hr();
-        $form->select('ai_ocr_model', exmtrans('ai_guard.ocr.model'))
+        $form->select('byo_ai_ocr_model', exmtrans('ai_guard.ocr.model'))
             ->options(static::ocrModelOptions())
             ->disableClear()
             ->help(exmtrans('ai_guard.ocr.help'));
 
         // the chatbot: a model allowed (none: off)
         $form->exmheader(exmtrans('ai_guard.chat.header'))->hr();
-        $form->select('ai_chat_model', exmtrans('ai_guard.chat.model'))
+        $form->select('byo_ai_chat_model', exmtrans('ai_guard.chat.model'))
             ->options(static::chatModelOptions())
             ->disableClear()
             ->help(exmtrans('ai_guard.chat.help'));
@@ -532,11 +532,11 @@ class AiGuardController extends SystemSettingPageControllerBase
             max(0, intval($request->get('limit_user_rows')))
         );
         // after the models allowed: a model no longer allowed is not kept
-        if ($request->has('ai_ocr_model')) {
-            AiOcr::saveModel(strval($request->get('ai_ocr_model')));
+        if ($request->has('byo_ai_ocr_model')) {
+            ByoAiOcr::saveModel(strval($request->get('byo_ai_ocr_model')));
         }
-        if ($request->has('ai_chat_model')) {
-            AiChat::saveModel(strval($request->get('ai_chat_model')));
+        if ($request->has('byo_ai_chat_model')) {
+            ByoAiChat::saveModel(strval($request->get('byo_ai_chat_model')));
         }
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));

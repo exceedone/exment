@@ -27,9 +27,9 @@ use Exceedone\Exment\Services\Features;
  *   masked; never the question nor the answer. The answer is kept encrypted only until the person
  *   who asked takes it, then forgotten. The conversation itself is kept by the page (the browser).
  */
-class AiChat
+class ByoAiChat
 {
-    public const FEATURE = Features::AI_CHAT;
+    public const FEATURE = Features::BYO_AI_CHAT;
 
     /** The name of the feature in the send log. */
     public const LOG_FEATURE = 'chat';
@@ -86,7 +86,7 @@ class AiChat
     public static function model(): string
     {
         try {
-            return trim(strval(System::ai_chat_model() ?? ''));
+            return trim(strval(System::byo_ai_chat_model() ?? ''));
         } catch (\Throwable $e) {
             return '';
         }
@@ -98,7 +98,7 @@ class AiChat
     public static function saveModel(?string $model): void
     {
         $model = trim(strval($model));
-        System::ai_chat_model($model !== '' && in_array($model, static::models(), true) ? $model : '');
+        System::byo_ai_chat_model($model !== '' && in_array($model, static::models(), true) ? $model : '');
     }
 
     /**

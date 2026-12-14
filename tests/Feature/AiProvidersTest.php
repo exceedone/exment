@@ -17,9 +17,9 @@ use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\Ai\GeminiProvider;
 use Exceedone\Exment\Services\Ai\OpenAiProvider;
-use Exceedone\Exment\Services\AiFeatures\AiChat;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
-use Exceedone\Exment\Services\AiFeatures\AiOcr;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -111,8 +111,8 @@ class AiProvidersTest extends FeatureTestBase
         AiEndpoint::$resolver = null;
         System::ai_providers([]);
         System::ai_guard($this->keptGuard ?? []);
-        System::ai_chat_model('');
-        System::ai_ocr_model('');
+        System::byo_ai_chat_model('');
+        System::byo_ai_ocr_model('');
         System::clearCache();
         AiGuard::reset();
         config($this->kept);
@@ -124,9 +124,9 @@ class AiProvidersTest extends FeatureTestBase
     protected function features(bool $on): void
     {
         System::features([
-            Features::AI_CHAT => ['enabled' => $on, 'role_groups' => null],
+            Features::BYO_AI_CHAT => ['enabled' => $on, 'role_groups' => null],
             Features::AI_AGENT => ['enabled' => $on, 'role_groups' => null],
-            Features::AI_OCR => ['enabled' => $on, 'role_groups' => null],
+            Features::BYO_AI_OCR => ['enabled' => $on, 'role_groups' => null],
         ]);
         System::clearCache();
         System::clearRequestSession();
@@ -506,7 +506,7 @@ class AiProvidersTest extends FeatureTestBase
         // AI-OCR: only the models that read images
         $this->assertSame(['llava', 'qwen2.5vl:7b'], AiVision::selectableModels());
         // the chatbot: every model
-        $this->assertSame(['llava', 'llama3.2', 'qwen2.5vl:7b'], AiChat::models());
+        $this->assertSame(['llava', 'llama3.2', 'qwen2.5vl:7b'], ByoAiChat::models());
         // the AI workers: only the models with tools
         $this->assertSame(['', 'llama3.2', 'qwen2.5vl:7b'], array_keys(AiGuardController::agentModelOptions(OpenAiProvider::NAME)));
         $this->assertSame(AiGuard::MODEL_NO_TOOLS, AiGuard::serverRefusal(), 'no model of the AI workers chosen');
@@ -520,15 +520,15 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame('llama3.2', AiProviders::request('s', 'u')->model);
 
         // a PDF to AI-OCR: only with a model that reads PDFs
-        System::ai_ocr_model('llava');
+        System::byo_ai_ocr_model('llava');
         System::clearCache();
-        $this->assertFalse(AiOcr::readsPdf());
-        $this->assertFalse(AiOcr::supports('a.pdf', 100));
-        $this->assertTrue(AiOcr::supports('a.png', 100));
-        $this->assertNotContains('pdf', AiOcr::extensions());
-        System::ai_ocr_model('qwen2.5vl:7b');
+        $this->assertFalse(ByoAiOcr::readsPdf());
+        $this->assertFalse(ByoAiOcr::supports('a.pdf', 100));
+        $this->assertTrue(ByoAiOcr::supports('a.png', 100));
+        $this->assertNotContains('pdf', ByoAiOcr::extensions());
+        System::byo_ai_ocr_model('qwen2.5vl:7b');
         System::clearCache();
-        $this->assertTrue(AiOcr::supports('a.pdf', 100));
+        $this->assertTrue(ByoAiOcr::supports('a.pdf', 100));
 
         // Gemini: the models of the settings until the screen saves a list; every one reads and calls tools
         $this->screen(['provider' => GeminiProvider::NAME]);
@@ -593,8 +593,8 @@ class AiProvidersTest extends FeatureTestBase
             'ai_openai_model' => 'llava',
             'ai_key_new_gemini' => 'AIzaPageKey000000000000',
             'ai_gemini_paid' => '1',
-            'ai_ocr_model' => 'llava',
-            'ai_chat_model' => 'llama3.2',
+            'byo_ai_ocr_model' => 'llava',
+            'byo_ai_chat_model' => 'llama3.2',
         ])->assertRedirect();
         System::clearCache();
 
@@ -605,8 +605,8 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertSame('', AiProviders::model(), 'a model without tools is not kept for the AI workers');
         $this->assertSame('AIzaPageKey000000000000', AiProviders::key(GeminiProvider::NAME));
         $this->assertNull(AiProviders::key(OpenAiProvider::NAME));
-        $this->assertSame('llava', AiOcr::model());
-        $this->assertSame('llama3.2', AiChat::model());
+        $this->assertSame('llava', ByoAiOcr::model());
+        $this->assertSame('llama3.2', ByoAiChat::model());
 
         // the page again: the key never shown
         $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('AIzaPageKey000000000000');
@@ -735,7 +735,7 @@ class AiProvidersTest extends FeatureTestBase
             }
         }
         Http::assertSentCount(1);
-        $this->assertSame(strval(exmtrans('ai_feature.errors.blocked_url')), AiFeatureCall::failureText(AiProviderException::BLOCKED_URL));
+        $this->assertSame(strval(exmtrans('byo_ai_feature.errors.blocked_url')), AiFeatureCall::failureText(AiProviderException::BLOCKED_URL));
 
         // a redirect is not followed
         $this->hosts['rebind.test'] = ['192.168.1.20'];

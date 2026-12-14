@@ -282,11 +282,11 @@ class Define
         'ai_openai_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
         'ai_gemini_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
         'ai_providers' => ['type' => 'json', 'default' => []],
-        // the model of AI-OCR (ISS03119, Services\AiFeatures\AiOcr): one of the models that read documents
+        // the model of AI-OCR (ISS03119, Services\AiFeatures\ByoAiOcr): one of the models that read documents
         // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR
-        'ai_ocr_model' => ['default' => ''],
-        // the model of the chatbot (ISS03119, Services\AiFeatures\AiChat); empty (the default): no chatbot
-        'ai_chat_model' => ['default' => ''],
+        'byo_ai_ocr_model' => ['default' => ''],
+        // the model of the chatbot (ISS03119, Services\AiFeatures\ByoAiChat); empty (the default): no chatbot
+        'byo_ai_chat_model' => ['default' => ''],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page
