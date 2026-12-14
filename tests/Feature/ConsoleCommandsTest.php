@@ -47,8 +47,33 @@ class ConsoleCommandsTest extends FeatureTestBase
 
     public function testCheckConnectionReportsConnected(): void
     {
-        // CheckConnectionCommand::handle(): "Connected" -> return 1 (yes, 1 means success here).
-        $this->runArtisan('exment:check-connection')->assertExitCode(1);
+        // CheckConnectionCommand::handle(): "Connected" -> exit code 0 (success)
+        $this->runArtisan('exment:check-connection')
+            ->expectsOutputToContain('Connected')
+            ->assertExitCode(0)
+            ->run();
+    }
+
+    public function testCheckConnectionFailsWithoutTheDatabase(): void
+    {
+        // a copy of the connection to a port nothing listens on: "Not Connected" -> exit code 1
+        $default = strval(config('database.default'));
+        $config = (array) config("database.connections.{$default}");
+        unset($config['read'], $config['write'], $config['url']);
+        $config['host'] = '127.0.0.1';
+        $config['port'] = 1;
+        $config['unix_socket'] = '';
+        $name = 'exment_check_connection_test';
+        config(["database.connections.{$name}" => $config, 'database.default' => $name]);
+        try {
+            $this->runArtisan('exment:check-connection')
+                ->expectsOutputToContain('Not Connected')
+                ->assertExitCode(1)
+                ->run();
+        } finally {
+            config(['database.default' => $default]);
+            \DB::purge($name);
+        }
     }
 
     public function testChecklangPassesOnTheShippedLanguageFiles(): void
