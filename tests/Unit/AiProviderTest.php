@@ -462,6 +462,172 @@ class AiProviderTest extends UnitTestBase
     }
 
     /**
+     * With the package installed: a run through the real client of the package, made by the
+     * provider as on a site (the key and the base URL of the settings, the options of
+     * clientOptions), its HTTP client answering what the test wrote (nothing leaves the machine).
+     * The fake clients of the other tests cannot catch what only the package does: the options it
+     * refuses, the request it sends, the answer it reads.
+     */
+    public function testARunThroughThePackage(): void
+    {
+        $sent = $this->skipWithoutThePackage();
+        $provider = $this->providerOverThePackage($sent, [
+            $this->answerOfThePackage('msg_01', 'end_turn', [['type' => 'text', 'text' => 'Hello', 'citations' => null]], [
+                'input_tokens' => 12, 'output_tokens' => 5, 'cache_read_input_tokens' => 3, 'cache_creation_input_tokens' => 7,
+            ]),
+        ]);
+
+        $response = $provider->run(new AiRequest(system: 'You help.', user: 'Say hello', model: 'claude-sonnet-5-5', maxOutputTokens: 256, timeout: 30));
+
+        $this->assertSame(AiResponse::STATUS_OK, $response->status);
+        $this->assertSame('Hello', $response->text);
+        $this->assertSame('claude-sonnet-5-5', $response->model);
+        $this->assertSame('end_turn', $response->stopReason);
+        $this->assertSame(['msg_01'], $response->requestIds);
+        $this->assertSame([12, 5, 3, 7], [$response->usage->inputTokens, $response->usage->outputTokens, $response->usage->cacheReadTokens, $response->usage->cacheWriteTokens]);
+
+        $this->assertCount(1, $sent);
+        $request = $sent[0]['request'];
+        $this->assertSame('POST', $request->getMethod());
+        $this->assertSame('ai.example.invalid', $request->getUri()->getHost());
+        $this->assertStringEndsWith('/v1/messages', $request->getUri()->getPath());
+        $this->assertSame('test-key-not-real', $this->keyOf($request), 'the key of the settings is sent');
+        $this->assertNotSame('', $request->getHeaderLine('anthropic-version'));
+        $body = json_decode((string)$request->getBody(), true);
+        $this->assertSame('claude-sonnet-5-5', $body['model']);
+        $this->assertSame(256, $body['max_tokens']);
+        $this->assertSame([['role' => 'user', 'content' => 'Say hello']], $body['messages']);
+        $this->assertSame('You help.', $body['system'][0]['text']);
+        $this->assertSame('ephemeral', $body['system'][0]['cache_control']['type'], 'the instructions kept in the cache of the prompt');
+    }
+
+    /**
+     * With the package installed: a turn with a tool through the real client. The answer of the
+     * model goes back as the package read it, the result of the tool with its id.
+     */
+    public function testATurnWithAToolThroughThePackage(): void
+    {
+        $sent = $this->skipWithoutThePackage();
+        $provider = $this->providerOverThePackage($sent, [
+            $this->answerOfThePackage('msg_01', 'tool_use', [
+                ['type' => 'text', 'text' => 'Looking.', 'citations' => null],
+                ['type' => 'tool_use', 'id' => 'toolu_01', 'name' => 'lookup', 'input' => ['q' => 'apple'], 'caller' => ['type' => 'direct']],
+            ], ['input_tokens' => 20, 'output_tokens' => 8]),
+            $this->answerOfThePackage('msg_02', 'end_turn', [['type' => 'text', 'text' => 'Found it.', 'citations' => null]], ['input_tokens' => 30, 'output_tokens' => 4]),
+        ]);
+        $request = new AiRequest(system: 's', user: 'Find apple', model: 'claude-sonnet-5-5', timeout: 30, tools: [[
+            'name' => 'lookup', 'description' => 'Looks a word up.',
+            'input_schema' => ['type' => 'object', 'properties' => ['q' => ['type' => 'string']], 'required' => ['q']],
+        ]]);
+        $asked = [];
+
+        $response = $provider->run($request, function (string $name, array $input) use (&$asked) {
+            $asked[] = [$name, $input];
+            return 'apple: a fruit';
+        });
+
+        $this->assertSame(AiResponse::STATUS_OK, $response->status);
+        $this->assertSame('Found it.', $response->text);
+        $this->assertSame(1, $response->toolCalls);
+        $this->assertSame([['lookup', ['q' => 'apple']]], $asked);
+        $this->assertSame(['msg_01', 'msg_02'], $response->requestIds);
+        $this->assertSame([50, 12], [$response->usage->inputTokens, $response->usage->outputTokens]);
+
+        $this->assertCount(2, $sent);
+        $first = json_decode((string)$sent[0]['request']->getBody(), true);
+        $this->assertSame('lookup', $first['tools'][0]['name']);
+        $this->assertSame('object', $first['tools'][0]['input_schema']['type']);
+        $second = json_decode((string)$sent[1]['request']->getBody(), true);
+        $this->assertCount(3, $second['messages']);
+        $this->assertSame('assistant', $second['messages'][1]['role']);
+        $uses = array_values(array_filter($second['messages'][1]['content'], fn ($block) => ($block['type'] ?? null) === 'tool_use'));
+        $this->assertSame('toolu_01', $uses[0]['id'] ?? null, 'the answer of the model goes back as it came');
+        $this->assertSame(['q' => 'apple'], $uses[0]['input'] ?? null);
+        $this->assertSame('user', $second['messages'][2]['role']);
+        $this->assertSame('tool_result', $second['messages'][2]['content'][0]['type']);
+        $this->assertSame('toolu_01', $second['messages'][2]['content'][0]['tool_use_id']);
+        $this->assertSame('apple: a fruit', $second['messages'][2]['content'][0]['content']);
+    }
+
+    /**
+     * Skips without the package (a site or a machine that did not install it; CI installs it).
+     *
+     * @return \ArrayObject<int, array<mixed, mixed>> the requests sent, as Guzzle keeps them
+     */
+    protected function skipWithoutThePackage(): \ArrayObject
+    {
+        if (!class_exists('\\Anthropic\\Client') || !class_exists('\\GuzzleHttp\\Handler\\MockHandler')) {
+            $this->markTestSkipped('anthropic-ai/sdk is not installed.');
+        }
+        config(['exment.ai_agent.anthropic.api_key' => 'test-key-not-real', 'exment.ai_agent.anthropic.base_url' => 'https://ai.example.invalid']);
+        AiProviders::reset();
+        return new \ArrayObject();
+    }
+
+    /**
+     * The provider that makes its client as on a site, the handler of its HTTP client answering
+     * the answers given (Guzzle's MockHandler) and keeping the requests in $sent.
+     *
+     * @param \ArrayObject<int, array<mixed, mixed>> $sent
+     * @param array<int, \GuzzleHttp\Psr7\Response> $answers
+     */
+    protected function providerOverThePackage(\ArrayObject $sent, array $answers): AnthropicProvider
+    {
+        $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler($answers));
+        $stack->push(\GuzzleHttp\Middleware::history($sent));
+        $provider = new class () extends AnthropicProvider {
+            public static ?\GuzzleHttp\HandlerStack $stack = null;
+
+            public static function clientOptions(AiRequest $request): array
+            {
+                $options = parent::clientOptions($request);
+                // the HTTP client of the provider, with the handler of the test (the other options as made)
+                \PHPUnit\Framework\Assert::assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter'] ?? null);
+                $options['transporter'] = new \GuzzleHttp\Client(['handler' => static::$stack, 'timeout' => $request->timeout]);
+                return $options;
+            }
+        };
+        $provider::$stack = $stack;
+        return $provider;
+    }
+
+    /**
+     * An answer of the Messages API, as the service sends it.
+     *
+     * @param array<int, array<string, mixed>> $content
+     * @param array<string, int> $usage
+     */
+    protected function answerOfThePackage(string $id, string $stopReason, array $content, array $usage): \GuzzleHttp\Psr7\Response
+    {
+        return new \GuzzleHttp\Psr7\Response(200, ['Content-Type' => 'application/json', 'request-id' => 'req_' . $id], strval(json_encode([
+            'id' => $id,
+            'type' => 'message',
+            'role' => 'assistant',
+            'model' => 'claude-sonnet-5-5',
+            'content' => $content,
+            'container' => null,
+            'diagnostics' => null,
+            'stop_reason' => $stopReason,
+            'stop_sequence' => null,
+            'stop_details' => null,
+            'usage' => $usage + [
+                'input_tokens' => 0, 'output_tokens' => 0, 'cache_creation' => null, 'cache_creation_input_tokens' => 0,
+                'cache_read_input_tokens' => 0, 'inference_geo' => null, 'output_tokens_details' => null,
+                'server_tool_use' => null, 'service_tier' => 'standard', 'speed' => null,
+            ],
+        ])));
+    }
+
+    /**
+     * The key in the request (x-api-key, or "Authorization: Bearer" as newer versions of the package send it).
+     */
+    protected function keyOf(\Psr\Http\Message\RequestInterface $request): string
+    {
+        $key = $request->getHeaderLine('x-api-key');
+        return $key !== '' ? $key : (string)preg_replace('/^Bearer\s+/', '', $request->getHeaderLine('Authorization'));
+    }
+
+    /**
      * The name of an exception without a namespace is kept whole in the message (JsonException).
      */
     public function testTheNameOfAnExceptionWithoutANamespace(): void
