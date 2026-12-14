@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\Ai\AnthropicProvider;
 use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
+use Exceedone\Exment\Services\AiFeatures\AiFeatureAccess;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureLog;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -81,6 +82,8 @@ class AiGuardController extends SystemSettingPageControllerBase
         $content->row(new Box(strval(exmtrans('ai_guard.cost.usage_header')), static::costUsageHtml()));
         // what the features of AI sent (never the data)
         $content->row(new Box(strval(exmtrans('byo_ai_feature.sent.header')), AiFeatureLog::html()));
+        // who may use the features that give data to an AI (Feature management)
+        $content->row(new Box(strval(exmtrans('byo_ai_security.access.header')), AiFeatureAccess::html()));
         return $content;
     }
 

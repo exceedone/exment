@@ -540,6 +540,9 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('ai_guard', 'AiGuardController@index');
             $router->get('ai_usage/export.csv', 'AiUsageController@export');
             $router->get('ai_usage', 'AiUsageController@index');
+            // the records of the calls of BYO AI (who, when, which feature, the model, the tokens, the cost; never the data)
+            $router->get('ai_usage/records.csv', 'ByoAiRecordController@export');
+            $router->get('ai_usage/records', 'ByoAiRecordController@index');
             $router->post('ai_guard', 'AiGuardController@post');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');
