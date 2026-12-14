@@ -391,15 +391,21 @@ class AiServiceOcr
     }
 
     /**
-     * The year of a Japanese era as the western year: 令和7年 → 2025年, 平成元年 → 1989年 (Meiji to
-     * Reiwa). Other text as it is.
+     * The year of a Japanese era as the western year: 令和7年 → 2025年, 平成元年 → 1989年, and the
+     * letters R7.11.3 → 2025.11.3 (M, T, S, H, R; Meiji to Reiwa). Other text as it is; a year
+     * without its era (7年11月3日) is not guessed (left for the person).
      */
     protected static function westernYear(string $text): string
     {
-        $eras = ['明治' => 1868, '大正' => 1912, '昭和' => 1926, '平成' => 1989, '令和' => 2019];
-        return strval(preg_replace_callback('/\A(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年/u', function ($match) use ($eras) {
+        $eras = ['明治' => 1868, '大正' => 1912, '昭和' => 1926, '平成' => 1989, '令和' => 2019,
+            'M' => 1868, 'T' => 1912, 'S' => 1926, 'H' => 1989, 'R' => 2019];
+        $text = strval(preg_replace_callback('/\A(明治|大正|昭和|平成|令和)\s*(元|\d{1,2})\s*年/u', function ($match) use ($eras) {
             $year = $match[2] === '元' ? 1 : intval($match[2]);
             return strval($eras[$match[1]] + $year - 1) . '年';
+        }, $text));
+        return strval(preg_replace_callback('/\A([MTSHRmtshr])\s*(元|\d{1,2})\s*([\.\-\/年])/u', function ($match) use ($eras) {
+            $year = $match[2] === '元' ? 1 : intval($match[2]);
+            return strval($eras[strtoupper($match[1])] + $year - 1) . $match[3];
         }, $text));
     }
 
