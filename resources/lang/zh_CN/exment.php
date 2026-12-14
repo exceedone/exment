@@ -6070,6 +6070,8 @@ IP 地址: :ip
         'ai_consented' => '已同意 AI 数据政策（:at）',
         'ai_consent_needed' => '“:name”会将数据交给 AI。请阅读 AI 数据政策并勾选同意后再启用。',
         'requires' => '仅在使用“:name”时可用。',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => '请先启用“:name”。',
         'who_plugin' => '可使用此插件的所有人均可使用',
         'who_system_admin' => '仅限系统管理员（设置页面）',
         'manual' => '手册',

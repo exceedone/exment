@@ -6070,6 +6070,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'ai_consented' => 'Đã đồng ý chính sách dữ liệu AI (:at)',
         'ai_consent_needed' => '":name" chuyển dữ liệu cho AI. Hãy đọc chính sách dữ liệu AI và đánh dấu đồng ý trước khi bật.',
         'requires' => 'Chỉ khi đang sử dụng ":name".',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => 'Hãy bật ":name" trước.',
         'who_plugin' => 'Tất cả những người được sử dụng plugin này đều có thể sử dụng',
         'who_system_admin' => 'Chỉ quản trị viên hệ thống (trang cài đặt)',
         'manual' => 'Hướng dẫn sử dụng',

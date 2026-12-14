@@ -6095,6 +6095,8 @@ If it was not you, change your password and tell the administrators.",
         'ai_consented' => 'Agreed to the AI data policy (:at)',
         'ai_consent_needed' => '":name" gives data to an AI. Read the AI data policy and check the agreement before turning it on.',
         'requires' => 'Only while ":name" is used.',
+        // the button of a feature whose page needs a feature that is off (the page would answer "not found")
+        'action_requires' => 'First turn on ":name".',
         'who_plugin' => 'Everyone who may use this plugin can use it',
         'who_system_admin' => 'System administrators only (a settings page)',
         'manual' => 'Manual',

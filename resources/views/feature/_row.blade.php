@@ -24,6 +24,7 @@
         </p>@endif
         @if (!empty($f['mcp_undo']))<p><button type="submit" class="btn btn-xs btn-default" formaction="{{ admin_url('feature/mcp/undo') }}" formmethod="post" formnovalidate onclick="return confirm(this.dataset.confirm);" data-confirm="{{ exmtrans('feature.mcp_undo_confirm') }}" data-feature-mcp-undo><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('feature.mcp_undo') }}</button></p>@endif
         @if (!empty($f['action']))<p><a class="btn btn-xs btn-primary" href="{{ $f['action']['url'] }}" data-feature-action>{{ $f['action']['label'] }}</a></p>@endif
+        @if (!empty($f['action_requires']))<p class="exm-feature-help" data-feature-action-requires>{{ exmtrans('feature.action_requires', ['name' => $f['action_requires']]) }}</p>@endif
         <input type="hidden" name="features[{{ $key }}][present]" value="1">
     </td>
     <td data-label="{{ exmtrans('feature.status') }}">
