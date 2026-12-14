@@ -257,7 +257,7 @@ class AnthropicProvider implements AiProvider
     public static function exceptionOf(\Throwable $e): AiProviderException
     {
         $class = get_class($e);
-        $name = substr($class, intval(strrpos($class, '\\')) + 1);
+        $name = class_basename($class);
         // the status of the answer of the service (APIStatusException of the package)
         $status = property_exists($e, 'status') && is_numeric($e->status) ? intval($e->status) : null;
         $reason = match (true) {
