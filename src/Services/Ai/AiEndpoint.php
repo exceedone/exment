@@ -29,6 +29,11 @@ class AiEndpoint
     public const UNRESOLVED = 'unresolved';
     /** A private address on a server that does not allow them (config exment.ai_agent.allow_private_base_url: a SaaS). */
     public const PRIVATE_BLOCKED = 'private_blocked';
+    /** 0.0.0.0 or [::]: "any address" (to listen on), never the address of a destination. */
+    public const UNSPECIFIED = 'unspecified';
+
+    /** The unspecified addresses (refused as UNSPECIFIED, apart from the other blocked ranges for the words of the screen). */
+    public const UNSPECIFIED_RANGES = ['0.0.0.0/8', '::/128'];
 
     /** The names of the metadata services of the clouds. */
     public const BLOCKED_HOSTS = [
@@ -105,6 +110,10 @@ class AiEndpoint
         $private = true;
         foreach ($ips as $ip) {
             $ip = static::unmapped($ip);
+            if (static::inRanges($ip, static::UNSPECIFIED_RANGES)) {
+                $result['reason'] = static::UNSPECIFIED;
+                return $result;
+            }
             if (static::inRanges($ip, static::BLOCKED_RANGES)) {
                 $result['reason'] = static::BLOCKED;
                 return $result;

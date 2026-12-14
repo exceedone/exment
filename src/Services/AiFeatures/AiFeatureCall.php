@@ -279,7 +279,7 @@ class AiFeatureCall
         if (in_array($code, [AiCostLimits::MONTHLY_LIMIT, AiCostLimits::MONTHLY_LIMIT_USER], true)) {
             return AiCostLimits::refusalText($code);
         }
-        $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', 'blocked_url', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
+        $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', 'blocked_url', 'redirect', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
         return strval(exmtrans('byo_ai_feature.errors.' . (in_array($code, $known, true) ? $code : 'api')));
     }
 }

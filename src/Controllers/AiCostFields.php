@@ -266,7 +266,7 @@ trait AiCostFields
 
         $html .= $head(strval(exmtrans('ai_guard.cost.usage_model')));
         foreach ($usage['models'] as $model => $sum) {
-            $html .= $line($model === '' ? '-' : strval($model), $sum, $sum['priced'] ? '' : ' <small class="text-warning">(' . esc_html(exmtrans('ai_guard.cost.no_price')) . ')</small>');
+            $html .= $line($model === '' ? '-' : strval($model), $sum, $sum['priced'] ? '' : ' <small class="text-warning">' . esc_html(exmtrans('ai_provider.paren', ['text' => strval(exmtrans('ai_guard.cost.no_price'))])) . '</small>');
         }
         $html .= '</tbody></table>';
         return $html . $note . '</div>';
