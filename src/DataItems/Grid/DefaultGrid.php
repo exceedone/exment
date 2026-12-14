@@ -304,6 +304,26 @@ class DefaultGrid extends GridBase
     }
 
     /**
+     * The key the per-view part of that state is kept under: the pinned
+     * columns and the grouping column (both localStorage). A view lists its
+     * own columns, so a choice made on one view of a table says nothing
+     * about another one - keyed by table alone, setting it on one view threw
+     * away what had been set on the other (#3022).
+     *
+     * @param CustomTable $custom_table
+     * @param CustomView|null $custom_view
+     * @return string
+     */
+    public static function gridViewStorageKey(CustomTable $custom_table, ?CustomView $custom_view): string
+    {
+        $key = static::gridStorageKey($custom_table);
+        if (!isset($custom_view) || empty($custom_view->suuid)) {
+            return $key;
+        }
+        return $key . '.v' . $custom_view->suuid;
+    }
+
+    /**
      * execute filter for modal
      * *PLEASE append func "getFilterUrl" logic if append query logic.*
      *
@@ -647,8 +667,9 @@ class DefaultGrid extends GridBase
             $tools->append(new GridTools\GridFilterChips($this->custom_table, $this->filterChipPairs));
             $tools->append(new GridTools\GridColumnVisibility($grid));
             $storageKey = static::gridStorageKey($this->custom_table);
-            $tools->append(new GridTools\GridColumnPin($grid, $storageKey));
-            $tools->append(new GridTools\GridGroupBy($grid, $storageKey));
+            $viewStorageKey = static::gridViewStorageKey($this->custom_table, $this->custom_view);
+            $tools->append(new GridTools\GridColumnPin($grid, $storageKey, $viewStorageKey));
+            $tools->append(new GridTools\GridGroupBy($grid, $storageKey, $viewStorageKey));
             $tools->append(new GridTools\GridDensity());
             $tools->append(new GridTools\GridKeyboard());
             $tools->append(new GridTools\GridAutoRefresh($storageKey));
