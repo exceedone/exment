@@ -582,9 +582,9 @@ class AiProviderTest extends UnitTestBase
         $provider = new class () extends AnthropicProvider {
             public static ?\GuzzleHttp\HandlerStack $stack = null;
 
-            public static function clientOptions(AiRequest $request): array
+            public static function clientOptions(AiRequest $request, ?array $endpoint = null): array
             {
-                $options = parent::clientOptions($request);
+                $options = parent::clientOptions($request, $endpoint);
                 // the HTTP client of the provider, with the handler of the test (the other options as made)
                 \PHPUnit\Framework\Assert::assertInstanceOf(\GuzzleHttp\Client::class, $options['transporter'] ?? null);
                 $options['transporter'] = new \GuzzleHttp\Client(['handler' => static::$stack, 'timeout' => $request->timeout]);
