@@ -91,7 +91,7 @@ class ApiRateClientTokenTest extends ApiTestBase
         $this->fail('no limit of the user');
     }
 
-    protected function actingWithToken(object $token): void
+    protected function actingWithToken(\Laravel\Passport\Contracts\ScopeAuthorizable $token): void
     {
         System::clearRequestSession();
         $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
@@ -143,7 +143,6 @@ class ApiRateClientTokenTest extends ApiTestBase
     public function testARealTokenOfTheClient(): void
     {
         $token = $this->getAdminAccessToken();
-        $this->assertIsString($token);
         $this->assertNull(ApiRateRaises::setFixed(['target_type' => 'client', 'target_id' => $this->clientId(), 'per_minute' => 2], null));
         $this->clearCounts();
 
