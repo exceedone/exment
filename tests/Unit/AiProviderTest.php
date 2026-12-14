@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiEndpoint;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
@@ -42,6 +43,7 @@ class AiProviderTest extends UnitTestBase
 
     protected function tearDown(): void
     {
+        AiEndpoint::$resolver = null;
         config($this->kept);
         AiProviders::reset();
         Features::reset();
@@ -564,6 +566,8 @@ class AiProviderTest extends UnitTestBase
             $this->markTestSkipped('anthropic-ai/sdk is not installed.');
         }
         config(['exment.ai_agent.anthropic.api_key' => 'test-key-not-real', 'exment.ai_agent.anthropic.base_url' => 'https://ai.example.invalid']);
+        // the base URL is checked before each run (AiEndpoint): the name of the test resolved to a public address, no DNS
+        AiEndpoint::$resolver = fn (string $host) => $host === 'ai.example.invalid' ? ['93.184.216.34'] : [];
         AiProviders::reset();
         return new \ArrayObject();
     }
