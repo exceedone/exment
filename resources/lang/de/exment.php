@@ -8282,6 +8282,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'countries_no_result' => 'Kein Land gefunden',
             'countries_only' => 'Nur :name',
             'countries_clear' => 'Alle entfernen',
+            'countries_no_data' => 'Es gibt noch keine Daten zu den IP-Bereichen der Länder. Laden Sie sie mit [:button], damit die Prüfung nach Land funktioniert.',
             'unknown' => 'Auch IP-Adressen mit unbekanntem Land zulassen',
             'ips' => 'Immer zugelassene IP-Adressen (unabhängig vom Land)',
             'ips_help' => 'Eine pro Zeile; auch Bereiche (z. B. 192.0.2.0/24). Feste Adressen von Firma oder Standorten verhindern das Aussperren. Anfangs stehen die internen Netze (z. B. 10.0.0.0/8) darin; steht die Seite nicht hinter einem Proxy, können sie entfernt werden.',

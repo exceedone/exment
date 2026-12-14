@@ -8282,6 +8282,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'countries_no_result' => 'Không tìm thấy quốc gia',
             'countries_only' => 'Chỉ :name',
             'countries_clear' => 'Bỏ chọn tất cả',
+            'countries_no_data' => 'Chưa có dữ liệu dải IP của các quốc gia. Hãy lấy dữ liệu bằng [:button] để việc kiểm tra theo quốc gia hoạt động.',
             'unknown' => 'Cho phép cả địa chỉ IP không rõ quốc gia',
             'ips' => 'Địa chỉ IP luôn cho phép, bất kể quốc gia',
             'ips_help' => 'Mỗi dòng một địa chỉ; có thể ghi cả dải (như 192.0.2.0/24). Ghi IP cố định của công ty hoặc chi nhánh để tránh bị chặn khỏi hệ thống. Ban đầu đã có các mạng nội bộ (như 10.0.0.0/8); nếu trang không ở sau proxy thì có thể xóa.',

@@ -39,7 +39,9 @@ class CountryFilterController extends AdminControllerBase
         $mine = CountryFilter::country($request->ip());
         $codes = $meta['countries'];
         if (count($codes) === 0) {
-            $codes = $settings['countries'];
+            // no data of the ranges yet: all the countries known by name, to be chosen before it
+            // comes (nothing is stopped until then)
+            $codes = CountryFilter::knownCodes();
         }
         // the names in the language of the page, sorted by them; the codes are what is saved
         $countries = CountryFilter::labels(array_merge($codes, $settings['countries'], ['JP']));

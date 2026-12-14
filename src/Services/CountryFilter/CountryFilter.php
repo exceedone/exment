@@ -194,6 +194,17 @@ class CountryFilter
     }
 
     /**
+     * The codes of the countries whose names are kept (resources/lang/en/countries.php).
+     *
+     * @return array<int, string>
+     */
+    public static function knownCodes(): array
+    {
+        $names = trans('exment::countries', [], 'en');
+        return is_array($names) ? array_map('strval', array_keys($names)) : [];
+    }
+
+    /**
      * The name of a country and its code, as "日本（JP）" ("Japan (JP)"); the code alone when it has
      * no name.
      */
