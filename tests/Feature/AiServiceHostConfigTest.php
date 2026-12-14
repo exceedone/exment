@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Http;
 /**
  * The host of the AI service of exments.com (ISS03119): only the setting
  * exment.ai_service.host (EXMENT_AI_SERVICE_HOST in .env), https://api.exments.com when it is
- * not set. Nothing reads it yet, so a page of the site sends no HTTP request.
+ * not set. Nothing reads it yet, so a page of the site sends no HTTP request to it (only the
+ * new version check of packagist, Exment::fetchPackagistJson()).
  */
 class AiServiceHostConfigTest extends FeatureTestBase
 {
@@ -60,7 +61,8 @@ class AiServiceHostConfigTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $this->get(admin_url(''))->assertOk();
 
-        Http::assertNothingSent();
+        // the only request a page may send is the new version check of packagist (outside_api)
+        Http::assertNotSent(fn ($request) => !str_contains((string) $request->url(), 'packagist.org/'));
     }
 
     /**
