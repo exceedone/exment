@@ -1852,6 +1852,10 @@ return [
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
     |   change; a model not here: its cost is not counted). cache_read / cache_write: the prompt
     |   read from its cache or written to it (not given: a tenth of the input, 1.25 times the input).
+    | vision_models: the models that read images and PDFs (AI-OCR, ISS03119): only these can be
+    |   chosen for AI-OCR, and a model not here is never given a document. Names with commas in
+    |   EXMENT_AI_VISION_MODELS replace the list. The features of AI (AI-OCR, the chatbot) call the AI
+    |   as the runs do (the provider, its key, timeout, max_retries and the limits above).
     */
     'ai_agent' => [
         'provider' => env('EXMENT_AI_AGENT_PROVIDER', 'anthropic'),
@@ -1880,6 +1884,10 @@ return [
             'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
         ],
+        // the models that read images and PDFs (the Messages API of Anthropic: every Claude model here does)
+        'vision_models' => env('EXMENT_AI_VISION_MODELS')
+            ? array_values(array_filter(array_map('trim', explode(',', strval(env('EXMENT_AI_VISION_MODELS'))))))
+            : ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5', 'claude-opus-4-8', 'claude-sonnet-5'],
     ],
 
     /*

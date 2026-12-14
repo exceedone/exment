@@ -277,6 +277,9 @@ class Define
         // the key of the AI agents entered on the screen (ISS03067, Ai\AiProviders): kept encrypted, never
         // shown again; the key of the server (.env, ServerSecrets) comes first
         'ai_agent_anthropic_api_key' => ['type' => 'password', 'group' => 'ai_agent_secret', 'data_key' => true],
+        // the model of AI-OCR (ISS03119, Services\AiFeatures\AiOcr): one of the models that read documents
+        // (config exment.ai_agent.vision_models); empty (the default): no AI-OCR
+        'ai_ocr_model' => ['default' => ''],
         'system_line_oa_basic_id' => ['config' => 'exment.line.oa_basic_id', 'group' => 'notify'],
 
         // the postal code, the corporate number and the invoice number (Services\Lookup): its page

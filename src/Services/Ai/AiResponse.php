@@ -20,10 +20,17 @@ class AiResponse
     public const STATUS_INVALID = 'invalid_output';
     /** The model stopped for another reason (as pause_turn): not finished. */
     public const STATUS_INCOMPLETE = 'incomplete';
+    /**
+     * Not answered yet: a provider that answers later (AiAsyncProvider) took the request; $ticket
+     * names it, and AiAsyncProvider::poll() asks for it again. A provider that answers at once (as
+     * AnthropicProvider) never gives it.
+     */
+    public const STATUS_PENDING = 'pending';
 
     /**
      * @param array<string, mixed>|null $data the answer decoded (when a form was asked)
      * @param string[] $requestIds the ids of the requests to the service (to ask the service about one)
+     * @param string|null $ticket the request taken by a provider that answers later (STATUS_PENDING)
      */
     public function __construct(
         public string $status,
@@ -37,11 +44,17 @@ class AiResponse
         public ?string $refusalCategory = null,
         public array $requestIds = [],
         public ?float $cost = null,
+        public ?string $ticket = null,
     ) {
     }
 
     public function ok(): bool
     {
         return $this->status === static::STATUS_OK;
+    }
+
+    public function pending(): bool
+    {
+        return $this->status === static::STATUS_PENDING;
     }
 }
