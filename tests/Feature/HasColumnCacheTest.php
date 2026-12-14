@@ -106,7 +106,7 @@ class HasColumnCacheTest extends FeatureTestBase
     }
 
     /**
-     * @return array<int, array{0: bool}>
+     * @return array<string, array{0: bool}>
      */
     public static function useCache(): array
     {
@@ -261,7 +261,8 @@ PHP);
         $this->assertFalse(hasColumn($dbTable, $indexColumn), 'kept as not there');
 
         // made searchable: the index column is added
-        $column = CustomColumn::findOrFail($column->id);
+        /** @var CustomColumn $column */
+        $column = CustomColumn::query()->findOrFail($column->id);
         $column->setOption('index_enabled', '1');
         $column->save();
         $this->assertTrue(hasColumn($dbTable, $indexColumn), 'the index column added, in the same request');
@@ -269,7 +270,7 @@ PHP);
         $this->assertTrue(hasColumn($dbTable, $indexColumn), 'the index column added, in the next request');
 
         // deleted: the index column is dropped
-        CustomColumn::findOrFail($column->id)->delete();
+        $column->delete();
         $this->assertFalse(hasColumn($dbTable, $indexColumn), 'the index column dropped, in the same request');
         $this->nextRequest();
         $this->assertFalse(hasColumn($dbTable, $indexColumn), 'the index column dropped, in the next request');

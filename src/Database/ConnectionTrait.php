@@ -49,6 +49,7 @@ trait ConnectionTrait
     {
         $this->exmentStatementDepth++;
         try {
+            /** @phpstan-ignore argument.type (the query of the caller, passed on as it is) */
             $result = parent::unprepared($query);
         } finally {
             $this->exmentStatementDepth--;

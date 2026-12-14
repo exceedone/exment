@@ -53,7 +53,7 @@ final class SchemaColumns
                 }
             }
 
-            $columns = array_values(array_map('strval', DB::connection()->getSchemaBuilder()->getColumnListing($table)));
+            $columns = array_map('strval', DB::connection()->getSchemaBuilder()->getColumnListing($table));
 
             if (isset($storeKey)) {
                 try {
