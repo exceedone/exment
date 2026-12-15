@@ -382,6 +382,13 @@ class TuningPlainEstimateTest extends FeatureTestBase
         return $log;
     }
 
+    /** A text of Exment in a language ('' when it is not a text). */
+    protected function langText(string $key, string $locale): string
+    {
+        $text = \Lang::get('exment::exment.' . $key, [], $locale);
+        return is_string($text) ? $text : '';
+    }
+
     /**
      * The same name of the advice in every language: the title of the page, the feature, the
      * hint of the table settings.
@@ -389,10 +396,10 @@ class TuningPlainEstimateTest extends FeatureTestBase
     public function testOneNameInEveryLanguage(): void
     {
         foreach (array_keys(\Exceedone\Exment\Enums\SystemLocale::getLocaleOptions()) as $locale) {
-            $name = strval(\Lang::get('exment::exment.tuning.advice.header', [], $locale));
-            $this->assertSame($name, strval(\Lang::get('exment::exment.feature.features.tuning_advice', [], $locale)), $locale);
+            $name = $this->langText('tuning.advice.header', $locale);
+            $this->assertSame($name, $this->langText('feature.features.tuning_advice', $locale), $locale);
             foreach (['table_hint', 'table_hint_link'] as $key) {
-                $text = mb_strtolower(strval(\Lang::get('exment::exment.tuning.advice.' . $key, [], $locale)));
+                $text = mb_strtolower($this->langText('tuning.advice.' . $key, $locale));
                 $this->assertStringContainsString(mb_strtolower($name), $text, "$locale $key");
             }
         }
