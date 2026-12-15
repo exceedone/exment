@@ -236,6 +236,54 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertFalse(ByoAiOcrConsent::given($other));
     }
 
+    public function testAiOcrAsksAgainWhenTheAiIsAnotherOne(): void
+    {
+        $client = $this->client();
+        $user = $this->login();
+        ByoAiOcrConsent::withdraw($user);
+        $this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->assertOk();
+        System::clearRequestSession();
+        $this->assertTrue(ByoAiOcrConsent::given($user));
+        $saved = ByoAiOcrConsent::saved($user);
+        $this->assertSame('anthropic', $saved['provider'] ?? null);
+        $this->assertSame('api.anthropic.com', $saved['host'] ?? null);
+
+        // the same provider at another address (as a gateway): asked again, nothing sent before
+        config(['exment.ai_agent.anthropic.base_url' => 'https://ai-gateway.example.com/anthropic']);
+        $this->assertSame(['provider' => 'anthropic', 'host' => 'ai-gateway.example.com'], ByoAiOcrConsent::destination());
+        $this->assertFalse(ByoAiOcrConsent::given($user));
+        $this->get(admin_urls('data', $this->table()->table_name, 'create'))->assertOk()
+            ->assertSee('data-byo-ai-ocr-consent="' . esc_html(ByoAiOcrConsent::text()) . '"', false);
+        $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(428)->assertJson(['result' => false, 'code' => 'consent_required']);
+        $this->assertCount(1, $client->messages->calls);
+        // agreed for it: not asked again there
+        $this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->assertOk();
+        $this->assertCount(2, $client->messages->calls);
+        System::clearRequestSession();
+        $this->assertTrue(ByoAiOcrConsent::given($user));
+        $this->assertSame('ai-gateway.example.com', ByoAiOcrConsent::saved($user)['host'] ?? null);
+        // another path of the same host is the same AI
+        config(['exment.ai_agent.anthropic.base_url' => 'https://AI-Gateway.example.com/v2']);
+        $this->assertTrue(ByoAiOcrConsent::given($user));
+
+        // back at the first address: that consent was replaced, asked again
+        config(['exment.ai_agent.anthropic.base_url' => null]);
+        $this->assertFalse(ByoAiOcrConsent::given($user));
+
+        // another provider: asked again
+        ByoAiOcrConsent::give($user);
+        $this->assertTrue(ByoAiOcrConsent::given($user));
+        AiProviders::fake(new \Exceedone\Exment\Services\Ai\FakeAiProvider());
+        $this->assertSame('fake', ByoAiOcrConsent::destination()['provider']);
+        $this->assertFalse(ByoAiOcrConsent::given($user));
+
+        // a consent kept without its host (before this was kept): asked again
+        $this->client();
+        $user->setSettingValue(ByoAiOcrConsent::SETTING_KEY, ['at' => '2026-12-01 10:00:00', 'provider' => 'anthropic']);
+        $this->assertFalse(ByoAiOcrConsent::given($user));
+    }
+
     public function testTheColumnsNotGivenToAiAndTheTablesHiddenFromAiAreNeverRead(): void
     {
         $client = $this->client();
