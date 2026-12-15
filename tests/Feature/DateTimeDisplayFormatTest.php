@@ -100,15 +100,16 @@ class DateTimeDisplayFormatTest extends FeatureTestBase
     {
         $user = getModelName(\Exceedone\Exment\Enums\SystemTableName::USER)::query()->withoutGlobalScopes()->find($this->user1()->base_user_id);
         $this->assertNotNull($user);
-        $this->assertInstanceOf(\DateTimeInterface::class, $user->created_at);
+        $created = $user->created_at;
+        $this->assertInstanceOf(Carbon::class, $created);
         $this->useLocalFormat();
-        $this->assertStringContainsString('年', strval($user->created_at));
+        $this->assertStringContainsString('年', $created->__toString());
         // the date itself is read whatever the format
-        $this->assertSame($user->created_at->getTimestamp(), Features::dateOf($user->created_at)->getTimestamp());
+        $this->assertSame($created->getTimestamp(), Features::dateOf($created)->getTimestamp());
         $this->assertSame('2026-12-02 10:46:31', Features::dateOf('2026-12-02 10:46:31')->format('Y-m-d H:i:s'));
         // its text is not (what stopped the nightly care)
         $this->expectException(InvalidFormatException::class);
-        Carbon::parse(strval($user->created_at));
+        Carbon::parse($created->__toString());
     }
 
     public function testTheLastUseOfAPersonIsTheSameWithALocalFormat(): void
