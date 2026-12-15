@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * When a change of the settings needs an approval (ISS03149): on all the tables, on one table (an
  * exception to "all": required false lets that table through), or on the settings of no table;
- * for some kinds, operations and sources only (null: all). The strictest rule that matches wins.
+ * for some kinds, operations and sources only (null: all). The nearest rule that matches an item
+ * wins: of its table, then (an item of no table) of the settings of no table, then of all the
+ * tables; among those of one scope, the oldest (the smallest id).
  *
  * @property int $id
  * @property string $scope all, table, system
@@ -57,5 +59,15 @@ class ChangeApprovalRule extends Model
             }
         }
         return true;
+    }
+
+    /**
+     * Whether the rule is for the changes of AI only, of every kind and operation: the rules of
+     * stage 1 (the one of all the tables, and the tables let through), which the page of the rules
+     * changes. The other rules are never changed by it.
+     */
+    public function isAiOnly(): bool
+    {
+        return $this->sources === [self::SOURCE_AI] && empty($this->kinds) && empty($this->ops);
     }
 }

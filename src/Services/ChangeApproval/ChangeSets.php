@@ -158,10 +158,12 @@ class ChangeSets
             return 0;
         }
         $count = 0;
-        $sets = ChangeSet::query()->whereIn('status', [ChangeSet::DRAFT, ChangeSet::CONFLICT])->whereNotNull('expires_at')->where('expires_at', '<', now())->limit(100)->get();
+        $sets = ChangeSet::query()->whereIn('status', ChangeSet::OPEN)->whereNotNull('expires_at')->where('expires_at', '<', now())->limit(100)->get();
         foreach ($sets as $set) {
-            $set->status = ChangeSet::EXPIRED;
-            $set->save();
+            // only when it still waits (a decision at the same time wins); the request is not kept
+            if (!$set->claim(ChangeSet::OPEN, ['status' => ChangeSet::EXPIRED, 'replay' => null])) {
+                continue;
+            }
             static::log('expire', $set, null);
             static::expired($set);
             $count++;

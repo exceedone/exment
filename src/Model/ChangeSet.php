@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Schema;
  * @property array<string, string>|null $base_fingerprint
  * @property array<string, mixed>|null $before_snapshot
  * @property array<string, mixed>|null $after_snapshot
- * @property string|null $replay encrypted (replay(), setReplay())
+ * @property string|null $replay encrypted (replayData(), setReplay()); null once the change set is closed
  * @property array<string, mixed>|null $applied_result
  * @property int|null $undo_of
  * @property int|null $decided_by
@@ -48,6 +48,9 @@ class ChangeSet extends Model
     public const FAILED = 'failed';
     public const UNDONE = 'undone';
     public const STATUSES = [self::DRAFT, self::APPROVED, self::APPLIED, self::REJECTED, self::WITHDRAWN, self::EXPIRED, self::CONFLICT, self::FAILED, self::UNDONE];
+
+    /** Waiting for a decision. */
+    public const OPEN = [self::DRAFT, self::CONFLICT];
 
     public const SOURCE_MCP = 'mcp';
     public const SOURCE_UNDO = 'undo';
@@ -103,11 +106,46 @@ class ChangeSet extends Model
     /** Waiting for a decision. */
     public function isOpen(): bool
     {
-        return $this->status === static::DRAFT || $this->status === static::CONFLICT;
+        return in_array($this->status, static::OPEN, true);
+    }
+
+    /** Waited longer than its time (expired at the next reading of the change sets). */
+    public function overdue(): bool
+    {
+        return isset($this->expires_at) && $this->expires_at->isPast();
     }
 
     /**
-     * How to make the change again (encrypted: it holds what was asked).
+     * Take the change set from one of these states to the next, once: the row is locked and its
+     * state read again, so of two requests at the same time (two administrators, a double click, a
+     * decision and the expiry) only one takes it, whatever the model in hand said. The model is as
+     * the row after it (what was set on it before is dropped: give all in the values).
+     *
+     * @param array<int, string> $from the states it may be taken from
+     * @param array<string, mixed> $values the new state and what is written with it
+     * @return bool false: it is not in one of the states any more (nothing is written)
+     */
+    public function claim(array $from, array $values): bool
+    {
+        return boolval(\DB::transaction(function () use ($from, $values) {
+            $fresh = static::query()->whereKey($this->id)->lockForUpdate()->first();
+            if (!$fresh instanceof self) {
+                return false;
+            }
+            $this->setRawAttributes($fresh->getAttributes(), true);
+            if (!in_array($fresh->status, $from, true)) {
+                return false;
+            }
+            $this->forceFill($values);
+            $this->save();
+            return true;
+        }));
+    }
+
+    /**
+     * How to make the change again (encrypted: it holds what was asked). Kept while the change
+     * set waits only: taken away when it is closed (applied, failed, rejected, withdrawn, expired);
+     * the pages and the undo read the items and applied_result, not this.
      *
      * @param array<string, mixed> $replay
      */

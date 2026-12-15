@@ -17,8 +17,8 @@ use Exceedone\Exment\Services\Features;
  * While the feature is off, nothing changes: MCP makes them at once, as before.
  *
  * The rules: one for all the tables (the changes of AI need an approval; made by the migration),
- * and one a table that lets that table through (required false) or not. The strictest that
- * matches an item wins: a table rule over the rule of all the tables.
+ * and one a table that lets that table through (required false) or not. The nearest that matches
+ * an item wins: a rule of its table over a rule of all the tables (ruleOf()).
  */
 class ChangeApproval
 {
@@ -57,7 +57,8 @@ class ChangeApproval
         foreach ($items as $item) {
             $name = $item['table_name'] ?? null;
             $tableId = is_string($name) ? ($tableIds[$name] ?? null) : null;
-            $rule = static::ruleOf($rules, strval($item['kind'] ?? ''), strval($item['op'] ?? ''), $source, $tableId);
+            $system = !is_string($name) || $name === '';
+            $rule = static::ruleOf($rules, strval($item['kind'] ?? ''), strval($item['op'] ?? ''), $source, $tableId, $system);
             if (isset($rule) && $rule->required) {
                 $found[$rule->id] = $rule;
             }
@@ -66,16 +67,27 @@ class ChangeApproval
     }
 
     /**
-     * The rule of one item: a rule of its table first (the table of a new table is not there yet:
-     * the rule of all the tables), then the rule of all the tables.
+     * The rule of one item, the nearest first: a rule of its table (the table of a new table is not
+     * there yet: the rules of all the tables), a rule of the settings of no table when the item is
+     * of no table, then a rule of all the tables. Among the rules of one scope: the oldest that
+     * matches (the rules come sorted by id).
      *
      * @param \Illuminate\Support\Collection<int, ChangeApprovalRule> $rules
+     * @param bool $system the item is of no table (a setting of the system)
      */
-    protected static function ruleOf(\Illuminate\Support\Collection $rules, string $kind, string $op, string $source, ?int $tableId): ?ChangeApprovalRule
+    protected static function ruleOf(\Illuminate\Support\Collection $rules, string $kind, string $op, string $source, ?int $tableId, bool $system = false): ?ChangeApprovalRule
     {
+        $rules = $rules->sortBy('id')->values();
         if (isset($tableId)) {
             foreach ($rules as $rule) {
                 if ($rule->scope === ChangeApprovalRule::SCOPE_TABLE && intval($rule->custom_table_id) === $tableId && $rule->matches($kind, $op, $source)) {
+                    return $rule;
+                }
+            }
+        }
+        if ($system) {
+            foreach ($rules as $rule) {
+                if ($rule->scope === ChangeApprovalRule::SCOPE_SYSTEM && $rule->matches($kind, $op, $source)) {
                     return $rule;
                 }
             }
@@ -88,10 +100,15 @@ class ChangeApproval
         return null;
     }
 
-    /** The rule of all the tables for the changes of AI (made by the migration; made again when missing). */
+    /**
+     * The rule of all the tables for the changes of AI (made by the migration; made again when
+     * missing): the oldest rule of all the tables that is for AI only (not just the first rule of
+     * all the tables: a rule for people or imports is another one).
+     */
     public static function aiRule(): ChangeApprovalRule
     {
-        $rule = ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_ALL)->orderBy('id')->first();
+        $rule = ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_ALL)->orderBy('id')->get()
+            ->first(fn (ChangeApprovalRule $rule) => $rule->isAiOnly());
         if ($rule instanceof ChangeApprovalRule) {
             return $rule;
         }
@@ -110,12 +127,27 @@ class ChangeApproval
     }
 
     /**
-     * Whether the changes of AI on a table need an approval (the rule of the table, else the rule
-     * of all the tables).
+     * The rules of a table (or of all the tables with a rule of their own) for the changes of AI
+     * only, the oldest first: the tables let through of stage 1.
+     *
+     * @return \Illuminate\Support\Collection<int, ChangeApprovalRule>
+     */
+    protected static function aiTableRules(?CustomTable $table = null): \Illuminate\Support\Collection
+    {
+        $query = ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->orderBy('id');
+        if (isset($table)) {
+            $query->where('custom_table_id', $table->id);
+        }
+        return $query->get()->filter(fn (ChangeApprovalRule $rule) => $rule->isAiOnly())->values();
+    }
+
+    /**
+     * Whether the changes of AI on a table need an approval (the rule of the table for AI, else the
+     * rule of all the tables).
      */
     public static function tableRequired(CustomTable $table): bool
     {
-        $rule = ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->where('custom_table_id', $table->id)->where('active', true)->first();
+        $rule = static::aiTableRules($table)->first(fn (ChangeApprovalRule $rule) => $rule->active);
         if ($rule instanceof ChangeApprovalRule) {
             return $rule->required;
         }
@@ -125,17 +157,20 @@ class ChangeApproval
 
     /**
      * Set whether the changes of AI on a table need an approval: the same as the rule of all the
-     * tables removes the rule of the table.
+     * tables removes the rule of the table. Only the rule of the table for AI: its other rules stay.
      */
     public static function setTableRequired(CustomTable $table, bool $required): void
     {
         $all = static::aiRule();
-        $query = ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->where('custom_table_id', $table->id);
-        if ($required === ($all->active && $all->required)) {
-            $query->delete();
+        $own = static::aiTableRules($table);
+        // one rule a table: the oldest is kept
+        $rule = $required === ($all->active && $all->required) ? null : ($own->shift() ?? new ChangeApprovalRule());
+        foreach ($own as $other) {
+            $other->delete();
+        }
+        if (!isset($rule)) {
             return;
         }
-        $rule = $query->first() ?? new ChangeApprovalRule();
         $rule->fill([
             'scope' => ChangeApprovalRule::SCOPE_TABLE,
             'custom_table_id' => $table->id,
@@ -147,6 +182,38 @@ class ChangeApproval
             'active' => true,
         ]);
         $rule->save();
+    }
+
+    /**
+     * The tables let through: the changes of AI on them need no approval.
+     *
+     * @return array<int, int> the ids of the tables
+     */
+    public static function exemptTableIds(): array
+    {
+        return static::aiTableRules()->filter(fn (ChangeApprovalRule $rule) => $rule->active && !$rule->required)
+            ->map(fn (ChangeApprovalRule $rule) => intval($rule->custom_table_id))->unique()->values()->all();
+    }
+
+    /**
+     * Save the rule of all the tables for the changes of AI (the page of the rules): whether they
+     * need an approval, and whether the one who asked may approve too. The rules of the tables for
+     * AI follow the choice of who approves; no other rule is changed.
+     */
+    public static function saveAiRule(bool $active, bool $selfApprove): ChangeApprovalRule
+    {
+        $rule = static::aiRule();
+        $rule->active = $active;
+        $rule->required = true;
+        $rule->self_approve = $selfApprove;
+        $rule->save();
+        foreach (static::aiTableRules() as $own) {
+            if ($own->self_approve !== $selfApprove) {
+                $own->self_approve = $selfApprove;
+                $own->save();
+            }
+        }
+        return $rule;
     }
 
     /**
