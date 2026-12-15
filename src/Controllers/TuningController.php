@@ -78,6 +78,9 @@ class TuningController extends AdminControllerBase
             'slowPages' => $advice->slowPages(),
             'indexes' => $advice->indexes(),
             'regularColumns' => $advice->regularColumns(),
+            // the estimates of the regular columns (ISS03088): counted by the job, read here
+            'countedAt' => $advice->countedAt(),
+            'conversionReachable' => $advice->conversionReachable(),
             'oldData' => $advice->oldData(),
             'settings' => $advice->settings(),
             'actionUrl' => admin_urls('tuning', 'action'),

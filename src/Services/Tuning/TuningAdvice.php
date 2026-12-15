@@ -6,6 +6,8 @@ use Carbon\Carbon;
 use Exceedone\Exment\Enums\SystemRequireResult;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\SystemRequire\Tuning\AttachmentTuning;
 use Exceedone\Exment\Services\SystemRequire\Tuning\CacheDriverTuning;
 use Exceedone\Exment\Services\SystemRequire\Tuning\DataStats;
@@ -44,6 +46,9 @@ class TuningAdvice
 
     /** @var array<string, int>|null view suuid => id */
     protected $viewIds;
+
+    /** @var bool|null whether the conversion page can be opened */
+    protected $conversionReachable;
 
     /**
      * @param array<int, array<string, mixed>>|null $usage UsageMeter::summary(), for the tests
@@ -193,10 +198,12 @@ class TuningAdvice
     }
 
     /**
-     * The large tables used the most: their data in regular columns of the database (not in one
-     * JSON column) would be read faster. Advice only, until a table can be changed so.
+     * The large tables used the most, still in JSON: their data in regular (plain) columns of the
+     * database would be read faster. With the estimates kept by the count (PlainColumnEstimate,
+     * ISS03088) and the link to the conversion page of the table when it can be opened; the
+     * conversion itself is never started from the advice.
      *
-     * @return array<int, array{table: string, rows: int, count: int, total_ms: int, avg_ms: int}>
+     * @return array<int, array{table: string, table_id: int, rows: int, count: int, total_ms: int, avg_ms: int, estimate: array<string, mixed>|null, conversion_url: string|null}>
      */
     public function regularColumns(): array
     {
@@ -204,27 +211,94 @@ class TuningAdvice
         if (count($large) === 0) {
             return [];
         }
+        try {
+            $notJson = TableStorage::nonJsonTableIds();
+        } catch (\Throwable $e) {
+            $notJson = [];
+        }
+        $estimates = PlainColumnEstimate::load($this->stats());
         $opens = $this->opens();
         $result = [];
         foreach ($large as $tableId => $rows) {
+            if (in_array($tableId, $notJson, true)) {
+                continue;
+            }
             $table = CustomTable::getEloquent($tableId);
             if (!$table instanceof CustomTable) {
                 continue;
             }
             $count = $opens['tables'][$tableId]['count'] ?? 0;
             $ms = $opens['tables'][$tableId]['total_ms'] ?? 0;
+            $estimate = $estimates[strval($table->table_name)] ?? null;
             $result[] = [
                 'table' => strval($table->table_view_name),
+                'table_id' => intval($tableId),
                 'rows' => intval($rows),
                 'count' => $count,
                 'total_ms' => $ms,
                 'avg_ms' => $count > 0 ? intval(round($ms / $count)) : 0,
+                'estimate' => is_array($estimate) ? $estimate : null,
+                'conversion_url' => $this->conversionReachable() ? admin_url('storage_conversion/' . intval($tableId)) : null,
             ];
         }
         usort($result, function ($a, $b) {
             return [$b['total_ms'], $b['rows']] <=> [$a['total_ms'], $a['rows']];
         });
         return array_slice($result, 0, static::SHOWN);
+    }
+
+    /**
+     * Whether the conversion page can be opened on this site (its switches, or a conversion
+     * already used): otherwise the advice says what turns it on.
+     */
+    public function conversionReachable(): bool
+    {
+        if (!isset($this->conversionReachable)) {
+            try {
+                $this->conversionReachable = ConversionSwitch::pageReachable(ConversionSwitch::availability());
+            } catch (\Throwable $e) {
+                $this->conversionReachable = false;
+            }
+        }
+        return $this->conversionReachable;
+    }
+
+    /**
+     * When the data and the estimates were counted (a Unix time), null: not yet.
+     */
+    public function countedAt(): ?int
+    {
+        $stats = $this->stats();
+        return isset($stats['time']) ? intval($stats['time']) : null;
+    }
+
+    /**
+     * The whole advice as data, for exment:tuning --advice --json (ISS03088). Numbers and names
+     * only; the estimates are marked as estimates.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(?int $now = null): array
+    {
+        $countedAt = $this->countedAt();
+        return [
+            'counted' => $this->counted(),
+            'data_counted' => $this->dataCounted(),
+            'data_counted_at' => isset($countedAt) ? date(DATE_ATOM, $countedAt) : null,
+            'data_counted_minutes_ago' => isset($countedAt) ? max(0, intdiv(($now ?? time()) - $countedAt, 60)) : null,
+            'slow_pages' => $this->slowPages(),
+            'indexes' => $this->indexes(),
+            'regular_columns' => [
+                'estimates_are' => 'estimates',
+                'speedup_bands' => PlainColumnEstimate::SPEEDUP,
+                'default_rows_per_second' => PlainColumnEstimate::DEFAULT_ROWS_PER_SECOND,
+                'size_factor' => PlainColumnEstimate::SIZE_FACTOR,
+                'conversion_reachable' => $this->conversionReachable(),
+                'tables' => $this->regularColumns(),
+            ],
+            'old_data' => $this->oldData(),
+            'settings' => $this->settings(),
+        ];
     }
 
     /**
