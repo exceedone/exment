@@ -73,11 +73,15 @@ class TableHelpLinkAndEmptyEditorTest extends FeatureTestBase
         // the page is in the language asked for
         $this->assertStringContainsString($label, $html);
 
-        $help = sprintf(strval(trans('exment::exment.custom_table.help.use_label_id_flg', [], $locale)), $url);
-        $this->assertStringContainsString('<a href="' . $url . '" target="_blank">', $help);
+        // the help of the field: from its hidden input to the end of the help text
+        $this->assertSame(1, preg_match('/name="options\[use_label_id_flg\]".*?<span[^>]*>(?<help>.*?)<\/span>/su', $html, $match));
+        $help = $match['help'];
         $this->assertStringNotContainsString('custom_column.options.', $help);
         $this->assertStringNotContainsString('exment::', $help);
-        $this->assertStringContainsString($help, $html);
+
+        // one link, to the heading of the manual (the page writes the href percent-encoded)
+        $this->assertSame(1, preg_match_all('/<a\s[^>]*href="(?<href>[^"]*)"/u', $help, $links));
+        $this->assertSame($url, rawurldecode(html_entity_decode($links['href'][0], ENT_QUOTES | ENT_HTML5)));
 
         // no raw key in a link of the page
         $this->assertDoesNotMatchRegularExpression('/href="[^"]*(?:exment::|custom_column\.options\.)/u', $html);
