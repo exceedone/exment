@@ -141,8 +141,9 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         // a user who is not a system administrator: not the pages, not the decisions
         $this->signIn(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $this->get(admin_urls('change_sets', $set->id), ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
-        $this->assertStringNotContainsString('change-set-head', strval($this->get(admin_urls('change_sets', $set->id))->getContent()));
-        $this->post(admin_urls('change_sets', $set->id, 'approve'));
+        // (ajax: the page of a refused permission ends the process)
+        $this->assertStringNotContainsString('change-set-head', strval($this->get(admin_urls('change_sets'), ['X-Requested-With' => 'XMLHttpRequest'])->getContent()));
+        $this->post(admin_urls('change_sets', $set->id, 'approve'), [], ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
         $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
 
         // a token or a key: there is no route of the API, and the routes of the pages refuse it
