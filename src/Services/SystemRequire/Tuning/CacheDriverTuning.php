@@ -68,7 +68,7 @@ class CacheDriverTuning extends TuningBase
     {
         $lines = [];
         if (!$this->redisExtension()) {
-            $lines[] = '# PHP: the redis extension (pecl install redis, or the package php-redis), then restart PHP';
+            $lines[] = '# ' . exmtrans('tuning.fix_comment.redis_extension');
         }
         $lines[] = "# .env (Redis)\n" . implode("\n", array_map(function ($key) {
             return $key . '=redis';

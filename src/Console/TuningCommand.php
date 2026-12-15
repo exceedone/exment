@@ -133,7 +133,7 @@ class TuningCommand extends Command
             $this->line(exmtrans('tuning.advice.none'));
         }
         foreach ($advice['regular_columns']['tables'] as $row) {
-            $this->info($row['table'] . ' (' . number_format($row['rows']) . ' ' . exmtrans('tuning.advice.rows') . ')');
+            $this->info($row['table'] . ' (' . exmtrans('tuning.advice.rows_count', ['count' => number_format($row['rows'])]) . ')');
             $estimate = $row['estimate'];
             if (!isset($estimate)) {
                 $this->line('  ' . exmtrans('tuning.advice.estimate_none'));
@@ -161,7 +161,7 @@ class TuningCommand extends Command
             $this->line(exmtrans('tuning.advice.none'));
         }
         foreach ($advice['indexes'] as $row) {
-            $this->line($row['table'] . ' / ' . $row['column'] . ' (' . number_format($row['rows']) . ')');
+            $this->line($row['table'] . ' / ' . $row['column'] . ' (' . exmtrans('tuning.advice.rows_count', ['count' => number_format($row['rows'])]) . ')');
         }
         foreach (['old_data', 'settings'] as $key) {
             $this->line('--- ' . exmtrans('tuning.advice.' . $key));
@@ -170,6 +170,12 @@ class TuningCommand extends Command
             }
             foreach ($advice[$key] as $row) {
                 $this->line($row['label'] . ': ' . $row['text']);
+                // the lines of the fix as they are (.env, commands)
+                foreach (preg_split('/\R/u', strval($row['fix'] ?? '')) ?: [] as $line) {
+                    if (trim($line) !== '') {
+                        $this->line('    ' . $line);
+                    }
+                }
             }
         }
         return 0;

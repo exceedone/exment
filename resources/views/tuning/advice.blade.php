@@ -110,23 +110,38 @@
         <p class="text-muted">{{ exmtrans('tuning.advice.none') }}</p>
         @else
         <p class="text-muted" id="tuning-advice-estimate-note">{{ exmtrans('tuning.advice.estimate_note', ['ago' => isset($countedAt) ? \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::agoText($countedAt) : '-']) }}</p>
-        <table class="table table-condensed">
+        {{-- fixed columns that wrap: the table fits the width of the box (no part cut off); below min-width it scrolls --}}
+        <div class="table-responsive" id="tuning-advice-regular-columns-table">
+        <table class="table table-condensed" style="table-layout: fixed; width: 100%; min-width: 640px;">
+            <colgroup>
+                <col style="width: 24%;">
+                <col style="width: 9%;">
+                <col style="width: 9%;">
+                <col style="width: 26%;">
+                <col style="width: 16%;">
+                <col style="width: 16%;">
+            </colgroup>
             <thead><tr>
                 <th>{{ exmtrans('tuning.advice.table') }}</th>
-                <th class="text-right">{{ exmtrans('tuning.advice.rows') }}</th>
                 <th class="text-right">{{ exmtrans('tuning.advice.count') }}</th>
                 <th class="text-right">{{ exmtrans('tuning.advice.avg') }}</th>
                 <th>{{ exmtrans('tuning.advice.estimate_gain') }}</th>
                 <th>{{ exmtrans('tuning.advice.estimate_time') }}</th>
                 <th>{{ exmtrans('tuning.advice.estimate_size') }}</th>
-                <th></th>
             </tr></thead>
-            <tbody>
+            <tbody style="overflow-wrap: anywhere; word-break: break-word;">
                 @foreach($regularColumns as $row)
                 @php($estimate = $row['estimate'])
                 <tr data-table-id="{{ $row['table_id'] }}">
-                    <td>{{ $row['table'] }}</td>
-                    <td class="text-right">{{ number_format($row['rows']) }}</td>
+                    <td>
+                        {{ $row['table'] }}
+                        <div class="text-muted small">{{ exmtrans('tuning.advice.rows_count', ['count' => number_format($row['rows'])]) }}</div>
+                        @if(isset($estimate) && count($estimate['blockers'] ?? []) > 0)
+                        <div class="text-muted small">{{ exmtrans('tuning.advice.estimate_blocked', ['codes' => implode(', ', $estimate['blockers'])]) }}</div>
+                        @elseif(isset($row['conversion_url']))
+                        <div><a href="{{ $row['conversion_url'] }}" class="tuning-advice-conversion-link">{{ exmtrans('tuning.advice.conversion_link') }}</a></div>
+                        @endif
+                    </td>
                     <td class="text-right">{{ number_format($row['count']) }}</td>
                     <td class="text-right">{{ $row['count'] > 0 ? number_format($row['avg_ms']) . ' ms' : '-' }}</td>
                     @if(!isset($estimate))
@@ -138,30 +153,25 @@
                         <span class="text-muted">{{ exmtrans('tuning.advice.estimate_gain_none') }}</span>
                         @else
                         @foreach($gains as $operation => $gain)
-                        <div>{{ exmtrans('tuning.advice.estimate_operation.' . $operation) }}: {{ \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::speedupText($gain['speedup']) }} <span class="text-muted">({{ implode(', ', $gain['columns']) }})</span></div>
+                        <div>{{ exmtrans('tuning.advice.estimate_operation.' . $operation) }}: {{ \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::speedupText($gain['speedup']) }}<div class="text-muted small">{{ implode(', ', $gain['columns']) }}</div></div>
                         @endforeach
                         @endif
                     </td>
-                    <td>{{ \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::minutesText($estimate['minutes']) }}<br><span class="text-muted small">{{ exmtrans($estimate['rate_measured'] ? 'tuning.advice.estimate_rate_measured' : 'tuning.advice.estimate_rate_default') }}</span></td>
-                    <td>
+                    <td>{{ \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::minutesText($estimate['minutes']) }}<div class="text-muted small">{{ exmtrans($estimate['rate_measured'] ? 'tuning.advice.estimate_rate_measured' : 'tuning.advice.estimate_rate_default') }}</div></td>
+                    <td class="tuning-advice-estimate-size">
                         @if(isset($estimate['size']['bytes'], $estimate['size']['after_bytes']))
                         {{ exmtrans('tuning.advice.estimate_size_bytes', ['now' => \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::bytesText($estimate['size']['bytes']), 'after' => \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::bytesText($estimate['size']['after_bytes'])]) }}
                         @else
                         {{ exmtrans('tuning.advice.estimate_size_factor', ['factor' => $estimate['size']['factor']]) }}
                         @endif
+                        <div class="text-muted small">{{ exmtrans('tuning.advice.estimate_size_kept') }}</div>
                     </td>
                     @endif
-                    <td>
-                        @if(isset($estimate) && count($estimate['blockers'] ?? []) > 0)
-                        <span class="text-muted">{{ exmtrans('tuning.advice.estimate_blocked', ['codes' => implode(', ', $estimate['blockers'])]) }}</span>
-                        @elseif(isset($row['conversion_url']))
-                        <a href="{{ $row['conversion_url'] }}" class="tuning-advice-conversion-link">{{ exmtrans('tuning.advice.conversion_link') }}</a>
-                        @endif
-                    </td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
+        </div>
         @if(!$conversionReachable)
         <p class="text-muted" id="tuning-advice-conversion-off">{{ exmtrans('tuning.advice.conversion_off') }}</p>
         @endif
@@ -180,7 +190,7 @@
         <table class="table table-condensed">
             <tbody>
                 @foreach($rows as $row)
-                <tr><th style="width: 30%;">{{ $row['label'] }}</th><td>{{ $row['text'] }}</td></tr>
+                <tr><th style="width: 30%;">{{ $row['label'] }}</th><td>{{ $row['text'] }}@if(!empty($row['fix']))<pre class="tuning_fix" style="white-space: pre-wrap; margin: 6px 0 0;">{{ $row['fix'] }}</pre>@endif</td></tr>
                 @endforeach
             </tbody>
         </table>

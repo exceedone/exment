@@ -118,6 +118,23 @@ class TuningPlainEstimateTest extends FeatureTestBase
     }
 
     /**
+     * The counted data of the large table with an estimate made from the conditions given (not
+     * from the views of the test data).
+     *
+     * @param array<int, array{view_id: int, table_id: int, kind: string, use: string, column_id: int|null, column_table_id: int}> $conditions
+     * @return array<string, mixed>
+     */
+    protected function statsWithConditions(array $conditions): array
+    {
+        $stats = $this->largeStats(time() - 600, false);
+        $table = $this->table();
+        $stats[PlainColumnEstimate::KEY] = [
+            $table->table_name => PlainColumnEstimate::estimate($table, SearchIndexTuning::LARGE_ROWS * 6, 300 * 1024 * 1024, 20 * 1024 * 1024, $conditions, null),
+        ];
+        return $stats;
+    }
+
+    /**
      * @param array<string, mixed>|null $stats
      */
     protected function keep(?array $stats): void
@@ -263,6 +280,9 @@ class TuningPlainEstimateTest extends FeatureTestBase
         $text = Artisan::output();
         $this->assertStringContainsString(strval($this->table()->table_view_name), $text);
         $this->assertStringContainsString(PlainColumnEstimate::minutesText([1, 5]), $text);
+        // "60,000 rows", not the header of the column after the number
+        $this->assertStringContainsString('(' . exmtrans('tuning.advice.rows_count', ['count' => number_format(SearchIndexTuning::LARGE_ROWS * 6)]) . ')', $text);
+        $this->assertStringNotContainsString(number_format(SearchIndexTuning::LARGE_ROWS * 6) . ' ' . exmtrans('tuning.advice.rows') . ')', $text);
 
         // the report as JSON
         $this->assertSame(0, Artisan::call('exment:tuning', ['--json' => true]));
@@ -298,14 +318,23 @@ class TuningPlainEstimateTest extends FeatureTestBase
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
         $url = admin_urls('table', $this->table()->id, 'edit');
-        $this->keep($this->largeStats(time() - 600));
+        $typed = $this->column(true);
+        $this->assertNotNull($typed);
+        $this->keep($this->statsWithConditions([$this->condition(ViewUsage::SORT, $typed)]));
 
         $this->useAdvice(false);
         $this->get($url, $ajax)->assertOk()->assertDontSee('id="tuning-plain-hint"', false);
 
         $this->useAdvice(true);
         $this->get($url, $ajax)->assertOk()->assertSee('id="tuning-plain-hint"', false)
-            ->assertSee(admin_urls('tuning', 'advice'), false);
+            ->assertSee(admin_urls('tuning', 'advice'), false)
+            ->assertSee(exmtrans('tuning.advice.table_hint_link'))
+            ->assertSee(exmtrans('tuning.advice.header'));
+
+        // almost no change expected (no view uses a typed column): no hint, not "recommended"
+        $this->keep($this->statsWithConditions([]));
+        $this->assertNull(PlainColumnEstimate::hintFor($this->table()));
+        $this->get($url, $ajax)->assertOk()->assertDontSee('id="tuning-plain-hint"', false);
 
         // another table: no hint
         /** @var CustomTable $other */
@@ -351,5 +380,63 @@ class TuningPlainEstimateTest extends FeatureTestBase
         }, \DB::getQueryLog());
         \DB::disableQueryLog();
         return $log;
+    }
+
+    /**
+     * The same name of the advice in every language: the title of the page, the feature, the
+     * hint of the table settings.
+     */
+    public function testOneNameInEveryLanguage(): void
+    {
+        foreach (array_keys(\Exceedone\Exment\Enums\SystemLocale::getLocaleOptions()) as $locale) {
+            $name = strval(\Lang::get('exment::exment.tuning.advice.header', [], $locale));
+            $this->assertSame($name, strval(\Lang::get('exment::exment.feature.features.tuning_advice', [], $locale)), $locale);
+            foreach (['table_hint', 'table_hint_link'] as $key) {
+                $text = mb_strtolower(strval(\Lang::get('exment::exment.tuning.advice.' . $key, [], $locale)));
+                $this->assertStringContainsString(mb_strtolower($name), $text, "$locale $key");
+            }
+        }
+    }
+
+    /**
+     * The settings left as at first: the result and the fix apart, the fix with its lines (in a
+     * pre on the page, escaped), its comments in the language of the site.
+     */
+    public function testTheFixKeepsItsLines(): void
+    {
+        $item = new \Exceedone\Exment\Services\SystemRequire\Tuning\QueueTuning();
+        $fix = strval($item->getFixText());
+        $this->assertStringContainsString("QUEUE_CONNECTION=database\n", $fix);
+        $this->assertStringContainsString('# ' . exmtrans('tuning.fix_comment.worker') . "\n", $fix);
+        $this->assertStringNotContainsString('tuning.fix_comment', $fix, 'translated');
+
+        $advice = new TuningAdvice([]);
+        foreach (array_merge($advice->settings(), $advice->oldData()) as $row) {
+            $this->assertArrayHasKey('fix', $row);
+            if (isset($row['fix'])) {
+                $this->assertStringNotContainsString($row['fix'], $row['text'], 'the fix apart from the text');
+            }
+        }
+
+        // every comment of the fixes translated in every language
+        foreach (array_keys(\Exceedone\Exment\Enums\SystemLocale::getLocaleOptions()) as $locale) {
+            foreach (['redis_extension', 'worker', 'cron_instead', 'nginx_fallback', 'owner_vendor', 'web_group', 'config_cached', 'crontab', 'cron_php', 'rds_parameter_group', 'seconds', 'log_db_connection'] as $key) {
+                $this->assertTrue(\Lang::hasForLocale('exment::exment.tuning.fix_comment.' . $key, $locale), "$locale $key");
+            }
+        }
+    }
+
+    /**
+     * The table of the regular columns fits its box: fixed columns that wrap, in a responsive box.
+     */
+    public function testTheTableFits(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->useAdvice(true);
+        $this->keep($this->largeStats(time() - 600));
+        $page = strval($this->get(admin_urls('tuning', 'advice'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent());
+        $this->assertStringContainsString('<div class="table-responsive" id="tuning-advice-regular-columns-table">', $page);
+        $this->assertStringContainsString('table-layout: fixed; width: 100%', $page);
+        $this->assertStringContainsString(exmtrans('tuning.advice.estimate_size_kept'), $page);
     }
 }

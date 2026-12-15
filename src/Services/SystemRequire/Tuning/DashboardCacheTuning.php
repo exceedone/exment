@@ -36,7 +36,7 @@ class DashboardCacheTuning extends TuningBase
 
     public function getFixText(): ?string
     {
-        return "# .env (seconds)\nEXMENT_DASHBOARD_CACHE_SECONDS=60";
+        return '# .env (' . exmtrans('tuning.fix_comment.seconds') . ")\nEXMENT_DASHBOARD_CACHE_SECONDS=60";
     }
 
     protected function hasSummaryChart(): bool

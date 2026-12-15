@@ -66,8 +66,8 @@ class LogSizeTuning extends TuningBase
         if (count($inDatabase) == 0) {
             return null;
         }
-        return exmtrans('tuning.item.log_size.log_db') . "
-EXMENT_LOG_DB_CONNECTION=(the connection of config/database.php)
-php artisan exment:log-db --copy";
+        return exmtrans('tuning.item.log_size.log_db') . "\n"
+            . 'EXMENT_LOG_DB_CONNECTION=(' . exmtrans('tuning.fix_comment.log_db_connection') . ")\n"
+            . 'php artisan exment:log-db --copy';
     }
 }
