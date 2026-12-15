@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Model\ChangeApprovalRule;
 use Exceedone\Exment\Model\ChangeSet;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Define;
@@ -9,6 +10,8 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\ChangeApproval\ChangeApproval;
+use Exceedone\Exment\Services\ChangeApproval\ChangeSetDecisions;
+use Exceedone\Exment\Services\ChangeApproval\ChangeSets;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -291,5 +294,181 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->post(admin_urls('change_sets', 'settings'), ['require_ai' => '1'])->assertRedirect();
         $this->assertFalse(ChangeApproval::aiRule()->self_approve);
         $this->assertTrue(ChangeApproval::tableRequired($table));
+    }
+
+    /**
+     * Two requests that read the same draft (two administrators, a double click): each with the
+     * model it read.
+     *
+     * @return array{0: ChangeSet, 1: ChangeSet}
+     */
+    protected function readTwice(ChangeSet $set): array
+    {
+        /** @var ChangeSet $first */
+        $first = ChangeSet::query()->findOrFail($set->id);
+        /** @var ChangeSet $second */
+        $second = ChangeSet::query()->findOrFail($set->id);
+        // a request of the pages (the last one was a call of MCP, with a token)
+        $this->asAdmin();
+        $this->get(admin_urls('change_sets'))->assertOk();
+        return [$first, $second];
+    }
+
+    /** @param \Closure(): mixed $decide */
+    protected function refused(\Closure $decide, string $message): void
+    {
+        try {
+            $decide();
+            $this->fail('decided twice');
+        } catch (\RuntimeException $e) {
+            $this->assertSame(strval(exmtrans('change_set.message.' . $message)), $e->getMessage());
+        }
+    }
+
+    protected function logged(ChangeSet $set, string $action): int
+    {
+        return \DB::table('admin_operation_log')->where('path', 'change_set/' . $action)->where('input', json_encode(['change_set' => $set->id]))->count();
+    }
+
+    public function testTwoApprovalsAtTheSameTimeApplyOnce(): void
+    {
+        $this->selfApprove();
+        $key = $this->adminKey();
+        $this->makeTable();
+        $set = $this->draft($key, 'plan_columns', 'add_columns', ['table' => static::TABLE, 'columns' => [['name' => 'memo', 'type' => 'textarea']]]);
+        [$first, $second] = $this->readTwice($set);
+        $admin = $this->admin();
+
+        $this->assertSame(ChangeSet::APPLIED, ChangeSetDecisions::approve($first, $admin, 'first'));
+        $this->assertTrue($this->made('add_columns'));
+        // the second one still holds the draft: it is not applied again, nor written over
+        $this->assertSame(ChangeSet::DRAFT, $second->status);
+        $this->refused(fn () => ChangeSetDecisions::approve($second, $admin, 'second'), 'not_open');
+        $this->refused(fn () => ChangeSetDecisions::reject($second, $admin, 'second'), 'not_open');
+        $this->refused(fn () => ChangeSetDecisions::withdraw($second, $admin), 'not_open');
+
+        /** @var ChangeSet $row */
+        $row = ChangeSet::query()->findOrFail($set->id);
+        $this->assertSame(ChangeSet::APPLIED, $row->status);
+        $this->assertSame('first', $row->decision_note);
+        $this->assertSame(static::TABLE, $row->applied_result['made']['table']);
+        $this->assertIsArray($row->applied_result['undo']);
+        $this->assertSame(1, $this->logged($set, 'apply'));
+        $this->assertSame(0, $this->logged($set, 'conflict'));
+        $this->assertSame(1, CustomTable::getEloquent(static::TABLE)->custom_columns()->where('column_name', 'memo')->count());
+
+        // applied: the request is not kept, the page still shows what was changed, and the undo works
+        $this->assertNull($row->getRawOriginal('replay'));
+        $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-undo"', false)->assertSee('memo');
+
+        // two undos at the same time: undone once
+        [$first, $second] = $this->readTwice($set);
+        $this->assertSame([static::TABLE . '.memo'], ChangeSetDecisions::undo($first, $admin)['removed']);
+        $this->refused(fn () => ChangeSetDecisions::undo($second, $admin), 'cannot_undo');
+        $this->assertSame(1, ChangeSet::query()->where('undo_of', $set->id)->count());
+        $this->assertSame(ChangeSet::UNDONE, $this->stateOf($set));
+        $this->assertSame([static::TABLE . '.memo'], ChangeSet::query()->findOrFail($set->id)->applied_result['removed']);
+    }
+
+    public function testADecisionAndAnApprovalAtTheSameTime(): void
+    {
+        $this->selfApprove();
+        $key = $this->adminKey();
+        $admin = $this->admin();
+
+        // rejected, then the approval of a request that read the draft before
+        $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
+        [$first, $second] = $this->readTwice($set);
+        ChangeSetDecisions::reject($first, $admin, 'not this one');
+        $this->refused(fn () => ChangeSetDecisions::approve($second, $admin), 'not_open');
+        $this->assertSame(ChangeSet::REJECTED, $this->stateOf($set));
+        $this->assertFalse($this->made('create_table'));
+        /** @var ChangeSet $row */
+        $row = ChangeSet::query()->findOrFail($set->id);
+        $this->assertSame('not this one', $row->decision_note);
+        $this->assertNull($row->getRawOriginal('replay'), 'rejected: the request is not kept');
+        $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-columns"', false);
+
+        // withdrawn, then the approval
+        $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
+        [$first, $second] = $this->readTwice($set);
+        ChangeSetDecisions::withdraw($first, $admin);
+        $this->refused(fn () => ChangeSetDecisions::approve($second, $admin), 'not_open');
+        $this->refused(fn () => ChangeSetDecisions::reject($second, $admin, 'late'), 'not_open');
+        $this->assertSame(ChangeSet::WITHDRAWN, $this->stateOf($set));
+        $this->assertNull(ChangeSet::query()->whereKey($set->id)->value('replay'));
+
+        // expired, then the approval
+        $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
+        [$first, $second] = $this->readTwice($set);
+        ChangeSet::query()->whereKey($set->id)->update(['expires_at' => now()->subDay()]);
+        $this->assertSame(1, ChangeSets::expire());
+        $this->refused(fn () => ChangeSetDecisions::approve($second, $admin), 'not_open');
+        $this->assertSame(ChangeSet::EXPIRED, $this->stateOf($set));
+        $this->assertNull(ChangeSet::query()->whereKey($set->id)->value('replay'));
+
+        // waited longer than its time, not marked expired yet: not approved either
+        $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
+        [$first] = $this->readTwice($set);
+        ChangeSet::query()->whereKey($set->id)->update(['expires_at' => now()->subDay()]);
+        $first->refresh();
+        $this->assertSame(ChangeSet::DRAFT, $first->status);
+        $this->refused(fn () => ChangeSetDecisions::approve($first, $admin), 'not_open');
+        $this->assertFalse($this->made('create_table'));
+        $this->assertSame(1, ChangeSets::expire());
+
+        // a conflict still waits and keeps the request: two approvals find the same conflict
+        $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
+        $this->makeTable('chg_appr_new');
+        [$first, $second] = $this->readTwice($set);
+        $this->assertSame(ChangeSet::CONFLICT, ChangeSetDecisions::approve($first, $admin));
+        $this->assertSame(ChangeSet::CONFLICT, ChangeSetDecisions::approve($second, $admin));
+        $this->assertSame(ChangeSet::CONFLICT, $this->stateOf($set));
+        $this->assertNotNull(ChangeSet::query()->whereKey($set->id)->value('replay'));
+        ChangeSetDecisions::reject($first, $admin, 'made by hand');
+        $this->refused(fn () => ChangeSetDecisions::approve($second, $admin), 'not_open');
+        $this->assertSame(ChangeSet::REJECTED, $this->stateOf($set));
+        $this->assertNull(ChangeSet::query()->whereKey($set->id)->value('replay'));
+    }
+
+    public function testTheRulesOfThePageChangeNoOtherRule(): void
+    {
+        $this->makeTable();
+        $table = CustomTable::getEloquent(static::TABLE);
+        $rule = function (array $values): ChangeApprovalRule {
+            $rule = new ChangeApprovalRule();
+            $rule->fill($values + ['required' => true, 'sources' => [ChangeApprovalRule::SOURCE_PEOPLE], 'approvers' => ['system_admin' => true], 'self_approve' => false, 'steps' => 1, 'active' => true]);
+            $rule->save();
+            return $rule;
+        };
+        $people = $rule(['scope' => ChangeApprovalRule::SCOPE_ALL]);
+        $tablePeople = $rule(['scope' => ChangeApprovalRule::SCOPE_TABLE, 'custom_table_id' => $table->id]);
+        $tableLetThrough = $rule(['scope' => ChangeApprovalRule::SCOPE_TABLE, 'custom_table_id' => $table->id, 'required' => false]);
+
+        $this->asAdmin();
+        // the tables let through of the page: those for AI only
+        $this->assertSame([], ChangeApproval::exemptTableIds());
+        $this->get(admin_urls('change_sets'))->assertOk();
+        $this->post(admin_urls('change_sets', 'settings'), ['require_ai' => '1', 'self_approve' => '1', 'exempt' => [$table->id]])->assertRedirect();
+        $this->assertTrue(ChangeApproval::aiRule()->self_approve);
+        $this->assertFalse(ChangeApproval::tableRequired($table));
+        $this->assertSame([intval($table->id)], ChangeApproval::exemptTableIds());
+        $this->get(admin_urls('change_sets'))->assertOk();
+        foreach ([[$people, true], [$tablePeople, true], [$tableLetThrough, false]] as [$other, $required]) {
+            $other->refresh();
+            $this->assertFalse($other->self_approve, 'another rule is not changed');
+            $this->assertSame($required, $other->required);
+            $this->assertTrue($other->active);
+        }
+
+        // the table as all the tables again, the rule for AI off: the other rules are still there
+        $this->post(admin_urls('change_sets', 'settings'), [])->assertRedirect();
+        $this->assertFalse(ChangeApproval::aiRule()->active);
+        $this->assertSame([$tablePeople->id, $tableLetThrough->id], ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->orderBy('id')->pluck('id')->all());
+        $this->assertTrue($people->refresh()->active);
+        // and with the rule for AI off, the changes of AI on the table do not wait
+        $this->assertSame([], ChangeApproval::rulesFor([['kind' => 'column', 'op' => 'create', 'table_name' => static::TABLE]], ChangeApprovalRule::SOURCE_AI));
+        $done = $this->planned($this->adminKey(), 'plan_columns', 'add_columns', ['table' => static::TABLE, 'columns' => [['name' => 'memo', 'type' => 'textarea']]]);
+        $this->assertArrayNotHasKey('pending', $done);
     }
 }

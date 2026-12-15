@@ -17,6 +17,11 @@ use Exceedone\Exment\Services\SchemaUpdates;
  * by an API key, a token of MCP or an AI worker: the routes are of the pages, and each decision
  * checks it again): approve (and apply, after the check that nothing changed in between), reject
  * (with a reason), withdraw (the one who asked), undo (what was made and holds no data).
+ *
+ * Each decision takes the change set first (ChangeSet::claim(): the row locked, its state read
+ * again), so of two at the same time (a double click, two administrators, a decision and the
+ * expiry) one is made and the other is told the change set does not wait any more: a change set
+ * is applied once at most. The request kept to make the change (replay) goes when it is closed.
  */
 class ChangeSetDecisions
 {
@@ -40,7 +45,8 @@ class ChangeSetDecisions
         if (!static::isApprover($user) || static::fromApi()) {
             return strval(exmtrans('change_set.message.not_approver'));
         }
-        if (!$set->isOpen()) {
+        // waited longer than its time: as expired, also before the change sets are read again
+        if (!$set->isOpen() || $set->overdue()) {
             return strval(exmtrans('change_set.message.not_open'));
         }
         if (intval($set->author_user_id) === intval($user->base_user_id) && !ChangeApproval::selfApproveAllowed($set)) {
@@ -73,9 +79,7 @@ class ChangeSetDecisions
         $replay = $set->replayData();
         $tool = strval($replay['tool'] ?? '');
         $args = is_array($replay['args'] ?? null) ? $replay['args'] : [];
-        $set->decided_by = intval($user->base_user_id);
-        $set->decided_at = now();
-        $set->decision_note = static::note($note);
+        $decision = ['decided_by' => intval($user->base_user_id), 'decided_at' => now(), 'decision_note' => static::note($note)];
 
         // the check: the same plan from the same request, on the same things
         $plan = [];
@@ -89,16 +93,19 @@ class ChangeSetDecisions
             $why = $e->getMessage();
         }
         if ($conflict) {
-            $set->status = ChangeSet::CONFLICT;
-            $set->applied_result = ['conflict' => $why];
-            $set->save();
+            // (decided by another request in between: its change is what made the difference)
+            if (!$set->claim(ChangeSet::OPEN, $decision + ['status' => ChangeSet::CONFLICT, 'applied_result' => ['conflict' => $why]])) {
+                throw new \RuntimeException(strval(exmtrans('change_set.message.not_open')));
+            }
             ChangeSets::log('conflict', $set, $user);
             ChangeSetNotices::toAuthor($set, 'conflict');
             return $set->status;
         }
 
-        $set->status = ChangeSet::APPROVED;
-        $set->save();
+        // taken: from here this request only makes the change
+        if (!$set->claim(ChangeSet::OPEN, $decision + ['status' => ChangeSet::APPROVED])) {
+            throw new \RuntimeException(strval(exmtrans('change_set.message.not_open')));
+        }
         ChangeSets::log('approve', $set, $user);
         $owner = static::owner($set);
         try {
@@ -108,6 +115,8 @@ class ChangeSetDecisions
             $set->status = ChangeSet::APPLIED;
             $set->applied_at = now();
             $set->applied_result = ['made' => $made, 'undo' => static::merged($recorded)];
+            // closed: the request is not kept (the undo reads applied_result)
+            $set->replay = null;
             $set->save();
             ChangeSets::log('apply', $set, $user);
             ChangeSetNotices::toAuthor($set, 'applied');
@@ -116,6 +125,7 @@ class ChangeSetDecisions
             $recorded = SchemaUpdates::take($owner);
             $set->status = ChangeSet::FAILED;
             $set->applied_result = ['error' => $e instanceof ToolError ? $e->getMessage() : get_class($e), 'undo' => static::merged($recorded)];
+            $set->replay = null;
             $set->save();
             \Log::warning('[Exment] a change set was not applied: ' . get_class($e) . ' ' . $e->getMessage());
             ChangeSets::log('fail', $set, $user);
@@ -141,11 +151,9 @@ class ChangeSetDecisions
         if (!isset($note)) {
             throw new \RuntimeException(strval(exmtrans('change_set.message.reason_required')));
         }
-        $set->status = ChangeSet::REJECTED;
-        $set->decided_by = intval($user->base_user_id);
-        $set->decided_at = now();
-        $set->decision_note = $note;
-        $set->save();
+        if (!$set->claim(ChangeSet::OPEN, ['status' => ChangeSet::REJECTED, 'decided_by' => intval($user->base_user_id), 'decided_at' => now(), 'decision_note' => $note, 'replay' => null])) {
+            throw new \RuntimeException(strval(exmtrans('change_set.message.not_open')));
+        }
         ChangeSets::log('reject', $set, $user);
         ChangeSetNotices::toAuthor($set, 'rejected');
     }
@@ -161,10 +169,9 @@ class ChangeSetDecisions
         if (!$set->isOpen()) {
             throw new \RuntimeException(strval(exmtrans('change_set.message.not_open')));
         }
-        $set->status = ChangeSet::WITHDRAWN;
-        $set->decided_by = intval($user->base_user_id);
-        $set->decided_at = now();
-        $set->save();
+        if (!$set->claim(ChangeSet::OPEN, ['status' => ChangeSet::WITHDRAWN, 'decided_by' => intval($user->base_user_id), 'decided_at' => now(), 'replay' => null])) {
+            throw new \RuntimeException(strval(exmtrans('change_set.message.not_open')));
+        }
         ChangeSets::log('withdraw', $set, $user);
     }
 
@@ -188,14 +195,22 @@ class ChangeSetDecisions
         if (!static::isApprover($user) || static::fromApi()) {
             throw new \RuntimeException(strval(exmtrans('change_set.message.not_approver')));
         }
-        if (!static::canUndo($set)) {
+        // taken first: undone once (as it was again when the undo fails on the way)
+        if (!static::canUndo($set) || !$set->claim([ChangeSet::APPLIED, ChangeSet::FAILED], ['status' => ChangeSet::UNDONE]) || !is_array($set->applied_result['undo'] ?? null)) {
             throw new \RuntimeException(strval(exmtrans('change_set.message.cannot_undo')));
         }
+        $before = isset($set->applied_at) ? ChangeSet::APPLIED : ChangeSet::FAILED;
         $owner = static::owner($set);
-        SchemaUpdates::put($owner, (array) $set->applied_result['undo']);
-        $result = SchemaUpdates::undoLast($owner);
-        SchemaUpdates::take($owner);
-        System::clearCache();
+        try {
+            SchemaUpdates::put($owner, (array) $set->applied_result['undo']);
+            $result = SchemaUpdates::undoLast($owner);
+            SchemaUpdates::take($owner);
+            System::clearCache();
+        } catch (\Throwable $e) {
+            $set->status = $before;
+            $set->save();
+            throw $e;
+        }
 
         $undo = new ChangeSet();
         $undo->fill([
@@ -214,7 +229,6 @@ class ChangeSetDecisions
         ]);
         $undo->save();
 
-        $set->status = ChangeSet::UNDONE;
         $set->applied_result = ['made' => $set->applied_result['made'] ?? null, 'removed' => $result['removed'], 'kept' => $result['kept'], 'undone_by' => $undo->id];
         $set->save();
         ChangeSets::log('undo', $set, $user);

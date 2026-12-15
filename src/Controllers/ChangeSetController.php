@@ -65,7 +65,7 @@ class ChangeSetController extends AdminControllerBase
             'me' => $user,
             'rule' => $all,
             'tables' => CustomTable::filterList()->filter(fn ($t) => !in_array($t->table_name, SystemTableName::arrays(), true))->values(),
-            'exempt' => \Exceedone\Exment\Model\ChangeApprovalRule::query()->where('scope', 'table')->where('required', false)->pluck('custom_table_id')->map(fn ($id) => intval($id))->all(),
+            'exempt' => ChangeApproval::exemptTableIds(),
         ]));
         return $content;
     }
@@ -176,13 +176,8 @@ class ChangeSetController extends AdminControllerBase
     public function settings(Request $request): \Illuminate\Http\RedirectResponse
     {
         static::me();
-        $rule = ChangeApproval::aiRule();
-        $rule->active = boolval($request->get('require_ai'));
-        $rule->required = true;
-        $rule->self_approve = boolval($request->get('self_approve'));
-        $rule->save();
-        // the rules of the tables follow the choice of who approves
-        \Exceedone\Exment\Model\ChangeApprovalRule::query()->where('scope', 'table')->update(['self_approve' => $rule->self_approve]);
+        // the rule for AI and the tables let through only: no other rule is changed
+        ChangeApproval::saveAiRule(boolval($request->get('require_ai')), boolval($request->get('self_approve')));
         $exempt = array_map('intval', (array) $request->get('exempt', []));
         foreach (CustomTable::filterList() as $table) {
             if (in_array($table->table_name, SystemTableName::arrays(), true)) {
