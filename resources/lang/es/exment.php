@@ -363,6 +363,7 @@ return [
         'complex_password' => 'La contraseña debe tener al menos 12 caracteres y contener tres tipos de caracteres (mayúsculas, minúsculas, números, símbolos).',
         'not_has_custom_value' => 'El valor introducido :value en la columna :attribute no existe en la tabla ":table_view_name". Revise los datos.',
         'init_only' => 'El valor de la columna :attribute no se puede cambiar de :original_value.',
+        'organization_parent_loop' => 'Una organización no puede tener como organización superior a sí misma ni a una organización que depende de ella.',
         'empty' => 'Para el valor de :attribute solo se puede especificar un valor en blanco.',
         'max_table_index' => 'Se pueden configurar hasta :count índices de búsqueda en una tabla.',
         'using_index_column' => 'No se puede quitar el índice de búsqueda porque lo está usando una vista.',

@@ -375,6 +375,7 @@ return [
         'complex_password' => 'パスワードは12文字以上で、必ず3種類の文字種（英大文字、英小文字、数字、記号）を含む必要があります。',
         'not_has_custom_value' => '列:attributeに入力の値:valueが、テーブル「:table_view_name」に存在しません。データをご確認ください。',
         'init_only' => '列:attributeの値は、:original_valueから変更できません。',
+        'organization_parent_loop' => '自分自身、または配下の組織を、親組織に指定することはできません。',
         'empty' => ':attributeの値は空欄のみ指定できます。',
         'max_table_index' => '1つのテーブルに設定できる検索インデックスは:count件までです。',
         'using_index_column' => 'ビューで使用中のため、検索インデックスを解除できません。',

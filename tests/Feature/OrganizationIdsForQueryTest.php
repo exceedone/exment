@@ -107,6 +107,46 @@ class OrganizationIdsForQueryTest extends FeatureTestBase
         }
     }
 
+    /**
+     * Circular parent settings reached from an organization outside them: c under a of a loop
+     * a <-> b, and e under d that is its own parent. The walk up from c or e never comes back to
+     * where it started, and still ends.
+     */
+    public function testALoopReachedFromOutside(): void
+    {
+        $orgModel = getModelName(SystemTableName::ORGANIZATION);
+        $columnName = 'parent_organization';
+        $ids = [];
+        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+            $org = new $orgModel();
+            $org->setValue(['organization_code' => 'orgloop_' . $name, 'organization_name' => 'orgloop ' . $name]);
+            $org->save();
+            $ids[$name] = intval($org->id);
+        }
+        foreach ([['a', 'b'], ['b', 'a'], ['c', 'a'], ['d', 'd'], ['e', 'd']] as [$child, $parent]) {
+            \DB::table(getDBTableName(SystemTableName::ORGANIZATION))->where('id', $ids[$child])
+                ->update(['value->' . $columnName => strval($ids[$parent])]);
+        }
+
+        $userId = $this->userIds()[0];
+        $pivot = \Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(SystemTableName::ORGANIZATION, SystemTableName::USER);
+        foreach (['c', 'e'] as $name) {
+            \DB::table($pivot)->insert(['parent_id' => $ids[$name], 'child_id' => $userId]);
+        }
+
+        foreach ([JoinedOrgFilterType::ALL, JoinedOrgFilterType::ONLY_UPPER, JoinedOrgFilterType::ONLY_DOWNER, JoinedOrgFilterType::ONLY_JOIN] as $type) {
+            System::clearRequestSession();
+            $expected = $this->byTree($type, $userId);
+            System::clearRequestSession();
+            $this->assertSame($expected, AuthUserOrgHelper::getOrganizationIdsForQuery($type, $userId), "type $type");
+        }
+        System::clearRequestSession();
+        $all = AuthUserOrgHelper::getOrganizationIdsForQuery(JoinedOrgFilterType::ALL, $userId);
+        foreach (['a', 'b', 'c', 'd', 'e'] as $name) {
+            $this->assertContains($ids[$name], $all, $name);
+        }
+    }
+
     public function testNoUser(): void
     {
         System::clearRequestSession();
