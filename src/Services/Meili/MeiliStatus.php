@@ -163,6 +163,12 @@ class MeiliStatus
         return $count;
     }
 
+    /** Meilisearch answered that the index is not there (so the key was accepted). */
+    public static function isIndexNotFound(\Throwable $e): bool
+    {
+        return $e instanceof \Meilisearch\Exceptions\ApiException && $e->httpStatus === 404 && $e->errorCode === 'index_not_found';
+    }
+
     /**
      * Whether the server answers, and the stats of the index (or what went wrong reading them).
      *
@@ -182,6 +188,10 @@ class MeiliStatus
             try {
                 return [true, (array) $client->index(config('meilisearch.index'))->stats()];
             } catch (\Throwable $e) {
+                // a new server (Meilisearch Cloud) has no index yet: the key was right, the index is empty
+                if (static::isIndexNotFound($e)) {
+                    return [true, ['numberOfDocuments' => 0, 'isIndexing' => false]];
+                }
                 return [true, $e];
             }
         } catch (\Throwable $e) {

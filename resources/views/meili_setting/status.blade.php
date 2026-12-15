@@ -51,7 +51,7 @@
             </div>
             @endforeach
             <div class="tab-pane" id="meili-install-cloud" role="tabpanel">
-                <p>{{ exmtrans('meili_status.install_cloud_help') }}</p>
+                <p>{{ exmtrans('meili_status.install_cloud_help', ['index' => $siteIndex ?? '']) }}</p>
             </div>
         </div>
     </div>
