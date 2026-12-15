@@ -25,8 +25,8 @@ class ConfigDefaultsTest extends UnitTestBase
     /** @var array<string, mixed> */
     private $keptEnv = [];
 
-    /** @var string|null */
-    private $cachePath;
+    /** @var bool */
+    private $keptCached = false;
 
     protected function setUp(): void
     {
@@ -37,10 +37,8 @@ class ConfigDefaultsTest extends UnitTestBase
             'server' => $_SERVER[self::ENV] ?? null,
             'env' => $_ENV[self::ENV] ?? null,
             'getenv' => getenv(self::ENV),
-            'cache_server' => $_SERVER['APP_CONFIG_CACHE'] ?? null,
-            'cache_env' => $_ENV['APP_CONFIG_CACHE'] ?? null,
-            'cache_getenv' => getenv('APP_CONFIG_CACHE'),
         ];
+        $this->keptCached = app()->configurationIsCached();
         AiEndpoint::$resolver = fn (string $host) => [
             'public.test' => ['93.184.216.34'],
             'ollama.test' => ['192.168.1.10'],
@@ -52,10 +50,7 @@ class ConfigDefaultsTest extends UnitTestBase
     protected function tearDown(): void
     {
         $this->env(self::ENV, $this->keptEnv['server'], $this->keptEnv['env'], $this->keptEnv['getenv']);
-        $this->env('APP_CONFIG_CACHE', $this->keptEnv['cache_server'], $this->keptEnv['cache_env'], $this->keptEnv['cache_getenv']);
-        if (isset($this->cachePath)) {
-            @unlink($this->cachePath);
-        }
+        app()->instance('config_loaded_from_cache', $this->keptCached);
         AiEndpoint::$resolver = null;
         ConfigDefaults::reset();
         config(['exment' => $this->keptExment, 'meilisearch' => $this->keptMeilisearch]);
@@ -241,9 +236,8 @@ class ConfigDefaultsTest extends UnitTestBase
     public function testACachedConfigIsNotFilledWhileRunning(): void
     {
         // as mergeConfigFrom(): "php artisan config:cache" wrote the settings, nothing is merged again
-        $this->cachePath = sys_get_temp_dir() . '/exment_config_defaults_' . uniqid('', true) . '.php';
-        file_put_contents($this->cachePath, '<?php return [];');
-        $this->env('APP_CONFIG_CACHE', $this->cachePath, $this->cachePath, $this->cachePath);
+        // (the application remembers whether its config came from the cache)
+        app()->instance('config_loaded_from_cache', true);
         $this->assertTrue(app()->configurationIsCached());
         config(['exment.ai_agent' => $this->olderAiAgent()]);
 
