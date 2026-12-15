@@ -201,6 +201,12 @@ class LogOperation extends BaseLogOperation
             // follower, the secret authenticates the webhook.
             'system_line_channel_token',
             'system_line_channel_secret',
+            // the same credentials as named by a LINE plugin's settings. The bare names
+            // "channel_secret" / "channel_access_token" are not listed: outside the values
+            // of a record LogPrivacy::maskSecrets() masks them already (suffix _secret /
+            // _token), and inside one they may be a user-defined column, like client_secret.
+            'line_channel_secret',
+            'line_channel_access_token',
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',
@@ -213,6 +219,9 @@ class LogOperation extends BaseLogOperation
             'system_chatwork_api_token',
             'system_chatwork_api_token_new',
             'chatwork_api_token',
+            // the address of an incoming webhook (the notification settings: Slack, Teams, JSON
+            // webhook), posted as action_settings[n][webhook_url]: whoever has it can post to it
+            'webhook_url',
             // the application of the mail with OAuth (ISS02913)
             'system_mail_oauth_client_secret',
             // the refresh token of the mailbox (Google): whoever has it sends mail as the mailbox
