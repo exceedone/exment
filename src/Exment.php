@@ -1422,6 +1422,22 @@ class Exment
 
 
     /**
+     * The text of a heading of the manual, for "?id=" of getManualUrl(): in the language of the
+     * manual that getManualUrl() opens (the Japanese manual for ja, the English one for every
+     * other language). With the text of the user's language (German, Korean ...) the English
+     * page has no such heading, and the link opened the top of the page.
+     *
+     * @param string $key the key of the language file, as exmtrans()
+     * @return string
+     */
+    public function getManualAnchor(string $key): string
+    {
+        $text = trans("exment::exment.$key", [], config('app.locale') == 'ja' ? 'ja' : 'en');
+        return is_string($text) ? $text : '';
+    }
+
+
+    /**
      * Get "More" tag. contains link.
      *
      * @param string|null $uri
@@ -1433,7 +1449,7 @@ class Exment
         $url = $this->getManualUrl($uri);
 
         if ($id_transkey) {
-            $url .= '?id=' . exmtrans($id_transkey);
+            $url .= '?id=' . $this->getManualAnchor($id_transkey);
         }
 
         return exmtrans('common.help.more_help_here', $url);
