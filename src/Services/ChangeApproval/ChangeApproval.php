@@ -158,13 +158,15 @@ class ChangeApproval
     /**
      * Set whether the changes of AI on a table need an approval: the same as the rule of all the
      * tables removes the rule of the table. Only the rule of the table for AI: its other rules stay.
+     * While the rule of all the tables is off, a table gets no rule of its own that asks for an
+     * approval (it would go on asking, with the approval of the changes of AI turned off).
      */
     public static function setTableRequired(CustomTable $table, bool $required): void
     {
         $all = static::aiRule();
         $own = static::aiTableRules($table);
         // one rule a table: the oldest is kept
-        $rule = $required === ($all->active && $all->required) ? null : ($own->shift() ?? new ChangeApprovalRule());
+        $rule = $required === $all->required ? null : ($own->shift() ?? new ChangeApprovalRule());
         foreach ($own as $other) {
             $other->delete();
         }
