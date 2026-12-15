@@ -284,6 +284,10 @@ class PlainColumnEstimate
             if (!is_array($estimate) || !TableStorage::fromModel($table)->isJson()) {
                 return null;
             }
+            // almost no change expected (no view uses a typed column): nothing to suggest
+            if (count(array_filter((array) ($estimate['operations'] ?? []))) === 0) {
+                return null;
+            }
             return $estimate + ['advice_url' => admin_urls('tuning', 'advice')];
         } catch (\Throwable $e) {
             return null;

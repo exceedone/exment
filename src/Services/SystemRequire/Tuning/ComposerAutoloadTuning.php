@@ -34,7 +34,7 @@ class ComposerAutoloadTuning extends TuningBase
         // is root's) cannot write the map, and composer may say nothing about it
         $owner = static::vendorOwner();
         return 'cd ' . base_path() . "\n"
-            . '# as the owner of vendor/' . (is_null($owner) ? '' : ' (' . $owner . ')') . "\n"
+            . '# ' . exmtrans('tuning.fix_comment.owner_vendor') . (is_null($owner) ? '' : ' (' . $owner . ')') . "\n"
             . 'composer dump-autoload -o';
     }
 

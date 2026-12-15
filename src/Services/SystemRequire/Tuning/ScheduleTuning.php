@@ -126,9 +126,9 @@ class ScheduleTuning extends TuningBase
         // a low priority (nice), so that the screens get the CPU first; the PHP of this
         // site's version, as the "php" of cron may be another one (CliPhp)
         $php = CliPhp::path();
-        $lines = ['# crontab -e, or the cron setting of the server panel (the user of the web server)'];
+        $lines = ['# ' . exmtrans('tuning.fix_comment.crontab')];
         if ($php !== 'php') {
-            $lines[] = '# PHP ' . CliPhp::version() . ' (the version of this site): the "php" of cron may be another version';
+            $lines[] = '# ' . exmtrans('tuning.fix_comment.cron_php', ['version' => CliPhp::version()]);
         }
         $lines[] = '* * * * * cd ' . base_path() . ' && nice -n 15 ' . $php . ' artisan schedule:run >> /dev/null 2>&1';
         return implode("\n", $lines);

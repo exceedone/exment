@@ -33,9 +33,9 @@ class QueueTuning extends TuningBase
         return implode("\n", [
             '# .env',
             'QUEUE_CONNECTION=database',
-            '# keep a worker running (supervisor, systemd):',
+            '# ' . exmtrans('tuning.fix_comment.worker'),
             'php artisan queue:work --tries=3',
-            '# a server where nothing may keep running (a rental server): cron every minute instead',
+            '# ' . exmtrans('tuning.fix_comment.cron_instead'),
             '* * * * * cd ' . base_path() . ' && nice -n 15 ' . CliPhp::path() . ' artisan queue:work --stop-when-empty --max-time=50 --tries=3 >> /dev/null 2>&1',
         ]);
     }

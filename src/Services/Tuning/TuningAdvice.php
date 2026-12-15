@@ -305,7 +305,7 @@ class TuningAdvice
      * The old data that makes the database bigger: the notifications read OLD_DAYS ago, and the
      * items of the tuning page about the logs, the attachments and the deleted rows that warn.
      *
-     * @return array<int, array{label: string, text: string}>
+     * @return array<int, array{label: string, text: string, fix: string|null}>
      */
     public function oldData(): array
     {
@@ -316,6 +316,7 @@ class TuningAdvice
                 $result[] = [
                     'label' => exmtrans('tuning.advice.old_notifications'),
                     'text' => exmtrans('tuning.advice.old_notifications_text', ['count' => number_format($old), 'days' => static::OLD_DAYS]),
+                    'fix' => null,
                 ];
             }
         } catch (\Throwable $e) {
@@ -330,7 +331,7 @@ class TuningAdvice
     /**
      * The settings left as at first: the cache (file) and the queue (sync).
      *
-     * @return array<int, array{label: string, text: string}>
+     * @return array<int, array{label: string, text: string, fix: string|null}>
      */
     public function settings(): array
     {
@@ -342,7 +343,7 @@ class TuningAdvice
     }
 
     /**
-     * @param array<int, array{label: string, text: string}> $result
+     * @param array<int, array{label: string, text: string, fix: string|null}> $result
      */
     protected function addWarning(array &$result, TuningBase $item): void
     {
@@ -350,7 +351,9 @@ class TuningAdvice
             if ($item->checkResult() === SystemRequireResult::OK) {
                 return;
             }
-            $result[] = ['label' => $item->getLabel(), 'text' => trim(strval($item->getResultText()) . ' ' . strval($item->getFixText()))];
+            // the fix (lines of .env, commands) kept apart: shown with its lines
+            $fix = $item->getFixText();
+            $result[] = ['label' => $item->getLabel(), 'text' => trim(strval($item->getResultText())), 'fix' => is_null($fix) || trim($fix) === '' ? null : $fix];
         } catch (\Throwable $e) {
             // an item that cannot tell: not advice
         }

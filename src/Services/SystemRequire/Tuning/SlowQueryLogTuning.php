@@ -92,7 +92,7 @@ class SlowQueryLogTuning extends TuningBase
     public function getFixText(): ?string
     {
         return implode("\n", [
-            '# my.cnf ([mysqld]) / Amazon RDS: the parameter group',
+            '# my.cnf ([mysqld]) / Amazon RDS: ' . exmtrans('tuning.fix_comment.rds_parameter_group'),
             'slow_query_log = 1',
             'long_query_time = 1',
         ]);

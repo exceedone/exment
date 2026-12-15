@@ -93,7 +93,7 @@ class LogLevelTuning extends TuningBase
         return implode("\n", [
             '# .env',
             'LOG_LEVEL=warning',
-            '# when the config is cached',
+            '# ' . exmtrans('tuning.fix_comment.config_cached'),
             'php artisan config:cache',
         ]);
     }

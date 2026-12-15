@@ -89,7 +89,7 @@ class FilePermissionTuning extends TuningBase
         return implode("\n", [
             'cd ' . base_path(),
             'chmod 640 ' . (count($files) > 0 ? implode(' ', $files) : '.env bootstrap/cache/config.php'),
-            '# the group must be the one of the web server (apache, nginx, www-data)',
+            '# ' . exmtrans('tuning.fix_comment.web_group'),
         ]);
     }
 }
