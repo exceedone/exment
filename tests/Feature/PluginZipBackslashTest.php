@@ -166,4 +166,41 @@ class PluginZipBackslashTest extends FeatureTestBase
         ]));
         $this->assertSame(static::NAME, $config['plugin_name'] ?? null);
     }
+
+    /**
+     * A plugin whose PluginPage.php is broken: the zip is extracted and the
+     * file is read, so the message must say the file is broken, not that
+     * its namespace is wrong.
+     */
+    public function testABrokenPhpFileIsReportedAsBroken(): void
+    {
+        $broken = [
+            'binary' => "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x01\0" . str_repeat("\xff\xd8\x00\x10", 16),
+            'text' => "q8#v!x)\n@@ garbage ]] {{\n",
+            'not parsed' => "<?php\nnamespace App\Plugins\\" . static::NAME . ";\n\nclass PluginPage {\n    public function ( {\n",
+        ];
+        foreach ($broken as $label => $content) {
+            $message = $this->upload($this->makeZip($this->pluginEntries() + ['PluginPage.php' => $content], 'broken_' . md5($label)));
+            $this->assertSame(exmtrans('plugin.error.file_broken', ['files' => 'PluginPage.php']), $message, $label);
+            $this->assertStringNotContainsString(exmtrans('plugin.error.class_wrongnamespace', ['classes' => '']), strval($message), $label);
+            $this->assertNull(Plugin::getPluginByUUID(static::UUID), $label);
+        }
+    }
+
+    public function testAWrongNamespaceIsStillReportedAsBefore(): void
+    {
+        $message = $this->upload($this->makeZip($this->pluginEntries() + [
+            'PluginPage.php' => "<?php\nnamespace App\Plugins\Other;\n\nclass PluginPage\n{\n}\n",
+        ]));
+        $this->assertSame(exmtrans('plugin.error.class_wrongnamespace', ['classes' => 'PluginPage.php']), $message);
+    }
+
+    public function testAnEncodedPhpFileIsNotReportedAsBroken(): void
+    {
+        // encoded files are skipped before the check, even with bytes that are not text after the loader stub
+        $line = str_repeat('QUJDREVGR0g', 7) . "\n";
+        $encoded = "<?php if(!extension_loaded('ionCube Loader')){die('loader');} ?>\n" . $line . $line . $line . "\0\x01\x02";
+        $this->assertNull($this->upload($this->makeZip($this->pluginEntries() + ['PluginPage.php' => $encoded])));
+        $this->assertNotNull(Plugin::getPluginByUUID(static::UUID));
+    }
 }
