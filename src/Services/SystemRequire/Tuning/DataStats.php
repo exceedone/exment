@@ -55,6 +55,12 @@ class DataStats
             $bytes = ($bytes ?? 0) + $size['data'] + $size['index'];
         }
         $stats['database']['bytes'] = $bytes;
+        // the estimates of the advice "data in regular columns" (ISS03088), counted here, not by the pages
+        try {
+            $stats[\Exceedone\Exment\Services\Tuning\PlainColumnEstimate::KEY] = \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::collect($stats);
+        } catch (\Throwable $e) {
+            $stats[\Exceedone\Exment\Services\Tuning\PlainColumnEstimate::KEY] = [];
+        }
         System::tuning_data_stats($stats);
         // only this setting is read again (not the whole cache)
         System::clearCache(sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_SYSTEM_CONFIG, 'tuning_data_stats'));

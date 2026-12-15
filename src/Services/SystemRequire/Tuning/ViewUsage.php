@@ -105,6 +105,17 @@ class ViewUsage
     }
 
     /**
+     * The conditions of the views of the large tables (filter, sort, group, child summary), for
+     * the estimates of the plain columns (PlainColumnEstimate, ISS03088).
+     *
+     * @return array<int, array{view_id: int, table_id: int, kind: string, use: string, column_id: int|null, column_table_id: int}>
+     */
+    public function conditions(): array
+    {
+        return $this->uses();
+    }
+
+    /**
      * The columns without a search index of the large tables that the views use, and the
      * reference columns: column id => the uses (filter, sort, group, reference).
      *

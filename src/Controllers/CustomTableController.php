@@ -268,6 +268,13 @@ class CustomTableController extends AdminControllerBase
             $custom_table = CustomTable::getEloquent($id);
             $custom_relation_parent = CustomRelation::getRelationByChild($custom_table, RelationType::ONE_TO_MANY);
             $has_parent = isset($custom_relation_parent);
+
+            // a small hint when the performance advice suggests the regular columns for this table (ISS03088):
+            // the estimate kept by the count, read on this page only
+            $plainHint = $custom_table instanceof CustomTable ? \Exceedone\Exment\Services\Tuning\PlainColumnEstimate::hintFor($custom_table) : null;
+            if (isset($plainHint)) {
+                $form->html(view('exment::tuning.table-hint', ['estimate' => $plainHint])->render())->plain();
+            }
         }
         $form->text('table_view_name', exmtrans("custom_table.table_view_name"))
             ->required()
