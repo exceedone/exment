@@ -10,6 +10,8 @@ namespace Exceedone\Exment\Services\Ai;
  * - http or https only; no user, no query, no fragment
  * - never: the metadata of the clouds and link-local addresses (169.254.0.0/16, fe80::/10,
  *   fd00:ec2::254, metadata.google.internal...), 0.0.0.0/8, multicast
+ * - an IPv4 address written inside an IPv6 one (::ffff:a.b.c.d, 64:ff9b::a.b.c.d) is checked as
+ *   that IPv4 address
  * - http only to localhost and the private ranges (a local LLM, as Ollama); https elsewhere. A
  *   server shared by many sites (a SaaS) refuses the private ranges altogether
  *   (EXMENT_AI_ALLOW_PRIVATE_BASE_URL=false): its own network is not for its tenants
@@ -197,12 +199,15 @@ class AiEndpoint
     }
 
     /**
-     * An IPv4 address mapped in IPv6 (::ffff:a.b.c.d) as IPv4.
+     * An IPv4 address written inside an IPv6 one as IPv4: mapped (::ffff:a.b.c.d), or translated
+     * (NAT64, the well-known prefix 64:ff9b::/96 of RFC 6052: on a network with NAT64 the call
+     * reaches that IPv4 address). The ranges are checked on the address reached.
      */
     protected static function unmapped(string $ip): string
     {
         $packed = @inet_pton($ip);
-        if (is_string($packed) && strlen($packed) === 16 && substr($packed, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+        $prefixes = [str_repeat("\0", 10) . "\xff\xff", "\x00\x64\xff\x9b" . str_repeat("\0", 8)];
+        if (is_string($packed) && strlen($packed) === 16 && in_array(substr($packed, 0, 12), $prefixes, true)) {
             $v4 = inet_ntop(substr($packed, 12));
             return is_string($v4) ? $v4 : $ip;
         }
