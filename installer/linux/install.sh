@@ -463,7 +463,8 @@ Exment のインストーラー（Linux サーバー用）
   --lock                 Web インストーラーのあとに: .env を 640 に、コードを php-fpm から書けないようにし、
                          セットアップ用のトークンを消します
   --meilisearch          --lock といっしょに: 全文検索の Meilisearch（v1.10.3、sha256 を確かめる）を
-                         このサーバーに入れ、Exment をそれに合わせます（キューのワーカーも）
+                         このサーバーに入れ、Exment をそれに合わせます（キューのワーカーも）。
+                         付けないときは、端末で入れるかを聞きます
   --help                 この説明
   --version              インストーラーの版
 EOF
@@ -497,7 +498,8 @@ Options:
   --lock                 after the web installer: .env 640, the code not writable by php-fpm,
                          the setup token deleted
   --meilisearch          with --lock: install Meilisearch for the full-text search on this server
-                         (v1.10.3, its sha256 checked) and set Exment up for it (with the queue worker)
+                         (v1.10.3, its sha256 checked) and set Exment up for it (with the queue worker);
+                         without it, --lock asks on a terminal
   --help                 this text
   --version              the version of the installer
 EOF
@@ -1596,8 +1598,13 @@ lock_mode() {
     if [ "$DRY_RUN" = 0 ] && [ ! -f "$APP_DIR/storage/$INSTALLED_MARKER" ] && ! grep -q '^EXMENT_INITIALIZE=' "$APP_DIR/.env"; then
         die "$(m 'The web installer of Exment is not done yet: finish it first.' 'Exment の Web インストーラーが、まだ終わっていません。先に終えてください。')"
     fi
+    if [ "$MEILISEARCH" = 0 ]; then
+        ask_meilisearch
+    fi
     if [ "$MEILISEARCH" = 1 ]; then
         step_meilisearch_in_lock
+    else
+        info "$(m 'Meilisearch (the full-text search) is not installed. To add it later: sudo bash install.sh --lock --meilisearch. Meilisearch Cloud: paste its URL and key on the settings page of the full-text search.' 'Meilisearch（全文検索）は入れていません。あとで入れるとき: sudo bash install.sh --lock --meilisearch。Meilisearch Cloud は、全文検索の設定の画面に URL と鍵を貼ります。')"
     fi
     local p
     for p in "${SETUP_PATHS[@]}"; do
@@ -1622,6 +1629,27 @@ lock_mode() {
     fi
     info "$(m "Done: .env is 640, the code is not writable by $WEB_USER. To change .env later (or restore a backup from the web), make it writable for that time: chmod 0660 $APP_DIR/.env" "終わりました。.env は 640、コードは $WEB_USER から書けません。あとで .env を変えるとき（Web からのバックアップの復元など）は、そのあいだだけ chmod 0660 $APP_DIR/.env にしてください。")"
     end_step
+}
+
+# --lock without --meilisearch: asked on a terminal, "y" installs it (ISS03032). Not asked with
+# --non-interactive or --yes, nor without a terminal: then nothing is added, as before.
+ask_meilisearch() {
+    if [ "$NON_INTERACTIVE" = 1 ] || [ "$ASSUME_YES" = 1 ]; then
+        return
+    fi
+    if [ "$HAVE_TTY" = 0 ]; then
+        if [ -c /dev/tty ] && (exec </dev/tty) 2>/dev/null; then
+            exec 3</dev/tty
+            HAVE_TTY=1
+        else
+            return
+        fi
+    fi
+    info "$(m 'Meilisearch makes the full-text search fast and searches the text of the attachments. It runs on this server (127.0.0.1:7700) with a queue worker.' 'Meilisearch を入れると、全文検索が速くなり、添付ファイルの中身も探せます。このサーバー（127.0.0.1:7700）で、キューのワーカーといっしょに動きます。')"
+    ask "$(m 'Install Meilisearch too? [y/N]' 'Meilisearch も入れますか？ [y/N]')" ''
+    case "$ASKED" in
+        y|Y|yes|Yes|YES) MEILISEARCH=1 ;;
+    esac
 }
 
 # Meilisearch, with --lock --meilisearch: the script of Exment (resources/meilisearch), which
