@@ -1635,14 +1635,14 @@ lock_mode() {
 # --non-interactive or --yes, nor without a terminal: then nothing is added, as before.
 ask_meilisearch() {
     if [ "$NON_INTERACTIVE" = 1 ] || [ "$ASSUME_YES" = 1 ]; then
-        return
+        return 0
     fi
     if [ "$HAVE_TTY" = 0 ]; then
         if [ -c /dev/tty ] && (exec </dev/tty) 2>/dev/null; then
             exec 3</dev/tty
             HAVE_TTY=1
         else
-            return
+            return 0
         fi
     fi
     info "$(m 'Meilisearch makes the full-text search fast and searches the text of the attachments. It runs on this server (127.0.0.1:7700) with a queue worker.' 'Meilisearch を入れると、全文検索が速くなり、添付ファイルの中身も探せます。このサーバー（127.0.0.1:7700）で、キューのワーカーといっしょに動きます。')"
