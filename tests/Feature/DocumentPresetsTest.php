@@ -171,13 +171,11 @@ class DocumentPresetsTest extends FeatureTestBase
     public function testTheIssuerShowsWhatTheKindNeeds(): void
     {
         $table = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
-        $quote = $this->issuerFields(DocumentPresets::definition('quote', $table, $this->map()));
-        $this->assertNotContains('registration_number', $quote);
-        $this->assertNotContains('bank_account', $quote);
         $invoice = $this->issuerFields(DocumentPresets::definition('invoice', $table, $this->map()));
         $this->assertContains('registration_number', $invoice);
         $this->assertContains('bank_account', $invoice);
-        foreach (['delivery', 'receipt'] as $kind) {
+        // the registration number on every kind (a quote and an order: printed when the issuer has one)
+        foreach (['quote', 'order', 'delivery', 'receipt'] as $kind) {
             $fields = $this->issuerFields(DocumentPresets::definition($kind, $table, $this->map()));
             $this->assertContains('registration_number', $fields, $kind);
             $this->assertNotContains('bank_account', $fields, $kind);
@@ -185,6 +183,71 @@ class DocumentPresetsTest extends FeatureTestBase
         // without the seal
         $json = strval(json_encode(DocumentPresets::definition('quote', $table, $this->map(), ['seal' => false])));
         $this->assertStringNotContainsString('"seal"', $json);
+    }
+
+    /**
+     * The issuer beside the addressee is on the right on all the kinds (the quote, the order and
+     * the delivery note had it on the left, the invoice and the receipt on the right), in the
+     * HTML the PDF is made of.
+     */
+    public function testTheIssuerIsOnTheRightOnEveryKind(): void
+    {
+        DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'address' => '東京都', 'registration_number' => 'T1234567890123', 'bank_account' => 'テスト銀行']);
+        $record = $this->record();
+        $issuerName = '<div style="font-size:12pt;font-weight:bold;">株式会社サンプル</div>';
+        foreach (DocumentPresets::KINDS as $kind) {
+            $layout = DocumentLayouts::activate(DocumentPresets::createDraft($kind, TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $this->map(), null, ['font' => 'cid0jp']), \Exment::user());
+            $html = DocumentPrinter::html($layout, $record);
+            $this->assertSame(1, substr_count($html, $issuerName), $kind);
+            $this->assertStringContainsString('<div style="text-align:right;font-size:9pt;">' . $issuerName, $html, $kind);
+            $this->assertStringNotContainsString('text-align:left;font-size:9pt;', $html, $kind);
+            $this->assertSame('right', $this->issuerBlock($layout->definitionArray())['align'] ?? null, $kind);
+            $layout->delete();
+        }
+    }
+
+    /**
+     * The registration number is printed on all the kinds when the issuer has one, and nothing
+     * (not even its label) when it has none: a quote and an order do not need it.
+     */
+    public function testTheRegistrationNumberWhenTheIssuerHasOne(): void
+    {
+        $issuer = DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'address' => '東京都', 'registration_number' => 'T1234567890123', 'bank_account' => 'テスト銀行']);
+        $record = $this->record();
+        $label = e(exmtrans('document_layout.pdf.registration_number'));
+        $layouts = [];
+        foreach (DocumentPresets::KINDS as $kind) {
+            $layouts[$kind] = DocumentLayouts::activate(DocumentPresets::createDraft($kind, TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE, $this->map(), null, ['font' => 'cid0jp']), \Exment::user());
+            $this->assertStringContainsString($label . ': T1234567890123', DocumentPrinter::html($layouts[$kind], $record), $kind);
+        }
+        DocumentLayouts::saveIssuer(['registration_number' => ''], $issuer);
+        foreach (['quote', 'order'] as $kind) {
+            $html = DocumentPrinter::html($layouts[$kind], $record);
+            $this->assertStringContainsString('株式会社サンプル', $html, $kind);
+            $this->assertStringNotContainsString($label, $html, $kind);
+        }
+    }
+
+    /**
+     * The issuer block beside the addressee (the one with the name).
+     *
+     * @param array<string, mixed> $definition
+     * @return array<string, mixed>
+     */
+    protected function issuerBlock(array $definition): array
+    {
+        $found = [];
+        foreach ($definition['blocks'] as $block) {
+            if (($block['type'] ?? null) === 'two_columns') {
+                foreach ($block['right'] as $item) {
+                    if (($item['type'] ?? null) === 'issuer' && in_array('name', $item['show'] ?? [], true)) {
+                        $found = $item;
+                    }
+                }
+            }
+        }
+        $this->assertNotSame([], $found, 'no issuer beside the addressee');
+        return $found;
     }
 
     public function testAMapWithoutTheLinesOrWithNothing(): void

@@ -346,6 +346,53 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertRenderRefused('no_issuer', $this->quote(), $this->context($this->quoteRecord(), true, [], false));
     }
 
+    /**
+     * The issuer in the right column is on the right unless its layout says otherwise (a layout made
+     * by the presets before, without "align", too); elsewhere on the left as before.
+     */
+    public function testTheIssuerInTheRightColumnIsOnTheRight(): void
+    {
+        $name = '<div style="font-size:12pt;font-weight:bold;">株式会社サンプル&lt;テスト&gt;</div>';
+        $definition = $this->quote();
+        // without the logo, so that the name comes first in the block
+        $definition['blocks'][1]['right'][0]['show'] = ['name', 'address'];
+        $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+        $this->assertStringContainsString('<div style="text-align:right;font-size:9pt;">' . $name, $html);
+
+        $definition['blocks'][1]['right'][0]['align'] = 'left';
+        $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+        $this->assertStringContainsString('<div style="text-align:left;font-size:9pt;">' . $name, $html);
+
+        // the full width and the left column: on the left
+        foreach ([[2, null], [1, 'left']] as [$index, $side]) {
+            $definition = $this->quote();
+            $block = ['type' => 'issuer', 'show' => ['name']];
+            unset($definition['blocks'][1]['right'][0]);
+            if ($side === null) {
+                array_splice($definition['blocks'], $index, 0, [$block]);
+            } else {
+                $definition['blocks'][1][$side][] = $block;
+            }
+            $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord()));
+            $this->assertStringContainsString('<div style="text-align:left;font-size:9pt;">' . $name, $html, $side ?? 'full');
+        }
+    }
+
+    /**
+     * The issuers a layout draws (what the data page checks before it offers the preview).
+     */
+    public function testTheIssuerCodesOfALayout(): void
+    {
+        $this->assertSame([null], DocumentRenderer::issuerCodes($this->quote()));
+        $definition = $this->quote();
+        $definition['issuer'] = 'main';
+        $definition['blocks'][1]['right'][2]['issuer'] = 'other';
+        $definition['blocks'][] = ['type' => 'issuer', 'issuer' => 'hidden', 'visible' => false];
+        $this->assertSame(['main', 'other'], DocumentRenderer::issuerCodes($definition));
+        // no issuer and no seal: none (a reference "@issuer.x" is empty without one, not refused)
+        $this->assertSame([], DocumentRenderer::issuerCodes(['blocks' => [['type' => 'title', 'text' => 'x'], ['type' => 'fields', 'items' => [['label' => 'a', 'value' => '@issuer.name']]]]]));
+    }
+
     public function testThePdf(): void
     {
         $pdf = DocumentRenderer::pdf($this->quote(), $this->context($this->quoteRecord()));
