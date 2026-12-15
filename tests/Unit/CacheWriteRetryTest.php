@@ -110,7 +110,7 @@ class CacheWriteRetryStore extends ArrayStore
     /** @var int how many writes fail from now */
     private $failures = 0;
 
-    /** @var int how many writes were tried */
+    /** @var int how many writes of the keys of this test were tried */
     private $attempts = 0;
 
     public function failNext(int $failures): void
@@ -132,6 +132,11 @@ class CacheWriteRetryStore extends ArrayStore
      */
     public function put($key, $value, $seconds)
     {
+        // only the keys of this test: a write of another key (as one made when a line is logged)
+        // is not counted, and does not fail
+        if (!str_contains(strval($key), 'exment_test_retry')) {
+            return parent::put($key, $value, $seconds);
+        }
         $this->attempts++;
         if ($this->failures > 0) {
             $this->failures--;
