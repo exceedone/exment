@@ -43,7 +43,14 @@ class Organization extends SelectTable
 
         // the parent of an organization: not itself, nor an organization under it
         if ($this->isParentOrganizationColumn()) {
-            $validates[] = new Validator\OrganizationParentRule($this->custom_value instanceof CustomValue ? $this->custom_value : null);
+            // the record of this validation only: the item is shared by the records of a request,
+            // and a validation without a record (a new organization) leaves the record of the one
+            // before in it, with no id
+            $custom_value = $this->custom_value;
+            if (!($custom_value instanceof CustomValue) || is_nullorempty($this->id) || $custom_value->id != $this->id) {
+                $custom_value = null;
+            }
+            $validates[] = new Validator\OrganizationParentRule($custom_value);
         }
     }
 

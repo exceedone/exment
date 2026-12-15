@@ -73,8 +73,12 @@ class OrganizationParentRuleTest extends FeatureTestBase
         }
         $validator = $this->validate($this->organization($ids['c']), 'looptest_c', $ids['a']);
         $this->assertStringNotContainsString($message, $this->messages($validator));
-        $validator = $this->validate(null, 'looptest_new', $ids['c']);
-        $this->assertStringNotContainsString($message, $this->messages($validator));
+        // a new organization, validated after another one in the same request: under any of them
+        foreach (['a', 'b', 'c'] as $parent) {
+            $this->validate($this->organization($ids['c']), 'looptest_c', $ids['b'])->fails();
+            $validator = $this->validate(null, 'looptest_new', $ids[$parent]);
+            $this->assertStringNotContainsString($message, $this->messages($validator), "new under $parent");
+        }
     }
 
     public function testAnOrganizationSavedWithALoopKeepsItsParentAndTheWalksEnd(): void
