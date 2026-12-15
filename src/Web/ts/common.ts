@@ -73,6 +73,11 @@ namespace Exment {
                     sanitizeDayCount(ev.currentTarget as HTMLInputElement);
                 });
 
+            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145).
+            $(document).on('pjax:beforeReplace', function (event) {
+                CommonEvent.detachAutocompleteMenus(event.target);
+            });
+
             $(document).on('pjax:complete', function (event) {
                 CommonEvent.AddEvent();
                 // PJAX replaces the form DOM, so recalculate whether a deferred relation still blocks submit.
@@ -84,6 +89,41 @@ namespace Exment {
                 CommonEvent.pjaxError(xhr, textStatus, error, options);
             });
         }
+        /**
+         * Take the menus of the autocomplete fields in the container out of the document, before the container is replaced.
+         * Removing a field destroys its jQuery UI autocomplete, and the destroy of its menu calls show() on the hidden
+         * <ul> of the menu (in <body>). For an element in the document, show() asks the browser for the computed style,
+         * so the styles of the page are worked out again once per field: seconds with a child table of many rows (#3145).
+         * For an element out of the document show() asks nothing. The destroy still runs as before (events, data and
+         * the menu itself are removed); only where the menu is at that moment changes.
+         */
+        public static detachAutocompleteMenus(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs: any;
+            try {
+                inputs = container.querySelectorAll('.ui-autocomplete-input');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                try {
+                    const instance: any = $.data(inputs[i], 'ui-autocomplete');
+                    const menu = instance && instance.menu && instance.menu.element ? instance.menu.element[0] : null;
+                    if (menu && menu.parentNode) {
+                        menu.parentNode.removeChild(menu);
+                        count++;
+                    }
+                }
+                catch (e) {
+                }
+            }
+            return count;
+        }
+
         public static AddEvent() {
             // Safety: never keep the pre-show guard across screen transitions.
             try {
