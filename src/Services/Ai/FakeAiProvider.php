@@ -109,7 +109,8 @@ class FakeAiProvider implements AiProvider
                 throw new AiProviderException(strval($step['reason']), 'FakeAiProvider: ' . $step['reason']);
             }
             $usage = $usage->plus($turnUsage);
-            $cost = AiProviders::cost($model, $usage);
+            // the price of the settings, else the one entered on the screen (AiCostLimits): the cap of the cost of one request counts both
+            $cost = AiCostLimits::costOf(AiProviders::cost($model, $usage), $model, $usage);
             $made = function (string $status, array $more = []) use (&$usage, &$toolCalls, &$cost, $model) {
                 return new AiResponse(...array_merge([
                     'status' => $status,

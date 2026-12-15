@@ -10032,6 +10032,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'notify_100_subject' => 'BYO AI: el uso de la IA de este mes ha alcanzado el límite',
             'notify_100_body' => 'El uso de la IA de este mes ha alcanzado el límite (:usage). Las solicitudes nuevas a la IA se rechazarán hasta el mes que viene o hasta que se suba el límite.',
             'banner_unlimited' => 'El uso de la IA no tiene límite mensual. Para evitar costes inesperados, le recomendamos fijar un límite abajo en «Límites de uso (coste)».',
+            'banner_no_price' => 'Hay modelos sin precio configurados (:models). Su coste se cuenta como 0 USD, por lo que el límite de coste no los detiene. Introduzca sus precios abajo en «Precios de modelos sin precio» (0 para un modelo gratuito) o fije un límite de solicitudes o de tokens.',
             'mail_view_name' => 'BYO AI: límite del uso de la IA',
             'part_cost' => 'coste: :value',
             'part_requests' => 'solicitudes: :value',

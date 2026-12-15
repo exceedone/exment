@@ -10059,6 +10059,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'notify_100_subject' => 'BYO AI: the use of AI this month reached the limit',
             'notify_100_body' => 'The use of AI this month reached the limit (:usage). New requests to AI are refused until next month or until the limit is raised.',
             'banner_unlimited' => 'The use of AI has no monthly limit. To avoid unexpected costs, we recommend setting a limit in "Limits of use (cost)" below.',
+            'banner_no_price' => 'Models without a price are set to be used (:models). Their cost is counted as 0 USD, so the cost limit does not stop them. Enter their prices in "Prices of models without a price" below (0 for a free model), or set a limit of requests or tokens.',
             'mail_view_name' => 'BYO AI: limit of the use of AI',
             'part_cost' => 'cost: :value',
             'part_requests' => 'requests: :value',

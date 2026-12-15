@@ -10032,6 +10032,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'notify_100_subject' => 'BYO AI: Die KI-Nutzung dieses Monats hat das Limit erreicht',
             'notify_100_body' => 'Die KI-Nutzung dieses Monats hat das Limit erreicht (:usage). Neue KI-Anfragen werden bis zum nächsten Monat oder bis zur Erhöhung des Limits abgelehnt.',
             'banner_unlimited' => 'Die KI-Nutzung hat kein monatliches Limit. Um unerwartete Kosten zu vermeiden, empfehlen wir, unten unter „Nutzungslimits (Kosten)“ ein Limit festzulegen.',
+            'banner_no_price' => 'Es sind Modelle ohne Preis eingestellt (:models). Ihre Kosten werden als 0 USD gezählt, daher stoppt das Kostenlimit sie nicht. Tragen Sie unten unter „Preise von Modellen ohne Preis“ die Preise ein (0 für ein kostenloses Modell) oder legen Sie ein Anfragen- oder Token-Limit fest.',
             'mail_view_name' => 'BYO AI: Limit der KI-Nutzung',
             'part_cost' => 'Kosten: :value',
             'part_requests' => 'Anfragen: :value',

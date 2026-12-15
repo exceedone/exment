@@ -123,7 +123,8 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
             if (isset($turn['id']) && $turn['id'] !== '') {
                 $requestIds[] = $turn['id'];
             }
-            $cost = AiProviders::cost($model, $usage);
+            // the price of the settings, else the one entered on the screen (AiCostLimits): the cap of the cost of one request counts both
+            $cost = AiCostLimits::costOf(AiProviders::cost($model, $usage), $model, $usage);
             $made = function (string $status, array $more = []) use (&$usage, &$model, &$toolCalls, &$requestIds, &$cost, $turn) {
                 return new AiResponse(...array_merge([
                     'status' => $status,

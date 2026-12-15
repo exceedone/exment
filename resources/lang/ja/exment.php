@@ -10058,6 +10058,7 @@ ${document_summary}
             'notify_100_subject' => 'BYO AI：今月の AI の利用が上限に達しました',
             'notify_100_body' => '今月の AI の利用が上限に達しました（:usage）。新しい AI の依頼は、来月になるか上限を上げるまで断ります。',
             'banner_unlimited' => 'AI の利用に月の上限がありません。思わぬ料金を防ぐため、下の「利用の上限（料金）」で上限を決めることをおすすめします。',
+            'banner_no_price' => '単価のないモデルを使う設定です（:models）。料金を 0 USD として数えるので、料金の上限では止まりません。下の「単価のないモデルの料金」に単価を入れるか（無料のモデルは 0）、回数かトークンの上限を決めてください。',
             'mail_view_name' => 'BYO AI：AI の利用の上限',
             'part_cost' => '料金：:value',
             'part_requests' => '回数：:value',
