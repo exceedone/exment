@@ -45,14 +45,24 @@ class PluginInstaller
             // open zip file
             $zip = new ZipArchive();
             //Define variable like flag to check exitsed file config (config.json) before extract zip file
-            $res = $zip->open($fullpath);
+            // An empty file "opens" as a zip (deprecated in PHP 8), so it is checked first.
+            $res = (@filesize($fullpath) ?: 0) > 0 ? $zip->open($fullpath) : ZipArchive::ER_NOZIP;
             if ($res !== true) {
                 // Every call below - numFiles, extractTo, even close - raises a
                 // ValueError on an unopened archive, so a corrupt upload used to
                 // surface as a stack trace instead of a message.
                 $tmpDiskItem->disk()->delete($filename);
 
-                return back()->with('errorMess', exmtrans('error.failure_import_file'));
+                return back()->with('errorMess', exmtrans('plugin.error.zip_broken'));
+            }
+
+            // A zip without entries, or with data that does not match its CRC (a broken or cut
+            // download): extractTo() would write the broken data without an error.
+            if (ZipService::isBrokenZip($zip)) {
+                $zip->close();
+                $tmpDiskItem->disk()->delete($filename);
+
+                return back()->with('errorMess', exmtrans('plugin.error.zip_broken'));
             }
 
             $zipEntryError = ZipService::validateZipEntries($zip);
