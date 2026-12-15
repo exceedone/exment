@@ -42,4 +42,35 @@ class NotifyNavbarBoxEscapeTest extends FeatureTestBase
         $this->assertStringNotContainsString('<b class="escape-check">', $html);
         $this->assertStringContainsString('&lt;b class=&quot;escape-check&quot;&gt;', $html);
     }
+
+    /**
+     * Notifications written in the same second are listed newest first, so the box (which
+     * shows the first few) always shows the newest ones.
+     */
+    public function testNotificationsOfTheSameSecondAreNewestFirst(): void
+    {
+        $target = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id;
+        // later than every other notification of the user, so only these rows are compared
+        $createdAt = \Carbon\Carbon::now()->addDay()->startOfSecond();
+
+        $ids = [];
+        for ($i = 0; $i < 8; $i++) {
+            $notify = new NotifyNavbar();
+            $notify->notify_id = 1;
+            $notify->target_user_id = $target;
+            $notify->trigger_user_id = $target;
+            $notify->read_flg = false;
+            $notify->notify_subject = 'same second ' . $i;
+            $notify->notify_body = 'body';
+            $notify->created_at = $createdAt;
+            $notify->save();
+            $ids[] = (int)$notify->id;
+        }
+
+        $listed = NotifyNavbar::take(5)->get()->map(function ($row) {
+            return (int)$row->id;
+        })->all();
+
+        $this->assertSame(array_slice(array_reverse($ids), 0, 5), $listed);
+    }
 }
