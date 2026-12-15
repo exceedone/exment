@@ -72,7 +72,7 @@ jobs:
   upgrade:
     name: upgrade-from-73 (${{ matrix.leg }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -378,7 +378,7 @@ jobs:
           {
             echo "### Upgrade from Exment ${FROM_VERSION:-7.3} to $AS_VERSION @ ${SRC_SHA:-?}: leg \`$LEG\` ($JOB_STATUS)"
             echo
-            echo "Site: exment-boilerplate \`$EXMENT_BOILERPLATE_REF\`, $(php -v | head -1 | cut -d' ' -f1,2), $(composer --version | cut -d' ' -f1-3), MySQL 8.4."
+            echo "Site: exment-boilerplate \`$EXMENT_BOILERPLATE_REF\`, $(php -v | head -1 | cut -d' ' -f1,2), $(composer --version | head -1 | cut -d' ' -f1-3), MySQL 8.4."
             echo
             if [ -f "$OUT/checks.md" ]; then
               cat "$OUT/checks.md"
