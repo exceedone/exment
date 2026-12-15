@@ -77,11 +77,16 @@ class PluginInstaller
             $configDepth = null;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $entryName = $zip->getNameIndex($i);
-                if ($entryName === false || basename($entryName) !== 'config.json') {
+                if ($entryName === false) {
+                    continue;
+                }
+                // "\" between the folders (a zip made by Compress-Archive of PowerShell 5.1)
+                $entryName = ZipService::normalizeEntryName($entryName);
+                if (basename($entryName) !== 'config.json') {
                     continue;
                 }
 
-                $depth = substr_count(str_replace('\\', '/', $entryName), '/');
+                $depth = substr_count($entryName, '/');
                 if (isset($configDepth) && $depth >= $configDepth) {
                     continue;
                 }
@@ -91,7 +96,11 @@ class PluginInstaller
             }
 
             if (isset($statname)) {
-                $zip->extractTo($tmpfolderfullpath);
+                if (!ZipService::extractNormalized($zip, $tmpfolderfullpath)) {
+                    $zip->close();
+                    $tmpDiskItem->disk()->delete($filename);
+                    return back()->with('errorMess', exmtrans('error.failure_import_file'));
+                }
 
                 $config_path = path_join($tmpfolderfullpath, $statname);
 
