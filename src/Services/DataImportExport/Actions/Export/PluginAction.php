@@ -5,6 +5,8 @@ namespace Exceedone\Exment\Services\DataImportExport\Actions\Export;
 use Exceedone\Exment\Services\DataImportExport\Providers\Export;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Enums\PluginType;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\Mime\MimeTypes;
 
 /**
  * Export using Plugin
@@ -88,12 +90,7 @@ class PluginAction extends CustomTableAction
         try {
             $file = $pluginClass->execute();
 
-            $response = response()->download($file, $pluginClass->getFileName());
-
-            // if string(tmp file), set deleteFileAfterSend
-            if (is_string($file)) {
-                $response->deleteFileAfterSend(true);
-            }
+            $response = $this->downloadResponse($file, $pluginClass->getFileName());
 
             $response->send();
             exit;
@@ -104,5 +101,40 @@ class PluginAction extends CustomTableAction
                 \File::delete($file);
             }
         }
+    }
+
+    /**
+     * The download of the file a plugin made, with its content type.
+     *
+     * The type comes from the extension of the download name. A name without a known extension
+     * is typed from the content of the file, and "application/octet-stream" is what is left.
+     * Without it no Content-Type is sent and PHP's default (text/html) goes out with the file.
+     *
+     * @param string|\SplFileInfo $file
+     * @param string|null $fileName
+     * @return BinaryFileResponse
+     */
+    public function downloadResponse($file, $fileName): BinaryFileResponse
+    {
+        $response = response()->download($file, $fileName);
+
+        $extension = strtolower(pathinfo(strval($fileName), PATHINFO_EXTENSION));
+        $type = $extension === '' ? null : (MimeTypes::getDefault()->getMimeTypes($extension)[0] ?? null);
+        if ($type === null) {
+            try {
+                $type = $response->getFile()->getMimeType();
+            } catch (\LogicException $e) {
+                // no guesser on this server (no fileinfo extension)
+                $type = null;
+            }
+        }
+        $response->headers->set('Content-Type', $type ?: 'application/octet-stream');
+
+        // if string(tmp file), set deleteFileAfterSend
+        if (is_string($file)) {
+            $response->deleteFileAfterSend(true);
+        }
+
+        return $response->prepare(request());
     }
 }
