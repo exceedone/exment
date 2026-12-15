@@ -14,6 +14,7 @@ use Exceedone\Exment\Services\Meili\MeiliConnection;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
+use Illuminate\Testing\PendingCommand;
 use Symfony\Component\Process\Process;
 
 /**
@@ -207,13 +208,14 @@ class FileSearchIndexNameTest extends FeatureTestBase
 
         // the name of the config: refused, nothing changed
         config(['exment.file_server_meili_index' => 'my_files']);
-        $this->artisan('exment:file-server-index', ['--no-text' => true, '--site-index' => true])->assertExitCode(1);
+        $this->runArtisan('exment:file-server-index', ['--no-text' => true, '--site-index' => true])->assertExitCode(1)->run();
         $this->assertSame('exment_files', $this->savedRaw());
 
         config(['exment.file_server_meili_index' => null]);
-        $this->artisan('exment:file-server-index', ['--no-text' => true, '--site-index' => true])
+        $this->runArtisan('exment:file-server-index', ['--no-text' => true, '--site-index' => true])
             ->expectsOutputToContain($this->siteName())
-            ->assertExitCode(0);
+            ->assertExitCode(0)
+            ->run();
         System::clearCache();
         $this->assertSame($this->siteName(), $this->savedRaw());
         $this->assertSame($this->siteName(), FileSearch::indexName());
@@ -261,6 +263,18 @@ class FileSearchIndexNameTest extends FeatureTestBase
         config(['meilisearch.host' => 'http://127.0.0.1:1', 'meilisearch.key' => null]);
         $this->assertSame('exment_files', FileSearch::indexName());
         $this->assertNull($this->savedRaw());
+    }
+
+    /**
+     * @param array<string, mixed> $parameters
+     */
+    private function runArtisan(string $command, array $parameters = []): PendingCommand
+    {
+        $pending = $this->artisan($command, $parameters);
+        // artisan() only answers an int when console output mocking is off
+        $this->assertInstanceOf(PendingCommand::class, $pending);
+
+        return $pending;
     }
 
     /**
