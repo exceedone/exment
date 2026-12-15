@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\ChangeSet;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
@@ -27,8 +28,15 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
     /** Signed in on the pages (after the calls of MCP, which forget the guards). */
     protected function asAdmin(): void
     {
+        $this->signIn($this->admin());
+    }
+
+    /** Signed in on the guard of the pages (a call of MCP leaves the default guard on the API). */
+    protected function signIn(LoginUser $user): void
+    {
         \Auth::forgetGuards();
-        $this->be($this->admin());
+        \Auth::shouldUse(Define::AUTHENTICATE_KEY_WEB);
+        $this->be($user, Define::AUTHENTICATE_KEY_WEB);
     }
 
     /** The one who asked may approve too (one administrator in the test data). */
@@ -131,8 +139,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $set = $this->draft($key, 'plan_table', 'create_table', $this->tableRequest('chg_appr_new'));
 
         // a user who is not a system administrator: not the pages, not the decisions
-        \Auth::forgetGuards();
-        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $this->signIn(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $this->get(admin_urls('change_sets', $set->id), ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
         $this->assertStringNotContainsString('change-set-head', strval($this->get(admin_urls('change_sets', $set->id))->getContent()));
         $this->post(admin_urls('change_sets', $set->id, 'approve'));
