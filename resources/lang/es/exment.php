@@ -2515,6 +2515,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'attachment_flg' => 'Si se establece en YES, podrá agregar archivos adjuntos a cada registro.',
             'comment_flg' => 'Si se establece en YES, podrá agregar comentarios a cada registro.',
             'use_label_id_flg' => 'Si se establece en YES, el valor del id de los datos se muestra como elemento de encabezado. Para más detalles, consulte <a href="%s" target="_blank">aquí<i class="fa fa-external-link"></i></a>.',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => 'Si se establece en YES, se guarda el historial de cambios al guardar cada registro. Además, puede restaurar la información guardada anteriormente en la pantalla de cada registro.',
             'revision_count' => 'Número máximo de entradas del historial de cambios de datos que se guardan. Si se guarda más historial, se eliminará el historial más antiguo.',
             'deleted_keep_days' => 'Los datos eliminados (en la papelera) se eliminan definitivamente en el proceso nocturno pasados estos días. Antes, los datos, sus datos hijos, comentarios, historial de cambios y adjuntos se guardan en un archivo. Vacío o 0: nunca se eliminan definitivamente.',

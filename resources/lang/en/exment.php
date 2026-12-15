@@ -2600,6 +2600,8 @@ If it was not you, change your password and tell the administrators.",
             'attachment_flg' => 'If set to YES, you can add attachments to each data.',
             'comment_flg' => 'If set to YES, comments can be added to each data.',
             'use_label_id_flg' => 'If set to YES, the value of the data id is displayed as a heading item. Please refer to <a href="%s" target="_blank">here<i class="fa fa-external-link"></i></a> for detail.',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => 'If it is set to YES, save the data change history when saving each data. Also, you can restore previous saved information on each data page.',
             'revision_count' => 'The maximum number of items to save change history of data. When saving more history, the past history is deleted.',
             'deleted_keep_days' => 'Deleted data (in the trash) is deleted for good by the nightly job after this many days. Before that, the data, its child data, comments, revisions and attachments are kept in an archive. Empty or 0: never deleted for good.',

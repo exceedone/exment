@@ -175,11 +175,16 @@ class Editor extends CustomItem
      * Replace "src" value
      *
      * @param ?string $v
-     * @return string
+     * @return ?string
      */
     // @phpstan-ignore-next-line
     public static function replaceImgUrl($v, $options = [])
     {
+        // nothing to replace in an empty value (a new record): preg_match_all() takes no null
+        if (is_null($v) || $v === '') {
+            return $v;
+        }
+
         // replace img html
         preg_match_all('/\<img(.*?)data-exment-file-uuid="(?<file_uuid>.*?)"(.*?)\>/u', $v, $matches);
         if (is_nullorempty($matches)) {
