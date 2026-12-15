@@ -200,7 +200,8 @@ class DocumentPresetsTest extends FeatureTestBase
             $html = DocumentPrinter::html($layout, $record);
             $this->assertSame(1, substr_count($html, $issuerName), $kind);
             $this->assertStringContainsString('<div style="text-align:right;font-size:9pt;">' . $issuerName, $html, $kind);
-            $this->assertStringNotContainsString('text-align:left;font-size:9pt;', $html, $kind);
+            // (the bank account of an invoice, in the full width under the lines, stays on the left)
+            $this->assertStringNotContainsString('<div style="text-align:left;font-size:9pt;">' . $issuerName, $html, $kind);
             $this->assertSame('right', $this->issuerBlock($layout->definitionArray())['align'] ?? null, $kind);
             $layout->delete();
         }
