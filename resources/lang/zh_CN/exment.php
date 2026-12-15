@@ -5128,6 +5128,13 @@ IP 地址: :ip
         'description' => '设置此表的 JAN 条形码。',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => '还没有数据。',
+            'create_guide' => '按“:new”即可添加数据。',
+            'no_match' => '没有符合条件的数据。',
+            'no_match_view' => '没有符合此视图条件的数据。',
+            'clear_filter' => '清除条件',
+        ],
         'back_to_list' => '返回列表',
         'document_replace' => '替换',
         'document_replaced' => '已替换。按“版本 :no”可在列表中打开之前的文件。',

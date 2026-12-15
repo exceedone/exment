@@ -5128,6 +5128,13 @@ IP 주소: :ip
         'description' => '이 테이블의 JAN 바코드를 설정합니다.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => '아직 데이터가 없습니다.',
+            'create_guide' => '":new" 버튼으로 등록할 수 있습니다.',
+            'no_match' => '조건에 맞는 데이터가 없습니다.',
+            'no_match_view' => '이 뷰의 조건에 맞는 데이터가 없습니다.',
+            'clear_filter' => '조건 해제',
+        ],
         'back_to_list' => '목록으로 돌아가기',
         'document_replace' => '교체',
         'document_replaced' => '교체했습니다. 이전 파일은 "버전 :no"를 누르면 볼 수 있습니다.',
