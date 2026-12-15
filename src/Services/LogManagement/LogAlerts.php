@@ -114,7 +114,9 @@ class LogAlerts
         }
         $end = ($now ?? Carbon::now())->copy()->startOfHour();
         $last = System::log_alerts_until();
-        $start = !empty($last) ? Carbon::parse(strval($last))->startOfHour() : $end->copy()->subHour();
+        // System gives a Carbon (a setting of the type datetime): the date itself, never its text,
+        // which follows the date-time format of the site and may not be read back (#3146)
+        $start = !empty($last) ? Features::dateOf($last)->startOfHour() : $end->copy()->subHour();
         $start = $start->max($end->copy()->subHours(static::CATCH_UP_HOURS));
         $settings = static::settings();
         $told = [];

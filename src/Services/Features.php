@@ -1490,10 +1490,23 @@ class Features
             return true;
         }
         try {
-            return \Carbon\Carbon::parse(strval($plugin->created_at))->lt(\Carbon\Carbon::parse($since));
+            return static::dateOf($plugin->created_at)->lt(\Carbon\Carbon::parse($since));
         } catch (\Throwable $e) {
             return true;
         }
+    }
+
+    /**
+     * A date of the database as a Carbon. A date object is taken as it is, never through its
+     * text: the text of a Carbon follows the date-time format of the system setting
+     * (Initialize: Carbon::setToStringFormat), and a format as "Y年m月d日 H時i分s秒" cannot be read
+     * back (#3146). A text is read.
+     *
+     * @param mixed $value
+     */
+    public static function dateOf($value): \Carbon\Carbon
+    {
+        return $value instanceof \DateTimeInterface ? \Carbon\Carbon::instance($value) : \Carbon\Carbon::parse(strval($value));
     }
 
     /**
