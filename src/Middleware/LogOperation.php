@@ -219,6 +219,9 @@ class LogOperation extends BaseLogOperation
             'system_chatwork_api_token',
             'system_chatwork_api_token_new',
             'chatwork_api_token',
+            // the address of an incoming webhook (the notification settings: Slack, Teams, JSON
+            // webhook), posted as action_settings[n][webhook_url]: whoever has it can post to it
+            'webhook_url',
             // the application of the mail with OAuth (ISS02913)
             'system_mail_oauth_client_secret',
             // the refresh token of the mailbox (Google): whoever has it sends mail as the mailbox
