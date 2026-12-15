@@ -76,7 +76,7 @@ class Prepare74Test extends UnitTestBase
             'require laravel/passport' => '^13.0',
             'require laravel/sanctum' => '^4.3.1',
             'require laravel/tinker' => '^3.0',
-            'require phpoffice/phpspreadsheet' => '^2.4.10',
+            'require phpoffice/phpspreadsheet' => '^5.13',
             'require symfony/css-selector' => '^7.0|^8.0',
             'require symfony/dom-crawler' => '^7.0|^8.0',
             'require-dev phpunit/phpunit' => '^12.5',

@@ -58,7 +58,7 @@ class Prepare74
         'laravel/sanctum' => '^4.3.1',
         'laravel/tinker' => '^3.0',
         'elibyy/tcpdf-laravel' => '^13.0',
-        'phpoffice/phpspreadsheet' => '^2.4.10',
+        'phpoffice/phpspreadsheet' => '^5.13',
         'symfony/css-selector' => '^7.0|^8.0',
         'symfony/dom-crawler' => '^7.0|^8.0',
         'phpunit/phpunit' => '^12.5',
