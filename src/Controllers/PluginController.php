@@ -262,13 +262,27 @@ class PluginController extends AdminControllerBase
         if (isset($request->get('options')['event_triggers']) === true) {
             $event_triggers = $request->get('options')['event_triggers'];
             $options = $request->get('options');
-            // @phpstan-ignore-next-line
-            $event_triggers = array_filter($event_triggers, 'strlen');
+            $event_triggers = static::withoutEmptyValues((array)$event_triggers);
             $options['event_triggers'] = $event_triggers;
             $request->merge(['options' => $options]);
         }
         // @phpstan-ignore-next-line
         return $this->form($id)->update($id);
+    }
+
+    /**
+     * The values without null and '' (the keys are kept). An empty input of the form arrives as
+     * null, and strlen(null) is deprecated, so the values are compared and not measured.
+     * '0' and 0 stay, as before.
+     *
+     * @param array<mixed> $values
+     * @return array<mixed>
+     */
+    public static function withoutEmptyValues(array $values): array
+    {
+        return array_filter($values, static function ($value) {
+            return $value !== null && $value !== '';
+        });
     }
 
     /**
