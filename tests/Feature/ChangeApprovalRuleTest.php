@@ -114,6 +114,18 @@ class ChangeApprovalRuleTest extends ChangeApprovalTestBase
         $this->assertTrue(ChangeApproval::tableRequired($table));
         $this->assertSame([$people->id], ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->pluck('id')->all());
         $this->assertSame([$all->id], $this->asked($item));
+
+        // the rule of all the tables off: a table not let through gets no rule that still asks
+        $all->update(['active' => false]);
+        ChangeApproval::setTableRequired($table, true);
+        $this->assertFalse(ChangeApproval::tableRequired($table));
+        $this->assertSame([], $this->asked($item));
+        $this->assertSame([$people->id], ChangeApprovalRule::query()->where('scope', ChangeApprovalRule::SCOPE_TABLE)->pluck('id')->all());
+        // a table let through stays so (for when the rule is on again)
+        ChangeApproval::setTableRequired($table, false);
+        $all->update(['active' => true]);
+        $this->assertFalse(ChangeApproval::tableRequired($table));
+        $this->assertSame([], $this->asked($item));
     }
 
     public function testTheRuleOfTheSettingsOfNoTable(): void
