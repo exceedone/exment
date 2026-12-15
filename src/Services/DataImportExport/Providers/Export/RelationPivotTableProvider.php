@@ -105,7 +105,7 @@ class RelationPivotTableProvider extends ProviderBase
         $this->grid->model()->with($relation_name);
 
         $records = new Collection();
-        $this->grid->model()->eloquent()->chunk(100, function ($data) use (&$records, $relation_name) {
+        $func = function ($data) use (&$records, $relation_name) {
             if (is_nullorempty($records)) {
                 $records = new Collection();
             }
@@ -123,7 +123,13 @@ class RelationPivotTableProvider extends ProviderBase
                     $records->push($record);
                 }
             }
-        }) ?? new Collection();
+        };
+        // the current page: a paginator, whose chunk() is the one of a collection (chunk($size, $preserveKeys))
+        if ($this->grid->model()->eloquent() instanceof \Illuminate\Pagination\LengthAwarePaginator) {
+            $this->grid->model()->chunk($func, 100);
+        } else {
+            $this->grid->model()->eloquent()->chunk(100, $func);
+        }
 
         $this->count = count($records);
         return $records;
