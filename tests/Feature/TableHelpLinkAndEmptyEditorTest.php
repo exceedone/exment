@@ -75,7 +75,7 @@ class TableHelpLinkAndEmptyEditorTest extends FeatureTestBase
 
         // the help of the field: from its hidden input to the end of the help text
         $this->assertSame(1, preg_match('/name="options\[use_label_id_flg\]".*?<span[^>]*>(?<help>.*?)<\/span>/su', $html, $match));
-        $help = $match['help'];
+        $help = $match['help'] ?? '';
         $this->assertStringNotContainsString('custom_column.options.', $help);
         $this->assertStringNotContainsString('exment::', $help);
 
