@@ -70,7 +70,7 @@ class ChangeSetController extends AdminControllerBase
         return $content;
     }
 
-    public function show(Request $request, Content $content, string $id): Content
+    public function detail(Request $request, Content $content, string $id): Content
     {
         $user = static::me();
         ChangeSets::expire();

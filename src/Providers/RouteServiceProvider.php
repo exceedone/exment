@@ -442,7 +442,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('change_sets', 'ChangeSetController@index');
             $router->post('change_sets/bulk', 'ChangeSetController@bulk');
             $router->post('change_sets/settings', 'ChangeSetController@settings');
-            $router->get('change_sets/{id}', 'ChangeSetController@show')->where('id', '[0-9]+');
+            $router->get('change_sets/{id}', 'ChangeSetController@detail')->where('id', '[0-9]+');
             $router->post('change_sets/{id}/approve', 'ChangeSetController@approve')->where('id', '[0-9]+');
             $router->post('change_sets/{id}/reject', 'ChangeSetController@reject')->where('id', '[0-9]+');
             $router->post('change_sets/{id}/withdraw', 'ChangeSetController@withdraw')->where('id', '[0-9]+');

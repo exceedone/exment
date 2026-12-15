@@ -51,7 +51,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         return $set;
     }
 
-    protected function status(ChangeSet $set): string
+    protected function stateOf(ChangeSet $set): string
     {
         return strval(ChangeSet::query()->whereKey($set->id)->value('status'));
     }
@@ -68,7 +68,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-columns"', false)->assertSee('id="change-set-approve"', false);
         $this->post(admin_urls('change_sets', $set->id, 'approve'), ['note' => 'looks fine'])->assertRedirect();
 
-        $this->assertSame(ChangeSet::APPLIED, $this->status($set));
+        $this->assertSame(ChangeSet::APPLIED, $this->stateOf($set));
         $this->assertTrue($this->made('create_table'), 'made on approval');
         $set->refresh();
         $this->assertSame(intval($this->admin()->base_user_id), $set->decided_by);
@@ -90,7 +90,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
 
         // decided: not again
         $this->post(admin_urls('change_sets', $set->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::APPLIED, $this->status($set));
+        $this->assertSame(ChangeSet::APPLIED, $this->stateOf($set));
     }
 
     public function testRejectMakesNothing(): void
@@ -100,9 +100,9 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->asAdmin();
         // a reason is needed
         $this->post(admin_urls('change_sets', $set->id, 'reject'), ['note' => ''])->assertRedirect();
-        $this->assertSame(ChangeSet::DRAFT, $this->status($set));
+        $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         $this->post(admin_urls('change_sets', $set->id, 'reject'), ['note' => 'Use the table of the projects'])->assertRedirect();
-        $this->assertSame(ChangeSet::REJECTED, $this->status($set));
+        $this->assertSame(ChangeSet::REJECTED, $this->stateOf($set));
         $this->assertFalse($this->made('create_table'));
         $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'change_set/reject')->exists());
         $read = $this->data($this->tool($key, 'get_change_set', ['change_set' => $set->id]));
@@ -117,11 +117,11 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->asAdmin();
         $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-why-not"', false)->assertDontSee('id="change-set-approve"', false);
         $this->post(admin_urls('change_sets', $set->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::DRAFT, $this->status($set));
+        $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         $this->assertFalse($this->made('create_table'));
         // but may withdraw it
         $this->post(admin_urls('change_sets', $set->id, 'withdraw'))->assertRedirect();
-        $this->assertSame(ChangeSet::WITHDRAWN, $this->status($set));
+        $this->assertSame(ChangeSet::WITHDRAWN, $this->stateOf($set));
     }
 
     public function testOthersAndTokensCannotApprove(): void
@@ -136,7 +136,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->get(admin_urls('change_sets', $set->id), ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
         $this->assertStringNotContainsString('change-set-head', strval($this->get(admin_urls('change_sets', $set->id))->getContent()));
         $this->post(admin_urls('change_sets', $set->id, 'approve'));
-        $this->assertSame(ChangeSet::DRAFT, $this->status($set));
+        $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
 
         // a token or a key: there is no route of the API, and the routes of the pages refuse it
         \Auth::forgetGuards();
@@ -144,11 +144,11 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->assertContains($this->post(exment_api_urls('api', 'change_sets', $set->id, 'approve'), [], $headers)->getStatusCode(), [302, 400, 401, 403, 404, 405]);
         \Auth::forgetGuards();
         $this->post(admin_urls('change_sets', $set->id, 'approve'), [], $headers);
-        $this->assertSame(ChangeSet::DRAFT, $this->status($set));
+        $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         // nor with a session and a token at once
         $this->asAdmin();
         $this->post(admin_urls('change_sets', $set->id, 'approve'), [], ['Authorization' => "Bearer $key"]);
-        $this->assertSame(ChangeSet::DRAFT, $this->status($set));
+        $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         $this->assertFalse($this->made('create_table'));
 
         // the feature off: the pages are not there
@@ -167,11 +167,11 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->makeTable('chg_appr_new');
         $this->asAdmin();
         $this->post(admin_urls('change_sets', $set->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::CONFLICT, $this->status($set));
+        $this->assertSame(ChangeSet::CONFLICT, $this->stateOf($set));
         $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-conflict"', false);
         // still to reject
         $this->post(admin_urls('change_sets', $set->id, 'reject'), ['note' => 'made by hand'])->assertRedirect();
-        $this->assertSame(ChangeSet::REJECTED, $this->status($set));
+        $this->assertSame(ChangeSet::REJECTED, $this->stateOf($set));
 
         // new columns of a table whose columns changed in between
         $this->makeTable();
@@ -181,7 +181,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->setFeatures(true);
         $this->asAdmin();
         $this->post(admin_urls('change_sets', $set->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::CONFLICT, $this->status($set));
+        $this->assertSame(ChangeSet::CONFLICT, $this->stateOf($set));
         $this->assertFalse($this->made('add_columns'));
     }
 
@@ -196,7 +196,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         ]]);
         $this->asAdmin();
         $this->post(admin_urls('change_sets', $set->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::APPLIED, $this->status($set));
+        $this->assertSame(ChangeSet::APPLIED, $this->stateOf($set));
         System::clearCache();
         // a value in one of them
         $row = CustomTable::getEloquent(static::TABLE)->getValueModel();
@@ -206,7 +206,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->get(admin_urls('change_sets', $set->id))->assertOk()->assertSee('id="change-set-undo"', false);
         $this->post(admin_urls('change_sets', $set->id, 'undo'))->assertRedirect();
         System::clearCache();
-        $this->assertSame(ChangeSet::UNDONE, $this->status($set));
+        $this->assertSame(ChangeSet::UNDONE, $this->stateOf($set));
         $columns = CustomTable::getEloquent(static::TABLE)->custom_columns()->pluck('column_name')->all();
         $this->assertNotContains('memo', $columns, 'no data: removed');
         $this->assertContains('note', $columns, 'a value: kept');
@@ -219,7 +219,7 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->assertTrue(\DB::table('admin_operation_log')->where('path', 'change_set/undo')->exists());
         // once only
         $this->post(admin_urls('change_sets', $set->id, 'undo'))->assertRedirect();
-        $this->assertSame(ChangeSet::UNDONE, $this->status($set));
+        $this->assertSame(ChangeSet::UNDONE, $this->stateOf($set));
         unset($table);
     }
 
@@ -236,8 +236,8 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         $this->asAdmin();
         $this->get(admin_urls('change_sets'))->assertOk()->assertSee('data-change-set-same-table="' . $view->id . '"', false);
         $this->post(admin_urls('change_sets', 'bulk'), ['ids' => [$menu->id, $view->id]])->assertRedirect();
-        $this->assertSame(ChangeSet::APPLIED, $this->status($view));
-        $this->assertSame(ChangeSet::APPLIED, $this->status($menu));
+        $this->assertSame(ChangeSet::APPLIED, $this->stateOf($view));
+        $this->assertSame(ChangeSet::APPLIED, $this->stateOf($menu));
         $this->assertTrue($this->made('create_view'));
         $this->assertTrue($this->made('add_menu'));
 
@@ -246,10 +246,10 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         ChangeSet::query()->whereKey($old->id)->update(['expires_at' => now()->subDay()]);
         $this->asAdmin();
         $this->get(admin_urls('change_sets'))->assertOk();
-        $this->assertSame(ChangeSet::EXPIRED, $this->status($old));
+        $this->assertSame(ChangeSet::EXPIRED, $this->stateOf($old));
         $this->assertFalse($this->made('add_workflow'));
         $this->post(admin_urls('change_sets', $old->id, 'approve'))->assertRedirect();
-        $this->assertSame(ChangeSet::EXPIRED, $this->status($old));
+        $this->assertSame(ChangeSet::EXPIRED, $this->stateOf($old));
     }
 
     public function testTheTextOfAiIsShownAsText(): void
