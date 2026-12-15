@@ -2765,6 +2765,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'attachment_flg' => 'Nếu chọn YES, có thể thêm tệp đính kèm cho từng dữ liệu.',
             'comment_flg' => 'Nếu chọn YES, có thể thêm bình luận cho từng dữ liệu.',
             'use_label_id_flg' => 'Nếu chọn YES, giá trị id của dữ liệu sẽ được hiển thị làm mục tiêu đề. Chi tiết xem <a href="%s" target="_blank">tại đây<i class="fa fa-external-link"></i></a>.',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => 'Nếu chọn YES, lịch sử thay đổi dữ liệu sẽ được lưu mỗi khi lưu dữ liệu. Ngoài ra, có thể khôi phục thông tin đã lưu trước đó trên màn hình của từng dữ liệu.',
             'revision_count' => 'Số lượng tối đa lịch sử thay đổi dữ liệu được lưu. Khi lưu thêm lịch sử vượt quá số này, lịch sử cũ sẽ bị xóa.',
             'deleted_keep_days' => 'Dữ liệu đã xóa (trong thùng rác) sẽ bị xóa hẳn bởi xử lý ban đêm sau số ngày này. Trước đó, dữ liệu, dữ liệu con, bình luận, lịch sử thay đổi và tệp đính kèm được lưu vào kho lưu trữ. Để trống hoặc 0: không bao giờ xóa hẳn.',
