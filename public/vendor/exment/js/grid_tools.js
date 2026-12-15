@@ -741,7 +741,10 @@
     var top = sc.getBoundingClientRect().top
       + (window.pageYOffset || document.documentElement.scrollTop || 0);
     var h = Math.max(200, window.innerHeight - top - 60);
-    sc.style.maxHeight = h + 'px';
+    // Written only when it changes: a pass that re-applies the same pins
+    // (resize timer, a pin click) then leaves the box as it was, and the
+    // next read does not have to lay the table out again for nothing.
+    if (sc.style.maxHeight !== h + 'px') sc.style.maxHeight = h + 'px';
   }
 
   /* ------------------------------------------- action column side --- */
@@ -795,6 +798,28 @@
     });
   }
 
+  // exm-grid-pin-apply:begin
+  /**
+   * Widest cell of each column from `from` on, read in one go.
+   *
+   * Reads only - nothing is written between two cells, so the browser
+   * lays the table out once for the whole pass, however many columns
+   * are frozen.
+   */
+  function measurePinColumns(cols, from) {
+    for (var i = from; i < cols.length; i++) {
+      // Fractional widths are kept as they are. Rounding every column and
+      // adding up the rounded numbers is what produces the 1px seams
+      // between frozen columns.
+      var width = 0;
+      each(cols[i].cells, function (cell) {
+        var w = cell.getBoundingClientRect().width;
+        if (w > width) width = w;
+      });
+      cols[i].width = width;
+    }
+  }
+
   /**
    * Freeze the chosen columns.
    *
@@ -803,6 +828,11 @@
    * `.exm-pin` plus the `left` it has to stick at. Everything hanging off
    * a row - the batch checkbox, the action links, the cell appearance
    * markup - therefore keeps working untouched.
+   *
+   * Reads and writes are kept apart: the reset and the markers are
+   * written, then every width is read, then every offset is written.
+   * Measuring one column and writing it before measuring the next made
+   * the browser lay the whole table out once per frozen column.
    */
   function applyPins(box, notify) {
     var table = gridOf(box);
@@ -902,22 +932,25 @@
 
     var budget = scBox ? Math.max(0, boxWidth * 0.6 - rightWidth) : Infinity;
 
-    var left = 0;
-    var keptData = 0;
-    var dropped = 0;
-    var lastKept = null;
+    // Every width, before a single offset is written. `exm-pin` and
+    // `left` only make a cell sticky - they do not change the width of
+    // any column - so a width read here is the one the per-column pass
+    // used to read after the columns before it had been frozen.
+    var cols = [];
     group.forEach(function (name) {
       var cells = table.querySelectorAll('.column-' + name);
       if (!cells.length) return;
+      cols.push({ name: name, cells: cells, width: 0, left: 0 });
+    });
+    measurePinColumns(cols, 0);
 
-      // Fractional widths are kept as they are. Rounding every column and
-      // adding up the rounded numbers is what produces the 1px seams
-      // between frozen columns.
-      var width = 0;
-      each(cells, function (cell) {
-        var w = cell.getBoundingClientRect().width;
-        if (w > width) width = w;
-      });
+    var left = 0;
+    var keptData = 0;
+    var dropped = 0;
+    var kept = [];
+    cols.forEach(function (col, at) {
+      var name = col.name;
+      var width = col.width;
 
       // The selector column (and the action column, when it is on this
       // side) rides along for free; a data column has to fit the budget. The FIRST data column is pinned even when it
@@ -927,21 +960,32 @@
       if (isData && keptData > 0 && left + width > budget) {
         dropped++;
         var straggler = table.querySelector('thead > tr > th.column-' + name + ' .exm-pin-flag');
-        if (straggler) straggler.remove();
+        if (straggler) {
+          straggler.remove();
+          // Taking the marker out can change widths, so the columns still
+          // to come are read again - what the per-column pass did. Only on
+          // a box too narrow for the chosen pins.
+          measurePinColumns(cols, at + 1);
+        }
         return;
       }
 
-      each(cells, function (cell) {
-        cell.classList.add('exm-pin');
-        cell.style.left = left + 'px';
-      });
+      col.left = left;
+      kept.push(col);
       if (isData) keptData++;
-      lastKept = name;
       left += width;
     });
+
+    // All the writes, after the last read.
+    kept.forEach(function (col) {
+      each(col.cells, function (cell) {
+        cell.classList.add('exm-pin');
+        cell.style.left = col.left + 'px';
+      });
+    });
     // The seam shadow belongs to the rightmost column that actually froze.
-    if (lastKept) {
-      each(table.querySelectorAll('.column-' + lastKept), function (cell) {
+    if (kept.length) {
+      each(kept[kept.length - 1].cells, function (cell) {
         cell.classList.add('exm-pin-last');
       });
     }
@@ -979,6 +1023,7 @@
 
     updatePinShadow(table);
   }
+  // exm-grid-pin-apply:end
 
   /**
    * The seam shadows only make sense once something is scrolled under
