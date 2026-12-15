@@ -781,7 +781,7 @@ class AiProvidersTest extends FeatureTestBase
         $this->screen(['provider' => OpenAiProvider::NAME, OpenAiProvider::NAME => ['model' => 'gpt-6.2-sol']]);
         $this->answers = [Http::response($this->completion('fine', 'stop', [], 'gpt-6.2-sol'))];
         $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'gpt-6.2-sol']));
-        $this->assertEqualsWithDelta((100 * 2.0 + 20 * 0.1 + 30 * 10.0) / 1000000, floatval($response->cost), 0.0000001);
+        $this->assertEqualsWithDelta((100 * 2.0 + 20 * 0.1 + 30 * 10.0) / 1000000, floatval($response->cost), 0.000001);
         // nothing to say about a model without a price
         $this->assertSame('gpt-6.2-sol', AiProviders::model());
         $this->assertSame([], AiGuardController::costUnpricedModels());
@@ -791,7 +791,8 @@ class AiProvidersTest extends FeatureTestBase
         $this->screen(['provider' => GeminiProvider::NAME]);
         $this->answers = [Http::response($this->generated([['text' => 'fine']]))];
         $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'gemini-3.8-flash']));
-        $this->assertEqualsWithDelta((150 * 1.5 + 50 * 0.15 + 50 * 7.5) / 1000000, floatval($response->cost), 0.0000001);
+        // the cost is kept with 6 decimals
+        $this->assertEqualsWithDelta((150 * 1.5 + 50 * 0.15 + 50 * 7.5) / 1000000, floatval($response->cost), 0.000001);
         AiCostLimits::reset();
     }
 
