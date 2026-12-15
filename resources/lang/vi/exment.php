@@ -399,6 +399,7 @@ return [
         'complex_password' => 'Mật khẩu phải dài ít nhất 12 ký tự và chứa ba loại ký tự (chữ hoa, chữ thường, số, ký hiệu).',
         'not_has_custom_value' => 'Giá trị :value nhập vào cột :attribute không tồn tại trong bảng ":table_view_name". Vui lòng kiểm tra dữ liệu.',
         'init_only' => 'Không thể thay đổi giá trị của cột :attribute từ :original_value.',
+        'organization_parent_loop' => 'Không thể chọn chính tổ chức này hoặc một tổ chức cấp dưới của nó làm tổ chức cấp trên.',
         'empty' => 'Giá trị của :attribute chỉ có thể để trống.',
         'max_table_index' => 'Mỗi bảng chỉ có thể thiết lập tối đa :count chỉ mục tìm kiếm.',
         'using_index_column' => 'Không thể hủy chỉ mục tìm kiếm vì đang được sử dụng trong chế độ xem.',
