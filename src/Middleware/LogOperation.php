@@ -182,8 +182,9 @@ class LogOperation extends BaseLogOperation
      * date, hand-edited or emptied - that file is published once per install and
      * "exment:update" never refreshes it (see InstallUpdateTrait::
      * publishStaticFiles(), which force-publishes assets and lang but not
-     * config), while mergeConfigFrom() merges top-level keys only, so a
-     * published "operation_log" block wins as a whole.
+     * config). The settings a published "operation_log" block does not have are
+     * filled in from the package (Services\ConfigDefaults), but a list it has
+     * ("mask_columns") replaces the list of the package as a whole.
      *
      * @return array<int, string>
      */

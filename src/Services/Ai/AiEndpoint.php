@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Services\Ai;
 
+use Exceedone\Exment\Services\ConfigDefaults;
+
 /**
  * The guard of the address of an AI service set by an administrator (the base URL of
  * OpenAI-compatible, of Gemini): the key and the data are sent there, so it must not reach what
@@ -127,7 +129,7 @@ class AiEndpoint
         foreach ($ips as $ip) {
             $anyPrivate = $anyPrivate || static::inRanges(static::unmapped($ip), static::PRIVATE_RANGES);
         }
-        if ($anyPrivate && !boolval(config('exment.ai_agent.allow_private_base_url', true))) {
+        if ($anyPrivate && !static::privateAllowed()) {
             $result['reason'] = static::PRIVATE_BLOCKED;
             return $result;
         }
@@ -139,6 +141,24 @@ class AiEndpoint
         $result['internal'] = $private;
         $result['ips'] = $literal ? [] : array_values(array_unique($ips));
         return $result;
+    }
+
+    /**
+     * Whether a base URL may be localhost or a private address (config
+     * exment.ai_agent.allow_private_base_url, EXMENT_AI_ALLOW_PRIVATE_BASE_URL).
+     *
+     * A config that does not have the key (null: a config cache made before the key existed) is not
+     * read as "allowed" on its own: the value of the config file of the package is taken, which reads
+     * the environment (true when nothing is set: a local LLM). A value that is set allows only when it
+     * says so (true, 1, "true", "on", "yes"); anything else refuses (false, 0, "false", "off", "no", '').
+     */
+    public static function privateAllowed(): bool
+    {
+        $value = ConfigDefaults::value('exment.ai_agent.allow_private_base_url');
+        if (is_null($value)) {
+            return true;
+        }
+        return is_bool($value) ? $value : filter_var($value, FILTER_VALIDATE_BOOLEAN) === true;
     }
 
     /**
