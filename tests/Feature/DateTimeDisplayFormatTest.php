@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AccountInactivity;
 use Exceedone\Exment\Services\AccountSuspensions;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\LogManagement\LogAlerts;
 use Exceedone\Exment\Services\PluginDistribution\AdminNotices;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Notification;
  * The date-time format of the system setting (Initialize: Carbon::setToStringFormat) changes the
  * text of every Carbon. A format as "Y年m月d日 H時i分s秒" cannot be read back, so nothing may take
  * a date of the database through its text (#3146): the nightly care of the accounts not used, and
- * the features of a plugin counted from the day the plugin was installed.
+ * the features of a plugin counted from the day the plugin was installed, the hourly log alerts.
  */
 class DateTimeDisplayFormatTest extends FeatureTestBase
 {
@@ -52,6 +53,7 @@ class DateTimeDisplayFormatTest extends FeatureTestBase
         System::account_inactivity([]);
         System::account_inactivity_since(null);
         System::account_inactivity_ran(null);
+        System::log_alerts_until(null);
         System::features($this->featuresBefore);
         System::clearCache();
         System::clearRequestSession();
@@ -160,6 +162,23 @@ class DateTimeDisplayFormatTest extends FeatureTestBase
 
         $this->assertSame(0, \Artisan::call('exment:account-inactivity'));
         $this->assertStringContainsString('warned:', \Artisan::output());
+    }
+
+    public function testTheLogAlertsGoOnFromTheHourKeptWithALocalFormat(): void
+    {
+        Features::save([LogAlerts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        // the hour the alerts were made up to: System gives it back as a Carbon
+        System::log_alerts_until('2031-01-08 09:00:00');
+        $this->assertInstanceOf(\DateTimeInterface::class, System::log_alerts_until());
+        $this->useLocalFormat();
+
+        LogAlerts::run(Carbon::parse('2031-01-08 10:00:00'));
+        $until = System::log_alerts_until();
+        $this->assertInstanceOf(\DateTimeInterface::class, $until);
+        $this->assertSame('2031-01-08 10:00:00', $until->format('Y-m-d H:i:s'));
     }
 
     public function testTheFeaturesOfAPluginCountFromItsInstallDayWithALocalFormat(): void
