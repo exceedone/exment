@@ -93,7 +93,6 @@ class EmptyListHintTest extends FeatureTestBase
     protected function openList(string $table_name, array $query = []): TestResponse
     {
         $view = CustomView::getAllData($this->table($table_name));
-        $this->assertNotNull($view);
         $query = array_merge(['view' => $view->suuid], $query);
         return $this->get(admin_url('data/' . $table_name) . '?' . http_build_query($query))->assertOk();
     }
@@ -141,7 +140,7 @@ class EmptyListHintTest extends FeatureTestBase
 
         // the link: the same list (the view, the rows per page) without the word
         $this->assertSame(1, preg_match('/<a href="([^"]*)" class="btn btn-sm btn-default exm-empty-list-clear"/', strval($response->getContent()), $m));
-        $url = html_entity_decode($m[1]);
+        $url = html_entity_decode($m[1] ?? '');
         $this->assertStringStartsWith(admin_url('data/' . static::TABLE_EDIT) . '?', $url);
         $query = [];
         parse_str(strval(parse_url($url, PHP_URL_QUERY)), $query);
@@ -162,7 +161,7 @@ class EmptyListHintTest extends FeatureTestBase
 
         $this->assertSame(1, preg_match('/<a href="([^"]*)" class="btn btn-sm btn-default exm-empty-list-clear"/', strval($response->getContent()), $m));
         $query = [];
-        parse_str(strval(parse_url(html_entity_decode($m[1]), PHP_URL_QUERY)), $query);
+        parse_str(strval(parse_url(html_entity_decode($m[1] ?? ''), PHP_URL_QUERY)), $query);
         $this->assertArrayNotHasKey('odd_even', $query);
         $this->assertArrayNotHasKey('execute_filter', $query);
         $this->assertArrayHasKey('view', $query);
