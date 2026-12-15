@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\Document;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\DocumentIssuer;
 use Exceedone\Exment\Model\DocumentLayout;
 
 /**
@@ -119,6 +120,21 @@ class DocumentPrinter
     {
         [$definition, $context] = static::prepare($layout, $value, false);
         return DocumentRenderer::summary($definition, $context);
+    }
+
+    /**
+     * Whether the layout draws an issuer that is not there (none registered yet, or a code not
+     * found): its document cannot be made (no_issuer). The data page says so in place of the
+     * preview, which would otherwise open a tab with only the refusal.
+     */
+    public static function lacksIssuer(DocumentLayout $layout): bool
+    {
+        foreach (DocumentRenderer::issuerCodes($layout->definitionArray()) as $code) {
+            if (DocumentIssuer::findByCode($code) === null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
