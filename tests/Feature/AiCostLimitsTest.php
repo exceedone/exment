@@ -582,6 +582,62 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame(4.0, AiCostLimits::pricesOf('claude-opus-5-5')['input'] ?? null);
     }
 
+    public function testTheCapOfTheCostOfOneRequestCountsAPriceOfTheScreen(): void
+    {
+        $this->inAnotherMonth();
+        $this->login();
+        $model = 'llama3.1:8b';
+        AiCostLimits::save(['max_cost_per_run' => 0.001]);
+        // no price: the cost is not known, the cap of the cost has nothing to count
+        $row = $this->startOcr(new FakeAiProvider([FakeAiProvider::answer('read')]), $model);
+        $this->assertSame(AiFeatureRequest::COMPLETED, $row->status);
+        $this->assertNull($row->usageArray()['cost']);
+
+        // a price on the screen: 1,000 in and 100 out are 0.0012, over the cap of one request
+        AiCostLimits::save(['prices' => [$model => ['input' => 1.0, 'output' => 2.0]]]);
+        $fake = new FakeAiProvider([FakeAiProvider::answer('read')]);
+        $row = $this->startOcr($fake, $model);
+        $this->assertSame(0.001, $fake->requests[0]->maxCost);
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiFeatureCall::NOT_READ, $row->error_code);
+        $this->assertEqualsWithDelta(0.0012, floatval($row->usageArray()['cost']), 0.0000001, 'what was used is still counted');
+
+        // a cap above it: answered, the same cost
+        AiCostLimits::save(['max_cost_per_run' => 0.01]);
+        $row = $this->startOcr(new FakeAiProvider([FakeAiProvider::answer('read')]), $model);
+        $this->assertSame(AiFeatureRequest::COMPLETED, $row->status);
+        $this->assertEqualsWithDelta(0.0012, floatval($row->usageArray()['cost']), 0.0000001);
+    }
+
+    public function testThePageSaysTheModelsWithoutAPrice(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 10]);
+        $banner = fn () => \Exceedone\Exment\Controllers\AiGuardController::costBannerHtml();
+        $models = fn () => \Exceedone\Exment\Controllers\AiGuardController::costUnpricedModels();
+        // the model of the settings has a price
+        $this->assertSame([], $models());
+        $this->assertStringNotContainsString('ai-cost-banner-no-price', $banner());
+
+        // the chatbot with a model the settings do not know
+        System::byo_ai_chat_model('some-model-1');
+        System::clearCache();
+        $this->assertSame(['some-model-1'], $models());
+        $this->assertStringContainsString('ai-cost-banner-no-price', $banner());
+        $this->assertStringContainsString(strval(exmtrans('ai_guard.cost.banner_no_price', ['models' => 'some-model-1'])), html_entity_decode($banner(), ENT_QUOTES));
+
+        // no limit of the cost: nothing to say about it
+        AiCostLimits::save(['monthly_limit' => 0]);
+        $this->assertStringNotContainsString('ai-cost-banner-no-price', $banner());
+        AiCostLimits::save(['monthly_limit' => 10]);
+        $this->assertStringContainsString('ai-cost-banner-no-price', $banner());
+
+        // a price on the screen (0 for a model that is free): counted, nothing to say
+        AiCostLimits::save(['prices' => ['some-model-1' => ['input' => 0, 'output' => 0]]]);
+        $this->assertSame([], $models());
+        $this->assertStringNotContainsString('ai-cost-banner-no-price', $banner());
+    }
+
     // ---------------------------------------------------------------- the page
 
     public function testThePage(): void

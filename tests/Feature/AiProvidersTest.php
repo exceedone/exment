@@ -6,6 +6,7 @@ use Exceedone\Exment\Controllers\AiGuardController;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\OperationLog;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiCostLimits;
 use Exceedone\Exment\Services\Ai\AiEndpoint;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiModels;
@@ -717,6 +718,51 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertNotSame('', strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::PRIVATE_BLOCKED)));
         $this->assertSame(AiEndpoint::UNSPECIFIED, AiEndpoint::refusal('http://0.0.0.0:11434/v1'));
         $this->assertStringContainsString('0.0.0.0', strval(exmtrans('ai_provider.url_errors.' . AiEndpoint::UNSPECIFIED)));
+    }
+
+    public function testTheCapOfTheCostCountsAPriceOfTheScreen(): void
+    {
+        $this->ollama();
+        AiCostLimits::reset();
+        $request = fn () => AiProviders::request('s', 'u', [], null, ['model' => 'llama3.2', 'max_cost_per_run' => 0.0001]);
+        $this->answers = [
+            Http::response($this->completion('fine', 'stop', [], 'llama3.2')),
+            Http::response($this->completion('fine', 'stop', [], 'llama3.2')),
+        ];
+        // no price: the cost is not known, the cap of the cost has nothing to count
+        $response = AiProviders::make()->run($request());
+        $this->assertSame(AiResponse::STATUS_OK, $response->status);
+        $this->assertNull($response->cost);
+
+        // a price on the screen: 120 in (20 of them from the cache) and 30 out
+        AiCostLimits::save(['prices' => ['llama3.2' => ['input' => 1.0, 'output' => 2.0]]]);
+        $response = AiProviders::make()->run($request());
+        $this->assertSame(AiResponse::STATUS_LIMIT, $response->status);
+        $this->assertSame('cost', $response->limit);
+        $this->assertEqualsWithDelta(0.00018, floatval($response->cost), 0.0000001);
+        AiCostLimits::reset();
+    }
+
+    public function testAModelWithoutAPriceIsSaidOnThePageButNotForAnAiInside(): void
+    {
+        config(['exment.ai_agent.monthly_cost_limit' => 10]);
+        AiCostLimits::reset();
+        $models = [['id' => 'llama3.2', 'documents' => false, 'pdf' => false, 'tools' => true]];
+        // a local LLM (a private address): not paid by the token, nothing to say
+        $this->screen(['provider' => OpenAiProvider::NAME, OpenAiProvider::NAME => ['base_url' => 'http://ollama.test:11434/v1', 'model' => 'llama3.2', 'models' => $models]]);
+        $this->assertSame('llama3.2', AiProviders::model());
+        $this->assertSame([], AiGuardController::costUnpricedModels());
+        $this->assertStringNotContainsString('ai-cost-banner-no-price', AiGuardController::costBannerHtml());
+
+        // the same model at a public address: its cost is counted as 0, the page says so
+        $this->screen(['provider' => OpenAiProvider::NAME, OpenAiProvider::NAME => ['base_url' => 'https://public.test/v1', 'model' => 'llama3.2', 'models' => $models]]);
+        $this->assertSame(['llama3.2'], AiGuardController::costUnpricedModels());
+        $this->assertStringContainsString('ai-cost-banner-no-price', AiGuardController::costBannerHtml());
+
+        // with its price: nothing to say
+        AiCostLimits::save(['prices' => ['llama3.2' => ['input' => 0.5, 'output' => 1.5]]]);
+        $this->assertSame([], AiGuardController::costUnpricedModels());
+        AiCostLimits::reset();
     }
 
     public function testTheAddressIsCheckedAgainBeforeEachCall(): void

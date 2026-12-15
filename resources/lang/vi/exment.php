@@ -10032,6 +10032,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'notify_100_subject' => 'BYO AI: việc dùng AI tháng này đã đạt giới hạn',
             'notify_100_body' => 'Việc dùng AI tháng này đã đạt giới hạn (:usage). Các yêu cầu AI mới sẽ bị từ chối cho đến tháng sau hoặc đến khi nâng giới hạn.',
             'banner_unlimited' => 'Việc dùng AI chưa có giới hạn hằng tháng. Để tránh chi phí ngoài dự kiến, nên đặt giới hạn ở mục “Giới hạn sử dụng (chi phí)” bên dưới.',
+            'banner_no_price' => 'Đang đặt dùng các mô hình chưa có giá (:models). Chi phí của chúng được tính là 0 USD nên giới hạn chi phí không chặn được. Hãy nhập giá ở mục “Giá của các mô hình chưa có giá” bên dưới (mô hình miễn phí thì nhập 0), hoặc đặt giới hạn số lần hay token.',
             'mail_view_name' => 'BYO AI: giới hạn sử dụng AI',
             'part_cost' => 'chi phí: :value',
             'part_requests' => 'số lần: :value',

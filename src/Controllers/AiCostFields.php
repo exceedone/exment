@@ -5,6 +5,8 @@ namespace Exceedone\Exment\Controllers;
 use Exceedone\Exment\Services\Ai\AiCostLimits;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
+use Exceedone\Exment\Services\AiFeatures\ByoAiChat;
+use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use Illuminate\Http\Request;
 
@@ -60,12 +62,44 @@ trait AiCostFields
         } elseif (!is_null($percent) && $percent >= AiCostLimits::WARN_PERCENT) {
             $html .= '<div class="alert alert-warning ai-cost-banner ai-cost-banner-warning">' . esc_html(exmtrans('ai_guard.cost.banner_warning', $values)) . '</div>';
         }
+        // the limit of the cost does not stop a model without a price (counted as 0): said while a limit of the cost is set
+        try {
+            $unpriced = $limit['limit'] > 0 ? static::costUnpricedModels() : [];
+        } catch (\Throwable $e) {
+            $unpriced = [];
+        }
+        if (count($unpriced) > 0) {
+            $html .= '<div class="alert alert-warning ai-cost-banner ai-cost-banner-no-price">' . esc_html(exmtrans('ai_guard.cost.banner_no_price', ['models' => implode(', ', $unpriced)])) . '</div>';
+        }
         if ($limit['source'] === AiCostLimits::SOURCE_DEFAULT) {
             $html .= '<div class="alert alert-info ai-cost-banner ai-cost-banner-default">' . esc_html(exmtrans('ai_guard.cost.banner_default', $values)) . '</div>';
         } elseif (!$hasLimit) {
             $html .= '<div class="alert alert-warning ai-cost-banner ai-cost-banner-unlimited">' . esc_html(exmtrans('ai_guard.cost.banner_unlimited')) . '</div>';
         }
         return $html;
+    }
+
+    /**
+     * The models set to be used now (of the AI agents, of AI-OCR, of the chatbot) that have no
+     * price, neither in the settings nor on the screen: their cost is counted as 0, so the limit of
+     * the cost does not stop them. None for an AI inside (localhost, a private address: a local
+     * LLM is not paid by the token).
+     *
+     * @return array<int, string>
+     */
+    public static function costUnpricedModels(): array
+    {
+        $provider = AiProviders::providerName();
+        if (in_array($provider, AiProviders::PROVIDERS, true) && AiProviders::dataUse($provider)[0] === AiProviders::DATA_INTERNAL) {
+            return [];
+        }
+        $models = [];
+        foreach ([AiProviders::model($provider), ByoAiOcr::model(), ByoAiChat::model()] as $model) {
+            if ($model !== '' && !in_array($model, $models, true) && is_null(AiCostLimits::pricesOf($model))) {
+                $models[] = $model;
+            }
+        }
+        return $models;
     }
 
     protected function setCostFields(WidgetForm $form): void

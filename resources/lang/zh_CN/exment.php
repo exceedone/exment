@@ -10032,6 +10032,7 @@ ${document_summary}
             'notify_100_subject' => 'BYO AI：本月 AI 的使用已达到上限',
             'notify_100_body' => '本月 AI 的使用已达到上限（:usage）。在下个月或提高上限之前，将拒绝新的 AI 请求。',
             'banner_unlimited' => 'AI 的使用没有每月上限。为防止意外费用，建议在下方的“使用上限（费用）”中设置上限。',
+            'banner_no_price' => '当前设置使用了没有单价的模型（:models）。其费用按 0 USD 计算，因此费用上限不会拦住它们。请在下方的“没有单价的模型的费用”中填写单价（免费模型填 0），或设置次数或令牌的上限。',
             'mail_view_name' => 'BYO AI：AI 使用上限',
             'part_cost' => '费用：:value',
             'part_requests' => '次数：:value',

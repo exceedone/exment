@@ -10032,6 +10032,7 @@ ${document_summary}
             'notify_100_subject' => 'BYO AI: 이번 달 AI 이용이 한도에 도달했습니다',
             'notify_100_body' => '이번 달 AI 이용이 한도에 도달했습니다(:usage). 새 AI 요청은 다음 달이 되거나 한도를 올릴 때까지 거절합니다.',
             'banner_unlimited' => 'AI 이용에 월 한도가 없습니다. 예상치 못한 요금을 막기 위해 아래의 「이용 한도(요금)」에서 한도를 정할 것을 권장합니다.',
+            'banner_no_price' => '단가가 없는 모델을 쓰도록 설정되어 있습니다(:models). 요금을 0 USD로 세므로 요금 한도로는 멈추지 않습니다. 아래의 「단가가 없는 모델의 요금」에 단가를 넣거나(무료 모델은 0), 횟수 또는 토큰 한도를 정해 주세요.',
             'mail_view_name' => 'BYO AI: AI 이용 한도',
             'part_cost' => '요금: :value',
             'part_requests' => '횟수: :value',
