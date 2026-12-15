@@ -107,6 +107,15 @@ class MeiliConnection
     }
 
     /**
+     * The name of the index of the folders and files of the file server of this site only: the
+     * name of the site and "_files" (Services\FileServer\FileSearchIndex decides when it is used).
+     */
+    public static function siteFileIndexName(): string
+    {
+        return static::siteIndexName() . '_files';
+    }
+
+    /**
      * The name of the index to save: empty, or the default name while the address changes to a
      * server on the internet, becomes the name of this site.
      */
