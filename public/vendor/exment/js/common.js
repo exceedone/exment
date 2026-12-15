@@ -59,9 +59,11 @@ var Exment;
                 .on('compositionend', 'input[data-day-count]', {}, (ev) => {
                 sanitizeDayCount(ev.currentTarget);
             });
-            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145).
+            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145),
+            // and destroy the date pickers (flatpickr) of the inputs that are about to be removed.
             $(document).on('pjax:beforeReplace', function (event) {
                 CommonEvent.detachAutocompleteMenus(event.target);
+                CommonEvent.destroyFlatpickrs(event.target);
             });
             $(document).on('pjax:complete', function (event) {
                 CommonEvent.AddEvent();
@@ -104,6 +106,42 @@ var Exment;
                 }
                 catch (e) {
                 }
+            }
+            return count;
+        }
+        /**
+         * Destroy the date pickers (flatpickr) of the inputs in the container, before the container is replaced.
+         * flatpickr puts the calendar of an input in <body> and listens on the document (mousedown or touchstart,
+         * focus) and on the window (resize) for each input. Removing the input does not remove them: only destroy()
+         * of the picker does, and a page change by a link (PJAX) did not call it. So with every page change the
+         * calendars of the old page stayed in <body>, with their listeners and the inputs of the old page they hold.
+         * Only the inputs inside the container are touched; the pickers of the new page are made as before.
+         */
+        static destroyFlatpickrs(container) {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs;
+            try {
+                inputs = container.querySelectorAll('input');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                const instance = inputs[i]._flatpickr;
+                if (!instance || typeof instance.destroy !== 'function') {
+                    continue;
+                }
+                try {
+                    instance.destroy();
+                }
+                catch (e) {
+                }
+                // as flatpickr does itself when it replaces the picker of an input: the input has no picker now
+                inputs[i]._flatpickr = undefined;
+                count++;
             }
             return count;
         }
