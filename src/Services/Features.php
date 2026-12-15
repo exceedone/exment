@@ -250,6 +250,8 @@ class Features
             'who' => false,
             // nothing is sent to an AI: it holds back what an AI asks for
             'ai' => false,
+            // the list of the change sets and the rules (the bell links to each change set)
+            'action' => ['label' => 'exment::exment.change_set.header', 'url' => admin_url('change_sets')],
         ]);
         // the AI agents (ISS03067): an AI reads the data of a step of a workflow (or of a plugin) and
         // writes a draft in the columns chosen; people check it. Off until a system administrator

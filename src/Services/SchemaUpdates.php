@@ -139,6 +139,7 @@ class SchemaUpdates
      */
     public static function record(string $owner, array $made): void
     {
+        $owner = static::$redirects[$owner] ?? $owner;
         $made += ['from' => null, 'to' => null, 'tables' => [], 'columns' => [], 'menus' => [], 'notifies' => [], 'views' => [], 'relations' => [], 'workflows' => []];
         if (count($made['tables']) + count($made['columns']) + count($made['menus']) + count($made['notifies']) + count($made['views']) + count($made['relations']) + count($made['workflows']) === 0) {
             return;
@@ -167,6 +168,65 @@ class SchemaUpdates
         $last = end($list);
         return is_array($last) ? $last : null;
     }
+
+    /**
+     * Take the updates of an owner off the settings (a change set keeps what it made itself,
+     * ISS03149): the list of the owner, removed with what it declined.
+     *
+     * @return array<int, mixed>
+     */
+    public static function take(string $owner): array
+    {
+        $settings = Features::settings();
+        $updates = is_array($settings[static::UPDATES] ?? null) ? $settings[static::UPDATES] : [];
+        $list = is_array($updates[$owner] ?? null) ? array_values($updates[$owner]) : [];
+        if (!array_key_exists($owner, $updates)) {
+            return [];
+        }
+        unset($updates[$owner]);
+        $settings[static::UPDATES] = $updates;
+        System::features($settings);
+        System::clearCache();
+        static::setDeclined($owner, []);
+        return $list;
+    }
+
+    /**
+     * Put back an update taken off (take()), to undo it (undoLast()).
+     *
+     * @param array<mixed> $made
+     */
+    public static function put(string $owner, array $made): void
+    {
+        $settings = Features::settings();
+        $updates = is_array($settings[static::UPDATES] ?? null) ? $settings[static::UPDATES] : [];
+        $updates[$owner] = [$made];
+        $settings[static::UPDATES] = $updates;
+        System::features($settings);
+        System::clearCache();
+    }
+
+    /**
+     * Record what is made while a function runs for another owner than its own (the changes of a
+     * change set: "change_set:<id>", not "mcp"), ISS03149.
+     *
+     * @template T
+     * @param \Closure(): T $run
+     * @return T
+     */
+    public static function recordingAs(string $owner, string $as, \Closure $run)
+    {
+        $before = static::$redirects;
+        static::$redirects[$owner] = $as;
+        try {
+            return $run();
+        } finally {
+            static::$redirects = $before;
+        }
+    }
+
+    /** @var array<string, string> owner => the owner it is recorded for (recordingAs()) */
+    protected static array $redirects = [];
 
     /**
      * What an undo declined for an owner ("table" or "table.column").

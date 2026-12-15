@@ -59,6 +59,11 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTable($this->custom_table, Permission::CUSTOM_TABLE)) {
             return;
         }
+        // the last change of AI applied to the table (ISS03149), while the approval of the changes is on
+        $mark = $this->custom_table instanceof \Exceedone\Exment\Model\CustomTable ? \Exceedone\Exment\Services\ChangeApproval\ChangeSetMarks::html($this->custom_table) : '';
+        if ($mark !== '') {
+            $content->row($mark);
+        }
         return parent::index($request, $content);
     }
 
@@ -79,6 +84,12 @@ class CustomColumnController extends AdminControllerTableBase
         }
         if (!$this->validateTableAndId(CustomColumn::class, $id, 'column')) {
             return;
+        }
+        // the column made by AI (ISS03149), while the approval of the changes is on
+        $column = CustomColumn::query()->find($id);
+        $mark = $column instanceof CustomColumn && $this->custom_table instanceof \Exceedone\Exment\Model\CustomTable ? \Exceedone\Exment\Services\ChangeApproval\ChangeSetMarks::html($this->custom_table, strval($column->column_name)) : '';
+        if ($mark !== '') {
+            $content->row($mark);
         }
         return parent::edit($request, $content, $tableKey, $id);
     }

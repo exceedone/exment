@@ -373,6 +373,8 @@ class Permission
             case "ai_masking":
             // the guard of BYO AI: the AI allowed
             case "ai_guard":
+            // the approval of the changes of the settings (ISS03149): the system administrators (stage 1)
+            case "change_sets":
                 if ($this->role_type == RoleType::SYSTEM) {
                     return array_key_exists('system', $this->permission_details);
                 }

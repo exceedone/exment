@@ -438,6 +438,15 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('guests', 'GuestController@index');
             // the periodic review of the permissions (ISS00151, stage 2)
             $router->get('access_reviews', 'AccessReviewController@index');
+            // the approval of the changes of the settings (ISS03149): on the pages only (no route of the API)
+            $router->get('change_sets', 'ChangeSetController@index');
+            $router->post('change_sets/bulk', 'ChangeSetController@bulk');
+            $router->post('change_sets/settings', 'ChangeSetController@settings');
+            $router->get('change_sets/{id}', 'ChangeSetController@detail')->where('id', '[0-9]+');
+            $router->post('change_sets/{id}/approve', 'ChangeSetController@approve')->where('id', '[0-9]+');
+            $router->post('change_sets/{id}/reject', 'ChangeSetController@reject')->where('id', '[0-9]+');
+            $router->post('change_sets/{id}/withdraw', 'ChangeSetController@withdraw')->where('id', '[0-9]+');
+            $router->post('change_sets/{id}/undo', 'ChangeSetController@undo')->where('id', '[0-9]+');
             // the page of the contracts (ContractApp)
             $router->get('contracts', 'ContractAppController@index');
             // the page of the sales outlook (SalesApp)

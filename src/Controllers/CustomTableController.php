@@ -896,6 +896,12 @@ HTML;
             $this->setPageInfo(exmtrans("custom_table.header"), exmtrans("custom_table.jan_code.setting"), exmtrans("jancode.description"), 'fa-table');
             return $this->AdminContent($content)->body($this->formJanCodeSetting($id)->edit($id));
         }
+        // the last change of AI applied to the table (ISS03149), while the approval of the changes is on
+        $table = CustomTable::getEloquent($id);
+        $mark = $table instanceof CustomTable ? \Exceedone\Exment\Services\ChangeApproval\ChangeSetMarks::html($table) : '';
+        if ($mark !== '') {
+            $content->row($mark);
+        }
 
         return parent::edit($request, $content, $id);
     }
