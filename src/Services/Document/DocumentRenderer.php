@@ -519,7 +519,9 @@ class DocumentRenderer
                     $html .= '<div>' . static::text($this->word($field)) . ': ' . static::text($value) . '</div>';
             }
         }
-        return '<div style="text-align:' . $this->align($block, 'left') . ';font-size:9pt;">' . $html . '</div>';
+        // the issuer in the right column of two_columns: on the right unless the layout says otherwise
+        // (the presets of all kinds put it there; a layout made before without "align" too)
+        return '<div style="text-align:' . $this->align($block, $this->column === 'right' ? 'right' : 'left') . ';font-size:9pt;">' . $html . '</div>';
     }
 
     /**
@@ -906,6 +908,37 @@ class DocumentRenderer
         $widths = array_map(fn ($width) => (float)($width ?? $each), $given);
         $sum = array_sum($widths);
         return array_map(fn ($width) => round($width * 100 / max(1, $sum), 2), $widths);
+    }
+
+    /**
+     * The codes of the issuers the blocks of the definition draw (null: the default issuer): a
+     * document whose issuer is not there cannot be made (no_issuer), so a page can say so before
+     * the preview is opened.
+     *
+     * @param array<mixed> $definition
+     * @return array<int, string|null>
+     */
+    public static function issuerCodes(array $definition): array
+    {
+        $codes = [];
+        $walk = function (array $blocks) use (&$walk, &$codes, $definition): void {
+            foreach ($blocks as $block) {
+                if (!is_array($block) || ($block['visible'] ?? true) === false) {
+                    continue;
+                }
+                if (in_array($block['type'] ?? null, ['issuer', 'seal'], true)) {
+                    $code = static::code($block['issuer'] ?? $definition['issuer'] ?? null);
+                    if (!in_array($code, $codes, true)) {
+                        $codes[] = $code;
+                    }
+                }
+                foreach (['left', 'right'] as $side) {
+                    $walk((array)($block[$side] ?? []));
+                }
+            }
+        };
+        $walk((array)($definition['blocks'] ?? []));
+        return $codes;
     }
 
     /**

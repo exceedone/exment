@@ -7,12 +7,14 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DocumentIssue;
+use Exceedone\Exment\Model\DocumentIssuer;
 use Exceedone\Exment\Model\DocumentLayout;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Document\DocumentIssues;
 use Exceedone\Exment\Services\Document\DocumentLayouts;
+use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\Document\DocumentRenderException;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -197,6 +199,56 @@ class DocumentIssuesTest extends FeatureTestBase
         $this->turnOn(false);
         $html = strval($this->get($record->getUrl())->assertStatus(200)->getContent());
         $this->assertStringNotContainsString('id="document-layout-button"', $html);
+    }
+
+    /**
+     * No issuer registered yet: the data page says so in place of the preview (with the way to the
+     * settings of the issuer for an administrator), and a preview opened anyway is a page that says
+     * why in the browser, JSON for a script that asks for it, and the text otherwise (422 each).
+     */
+    public function testWithoutAnIssuerThePageSaysSo(): void
+    {
+        $layout = $this->layout();
+        $record = $this->record();
+        DocumentIssuer::query()->delete();
+        $this->assertTrue(DocumentPrinter::lacksIssuer($layout));
+        $message = strval(exmtrans('document_layout.render.no_issuer'));
+
+        $html = strval($this->get($record->getUrl())->assertStatus(200)->getContent());
+        $this->assertStringContainsString('data-document-no-issuer="' . $layout->uuid . '"', $html);
+        $this->assertStringContainsString('data-document-issuer-link="' . $layout->uuid . '"', $html);
+        $this->assertStringContainsString('href="' . e(admin_url('document_issuer')) . '"', $html);
+        $this->assertStringNotContainsString('data-document-preview="' . $layout->uuid . '"', $html);
+        $this->assertStringNotContainsString('data-document-issue="' . $layout->uuid . '"', $html);
+
+        // a script: JSON with the reason
+        $this->get($this->url($record, $layout))->assertStatus(422)
+            ->assertJson(['result' => false, 'reason' => 'no_issuer', 'message' => $message]);
+
+        // the browser (the tab of the preview): a page with the reason and the way to the settings
+        $this->flushHeaders();
+        $response = $this->withHeaders(['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'])
+            ->get($this->url($record, $layout))->assertStatus(422);
+        $this->assertStringStartsWith('text/html', strval($response->headers->get('Content-Type')));
+        $page = strval($response->getContent());
+        $this->assertStringContainsString('id="document-preview-error" data-reason="no_issuer"', $page);
+        $this->assertStringContainsString(e($message), $page);
+        $this->assertStringContainsString('id="document-preview-error-issuer" href="' . e(admin_url('document_issuer')) . '"', $page);
+
+        // no HTML asked for: the text, as before
+        $this->flushHeaders();
+        $response = $this->withHeaders(['Accept' => 'application/pdf'])->get($this->url($record, $layout))->assertStatus(422);
+        $this->assertStringStartsWith('text/plain', strval($response->headers->get('Content-Type')));
+        $this->assertSame($message, $response->getContent());
+
+        // registered: the preview again
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+        DocumentLayouts::saveIssuer(['name' => '株式会社サンプル', 'address' => '東京都']);
+        $this->assertFalse(DocumentPrinter::lacksIssuer($layout));
+        $this->get($this->url($record, $layout))->assertStatus(200);
+        $html = strval($this->get($record->getUrl())->assertStatus(200)->getContent());
+        $this->assertStringContainsString('data-document-preview="' . $layout->uuid . '"', $html);
+        $this->assertStringNotContainsString('data-document-no-issuer=', $html);
     }
 
     public function testAnIssuedDocumentIsKeptWithItsHash(): void
