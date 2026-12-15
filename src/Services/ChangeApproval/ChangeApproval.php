@@ -35,7 +35,7 @@ class ChangeApproval
     /**
      * The rules that ask for an approval of these items (none: the change is made at once).
      *
-     * @param array<int, array{kind: string, op: string, table_name: string|null}> $items
+     * @param array<int, array<string, mixed>> $items each with kind, op, table_name
      * @param string $source ai, people, import
      * @return array<int, ChangeApprovalRule>
      */
@@ -57,7 +57,7 @@ class ChangeApproval
         foreach ($items as $item) {
             $name = $item['table_name'] ?? null;
             $tableId = is_string($name) ? ($tableIds[$name] ?? null) : null;
-            $rule = static::ruleOf($rules, $item['kind'], $item['op'], $source, $tableId);
+            $rule = static::ruleOf($rules, strval($item['kind'] ?? ''), strval($item['op'] ?? ''), $source, $tableId);
             if (isset($rule) && $rule->required) {
                 $found[$rule->id] = $rule;
             }

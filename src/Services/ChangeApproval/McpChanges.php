@@ -76,49 +76,44 @@ class McpChanges
     }
 
     /**
-     * Make the change of a plan (the user: the one who approved it), as the tool would have.
+     * Make the change of a request (the user: the one who approved it), as the tool would have:
+     * the plan made again by the builder (the same as the plan approved: checked before).
      *
      * @param array<string, mixed> $args
-     * @param array<string, mixed> $plan
      * @return array<string, mixed> what was made, with its URL
      */
-    public static function apply(string $tool, array $args, array $plan, LoginUser $user): array
+    public static function apply(string $tool, array $args, LoginUser $user): array
     {
         switch ($tool) {
             case 'create_table':
-                /** @phpstan-ignore-next-line the plan was made by TableBuilder::plan */
-                $table = TableBuilder::create($plan, $user);
+                $table = TableBuilder::create(TableBuilder::plan($args), $user);
                 return ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)];
             case 'add_columns':
                 $table = static::table($args['table'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by TableBuilder::planColumns */
-                $added = TableBuilder::addColumns($table, $plan, $user);
+                $added = TableBuilder::addColumns($table, TableBuilder::planColumns($table, $args), $user);
                 return ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)];
             case 'create_view':
                 $table = static::table($args['table'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by ViewBuilder::plan */
-                $view = ViewBuilder::create($table, $plan, $user);
+                $view = ViewBuilder::create($table, ViewBuilder::plan($table, $args), $user);
                 return ['table' => $table->table_name, 'view' => $view->view_view_name, 'url' => admin_urls('data', $table->table_name) . '?view=' . $view->suuid];
             case 'add_menu':
                 $table = static::table($args['table'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by MenuBuilder::plan */
+                $plan = MenuBuilder::plan($table, $args);
                 MenuBuilder::add($table, $plan, $user);
-                return ['table' => $table->table_name, 'folder' => $plan['folder'] ?? null, 'url' => admin_urls('data', $table->table_name)];
+                return ['table' => $table->table_name, 'folder' => $plan['folder'], 'url' => admin_urls('data', $table->table_name)];
             case 'add_relation':
                 $parent = static::table($args['parent'] ?? null);
                 $child = static::table($args['child'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by RelationBuilder::plan */
+                $plan = RelationBuilder::plan($parent, $child, $args);
                 RelationBuilder::add($parent, $child, $plan, $user);
                 return $plan + ['url' => admin_urls('relation', $parent->table_name)];
             case 'add_workflow':
                 $table = static::table($args['table'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by WorkflowBuilder::plan */
-                $workflow = WorkflowBuilder::add($table, $plan, $user);
+                $workflow = WorkflowBuilder::add($table, WorkflowBuilder::plan($table, $args), $user);
                 return ['table' => $table->table_name, 'workflow' => $workflow->workflow_view_name, 'url' => admin_urls('workflow', $workflow->id, 'edit')];
             case 'add_notify':
                 $table = static::table($args['table'] ?? null);
-                /** @phpstan-ignore-next-line the plan was made by NotifyBuilder::plan */
-                $notify = NotifyBuilder::add($table, $plan, $user);
+                $notify = NotifyBuilder::add($table, NotifyBuilder::plan($table, $args), $user);
                 return ['table' => $table->table_name, 'notify' => $notify->notify_view_name, 'url' => admin_urls('notify', $table->table_name, $notify->id, 'edit')];
         }
         throw new ToolError("Unknown change: $tool");
@@ -260,7 +255,7 @@ class McpChanges
     /**
      * The names of something of a table, sorted, as one text ("-": the table is not there).
      *
-     * @param \Closure(CustomTable): array<int, mixed> $of
+     * @param \Closure(CustomTable): array<mixed> $of
      */
     protected static function names(string $name, \Closure $of): string
     {

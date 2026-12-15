@@ -97,7 +97,7 @@ class ChangeSet extends Model
      */
     public function items(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
-        return $this->hasMany(ChangeSetItem::class, 'change_set_id')->orderBy('seq')->orderBy('id');
+        return $this->hasMany(ChangeSetItem::class, 'change_set_id');
     }
 
     /** Waiting for a decision. */

@@ -83,7 +83,7 @@ class ChangeApprovalMcpTest extends ChangeApprovalTestBase
         }
         // a new table: a column item for each of its columns
         $table = ChangeSet::query()->where('id', '>', $this->lastSet)->where('source_detail', 'create_table')->firstOrFail();
-        $this->assertSame(['table', 'column', 'column', 'column'], $table->items()->pluck('kind')->all());
+        $this->assertSame(['table', 'column', 'column', 'column'], $table->items()->orderBy('seq')->pluck('kind')->all());
     }
 
     public function testTheAiReadsItsDraftsOnly(): void

@@ -100,7 +100,7 @@ class ChangeSets
             'url' => static::url($set),
         ];
         if ($withItems) {
-            $out['items'] = $set->items()->get()->map(fn (ChangeSetItem $item) => ['kind' => $item->kind, 'op' => $item->op, 'target' => $item->target])->all();
+            $out['items'] = $set->items()->orderBy('seq')->get()->map(fn (ChangeSetItem $item) => ['kind' => $item->kind, 'op' => $item->op, 'target' => $item->target])->all();
             $made = $set->applied_result['made'] ?? null;
             if (is_array($made)) {
                 $out['made'] = $made;
