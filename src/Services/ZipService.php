@@ -195,6 +195,59 @@ class ZipService
     }
 
     /**
+     * Is this opened zip broken? It has no entry, or the data of an entry does not match the
+     * CRC the zip keeps for it (ZipArchive::extractTo() writes such data without an error).
+     * Every entry is read once, in parts.
+     *
+     * @param ZipArchive $zip opened archive
+     * @return bool
+     */
+    public static function isBrokenZip(ZipArchive $zip): bool
+    {
+        if ($zip->numFiles < 1) {
+            return true;
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if ($stat === false) {
+                return true;
+            }
+            // a folder has no data
+            if (substr($stat['name'], -1) === '/' && intval($stat['size']) === 0) {
+                continue;
+            }
+
+            try {
+                $in = $zip->getStream($stat['name']);
+                if ($in === false) {
+                    return true;
+                }
+                $hash = hash_init('crc32b');
+                $size = 0;
+                while (!feof($in)) {
+                    // a CRC error is also a warning of the read
+                    $part = @fread($in, 65536);
+                    if ($part === false) {
+                        break;
+                    }
+                    $size += strlen($part);
+                    hash_update($hash, $part);
+                }
+                fclose($in);
+            } catch (\Throwable $ex) {
+                return true;
+            }
+
+            if ($size !== intval($stat['size']) || hexdec(hash_final($hash)) !== (intval($stat['crc']) & 0xFFFFFFFF)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Does any entry of this opened zip use "\" between its folders?
      *
      * @param ZipArchive $zip opened archive
