@@ -1245,6 +1245,7 @@ return [
             'class_wrongnamespace' => 'Die Namespaces in den folgenden Klassen sind möglicherweise falsch. Überprüfen Sie die Namespace-Angabe. :classes',
             'file_unreadable' => 'Die folgenden Dateien des Plugins konnten nicht gelesen werden. Erstellen Sie das ZIP neu (zum Beispiel mit 7-Zip oder im Explorer mit "Senden an > ZIP-komprimierter Ordner") und laden Sie es erneut hoch. :files',
             'zip_broken' => 'Die ZIP-Datei ist beschädigt oder keine ZIP-Datei.',
+            'no_config' => 'Die ZIP-Datei enthält keine config.json. Bitte prüfen Sie, ob es sich um eine Plugin-ZIP-Datei handelt.',
             'crud_autherror_setting' => 'Einstellungsfehler',
             'crud_autherror_auth' => 'Authentifizierungsfehler',
             'crud_autherror_setting_auth' => 'Fehler in der Authentifizierungseinstellung',

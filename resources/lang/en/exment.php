@@ -1289,6 +1289,7 @@ return [
             'class_wrongnamespace' => 'The namespaces in the following classes may be incorrect. Review the namespace description. :classes',
             'file_unreadable' => 'The following files in the plugin could not be read. Make the zip again (for example with 7-Zip or Windows Explorer\'s "Send to > Compressed folder") and upload it. :files',
             'zip_broken' => 'The zip file is broken or is not a zip file.',
+            'no_config' => 'The zip has no config.json. Please check that it is a plugin zip.',
             'crud_autherror_setting' => 'Setting Error',
             'crud_autherror_auth' => 'Auth Error',
             'crud_autherror_setting_auth' => 'Auth Setting Error',
