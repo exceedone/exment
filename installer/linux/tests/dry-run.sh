@@ -283,6 +283,25 @@ else
 fi
 rm -rf "$KEYDIR"
 
+# --lock without --meilisearch asks on a terminal (ISS03032): fd 3 stands for the terminal
+ask_meili() {
+    EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1"; HAVE_TTY=1; NON_INTERACTIVE=$3; ASSUME_YES=$4; exec 3<<<"$2"; ask_meilisearch >/dev/null; printf "[%s]" "$MEILISEARCH"' _ "$SCRIPT" "$@" </dev/null 2>&1
+}
+for answer in y yes Y; do
+    OUT=$(ask_meili "$answer" 0 0)
+    if [ "$OUT" = '[1]' ]; then pass "ask Meilisearch: \"$answer\" installs it"; else fail "ask Meilisearch: \"$answer\""; fi
+done
+for answer in '' n no; do
+    OUT=$(ask_meili "$answer" 0 0)
+    if [ "$OUT" = '[0]' ]; then pass "ask Meilisearch: \"$answer\" does not"; else fail "ask Meilisearch: \"$answer\""; fi
+done
+OUT=$(ask_meili y 1 1)
+if [ "$OUT" = '[0]' ]; then pass 'ask Meilisearch: not asked with --non-interactive'; else fail 'ask Meilisearch: --non-interactive'; fi
+OUT=$(ask_meili y 0 1)
+if [ "$OUT" = '[0]' ]; then pass 'ask Meilisearch: not asked with --yes'; else fail 'ask Meilisearch: --yes'; fi
+OUT=$(EXMENT_INSTALL_SOURCE_ONLY=1 bash -c 'source "$1"; ask_meilisearch >/dev/null; printf "[%s]" "$MEILISEARCH"' _ "$SCRIPT" </dev/null 2>&1)
+if [ "$OUT" = '[0]' ]; then pass 'ask Meilisearch: not asked without a terminal'; else fail "ask Meilisearch: without a terminal: $OUT"; fi
+
 if [ "$FAILED" = 0 ]; then
     printf '\nall passed\n'
 fi
