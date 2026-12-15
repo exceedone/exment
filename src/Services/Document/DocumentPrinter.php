@@ -46,11 +46,13 @@ class DocumentPrinter
 
     /**
      * Drawn in the language of the document: the words printed (the headers, the notes, the
-     * labels) and the long dates are of it, whoever looks at it.
+     * labels) and the long dates are of it, whoever looks at it. A refusal is for the person, not
+     * for the document: its message is in the language of the person.
      *
      * @template T
      * @param \Closure(): T $draw
      * @return T
+     * @throws DocumentRenderException
      */
     protected static function inLanguageOf(DocumentLayout $layout, \Closure $draw)
     {
@@ -58,6 +60,9 @@ class DocumentPrinter
         app()->setLocale(static::documentLocale($layout->definitionArray()));
         try {
             return $draw();
+        } catch (DocumentRenderException $e) {
+            app()->setLocale($before);
+            throw $e->inCurrentLanguage();
         } finally {
             app()->setLocale($before);
         }
@@ -123,14 +128,14 @@ class DocumentPrinter
     }
 
     /**
-     * Whether the layout draws an issuer that is not there (none registered yet, or a code not
-     * found): its document cannot be made (no_issuer). The data page says so in place of the
-     * preview, which would otherwise open a tab with only the refusal.
+     * Whether the layout draws an issuer that is not there (none registered yet, a code not
+     * found, or one without a name): its document cannot be made (no_issuer). The data page says
+     * so in place of the preview, which would otherwise open a tab with only the refusal.
      */
     public static function lacksIssuer(DocumentLayout $layout): bool
     {
         foreach (DocumentRenderer::issuerCodes($layout->definitionArray()) as $code) {
-            if (DocumentIssuer::findByCode($code) === null) {
+            if (!DocumentRenderer::hasIssuer(DocumentIssuer::findByCode($code))) {
                 return true;
             }
         }
