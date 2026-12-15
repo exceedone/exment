@@ -1275,7 +1275,7 @@ class Features
             // all that is registered (also what was registered before in this
             // request, as by the scripts of the plugins in admin.bootstrap)
             if (!PlainCache::hasObject(static::$registered)) {
-                \Cache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
+                PlainCache::put($cacheKey, static::$registered, static::PLUGINS_CACHE_SECONDS);
             }
         } catch (\Throwable $e) {
             \Log::warning('[Exment] the cache of the features of the plugins: ' . $e->getMessage());

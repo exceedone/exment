@@ -2129,7 +2129,7 @@ class WorkflowTaskService
             // here may store the same number; the version still moves off the one any poll can
             // have cached, which is all it is for.
             $versionKey = self::navbarVersionKey($userId);
-            \Cache::forever($versionKey, (int)\Cache::get($versionKey, 0) + 1);
+            \Exceedone\Exment\Services\PlainCache::put($versionKey, (int)\Cache::get($versionKey, 0) + 1);
         } catch (\Throwable $ex) {
             // a cache backend refusing the write must never break the action being performed
         }

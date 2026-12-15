@@ -558,7 +558,9 @@ class System extends ModelBase
         if ($plain === static::NOT_CACHEABLE) {
             return;
         }
-        static::store()->put($storeKey ?? static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE);
+        // never fails the request: with the file store, the folder may have been emptied by another
+        // request just then (the cache cleared); tried once more, then left out
+        \Exceedone\Exment\Services\PlainCache::put($storeKey ?? static::storeKey($key), $plain, Define::CACHE_CLEAR_MINUTE, static::store());
     }
 
     /**
