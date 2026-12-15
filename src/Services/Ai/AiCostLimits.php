@@ -23,7 +23,9 @@ use Exceedone\Exment\Notifications\MailSender;
  * 0 on the screen or in .env: no limit. A site that used the AI workers of the server before this
  * limit keeps no limit (keepNoLimitForSitesThatUsedAi(), at the upgrade; the page suggests one).
  * The limits of the number of requests and of the tokens (of the site, of a person; 0: none) stop
- * the models without a price too (a local LLM: its cost is 0). At WARN_PERCENT of the nearest limit
+ * the models without a price too (a local LLM: its cost is 0). The daily limits of the number of
+ * requests (of the site, of a person; 0: none, the default) stop new requests until the next day
+ * (the day of the site). At WARN_PERCENT of the nearest limit
  * of the site the system administrators are told once a month (the bell and a mail); at 100% too,
  * and no new request is given to an AI (a request already working finishes).
  *
@@ -52,6 +54,9 @@ class AiCostLimits
     /** The reasons of a request refused (the error code of a feature, the reason of a run). */
     public const MONTHLY_LIMIT = 'monthly_limit';
     public const MONTHLY_LIMIT_USER = 'monthly_limit_user';
+    /** The daily limit of the requests (of the site, of the person) is reached. */
+    public const DAILY_REQUESTS = 'daily_requests';
+    public const DAILY_REQUESTS_USER = 'daily_requests_user';
 
     /** The features counted. */
     public const FEATURE_AGENT = 'agent';
@@ -70,7 +75,7 @@ class AiCostLimits
     /**
      * The settings saved on the screen (null: not set there).
      *
-     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
+     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, site_daily_requests: int, user_daily_requests: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
      */
     public static function settings(): array
     {
@@ -83,7 +88,7 @@ class AiCostLimits
     }
 
     /**
-     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
+     * @return array{monthly_limit: float|null, user_monthly_limit: float, max_cost_per_run: float|null, max_output_tokens: int|null, site_requests: int, site_tokens: int, user_requests: int, user_tokens: int, site_daily_requests: int, user_daily_requests: int, prices: array<string, array{input: float, output: float}>, notified: array<string, string>}
      */
     protected static function read(): array
     {
@@ -109,6 +114,8 @@ class AiCostLimits
             'site_tokens' => static::countOf($saved['site_tokens'] ?? 0),
             'user_requests' => static::countOf($saved['user_requests'] ?? 0),
             'user_tokens' => static::countOf($saved['user_tokens'] ?? 0),
+            'site_daily_requests' => static::countOf($saved['site_daily_requests'] ?? 0),
+            'user_daily_requests' => static::countOf($saved['user_daily_requests'] ?? 0),
             'prices' => $prices,
             'notified' => $notified,
         ];
@@ -118,7 +125,7 @@ class AiCostLimits
      * Save the settings of the screen; a key not given is kept. monthly_limit, max_cost_per_run,
      * max_output_tokens: null is "not set here" (.env and the default are used).
      *
-     * @param array{monthly_limit?: float|int|null, user_monthly_limit?: float|int, max_cost_per_run?: float|int|null, max_output_tokens?: int|null, site_requests?: int, site_tokens?: int, user_requests?: int, user_tokens?: int, prices?: array<string, array{input: float|int, output: float|int}>} $values
+     * @param array{monthly_limit?: float|int|null, user_monthly_limit?: float|int, max_cost_per_run?: float|int|null, max_output_tokens?: int|null, site_requests?: int, site_tokens?: int, user_requests?: int, user_tokens?: int, site_daily_requests?: int, user_daily_requests?: int, prices?: array<string, array{input: float|int, output: float|int}>} $values
      */
     public static function save(array $values): void
     {
@@ -148,6 +155,8 @@ class AiCostLimits
             'site_tokens' => static::countOf($value('site_tokens')),
             'user_requests' => static::countOf($value('user_requests')),
             'user_tokens' => static::countOf($value('user_tokens')),
+            'site_daily_requests' => static::countOf($value('site_daily_requests')),
+            'user_daily_requests' => static::countOf($value('user_daily_requests')),
             'prices' => $kept,
             'notified' => $current['notified'],
         ]);
@@ -271,7 +280,24 @@ class AiCostLimits
      */
     public static function totals(?int $userId = null, ?Carbon $now = null): array
     {
-        $start = ($now ?? Carbon::now())->copy()->startOfMonth();
+        return static::totalsSince(($now ?? Carbon::now())->copy()->startOfMonth(), $userId);
+    }
+
+    /**
+     * The requests given to an AI today (the day of the site): of the site, or of one person.
+     */
+    public static function requestsToday(?int $userId = null, ?Carbon $now = null): int
+    {
+        return static::totalsSince(($now ?? Carbon::now())->copy()->startOfDay(), $userId)['requests'];
+    }
+
+    /**
+     * What was used from a time on: of the site, or of one person.
+     *
+     * @return array{cost: float, requests: int, tokens: int}
+     */
+    protected static function totalsSince(Carbon $start, ?int $userId = null): array
+    {
         $totals = ['cost' => 0.0, 'requests' => 0, 'tokens' => 0];
         if (AiAgentRun::tableExists()) {
             // the runs given to an AI by the server (the AI of a person through MCP is not paid here):
@@ -520,8 +546,9 @@ class AiCostLimits
     // ---------------------------------------------------------------- the stop
 
     /**
-     * Why a new request to an AI is refused now (MONTHLY_LIMIT, MONTHLY_LIMIT_USER), or null. When
-     * what was spent cannot be read, as reached (nothing more is spent).
+     * Why a new request to an AI is refused now (MONTHLY_LIMIT, MONTHLY_LIMIT_USER, DAILY_REQUESTS,
+     * DAILY_REQUESTS_USER), or null. When what was spent cannot be read, as reached (nothing more
+     * is spent).
      */
     public static function refusal(?int $userId): ?string
     {
@@ -533,6 +560,14 @@ class AiCostLimits
             $limits = static::userLimits();
             if (max($limits) > 0 && isset($userId) && $userId > 0 && static::reached(static::totals($userId), $limits)) {
                 return static::MONTHLY_LIMIT_USER;
+            }
+            // the daily limits of the number of requests (0: none)
+            $settings = static::settings();
+            if ($settings['site_daily_requests'] > 0 && static::requestsToday() >= $settings['site_daily_requests']) {
+                return static::DAILY_REQUESTS;
+            }
+            if ($settings['user_daily_requests'] > 0 && isset($userId) && $userId > 0 && static::requestsToday($userId) >= $settings['user_daily_requests']) {
+                return static::DAILY_REQUESTS_USER;
             }
         } catch (\Throwable $e) {
             \Log::warning('[AiCostLimits] what was spent on AI cannot be read: ' . get_class($e));
@@ -546,7 +581,23 @@ class AiCostLimits
      */
     public static function refusalText(string $reason): string
     {
-        return strval(exmtrans('ai_guard.cost.refused' . ($reason === static::MONTHLY_LIMIT_USER ? '_user' : '')));
+        $key = match ($reason) {
+            static::MONTHLY_LIMIT_USER => 'refused_user',
+            static::DAILY_REQUESTS => 'refused_daily',
+            static::DAILY_REQUESTS_USER => 'refused_daily_user',
+            default => 'refused',
+        };
+        return strval(exmtrans('ai_guard.cost.' . $key));
+    }
+
+    /**
+     * What is kept with a request refused (the send log, the run), in English: which limit.
+     */
+    public static function refusalNote(string $reason): string
+    {
+        return in_array($reason, [static::DAILY_REQUESTS, static::DAILY_REQUESTS_USER], true)
+            ? 'The daily limit of the requests to AI is reached.'
+            : 'The monthly limit of the cost of AI is reached.';
     }
 
     // ---------------------------------------------------------------- the warning
