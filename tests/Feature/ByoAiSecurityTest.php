@@ -217,6 +217,18 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertCount(0, $client->messages->calls);
         $this->assertSame($before, AiFeatureRequest::query()->count());
 
+        // agreed with a file that is not read: nothing sent, and the consent is not kept
+        $bad = UploadedFile::fake()->createWithContent('a.txt', 'not an image');
+        $this->post($this->ocrUrl(), ['file' => $bad, 'consent' => '1'], static::AJAX)
+            ->assertStatus(422)->assertJson(['result' => false, 'code' => 'file_invalid']);
+        $this->post($this->ocrUrl(), ['consent' => '1'], static::AJAX)
+            ->assertStatus(422)->assertJson(['result' => false, 'code' => 'file_invalid']);
+        $this->assertCount(0, $client->messages->calls);
+        System::clearRequestSession();
+        $this->assertFalse(ByoAiOcrConsent::given($user));
+        $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)
+            ->assertStatus(428)->assertJson(['result' => false, 'code' => 'consent_required']);
+
         // agreed: sent, and kept for the person
         $this->post($this->ocrUrl(), ['file' => $this->upload(), 'consent' => '1'], static::AJAX)->assertOk();
         $this->assertCount(1, $client->messages->calls);

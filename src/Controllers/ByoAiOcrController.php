@@ -38,11 +38,9 @@ class ByoAiOcrController extends Controller
             return $table;
         }
         // an image or a PDF cannot be masked: the first time, the person agrees that it goes to the AI as it is
-        if (!ByoAiOcrConsent::given()) {
-            if (strval($request->input('consent')) !== '1') {
-                return $this->error(ByoAiOcrConsent::text(), static::CONSENT_REQUIRED, 428);
-            }
-            ByoAiOcrConsent::give();
+        $agreed = ByoAiOcrConsent::given();
+        if (!$agreed && strval($request->input('consent')) !== '1') {
+            return $this->error(ByoAiOcrConsent::text(), static::CONSENT_REQUIRED, 428);
         }
         $file = $request->file('file');
         if (!($file instanceof \Illuminate\Http\UploadedFile) || !$file->isValid()
@@ -53,6 +51,10 @@ class ByoAiOcrController extends Controller
         $contents = is_string($path) ? file_get_contents($path) : false;
         if (!is_string($contents)) {
             return $this->error(static::fileInvalidText(), 'file_invalid', 422);
+        }
+        // kept only now: a file that is not read keeps no consent (the person is asked again)
+        if (!$agreed) {
+            ByoAiOcrConsent::give();
         }
         try {
             $row = ByoAiOcr::submit($table, $contents, strval($file->getClientOriginalName()));
