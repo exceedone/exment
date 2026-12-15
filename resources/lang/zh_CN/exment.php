@@ -6182,6 +6182,8 @@ IP 地址: :ip
             'plugin_column_types_help' => '可以用插件添加的列类型（类型为“列类型”的插件）创建新列。关闭期间，已创建的列仍可使用。',
             'mcp_build' => '创建表（MCP）',
             'mcp_build_help' => 'AI 通过 MCP 创建新表、向已有的表添加列和列表视图、把表加入菜单，并创建表之间的关联、工作流、通知和试用数据（试用数据：可向该表添加数据的用户，使用带有“登记、更新和删除数据”范围的密钥）：先给出方案，由人确认，再按方案执行。不会更改已有的内容，也不会删除任何内容。供系统管理员使用带有“创建表”范围的密钥。创建的内容会记录在操作日志中。',
+            'change_approval' => '设置变更的审批（MCP）',
+            'change_approval_help' => 'AI 通过 MCP 创建的内容（表、列、视图、菜单、关联、工作流、通知）不会立即创建，而是成为待审批的草稿（变更集）。系统管理员在 Exment 的页面上查看将要创建的内容，批准（此时才创建）或驳回。AI 无法批准。排除的表仍会像以前一样立即创建。需要“创建表（MCP）”。',
             'ai_agent' => 'BYO AI：AI 代理',
             'ai_agent_help' => 'AI 完成工作流某个步骤（或插件）的一部分工作：读取数据和所选的表，并在所选的列中写入草稿（回复、备注）。由人来检查、修改并推进工作。所选表的数据会发送到 AI 服务。供系统管理员使用。',
             'byo_ai_ocr' => 'BYO AI：AI-OCR',
@@ -10285,5 +10287,16 @@ ${document_summary}
         'send' => '发送',
         'waiting' => '正在等待回答…',
         'question_invalid' => '请输入不超过 :max 个字符的问题。',
+    ],
+    'change_set' => [
+        'titles' => [
+            'create_table' => '创建表“:table”（:count 列）',
+            'add_columns' => '向表“:table”添加 :count 列',
+            'create_view' => '为表“:table”创建视图“:name”',
+            'add_menu' => '将表“:table”加入菜单',
+            'add_relation' => '创建关联（:parent → :child）',
+            'add_workflow' => '为表“:table”创建工作流“:name”',
+            'add_notify' => '为表“:table”创建通知“:name”',
+        ],
     ],
 ];

@@ -237,6 +237,20 @@ class Features
             'who' => false,
             'ai' => true,
         ]);
+        // the approval of the changes of the settings (ISS03149): what MCP makes becomes a draft a
+        // system administrator approves on the pages (the difference shown); off until it is turned
+        // on, and while it is off MCP makes the changes at once, as before. Stage 1: MCP only
+        $core[\Exceedone\Exment\Services\ChangeApproval\ChangeApproval::FEATURE] = static::definition([
+            'label' => 'exment::exment.feature.features.change_approval',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.change_approval_help',
+            'requires' => static::MCP_BUILD,
+            'endpoints' => ['change_sets'],
+            'manual' => 'mcp',
+            'who' => false,
+            // nothing is sent to an AI: it holds back what an AI asks for
+            'ai' => false,
+        ]);
         // the AI agents (ISS03067): an AI reads the data of a step of a workflow (or of a plugin) and
         // writes a draft in the columns chosen; people check it. Off until a system administrator
         // turns it on (the AI data policy agreed); its pages answer "not found" while it is off

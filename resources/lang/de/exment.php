@@ -6182,6 +6182,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'plugin_column_types_help' => 'Neue Spalten mit den Spaltentypen, die Plugins hinzufügen (Plugins vom Typ „Spaltentyp“). Solange es aus ist, funktionieren bereits angelegte Spalten weiter.',
             'mcp_build' => 'Tabellen anlegen (MCP)',
             'mcp_build_help' => 'Eine KI legt über MCP neue Tabellen an, fügt einer vorhandenen Tabelle Spalten und Listenansichten hinzu, nimmt eine Tabelle ins Menü auf und legt Beziehungen, Workflows, Benachrichtigungen und Beispieldaten an (Beispieldaten: von Benutzern, die der Tabelle Daten hinzufügen dürfen, mit einem Schlüssel mit dem Bereich „Daten hinzufügen, aktualisieren und löschen“): erst den Plan, von einer Person geprüft, dann wie geplant. Vorhandenes wird nie geändert, und nichts wird entfernt. Für Systemadministratoren mit einem Schlüssel mit dem Bereich „Tabellen anlegen“. Das Angelegte wird im Betriebsprotokoll festgehalten.',
+            'change_approval' => 'Freigabe der Änderungen (MCP)',
+            'change_approval_help' => 'Was eine KI mit MCP anlegt (Tabellen, Spalten, Ansichten, Menüs, Beziehungen, Workflows, Benachrichtigungen), wird nicht sofort angelegt, sondern als Entwurf (Änderungssatz) gespeichert. Ein Systemadministrator sieht auf der Seite von Exment, was angelegt würde, und gibt es frei (dann wird es angelegt) oder lehnt es ab. Eine KI kann nicht freigeben. Ausgenommene Tabellen werden sofort angelegt. Benötigt „Tabellen anlegen (MCP)“.',
             'ai_agent' => 'BYO AI: KI-Agenten',
             'ai_agent_help' => 'Eine KI erledigt einen Teil der Arbeit eines Workflow-Schritts (oder eines Plugins): Sie liest die Daten und die gewählten Tabellen und schreibt einen Entwurf (eine Antwort, eine Notiz) in die gewählten Spalten. Personen prüfen ihn, korrigieren ihn und führen die Arbeit weiter. Die Daten der gewählten Tabellen werden an den Dienst der KI gesendet. Für Systemadministratoren.',
             'byo_ai_ocr' => 'BYO AI: KI-OCR',
@@ -10285,5 +10287,16 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'send' => 'Senden',
         'waiting' => 'Warte auf die Antwort...',
         'question_invalid' => 'Geben Sie eine Frage mit bis zu :max Zeichen ein.',
+    ],
+    'change_set' => [
+        'titles' => [
+            'create_table' => 'Tabelle „:table“ anlegen (:count Spalten)',
+            'add_columns' => ':count Spalten zur Tabelle „:table“ hinzufügen',
+            'create_view' => 'Ansicht „:name“ der Tabelle „:table“ anlegen',
+            'add_menu' => 'Tabelle „:table“ ins Menü aufnehmen',
+            'add_relation' => 'Beziehung anlegen (:parent → :child)',
+            'add_workflow' => 'Workflow „:name“ der Tabelle „:table“ anlegen',
+            'add_notify' => 'Benachrichtigung „:name“ der Tabelle „:table“ anlegen',
+        ],
     ],
 ];
