@@ -399,6 +399,7 @@ return [
         'complex_password' => '密码长度至少为 12 个字符，且必须包含三种字符类型（大写字母、小写字母、数字、符号）。',
         'not_has_custom_value' => '列 :attribute 中输入的值 :value 在表“:table_view_name”中不存在。请检查数据。',
         'init_only' => '列 :attribute 的值不能从 :original_value 更改。',
+        'organization_parent_loop' => '不能将组织自身或其下级组织指定为上级组织。',
         'empty' => ':attribute 的值只能为空。',
         'max_table_index' => '一个表最多可设置 :count 个搜索索引。',
         'using_index_column' => '该搜索索引正被视图使用，无法解除。',

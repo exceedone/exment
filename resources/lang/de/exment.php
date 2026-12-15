@@ -399,6 +399,7 @@ return [
         'complex_password' => 'Das Passwort muss mindestens 12 Zeichen lang sein und drei Zeichenarten enthalten (Großbuchstaben, Kleinbuchstaben, Ziffern, Sonderzeichen).',
         'not_has_custom_value' => 'Der eingegebene Wert :value in der Spalte :attribute ist in der Tabelle „:table_view_name“ nicht vorhanden. Bitte prüfen Sie die Daten.',
         'init_only' => 'Der Wert in der Spalte :attribute kann nicht von :original_value geändert werden.',
+        'organization_parent_loop' => 'Eine Organisation kann weder sich selbst noch eine ihr untergeordnete Organisation als übergeordnete Organisation haben.',
         'empty' => 'Für :attribute kann nur ein leerer Wert angegeben werden.',
         'max_table_index' => 'Pro Tabelle können bis zu :count Suchindizes festgelegt werden.',
         'using_index_column' => 'Der Suchindex kann nicht aufgehoben werden, da er von einer Ansicht verwendet wird.',
