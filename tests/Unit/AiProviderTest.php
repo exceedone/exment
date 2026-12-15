@@ -350,6 +350,17 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame(AiProviderException::API, $e->reason);
         $this->assertStringNotContainsString('SECRETSECRET', $e->getMessage());
 
+        // a key of another form (a gateway of the same API at another base URL) is left out too
+        config(['exment.ai_agent.anthropic.api_key' => 'gw-key-0123456789abcdef']);
+        $this->assertSame('gw-key-0123456789abcdef', AiProviders::anthropicKey());
+        $e = AnthropicProvider::exceptionOf(new \RuntimeException('401 Incorrect API key provided: gw-key-0123456789abcdef.'));
+        $this->assertStringNotContainsString('gw-key-0123456789abcdef', $e->getMessage());
+        $this->assertStringContainsString('Incorrect API key provided: ***.', $e->getMessage());
+        // the keys of the other providers, and the forms of the keys of the services
+        config(['exment.ai_agent.openai.api_key' => 'other-key-0123456789', 'exment.ai_agent.gemini.api_key' => 'short']);
+        $this->assertSame('a *** b *** c *** d short', AiProviders::withoutKeys('a other-key-0123456789 b sk-proj-abcdef123456 c AIzaSyA1234567890abc d short'));
+        $this->assertSame('nothing to hide', AiProviders::withoutKeys('nothing to hide'));
+
         $client = $this->client([]);
         $client->messages->throw = new \RuntimeException('down');
         try {
