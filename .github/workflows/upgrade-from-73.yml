@@ -1,0 +1,451 @@
+name: upgrade-from-73
+
+# A real site of Exment 7.3 (exment-boilerplate "main": Laravel 12, exceedone/exment ^7.3 from
+# Packagist, MySQL, installed and filled with the test data) is upgraded to this checkout with the
+# steps of the release notes ("Upgrading from 7.3": composer require --no-update ..., composer
+# update -W, php artisan exment:update), then looked at: the version, the migrations, the pages, the
+# data, the log.
+#
+# The only thing that is not in the documented steps: a repository entry in the site's composer.json
+# that offers this checkout as exceedone/exment 8.0.0 (AS_VERSION) in place of the one of Packagist.
+# Every package constraint is the documented one, so the job fails when the documented line no
+# longer resolves. When the documented steps change, change the step "Step 1" below with them.
+#
+# Legs:
+#   documented  step 1 as written (composer require --no-update ..., composer config audit.ignore ...)
+#   prepare-80  step 1 done by "php artisan exment:prepare-80 --write" of 7.3
+#   saml        a 7.3 site with aacotroneo/laravel-saml2 in composer.json: step 1 with the SAML lines
+#
+# By hand (another branch, a tag or a commit of Exment 8.0, e.g. an rc branch):
+#   gh workflow run upgrade-from-73.yml -R exceedone/exment --ref develop/8.0.0 -f ref=rc/8.0.0-rc14
+on:
+  pull_request:
+    paths:
+      - 'composer.json'
+      - 'database/migrations/**'
+      - 'src/Console/**'
+      - 'src/Services/Installer/**'
+      - 'src/Services/Update/**'
+      - 'src/Services/**/*Upgrade*'
+      - '.github/workflows/upgrade-from-73.yml'
+      - '.github/ci/upgrade-from-73/**'
+  push:
+    branches:
+      - 'develop/8.0.0'
+    paths:
+      - 'composer.json'
+      - 'database/migrations/**'
+      - 'src/Console/**'
+      - 'src/Services/Installer/**'
+      - 'src/Services/Update/**'
+      - 'src/Services/**/*Upgrade*'
+      - '.github/workflows/upgrade-from-73.yml'
+      - '.github/ci/upgrade-from-73/**'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit of Exment to upgrade to (empty: the branch the workflow runs on)'
+        required: false
+        default: ''
+      from:
+        description: 'Version of Exment 7.3 of the site before the upgrade, e.g. 7.3.13 (empty: the latest 7.3 on Packagist, as "^7.3" installs it)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EXMENT_BOILERPLATE_REPOSITORY: exceedone/exment-boilerplate
+  # the boilerplate of Exment 7.3 (Laravel 12, "exceedone/exment": "^7.3")
+  EXMENT_BOILERPLATE_REF: main
+  # the version this checkout is offered as to composer
+  AS_VERSION: '8.0.0'
+  COMPOSER_NO_INTERACTION: '1'
+  COMPOSER_PROCESS_TIMEOUT: '900'
+
+jobs:
+  upgrade:
+    name: upgrade-from-73 (${{ matrix.leg }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [documented, prepare-80, saml]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_DATABASE: exment_database
+          MYSQL_USER: exment_user
+          MYSQL_PASSWORD: secret
+          MYSQL_ROOT_PASSWORD: secret
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uexment_user -psecret --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      LEG: ${{ matrix.leg }}
+      SITE: ${{ github.workspace }}/site
+      SRC: ${{ github.workspace }}/exment-under-test
+      CI_DIR: ${{ github.workspace }}/ci/.github/ci/upgrade-from-73
+      OUT: ${{ github.workspace }}/out
+    steps:
+      # the helpers of this workflow, from the branch the workflow runs on (the ref asked for may not have them)
+      - uses: actions/checkout@v4
+        with:
+          path: ci
+          sparse-checkout: .github/ci/upgrade-from-73
+          sparse-checkout-cone-mode: false
+
+      # Exment 8.0 to upgrade to
+      - uses: actions/checkout@v4
+        with:
+          path: exment-under-test
+          ref: ${{ inputs.ref || github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ env.EXMENT_BOILERPLATE_REPOSITORY }}
+          ref: ${{ env.EXMENT_BOILERPLATE_REF }}
+          path: site
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, gd, zip, pdo_mysql, ldap, intl, bcmath, dom, fileinfo, curl, sodium
+          ini-values: memory_limit=1024M
+          tools: composer:v2
+          coverage: none
+
+      - name: The folder of composer's downloads
+        id: composer-cache
+        run: echo "dir=$(composer config -g cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: upgrade-from-73-${{ matrix.leg }}-${{ github.run_id }}
+          restore-keys: |
+            upgrade-from-73-${{ matrix.leg }}-
+            upgrade-from-73-
+
+      - name: Versions
+        run: |
+          mkdir -p "$OUT"
+          php -v | head -1
+          composer --version
+          echo "Exment under test: $(git -C "$SRC" log -1 --format='%h %s')"
+          echo "exment-boilerplate $EXMENT_BOILERPLATE_REF: $(git -C "$SITE" log -1 --format='%h %s')"
+          echo "SRC_SHA=$(git -C "$SRC" rev-parse --short=9 HEAD)" >> "$GITHUB_ENV"
+          echo "| Phase | Seconds |" > "$OUT/times.md"
+          echo "|---|---|" >> "$OUT/times.md"
+
+      # ---------------------------------------------------------------------------------------------
+      # the site of 7.3, as a user has it
+      # ---------------------------------------------------------------------------------------------
+      - name: "7.3: composer install (exment-boilerplate, exceedone/exment ^7.3 from Packagist)"
+        working-directory: site
+        env:
+          FROM: ${{ inputs.from }}
+        run: |
+          start=$(date +%s)
+          if [ "$LEG" = saml ]; then
+            # a site made with an older boilerplate: SAML through aacotroneo/laravel-saml2 (onelogin/php-saml 3)
+            composer remove --no-update onelogin/php-saml robrichards/xmlseclibs
+            composer require --no-update "aacotroneo/laravel-saml2:2.1"
+          fi
+          if [ -n "$FROM" ]; then
+            composer require --no-update "exceedone/exment:$FROM"
+          fi
+          cp composer.json "$OUT/composer.7.3.json"
+          composer update --no-progress
+          composer show exceedone/exment | sed -n '1,8p'
+          version=$(composer show exceedone/exment --format=json | php -r 'echo ltrim(json_decode(stream_get_contents(STDIN), true)["versions"][0], "v");')
+          case "$version" in
+            7.3.*) echo "the site has Exment $version" ;;
+            *) echo "::error::the site has Exment $version, 7.3.x expected"; exit 1 ;;
+          esac
+          echo "FROM_VERSION=$version" >> "$GITHUB_ENV"
+          if [ "$LEG" = saml ]; then
+            composer show aacotroneo/laravel-saml2 | sed -n '1,4p'
+            composer show onelogin/php-saml | sed -n '1,4p'
+          fi
+          echo "| 7.3: composer install | $(( $(date +%s) - start )) |" >> "$OUT/times.md"
+
+      - name: "7.3: install Exment (exment:inittest: exment:install and the test data)"
+        working-directory: site
+        run: |
+          start=$(date +%s)
+          cp .env.mysql .env
+          sed -i -E 's/^DB_HOST=.*/DB_HOST=127.0.0.1/' .env
+          php artisan key:generate --force
+          for i in $(seq 1 30); do
+            if php artisan exment:check-connection 2>/dev/null | grep -qx 'Connected'; then break; fi
+            sleep 2
+          done
+          php artisan exment:inittest --yes
+          echo "| 7.3: exment:inittest | $(( $(date +%s) - start )) |" >> "$OUT/times.md"
+
+      - name: "7.3: a custom table with rows, the pages, the snapshot"
+        working-directory: site
+        run: |
+          start=$(date +%s)
+          php "$CI_DIR/site.php" seed
+          php artisan exment:version
+          php artisan migrate:status | tail -5
+          php "$CI_DIR/site.php" snapshot "$OUT/before.json"
+          php "$CI_DIR/site.php" http "$OUT/http-before" "before the upgrade" "$OUT/pages-before.md"
+          # the log of the upgrade starts empty
+          mkdir -p "$OUT/logs-7.3"
+          find storage/logs -maxdepth 1 -name '*.log' -exec mv {} "$OUT/logs-7.3/" \;
+          echo "| 7.3: data, pages, snapshot | $(( $(date +%s) - start )) |" >> "$OUT/times.md"
+
+      # ---------------------------------------------------------------------------------------------
+      # the documented upgrade
+      # ---------------------------------------------------------------------------------------------
+      - name: "Step 1: composer.json for 8.0 (${{ matrix.leg }})"
+        working-directory: site
+        run: |
+          cp composer.json "$OUT/composer.before-step1.json"
+          if [ "$LEG" = prepare-80 ]; then
+            # on 7.3.10 or later, the command of 7.3 makes the changes
+            php artisan exment:prepare-80 --write
+          else
+            # the release notes, "Upgrading from 7.3", step 1 (keep the two lines as they are written there)
+            composer require --no-update "exceedone/exment:^8.0" "exceedone/exment-admin-core:^3.0" "laravel/framework:^13.0" "illuminate/support:^13.0" "laravel/passport:^13.0" "laravel/tinker:^3.0" "elibyy/tcpdf-laravel:^13.0" "phpoffice/phpspreadsheet:^5.13" "laravel/sanctum:^4.3.1" "symfony/css-selector:^7.0|^8.0" "symfony/dom-crawler:^7.0|^8.0"
+            composer config audit.ignore PKSA-2q83-1815-s24b
+            if [ "$LEG" = saml ]; then
+              # "If composer.json has aacotroneo/laravel-saml2 (the old SAML package)"
+              composer remove --no-update aacotroneo/laravel-saml2
+              composer require --no-update "onelogin/php-saml:^4.6"
+            fi
+          fi
+          echo "::group::what step 1 changed in composer.json"
+          diff -u "$OUT/composer.before-step1.json" composer.json || true
+          echo "::endgroup::"
+          # not in the documented steps: this checkout stands for exceedone/exment $AS_VERSION (Packagist's
+          # exceedone/exment is not looked at: the first repository that has the package wins)
+          composer config repositories.exment-under-test "$(printf '{"type":"path","url":"%s","options":{"symlink":false,"versions":{"exceedone/exment":"%s"}}}' "$SRC" "$AS_VERSION")"
+          cp composer.json "$OUT/composer.after-step1.json"
+
+      - name: "Step 2: composer update -W"
+        working-directory: site
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          composer update -W 2>&1 | tee "$OUT/composer-update.log"
+          echo "| Step 2: composer update -W | $(( $(date +%s) - start )) |" >> "$OUT/times.md"
+
+      - name: "Step 3: php artisan exment:update"
+        working-directory: site
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          cp composer.json "$OUT/composer.before-step3.json"
+          php artisan exment:update 2>&1 | tee "$OUT/exment-update.log"
+          echo "::group::what exment:update changed in composer.json"
+          diff -u "$OUT/composer.before-step3.json" composer.json || true
+          echo "::endgroup::"
+          echo "| Step 3: exment:update | $(( $(date +%s) - start )) |" >> "$OUT/times.md"
+
+      # ---------------------------------------------------------------------------------------------
+      # the site after the upgrade
+      # ---------------------------------------------------------------------------------------------
+      - name: "After: version, migrations, data, log of the upgrade"
+        working-directory: site
+        run: |
+          fail=0
+          row() { echo "| $1 | $2 | $3 |" >> "$OUT/checks.md"; }
+          ng() { echo "::error::$1"; fail=1; }
+          echo "| Check | Result | |" > "$OUT/checks.md"
+          echo "|---|---|---|" >> "$OUT/checks.md"
+
+          # the version: the package composer installed, and what Exment says
+          package=$(composer show exceedone/exment --format=json | php -r 'echo ltrim(json_decode(stream_get_contents(STDIN), true)["versions"][0], "v");')
+          shown=$(php artisan exment:version | tail -1 | tr -d '[:space:]')
+          laravel=$(php artisan --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+          echo "exceedone/exment $package, exment:version $shown, Laravel $laravel"
+          if [ "$package" = "$AS_VERSION" ] && [ "${shown#v}" = "$AS_VERSION" ]; then
+            row "Exment is $AS_VERSION (composer show, exment:version)" OK "$package / $shown"
+          else
+            row "Exment is $AS_VERSION (composer show, exment:version)" '**NG**' "$package / $shown"
+            ng "exceedone/exment is $package and exment:version says $shown, $AS_VERSION expected"
+          fi
+          if diff -rq "$SRC/src" vendor/exceedone/exment/src > "$OUT/src-diff.txt" && diff -q "$SRC/composer.json" vendor/exceedone/exment/composer.json >> "$OUT/src-diff.txt"; then
+            row "vendor/exceedone/exment is the checkout under test" OK "$SRC_SHA"
+          else
+            row "vendor/exceedone/exment is the checkout under test" '**NG**' "$(head -3 "$OUT/src-diff.txt" | tr '\n' ' ')"
+            ng "vendor/exceedone/exment is not the checkout under test"
+          fi
+          case "$laravel" in
+            13.*) row "Laravel 13" OK "$laravel" ;;
+            *) row "Laravel 13" '**NG**' "$laravel"; ng "Laravel is $laravel, 13 expected" ;;
+          esac
+
+          # exment:update did not have to fix composer.json or run composer after steps 1 and 2
+          if grep -qE 'To fix / |composer is not run by exment:update|composer cannot be run from here' "$OUT/exment-update.log"; then
+            row "exment:update found nothing to fix in composer.json (it runs no composer after steps 1 and 2)" '**NG**' "$(grep -m1 -E 'To fix / ' "$OUT/exment-update.log" | cut -c1-200)"
+            ng "exment:update still found something to fix after steps 1 and 2: $(grep -E 'To fix / ' "$OUT/exment-update.log" | tr '\n' ' ' | cut -c1-500)"
+          else
+            row "exment:update found nothing to fix in composer.json (it runs no composer after steps 1 and 2)" OK ""
+          fi
+
+          # the migrations
+          php artisan migrate:status > "$OUT/migrate-status.txt" 2>&1 || { cat "$OUT/migrate-status.txt"; ng "migrate:status failed"; }
+          pending=$(grep -ciE 'pending' "$OUT/migrate-status.txt" || true)
+          ran=$(grep -cE 'Ran' "$OUT/migrate-status.txt" || true)
+          if [ "$pending" = 0 ] && [ "$ran" -gt 0 ]; then
+            row "No pending migration (migrate:status)" OK "$ran ran"
+          else
+            row "No pending migration (migrate:status)" '**NG**' "$pending pending, $ran ran"
+            grep -iE 'pending' "$OUT/migrate-status.txt" | head -20
+            ng "$pending migration(s) pending after exment:update"
+          fi
+
+          # the SAML packages (leg saml): the old package is gone, php-saml 4.6 or later is there
+          if [ "$LEG" = saml ]; then
+            saml=$(composer show onelogin/php-saml --format=json 2>/dev/null | php -r 'echo ltrim(strval(json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? ""), "v");')
+            if composer show aacotroneo/laravel-saml2 > /dev/null 2>&1; then
+              row "aacotroneo/laravel-saml2 is gone, onelogin/php-saml is 4.6 or later" '**NG**' "aacotroneo/laravel-saml2 is still installed"
+              ng "aacotroneo/laravel-saml2 is still installed"
+            elif php -r 'exit(version_compare($argv[1], "4.6.0", ">=") ? 0 : 1);' "$saml"; then
+              row "aacotroneo/laravel-saml2 is gone, onelogin/php-saml is 4.6 or later" OK "onelogin/php-saml $saml"
+            else
+              row "aacotroneo/laravel-saml2 is gone, onelogin/php-saml is 4.6 or later" '**NG**' "onelogin/php-saml $saml"
+              ng "onelogin/php-saml is '$saml', 4.6 or later expected"
+            fi
+            if grep -qiE 'SAML' "$OUT/exment-update.log"; then
+              echo "exment:update about SAML:"; grep -iE 'SAML' "$OUT/exment-update.log" | head -5
+            fi
+          fi
+
+          # the data
+          php "$CI_DIR/site.php" snapshot "$OUT/after.json" || ng "the snapshot after the upgrade failed"
+          if php "$CI_DIR/site.php" compare "$OUT/before.json" "$OUT/after.json" "$OUT/data.md"; then
+            row "The rows of the custom table made on 7.3 are there, no table of custom data lost rows" OK ""
+          else
+            row "The rows of the custom table made on 7.3 are there, no table of custom data lost rows" '**NG**' "see below"
+            fail=1
+          fi
+
+          # the log written by steps 2 and 3
+          cat storage/logs/*.log 2>/dev/null | grep -nE '\.(ERROR|CRITICAL|ALERT|EMERGENCY): |Stack trace' > "$OUT/log-upgrade-bad.txt" || true
+          bad=$(wc -l < "$OUT/log-upgrade-bad.txt")
+          if [ "$bad" = 0 ]; then
+            row "storage/logs after the upgrade: no ERROR, no stack trace" OK ""
+          else
+            row "storage/logs after the upgrade: no ERROR, no stack trace" '**NG**' "$bad line(s)"
+            head -20 "$OUT/log-upgrade-bad.txt" | cut -c1-600
+            ng "storage/logs has $bad ERROR / stack trace line(s) after the upgrade"
+          fi
+          mkdir -p "$OUT/logs-upgrade"
+          cp storage/logs/*.log "$OUT/logs-upgrade/" 2>/dev/null || true
+          exit $fail
+
+      - name: "After: the login page, a login, the dashboard and the data (HTTP kernel)"
+        if: ${{ !cancelled() && hashFiles('out/exment-update.log') != '' }}
+        working-directory: site
+        run: |
+          fail=0
+          find storage/logs -maxdepth 1 -name '*.log' -exec sh -c ': > "$1"' _ {} \;
+          php "$CI_DIR/site.php" http "$OUT/http-after" "after the upgrade" "$OUT/pages-after.md" || fail=1
+          cat storage/logs/*.log 2>/dev/null | grep -nE '\.(ERROR|CRITICAL|ALERT|EMERGENCY): |Stack trace' > "$OUT/log-pages-bad.txt" || true
+          bad=$(wc -l < "$OUT/log-pages-bad.txt")
+          if [ "$bad" != 0 ]; then
+            head -20 "$OUT/log-pages-bad.txt" | cut -c1-600
+            echo "::error::storage/logs has $bad ERROR / stack trace line(s) after the pages were opened"
+            fail=1
+          fi
+          echo "$bad" > "$OUT/log-pages-bad.count"
+          mkdir -p "$OUT/logs-pages"
+          cp storage/logs/*.log "$OUT/logs-pages/" 2>/dev/null || true
+          exit $fail
+
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Upgrade from Exment ${FROM_VERSION:-7.3} to $AS_VERSION @ ${SRC_SHA:-?}: leg \`$LEG\` ($JOB_STATUS)"
+            echo
+            echo "Site: exment-boilerplate \`$EXMENT_BOILERPLATE_REF\`, $(php -v | head -1 | cut -d' ' -f1,2), $(composer --version | head -1 | cut -d' ' -f1-3), MySQL 8.4."
+            echo
+            if [ -f "$OUT/checks.md" ]; then
+              cat "$OUT/checks.md"
+              if [ -f "$OUT/pages-after.md" ]; then
+                if grep -q 'NG' "$OUT/pages-after.md"; then pages='**NG**'; else pages=OK; fi
+                echo "| The login page, a login and the pages answer 200 | $pages | below |"
+              fi
+              if [ -f "$OUT/log-pages-bad.count" ]; then
+                bad=$(cat "$OUT/log-pages-bad.count")
+                if [ "$bad" = 0 ]; then echo "| storage/logs after the pages: no ERROR, no stack trace | OK | |"; else echo "| storage/logs after the pages: no ERROR, no stack trace | **NG** | $bad line(s) |"; fi
+              fi
+            else
+              echo "**The upgrade did not get to the checks**: see the step that failed."
+              for log in exment-update.log composer-update.log; do
+                if [ -f "$OUT/$log" ]; then
+                  echo
+                  echo "Last lines of \`$log\`:"
+                  echo
+                  echo '```'
+                  tail -40 "$OUT/$log" | sed 's/\x1b\[[0-9;]*m//g' | cut -c1-400
+                  echo '```'
+                  break
+                fi
+              done
+            fi
+            echo
+            if [ -f "$OUT/data.md" ]; then echo "#### Data"; echo; cat "$OUT/data.md"; echo; fi
+            if [ -f "$OUT/pages-after.md" ]; then cat "$OUT/pages-after.md"; echo; fi
+            for bad in log-upgrade-bad.txt log-pages-bad.txt; do
+              if [ -s "$OUT/$bad" ]; then
+                echo "#### \`$bad\`"
+                echo
+                echo '```'
+                head -30 "$OUT/$bad" | cut -c1-600
+                echo '```'
+                echo
+              fi
+            done
+            if [ -f "$OUT/pages-before.md" ]; then
+              echo "<details><summary>The same pages before the upgrade (7.3)</summary>"
+              echo
+              cat "$OUT/pages-before.md"
+              echo
+              echo "</details>"
+              echo
+            fi
+            if [ -f "$OUT/times.md" ]; then
+              echo "<details><summary>Time of each phase</summary>"
+              echo
+              cat "$OUT/times.md"
+              echo
+              echo "</details>"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the logs
+        if: ${{ always() }}
+        run: |
+          cp site/composer.json "$OUT/composer.final.json" 2>/dev/null || true
+          cp site/composer.json.before-8.0-* "$OUT/" 2>/dev/null || true
+          mkdir -p "$OUT/logs-last"
+          cp site/storage/logs/*.log "$OUT/logs-last/" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: upgrade-from-73-${{ matrix.leg }}
+          path: out
+          retention-days: 7
+          if-no-files-found: ignore
