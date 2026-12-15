@@ -1436,7 +1436,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $query = Arr::except($query ?? Request::query(), static::GRID_STATE_EXCEPT_KEYS);
 
-        \Cache::put($key, [
+        \Exceedone\Exment\Services\PlainCache::put($key, [
             'view' => $custom_view->suuid,
             'query' => $query,
         ], now()->addMinutes(max(1, intval(config('session.lifetime', 120)))));
