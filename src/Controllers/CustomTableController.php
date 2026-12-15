@@ -303,7 +303,7 @@ class CustomTableController extends AdminControllerBase
             $form->switchbool('search_enabled', exmtrans("custom_table.search_enabled"))->help(exmtrans("custom_table.help.search_enabled"))->default("1")
             ;
             $form->switchbool('use_label_id_flg', exmtrans("custom_table.use_label_id_flg"))
-                ->help(sprintf(exmtrans("custom_table.help.use_label_id_flg"), getManualUrl('table?id='.exmtrans('custom_table.help.use_label_id_flg_id'))))
+                ->help(sprintf(exmtrans("custom_table.help.use_label_id_flg"), getManualUrl('table?id=' . \Exment::getManualAnchor('custom_table.help.use_label_id_flg_id'))))
                 ->default("0")
             ;
             $form->switchbool('one_record_flg', exmtrans("custom_table.one_record_flg"))
@@ -590,7 +590,7 @@ HTML;
             $form->hidden('multisetting_type')->default(MultisettingType::TABLE_LABELS);
         })->setTableColumnWidth(10, 2)
         ->rowUpDown('priority')
-        ->descriptionHtml(sprintf(exmtrans("custom_table.custom_column_multi.help.table_labels"), getManualUrl('table?id='.exmtrans('custom_table.custom_column_multi.table_labels'))));
+        ->descriptionHtml(sprintf(exmtrans("custom_table.custom_column_multi.help.table_labels"), getManualUrl('table?id=' . \Exment::getManualAnchor('custom_table.custom_column_multi.table_labels'))));
 
         $form->hasManyTable('multi_uniques', exmtrans("custom_table.custom_column_multi.uniques"), function ($form) use ($custom_table) {
             $form->select('unique1', exmtrans("custom_table.custom_column_multi.unique1"))->required()
@@ -642,7 +642,7 @@ HTML;
 
         // if not master, share setting
         if (!in_array($custom_table->table_name, SystemTableName::SYSTEM_TABLE_NAME_MASTER())) {
-            $manualUrl = getManualUrl('table?id=' . exmtrans('custom_table.custom_column_multi.share_settings'));
+            $manualUrl = getManualUrl('table?id=' . \Exment::getManualAnchor('custom_table.custom_column_multi.share_settings'));
             $form->hasManyTable('share_settings', exmtrans("custom_table.custom_column_multi.share_settings"), function ($form) use ($custom_table) {
                 $form->multipleSelect('share_trigger_type', exmtrans("custom_table.custom_column_multi.share_trigger_type"))->required()
                     ->options(ShareTrigger::transKeyArray("custom_table.custom_column_multi.share_trigger_type_options"));
@@ -658,7 +658,7 @@ HTML;
 
         $form->embeds('options', exmtrans("custom_table.custom_column_multi.options_label"), function ($form) use ($custom_table) {
             if (!in_array($custom_table->table_name, SystemTableName::SYSTEM_TABLE_NAME_MASTER())) {
-                $manualUrl = getManualUrl('table?id=' . exmtrans('custom_table.custom_column_multi.share_settings'));
+                $manualUrl = getManualUrl('table?id=' . \Exment::getManualAnchor('custom_table.custom_column_multi.share_settings'));
                 $form->switchbool('share_setting_sync', exmtrans("custom_table.custom_column_multi.share_setting_sync"))
                     ->help(exmtrans("custom_table.custom_column_multi.help.share_setting_sync") . exmtrans('common.help.more_help_here', $manualUrl))
                     ->default('0')
@@ -689,7 +689,7 @@ HTML;
             if (boolval(config('exment.expart_mode', false))) {
                 $form->text('table_label_format', exmtrans("custom_table.custom_column_multi.table_label_format"))
                 ->rules("max:200")
-                ->help(sprintf(exmtrans("custom_table.custom_column_multi.help.table_label_format"), getManualUrl('table?id='.exmtrans('custom_table.custom_column_multi.table_label_format'))));
+                ->help(sprintf(exmtrans("custom_table.custom_column_multi.help.table_label_format"), getManualUrl('table?id=' . \Exment::getManualAnchor('custom_table.custom_column_multi.table_label_format'))));
             }
         });
 
@@ -727,7 +727,7 @@ HTML;
     {
         $form = new Form(new CustomTable());
         $custom_table = CustomTable::getEloquent($id);
-        $manualUrl = getManualUrl('2d_barcode?id='.exmtrans('custom_table.qr_code.image_size'));
+        $manualUrl = getManualUrl('2d_barcode?id=' . \Exment::getManualAnchor('custom_table.qr_code.image_size'));
         $form->setTitle(exmtrans("custom_table.qr_code.setting"));
         $form->embeds('options', exmtrans("custom_column.options.header"), function ($form) use ($id, $manualUrl) {
             $form->exmheader(exmtrans("custom_table.qr_code.content"))->hr();
