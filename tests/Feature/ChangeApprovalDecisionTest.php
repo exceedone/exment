@@ -133,7 +133,8 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
         // a user who is not a system administrator: not the pages, not the decisions
         \Auth::forgetGuards();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
-        $this->assertNotSame(200, $this->get(admin_urls('change_sets', $set->id))->getStatusCode());
+        $this->get(admin_urls('change_sets', $set->id), ['X-Requested-With' => 'XMLHttpRequest'])->assertForbidden();
+        $this->assertStringNotContainsString('change-set-head', strval($this->get(admin_urls('change_sets', $set->id))->getContent()));
         $this->post(admin_urls('change_sets', $set->id, 'approve'));
         $this->assertSame(ChangeSet::DRAFT, $this->status($set));
 
