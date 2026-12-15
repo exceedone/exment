@@ -17,6 +17,7 @@ use Exceedone\Exment\Services\Document\DocumentLayouts;
 use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\Document\DocumentRenderException;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\UserLocale;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Notification;
@@ -249,6 +250,105 @@ class DocumentIssuesTest extends FeatureTestBase
         $html = strval($this->get($record->getUrl())->assertStatus(200)->getContent());
         $this->assertStringContainsString('data-document-preview="' . $layout->uuid . '"', $html);
         $this->assertStringNotContainsString('data-document-no-issuer=', $html);
+    }
+
+    /**
+     * The refusal is for the person who asked, so it is in their language, not in the language of
+     * the document (the PDF is drawn in the language of the document): a user of an English page
+     * reads "no issuer" of a Japanese invoice in English, in the JSON, the page and the text.
+     */
+    public function testTheRefusalIsInTheLanguageOfThePerson(): void
+    {
+        $definition = $this->layout(false)->definitionArray();
+        $definition['locale'] = 'ja';
+        $layout = DocumentLayouts::activate(DocumentLayouts::saveDraft(['name' => '請求書 ja', 'button_label' => '請求書 ja', 'definition' => $definition]), \Exment::user());
+        $record = $this->record();
+        DocumentIssuer::query()->delete();
+        $english = strval(trans('exment::exment.document_layout.render.no_issuer', [], 'en'));
+        $japanese = strval(trans('exment::exment.document_layout.render.no_issuer', [], 'ja'));
+        $this->assertNotSame($english, $japanese);
+
+        $before = app()->getLocale();
+        try {
+            // the service: the message in the language of the caller, and the language is theirs after
+            app()->setLocale('en');
+            try {
+                DocumentPrinter::pdf($layout, $record, true);
+                $this->fail('not refused');
+            } catch (DocumentRenderException $e) {
+                $this->assertSame('no_issuer', $e->reason());
+                $this->assertSame($english, $e->getMessage());
+            }
+            $this->assertSame('en', app()->getLocale());
+            app()->setLocale('ja');
+            try {
+                DocumentPrinter::html($layout, $record, true);
+                $this->fail('not refused');
+            } catch (DocumentRenderException $e) {
+                $this->assertSame($japanese, $e->getMessage());
+            }
+
+            // the pages of a user who chose English
+            $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $user->setSettingValue(UserLocale::SETTING_KEY, 'en');
+            UserLocale::clearCache();
+            $this->asUser($user);
+
+            $this->get($this->url($record, $layout))->assertStatus(422)
+                ->assertJson(['result' => false, 'reason' => 'no_issuer', 'message' => $english]);
+
+            $this->flushHeaders();
+            $page = strval($this->withHeaders(['Accept' => 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'])
+                ->get($this->url($record, $layout))->assertStatus(422)->getContent());
+            $this->assertStringContainsString('<html lang="en">', $page);
+            $this->assertStringContainsString(e($english), $page);
+            $this->assertStringNotContainsString(e($japanese), $page);
+            $this->assertStringContainsString(e(strval(trans('exment::exment.document_layout.render.error_title', [], 'en'))), $page);
+
+            $this->flushHeaders();
+            $response = $this->withHeaders(['Accept' => 'application/pdf'])->get($this->url($record, $layout))->assertStatus(422);
+            $this->assertSame($english, $response->getContent());
+
+            // issuing: the same
+            $this->flushHeaders();
+            $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest']);
+            $this->post($this->url($record, $layout, '/issue'))->assertStatus(422)
+                ->assertJson(['result' => false, 'message' => $english]);
+        } finally {
+            if (isset($user)) {
+                $user->forgetSettingValue(UserLocale::SETTING_KEY);
+            }
+            UserLocale::clearCache();
+            app()->setLocale($before);
+        }
+    }
+
+    /**
+     * An issuer whose name is empty is as no issuer: the data page has the note in place of the
+     * preview, and a preview opened anyway is refused with the same reason.
+     */
+    public function testAnIssuerWithoutANameIsAsNoIssuer(): void
+    {
+        $layout = $this->layout();
+        $record = $this->record();
+        $this->assertFalse(DocumentPrinter::lacksIssuer($layout));
+
+        foreach (['', '  '] as $name) {
+            DocumentIssuer::query()->update(['name' => $name]);
+            $this->assertTrue(DocumentPrinter::lacksIssuer($layout));
+            $html = strval($this->get($record->getUrl())->assertStatus(200)->getContent());
+            $this->assertStringContainsString('data-document-no-issuer="' . $layout->uuid . '"', $html);
+            $this->assertStringNotContainsString('data-document-preview="' . $layout->uuid . '"', $html);
+            $this->assertStringNotContainsString('data-document-issue="' . $layout->uuid . '"', $html);
+            $this->get($this->url($record, $layout))->assertStatus(422)->assertJson(['result' => false, 'reason' => 'no_issuer']);
+            $this->post($this->url($record, $layout, '/issue'))->assertStatus(422)->assertJson(['result' => false]);
+            $this->assertSame(0, DocumentIssue::query()->count());
+        }
+
+        // named again: the preview again
+        DocumentIssuer::query()->update(['name' => '株式会社サンプル']);
+        $this->assertFalse(DocumentPrinter::lacksIssuer($layout));
+        $this->get($this->url($record, $layout))->assertStatus(200);
     }
 
     public function testAnIssuedDocumentIsKeptWithItsHash(): void
