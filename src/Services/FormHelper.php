@@ -36,6 +36,12 @@ class FormHelper
             // @phpstan-ignore-next-line
             $column_item->setCustomValue($custom_value_or_id);
         } else {
+            // no record (a new one): the item is kept by the column and shared by the records of a
+            // request, so the record and the value of the one before are taken off it
+            if (is_null($custom_value_or_id) && method_exists($column_item, 'setCustomValue')) {
+                // @phpstan-ignore-next-line
+                $column_item->setCustomValue(null);
+            }
             $column_item->id($custom_value_or_id);
         }
         return $column_item->options($options)->getAdminField($form_column, $column_name_prefix);
@@ -74,6 +80,12 @@ class FormHelper
             // @phpstan-ignore-next-line
             $column_item->setCustomValue($custom_value_or_id);
         } else {
+            // no record (a new one): the item is kept by the column and shared by the records of a
+            // request, so the record and the value of the one before are taken off it
+            if (is_null($custom_value_or_id) && method_exists($column_item, 'setCustomValue')) {
+                // @phpstan-ignore-next-line
+                $column_item->setCustomValue(null);
+            }
             $column_item->id($custom_value_or_id);
         }
         return $column_item->options($columnOptions)->getAdminField($form_column, $column_name_prefix);
