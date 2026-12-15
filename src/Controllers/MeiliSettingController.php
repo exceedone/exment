@@ -2,6 +2,9 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Meili\MeiliClientFactory;
+use Exceedone\Exment\Services\Meili\MeiliConnection;
 use Exceedone\Exment\Services\Meili\MeiliStatus;
 use ExmentAdminCore\Admin\Layout\Content;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
@@ -34,6 +37,7 @@ class MeiliSettingController extends SystemSettingPageControllerBase
             'overall' => MeiliStatus::overall($checks),
             'basePath' => base_path(),
             'tables' => MeiliStatus::searchableTables(),
+            'siteIndex' => MeiliConnection::siteIndexName(),
         ]));
         // the settings, as on the other pages of the system settings
         $box = new \ExmentAdminCore\Admin\Widgets\Box($this->title(), $this->form());
@@ -108,13 +112,44 @@ class MeiliSettingController extends SystemSettingPageControllerBase
      */
     public function post(\Illuminate\Http\Request $request)
     {
+        // the address (ISS03032): a new one is https, unless it is this server or the local network
+        $oldHost = MeiliStatus::siteHost();
+        $newHost = trim(strval($request->input('meili_host')));
+        if ($newHost !== '' && $newHost !== $oldHost && !MeiliConnection::addressAllowed($newHost)) {
+            return back()->withInput(array_except(get_flash_input(), ['meili_key_new']))
+                ->withErrors(['meili_host' => exmtrans('system.meili_host_not_allowed')]);
+        }
+        // the index: a name of this site only when empty, or when the default name goes to a server on the internet
+        if ($request->has('meili_index')) {
+            $request->merge(['meili_index' => MeiliConnection::indexToSave(strval($request->input('meili_index')), $newHost, $oldHost)]);
+        }
+
+        $connection = fn () => [MeiliStatus::siteHost(), strval(System::meili_key()), strval(System::meili_index())];
+        $connectionBefore = $connection();
         $before = \Exceedone\Exment\Services\Meili\FileText::enabled();
         $response = parent::post($request);
-        \Exceedone\Exment\Model\System::clearCache();
+        System::clearCache();
         if ($before !== \Exceedone\Exment\Services\Meili\FileText::enabled()) {
             static::refreshForFileText();
         }
+        if ($connectionBefore !== $connection()) {
+            static::connectionChanged();
+        }
         return $response;
+    }
+
+    /**
+     * Another server, key or index: a host found down before is asked again, and the queue
+     * workers start again to read the new settings (they read them when they start).
+     */
+    protected static function connectionChanged(): void
+    {
+        MeiliClientFactory::forgetUnreachable();
+        try {
+            \Illuminate\Support\Facades\Artisan::call('queue:restart');
+        } catch (\Throwable $e) {
+            \Log::warning('[Meili] the queue workers could not be told to restart: ' . $e->getMessage());
+        }
     }
 
     /** The settings of the index again, and every indexable table again. */
@@ -179,6 +214,8 @@ class MeiliSettingController extends SystemSettingPageControllerBase
     protected function values(): array
     {
         $values = parent::values();
+        // the API key is never sent to the page (ISS03032)
+        unset($values['meili_key']);
         if (!MeiliStatus::hostShown()) {
             $values['meili_host'] = '';
         }
@@ -188,8 +225,13 @@ class MeiliSettingController extends SystemSettingPageControllerBase
     protected function setFields(WidgetForm $form): void
     {
         $form->text('meili_host', exmtrans('system.meili_host'))->help(exmtrans(MeiliStatus::hostShown() ? 'system.help.meili_host' : 'system.help.meili_host_hidden'));
-        $form->password('meili_key', exmtrans('system.meili_key'))->help(exmtrans('system.help.meili_key'));
-        $form->text('meili_index', exmtrans('system.meili_index'))->help(exmtrans('system.help.meili_index'));
+        // the API key is never put back on the page (ISS03032): a new one replaces it, an empty
+        // field keeps it (Services\Installer\InitializeFormTrait)
+        $form->display('meili_key_state', exmtrans('system.meili_key'))
+            ->default(is_nullorempty(System::meili_key()) ? exmtrans('system.system_teams_workflow_unset') : exmtrans('system.system_teams_workflow_set'));
+        $form->password('meili_key_new', exmtrans('system.meili_key_new'))->default('')->help(exmtrans('system.help.meili_key'));
+        $form->switchbool('meili_key_clear', exmtrans('system.meili_key_clear'))->default(false);
+        $form->text('meili_index', exmtrans('system.meili_index'))->help(exmtrans('system.help.meili_index', ['name' => MeiliConnection::siteIndexName()]));
         $form->switchbool('meili_global_search', exmtrans('system.meili_global_search'))->help(exmtrans('system.help.meili_global_search'));
         $form->switchbool('meili_realtime_sync', exmtrans('system.meili_realtime_sync'))->help(exmtrans('system.help.meili_realtime_sync'));
         $form->switchbool('meili_file_text', exmtrans('system.meili_file_text'))->help(exmtrans('system.help.meili_file_text', [

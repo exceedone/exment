@@ -494,6 +494,16 @@ trait InitializeFormTrait
                 $inputs['system_chatwork_api_token'] = null;
             }
         }
+        // the API key of Meilisearch is never on the page (ISS03032): a new one, or removed, or kept
+        if (array_key_exists('meili_key', $inputs) || $request->has('meili_key_new')) {
+            array_forget($inputs, 'meili_key');
+            $new = trim(strval($request->input('meili_key_new')));
+            if ($new !== '') {
+                $inputs['meili_key'] = $new;
+            } elseif (boolval($request->input('meili_key_clear'))) {
+                $inputs['meili_key'] = null;
+            }
+        }
         // the column is on the page only while the feature is used: kept while it is not
         if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::CHATWORK_NOTIFY)) {
             array_forget($inputs, 'system_chatwork_user_column');
