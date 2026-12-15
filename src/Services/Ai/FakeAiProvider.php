@@ -107,7 +107,9 @@ class FakeAiProvider implements AiProvider
                 throw new AiProviderException(AiProviderException::API, 'FakeAiProvider: no step left');
             }
             if ($step['type'] === 'fail') {
-                throw (new AiProviderException(strval($step['reason']), 'FakeAiProvider: ' . $step['reason']))->asSent(!empty($step['sent']));
+                // after some turns: what they used goes with the error, as the real providers
+                throw (new AiProviderException(strval($step['reason']), 'FakeAiProvider: ' . $step['reason']))->asSent(!empty($step['sent']))
+                    ->withUsage($usage, $toolCalls, $model);
             }
             $usage = $usage->plus($turnUsage);
             // the price of the settings, else the one entered on the screen (AiCostLimits): the cap of the cost of one request counts both

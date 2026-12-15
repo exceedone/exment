@@ -161,12 +161,17 @@ class AiAgentRunner
                 throw $e;
             }
             // the request had left for the AI (no answer in time, an error it answered): the service
-            // may count it, so the month counts the run (its provider and model kept; no tokens known)
-            $none = new \Exceedone\Exment\Services\Ai\AiUsage();
-            $used = [
+            // may count it, so the month counts the run: its provider and model, and what the turns
+            // answered before the failure used (none: no tokens known)
+            $spent = $e->usage ?? new \Exceedone\Exment\Services\Ai\AiUsage();
+            $failedModel = $e->model !== '' ? $e->model : $model;
+            $used = $spent->toArray() + [
+                'tool_calls' => $e->toolCalls,
                 'provider' => $provider->name(),
-                'model' => $model,
-                'cost' => \Exceedone\Exment\Services\Ai\AiCostLimits::costOf(AiProviders::cost($model, $none), $model, $none),
+                'model' => $failedModel,
+                'cost' => \Exceedone\Exment\Services\Ai\AiCostLimits::costOf(AiProviders::cost($failedModel, $spent), $failedModel, $spent),
+                'request_ids' => $e->requestIds,
+                'masked' => $masked,
             ];
             static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed($e->reason, $e->getMessage(), $used));
             \Exceedone\Exment\Services\Ai\AiCostLimits::afterUse();

@@ -62,7 +62,12 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
         $current = 0;
 
         while (true) {
-            $message = $this->sendWithFallbacks($client, $request, $messages, $models, $current);
+            try {
+                $message = $this->sendWithFallbacks($client, $request, $messages, $models, $current);
+            } catch (AiProviderException $e) {
+                // after some turns: what they used goes with the error (the record of the run, the month)
+                throw $e->withUsage($usage, $toolCalls, $model, $requestIds);
+            }
             $content = $message->content ?? [];
             $usage = $usage->plus(static::usageOf($message->usage ?? null));
             $model = strval($message->model ?? $model);

@@ -330,6 +330,59 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertNull(AiCostLimits::refusal(null));
     }
 
+    public function testWhatARunUsedBeforeItFailedIsKept(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 0]);
+        // a provider whose run fails after turns that used 700 + 70 tokens and 2 tool calls
+        $provider = new class () implements \Exceedone\Exment\Services\Ai\AiProvider {
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function run(\Exceedone\Exment\Services\Ai\AiRequest $request, ?callable $runTool = null): AiResponse
+            {
+                throw (new AiProviderException(AiProviderException::TIMEOUT, 'no answer in time'))
+                    ->withUsage(new \Exceedone\Exment\Services\Ai\AiUsage(700, 70), 2, 'claude-sonnet-5-5', ['req_1']);
+            }
+        };
+
+        // AI-OCR: the tokens and their cost are counted
+        AiProviders::fake($provider);
+        $request = AiProviders::request('system', 'read the document', [], null, ['model' => 'claude-sonnet-5-5', 'max_tool_calls' => 0]);
+        $row = AiFeatureCall::start('ocr', $request, ['bytes' => 10], fn (AiResponse $response) => $response->text);
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $row->error_code);
+        $usage = $row->usageArray();
+        $this->assertSame(700, $usage['input_tokens'] ?? null);
+        $this->assertSame(70, $usage['output_tokens'] ?? null);
+        $this->assertEqualsWithDelta(0.0021, floatval($usage['cost'] ?? 0), 0.000001);
+        $totals = AiCostLimits::totals();
+        $this->assertSame(1, $totals['requests']);
+        $this->assertSame(770, $totals['tokens']);
+        $this->assertEqualsWithDelta(0.0021, $totals['cost'], 0.000001);
+
+        // an AI worker: the same in its run
+        Queue::fake();
+        $agent = AiAgentUsers::create('AI agent (midway)');
+        AiProviders::fake($provider);
+        $run = AiAgents::request($this->readableRow(), intval($agent->base_user_id), $this->login());
+        $this->assertSame(AiAgentRun::PENDING, $run->status, strval($run->reason));
+        \Exceedone\Exment\Services\AiAgent\AiAgentRunner::run(intval($run->id));
+        $run->refresh();
+        $this->assertSame(AiAgentRun::FAILED, $run->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $run->reason);
+        $this->assertSame(700, intval($run->input_tokens));
+        $this->assertSame(70, intval($run->output_tokens));
+        $this->assertSame(2, intval($run->tool_calls));
+        $this->assertSame('claude-sonnet-5-5', $run->model);
+        $this->assertEqualsWithDelta(0.0021, floatval($run->cost), 0.000001);
+        $totals = AiCostLimits::totals();
+        $this->assertSame(2, $totals['requests']);
+        $this->assertSame(1540, $totals['tokens']);
+    }
+
     // ---------------------------------------------------------------- 80%: told once; 100%: stopped
 
     public function testTheWarningAt80AndTheStopAt100(): void

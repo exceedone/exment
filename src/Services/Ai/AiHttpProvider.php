@@ -116,7 +116,12 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         $current = 0;
 
         while (true) {
-            $json = $this->sendWithFallbacks($request, $messages, $models, $current);
+            try {
+                $json = $this->sendWithFallbacks($request, $messages, $models, $current);
+            } catch (AiProviderException $e) {
+                // after some turns: what they used goes with the error (the record of the run, the month)
+                throw $e->withUsage($usage, $toolCalls, $model, $requestIds);
+            }
             $turn = $this->parse($json);
             $usage = $usage->plus($turn['usage']);
             $model = $turn['model'] !== '' ? $turn['model'] : $models[$current];

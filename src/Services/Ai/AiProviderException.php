@@ -43,6 +43,17 @@ class AiProviderException extends \RuntimeException
      */
     public bool $sent = false;
 
+    /**
+     * What the run had used when it failed: the tokens of the turns the service answered before
+     * (a run with tools fails after some turns), its tool calls, the model and the ids of the
+     * requests answered. Null: nothing answered before.
+     */
+    public ?AiUsage $usage = null;
+    public int $toolCalls = 0;
+    public string $model = '';
+    /** @var string[] */
+    public array $requestIds = [];
+
     public function __construct(public string $reason, string $message = '', ?\Throwable $previous = null)
     {
         parent::__construct($message === '' ? $reason : $message, 0, $previous);
@@ -56,6 +67,26 @@ class AiProviderException extends \RuntimeException
     public function asSent(bool $sent = true): self
     {
         $this->sent = $sent;
+        return $this;
+    }
+
+    /**
+     * The same error, with what the run had used before it (turns already answered: the request
+     * had left).
+     *
+     * @param string[] $requestIds
+     * @return $this
+     */
+    public function withUsage(AiUsage $usage, int $toolCalls = 0, string $model = '', array $requestIds = []): self
+    {
+        if ($usage->totalInputTokens() + $usage->outputTokens <= 0 && $toolCalls <= 0 && count($requestIds) === 0) {
+            return $this;
+        }
+        $this->usage = $usage;
+        $this->toolCalls = $toolCalls;
+        $this->model = $model;
+        $this->requestIds = array_values($requestIds);
+        $this->sent = true;
         return $this;
     }
 }

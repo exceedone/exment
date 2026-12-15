@@ -385,6 +385,63 @@ class AiProvidersTest extends FeatureTestBase
         }
     }
 
+    public function testWhatTheTurnsBeforeAFailureUsedGoesWithTheError(): void
+    {
+        // OpenAI: a turn with a tool call answered, then the service refuses the next turn
+        config(['exment.ai_agent.openai.api_key' => 'sk-test-openai-123456']);
+        $this->screen(['provider' => OpenAiProvider::NAME]);
+        $tools = [['name' => 'search_data', 'description' => 'Search', 'input_schema' => ['type' => 'object', 'properties' => ['q' => ['type' => 'string']]]]];
+        $this->answers = [
+            Http::response($this->completion('', 'tool_calls', [
+                ['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'search_data', 'arguments' => '{"q":"refund"}']],
+            ], 'gpt-6.2-sol')),
+            Http::response(['error' => ['message' => 'bad request']], 400),
+        ];
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u', $tools, null, ['model' => 'gpt-6.2-sol']), fn (string $name, array $input) => 'found 1');
+            $this->fail('an error after the first turn');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+            $this->assertTrue($e->sent);
+            $this->assertNotNull($e->usage);
+            $this->assertSame(120, $e->usage->totalInputTokens(), 'the tokens of the turn answered');
+            $this->assertSame(30, $e->usage->outputTokens);
+            $this->assertSame(1, $e->toolCalls);
+            $this->assertSame('gpt-6.2-sol', $e->model);
+            $this->assertCount(1, $e->requestIds);
+        }
+        // the first turn fails: nothing used before
+        $this->answers = [Http::response(['error' => ['message' => 'bad request']], 400)];
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u', $tools, null, ['model' => 'gpt-6.2-sol']), fn (string $name, array $input) => 'found 1');
+            $this->fail('an error');
+        } catch (AiProviderException $e) {
+            $this->assertNull($e->usage);
+            $this->assertSame(0, $e->toolCalls);
+        }
+
+        // Gemini: the same
+        config(['exment.ai_agent.gemini.api_key' => 'AIzaTestGeminiKey1234567']);
+        $this->screen(['provider' => GeminiProvider::NAME]);
+        $tools = [['name' => 'get_data', 'description' => 'Get', 'input_schema' => ['type' => 'object', 'properties' => ['id' => ['type' => 'integer']]]]];
+        $this->answers = [
+            Http::response($this->generated([['functionCall' => ['name' => 'get_data', 'args' => ['id' => 3]]]])),
+            Http::response(['error' => ['code' => 400, 'message' => 'bad request', 'status' => 'INVALID_ARGUMENT']], 400),
+        ];
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u', $tools, null, ['model' => 'gemini-3.8-flash']), fn (string $name, array $input) => 'row ' . $input['id']);
+            $this->fail('an error after the first turn');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+            $this->assertTrue($e->sent);
+            $this->assertNotNull($e->usage);
+            $this->assertSame(200, $e->usage->totalInputTokens());
+            $this->assertSame(50, $e->usage->outputTokens);
+            $this->assertSame(1, $e->toolCalls);
+            $this->assertSame('gemini-3.8-flash', $e->model);
+        }
+    }
+
     public function testAFallbackModelOnlyWhenTheServiceIsNotAvailable(): void
     {
         $this->ollama();

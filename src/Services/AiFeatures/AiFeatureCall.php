@@ -126,17 +126,22 @@ class AiFeatureCall
         try {
             $response = $provider->run($request);
         } catch (AiProviderException $e) {
-            AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes);
+            // what the turns answered before the failure used (none: no tokens known)
+            $used = $e->usage ?? new AiUsage();
+            AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes, isset($e->usage) ? [
+                'input' => $used->totalInputTokens(),
+                'output' => $used->outputTokens,
+            ] : []);
             if ($e->sent) {
                 // the request had left for the AI (no answer in time, an error it answered): the
-                // service may count it, so the month counts the request (no tokens known)
-                $none = new AiUsage();
+                // service may count it, so the month counts the request, with the tokens known
+                $model = $e->model !== '' ? $e->model : strval($row->model);
                 $row->usage = strval(json_encode([
                     'provider' => $row->provider,
-                    'model' => strval($row->model),
-                    'input_tokens' => 0,
-                    'output_tokens' => 0,
-                    'cost' => AiCostLimits::costOf(AiProviders::cost(strval($row->model), $none), strval($row->model), $none),
+                    'model' => $model,
+                    'input_tokens' => $used->totalInputTokens(),
+                    'output_tokens' => $used->outputTokens,
+                    'cost' => AiCostLimits::costOf(AiProviders::cost($model, $used), $model, $used),
                 ]));
             }
             $row = static::fail($row, $e->reason, $e->getMessage());
