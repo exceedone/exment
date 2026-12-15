@@ -2515,6 +2515,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'attachment_flg' => 'Bei YES können zu allen Daten Anhänge hinzugefügt werden.',
             'comment_flg' => 'Bei YES können zu allen Daten Kommentare hinzugefügt werden.',
             'use_label_id_flg' => 'Bei YES wird der Wert der Daten-ID als Überschrift angezeigt. Einzelheiten finden Sie <a href="%s" target="_blank">hier<i class="fa fa-external-link"></i></a>.',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => 'Bei YES wird beim Speichern von Daten der Änderungsverlauf gespeichert. Außerdem können Sie auf der jeweiligen Datenseite frühere Stände wiederherstellen.',
             'revision_count' => 'Die maximale Anzahl gespeicherter Einträge im Änderungsverlauf. Werden mehr Einträge gespeichert, werden die ältesten gelöscht.',
             'deleted_keep_days' => 'Gelöschte Daten (im Papierkorb) werden nach so vielen Tagen von der nächtlichen Verarbeitung endgültig gelöscht. Vorher werden die Daten, ihre untergeordneten Daten, Kommentare, Änderungsverläufe und Anhänge in einem Archiv aufbewahrt. Leer oder 0: nie endgültig löschen.',

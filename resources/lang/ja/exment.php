@@ -2601,6 +2601,8 @@ IPアドレス: :ip
             'attachment_flg' => 'YESにした場合、各データに添付ファイルを追加することができます。',
             'comment_flg' => 'YESにした場合、各データにコメントを追加することができます。',
             'use_label_id_flg' => 'YESにした場合、データのidの値を見出しの項目として表示します。詳細は<a href="%s" target="_blank">こちら<i class="fa fa-external-link"></i></a>をご参照ください。',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'IDをラベルに使用する',
             'revision_flg' => 'YESにした場合、各データの保存時、データの変更履歴を保存します。また、各データ画面で、以前の保存情報を復元することができます。',
             'revision_count' => 'データの変更履歴を保存する最大件数です。それ以上の履歴を保存する場合、過去の履歴は削除されます。',
             'deleted_keep_days' => '削除したデータ（ゴミ箱のデータ）を、この日数が過ぎたら夜の処理で完全に削除します。完全に削除する前に、データ・子のデータ・コメント・変更履歴・添付ファイルをアーカイブに残します。空か 0 なら、完全に削除しません。',

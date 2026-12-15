@@ -2515,6 +2515,8 @@ IP 주소: :ip
             'attachment_flg' => 'YES로 설정하면 각 데이터에 첨부 파일을 추가할 수 있습니다.',
             'comment_flg' => 'YES로 설정하면 각 데이터에 코멘트를 추가할 수 있습니다.',
             'use_label_id_flg' => 'YES로 설정하면 데이터 id 값을 제목 항목으로 표시합니다. 자세한 내용은 <a href="%s" target="_blank">여기<i class="fa fa-external-link"></i></a>를 참조하십시오.',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => 'YES로 설정하면 각 데이터를 저장할 때 데이터 변경 이력을 저장합니다. 또한 각 데이터 화면에서 이전에 저장된 정보를 복원할 수 있습니다.',
             'revision_count' => '데이터 변경 이력을 저장하는 최대 건수입니다. 이를 초과하여 이력을 저장하면 오래된 이력은 삭제됩니다.',
             'deleted_keep_days' => '삭제한 데이터(휴지통의 데이터)는 이 일수가 지나면 야간 처리에서 완전히 삭제됩니다. 완전히 삭제하기 전에 데이터, 하위 데이터, 댓글, 변경 이력, 첨부 파일을 아카이브에 남깁니다. 비어 있거나 0이면 완전히 삭제하지 않습니다.',

@@ -2515,6 +2515,8 @@ IP 地址: :ip
             'attachment_flg' => '设置为 YES 时，可以为每条数据添加附件。',
             'comment_flg' => '设置为 YES 时，可以为每条数据添加评论。',
             'use_label_id_flg' => '设置为 YES 时，将数据的 id 值作为标题项显示。详情请参阅<a href="%s" target="_blank">此处<i class="fa fa-external-link"></i></a>。',
+            // the heading of the manual page "table" that the link above goes to
+            'use_label_id_flg_id' => 'Use ID for labels',
             'revision_flg' => '设置为 YES 时，保存每条数据时将保存数据的变更历史。此外，还可以在每条数据的页面中恢复以前保存的信息。',
             'revision_count' => '保存数据变更历史的最大条数。超出时将删除较早的历史。',
             'deleted_keep_days' => '已删除的数据（回收站中的数据）在超过此天数后，由夜间处理彻底删除。彻底删除前，会将数据、子数据、评论、变更历史和附件保存到归档中。为空或 0 时不会彻底删除。',
