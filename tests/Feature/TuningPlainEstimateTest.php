@@ -350,6 +350,6 @@ class TuningPlainEstimateTest extends FeatureTestBase
             return strval($query['query']);
         }, \DB::getQueryLog());
         \DB::disableQueryLog();
-        return array_values($log);
+        return $log;
     }
 }
