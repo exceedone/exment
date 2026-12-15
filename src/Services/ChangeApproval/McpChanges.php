@@ -188,8 +188,8 @@ class McpChanges
                 $parts['columns:' . $table] = static::names($table, fn (CustomTable $t) => $t->custom_columns()->pluck('column_name')->all());
                 break;
             case 'create_view':
+                // the columns it shows: checked again by the plan (a new column does not stop it)
                 $parts['views:' . $table] = static::names($table, fn (CustomTable $t) => $t->custom_views()->pluck('view_view_name')->all());
-                $parts['columns:' . $table] = static::names($table, fn (CustomTable $t) => $t->custom_columns()->pluck('column_name')->all());
                 break;
             case 'add_menu':
                 $parts['menu:' . $table] = static::names($table, fn (CustomTable $t) => Menu::query()->where('menu_type', MenuType::TABLE)->where('menu_target', $t->id)->pluck('id')->all());
@@ -211,7 +211,6 @@ class McpChanges
                 break;
             case 'add_notify':
                 $parts['notifies:' . $table] = static::names($table, fn (CustomTable $t) => Notify::query()->where('target_id', $t->id)->pluck('notify_view_name')->all());
-                $parts['columns:' . $table] = static::names($table, fn (CustomTable $t) => $t->custom_columns()->pluck('column_name')->all());
                 break;
         }
         return array_map(fn ($value) => substr(hash('sha256', strval($value)), 0, 32), $parts);
