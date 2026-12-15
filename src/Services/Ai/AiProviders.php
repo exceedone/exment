@@ -466,6 +466,24 @@ class AiProviders
         return is_string($key) ? $key : null;
     }
 
+    /**
+     * A message without the keys in use (of every provider, of the screen or of the server) and
+     * without what has the form of a key of the services: what is kept of an error (the records,
+     * the log of the server) never has a key, whatever its form (as the key of a gateway of the
+     * same API at another base URL).
+     */
+    public static function withoutKeys(string $message): string
+    {
+        foreach (static::PROVIDERS as $provider) {
+            $key = static::key($provider);
+            // not a "key" too short to be one: it would hide ordinary words
+            if (isset($key) && strlen($key) >= 8) {
+                $message = str_replace($key, '***', $message);
+            }
+        }
+        return preg_replace('/(sk-[A-Za-z0-9_\-]{6,}|AIza[0-9A-Za-z_\-]{10,})/', '***', $message) ?? '';
+    }
+
     // ---------------------------------------------------------------- the cost
 
     /**

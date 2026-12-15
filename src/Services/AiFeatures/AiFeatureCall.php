@@ -128,10 +128,11 @@ class AiFeatureCall
             return static::fail($row, $e->reason, $e->getMessage());
         } catch (\Throwable $e) {
             // any other error of the provider: failed (the person sees the reason "api" only; the
-            // message is kept in the send log and the log of the server), never left processing
+            // message is kept in the send log and the log of the server, without a key), never left processing
             AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes);
-            \Log::warning('[Exment] a feature of BYO AI failed: ' . get_class($e) . ': ' . $e->getMessage());
-            return static::fail($row, AiProviderException::API, get_class($e) . ': ' . $e->getMessage());
+            $message = get_class($e) . ': ' . AiProviders::withoutKeys($e->getMessage());
+            \Log::warning('[Exment] a feature of BYO AI failed: ' . $message);
+            return static::fail($row, AiProviderException::API, $message);
         }
         AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes, [
             'input' => $response->usage->totalInputTokens(),
@@ -165,8 +166,9 @@ class AiFeatureCall
         } catch (AiProviderException $e) {
             return static::fail($row, $e->reason, $e->getMessage());
         } catch (\Throwable $e) {
-            \Log::warning('[Exment] a feature of BYO AI failed: ' . get_class($e) . ': ' . $e->getMessage());
-            return static::fail($row, AiProviderException::API, get_class($e) . ': ' . $e->getMessage());
+            $message = get_class($e) . ': ' . AiProviders::withoutKeys($e->getMessage());
+            \Log::warning('[Exment] a feature of BYO AI failed: ' . $message);
+            return static::fail($row, AiProviderException::API, $message);
         }
         $row = static::apply($row, $response, $keep);
         AiCostLimits::afterUse();

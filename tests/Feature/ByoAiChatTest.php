@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Ai\AiAsyncProvider;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Ai\AiProvider;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
@@ -415,6 +416,51 @@ class ByoAiChatTest extends FeatureTestBase
         $this->get($this->url($requestId), static::AJAX)->assertOk()
             ->assertJson(['result' => false, 'status' => AiFeatureRequest::FAILED, 'code' => AiProviderException::API]);
         $this->assertSame(0, AiFeatureRequest::query()->where('feature', ByoAiChat::LOG_FEATURE)->where('status', AiFeatureRequest::PROCESSING)->count());
+    }
+
+    public function testTheKeyIsLeftOutOfWhatIsKeptOfAnError(): void
+    {
+        // a key of another form than that of the service (a gateway of the same API at another base URL)
+        $key = 'gw-key-0123456789abcdef';
+        config(['exment.ai_agent.anthropic.api_key' => $key]);
+        $this->model('claude-sonnet-5-5');
+        $this->login();
+        $last = function (): AiFeatureRequest {
+            /** @var AiFeatureRequest $row */
+            $row = AiFeatureRequest::query()->orderByDesc('id')->firstOrFail();
+            return $row;
+        };
+
+        // an error of the package of Anthropic that repeats the key
+        $client = $this->client([]);
+        $client->messages->throw = new \RuntimeException('401 Incorrect API key provided: ' . $key);
+        $this->post($this->url(), ['question' => 'hi'], static::AJAX)->assertStatus(422);
+        $row = $last();
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertStringNotContainsString($key, strval($row->error_message));
+        $this->assertStringContainsString('Incorrect API key provided: ***', strval($row->error_message));
+
+        // any other error of a provider
+        AiProviders::fake(new class ($key) implements AiProvider {
+            public function __construct(protected string $key)
+            {
+            }
+
+            public function name(): string
+            {
+                return 'broken';
+            }
+
+            public function run(AiRequest $request, ?callable $runTool = null): AiResponse
+            {
+                throw new \RuntimeException('the transporter was refused with ' . $this->key);
+            }
+        });
+        $this->post($this->url(), ['question' => 'hi'], static::AJAX)->assertStatus(422);
+        $row = $last();
+        $this->assertSame(AiProviderException::API, $row->error_code);
+        $this->assertStringNotContainsString($key, strval($row->error_message));
+        $this->assertStringContainsString('the transporter was refused with ***', strval($row->error_message));
     }
 
     // ---------------------------------------------------------------- the seam: a provider that answers later

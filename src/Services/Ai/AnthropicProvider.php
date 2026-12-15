@@ -342,7 +342,7 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
             isset($status) && $status >= 500 => AiProviderException::UNAVAILABLE,
             default => AiProviderException::API,
         };
-        $message = mb_substr(preg_replace('/sk-ant-[A-Za-z0-9_\-]+/', '***', $e->getMessage()) ?? '', 0, static::MESSAGE_LENGTH);
+        $message = mb_substr(AiProviders::withoutKeys($e->getMessage()), 0, static::MESSAGE_LENGTH);
         return new AiProviderException($reason, $name . ': ' . $message, $e);
     }
 
