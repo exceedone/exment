@@ -26,8 +26,10 @@ class NotifyNavbar extends ModelBase
 
         // add global scope
         static::addGlobalScope('target_user', function ($builder) {
+            // created_at is kept to the second, and many notifications are written in one
+            // second; the id settles their order, so "the newest N" is the same every time
             return $builder->where('target_user_id', \Exment::getUserId())
-                ->orderBy('read_flg', 'asc')->orderBy('created_at', 'desc');
+                ->orderBy('read_flg', 'asc')->orderBy('created_at', 'desc')->orderBy('id', 'desc');
         });
 
         // the bell of the target user answers fresh on their next poll (ISS02824)
