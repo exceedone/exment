@@ -1143,7 +1143,7 @@ return [
             'estimate_time' => 'Tiempo de conversión',
             'estimate_size' => 'Tamaño de la tabla',
             'estimate_none' => 'Aún sin estimación (se hace en el próximo recuento de los datos).',
-            'estimate_gain_none' => 'Ninguna vista ordena, filtra ni suma una columna de número o fecha de esta tabla: se espera poco cambio.',
+            'estimate_gain_none' => 'Ninguna vista ordena, filtra ni suma una columna de número o fecha de esta tabla: se espera poco cambio. Ordenar y filtrar por una columna con índice de búsqueda no se cuentan (ya son rápidos).',
             'estimate_operation' => [
                 'aggregate' => 'Resúmenes',
                 'sort' => 'Ordenación',

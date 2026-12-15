@@ -1143,7 +1143,7 @@ return [
             'estimate_time' => '转换时间',
             'estimate_size' => '表的大小',
             'estimate_none' => '尚无估计（下次统计数据时生成）。',
-            'estimate_gain_none' => '没有视图按此表的数字或日期列排序、筛选或汇总：预计变化不大。',
+            'estimate_gain_none' => '没有视图按此表的数字或日期列排序、筛选或汇总：预计变化不大。按已有搜索索引的列排序、筛选已经很快，不计入。',
             'estimate_operation' => [
                 'aggregate' => '汇总',
                 'sort' => '排序',

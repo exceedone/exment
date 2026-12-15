@@ -1143,7 +1143,7 @@ return [
             'estimate_time' => 'Thời gian chuyển đổi',
             'estimate_size' => 'Kích thước bảng',
             'estimate_none' => 'Chưa có ước tính (sẽ có ở lần đếm dữ liệu tiếp theo).',
-            'estimate_gain_none' => 'Không có view nào sắp xếp, lọc hay tổng hợp theo cột số hoặc ngày của bảng này: dự kiến ít thay đổi.',
+            'estimate_gain_none' => 'Không có view nào sắp xếp, lọc hay tổng hợp theo cột số hoặc ngày của bảng này: dự kiến ít thay đổi. Sắp xếp và lọc theo cột đã có search index không được tính (vốn đã nhanh).',
             'estimate_operation' => [
                 'aggregate' => 'Tổng hợp',
                 'sort' => 'Sắp xếp',

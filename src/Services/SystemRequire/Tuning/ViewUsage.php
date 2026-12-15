@@ -38,7 +38,7 @@ class ViewUsage
     {
         $this->large = [];
         foreach ((array) ($stats['tables'] ?? []) as $name => $counts) {
-            if (intval($counts['rows'] ?? 0) < SearchIndexTuning::LARGE_ROWS) {
+            if (intval($counts['rows'] ?? 0) < SearchIndexTuning::largeRows()) {
                 continue;
             }
             $table = CustomTable::getEloquent($name);
