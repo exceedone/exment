@@ -148,22 +148,22 @@ class ChangeApprovalDecisionTest extends ChangeApprovalTestBase
 
         // a token or a key: there is no route of the API, and the routes of the pages refuse it
         \Auth::forgetGuards();
-        $headers = ['Authorization' => "Bearer $key", 'Accept' => 'application/json'];
+        $headers = ['Authorization' => "Bearer $key", 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'];
         $this->assertContains($this->post(exment_api_urls('api', 'change_sets', $set->id, 'approve'), [], $headers)->getStatusCode(), [302, 400, 401, 403, 404, 405]);
         \Auth::forgetGuards();
         $this->post(admin_urls('change_sets', $set->id, 'approve'), [], $headers);
         $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         // nor with a session and a token at once
         $this->asAdmin();
-        $this->post(admin_urls('change_sets', $set->id, 'approve'), [], ['Authorization' => "Bearer $key"]);
+        $this->post(admin_urls('change_sets', $set->id, 'approve'), [], ['Authorization' => "Bearer $key", 'X-Requested-With' => 'XMLHttpRequest']);
         $this->assertSame(ChangeSet::DRAFT, $this->stateOf($set));
         $this->assertFalse($this->made('create_table'));
 
         // the feature off: the pages are not there
         $this->setFeatures(false);
         $this->asAdmin();
-        $this->get(admin_urls('change_sets'))->assertNotFound();
-        $this->get(admin_urls('change_sets', $set->id))->assertNotFound();
+        $this->get(admin_urls('change_sets'), ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
+        $this->get(admin_urls('change_sets', $set->id), ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
     }
 
     public function testAConflictMakesNothing(): void
