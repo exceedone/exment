@@ -56,6 +56,7 @@ class ChangeSets
             }
         });
         static::log('propose', $set, $user);
+        ChangeSetNotices::toApprovers($set);
         return $set;
     }
 
@@ -170,10 +171,11 @@ class ChangeSets
     }
 
     /**
-     * Told when a draft expired (the bell is given by the pages of the decisions).
+     * Tell the one who asked that a draft expired.
      */
     protected static function expired(ChangeSet $set): void
     {
+        ChangeSetNotices::toAuthor($set, 'expired');
     }
 
     /**
