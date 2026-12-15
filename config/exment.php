@@ -1922,7 +1922,8 @@ return [
         'timeout' => env('EXMENT_AI_AGENT_TIMEOUT', 120),
         'max_retries' => env('EXMENT_AI_AGENT_MAX_RETRIES', 2),
         // the base URLs of the providers (set on the screen) may be localhost and the private ranges
-        // (a local LLM, as Ollama); false on a server shared by many sites (a SaaS)
+        // (a local LLM, as Ollama); false on a server shared by many sites (a SaaS).
+        // true, 1, on, yes: allowed; false, 0, off, no, empty: refused; the line not written: allowed
         'allow_private_base_url' => env('EXMENT_AI_ALLOW_PRIVATE_BASE_URL', true),
         // the wait before a retry of openai and gemini (milliseconds, longer at each retry)
         'retry_wait_ms' => env('EXMENT_AI_AGENT_RETRY_WAIT_MS', 1000),
@@ -2389,10 +2390,12 @@ return [
     | without touching the source.
     |
     | WHEN UPGRADING: re-check this block. config/exment.php is published once
-    | per install and "exment:update" does not refresh it, and Laravel's
-    | mergeConfigFrom() merges top-level keys only - so once an install has its
-    | own "operation_log" block, that copy wins as a whole and mask targets
-    | added by a later Exment release do NOT reach that install.
+    | per install and "exment:update" does not refresh it. What an install's
+    | own "operation_log" block does not have is filled in from this file
+    | (Services\ConfigDefaults: a "mask_columns_by_uri" pattern added by a later
+    | Exment release reaches that install), but a list the install has wins as a
+    | whole: names added to "mask_columns" and entries added to
+    | "mask_path_prefixes" by a later release do NOT reach that install.
     |
     | Because of that, the credentials that authenticate a user or a session
     | (password / password_confirmation / current_password / _token /
@@ -2448,6 +2451,11 @@ return [
          * request path matches ("*" is a wildcard, Str::is). Use this for names
          * that are credentials on one screen but plain business data elsewhere,
          * which therefore must not go into "mask_columns".
+         *
+         * In a config/exment.php of the site, a pattern that is not written gets
+         * the keys of the package (a pattern added by a later version is masked
+         * on the site too). To stop masking on a pattern, write it with an empty
+         * list ('oauth/*' => []).
          */
         'mask_columns_by_uri' => [
             // the answer of Google when the mailbox is connected (ISS02913): the code is a credential
@@ -2479,7 +2487,9 @@ return [
          * bearer credentials, which are masked whole.
          *
          * This list is the only source: nothing here is hard-coded as a fallback,
-         * so removing an entry really does stop masking that url.
+         * so removing an entry really does stop masking that url (the list of a
+         * config/exment.php of the site replaces this one as a whole: an entry
+         * added here by a later version must be added there by hand).
          */
         'mask_path_prefixes' => [
             'api_setting' => true,

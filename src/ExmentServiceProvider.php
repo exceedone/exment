@@ -32,6 +32,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Auth\RequestGuard;
 use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Contracts\Foundation\CachesConfiguration;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Laravel\Passport\Passport;
 use Laravel\Passport\Client;
@@ -565,6 +566,24 @@ class ExmentServiceProvider extends ServiceProvider
     }
 
     /**
+     * The settings of the package that the config of the site does not have, below the first level
+     * too (Services\ConfigDefaults). Not with a cached config, as mergeConfigFrom(): the cache was
+     * written with them ("php artisan config:cache" starts the application without the cache).
+     *
+     * @return void
+     */
+    protected function fillConfigDefaults()
+    {
+        if ($this->app instanceof CachesConfiguration && $this->app->configurationIsCached()) {
+            return;
+        }
+        $config = $this->app->make('config');
+        foreach (array_keys(Services\ConfigDefaults::FILES) as $key) {
+            Services\ConfigDefaults::fillConfig($config, $key);
+        }
+    }
+
+    /**
      * Register the application services.
      *
      * @return void
@@ -596,6 +615,10 @@ class ExmentServiceProvider extends ServiceProvider
             __DIR__.'/../config/meilisearch.php',
             'meilisearch'
         );
+
+        // a site with its own config/exment.php: the settings added later inside an array it has
+        // (as ai_agent) are filled in too - mergeConfigFrom() merges the first level only
+        $this->fillConfigDefaults();
 
         // the routes of Passport are under admin/oauth, with Exment's middleware (RouteOAuthServiceProvider):
         // Passport does not register its own ones under /oauth, a way around the IP filter, the two-factor
