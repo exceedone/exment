@@ -760,6 +760,41 @@ class AiProvidersTest extends FeatureTestBase
         AiCostLimits::reset();
     }
 
+    public function testTheModelsOfOpenAiAndGeminiOfTheSettingsHaveAPrice(): void
+    {
+        // every model of the settings has its price (US dollars per million tokens)
+        foreach ([OpenAiProvider::NAME, GeminiProvider::NAME] as $provider) {
+            foreach (array_keys((array)config('exment.ai_agent.' . $provider . '.models')) as $model) {
+                $price = AiProviders::prices(strval($model));
+                $this->assertNotNull($price, $model);
+                $this->assertGreaterThan(0, $price['input'], $model);
+                $this->assertGreaterThan($price['input'], $price['output'], $model);
+                $this->assertLessThan($price['input'], $price['cache_read'], $model);
+            }
+        }
+        $this->assertSame(['input' => 2.0, 'output' => 10.0, 'cache_read' => 0.1, 'cache_write' => 2.5], AiProviders::prices('gpt-6.2-sol'));
+        $this->assertNull(AiProviders::prices('llama3.2'), 'a model the settings do not know: no price');
+
+        // OpenAI: 100 in, 20 from the cache and 30 out
+        config(['exment.ai_agent.openai.api_key' => 'sk-test-openai-123456', 'exment.ai_agent.monthly_cost_limit' => 10]);
+        AiCostLimits::reset();
+        $this->screen(['provider' => OpenAiProvider::NAME, OpenAiProvider::NAME => ['model' => 'gpt-6.2-sol']]);
+        $this->answers = [Http::response($this->completion('fine', 'stop', [], 'gpt-6.2-sol'))];
+        $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'gpt-6.2-sol']));
+        $this->assertEqualsWithDelta((100 * 2.0 + 20 * 0.1 + 30 * 10.0) / 1000000, floatval($response->cost), 0.0000001);
+        // nothing to say about a model without a price
+        $this->assertSame('gpt-6.2-sol', AiProviders::model());
+        $this->assertSame([], AiGuardController::costUnpricedModels());
+
+        // Gemini: 150 in, 50 from the cache and 50 out (with the thoughts)
+        config(['exment.ai_agent.gemini.api_key' => 'AIzaTestGeminiKey1234567']);
+        $this->screen(['provider' => GeminiProvider::NAME]);
+        $this->answers = [Http::response($this->generated([['text' => 'fine']]))];
+        $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], null, ['model' => 'gemini-3.8-flash']));
+        $this->assertEqualsWithDelta((150 * 1.5 + 50 * 0.15 + 50 * 7.5) / 1000000, floatval($response->cost), 0.0000001);
+        AiCostLimits::reset();
+    }
+
     public function testAModelWithoutAPriceIsSaidOnThePageButNotForAnAiInside(): void
     {
         config(['exment.ai_agent.monthly_cost_limit' => 10]);
