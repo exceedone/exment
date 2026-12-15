@@ -1164,7 +1164,7 @@ return [
             'estimate_time' => 'Conversion time',
             'estimate_size' => 'Table size',
             'estimate_none' => 'No estimate yet (made at the next count of the data).',
-            'estimate_gain_none' => 'No view sorts, filters or sums a number or date column of this table: little change expected.',
+            'estimate_gain_none' => 'No view sorts, filters or sums a number or date column of this table: little change expected. Sorting and filtering by a column with a search index are not counted (they are fast already).',
             'estimate_operation' => [
                 'aggregate' => 'Summaries',
                 'sort' => 'Sorting',

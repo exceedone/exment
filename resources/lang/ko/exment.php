@@ -1143,7 +1143,7 @@ return [
             'estimate_time' => '변환 시간',
             'estimate_size' => '테이블 크기',
             'estimate_none' => '아직 예상치가 없습니다(다음에 데이터를 셀 때 만듭니다).',
-            'estimate_gain_none' => '이 테이블의 숫자·날짜 열로 정렬·필터·집계하는 뷰가 없어 큰 변화는 없을 것으로 예상됩니다.',
+            'estimate_gain_none' => '이 테이블의 숫자·날짜 열로 정렬·필터·집계하는 뷰가 없어 큰 변화는 없을 것으로 예상됩니다. 검색 인덱스가 있는 열의 정렬·필터는 이미 빠르므로 세지 않습니다.',
             'estimate_operation' => [
                 'aggregate' => '집계',
                 'sort' => '정렬',

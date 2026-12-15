@@ -115,6 +115,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tuning: from how many rows a table counts as large
+    |--------------------------------------------------------------------------
+    |
+    | The tuning page and the performance advice look only at the tables with
+    | this many rows or more (search index, columns to index, heavy views,
+    | regular columns). Default 10000; never under 100. A smaller number shows
+    | the advice on a small site (a test site); the texts of the pages still
+    | say "10,000 rows".
+    |
+    */
+    'tuning' => [
+        'large_rows' => env('EXMENT_TUNING_LARGE_ROWS', 10000),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Security check: the address of the site, seen from this server
     |--------------------------------------------------------------------------
     |

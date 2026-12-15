@@ -1143,7 +1143,7 @@ return [
             'estimate_time' => 'Dauer der Konvertierung',
             'estimate_size' => 'Tabellengröße',
             'estimate_none' => 'Noch keine Schätzung (bei der nächsten Zählung der Daten).',
-            'estimate_gain_none' => 'Keine Ansicht sortiert, filtert oder summiert eine Zahlen- oder Datumsspalte dieser Tabelle: wenig Änderung erwartet.',
+            'estimate_gain_none' => 'Keine Ansicht sortiert, filtert oder summiert eine Zahlen- oder Datumsspalte dieser Tabelle: wenig Änderung erwartet. Sortieren und Filtern nach einer Spalte mit Suchindex werden nicht gezählt (sie sind bereits schnell).',
             'estimate_operation' => [
                 'aggregate' => 'Summen',
                 'sort' => 'Sortierung',
