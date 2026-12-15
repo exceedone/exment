@@ -95,7 +95,7 @@ class OrganizationParentRuleTest extends FeatureTestBase
         // the walks of the tree end
         $deeps = intval(config('exment.organization_deeps', 4));
         foreach (['a', 'c', 'd', 'e'] as $name) {
-            $organization = $this->organization($ids[$name]);
+            $organization = $this->organizationModel($ids[$name]);
             $this->assertLessThanOrEqual($deeps, count($organization->all_parent_organizations()), $name);
             $this->assertIsArray($organization->all_children_organizations(), $name);
             foreach ([JoinedOrgFilterType::ALL, JoinedOrgFilterType::ONLY_UPPER, JoinedOrgFilterType::ONLY_DOWNER, JoinedOrgFilterType::ONLY_JOIN] as $type) {
@@ -104,7 +104,7 @@ class OrganizationParentRuleTest extends FeatureTestBase
             }
         }
         System::clearRequestSession();
-        $all = $this->organization($ids['c'])->getOrganizationIdsForQuery(JoinedOrgFilterType::ALL);
+        $all = $this->organizationModel($ids['c'])->getOrganizationIdsForQuery(JoinedOrgFilterType::ALL);
         $this->assertContains($ids['a'], $all);
         $this->assertContains($ids['b'], $all);
     }
@@ -134,11 +134,20 @@ class OrganizationParentRuleTest extends FeatureTestBase
 
     private function organization(int $id): CustomValue
     {
-        System::clearRequestSession();
-        $orgModel = getModelName(SystemTableName::ORGANIZATION);
         /** @var CustomValue $organization */
-        $organization = $orgModel::findOrFail($id);
+        $organization = $this->organizationModel($id);
         return $organization;
+    }
+
+    /**
+     * The model of the organization (with the methods of OrganizationTrait).
+     *
+     * @return mixed
+     */
+    private function organizationModel(int $id)
+    {
+        System::clearRequestSession();
+        return getModelName(SystemTableName::ORGANIZATION)::findOrFail($id);
     }
 
     /**
