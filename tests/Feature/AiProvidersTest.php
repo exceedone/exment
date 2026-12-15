@@ -56,6 +56,8 @@ class AiProvidersTest extends FeatureTestBase
         'rebind.test' => ['192.168.1.20'],
         'mixed.test' => ['192.168.1.30', '93.184.216.35'],
         'myres.openai.azure.com' => ['20.1.2.3'],
+        'nat64meta.test' => ['64:ff9b::a9fe:a9fe'],
+        'nat64private.test' => ['64:ff9b::a00:5'],
     ];
 
     /** @var array<int, mixed> the answers of the services, in their order (Http::response, or a callable of the request) */
@@ -681,6 +683,16 @@ class AiProvidersTest extends FeatureTestBase
             'http://[fd00:ec2::254]/' => AiEndpoint::BLOCKED,
             'http://[fe80::1]/' => AiEndpoint::BLOCKED,
             'http://[::ffff:169.254.169.254]/' => AiEndpoint::BLOCKED,
+            // an IPv4 address inside an IPv6 one (NAT64, 64:ff9b::/96) is checked as that address
+            'http://[64:ff9b::169.254.169.254]/' => AiEndpoint::BLOCKED,
+            'https://[64:ff9b::a9fe:a9fe]/' => AiEndpoint::BLOCKED,
+            'https://nat64meta.test/v1' => AiEndpoint::BLOCKED,
+            'http://[64:ff9b::10.1.2.3]:11434/v1' => null,
+            'http://[64:ff9b::8.8.8.8]/v1' => AiEndpoint::HTTPS_REQUIRED,
+            'https://[64:ff9b::8.8.8.8]/v1' => null,
+            'http://[64:ff9b::0.0.0.0]/v1' => AiEndpoint::UNSPECIFIED,
+            // another prefix is an IPv6 address of its own
+            'https://[64:ff9c::a9fe:a9fe]/v1' => null,
             'http://metadata.google.internal/computeMetadata/v1' => AiEndpoint::BLOCKED,
             'https://meta.test/v1' => AiEndpoint::BLOCKED,
             // "any address": never a destination, said apart (a local LLM is at localhost)
@@ -706,11 +718,16 @@ class AiProvidersTest extends FeatureTestBase
         $this->assertTrue(AiEndpoint::internal('http://ollama.test:11434/v1'));
         $this->assertFalse(AiEndpoint::internal('https://public.test/v1'));
         $this->assertFalse(AiEndpoint::internal('https://mixed.test/v1'), 'a public address among them: not inside');
+        $this->assertTrue(AiEndpoint::internal('http://[64:ff9b::10.1.2.3]:11434/v1'));
+        $this->assertSame('nat64private.test:443:[64:ff9b::a00:5]', AiEndpoint::resolveEntry(AiEndpoint::inspect('https://nat64private.test/v1')), 'the call is pinned to the address as it was resolved');
 
         // a server shared by many sites (a SaaS): no private address at all
         config(['exment.ai_agent.allow_private_base_url' => false]);
         $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('http://ollama.test:11434/v1'));
         $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://10.0.0.5/v1'));
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://[64:ff9b::10.0.0.5]/v1'));
+        $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://nat64private.test/v1'));
+        $this->assertNull(AiEndpoint::refusal('https://[64:ff9b::8.8.8.8]/v1'));
         $this->assertSame(AiEndpoint::PRIVATE_BLOCKED, AiEndpoint::refusal('https://mixed.test/v1'));
         $this->assertSame(AiEndpoint::BLOCKED, AiEndpoint::refusal('http://169.254.169.254/'));
         $this->assertNull(AiEndpoint::refusal('https://public.test/v1'));
