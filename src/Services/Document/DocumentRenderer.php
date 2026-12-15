@@ -734,10 +734,19 @@ class DocumentRenderer
     protected function issuerOf(array $block): DocumentIssuer
     {
         $issuer = $this->context->issuer(static::code($block['issuer'] ?? $this->definition['issuer'] ?? null));
-        if ($issuer === null) {
+        if ($issuer === null || !static::hasIssuer($issuer)) {
             throw new DocumentRenderException('no_issuer');
         }
         return $issuer;
+    }
+
+    /**
+     * Whether there is an issuer to print: a row with a name. A row whose name is empty (the page
+     * of the issuer asks for the name; a row written another way may have none) is as no issuer.
+     */
+    public static function hasIssuer(?DocumentIssuer $issuer): bool
+    {
+        return $issuer !== null && trim(strval($issuer->name)) !== '';
     }
 
     /**
