@@ -1527,6 +1527,18 @@ return [
         ],
     ],
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 formas de empezar',
+            'intro' => 'Este sitio todavía no tiene tablas. Empiece con una de estas opciones.',
+            'pack' => 'Usar un paquete ya preparado (ventas, activos, RR. HH., solicitudes y más).',
+            'pack_link' => 'Elegir un paquete en Gestión de funciones',
+            'studio' => 'Crear una pantalla con Studio a partir de un archivo Excel o CSV.',
+            'studio_link' => 'Crear con Studio',
+            'ai' => 'Pedir a una IA que cree las tablas (MCP).',
+            'ai_link' => 'Crear una clave de API',
+            'turn_on_link' => 'Activar en Gestión de funciones',
+            'note' => 'Solo los administradores del sistema ven esta guía. Deja de mostrarse cuando el sitio tiene una tabla.',
+        ],
         'guideline' => [
             'intro' => 'Exment es un sistema de código abierto sencillo y asequible.',
             'intro_more' => '¡Se añaden nuevas funciones constantemente!',

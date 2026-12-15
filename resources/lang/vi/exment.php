@@ -1527,6 +1527,18 @@ return [
         ],
     ],
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 cách để bắt đầu',
+            'intro' => 'Trang này chưa có bảng nào. Có thể bắt đầu bằng một trong các cách sau.',
+            'pack' => 'Dùng gói nghiệp vụ có sẵn (bán hàng, tài sản, nhân sự, đơn đề nghị...).',
+            'pack_link' => 'Chọn gói trong Quản lý tính năng',
+            'studio' => 'Tạo màn hình từ tệp Excel hoặc CSV bằng Studio.',
+            'studio_link' => 'Tạo bằng Studio',
+            'ai' => 'Nhờ AI tạo bảng (MCP).',
+            'ai_link' => 'Tạo khóa API',
+            'turn_on_link' => 'Bật trong Quản lý tính năng',
+            'note' => 'Chỉ quản trị viên hệ thống mới thấy hướng dẫn này. Hướng dẫn sẽ không hiển thị nữa khi trang có bảng.',
+        ],
         'guideline' => [
             'intro' => 'Exment là hệ thống mã nguồn mở dễ dùng, chi phí thấp.',
             'intro_more' => 'Các tính năng mới liên tục được bổ sung!',

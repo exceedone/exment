@@ -1527,6 +1527,18 @@ return [
         ],
     ],
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 Wege zum Start',
+            'intro' => 'Diese Seite hat noch keine Tabelle. Beginnen Sie mit einem dieser Wege.',
+            'pack' => 'Ein fertiges Paket verwenden (Vertrieb, Anlagen, Personal, Anträge usw.).',
+            'pack_link' => 'Paket in der Funktionsverwaltung wählen',
+            'studio' => 'Mit Studio eine Maske aus einer Excel- oder CSV-Datei erstellen.',
+            'studio_link' => 'Mit Studio erstellen',
+            'ai' => 'Eine KI die Tabellen erstellen lassen (MCP).',
+            'ai_link' => 'API-Schlüssel erstellen',
+            'turn_on_link' => 'In der Funktionsverwaltung einschalten',
+            'note' => 'Nur Systemadministratoren sehen diese Anleitung. Sie wird nicht mehr angezeigt, sobald es eine Tabelle gibt.',
+        ],
         'guideline' => [
             'intro' => 'Exment ist ein einfaches, kostengünstiges Open-Source-System.',
             'intro_more' => 'Es kommen laufend neue Funktionen hinzu!',

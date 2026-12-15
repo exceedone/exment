@@ -1527,6 +1527,18 @@ return [
         ],
     ],
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 种开始方式',
+            'intro' => '本站点还没有表。可以从下面任意一种方式开始。',
+            'pack' => '使用现成的业务套件（销售、资产、人事、申请等）。',
+            'pack_link' => '在功能管理中选择套件',
+            'studio' => '用 Studio 从 Excel 或 CSV 文件创建画面。',
+            'studio_link' => '用 Studio 创建',
+            'ai' => '让 AI 创建表（MCP）。',
+            'ai_link' => '创建 API 密钥',
+            'turn_on_link' => '在功能管理中启用',
+            'note' => '此指南仅系统管理员可见。站点有了表之后不再显示。',
+        ],
         'guideline' => [
             'intro' => 'Exment 是一款简单、实惠的开源系统。',
             'intro_more' => '目前正在持续添加新功能！',

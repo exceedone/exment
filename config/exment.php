@@ -395,6 +395,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The boxes about Exment itself, for everyone
+    |--------------------------------------------------------------------------
+    |
+    | The boxes "Guidelines" and "Exment News" of the dashboard made at the install are
+    | shown to the system administrators only. If true, they are shown to all users, as
+    | before 8.0.
+    |
+    */
+    'dashboard_guide_for_all' => env('EXMENT_DASHBOARD_GUIDE_FOR_ALL', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | Disable Latest version Dashboard
     |--------------------------------------------------------------------------
     |

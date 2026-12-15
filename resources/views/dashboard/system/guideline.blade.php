@@ -1,3 +1,6 @@
+@if(!empty($steps))
+@include('exment::dashboard.system.first_steps', ['steps' => $steps])
+@endif
 <p>
     {{ exmtrans('dashboard.guideline.intro') }}
     <br />{{ exmtrans('dashboard.guideline.intro_more') }}

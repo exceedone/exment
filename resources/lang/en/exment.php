@@ -1551,6 +1551,18 @@ return [
     ],
 
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 ways to start',
+            'intro' => 'This site has no table yet. Start with one of these.',
+            'pack' => 'Use a ready-made pack (sales, assets, HR, requests and more).',
+            'pack_link' => 'Choose a pack in Feature management',
+            'studio' => 'Build a screen from an Excel or CSV file with Studio.',
+            'studio_link' => 'Build with Studio',
+            'ai' => 'Ask an AI to make the tables (MCP).',
+            'ai_link' => 'Make an API key',
+            'turn_on_link' => 'Turn it on in Feature management',
+            'note' => 'Only the system administrators see this guide. It is no longer shown once the site has a table.',
+        ],
         'guideline' => [
             'intro' => 'Exment is an easy, affordable open-source system.',
             'intro_more' => 'New features are being added all the time!',

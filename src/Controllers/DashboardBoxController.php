@@ -237,6 +237,10 @@ class DashboardBoxController extends AdminControllerBase
         if ($box instanceof DashboardBox && !isset($box->dashboard)) {
             $box = null;
         }
+        // a box the dashboard does not draw for this user (Services\DashboardGuide): as a missing one
+        if (\Exceedone\Exment\Services\DashboardGuide::hidesBox($box)) {
+            $box = null;
+        }
 
         // get box html --------------------------------------------------
         if ($box instanceof DashboardBox) {
