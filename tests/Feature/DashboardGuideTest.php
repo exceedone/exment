@@ -227,6 +227,15 @@ class DashboardGuideTest extends FeatureTestBase
         $this->assertSame([], DashboardGuide::firstSteps());
         $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
 
+        // a pack is in (Feature management imports its tables without the system flag,
+        // FeaturePacks::installNow): no guide. Here the one table left is given a name of a pack table
+        \DB::table(SystemTableName::CUSTOM_TABLE)->where('table_name', TestDefine::TESTDATA_TABLE_NAME_EDIT)
+            ->update(['table_name' => 'sales_customer', 'system_flg' => 0]);
+        $this->clear();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertTrue(DashboardGuide::hasOwnTables());
+        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
+
         // the install alone: the guide, with its three links
         $this->tablesAsInstalled();
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
@@ -246,16 +255,6 @@ class DashboardGuideTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertFalse(DashboardGuide::isSystemAdministrator());
         $this->assertSame([], DashboardGuide::firstSteps());
-        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
-
-        // a pack is in (Feature management imports its tables without the system flag,
-        // FeaturePacks::installNow): no guide
-        $this->tablesAsInstalled([TestDefine::TESTDATA_TABLE_NAME_EDIT]);
-        \DB::table(SystemTableName::CUSTOM_TABLE)->where('table_name', TestDefine::TESTDATA_TABLE_NAME_EDIT)
-            ->update(['table_name' => 'sales_customer', 'system_flg' => 0]);
-        $this->clear();
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-        $this->assertTrue(DashboardGuide::hasOwnTables());
         $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
     }
 
