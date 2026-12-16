@@ -37,8 +37,12 @@ class PluginAction extends CustomTableAction
         return $this;
     }
 
-    // @phpstan-ignore-next-line
-    public function datalist()
+    /**
+     * The provider of the view (datalist() of CustomTableAction).
+     *
+     * @return array<int, Export\ProviderBase>
+     */
+    protected function providers(): array
     {
         $providers = [];
 
@@ -50,17 +54,7 @@ class PluginAction extends CustomTableAction
             'grid' => $this->grid
         ]);
 
-        $datalist = [];
-        foreach ($providers as $provider) {
-            if (!$provider->isOutput()) {
-                continue;
-            }
-
-            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data()];
-            $this->count .= $provider->getCount();
-        }
-
-        return $datalist;
+        return $providers;
     }
 
     /**

@@ -6,8 +6,12 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
+use Exceedone\Exment\Services\DataImportExport\Providers\Export\ExportBatchReader;
 use Exceedone\Exment\Services\ZipService;
 use File;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class Csv extends PhpSpreadSheet
 {
@@ -95,6 +99,113 @@ class Csv extends PhpSpreadSheet
     protected function createReader()
     {
         return IOFactory::createReader('Csv');
+    }
+
+    /**
+     * Rows given one at a time are written a batch after the other ("exment.export_batch_size"
+     * rows; 0: the previous way, all the rows in one sheet in memory).
+     */
+    protected function writesRowsAsTheyCome(): bool
+    {
+        return ExportBatchReader::batchSize() > 0;
+    }
+
+    /**
+     * Write the rows to the CSV file, a batch after the other: the memory is the one of a batch,
+     * whatever the number of rows.
+     *
+     * The bytes are those of the export as it always was, because every batch is written by the
+     * same code: the same sheet of PhpSpreadsheet filled the same way (fillSheet), the same writer
+     * (createWriter). A line of a CSV depends on its own row only, but for the number of columns,
+     * which the writer takes from the widest row of the sheet; so each batch after the first has
+     * one more row in front, as wide as the first batch (the headers), which is not copied to
+     * the file.
+     *
+     * @param mixed $sheet_name
+     * @param iterable<mixed> $outputs
+     * @param string $outputPath
+     * @return void
+     */
+    protected function writeRowsAsTheyCome($sheet_name, iterable $outputs, string $outputPath)
+    {
+        $file = fopen($outputPath, 'wb');
+        if ($file === false) {
+            throw new \RuntimeException('Cannot open the file to write the CSV.');
+        }
+        $size = max(1, ExportBatchReader::batchSize());
+        try {
+            $width = null;
+            $batch = [];
+            foreach ($outputs as $output) {
+                $batch[] = $output;
+                if (count($batch) >= $size) {
+                    $width = $this->writeBatch($file, $sheet_name, $batch, $width);
+                    $batch = [];
+                }
+            }
+            if (is_null($width) || count($batch) > 0) {
+                $this->writeBatch($file, $sheet_name, $batch, $width);
+            }
+        } finally {
+            fclose($file);
+        }
+    }
+
+    /**
+     * Write one batch of rows at the end of the file.
+     *
+     * @param resource $file
+     * @param mixed $sheet_name
+     * @param array<int, mixed> $rows
+     * @param int|null $width the columns of the file; null: these are its first rows
+     * @return int the columns of the file
+     */
+    protected function writeBatch($file, $sheet_name, array $rows, ?int $width): int
+    {
+        $spreadsheet = new Spreadsheet();
+        try {
+            $sheet = new Worksheet($spreadsheet, $sheet_name);
+            if (is_null($width)) {
+                // the first rows: written as the whole file always was (the BOM of the setting first)
+                $this->fillSheet($sheet, $rows);
+                $spreadsheet->addSheet($sheet);
+                $spreadsheet->removeSheetByIndex(0);
+                $this->createWriter($spreadsheet)->save($file);
+                return Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
+            }
+
+            // the next rows: after one row as wide as the file, which is not copied
+            $this->fillSheet($sheet, array_merge([array_fill(0, $width, 'x')], $rows));
+            $spreadsheet->addSheet($sheet);
+            $spreadsheet->removeSheetByIndex(0);
+            $writer = $this->createWriter($spreadsheet);
+            $writer->setUseBOM(false);
+            $writer->setIncludeSeparatorLine(false);
+
+            $buffer = fopen('php://temp', 'w+b');
+            if ($buffer === false) {
+                throw new \RuntimeException('Cannot open a temporary stream to write the CSV.');
+            }
+            try {
+                $writer->save($buffer);
+                rewind($buffer);
+                $lineEnding = strval($writer->getLineEnding());
+                $head = strval(fread($buffer, 16 * $width + 1024));
+                $end = $lineEnding === '' ? false : strpos($head, $lineEnding);
+                if ($end === false || !str_contains(substr($head, 0, $end), 'x')) {
+                    throw new \RuntimeException('The CSV of a batch does not start with its first row.');
+                }
+                fseek($buffer, $end + strlen($lineEnding));
+                stream_copy_to_stream($buffer, $file);
+            } finally {
+                fclose($buffer);
+            }
+            return $width;
+        } finally {
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+            gc_collect_cycles();
+        }
     }
 
     /**

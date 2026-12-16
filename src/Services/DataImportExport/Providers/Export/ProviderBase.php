@@ -40,6 +40,17 @@ abstract class ProviderBase
     abstract public function data();
 
     /**
+     * The rows of data(), one at a time. The writer of the export asks for them as it writes,
+     * so a provider that reads its records in batches (DefaultTableProvider) never holds them all.
+     *
+     * @return iterable<int, mixed>
+     */
+    public function rows(): iterable
+    {
+        yield from $this->data();
+    }
+
+    /**
      * is output this sheet
      *
      * @return boolean
