@@ -232,6 +232,8 @@ class Bootstrap
             'vendor/exment/js/site-menu.js',
             'vendor/exment/js/menu-favorites.js',
             'vendor/exment/js/common.js',
+            // many YES/NO switches on one page: sized with one measurement per kind (after common.js)
+            'vendor/exment/js/switch_init.js',
             'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',
             'vendor/exment/js/cellstyle_preset.js',
