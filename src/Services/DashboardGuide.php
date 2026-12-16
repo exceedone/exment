@@ -9,16 +9,22 @@ use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Dashboard;
 use Exceedone\Exment\Model\DashboardBox;
+use Exceedone\Exment\Model\System;
 
 /**
  * What the dashboard made at the install tells whom.
  *
  * - "Guidelines" and "Exment News" are about Exment itself (its site, GitHub, the manual, the
- *   releases): for the people who run the site. The other users do not get these two boxes on
- *   the dashboard made at the install (DEFAULT_DASHBOARD). Decided when the page is drawn:
- *   the boxes stay in the database, and the system administrators see them as before. On any
- *   other dashboard the two boxes are shown to everyone as before (someone put them there).
- *   Config exment.dashboard_guide_for_all = true: shown to everyone, as before 8.0.
+ *   releases): for the people who run the site. On a site installed with 8.0.0 or later the
+ *   other users do not get these two boxes on the dashboard made at the install
+ *   (DEFAULT_DASHBOARD). Decided when the page is drawn: the boxes stay in the database, and
+ *   the system administrators see them as before. On any other dashboard the two boxes are
+ *   shown to everyone (someone put them there).
+ *   A site installed before keeps showing them to everyone: the system setting
+ *   dashboard_guide_admin_only is written at the install only (the migration
+ *   2027_04_03_000001), and a system administrator may turn it on or off (System setting).
+ *   Config exment.dashboard_guide_for_all (EXMENT_DASHBOARD_GUIDE_FOR_ALL): true = everyone,
+ *   false = the system administrators only, whatever the setting; not set = the setting.
  * - A system administrator of a site with no table of its own yet gets "3 ways to start" at
  *   the top of the "Guidelines" box.
  */
@@ -36,7 +42,7 @@ class DashboardGuide
      */
     public static function hidesBox($box, $dashboard = null): bool
     {
-        if (!$box instanceof DashboardBox || boolval(config('exment.dashboard_guide_for_all', false))) {
+        if (!$box instanceof DashboardBox || !static::adminOnly()) {
             return false;
         }
         if (DashboardBoxType::getEnumValue($box->dashboard_box_type) != DashboardBoxType::SYSTEM) {
@@ -58,6 +64,23 @@ class DashboardGuide
             return false;
         }
         return !static::isSystemAdministrator();
+    }
+
+    /**
+     * Whether the two boxes of the dashboard made at the install are for the system
+     * administrators only: what the server says (config exment.dashboard_guide_for_all, true or
+     * false), else the system setting (on for a site installed with 8.0.0 or later).
+     *
+     * @return bool
+     */
+    public static function adminOnly(): bool
+    {
+        $forAll = config('exment.dashboard_guide_for_all');
+        if (!is_null($forAll) && $forAll !== '') {
+            // "true"/"false" as a text too (a config file written by hand)
+            return !filter_var($forAll, FILTER_VALIDATE_BOOLEAN);
+        }
+        return boolval(System::dashboard_guide_admin_only());
     }
 
     /**

@@ -18,8 +18,11 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The dashboard made at the install (Services\DashboardGuide):
- * - the boxes "Guidelines" and "Exment News" are for the system administrators; the other
- *   users do not get them there (the other boxes stay), and get them on any other dashboard;
+ * - on a site installed with this version or later (the system setting written at the install),
+ *   the boxes "Guidelines" and "Exment News" are for the system administrators; the other users
+ *   do not get them there (the other boxes stay), and get them on any other dashboard;
+ * - a site installed before (no value of the setting) shows them to everyone as before;
+ * - the server may say either way (config exment.dashboard_guide_for_all);
  * - a system administrator of a site with no table of its own gets "3 ways to start" at the
  *   top of "Guidelines", each with one link.
  *
@@ -39,7 +42,7 @@ class DashboardGuideTest extends FeatureTestBase
     {
         parent::setUp();
         $this->initAllTest();
-        config(['exment.features_locked' => '', 'exment.dashboard_guide_for_all' => false]);
+        config(['exment.features_locked' => '', 'exment.dashboard_guide_for_all' => null]);
         $this->featureSettings = Features::settings();
         $this->clear();
     }
@@ -147,6 +150,28 @@ class DashboardGuideTest extends FeatureTestBase
         return 'data-suuid="' . $box->suuid . '"';
     }
 
+    /**
+     * The system setting "the guidelines and the news for the system administrators only".
+     *
+     * @param bool|null $value null: no value, as on a site installed before the setting existed
+     */
+    protected function adminOnlySetting(?bool $value): void
+    {
+        \DB::table('systems')->where('system_name', 'dashboard_guide_admin_only')->delete();
+        $this->clear();
+        if (!is_null($value)) {
+            System::dashboard_guide_admin_only($value);
+            $this->clear();
+        }
+    }
+
+    protected function migrate(): void
+    {
+        $migration = require base_path('vendor/exceedone/exment/database/migrations/2027_04_03_000001_dashboard_guide_admin_only_on_new_sites.php');
+        $migration->up();
+        $this->clear();
+    }
+
     /** No table of the site's own: every table is one of Exment's. */
     protected function noOwnTables(): void
     {
@@ -154,9 +179,50 @@ class DashboardGuideTest extends FeatureTestBase
         $this->clear();
     }
 
-    public function testAnOrdinaryUserDoesNotGetGuidelinesAndNewsOnTheDefaultDashboard(): void
+    public function testASiteInstalledBeforeShowsThemToEveryoneAsBefore(): void
     {
         [$dashboard, $guideline, $news, $other] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
+        // no value of the setting: an update writes none
+        $this->adminOnlySetting(null);
+        $this->assertFalse(DashboardGuide::adminOnly());
+
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->assertFalse(DashboardGuide::isSystemAdministrator());
+        $this->openDashboard($dashboard)
+            ->assertSee($this->drawn($guideline), false)
+            ->assertSee($this->drawn($news), false)
+            ->assertSee($this->drawn($other), false);
+        $body = strval($this->boxBody($guideline));
+        $this->assertStringContainsString(e(exmtrans('dashboard.guideline.intro')), $body);
+        $this->assertStringNotContainsString('exm-first-steps', $body);
+    }
+
+    public function testTheUpdateOfASiteWritesNoSettingAndANewSiteGetsIt(): void
+    {
+        // a site updated: it has its menu
+        $this->adminOnlySetting(null);
+        $this->assertTrue(\DB::table('admin_menu')->exists());
+        $this->migrate();
+        $this->assertFalse(\DB::table('systems')->where('system_name', 'dashboard_guide_admin_only')->exists());
+        $this->assertFalse(DashboardGuide::adminOnly());
+
+        // a value an administrator chose is not touched
+        $this->adminOnlySetting(false);
+        $this->migrate();
+        $this->assertFalse(DashboardGuide::adminOnly());
+
+        // a new site: the migrations run before the system template makes the menu
+        $this->adminOnlySetting(null);
+        \DB::table('admin_menu')->delete();
+        $this->migrate();
+        $this->assertSame('1', strval(\DB::table('systems')->where('system_name', 'dashboard_guide_admin_only')->value('system_value')));
+        $this->assertTrue(DashboardGuide::adminOnly());
+    }
+
+    public function testOnANewSiteAnOrdinaryUserDoesNotGetGuidelinesAndNewsOnTheDefaultDashboard(): void
+    {
+        [$dashboard, $guideline, $news, $other] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
+        $this->adminOnlySetting(true);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertFalse(DashboardGuide::isSystemAdministrator());
@@ -175,6 +241,7 @@ class DashboardGuideTest extends FeatureTestBase
     public function testASystemAdministratorGetsThemAsBefore(): void
     {
         [$dashboard, $guideline, $news, $other] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
+        $this->adminOnlySetting(true);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertTrue(DashboardGuide::isSystemAdministrator());
@@ -188,6 +255,7 @@ class DashboardGuideTest extends FeatureTestBase
     public function testOnAnotherDashboardEveryoneGetsThem(): void
     {
         [$dashboard, $guideline, $news] = $this->dashboardWithBoxes('s14_another_dashboard');
+        $this->adminOnlySetting(true);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->openDashboard($dashboard)
@@ -199,21 +267,66 @@ class DashboardGuideTest extends FeatureTestBase
         $this->assertStringNotContainsString('exm-first-steps', $body);
     }
 
-    public function testTheConfigShowsThemToEveryoneAsBefore(): void
+    public function testTheServerSaysEitherWayWhateverTheSetting(): void
     {
         [$dashboard, $guideline, $news] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
-        config(['exment.dashboard_guide_for_all' => true]);
 
+        // a new site that wants them for everyone
+        $this->adminOnlySetting(true);
+        config(['exment.dashboard_guide_for_all' => true]);
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->openDashboard($dashboard)
             ->assertSee($this->drawn($guideline), false)
             ->assertSee($this->drawn($news), false);
         $this->assertStringContainsString(e(exmtrans('dashboard.guideline.intro')), strval($this->boxBody($guideline)));
+
+        // a site installed before that wants them for the system administrators only
+        $this->adminOnlySetting(null);
+        config(['exment.dashboard_guide_for_all' => false]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->openDashboard($dashboard)
+            ->assertDontSee($this->drawn($guideline), false)
+            ->assertDontSee($this->drawn($news), false);
+        $this->assertNull($this->boxBody($guideline));
+
+        // as a text, and not set
+        config(['exment.dashboard_guide_for_all' => 'false']);
+        $this->assertTrue(DashboardGuide::adminOnly());
+        config(['exment.dashboard_guide_for_all' => 'true']);
+        $this->assertFalse(DashboardGuide::adminOnly());
+        config(['exment.dashboard_guide_for_all' => null]);
+        $this->assertFalse(DashboardGuide::adminOnly(), 'not set: the setting (none here)');
+        $this->adminOnlySetting(true);
+        $this->assertTrue(DashboardGuide::adminOnly(), 'not set: the setting');
+    }
+
+    public function testTheSwitchIsOnTheSystemSettingAndTheManualLinkFollowsTheLanguage(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->get(admin_url('system') . '?advanced=1')->assertOk()
+            ->assertSee('name="dashboard_guide_admin_only"', false)
+            ->assertSee(exmtrans('system.dashboard_guide_admin_only'));
+
+        // the manual: by the helper of the help links (the Japanese manual for ja), not a fixed address
+        $locale = config('app.locale');
+        try {
+            foreach (['ja', 'en'] as $language) {
+                config(['app.locale' => $language]);
+                $html = view('exment::dashboard.system.guideline')->render();
+                $this->assertStringContainsString('<a href="' . e(getManualUrl()) . '" target="_blank">', $html, $language);
+            }
+            config(['app.locale' => 'ja']);
+            $this->assertStringContainsString('/ja', getManualUrl());
+        } finally {
+            config(['app.locale' => $locale]);
+        }
     }
 
     public function testASiteWithTablesHasNoThreeWays(): void
     {
         [, $guideline] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
+        // whatever the setting: a site installed before, with its tables
+        $this->adminOnlySetting(null);
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertTrue(DashboardGuide::hasOwnTables(), 'the test data has tables of its own');

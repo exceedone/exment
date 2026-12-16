@@ -146,6 +146,10 @@ class Define
 
         'userview_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
         'userdashboard_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
+        // "Guidelines" and "Exment News" of the dashboard made at the install: for the system
+        // administrators only (Services\DashboardGuide). Off on a site that has no value (a site
+        // installed before 8.0.0 keeps showing them to everyone); a new site is installed with it on
+        'dashboard_guide_admin_only' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],
 
         // public form ----------------------------------------------------
         'publicform_available' => ['type' => 'boolean', 'default' => false, 'group' => 'advanced'],

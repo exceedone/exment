@@ -382,6 +382,11 @@ class SystemController extends AdminControllerBase
             ->default(0)
             ->help(exmtrans("system.help.userdashboard_available"));
 
+        // "Guidelines" and "Exment News" of the dashboard made at the install (Services\DashboardGuide)
+        $form->switchbool('dashboard_guide_admin_only', exmtrans("system.dashboard_guide_admin_only"))
+            ->default(0)
+            ->help(exmtrans("system.help.dashboard_guide_admin_only"));
+
         $form->switchbool('userview_available', exmtrans("system.userview_available"))
             ->default(0)
             ->help(exmtrans("system.help.userview_available"));
