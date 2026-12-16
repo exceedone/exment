@@ -22,7 +22,7 @@ class LazyDatePickerTest extends UnitTestBase
     {
         foreach (['src/Web/ts/datepicker_lazy.ts', 'public/vendor/exment/js/datepicker_lazy.js'] as $path) {
             $this->assertSame(1, preg_match("/ATTRIBUTE = '([a-z-]+)';/", $this->read($path), $m), $path);
-            $this->assertSame('data-exment-lazy-picker', $m[1], $path);
+            $this->assertSame('data-exment-lazy-picker', $m[1] ?? null, $path);
         }
 
         // date, datetime and time: Datetime and Time extend Date and keep its options
