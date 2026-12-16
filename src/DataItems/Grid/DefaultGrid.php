@@ -87,6 +87,14 @@ class DefaultGrid extends GridBase
         // create grid
         $this->setGrid($grid);
 
+        // A sort by something that is not a column of the list (a hand-made
+        // url, the key of a header cell, a column the view no longer has):
+        // dropped, and the list keeps the order it has without a sort.
+        if ($this->dropUnknownSort($grid) && !$this->modal) {
+            $this->custom_view->sortModel($grid->model());
+            \Exceedone\Exment\Services\ListOrder::applyDefault($grid->model(), $this->custom_table, $this->custom_view);
+        }
+
         // manage row action
         $this->manageRowAction($grid);
 
@@ -298,6 +306,61 @@ class DefaultGrid extends GridBase
 
         // set with
         $custom_table->setQueryWith($grid->model(), $this->custom_view);
+    }
+
+
+    /**
+     * Take a sort the grid cannot do out of the request.
+     *
+     * The grid (Grid\Model::setSort()) sorts by a column of the list through
+     * its sort callback. Any other value of `_sort[column]` goes to the query
+     * as it is: `orderBy('<value>')`. Laravel quotes it as a column name, so
+     * nothing but a column name can get in, but a name the table does not
+     * have - the `ckey_...` key of a header cell, a column taken out of the
+     * view since the url was saved - stops the list with an SQL error
+     * ("Unknown column") instead of showing it.
+     *
+     * Kept: the sort name of a column of the grid (what the headers send),
+     * and a column of the table itself (`id`, `created_at`, ...,
+     * `<table>.id`, `value->...`), which sorted before and still does.
+     *
+     * @param Grid $grid the grid, with its columns set
+     * @return bool true when the sort was dropped
+     */
+    protected function dropUnknownSort($grid): bool
+    {
+        $name = $grid->model()->getSortName();
+        $sort = request()->get($name);
+        if (!is_array($sort) || empty($sort['column']) || empty($sort['type'])) {
+            return false;
+        }
+        $column = $sort['column'];
+        if (is_string($column)) {
+            foreach ($grid->columns() as $gridColumn) {
+                if ($gridColumn->getSortName() == $column) {
+                    return false;
+                }
+            }
+
+            // a column of the table, with or without the name of the table
+            $db_table_name = getDBTableName($this->custom_table);
+            $target = $column;
+            $prefix = $db_table_name . '.';
+            if (strpos($target, $prefix) === 0) {
+                $target = substr($target, strlen($prefix));
+            }
+            $target = explode('->', $target)[0];
+            if ($target !== '' && strpos($target, '.') === false) {
+                $columns = \Schema::connection($grid->model()->eloquent()->getConnectionName())->getColumnListing($db_table_name);
+                if (in_array(strtolower($target), array_map('strtolower', $columns), true)) {
+                    return false;
+                }
+            }
+        }
+
+        request()->query->remove($name);
+        request()->request->remove($name);
+        return true;
     }
 
 
