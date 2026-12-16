@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Services\DataImportExport;
 
 class ImportCommand extends Command
@@ -81,6 +82,10 @@ class ImportCommand extends Command
                 unset($files[$key]);
             }
 
+            // The zip of an export "with comments" has the file "comment.csv": the comments of the
+            // exported rows, for reading only. The import of the zip from the screen ignores it; so here.
+            $files = $this->withoutCommentsOfExport($files);
+
             $this->line(exmtrans('command.import.file_count').count($files));
 
             foreach ($files as $index => $file) {
@@ -128,5 +133,63 @@ class ImportCommand extends Command
         }
 
         return 0;
+    }
+
+    /**
+     * The files without the "comment.csv" of an export with comments (Providers\Export\CommentProvider).
+     *
+     * That file was imported as the rows of the system table "comment": the comments were written
+     * again, to the rows of the same id (other rows on another site). A "comment.csv" of the table
+     * "comment" itself ("exment:export comment") has the column "deleted_at" and not "created_user",
+     * and is imported as before.
+     *
+     * @param array<int, \SplFileInfo> $files
+     * @return array<int, \SplFileInfo>
+     */
+    protected function withoutCommentsOfExport(array $files): array
+    {
+        foreach ($files as $key => $file) {
+            $file_name = $file->getFileName();
+            if (file_ext_strip($file_name) !== SystemTableName::COMMENT
+                || strtolower(strval(file_ext($file_name))) !== 'csv') {
+                continue;
+            }
+            $path = $file->getRealPath();
+            if (is_string($path) && $this->isCommentsOfExport($path)) {
+                unset($files[$key]);
+            }
+        }
+        return $files;
+    }
+
+    /**
+     * Whether the csv file has the columns of the comments of an export (the first row: the names
+     * of the columns, with "created_user" and "updated_user" in place of "deleted_at").
+     */
+    protected function isCommentsOfExport(string $path): bool
+    {
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return false;
+        }
+        try {
+            $line = fgets($handle);
+        } finally {
+            fclose($handle);
+        }
+        if (!is_string($line)) {
+            return false;
+        }
+        // the BOM of the setting "export_append_csv_bom"
+        if (strncmp($line, "\xEF\xBB\xBF", 3) === 0) {
+            $line = substr($line, 3);
+        }
+        $names = array_map(function ($name) {
+            return trim(strval($name));
+        }, str_getcsv($line, ',', '"', ''));
+
+        return in_array('created_user', $names, true)
+            && in_array('updated_user', $names, true)
+            && !in_array('deleted_at', $names, true);
     }
 }
