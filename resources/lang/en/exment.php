@@ -2686,6 +2686,11 @@ If it was not you, change your password and tell the administrators.",
             'status_changed' => 'This action cannot be performed. Another user may have executed the workflow.',
         ],
         
+        'my_tasks' => [
+            'label' => 'Waiting for me',
+            'help' => 'Show only the data waiting for your action (an approval, for example).',
+            'help_on' => 'Show all the data again.',
+        ],
         'bulk' => [
             'title' => 'Run Workflow',
             'submit' => 'Run',
@@ -5172,9 +5177,19 @@ If it was not you, change your password and tell the administrators.",
     ],
 
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'There is no data yet.',
+            'create_guide' => 'Press ":new" to add data.',
+            'no_match' => 'No data matches the conditions.',
+            'no_match_view' => 'No data matches the conditions of this view.',
+            'clear_filter' => 'Clear the conditions',
+        ],
         'back_to_list' => 'Back to the list',
         'document_replace' => 'Replace',
         'document_replaced' => 'Replaced. Press "Version :no" to see the earlier files.',
+        'search_no_target' => 'This table has no column to search. Set ":index" and ":freeword" to YES in the column settings to search.',
+        'search_no_target_setting' => 'Column settings',
+        'select_search_no_target' => 'Typing here finds nothing: the table ":table" has no column to search. Set ":index" and ":freeword" to YES in its column settings to search by typing.',
         'document_replace_help' => 'Replace with a new file. The current file is kept as an older version.',
         'document_version_no' => 'Version :no',
         'document_versions' => 'Older versions',

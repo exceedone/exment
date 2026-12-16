@@ -59,6 +59,48 @@ class Date extends CustomItem
         return config('admin.date_format');
     }
 
+    /**
+     * The column to sort a view by: the index column itself, without CAST.
+     *
+     * The index column of a date / datetime / time column holds the text the save writes
+     * (saving(): 'Y-m-d', 'Y-m-d H:i:s', 'H:i:s' - fixed width, zero padded), so the order of
+     * the text is the order of the dates, and NULL (no value) keeps its place. With
+     * `CAST(<column> AS date)` the index of the column could not be used and a sort read
+     * every row. The filters of these columns compare the text already (whereDateMarkExment).
+     *
+     * A value that was not written by a save (not in the form above) is placed as text, not as
+     * the date the CAST would read from it; `exment.sort_date_cast` brings the CAST back.
+     *
+     * @return string
+     */
+    public function getSortWrapTableColumn(): string
+    {
+        if ($this->sortsByStoredText()) {
+            // the key of the cast (the index column, or the typed column of a table reading the
+            // typed columns), resolved once as CustomItem::getSortWrapTableColumn() does
+            $source = (string)$this->getCastSourceColumnName();
+            if ($source !== '') {
+                return \Exment::wrapColumn($this->getTableColumn($source));
+            }
+        }
+        return parent::getSortWrapTableColumn();
+    }
+
+    /**
+     * Whether the sort uses the stored text: a column with the search index, on MySQL / MariaDB
+     * (SQL Server keeps the CAST: its computed column has no index), unless the setting asks
+     * for the CAST.
+     *
+     * @return bool
+     */
+    protected function sortsByStoredText(): bool
+    {
+        if (!boolval($this->indexEnabled()) || \Exment::isSqlServer()) {
+            return false;
+        }
+        return !boolval(config('exment.sort_date_cast', false));
+    }
+
     // @phpstan-ignore-next-line
     public function saving()
     {
@@ -122,6 +164,9 @@ class Date extends CustomItem
             $field->setInternal(true);
         } else {
             $field->options(['useCurrent' => false]);
+            // the calendar of this input is made when the input is first used, not when the form is
+            // drawn (public/vendor/exment/js/datepicker_lazy.js): a child table has one a row and column
+            $field->attribute('data-exment-lazy-picker', '1');
         }
     }
 

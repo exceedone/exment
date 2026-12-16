@@ -2604,6 +2604,11 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'nextuser_not_found' => 'Không tồn tại người xử lý tiếp theo. Vui lòng liên hệ quản trị viên.',
             'status_changed' => 'Không thể thực thi hành động này. Có thể người dùng khác đã thực thi quy trình làm việc.',
         ],
+        'my_tasks' => [
+            'label' => 'Đang chờ tôi',
+            'help' => 'Chỉ hiển thị dữ liệu đang chờ bạn xử lý (ví dụ: phê duyệt).',
+            'help_on' => 'Hiển thị lại tất cả dữ liệu.',
+        ],
         'bulk' => [
             'title' => 'Thực thi quy trình làm việc',
             'submit' => 'Thực thi',
@@ -5142,9 +5147,19 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'description' => 'Thiết lập mã vạch JAN cho bảng này.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'Chưa có dữ liệu.',
+            'create_guide' => 'Nhấn ":new" để thêm dữ liệu.',
+            'no_match' => 'Không có dữ liệu nào khớp với điều kiện.',
+            'no_match_view' => 'Không có dữ liệu nào khớp với điều kiện của chế độ xem này.',
+            'clear_filter' => 'Bỏ điều kiện',
+        ],
         'back_to_list' => 'Quay lại danh sách',
         'document_replace' => 'Thay thế',
         'document_replaced' => 'Đã thay thế. Nhấn "Phiên bản :no" để xem các tệp trước đó.',
+        'search_no_target' => 'Bảng này không có cột nào để tìm kiếm. Hãy đặt ":index" và ":freeword" thành YES trong cài đặt cột để tìm kiếm.',
+        'search_no_target_setting' => 'Cài đặt cột',
+        'select_search_no_target' => 'Nhập vào đây sẽ không tìm thấy gì: bảng ":table" không có cột nào để tìm kiếm. Hãy đặt ":index" và ":freeword" thành YES trong cài đặt cột của bảng đó để tìm bằng cách nhập.',
         'document_replace_help' => 'Thay thế bằng tệp mới. Tệp hiện tại được giữ lại làm phiên bản cũ.',
         'document_version_no' => 'Phiên bản :no',
         'document_versions' => 'Các phiên bản cũ',

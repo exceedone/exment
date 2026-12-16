@@ -1,4 +1,9 @@
 (function ($) {
+    // The handlers on the document are set once for a selector and its options. $.numberformat() is called
+    // again after every page change by PJAX (CommonEvent.AddEvent), and each call used to add the four
+    // handlers below once more: they piled up on the document, and one change of a number input (or one
+    // submit of a form) ran them as many times as pages had been opened.
+    var registered = {};
     $.numberformat = function (selector, options) {
         var $elem = $(selector);
         // option
@@ -22,39 +27,48 @@
             var v = rmcomma(val);
             return v.replace(/(\d)(?=(?:\d{3}){2,}(?:\.|$))|(\d)(\d{3}(?:\.\d*)?$)/g, '$1$2' + setting.separator + '$3');
         };
-        // make the string formatted on changed
-        $(document).on('change', selector, {}, function () {
-            if ($(this).prop('readonly') && !setting.readonly) {
-                return;
+        // a selector that is not a string has no key: its handlers are set on every call, as before
+        var key = typeof selector === 'string' ? selector + '\n' + JSON.stringify(setting) : null;
+        if (key === null || !registered[key]) {
+            if (key !== null) {
+                registered[key] = true;
             }
-            var val = $(this).val();
-            $(this).val(fmcomma($(this).val()))
-                .css({
-                textAlign: setting.align
+            // make the string formatted on changed
+            $(document).on('change', selector, {}, function () {
+                if ($(this).prop('readonly') && !setting.readonly) {
+                    return;
+                }
+                var val = $(this).val();
+                $(this).val(fmcomma($(this).val()))
+                    .css({
+                    textAlign: setting.align
+                });
             });
-        }).change();
-        // Move caret to end of string on focused
-        $(document).on('focus', selector, {}, function () {
-            if ($(this).prop('readonly') && !setting.readonly) {
-                return;
-            }
-            var v = $(this).val();
-            $(this).val('').val(rmcomma(v));
-        });
-        // format number on blur
-        $(document).on('blur', selector, {}, function () {
-            if ($(this).prop('readonly') && !setting.readonly) {
-                return;
-            }
-            var v = $(this).val();
-            $(this).val(fmcomma(v));
-        });
-        // Remove comma on submit
-        $(document).on('submit', 'form', {}, function () {
-            $(this).find('input').filter(selector).each(function () {
-                $(this).val(rmcomma($(this).val()));
+            // Move caret to end of string on focused
+            $(document).on('focus', selector, {}, function () {
+                if ($(this).prop('readonly') && !setting.readonly) {
+                    return;
+                }
+                var v = $(this).val();
+                $(this).val('').val(rmcomma(v));
             });
-        });
+            // format number on blur
+            $(document).on('blur', selector, {}, function () {
+                if ($(this).prop('readonly') && !setting.readonly) {
+                    return;
+                }
+                var v = $(this).val();
+                $(this).val(fmcomma(v));
+            });
+            // Remove comma on submit
+            $(document).on('submit', 'form', {}, function () {
+                $(this).find('input').filter(selector).each(function () {
+                    $(this).val(rmcomma($(this).val()));
+                });
+            });
+        }
+        // as before, on every call (it was chained to the 'change' handler above)
+        $(document).change();
         // add comma
         $elem.each(function () {
             // Do something to each element here.

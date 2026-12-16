@@ -339,6 +339,14 @@ class CustomValueController extends AdminControllerTableBase
 
             $row = new Row($grid);
             $row->class([static::CLASSNAME_CUSTOM_VALUE_GRID, static::CLASSNAME_CUSTOM_VALUE_PREFIX . $this->custom_table->table_name]);
+            // a list with no row says what to do next. After the grid: it is rendered when the grid
+            // has read its page, so nothing is counted twice
+            if ($grid instanceof Grid && $grid_item instanceof \Exceedone\Exment\DataItems\Grid\DefaultGrid) {
+                $hint = $grid_item->emptyListHint($grid);
+                if (!is_null($hint)) {
+                    $row->column(12, $hint);
+                }
+            }
             $row->attribute([
                 static::DATANAME_CUSTOM_VIEW_ID => $this->custom_view->id,
                 static::DATANAME_CUSTOM_VIEW_SUUID => $this->custom_view->suuid,

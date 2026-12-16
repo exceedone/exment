@@ -2604,6 +2604,11 @@ IP 地址: :ip
             'nextuser_not_found' => '下一处理用户不存在。请联系管理员。',
             'status_changed' => '无法执行此操作。其他用户可能已执行了工作流。',
         ],
+        'my_tasks' => [
+            'label' => '待我处理',
+            'help' => '只显示等待您处理（例如审批）的数据。',
+            'help_on' => '重新显示全部数据。',
+        ],
         'bulk' => [
             'title' => '执行工作流',
             'submit' => '执行',
@@ -5142,9 +5147,19 @@ IP 地址: :ip
         'description' => '设置此表的 JAN 条形码。',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => '还没有数据。',
+            'create_guide' => '按“:new”即可添加数据。',
+            'no_match' => '没有符合条件的数据。',
+            'no_match_view' => '没有符合此视图条件的数据。',
+            'clear_filter' => '清除条件',
+        ],
         'back_to_list' => '返回列表',
         'document_replace' => '替换',
         'document_replaced' => '已替换。按“版本 :no”可在列表中打开之前的文件。',
+        'search_no_target' => '此表没有可搜索的列。在列设置中将“:index”和“:freeword”设为 YES 后即可搜索。',
+        'search_no_target_setting' => '列设置',
+        'select_search_no_target' => '在此输入找不到任何候选：引用的表“:table”没有可搜索的列。在其列设置中将“:index”和“:freeword”设为 YES 后即可通过输入查找。',
         'document_replace_help' => '替换为新文件。当前文件将作为旧版本保留。',
         'document_version_no' => '版本 :no',
         'document_versions' => '旧版本',

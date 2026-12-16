@@ -2604,6 +2604,11 @@ IP 주소: :ip
             'nextuser_not_found' => '다음 작업 사용자가 존재하지 않습니다. 관리자에게 문의하십시오.',
             'status_changed' => '이 액션을 실행할 수 없습니다. 다른 사용자가 워크플로를 실행했을 수 있습니다.',
         ],
+        'my_tasks' => [
+            'label' => '내 처리 대기',
+            'help' => '내가 다음에 처리할(승인 등) 데이터만 표시합니다.',
+            'help_on' => '모든 데이터를 다시 표시합니다.',
+        ],
         'bulk' => [
             'title' => '워크플로 실행',
             'submit' => '실행',
@@ -5142,9 +5147,19 @@ IP 주소: :ip
         'description' => '이 테이블의 JAN 바코드를 설정합니다.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => '아직 데이터가 없습니다.',
+            'create_guide' => '":new" 버튼으로 등록할 수 있습니다.',
+            'no_match' => '조건에 맞는 데이터가 없습니다.',
+            'no_match_view' => '이 뷰의 조건에 맞는 데이터가 없습니다.',
+            'clear_filter' => '조건 해제',
+        ],
         'back_to_list' => '목록으로 돌아가기',
         'document_replace' => '교체',
         'document_replaced' => '교체했습니다. 이전 파일은 "버전 :no"를 누르면 볼 수 있습니다.',
+        'search_no_target' => '이 테이블에는 검색할 수 있는 열이 없습니다. 열 설정에서 ":index"와 ":freeword"를 YES로 하면 검색할 수 있습니다.',
+        'search_no_target_setting' => '열 설정',
+        'select_search_no_target' => '여기에 입력해도 후보가 나오지 않습니다. 참조 대상 테이블 ":table"에 검색할 수 있는 열이 없기 때문입니다. 해당 열 설정에서 ":index"와 ":freeword"를 YES로 하면 입력하여 찾을 수 있습니다.',
         'document_replace_help' => '새 파일로 교체합니다. 현재 파일은 이전 버전으로 보관됩니다.',
         'document_version_no' => '버전 :no',
         'document_versions' => '이전 버전',

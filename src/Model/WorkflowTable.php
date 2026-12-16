@@ -49,6 +49,45 @@ class WorkflowTable extends ModelBase
     ];
 
 
+    protected static function boot()
+    {
+        parent::boot();
+
+        // a workflow starts on a table: a list of the table that still has the columns Exment gave
+        // it shows the status of the workflow (CustomView::showWorkflowStatus()). Lists somebody
+        // saved, lists of templates and lists made before are not touched
+        static::saved(function ($model) {
+            if (!($model instanceof WorkflowTable) || !$model->startedToday()) {
+                return;
+            }
+            try {
+                CustomView::showWorkflowStatus($model->custom_table_id);
+            } catch (\Throwable $e) {
+                // a list without the column is no reason to stop the workflow from starting
+                \Log::warning('[Exment] the status of the workflow was not added to the list: ' . $e->getMessage());
+            }
+        });
+    }
+
+    /**
+     * Whether this row makes its workflow the one of the table today: active, inside its dates, and
+     * the workflow set up (the conditions of Workflow::getWorkflowByTable(), read from the database).
+     */
+    public function startedToday(): bool
+    {
+        if (!boolval($this->active_flg)) {
+            return false;
+        }
+        $today = Carbon::today();
+        if (!is_nullorempty($this->active_start_date) && $today->lt(new Carbon($this->active_start_date))) {
+            return false;
+        }
+        if (!is_nullorempty($this->active_end_date) && $today->gt(new Carbon($this->active_end_date))) {
+            return false;
+        }
+        return Workflow::query()->where('id', $this->workflow_id)->where('setting_completed_flg', true)->exists();
+    }
+
     /**
      * @return BelongsTo<Workflow, $this>
      */

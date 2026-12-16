@@ -22,9 +22,14 @@ abstract class PhpSpreadSheet extends FormatBase
         $spreadsheet = new Spreadsheet();
         $sheet_name = null;
         $outputPath = null;
+        // a file that is not a zip was written from rows given one at a time (writeRowsAsTheyCome)
+        $written = false;
+        $first = true;
         foreach ($this->datalist as $index => $data) {
             $sheet_name = array_get($data, 'name');
             $outputs = array_get($data, 'outputs');
+            $isFirst = $first;
+            $first = false;
 
             // if output as zip, change file name.
             if ($this->isOutputAsZip()) {
@@ -35,33 +40,34 @@ abstract class PhpSpreadSheet extends FormatBase
                 $outputPath = $this->getTmpFilePath($this->getFileName());
             }
 
-            $sheet = new Worksheet($spreadsheet, $sheet_name);
-            $sheet->fromArray($outputs, null, 'A1', false);
-
-            // set autosize
-            if (count($outputs) > 0) {
-                // convert folmula cell to string
-                $highestRow = $sheet->getHighestRow();
-                $highestColumn = $sheet->getHighestColumn();
-                $highestColumnIndex = Cell\Coordinate::columnIndexFromString($highestColumn);
-                for ($row = 1; $row <= $highestRow; ++$row) {
-                    for ($col = 1; $col <= $highestColumnIndex; ++$col) {
-                        // by its address ("B3"): getCellByColumnAndRow() is gone in PhpSpreadsheet 2 (ISS00170)
-                        $cell = $sheet->getCell(Cell\Coordinate::stringFromColumnIndex($col) . $row);
-                        if (strpos_ex($cell->getValue(), '=') === 0) {
-                            $cell->setDataType(Cell\DataType::TYPE_STRING);
-                        }
-                        // set percent last, set as string
-                        elseif (rstrpos($cell->getValue(), '%') === 0) {
-                            $cell->setDataType(Cell\DataType::TYPE_STRING);
-                        }
+            // rows given one at a time (ProviderBase::rows()), and a format written a row after
+            // the other (csv): written a batch at a time, never all in memory
+            if ($outputs instanceof \Traversable && $this->writesRowsAsTheyCome()) {
+                if ($this->isOutputAsZip()) {
+                    $this->writeRowsAsTheyCome($sheet_name, $outputs, $outputPath);
+                    $files[] = [
+                        'name' => $this->getRealFileName($sheet_name),
+                        'path' => $outputPath,
+                    ];
+                } elseif ($isFirst) {
+                    // one file that is not a zip is its first sheet (what the writer saves)
+                    $this->writeRowsAsTheyCome($sheet_name, $outputs, $outputPath);
+                    $written = true;
+                } else {
+                    // the other sheets are not in the file; read as before (their count)
+                    foreach ($outputs as $unused) {
+                        continue;
                     }
                 }
-                $counts = count($outputs[0]);
-                for ($i = 0; $i < $counts; $i++) {
-                    $sheet->getColumnDimension(getCellAlphabet($i + 1))->setAutoSize(true);
-                }
+                continue;
             }
+            if ($outputs instanceof \Traversable) {
+                // xlsx: the library writes the file from all its cells
+                $outputs = iterator_to_array($outputs, false);
+            }
+
+            $sheet = new Worksheet($spreadsheet, $sheet_name);
+            $this->fillSheet($sheet, $outputs);
 
             if ($this->isOutputAsZip()) {
                 $spreadsheet->addSheet($sheet);
@@ -84,10 +90,12 @@ abstract class PhpSpreadSheet extends FormatBase
         }
 
         if (!$this->isOutputAsZip()) {
-            $spreadsheet->removeSheetByIndex(0);
+            if (!$written) {
+                $spreadsheet->removeSheetByIndex(0);
 
-            $writer = $this->createWriter($spreadsheet);
-            $writer->save($outputPath);
+                $writer = $this->createWriter($spreadsheet);
+                $writer->save($outputPath);
+            }
             $files[] = [
                 'name' => $this->getFileName(),
                 'path' => $outputPath,
@@ -98,6 +106,66 @@ abstract class PhpSpreadSheet extends FormatBase
         $this->createDownloadFile($files);
 
         return $files;
+    }
+
+    /**
+     * Put the rows into the sheet, as the export writes them: a text starting with "=" or ending
+     * with "%" stays a text, the columns sized to their content.
+     *
+     * @param Worksheet $sheet
+     * @param array<mixed> $outputs
+     * @return void
+     */
+    protected function fillSheet(Worksheet $sheet, array $outputs)
+    {
+        $sheet->fromArray($outputs, null, 'A1', false);
+
+        // set autosize
+        if (count($outputs) > 0) {
+            // convert folmula cell to string
+            $highestRow = $sheet->getHighestRow();
+            $highestColumn = $sheet->getHighestColumn();
+            $highestColumnIndex = Cell\Coordinate::columnIndexFromString($highestColumn);
+            for ($row = 1; $row <= $highestRow; ++$row) {
+                for ($col = 1; $col <= $highestColumnIndex; ++$col) {
+                    // by its address ("B3"): getCellByColumnAndRow() is gone in PhpSpreadsheet 2 (ISS00170)
+                    $cell = $sheet->getCell(Cell\Coordinate::stringFromColumnIndex($col) . $row);
+                    if (strpos_ex($cell->getValue(), '=') === 0) {
+                        $cell->setDataType(Cell\DataType::TYPE_STRING);
+                    }
+                    // set percent last, set as string
+                    elseif (rstrpos($cell->getValue(), '%') === 0) {
+                        $cell->setDataType(Cell\DataType::TYPE_STRING);
+                    }
+                }
+            }
+            $counts = count($outputs[0]);
+            for ($i = 0; $i < $counts; $i++) {
+                $sheet->getColumnDimension(getCellAlphabet($i + 1))->setAutoSize(true);
+            }
+        }
+    }
+
+    /**
+     * Whether this format writes rows given one at a time a batch after the other (csv), so the
+     * rows of a large export are never all in memory. xlsx: no, the library needs all the cells.
+     */
+    protected function writesRowsAsTheyCome(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Write the rows to the file, a batch after the other (see writesRowsAsTheyCome).
+     *
+     * @param mixed $sheet_name
+     * @param iterable<mixed> $outputs
+     * @param string $outputPath
+     * @return void
+     */
+    protected function writeRowsAsTheyCome($sheet_name, iterable $outputs, string $outputPath)
+    {
+        throw new \LogicException('This format does not write rows as they come.');
     }
 
     /**

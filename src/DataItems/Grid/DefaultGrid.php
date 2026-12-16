@@ -122,6 +122,24 @@ class DefaultGrid extends GridBase
 
 
     /**
+     * What to do next when the list has no row: put after the grid, in the same row of the page
+     * (it is rendered after the grid, when the grid has read its page). Null on the "choose"
+     * dialog and on a preview.
+     *
+     * @param Grid $grid the grid made by grid()
+     * @return \Exceedone\Exment\Grid\EmptyListHint|null
+     */
+    public function emptyListHint(Grid $grid)
+    {
+        if ($this->modal || $this->preview) {
+            return null;
+        }
+        return new \Exceedone\Exment\Grid\EmptyListHint($grid, $this->custom_table, $this->custom_view, function () {
+            return array_column($this->filterChipPairs, 'key');
+        });
+    }
+
+    /**
      * Get database query
      *
      * @param \Illuminate\Database\Query\Builder|\Illuminate\Database\Schema\Builder $query
@@ -426,6 +444,12 @@ class DefaultGrid extends GridBase
                 $eloquent->setSearchQueryOrWhere($model, $input, ['searchDocument' => true,]);
             }
         }, 'left');
+        // a word searched on a table with nothing to search: say so next to the box
+        if (!$ajax) {
+            $grid->tools(function (Grid\Tools $tools) {
+                $tools->append(new GridTools\GridSearchNoTarget($this->custom_table, !$this->modal), 'left');
+            });
+        }
 
         $grid->filter(function ($filter) use ($ajax) {
             $filter->disableIdFilter();
@@ -718,6 +742,12 @@ class DefaultGrid extends GridBase
 
             // the buttons of an application (ScreenExtensions data_grid.tools)
             \Exceedone\Exment\Services\ScreenExtensions::call('data_grid.tools', $tools, $this->custom_table, $this->custom_view);
+
+            // a table with a workflow: the data waiting for the user, in one click (the filter
+            // "work users" of the filter panel, which is closed at first)
+            if (GridTools\GridMyWorkflowTasks::available($this->custom_table, $this->custom_view)) {
+                $tools->append(new GridTools\GridMyWorkflowTasks($this->custom_table, $this->custom_view));
+            }
 
             if ($this->custom_table->enableViewMenuButton()) {
                 /** @phpstan-ignore-next-line append() expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\CustomViewMenuButton given */

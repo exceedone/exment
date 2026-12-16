@@ -2604,6 +2604,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'nextuser_not_found' => 'Der nächste Bearbeiter existiert nicht. Bitte wenden Sie sich an den Administrator.',
             'status_changed' => 'Diese Aktion kann nicht ausgeführt werden. Möglicherweise hat ein anderer Benutzer den Workflow bereits ausgeführt.',
         ],
+        'my_tasks' => [
+            'label' => 'Wartet auf mich',
+            'help' => 'Nur die Daten anzeigen, die auf Ihre Aktion warten (zum Beispiel eine Genehmigung).',
+            'help_on' => 'Wieder alle Daten anzeigen.',
+        ],
         'bulk' => [
             'title' => 'Workflow ausführen',
             'submit' => 'Ausführen',
@@ -5142,9 +5147,19 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'description' => 'Legen Sie den JAN-Barcode für diese Tabelle fest.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'Es gibt noch keine Daten.',
+            'create_guide' => 'Mit „:new“ können Sie Daten hinzufügen.',
+            'no_match' => 'Keine Daten entsprechen den Bedingungen.',
+            'no_match_view' => 'Keine Daten entsprechen den Bedingungen dieser Ansicht.',
+            'clear_filter' => 'Bedingungen entfernen',
+        ],
         'back_to_list' => 'Zurück zur Liste',
         'document_replace' => 'Ersetzen',
         'document_replaced' => 'Ersetzt. Klicken Sie auf „Version :no“, um die früheren Dateien zu sehen.',
+        'search_no_target' => 'Diese Tabelle hat keine durchsuchbare Spalte. Stellen Sie in den Spalteneinstellungen „:index“ und „:freeword“ auf JA, um zu suchen.',
+        'search_no_target_setting' => 'Spalteneinstellungen',
+        'select_search_no_target' => 'Die Eingabe findet hier nichts: Die Tabelle „:table“ hat keine durchsuchbare Spalte. Stellen Sie in deren Spalteneinstellungen „:index“ und „:freeword“ auf JA, um per Eingabe zu suchen.',
         'document_replace_help' => 'Durch eine neue Datei ersetzen. Die aktuelle Datei wird als ältere Version aufbewahrt.',
         'document_version_no' => 'Version :no',
         'document_versions' => 'Ältere Versionen',

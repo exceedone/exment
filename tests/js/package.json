@@ -1,0 +1,9 @@
+{
+    "name": "exment-js-tests",
+    "private": true,
+    "description": "Packages for the tests of the js that need a page: a DOM without a browser (jsdom) and jQuery (not published). npm ci, then: node --test tests/js/*.test.js",
+    "devDependencies": {
+        "jquery": "3.7.1",
+        "jsdom": "26.1.0"
+    }
+}

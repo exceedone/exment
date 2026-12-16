@@ -2687,6 +2687,11 @@ IPアドレス: :ip
             'status_changed' => 'このアクションは実行できません。他のユーザーがワークフローを実行した可能性があります。',
         ],
         
+        'my_tasks' => [
+            'label' => '自分の処理待ち',
+            'help' => '自分が次に処理する（承認など）データだけを表示します。',
+            'help_on' => 'すべてのデータの表示に戻します。',
+        ],
         'bulk' => [
             'title' => 'ワークフローを実行',
             'submit' => '実行',
@@ -5171,9 +5176,19 @@ IPアドレス: :ip
     ],
 
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'まだデータがありません。',
+            'create_guide' => '「:new」のボタンから登録できます。',
+            'no_match' => '条件に合うデータがありません。',
+            'no_match_view' => 'このビューの条件に合うデータがありません。',
+            'clear_filter' => '条件をはずす',
+        ],
         'description' => 'このテーブルのデータ一覧を表示します。',
         'document_replace' => '差し替え',
         'document_replaced' => '差し替えました。前のファイルは「バージョン :no」を押すと表示される一覧から開けます。',
+        'search_no_target' => 'このテーブルには、検索できる列がありません。列の設定で「:index」と「:freeword」をYESにすると、検索できます。',
+        'search_no_target_setting' => '列の設定',
+        'select_search_no_target' => '入力しても候補が出ません。参照先のテーブル「:table」に検索できる列がないためです。列の設定で「:index」と「:freeword」をYESにすると、入力で探せます。',
         'document_replace_help' => '新しいファイルに差し替えます。今のファイルは以前のバージョンとして残ります。',
         'document_version_no' => 'バージョン :no',
         'document_versions' => '以前のバージョン',

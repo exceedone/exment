@@ -774,6 +774,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sort of date columns
+    |--------------------------------------------------------------------------
+    |
+    | A date / datetime / time column with the search index is sorted by its index
+    | column as it is (the text 'YYYY-MM-DD' ...), so the index is used.
+    | true: sort by CAST(<column> AS date / datetime / time) as before
+    | (for a site that holds values in another form, written without a save).
+    |
+    */
+    'sort_date_cast' => env('EXMENT_SORT_DATE_CAST', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | search document
     |--------------------------------------------------------------------------
     |
@@ -1270,6 +1283,18 @@ return [
     |
     */
     'export_library' => env('EXMENT_EXPORT_LIBRARY'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | export batch size
+    |--------------------------------------------------------------------------
+    |
+    | The rows of an export of all data are read and written this many at a time
+    | (by their ids, without OFFSET), so a large table is exported with flat memory.
+    | 0: the previous way (pages of 100 with OFFSET, every row kept until the file is written).
+    |
+    */
+    'export_batch_size' => env('EXMENT_EXPORT_BATCH_SIZE', 1000),
 
     /*
     |--------------------------------------------------------------------------

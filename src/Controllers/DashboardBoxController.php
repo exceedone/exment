@@ -576,7 +576,8 @@ class DashboardBoxController extends AdminControllerBase
 
         // create default view
         $view = CustomView::createDefaultView($custom_table);
-        $view->createDefaultViewColumns();
+        // with the columns of the table, as when the list makes it (CustomView::getDefault)
+        $view->createDefaultViewColumns(true);
         return [['id' => $view->id, 'text' => $view->view_view_name]];
     }
 
