@@ -80,7 +80,7 @@ class DashboardGuide
         $tables = CustomTable::allRecordsCache(function ($table) {
             return !boolval($table->system_flg);
         });
-        return $tables instanceof \Illuminate\Support\Collection && $tables->count() > 0;
+        return $tables->count() > 0;
     }
 
     /**
