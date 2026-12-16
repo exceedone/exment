@@ -1,14 +1,16 @@
 // The pinned columns of the data list (applyPins in public/vendor/exment/js/grid_tools.js), without a
 // browser: node --test tests/js
-// applyPins read the widths of one pinned column, wrote its cells, then read the next column: the browser
-// had to lay the whole table out once per pinned column. Now every width is read first and every offset is
-// written after. Checked here, with a stand-in of the page (widths are fixed numbers, every read of the
-// layout and every write to the page is recorded):
-//   1. the result (classes, left / right, markers, toast) is the same as with the old applyPins, which is
-//      kept below as a copy;
-//   2. no write happens between the reads of the widths, and the number of layouts no longer grows with
-//      the number of pinned columns;
-//   3. applyPins runs once per page (first load, PJAX, resize, a click in the pin menu).
+// Applying the pins laid the whole table out three times (the header lock, the widths, the shadows) and
+// wrote every cell of every pinned column each time. Now the header lock is read before anything is
+// written, the scroll position for the shadows is read together with the widths, and only the cells whose
+// state changes are written. Checked here, with a stand-in of the page (widths are fixed numbers, every
+// read of the layout and every write inside the table is recorded):
+//   1. the result (classes, left / right, markers, shadows, toast) is the same as with the old applyPins,
+//      which is kept below as a copy;
+//   2. one layout of the table per pass, and neither a write nor a layout when the same pins are applied
+//      again; only the cells that change are written;
+//   3. applyPins runs once per page (first load, PJAX, resize, a click in the pin menu); two grids on one
+//      page do not touch each other.
 // The whole file is loaded as it is. For the old one, the part between the markers
 // "exm-grid-pin-apply" is replaced by the copy.
 'use strict';
@@ -25,7 +27,8 @@ const source = fs.readFileSync(file, 'utf8');
 const MARK = /\/\/ exm-grid-pin-apply:begin[\s\S]*?\/\/ exm-grid-pin-apply:end/;
 assert.ok(MARK.test(source), 'grid_tools.js has the part grid-pin-apply');
 
-// applyPins as it was before the change (develop/8.0.0 at 67a1d79f1, the same on develop/7.3.3)
+// applyPins as it was before the first change (develop/8.0.0 at 67a1d79f1, the same on develop/7.3.3):
+// one column at a time, every cell reset and written again on every pass, the shadows read at the end
 const OLD_APPLY_PINS = `
   function applyPins(box, notify) {
     var table = gridOf(box);
@@ -226,28 +229,41 @@ function matchesSelector(el, text, scope) {
 }
 
 /**
- * One page. `env` records what the script does to it:
- *   env.log     'R' for a read that needs the layout, 'W' for a write that makes the layout stale,
- *               'C' for a read of the width of a table cell (also an 'R')
- *   env.layouts how many times a read came after a write (the browser lays the page out again)
+ * One page with one or more grids. `env` records what the script does to it:
+ *   env.reads    the reads that need the layout, by kind: 'title' (a body cell asked whether its text is
+ *                cut - the density pass), 'top' (where the scroll box starts - the header lock), 'box' (the
+ *                width of the scroll box), 'scroll' (its scroll position and scrollable width), 'cell' (the
+ *                width of a table cell)
+ *   env.layouts  the kind of every read that came after a write inside a scroll box: there the browser
+ *                lays the whole table out again. A write outside the tables (toolbar, menu) does not count.
+ *   env.writes   the number of writes inside a scroll box (classes, inline styles, nodes put in or taken out)
  */
 function makePage(opt) {
-    const env = { log: [], layouts: 0, stale: true, toasts: [], listeners: {}, timers: [], flagReads: 0 };
-    const write = () => { env.stale = true; env.log.push('W'); };
+    const env = { reads: [], layouts: [], writes: 0, stale: true, toasts: [], listeners: {}, timers: [] };
+    const scrollBoxes = [];
+    const inTable = (el) => {
+        for (let p = el; p; p = p.parentNode) if (scrollBoxes.includes(p)) return true;
+        return false;
+    };
+    const write = (el) => {
+        if (!inTable(el)) return;
+        env.stale = true;
+        env.writes++;
+    };
     const read = (kind) => {
-        if (env.stale) { env.layouts++; env.stale = false; }
-        env.log.push(kind || 'R');
+        if (env.stale) { env.layouts.push(kind); env.stale = false; }
+        env.reads.push(kind);
     };
 
     class ClassList {
         constructor(el) { this.el = el; this.list = []; }
         get length() { return this.list.length; }
         contains(c) { return this.list.includes(c); }
-        add(...cs) { cs.forEach((c) => { if (!this.list.includes(c)) { this.list.push(c); write(); } }); }
+        add(...cs) { cs.forEach((c) => { if (!this.list.includes(c)) { this.list.push(c); write(this.el); } }); }
         remove(...cs) {
             cs.forEach((c) => {
                 const i = this.list.indexOf(c);
-                if (i > -1) { this.list.splice(i, 1); write(); }
+                if (i > -1) { this.list.splice(i, 1); write(this.el); }
             });
         }
         toggle(c, force) {
@@ -258,9 +274,9 @@ function makePage(opt) {
     }
 
     class Style {
-        constructor() { this.props = {}; }
-        removeProperty(name) { if (name in this.props) { delete this.props[name]; write(); } }
-        set(name, value) { if (this.props[name] !== value) { this.props[name] = value; write(); } }
+        constructor(el) { this.el = el; this.props = {}; }
+        removeProperty(name) { if (name in this.props) { delete this.props[name]; write(this.el); } }
+        set(name, value) { if (this.props[name] !== value) { this.props[name] = value; write(this.el); } }
         get left() { return this.props.left || ''; }
         set left(v) { this.set('left', v); }
         get right() { return this.props.right || ''; }
@@ -282,7 +298,7 @@ function makePage(opt) {
             this.classList = new Proxy(new ClassList(this), {
                 get: (target, key) => (typeof key === 'string' && /^\d+$/.test(key) ? target.list[Number(key)] : target[key]),
             });
-            this.style = new Style();
+            this.style = new Style(this);
             this.children = [];
             this.parentNode = null;
             this.listeners = {};
@@ -294,15 +310,19 @@ function makePage(opt) {
         get id() { return this.attrs.id || ''; }
         get className() { return this.classList.list.join(' '); }
         get firstElementChild() { return this.children[0] || null; }
+        get lastElementChild() { return this.children[this.children.length - 1] || null; }
         get nextElementSibling() {
             const all = this.parentNode ? this.parentNode.children : [];
             return all[all.indexOf(this) + 1] || null;
         }
+        // the header types of the density pass are not part of this test
+        get tHead() { return null; }
+        get tBodies() { return []; }
         get title() { return this.attrs.title || ''; }
         set title(v) { this.attrs.title = String(v); }
         get textContent() { return this.text || this.children.map((c) => c.textContent).join(''); }
         getAttribute(name) {
-            if (name === 'data-flag' && this.classList.contains('exm-grid-pin')) env.flagReads++;
+            if (name === 'data-flag' && this.grid) this.grid.applied++;
             return name in this.attrs ? this.attrs[name] : null;
         }
         hasAttribute(name) { return name in this.attrs; }
@@ -323,7 +343,7 @@ function makePage(opt) {
             if (el.parentNode) el.parentNode.children.splice(el.parentNode.children.indexOf(el), 1);
             el.parentNode = this;
             this.children.push(el);
-            write();
+            write(this);
             return el;
         }
         insertBefore(el, ref) {
@@ -331,13 +351,13 @@ function makePage(opt) {
             el.parentNode = this;
             const at = ref ? this.children.indexOf(ref) : this.children.length;
             this.children.splice(at, 0, el);
-            write();
+            write(this);
             return el;
         }
         removeChild(el) {
             this.children.splice(this.children.indexOf(el), 1);
+            write(this);
             el.parentNode = null;
-            write();
             return el;
         }
         remove() { if (this.parentNode) this.parentNode.removeChild(this); }
@@ -349,72 +369,134 @@ function makePage(opt) {
         }
         addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); }
         getBoundingClientRect() {
-            if (this === sc) { read(); return { top: opt.top === undefined ? 180 : opt.top, width: boxWidth(), left: 0, right: boxWidth() }; }
-            const name = columnOf(this);
-            assert.ok(name, 'a width is only asked of a cell of a column');
-            read('C');
-            return { width: columnWidth(name), top: 0, left: 0, right: 0 };
+            if (this.gridOfBox) {
+                read('top');
+                const w = this.gridOfBox.boxWidth();
+                return { top: 180, width: w, left: 0, right: w };
+            }
+            const g = this.gridOfCell;
+            assert.ok(g, 'a width is only asked of a cell of a grid');
+            read('cell');
+            return { width: g.columnWidth(g.columnOf(this)), top: 0, left: 0, right: 0 };
         }
-        get clientWidth() { read(); assert.equal(this, sc); return boxWidth(); }
-        get scrollWidth() { read(); assert.equal(this, sc); return tableWidth(); }
-        get scrollLeft() { read(); return this.scrolled || 0; }
-        get scrollTop() { read(); return 0; }
+        get clientWidth() {
+            if (this.gridOfBox) { read('box'); return this.gridOfBox.boxWidth(); }
+            assert.equal(this.tagName, 'TD');
+            read('title');
+            return 50;
+        }
+        get scrollWidth() {
+            if (this.gridOfBox) { read('scroll'); return this.gridOfBox.tableWidth(); }
+            assert.equal(this.tagName, 'TD');
+            read('title');
+            return 50;
+        }
+        get scrollLeft() { read('scroll'); return this.scrolled || 0; }
+        get scrollTop() { read('scroll'); return this.scrolledDown || 0; }
     }
 
-    const names = opt.columns.map((c) => c.name);
-    const base = {};
-    opt.columns.forEach((c) => { base[c.name] = c.width; });
-
-    function columnOf(cell) {
-        return cell.classList.list.filter((c) => c.indexOf('column-') === 0).map((c) => c.slice(7))
-            .find((n) => n in base) || '';
-    }
-    const flagOf = (name) => !!headCells[name] && headCells[name].children.some((c) => c.classList.contains('exm-pin-flag'));
-    // The width of a column: its own, plus the marker when it has one. It does not depend on
-    // exm-pin / left (sticky does not change a width). With opt.coupled, every marker in the table
-    // takes a little from the other columns, so a width read before and after a marker is removed differs.
-    function columnWidth(name) {
-        let w = base[name] + (flagOf(name) ? 17.25 : 0);
-        if (opt.coupled) w -= names.filter((n) => n !== name && flagOf(n)).length * 1.5;
-        return w;
-    }
-    const tableWidth = () => names.reduce((sum, n) => sum + columnWidth(n), 0);
-    // the box, less the vertical scrollbar that the head lock brings in
-    const boxWidth = () => opt.boxWidth - (sc.classList.contains('exm-headlock') && sc.style.maxHeight ? 15 : 0);
-
-    const body = new El('body', '', opt.actions ? { 'data-exm-actions': opt.actions } : {});
     const html = new El('html');
-    html.appendChild(body);
-
-    const box = new El('div', 'exm-grid-tool exm-grid-pin', {
-        'data-grid': 'grid-table', 'data-key': 'tbl', 'data-view-key': 'tbl:v1', 'data-flag': 'pinned', 'data-narrow': 'too narrow',
-    });
-    box.appendChild(new El('a', 'exm-pin-btn'));
-    box.appendChild(new El('a', 'exm-pin-head'));
-    box.appendChild(new El('a', 'exm-pin-right'));
-    box.appendChild(new El('a', 'exm-pin-preset', { 'data-preset': '2' }));
-    const items = {};
-    opt.columns.filter((c) => c.name.indexOf('__') !== 0).concat(opt.menuOnly || []).forEach((c) => {
-        items[c.name] = box.appendChild(new El('a', 'exm-pin-item', { 'data-col': c.name }));
-    });
-    const header = new El('div', 'box-header');
-    header.appendChild(box);
-    body.appendChild(header);
-
-    const sc = new El('div', 'box-body table-responsive');
-    const table = new El('table', 'table exm-grid', { id: 'grid-table' });
-    const thead = table.appendChild(new El('thead'));
-    const tbody = table.appendChild(new El('tbody'));
-    const headRow = thead.appendChild(new El('tr'));
-    const headCells = {};
-    opt.columns.forEach((c) => { headCells[c.name] = headRow.appendChild(new El('th', 'column-' + c.name)); });
-    for (let r = 0; r < opt.rows; r++) {
-        const tr = tbody.appendChild(new El('tr'));
-        // a body cell has the name of the column and, like the real one, a second class
-        opt.columns.forEach((c) => tr.appendChild(new El('td', 'column-' + c.name + ' column-ckey_' + c.name)));
+    const head = html.appendChild(new El('head'));
+    if (opt.modern) {
+        head.appendChild(new El('link', '', { rel: 'stylesheet', href: 'https://example.test/vendor/exment/css/modern.css?v=1' }));
     }
-    sc.appendChild(table);
-    body.appendChild(sc);
+    const body = html.appendChild(new El('body', '', opt.actions ? { 'data-exm-actions': opt.actions } : {}));
+
+    function makeGrid(id, key, g) {
+        const names = g.columns.map((c) => c.name);
+        const base = {};
+        g.columns.forEach((c) => { base[c.name] = c.width; });
+        const grid = { id, key, applied: 0 };
+
+        grid.columnOf = (cell) => cell.classList.list.filter((c) => c.indexOf('column-') === 0).map((c) => c.slice(7))
+            .find((n) => n in base) || '';
+        const flagOf = (name) => !!headCells[name] && headCells[name].children.some((c) => c.classList.contains('exm-pin-flag'));
+        // The width of a column: its own, plus the marker when it has one. It does not depend on exm-pin,
+        // exm-pin-last or left (sticky does not change a width). With modern.css, the action column frozen
+        // on the right has a 1px line on its left and is 1px wider. With g.coupled, every marker in the
+        // table takes a little from the other columns, so a width read before and after a marker is removed
+        // differs.
+        grid.columnWidth = (name) => {
+            let w = base[name] + (flagOf(name) ? 17.25 : 0);
+            if (g.coupled) w -= names.filter((n) => n !== name && flagOf(n)).length * 1.5;
+            if (opt.modern && name === '__actions__' && headCells[name].classList.contains('exm-pin-right-first')) w += 1;
+            return w;
+        };
+        grid.tableWidth = () => names.reduce((sum, n) => sum + grid.columnWidth(n), 0);
+        // the box, less the vertical scrollbar that the head lock brings in
+        grid.boxWidth = () => g.boxWidth - (sc.classList.contains('exm-headlock') && sc.style.maxHeight ? 15 : 0);
+
+        const header = new El('div', 'box-header');
+        const density = new El('div', 'exm-grid-tool exm-grid-density', { 'data-grid': id });
+        density.appendChild(new El('a', 'exm-density-item', { 'data-density': 'comfortable' }));
+        density.appendChild(new El('a', 'exm-wrap-item'));
+        header.appendChild(density);
+        const box = new El('div', 'exm-grid-tool exm-grid-pin', {
+            'data-grid': id, 'data-key': key, 'data-view-key': key + ':v1', 'data-flag': 'pinned', 'data-narrow': 'too narrow',
+        });
+        box.grid = grid;
+        box.appendChild(new El('a', 'exm-pin-btn'));
+        box.appendChild(new El('a', 'exm-pin-head'));
+        box.appendChild(new El('a', 'exm-pin-right'));
+        box.appendChild(new El('a', 'exm-pin-preset', { 'data-preset': '2' }));
+        const items = {};
+        g.columns.filter((c) => c.name.indexOf('__') !== 0).concat(g.menuOnly || []).forEach((c) => {
+            items[c.name] = box.appendChild(new El('a', 'exm-pin-item', { 'data-col': c.name }));
+        });
+        header.appendChild(box);
+        body.appendChild(header);
+
+        const sc = new El('div', 'box-body table-responsive');
+        sc.gridOfBox = grid;
+        sc.scrolled = g.scrolled || 0;
+        scrollBoxes.push(sc);
+        const table = new El('table', 'table', { id });
+        const thead = table.appendChild(new El('thead'));
+        const tbody = table.appendChild(new El('tbody'));
+        const headRow = thead.appendChild(new El('tr'));
+        const headCells = {};
+        const cell = (tag, cls) => { const el = new El(tag, cls); el.gridOfCell = grid; return el; };
+        g.columns.forEach((c) => { headCells[c.name] = headRow.appendChild(cell('th', 'column-' + c.name)); });
+        grid.addRow = () => {
+            const tr = tbody.appendChild(new El('tr'));
+            // a body cell has the name of the column and, like the real one, a second class
+            g.columns.forEach((c) => tr.appendChild(cell('td', 'column-' + c.name + ' column-ckey_' + c.name)));
+            return tr;
+        };
+        for (let r = 0; r < g.rows; r++) {
+            // a row with one wide cell and no column class: a group heading, "no data", a summary row
+            if (g.wideRowAt === r) {
+                const wide = tbody.appendChild(new El('tr', 'exm-group-row'));
+                grid.wideCell = wide.appendChild(new El('td', '', { colspan: String(g.columns.length) }));
+            }
+            grid.addRow();
+        }
+        sc.appendChild(table);
+        body.appendChild(sc);
+
+        Object.assign(grid, { box, sc, table, tbody, items, headCells });
+        // what the user sees of the pins
+        grid.snapshot = () => {
+            const one = (el) => [
+                el.classList.list.filter((c) => c.indexOf('exm-') === 0).sort().join(' '),
+                el.style.props.left === undefined ? '' : el.style.props.left,
+                el.style.props.right === undefined ? '' : el.style.props.right,
+            ].join('|');
+            const rows = table.querySelectorAll('thead > tr, tbody > tr');
+            return {
+                head: rows[0].children.map((th) => grid.columnOf(th) + ':' + one(th)
+                    + ':' + th.children.map((c) => (c.classList.contains('exm-pin-flag') ? 'flag=' + c.title : c.tagName)).join(',')),
+                body: rows.slice(1).map((tr) => tr.children.map(one).join(';')),
+                box: sc.classList.list.filter((c) => c.indexOf('exm-') === 0).sort().join(' '),
+                maxHeight: sc.style.maxHeight,
+                menu: box.children.map((c) => (c.attrs['data-col'] || c.className.replace(' active', '')) + '='
+                    + c.classList.contains('active')).join(' '),
+            };
+        };
+        return grid;
+    }
+
+    const grids = opt.grids.map((g, i) => makeGrid('grid-table' + (i ? '-' + (i + 1) : ''), 'tbl' + (i ? i + 1 : ''), g));
 
     const storage = () => {
         const data = new Map();
@@ -429,6 +511,7 @@ function makePage(opt) {
     const document = {
         nodeType: 9,
         readyState: 'complete',
+        head,
         body,
         documentElement: html,
         getElementById: (id) => html.querySelectorAll('#' + id)[0] || null,
@@ -470,33 +553,25 @@ function makePage(opt) {
     };
     win.window = win;
 
+    const first = grids[0];
     return {
-        env, win, box, sc, table, items, headCells, body,
+        env, win, grids, html, body,
+        box: first.box, sc: first.sc, table: first.table, items: first.items, headCells: first.headCells,
         trigger: (ev) => (bus[ev] || []).forEach((fn) => fn({})),
         fire: (type, event) => (env.listeners[type] || []).forEach((fn) => fn(event)),
         runTimers: () => {
             const due = env.timers.splice(0);
             due.forEach((t) => { if (t.fn) t.fn(); });
         },
-        // what the user sees of the pins
-        snapshot: () => {
-            const cell = (el) => [
-                el.classList.list.filter((c) => c.indexOf('exm-') === 0).sort().join(' '),
-                el.style.props.left === undefined ? '' : el.style.props.left,
-                el.style.props.right === undefined ? '' : el.style.props.right,
-            ].join('|');
-            const rows = table.querySelectorAll('thead > tr, tbody > tr');
-            return {
-                head: rows[0].children.map((th) => columnOf(th) + ':' + cell(th)
-                    + ':' + th.children.filter((c) => c.classList.contains('exm-pin-flag')).map((c) => c.title).join(',')),
-                body: rows.slice(1).map((tr) => tr.children.map(cell).join(';')),
-                box: sc.classList.list.filter((c) => c.indexOf('exm-') === 0).sort().join(' '),
-                maxHeight: sc.style.maxHeight,
-                menu: box.children.map((c) => (c.attrs['data-col'] || c.className.replace(' active', '')) + '='
-                    + c.classList.contains('active')).join(' '),
-                toasts: env.toasts.slice(),
-            };
+        // start counting again, on a page that is laid out
+        settle: () => {
+            env.reads.length = 0;
+            env.layouts.length = 0;
+            env.writes = 0;
+            env.stale = false;
+            grids.forEach((g) => { g.applied = 0; });
         },
+        snapshot: () => ({ grids: grids.map((g) => g.snapshot()), toasts: env.toasts.slice() }),
     };
 }
 
@@ -512,23 +587,33 @@ function columns(count, extra) {
 }
 
 /**
- * Load grid_tools.js (the current one, or the one with the old applyPins) on a page of 20 columns x 100
- * rows. `setup.pins`: the stored pins (undefined = never chosen). The script applies the pins once as it loads.
+ * Load grid_tools.js (the current one, or the one with the old applyPins) on a page with a grid of 20
+ * columns x 100 rows. `setup.pins`: the stored pins (undefined = never chosen). The script applies the pins
+ * once as it loads. `setup.second`: a second grid on the same page, with its own set-up.
  */
 function load(code, setup) {
-    const s = Object.assign({ selector: true, actionCol: true, boxWidth: 1200, rows: 100, cols: 20 }, setup);
+    const full = (one) => Object.assign({ selector: true, actionCol: true, boxWidth: 1200, rows: 100, cols: 20 }, one);
+    const setups = [full(setup)].concat(setup.second ? [full(setup.second)] : []);
     const page = makePage({
-        columns: columns(s.cols, { selector: s.selector, actions: s.actionCol, widths: s.widths }),
-        menuOnly: s.menuOnly,
-        rows: s.rows,
-        boxWidth: s.boxWidth,
-        actions: s.actions,
-        coupled: s.coupled,
+        modern: setup.modern,
+        actions: setup.actions,
+        grids: setups.map((s) => ({
+            columns: columns(s.cols, { selector: s.selector, actions: s.actionCol, widths: s.widths }),
+            menuOnly: s.menuOnly,
+            rows: s.rows,
+            boxWidth: s.boxWidth,
+            coupled: s.coupled,
+            scrolled: s.scrolled,
+            wideRowAt: s.wideRowAt,
+        })),
     });
     const local = page.win.localStorage;
-    if (s.pins !== undefined) local.setItem('exment_grid_pin_tbl:v1', JSON.stringify(s.pins));
-    if (s.pinRight !== undefined) local.setItem('exment_grid_pinright_tbl', s.pinRight ? '1' : '0');
-    if (s.headLock !== undefined) local.setItem('exment_grid_pinhead_tbl', s.headLock ? '1' : '0');
+    setups.forEach((s, i) => {
+        const key = 'tbl' + (i ? i + 1 : '');
+        if (s.pins !== undefined) local.setItem('exment_grid_pin_' + key + ':v1', JSON.stringify(s.pins));
+        if (s.pinRight !== undefined) local.setItem('exment_grid_pinright_' + key, s.pinRight ? '1' : '0');
+        if (s.headLock !== undefined) local.setItem('exment_grid_pinhead_' + key, s.headLock ? '1' : '0');
+    });
     vm.createContext(page.win);
     vm.runInContext(code, page.win, { filename: file });
     return page;
@@ -539,11 +624,10 @@ function click(page, target) {
     page.fire('click', { target, preventDefault() {}, stopPropagation() {} });
 }
 
-// the part of the log from the first read of a cell width to the last one
-function widthPass(log) {
-    const first = log.indexOf('C');
-    const last = log.lastIndexOf('C');
-    return first < 0 ? [] : log.slice(first, last + 1);
+// the pins applied again, as the resize timer does
+function again(page) {
+    page.fire('window:resize', {});
+    page.runTimers();
 }
 
 const CASES = {
@@ -551,7 +635,7 @@ const CASES = {
     'columns that are not next to each other, ticked in another order': { pins: ['c15', 'c2', 'c7'] },
     'no row selector column': { pins: ['c1', 'c2', 'c3'], selector: false },
     'no action column': { pins: ['c1', 'c4'], actionCol: false },
-    'the action column on the left (modern design)': { pins: ['c1', 'c2', 'c3'], actions: 'left' },
+    'the action column on the left': { pins: ['c1', 'c2', 'c3'], actions: 'left' },
     'the action column on the left, not pinned': { pins: ['c2', 'c5'], actions: 'left', pinRight: false },
     'the action column on the left, no data column pinned': { pins: [], actions: 'left' },
     'the action column on the right, not pinned': { pins: ['c1', 'c2', 'c3'], pinRight: false },
@@ -572,6 +656,28 @@ const CASES = {
     },
     'a phone: the first column alone is over': { pins: ['c1', 'c2', 'c3'], boxWidth: 330, coupled: true },
     'six pinned columns': { pins: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'], boxWidth: 3000 },
+    // the shadows: scrolled sideways (the seam of the left block), and scrolled to the end
+    'scrolled sideways': { pins: ['c1', 'c2', 'c3'], scrolled: 40 },
+    'scrolled to the very end': { pins: ['c1', 'c2'], scrolled: 9000 },
+    'scrolled sideways, a narrow box that leaves pins out': {
+        pins: ['c1', 'c2', 'c3', 'c4', 'c5'], boxWidth: 420, scrolled: 40, coupled: true,
+    },
+    // a table that overflows its box by a hair: one pixel more or less decides the shadow on the right
+    'a table 3px wider than its box': { pins: ['c1'], cols: 3, widths: { c1: 400, c2: 400, c3: 284.5 }, boxWidth: 1250 },
+    // the modern design: action column on the left
+    'the modern design': { pins: ['c1', 'c2', 'c3'], modern: true },
+    'the modern design, pins never chosen': { modern: true },
+    // the modern design with the action column on the right: its 1px line makes the column wider
+    'the modern design, action column on the right': { pins: ['c1', 'c2', 'c3'], modern: true, actions: 'right' },
+    'the modern design, action column on the right, scrolled to the end, a table 3px wider than its box': {
+        pins: ['c1'], cols: 3, widths: { c1: 400, c2: 400, c3: 284.5 }, boxWidth: 1250, modern: true, actions: 'right',
+    },
+    'the modern design, action column on the right, a narrow box': {
+        pins: ['c1', 'c2', 'c3', 'c4', 'c5'], boxWidth: 520, modern: true, actions: 'right', coupled: true,
+    },
+    // a row with one wide cell (a group heading, "no data", a summary row)
+    'a row with one wide cell in the body': { pins: ['c1', 'c2', 'c3'], wideRowAt: 4 },
+    'two grids on one page': { pins: ['c1', 'c2', 'c3'], second: { pins: ['c2', 'c4'], cols: 8, rows: 10, boxWidth: 500 } },
 };
 
 test('the pins come out the same as with the old applyPins', async (t) => {
@@ -579,24 +685,42 @@ test('the pins come out the same as with the old applyPins', async (t) => {
         await t.test(name, () => {
             const now = load(source, setup);
             const old = load(OLD_SOURCE, setup);
-            assert.deepEqual(now.snapshot(), old.snapshot(), 'after the page is loaded');
+            const same = (when) => assert.deepEqual(now.snapshot(), old.snapshot(), when);
+            same('after the page is loaded');
 
-            // the same pins applied again (as the resize timer does)
-            now.fire('window:resize', {}); now.runTimers();
-            old.fire('window:resize', {}); old.runTimers();
-            assert.deepEqual(now.snapshot(), old.snapshot(), 'applied a second time');
+            // the same pins applied again (as the resize timer does), twice
+            [now, old].forEach(again);
+            same('applied a second time');
+            [now, old].forEach(again);
+            same('applied a third time');
 
             // one more column pinned from the menu (with the toast), then taken out again
-            [now, old].forEach((p) => click(p, p.items.c8));
-            assert.deepEqual(now.snapshot(), old.snapshot(), 'after a column is pinned from the menu');
-            [now, old].forEach((p) => click(p, p.items.c8));
-            assert.deepEqual(now.snapshot(), old.snapshot(), 'after it is unpinned');
+            [now, old].forEach((p) => click(p, p.items.c2));
+            same('after a column is pinned or unpinned from the menu');
+            [now, old].forEach((p) => click(p, p.items.c2));
+            same('and back');
 
-            // the switches of the menu: action column, head lock, "first 2 columns"
-            ['.exm-pin-right', '.exm-pin-head', '.exm-pin-preset'].forEach((sel) => {
+            // the switches of the menu: action column, head lock, "first 2 columns"; each one twice
+            ['.exm-pin-right', '.exm-pin-head', '.exm-pin-preset', '.exm-pin-right', '.exm-pin-head'].forEach((sel) => {
                 [now, old].forEach((p) => click(p, p.box.querySelector(sel)));
-                assert.deepEqual(now.snapshot(), old.snapshot(), 'after a click on ' + sel);
+                same('after a click on ' + sel);
+                [now, old].forEach(again);
+                same('applied again after a click on ' + sel);
             });
+
+            // the list scrolled sideways, then the pins applied again
+            [now, old].forEach((p) => { p.sc.scrolled = 25; again(p); });
+            same('after scrolling sideways');
+
+            // rows that come later (lazy rows): the script goes over the rows again
+            [now, old].forEach((p) => {
+                p.grids[0].addRow();
+                p.fire('admin:lazy-grid:loaded', {});
+            });
+            same('after a row was added');
+
+            // a full page change: both events of PJAX
+            [now, old].forEach((p) => { p.trigger('pjax:complete'); p.trigger('pjax:end'); });
         });
     }
 });
@@ -609,8 +733,10 @@ test('the stand-in pins what is expected (so that "the same" is not "nothing")',
     // selector 36.5, then c1 = 117.33 + 17.25 (marker), c2 = 154.66 + 17.25
     assert.deepEqual(lefts, ['0px', '36.5px', (36.5 + 117.33 + 17.25) + 'px',
         (36.5 + 117.33 + 17.25 + 154.66 + 17.25) + 'px', '']);
+    // the body cells keep the class: the keyboard mode asks a cell whether it is pinned
     assert.equal(page.table.querySelectorAll('tbody > tr > td.exm-pin').length, 100 * 5);
     assert.equal(page.table.querySelectorAll('.exm-pin-last').length, 101);
+    assert.equal(page.table.querySelectorAll('.exm-pin-right-first').length, 101);
     assert.equal(page.table.querySelectorAll('.exm-pin-flag').length, 3);
 
     // some pins are left out on a narrow box, and the toast is shown on the click only
@@ -631,100 +757,199 @@ test('the stand-in pins what is expected (so that "the same" is not "nothing")',
     const c1 = 117.33 + 17.25 - 3 * 1.5;
     const c3 = 101 + 17.25 - 2 * 1.5;
     assert.deepEqual(kept.map((th) => th.style.left), ['0px', sel + 'px', (sel + c1) + 'px', (sel + c1 + c3) + 'px', '']);
+
+    // the shadows follow the scroll position that was read with the widths
+    const scrolled = load(source, { pins: ['c1', 'c2', 'c3'], scrolled: 40 });
+    assert.ok(scrolled.sc.classList.contains('exm-pin-scrolled'));
+    assert.ok(scrolled.sc.classList.contains('exm-pin-scrolled-end'));
+    const atEnd = load(source, { pins: ['c1', 'c2'], scrolled: 9000 });
+    assert.ok(!atEnd.sc.classList.contains('exm-pin-scrolled-end'));
+
+    // a row with one wide cell is left alone
+    const wide = load(source, { pins: ['c1', 'c2', 'c3'], wideRowAt: 4 });
+    assert.equal(wide.grids[0].wideCell.className, '');
+    assert.deepEqual(wide.grids[0].wideCell.style.props, {});
 });
 
-test('the widths are all read before the offsets are written', async (t) => {
-    const layouts = (code, pins) => {
-        const page = load(code, { pins, boxWidth: 3000 });
-        // a second pass over a page that is already laid out: what a resize or a click costs
-        page.env.log.length = 0;
-        page.env.layouts = 0;
-        page.env.stale = false;
-        page.fire('window:resize', {});
-        page.runTimers();
-        return { layouts: page.env.layouts, pass: widthPass(page.env.log), first: load(code, { pins, boxWidth: 3000 }).env };
-    };
-
-    await t.test('no write between the reads of the widths', () => {
-        const now = layouts(source, ['c1', 'c2', 'c3']);
-        assert.ok(now.pass.length >= 5 * 101, 'the widths of the 5 frozen columns are read');
-        assert.equal(now.pass.filter((x) => x === 'W').length, 0);
-        assert.equal(widthPass(now.first.log).filter((x) => x === 'W').length, 0);
-
-        const old = layouts(OLD_SOURCE, ['c1', 'c2', 'c3']);
-        assert.ok(old.pass.filter((x) => x === 'W').length > 0, 'the old applyPins wrote between the reads');
+test('one layout of the table per pass, none when nothing changed', async (t) => {
+    await t.test('a new page: the density pass lays the table out, the pin pass once more', () => {
+        const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+        // 'title': the density pass asks the cells whether their text is cut (not part of the pins).
+        // 'box': the first read of the pin pass after the markers went in. Nothing for the header lock
+        // ('top') and nothing for the shadows ('scroll').
+        assert.deepEqual(page.env.layouts, ['title', 'box']);
+        // the header lock is read once, right after the density pass and before anything is written
+        assert.equal(page.env.reads.filter((x) => x === 'top').length, 1);
+        assert.equal(page.env.reads.indexOf('top'), page.env.reads.lastIndexOf('title') + 1);
+        // every read of the pin pass is in one run: no write between the box, the scroll position and the widths
+        const from = page.env.reads.indexOf('box');
+        assert.deepEqual([...new Set(page.env.reads.slice(from))].sort(), ['box', 'cell', 'scroll']);
     });
 
-    await t.test('the layouts do not grow with the number of pinned columns', () => {
-        const sets = [['c1'], ['c1', 'c2', 'c3'], ['c1', 'c2', 'c3', 'c4', 'c5', 'c6']];
-        const now = sets.map((pins) => layouts(source, pins));
-        const old = sets.map((pins) => layouts(OLD_SOURCE, pins));
-
-        // again: one for the widths (after the reset and the markers), one for the shadows at the end
-        assert.deepEqual(now.map((r) => r.layouts), [2, 2, 2]);
-        // first time on a new page: one more, for the height of the head lock
-        assert.deepEqual(now.map((r) => r.first.layouts), [3, 3, 3]);
-
-        // the old one: one more per frozen column (the selector and the action column count too)
-        assert.deepEqual(old.map((r) => r.layouts), [3, 5, 8]);
-        assert.deepEqual(old.map((r) => r.first.layouts), [4, 6, 9]);
+    await t.test('the same with the action column on the left and with six pinned columns', () => {
+        assert.deepEqual(load(source, { pins: ['c1', 'c2', 'c3'], modern: true }).env.layouts, ['title', 'box']);
+        assert.deepEqual(load(source, { pins: ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'], boxWidth: 3000 }).env.layouts,
+            ['title', 'box']);
     });
 
-    await t.test('a view with no pins reads no cell and writes none', () => {
+    await t.test('pins never chosen: one more, to see whether the table is wider than its box', () => {
+        assert.deepEqual(load(source, {}).env.layouts, ['title', 'scroll', 'box']);
+    });
+
+    await t.test('the same pins applied again: nothing is written, the table is not laid out', () => {
+        for (const setup of [{ pins: ['c1', 'c2', 'c3'] }, { pins: ['c1', 'c2', 'c3'], modern: true }, {},
+            { pins: ['c1', 'c2', 'c3'], scrolled: 40 }, { pins: [] }]) {
+            const page = load(source, setup);
+            page.settle();
+            again(page);
+            assert.equal(page.grids[0].applied, 1, 'the pass ran');
+            assert.equal(page.env.writes, 0);
+            assert.deepEqual(page.env.layouts, []);
+        }
+    });
+
+    await t.test('the page set up again on the same table (both PJAX events): the pin pass writes nothing', async () => {
+        const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+        page.settle();
+        page.trigger('pjax:complete');
+        page.trigger('pjax:end');
+        await Promise.resolve();
+        await Promise.resolve();
+        // the density pass takes its class off the table and puts it back (2 writes), and its reads lay
+        // the table out; the pin pass adds neither a write nor a layout
+        assert.equal(page.env.writes, 2);
+        assert.deepEqual(page.env.layouts, ['title']);
+    });
+
+    await t.test('one more column pinned: only the cells that change are written', () => {
+        const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+        page.settle();
+        click(page, page.items.c8);
+        // the marker (1), exm-pin + left on the 101 cells of c8, exm-pin-last moved from c3 to c8
+        assert.equal(page.env.writes, 1 + 101 * 2 + 101 * 2);
+        assert.deepEqual(page.env.layouts, ['box']);
+
+        // a column in the middle unpinned: its cells are cleared, the ones after it move left
+        page.settle();
+        click(page, page.items.c2);
+        // marker out (1), c2: exm-pin and left off (202), c3 and c8: a new left (202)
+        assert.equal(page.env.writes, 1 + 101 * 2 + 101 * 2);
+        assert.deepEqual(page.env.layouts, ['box']);
+    });
+
+    await t.test('rows that come later: only the new cells are written', () => {
+        const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+        page.settle();
+        const tr = page.grids[0].addRow();
+        page.env.writes = 0;
+        page.fire('admin:lazy-grid:loaded', {});
+        // 2 for the density pass (its class off the table and on again), then the new row only:
+        // selector, c1, c2: exm-pin + left; c3: + exm-pin-last; the action column: exm-pin, exm-pin-right-first, right
+        assert.equal(page.env.writes, 2 + 3 * 2 + 3 + 3);
+        assert.deepEqual(page.env.layouts, ['title']);
+        assert.equal(tr.querySelectorAll('.exm-pin').length, 5);
+    });
+
+    await t.test('everything unpinned: no class and no offset is left on any cell', () => {
+        const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+        ['c1', 'c2', 'c3'].forEach((c) => click(page, page.items[c]));
+        click(page, page.box.querySelector('.exm-pin-right'));
+        assert.equal(page.table.querySelectorAll('.exm-pin, .exm-pin-last, .exm-pin-right-first, .exm-pin-flag').length, 0);
+        const styled = page.table.querySelectorAll('th, td').filter((c) => Object.keys(c.style.props).length);
+        assert.equal(styled.length, 0);
+    });
+
+    await t.test('a view with nothing pinned reads no cell and writes none', () => {
         const page = load(source, { pins: [], pinRight: false });
-        assert.equal(page.env.log.filter((x) => x === 'C').length, 0);
+        assert.equal(page.env.reads.filter((x) => x === 'cell').length, 0);
         assert.equal(page.table.querySelectorAll('.exm-pin').length, 0);
-        page.env.log.length = 0;
-        page.fire('window:resize', {});
-        page.runTimers();
-        assert.equal(page.env.log.filter((x) => x === 'W' || x === 'C').length, 0);
+        page.settle();
+        again(page);
+        assert.equal(page.env.writes, 0);
+        assert.equal(page.env.reads.filter((x) => x === 'cell').length, 0);
     });
+
+    await t.test('the modern design with the action column on the right is done the long way', () => {
+        // its 1px line changes the width of the column, so the pins come off before the widths are read
+        const page = load(source, { pins: ['c1', 'c2', 'c3'], modern: true, actions: 'right' });
+        page.settle();
+        again(page);
+        assert.ok(page.env.writes > 500);
+        // the widths, then the shadows after the last write
+        assert.deepEqual(page.env.layouts, ['box', 'scroll']);
+    });
+});
+
+test('two grids on one page do not touch each other', () => {
+    const page = load(source, { pins: ['c1', 'c2', 'c3'], second: { pins: ['c2', 'c4'], cols: 8, rows: 10, boxWidth: 3000 } });
+    const [one, two] = page.grids;
+    assert.deepEqual(two.table.querySelectorAll('thead > tr > th.exm-pin').map((th) => th.className.split(' ')[0]),
+        ['column-__row_selector__', 'column-c2', 'column-c4', 'column-__actions__']);
+    const before = two.snapshot();
+    page.settle();
+    click(page, one.items.c8);
+    assert.equal(one.applied, 1);
+    assert.equal(two.applied, 0);
+    assert.deepEqual(two.snapshot(), before);
+    assert.equal(one.table.querySelectorAll('thead > tr > th.exm-pin').length, 6);
+    // and the other way round
+    const first = one.snapshot();
+    click(page, two.items.c2);
+    assert.deepEqual(one.snapshot(), first);
+    assert.equal(two.table.querySelectorAll('thead > tr > th.column-c2.exm-pin').length, 0);
+});
+
+test('nothing is kept outside the table', () => {
+    // the pins are classes and offsets on the cells of the table: a page change takes them away with the table
+    const page = load(source, { pins: ['c1', 'c2', 'c3'] });
+    assert.equal(page.html.querySelectorAll('style').length, 0);
+    assert.equal(page.html.querySelectorAll('head > *').length, 0);
+    assert.deepEqual(page.body.children.map((c) => c.className), ['box-header exm-grid-header', 'box-body table-responsive exm-headlock exm-pin-scrolled-end']);
 });
 
 test('applyPins runs once per page', async (t) => {
     // applyPins reads data-flag of the toolbar box exactly once per run
     await t.test('first load', () => {
-        assert.equal(load(source, { pins: ['c1', 'c2', 'c3'] }).env.flagReads, 1);
+        assert.equal(load(source, { pins: ['c1', 'c2', 'c3'] }).grids[0].applied, 1);
     });
 
     await t.test('a PJAX page change (pjax:complete and pjax:end come as a pair)', async () => {
         const page = load(source, { pins: ['c1', 'c2', 'c3'] });
-        page.env.flagReads = 0;
+        page.settle();
         page.trigger('pjax:complete');
         page.trigger('pjax:end');
         await Promise.resolve();
         await Promise.resolve();
-        assert.equal(page.env.flagReads, 1);
+        assert.equal(page.grids[0].applied, 1);
         // nothing is left waiting that would apply them again
         page.runTimers();
-        assert.equal(page.env.flagReads, 1);
+        assert.equal(page.grids[0].applied, 1);
     });
 
     await t.test('a window resize: many events, one pass', () => {
         const page = load(source, { pins: ['c1', 'c2', 'c3'] });
-        page.env.flagReads = 0;
+        page.settle();
         for (let i = 0; i < 20; i++) page.fire('window:resize', {});
-        assert.equal(page.env.flagReads, 0, 'nothing while the window is still moving');
+        assert.equal(page.grids[0].applied, 0, 'nothing while the window is still moving');
         page.runTimers();
-        assert.equal(page.env.flagReads, 1);
+        assert.equal(page.grids[0].applied, 1);
     });
 
     await t.test('a click in the pin menu', () => {
         const page = load(source, { pins: ['c1', 'c2', 'c3'] });
-        page.env.flagReads = 0;
+        page.settle();
         click(page, page.items.c8);
-        assert.equal(page.env.flagReads, 1);
+        assert.equal(page.grids[0].applied, 1);
     });
 
     await t.test('scrolling does not apply the pins', () => {
         const page = load(source, { pins: ['c1', 'c2', 'c3'] });
-        page.env.flagReads = 0;
-        page.env.log.length = 0;
+        page.settle();
         assert.equal(page.sc.listeners.scroll.length, 1);
         page.sc.scrolled = 40;
         page.sc.listeners.scroll[0]({});
-        assert.equal(page.env.flagReads, 0);
-        assert.equal(page.env.log.filter((x) => x === 'C').length, 0);
+        assert.equal(page.grids[0].applied, 0);
+        assert.equal(page.env.reads.filter((x) => x === 'cell').length, 0);
         assert.ok(page.sc.classList.contains('exm-pin-scrolled'));
     });
 });
