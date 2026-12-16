@@ -284,6 +284,17 @@ return [
     ],
     'install' => [
         'title' => 'Cài đặt',
+
+        // .env cannot be written before the install (EnvNotWritable)
+        'env_not_writable' => [
+            'title' => 'Không thể tiếp tục cài đặt',
+            'text' => 'Không thể tiếp tục cài đặt vì không ghi được tệp cài đặt .env. Quá trình cài đặt ghi khóa của trang này (APP_KEY) và cài đặt cơ sở dữ liệu vào .env.',
+            'path' => 'Tệp: .env trong thư mục cài đặt Exment (thư mục có artisan).',
+            'todo' => 'Vui lòng thực hiện một trong các cách sau.',
+            'writable' => 'Cho phép người dùng của máy chủ web (apache, nginx, www-data, v.v.) ghi vào .env. Tương tự với storage và bootstrap/cache.',
+            'key_generate' => 'Hoặc tự tạo APP_KEY trên máy chủ trước khi cài đặt (trong thư mục của Exment):',
+            'reload' => 'Sau đó tải lại trang này. Quá trình cài đặt cũng ghi cài đặt cơ sở dữ liệu vào .env, vì vậy .env phải ghi được để hoàn tất cài đặt.',
+        ],
         'database' => [
             'header' => 'Cài đặt cơ sở dữ liệu',
             'connection' => 'Loại cơ sở dữ liệu',

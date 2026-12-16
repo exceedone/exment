@@ -446,6 +446,9 @@ class ExmentServiceProvider extends ServiceProvider
         foreach ($this->middleware as $middleware) {
             $kernel->pushMiddleware($middleware);
         }
+        // a site not installed whose .env cannot be written: a page that says so, before the
+        // session and the cookies (AppKey::ensure)
+        $kernel->prependMiddleware(\Exceedone\Exment\Middleware\EnvNotWritable::class);
 
         // Exment's API routes use the "api" group and its "api" rate limiter (RouteServiceProvider).
         // The Laravel 10 app Kernel had "throttle:api" in that group; Laravel 11+ adds it only when
