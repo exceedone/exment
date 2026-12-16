@@ -1286,6 +1286,8 @@ return [
             'upload_storage_failed' => 'ストレージへのプラグインアップロードに失敗しました。プラグインは保存されませんでした。システム管理者へお問い合わせください。',
             'cannot_read' => 'プラグイン :plugin_view_name が正常に読み込めませんでした。プラグインファイル本体を一度ご確認いただくか、システム管理者にお問い合わせください。',
             'class_requirement' => '必須ライブラリがインストールされていませんでした。以下のライブラリを、composerでインストールしてください。 :composer',
+            'exment_requires' => 'このプラグインには Exment :requires が必要です。このサイトの Exment は :version です。Exment を新しくしてから入れてください。',
+            'unknown_type' => 'この Exment は、プラグインの種類「:types」を知りません。新しい Exment が必要なプラグインかもしれません。使える種類：:values',
             'class_wrongnamespace' => '以下のクラスのnamespaceが誤っている可能性があります。namespace記述を見直してください。 :classes',
             'file_unreadable' => 'プラグインの次のファイルを読み込めませんでした。zip を作り直して（7-Zip や エクスプローラーの「送る → 圧縮(zip 形式)フォルダー」など）、もう一度アップロードしてください。 :files',
             'zip_broken' => 'zip ファイルが壊れているか、zip ではありません。',
