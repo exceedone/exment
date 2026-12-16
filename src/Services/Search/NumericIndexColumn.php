@@ -303,7 +303,6 @@ final class NumericIndexColumn
         if ($kind === null) {
             return [];
         }
-        /** @phpstan-ignore-next-line */
         return \Schema::numericIndexColumnStatements(
             getDBTableName($column->custom_table_cache),
             static::name($column),

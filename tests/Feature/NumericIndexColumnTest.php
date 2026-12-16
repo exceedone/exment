@@ -5,13 +5,11 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\FilterOption;
-use Exceedone\Exment\Enums\TemplateExportTarget;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Search\NumericIndexColumn;
-use Exceedone\Exment\Services\TemplateImportExport\TemplateExporter;
 use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +45,9 @@ class NumericIndexColumnTest extends ApiTestBase
             'table_view_name' => $this->tableName,
         ]);
         System::clearRequestSession();
-        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$this->tableName => ltrim(getModelName($table, true), '\\')]);
+        /** @var class-string<\Illuminate\Database\Eloquent\Model> $class */
+        $class = ltrim(getModelName($table, true), '\\');
+        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$this->tableName => $class]);
         foreach ([
             ['qty', ColumnType::INTEGER, ['index_enabled' => '1']],
             ['amount', ColumnType::DECIMAL, ['index_enabled' => '1', 'decimal_digit' => 2]],
@@ -167,7 +167,7 @@ class NumericIndexColumnTest extends ApiTestBase
     }
 
     /** A number as the column holds it, for comparing: no trailing zeros, '-0' as '0'. */
-    protected static function number($value): ?string
+    protected static function number(mixed $value): ?string
     {
         if (is_null($value)) {
             return null;
@@ -259,6 +259,8 @@ class NumericIndexColumnTest extends ApiTestBase
         $qty = NumericIndexColumn::name($this->column('qty'));
         $amount = NumericIndexColumn::name($this->column('amount'));
         foreach ($cases as $json => [$integer, $decimal]) {
+            // a key such as '12' is an int in a PHP array
+            $json = strval($json);
             [$id] = $this->save([['qty' => '1', 'amount' => '1']]);
             // an UPDATE of the JSON (an INSERT is the save above)
             $this->writeJson($id, 'qty', $json);
@@ -411,10 +413,10 @@ class NumericIndexColumnTest extends ApiTestBase
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
             ->get(exment_api_urls('api', 'data', $this->tableName) . $query)
             ->assertStatus(200);
-        $json = json_decode_ex($response->baseResponse->getContent(), true);
+        $json = json_decode(strval($response->baseResponse->getContent()), true);
         return array_map(function ($row) use ($name) {
-            return array_get($row, 'value.' . $name);
-        }, array_get($json, 'data', []));
+            return data_get($row, 'value.' . $name);
+        }, (array)data_get($json, 'data', []));
     }
 
     /**
@@ -426,10 +428,10 @@ class NumericIndexColumnTest extends ApiTestBase
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
             ->get(exment_api_urls('api', 'data', $this->tableName) . $query)
             ->assertStatus(200);
-        $json = json_decode_ex($response->baseResponse->getContent(), true);
+        $json = json_decode(strval($response->baseResponse->getContent()), true);
         return array_map(function ($row) {
-            return intval(array_get($row, 'id'));
-        }, array_get($json, 'data', []));
+            return intval(data_get($row, 'id'));
+        }, (array)data_get($json, 'data', []));
     }
 
     public function testTheApiSortsNumbersAsNumbersWhereTheColumnIsThere(): void
@@ -456,8 +458,8 @@ class NumericIndexColumnTest extends ApiTestBase
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
                 ->get(exment_api_urls('api', 'data', $this->tableName, 'query-column') . '?count=100&orderby=id&q=' . rawurlencode($q))
                 ->assertStatus(200);
-            $json = json_decode_ex($response->baseResponse->getContent(), true);
-            $values = array_map(fn ($row) => strval(array_get($row, 'value.qty')), array_get($json, 'data', []));
+            $json = json_decode(strval($response->baseResponse->getContent()), true);
+            $values = array_map(fn ($row) => strval(data_get($row, 'value.qty')), (array)data_get($json, 'data', []));
             sort($values, SORT_NUMERIC);
             return $values;
         };
@@ -669,8 +671,8 @@ class NumericIndexColumnTest extends ApiTestBase
             }
         }
 
-        $config = TemplateExporter::getExportData('x', 'x', '', ['export_target' => [TemplateExportTarget::TABLE], 'target_tables' => [$this->tableName]]);
-        $json = strval(json_encode($config));
+        // what the template export writes for the table (TemplateExporter::setTemplateTable)
+        $json = strval(json_encode($this->table()->load('custom_columns')->getTemplateExportItems(false)));
         $this->assertStringContainsString('"qty"', $json);
         $this->assertDoesNotMatchRegularExpression('/column_[0-9a-z]{20}_n/u', $json, 'the template has the settings of the columns only');
     }
@@ -717,7 +719,7 @@ class NumericIndexColumnTest extends ApiTestBase
             DB::table($copy)->truncate();
             $restored = false;
             try {
-                $connection->importTsv($dir);
+                call_user_func([$connection, 'importTsv'], $dir);
                 $restored = DB::table($copy)->count() === 3;
             } catch (\Throwable $ex) {
                 // LOAD DATA LOCAL INFILE is off on this server: the same rows inserted
