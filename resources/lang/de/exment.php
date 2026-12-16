@@ -2317,6 +2317,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'google_email_sended' => 'Die E-Mail wurde gesendet. Schließen Sie diese Seite und richten Sie die Google-Zwei-Faktor-Authentifizierung über den Link in der empfangenen E-Mail ein.',
             'input_number' => '6-stelligen Authentifizierungscode eingeben',
             'verify_failed' => 'Die Authentifizierung ist fehlgeschlagen. Der Authentifizierungscode ist falsch oder abgelaufen.',
+            'no_email' => 'Der Authentifizierungscode kann nicht gesendet werden, da keine E-Mail-Adresse hinterlegt ist. Bitte wenden Sie sich an den Administrator.',
             'grace' => 'Bitte registrieren Sie die Zwei-Faktor-Authentifizierung bis zum :date.',
             'code_resent' => 'Der Authentifizierungscode wurde gesendet. Bitte prüfen Sie Ihre E-Mails.',
             'code_resend_wait' => 'Bitte versuchen Sie es in :seconds Sekunden erneut.',

@@ -2317,6 +2317,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'google_email_sended' => 'Đã gửi email. Vui lòng đóng màn hình này và thiết lập xác thực hai yếu tố Google từ liên kết trong email đã nhận.',
             'input_number' => 'Nhập mã xác thực 6 chữ số',
             'verify_failed' => 'Xác thực thất bại. Mã xác thực không đúng hoặc đã hết hạn.',
+            'no_email' => 'Không thể gửi mã xác thực vì chưa đăng ký địa chỉ email. Vui lòng liên hệ quản trị viên.',
             'grace' => 'Vui lòng đăng ký xác thực 2 bước trước :date.',
             'code_resent' => 'Đã gửi mã xác thực. Vui lòng kiểm tra email.',
             'code_resend_wait' => 'Vui lòng thử lại sau :seconds giây.',
