@@ -86,7 +86,7 @@ class DefaultTableProvider extends ProviderBase
 
     /**
      * The reader of all the rows of the grid in batches, or null when they are read as before
-     * (the current page, the selected rows, a summary: see ExportBatchReader).
+     * (the current page, a summary: see ExportBatchReader).
      */
     protected function batchReader(): ?ExportBatchReader
     {

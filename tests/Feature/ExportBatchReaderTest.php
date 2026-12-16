@@ -84,9 +84,11 @@ class ExportBatchReaderTest extends FeatureTestBase
 
         $classname = getModelName($table);
         $grid = new Grid(new $classname());
-        $grid->model()->usePaginate(false);
+        /** @var \ExmentAdminCore\Admin\Grid\Model $model */
+        $model = $grid->model();
+        $model->usePaginate(false);
         if (!is_null($queries)) {
-            $queries($grid->model());
+            $queries($model);
         }
 
         $action = new CustomTableAction(array_merge([
@@ -144,6 +146,7 @@ class ExportBatchReaderTest extends FeatureTestBase
     /**
      * The ids of the rows of the table that are not deleted, read by a plain query.
      *
+     * @param 'asc'|'desc' $direction
      * @return array<int, int>
      */
     protected function plainIds(CustomTable $table, string $direction = 'asc'): array
@@ -301,6 +304,30 @@ class ExportBatchReaderTest extends FeatureTestBase
         $this->assertSame($this->plainIds($table), $ids);
     }
 
+    public function testTheSelectedRowsAreTheSameAsBefore(): void
+    {
+        $table = $this->table();
+        $all = $this->plainIds($table);
+        // every third row, more than one batch of them
+        $selected = [];
+        foreach ($all as $index => $id) {
+            if ($index % 3 === 0) {
+                $selected[] = $id;
+            }
+        }
+        $this->assertGreaterThan(static::BATCH, count($selected));
+        // the selected rows of the list: the grid is given their ids (Exporter::withScope)
+        $only = function ($model) use ($selected) {
+            $model->whereIn('id', $selected);
+        };
+
+        $before = $this->csv($table, 0, $only);
+        $after = $this->csv($table, static::BATCH, $only);
+
+        $this->assertSame($before, $after);
+        $this->assertSame($selected, $this->idsOf($after));
+    }
+
     public function testTheRowsAreGivenAsTheyAreRead(): void
     {
         $table = $this->table();
@@ -310,7 +337,9 @@ class ExportBatchReaderTest extends FeatureTestBase
 
         $classname = getModelName($table);
         $grid = new Grid(new $classname());
-        $grid->model()->usePaginate(false);
+        /** @var \ExmentAdminCore\Admin\Grid\Model $model */
+        $model = $grid->model();
+        $model->usePaginate(false);
         $provider = new DefaultTableProvider(['custom_table' => $table, 'grid' => $grid]);
 
         $sqls = $this->listen($table);
