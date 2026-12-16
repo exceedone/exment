@@ -8,9 +8,9 @@ namespace Exment {
          * Call only once. It's $(document).on event.
          */
         public static AddEventOnce() {
-            $(document).on('pjax:complete', function (event) {
-                CommonEvent.AddEvent();
-            });
+            // No CommonEvent.AddEvent() on 'pjax:complete' here: common.ts sets that handler itself, so with
+            // both the fields of every page opened by PJAX were set up twice. The pages that load this file
+            // without common.js (login, install) have no CommonEvent.
 
             $(document).off('click', '.click_disabled').on('click', '.click_disabled', {}, function(ev){
                 // not working ".prop('disabled', true)" ... why??
