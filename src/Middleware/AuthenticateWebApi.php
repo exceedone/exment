@@ -47,10 +47,9 @@ class AuthenticateWebApi extends \ExmentAdminCore\Admin\Middleware\Authenticate
     {
         // the settings as they are now (see Authenticate2factor)
         $current = \Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::current();
-        if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::enabled($current)) {
-            return false;
-        }
-        return !\Exceedone\Exment\Services\Auth2factor\Auth2factorService::sessionPasses($current);
+        // as the web pages: a guest whose rules ask for the code waits for it too,
+        // also when the site does not use the 2-step verification
+        return \Exceedone\Exment\Services\Auth2factor\Auth2factorService::waiting(\Exment::user(), $current);
     }
 
     /**

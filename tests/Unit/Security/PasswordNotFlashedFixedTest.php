@@ -89,7 +89,7 @@ class PasswordNotFlashedFixedTest extends TestCase
     {
         $exment = dirname(__DIR__, 3) . '/src/';
         $files = [
-            $exment . 'Controllers/AuthController.php' => 3,
+            $exment . 'Controllers/AuthController.php' => 4,
             $exment . 'Controllers/LoginUserController.php' => 1,
             $exment . 'Controllers/ResetPasswordController.php' => 1,
             $exment . 'PartialCrudItems/Providers/LoginUserItem.php' => 2,

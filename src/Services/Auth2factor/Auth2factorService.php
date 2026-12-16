@@ -5,6 +5,8 @@ namespace Exceedone\Exment\Services\Auth2factor;
 use Exceedone\Exment\Notifications\MailSender;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\CustomValueModelScope;
+use Exceedone\Exment\Services\Guest\GuestRules;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\UserSetting;
 use Exceedone\Exment\Enums\Login2FactorProviderType;
@@ -72,6 +74,36 @@ class Auth2factorService
     public static function providers($abstract, $class)
     {
         static::$providers[$abstract] = $class;
+    }
+
+    /**
+     * Whether the second factor is asked of the user: a guest whose rules ask for it (whatever
+     * the site uses), or anybody when the site uses it. The web pages (Authenticate2factor), the
+     * web API (AuthenticateWebApi) and the login (AuthController) ask the same.
+     *
+     * @param mixed $user
+     * @param array{use: bool, started_at: \Carbon\Carbon|null}|null $current the values of Auth2factorSettings::current(); null: as System reads them
+     */
+    public static function requiredFor($user, ?array $current = null): bool
+    {
+        if ($user instanceof LoginUser && GuestRules::requires2factor($user)) {
+            return true;
+        }
+        return Auth2factorSettings::enabled($current);
+    }
+
+    /**
+     * Whether the user has passed the password but not yet the second factor asked of the user.
+     *
+     * @param mixed $user
+     * @param array{use: bool, started_at: \Carbon\Carbon|null}|null $current the values of Auth2factorSettings::current(); null: as System reads them
+     */
+    public static function waiting($user, ?array $current = null): bool
+    {
+        if (!isset($user) || !static::requiredFor($user, $current)) {
+            return false;
+        }
+        return !static::sessionPasses($current);
     }
 
     // @phpstan-ignore-next-line
@@ -206,7 +238,7 @@ class Auth2factorService
         $loginuser = \Admin::user();
 
         // send mail, with where the login came from (ISS00268)
-        $sender = MailSender::make($mail_template, $loginuser->email)
+        $sender = MailSender::make(static::mailTemplate($mail_template), $loginuser->email)
             ->prms(array_merge(LoginContext::prms(), $mail_prms))
             ->user($loginuser)
             ->disableHistoryBody()
@@ -216,6 +248,26 @@ class Auth2factorService
         return $sender;
     }
 
+
+    /**
+     * The mail template of the code, read as the mails sent before the login read theirs (the
+     * password reset: no user yet, every row of the system table). The user is between the
+     * password and the code, and may not read the mail templates (a guest): only this row is
+     * read so, the permissions of the user are not changed for anything else.
+     *
+     * @param string|CustomValue $mail_template
+     * @return string|CustomValue the template, or the key as it was when there is none (MailSender says so)
+     */
+    protected static function mailTemplate($mail_template)
+    {
+        if (!is_string($mail_template) || is_numeric($mail_template)) {
+            return $mail_template;
+        }
+        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScope(CustomValueModelScope::class)
+            ->where('value->mail_key_name', $mail_template)
+            ->first();
+        return $template ?? $mail_template;
+    }
 
     /**
      * The user passed the 2-step verification: the session marked (with a new id), the
