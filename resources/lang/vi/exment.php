@@ -1777,6 +1777,8 @@ return [
             'upload_storage_failed' => 'Không thể tải plugin lên Storage. Plugin chưa được lưu. Vui lòng liên hệ quản trị viên hệ thống.',
             'cannot_read' => 'Không thể tải plugin :plugin_view_name đúng cách. Vui lòng kiểm tra lại tệp plugin hoặc liên hệ quản trị viên hệ thống.',
             'class_requirement' => 'Các thư viện bắt buộc chưa được cài đặt. Vui lòng cài đặt các thư viện sau bằng composer. :composer',
+            'exment_requires' => 'Plugin này cần Exment :requires. Trang này đang dùng Exment :version. Hãy cập nhật Exment rồi cài đặt plugin.',
+            'unknown_type' => 'Exment này không biết loại plugin ":types". Plugin có thể cần phiên bản Exment mới hơn. Các loại có thể dùng: :values',
             'class_wrongnamespace' => 'Namespace của các lớp sau có thể không đúng. Vui lòng xem lại phần khai báo namespace. :classes',
             'file_unreadable' => 'Không thể đọc các tệp sau của plugin. Vui lòng tạo lại tệp zip (ví dụ bằng 7-Zip hoặc "Send to > Compressed (zipped) folder" của Explorer) rồi tải lên lại. :files',
             'file_broken' => 'Các tệp PHP sau của plugin bị hỏng hoặc không phải là tệp PHP. Vui lòng kiểm tra nội dung, tạo lại tệp zip rồi tải lên lại. :files',

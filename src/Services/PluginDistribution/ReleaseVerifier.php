@@ -158,11 +158,11 @@ class ReleaseVerifier
      */
     public static function fits(array $record, ?string $exmentVersion = null): bool
     {
-        $exmentVersion = $exmentVersion ?? static::exmentVersion();
+        $exmentVersion = static::releaseVersion($exmentVersion ?? static::exmentVersion());
         $exment = $record['exment_requires'] ?? null;
         // a version of the development ("dev-master") is not checked
-        if (is_string($exment) && $exment !== '' && isset($exmentVersion) && preg_match('/\A\d/', ltrim($exmentVersion, 'v')) === 1) {
-            if (!static::satisfies(ltrim($exmentVersion, 'v'), $exment)) {
+        if (is_string($exment) && $exment !== '' && isset($exmentVersion)) {
+            if (!static::satisfies($exmentVersion, $exment)) {
                 return false;
             }
         }
@@ -171,6 +171,25 @@ class ReleaseVerifier
             return false;
         }
         return true;
+    }
+
+    /**
+     * The version of Exment that "exment_requires" is checked with, the same for a release of the
+     * market and for the config.json of an uploaded plugin (PluginInstaller::exmentRequiresError()):
+     * without "v", and a release candidate as its release (8.0.0-rc14 is 8.0.0).
+     *
+     * @return string|null null: not checked (no version, or a development checkout "dev-...")
+     */
+    public static function releaseVersion(?string $exmentVersion): ?string
+    {
+        if (!is_string($exmentVersion)) {
+            return null;
+        }
+        $version = ltrim(trim($exmentVersion), 'vV');
+        if (preg_match('/\A\d/', $version) !== 1) {
+            return null;
+        }
+        return strval(preg_replace('/[-+].*\z/', '', $version));
     }
 
     protected static function satisfies(string $version, string $constraint): bool
