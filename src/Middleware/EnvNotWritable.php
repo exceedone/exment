@@ -27,15 +27,16 @@ class EnvNotWritable
         if (!is_string(AppKey::$notWritten)) {
             return $next($request);
         }
-        return static::response($request, AppKey::$notWritten);
+        return static::response($request);
     }
 
     /**
      * 200, not 500: a web server in front (IIS with its error pages, a proxy that replaces the
      * pages of errors) would show its own page of a 500 instead of this one. no-store: the page is
-     * gone as soon as .env is writable.
+     * gone as soon as .env is writable. The page says where .env is in words only: anyone may open
+     * it before the install, and the full path is in the log (AppKey).
      */
-    public static function response(Request $request, string $path): \Symfony\Component\HttpFoundation\Response
+    public static function response(Request $request): \Symfony\Component\HttpFoundation\Response
     {
         $locale = static::locale($request);
         $t = function (string $key) use ($locale): string {
@@ -51,7 +52,7 @@ class EnvNotWritable
             . '</head><body>'
             . '<h1>' . $t('title') . '</h1>'
             . '<p>' . $t('text') . '</p>'
-            . '<p>' . $t('path') . ' <code>' . e($path) . '</code></p>'
+            . '<p>' . $t('path') . '</p>'
             . '<p>' . $t('todo') . '</p>'
             . '<ol><li>' . $t('writable') . '</li>'
             . '<li>' . $t('key_generate') . ' <code>php artisan key:generate</code></li></ol>'
