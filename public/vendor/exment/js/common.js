@@ -1185,6 +1185,19 @@ var Exment;
         static get DATE_INPUT_SELECTOR() {
             return '[data-add-date], input[data-column_type="date"]';
         }
+        /**
+         * The date inputs Exment writes itself (no field of admin-core sets up a picker for them).
+         */
+        static get OWN_DATE_INPUT_SELECTOR() {
+            return '[data-add-date]';
+        }
+        /**
+         * The date inputs of the fields of admin-core (a date column of a form, of a child row, of a
+         * view condition): with the released admin-core 2.1.x the field sets up the old datetimepicker.
+         */
+        static get ADMIN_DATE_INPUT_SELECTOR() {
+            return 'input[data-column_type="date"]:not([data-add-date])';
+        }
         static get DATE_PICKER_ICONS() {
             return {
                 time: 'fa fa-clock-o',
@@ -1322,12 +1335,27 @@ var Exment;
          */
         static addFieldEvent() {
             var SELECTOR = CommonEvent.DATE_INPUT_SELECTOR;
-            // admin-core 2.0: flatpickr. It puts its calendar on <body> and places it itself, so the
-            // positioning fixes of the old datetimepicker below are not needed.
+            // the inputs in an input-group whose button opens the old datetimepicker
+            var GROUP_INPUTS = 'input[data-column_type="date"], input[data-add-date]';
+            // whether the date fields of admin-core set up their datetimepicker themselves
+            var adminFieldsOnly = false;
             if (typeof window.flatpickr === 'function') {
-                CommonEvent.addFlatpickrs(SELECTOR);
-                CommonEvent.addCheckFields();
-                return;
+                // An admin-core without the old datetimepicker: its date fields are flatpickr, and so are
+                // the date inputs of Exment. flatpickr puts its calendar on <body> and places it itself,
+                // so the positioning fixes of the old datetimepicker below are not needed.
+                if (typeof $.fn.datetimepicker !== 'function') {
+                    CommonEvent.addFlatpickrs(SELECTOR);
+                    CommonEvent.addCheckFields();
+                    return;
+                }
+                // An admin-core that loads both (the released 2.1.x): its date fields set up the old
+                // datetimepicker themselves. One picker for an input: flatpickr only for the inputs
+                // Exment marks itself ([data-add-date]), and the rest of this function, which is for the
+                // datetimepicker, only for the date fields of admin-core.
+                CommonEvent.addFlatpickrs(CommonEvent.OWN_DATE_INPUT_SELECTOR);
+                SELECTOR = CommonEvent.ADMIN_DATE_INPUT_SELECTOR;
+                GROUP_INPUTS = SELECTOR;
+                adminFieldsOnly = true;
             }
             // Lazy init/show (installed once): covers pages where the datetimepicker plugin loads after the initial AddEvent().
             if (!window.__exment_datepicker_lazy_init) {
@@ -1362,7 +1390,7 @@ var Exment;
                         .on('mousedown.exmentDtpPrep pointerdown.exmentDtpPrep touchstart.exmentDtpPrep focusin.exmentDtpPrep', SELECTOR + ', .input-group .input-group-addon, .input-group .btn', function (e) {
                         try {
                             var $src = $(this);
-                            var $dateInput = $src.is(SELECTOR) ? $src : $src.closest('.input-group').find('input[data-column_type="date"], input[data-add-date]').first();
+                            var $dateInput = $src.is(SELECTOR) ? $src : $src.closest('.input-group').find(GROUP_INPUTS).first();
                             // Skip Number filter fields (e.g. "X days before/after") that only inherit
                             // data-column_type="date"; their up/down buttons must keep working.
                             if (!CommonEvent.isExmentDatePickerInput($dateInput) || !$dateInput.closest('.table-responsive').length) {
@@ -1427,8 +1455,11 @@ var Exment;
                         }
                     });
                 }
-                // Initialize pickers for the date inputs already on the page.
-                var targets = $(SELECTOR).filter(function () {
+                // Initialize pickers for the date inputs already on the page. Not for the fields of
+                // admin-core alone: the script of the field sets up its picker (with its own options),
+                // and a picker made here before that script runs would be a second one on the field.
+                // An input that still has none when it is clicked gets it then (the lazy init above).
+                var targets = adminFieldsOnly ? [] : $(SELECTOR).filter(function () {
                     return CommonEvent.isExmentDatePickerInput($(this));
                 }).map(function () {
                     return CommonEvent.datePickerTarget($(this)).get(0);
@@ -1465,6 +1496,10 @@ var Exment;
             }
             $(selector).each(function (index, elem) {
                 if (elem.tagName !== 'INPUT' || elem._flatpickr || !CommonEvent.isExmentDatePickerInput($(elem))) {
+                    return;
+                }
+                // one picker for an input: not a second one where the old datetimepicker is already set up
+                if (CommonEvent.findDatePicker($(elem))) {
                     return;
                 }
                 fp(elem, config);

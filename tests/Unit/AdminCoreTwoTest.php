@@ -44,7 +44,12 @@ class AdminCoreTwoTest extends UnitTestBase
     {
         foreach (['src/Web/ts/common.ts', 'public/vendor/exment/js/common.js'] as $path) {
             $source = $this->read($path);
-            $this->assertMatchesRegularExpression('/if \(typeof (\(window as any\)|window)\.flatpickr === \'function\'\) \{\s*CommonEvent\.addFlatpickrs\(SELECTOR\);/', $source, $path);
+            // an admin-core without the old datetimepicker: flatpickr for every date input of Exment
+            $this->assertMatchesRegularExpression('/if \(typeof (\(\$ as any\)|\$)\.fn\.datetimepicker !== \'function\'\) \{\s*CommonEvent\.addFlatpickrs\(SELECTOR\);/', $source, $path);
+            // the released admin-core 2.1.x loads both: its date fields keep their datetimepicker, and
+            // flatpickr is only for the inputs Exment writes itself (one picker for an input)
+            $this->assertStringContainsString('CommonEvent.addFlatpickrs(CommonEvent.OWN_DATE_INPUT_SELECTOR);', $source, $path);
+            $this->assertStringContainsString("return 'input[data-column_type=\"date\"]:not([data-add-date])';", $source, $path);
             $this->assertStringContainsString("dateFormat: 'Y-m-d'", $source, $path);
             $this->assertStringContainsString('elem._flatpickr', $source, $path . ': once an input');
         }
