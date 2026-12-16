@@ -620,6 +620,7 @@ return [
             'inline' => 'Below (as before)',
         ],
         'userdashboard_available' => 'Use User Dashboard',
+        'dashboard_guide_admin_only' => 'Show the guidelines and the news to the system administrators only',
         'userview_available' => 'Use User View',
         'template' => 'Install Template',
         'version_header' => 'System version information',
@@ -873,6 +874,7 @@ return [
             'template' => 'If select these templates, install tables, columns and forms.',
             'role_one_user_organization' => 'Please register one or more users or organizations for permission.',
             'userdashboard_available' => 'If set to YES, the user dashboard function will be used, which allows logged-in users to create their own dashboards.',
+            'dashboard_guide_admin_only' => 'If set to YES, "Guidelines" and "Exment News" of the dashboard made at the install are shown to the system administrators only. On any other dashboard they are shown to all users.',
             'userview_available' => 'If set to YES, the user view function will be used so that the logged-in user can create their own view.',
             'default_date_format' => 'Sets the display format for the date and time.',
             'password_policy' => 'Set the login password policy.',
@@ -1551,6 +1553,18 @@ return [
     ],
 
     'dashboard' => [
+        'first_steps' => [
+            'title' => '3 ways to start',
+            'intro' => 'This site has no table yet. Start with one of these.',
+            'pack' => 'Use a ready-made pack (sales, assets, HR, requests and more).',
+            'pack_link' => 'Choose a pack in Feature management',
+            'studio' => 'Build a screen from an Excel or CSV file with Studio.',
+            'studio_link' => 'Build with Studio',
+            'ai' => 'Ask an AI to make the tables (MCP).',
+            'ai_link' => 'Make an API key',
+            'turn_on_link' => 'Turn it on in Feature management',
+            'note' => 'Only the system administrators see this guide. It is no longer shown once the site has a table.',
+        ],
         'guideline' => [
             'intro' => 'Exment is an easy, affordable open-source system.',
             'intro_more' => 'New features are being added all the time!',

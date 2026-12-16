@@ -543,6 +543,11 @@ class DashboardController extends AdminControllerBase
 
                 // get target column by database
                 $dashboard_box = $boxes->where('column_no', $i)->first();
+                // the boxes about Exment itself (guidelines, news) on the dashboard made at the
+                // install: for the system administrators only (Services\DashboardGuide)
+                if (\Exceedone\Exment\Services\DashboardGuide::hidesBox($dashboard_box, $this->dashboard)) {
+                    continue;
+                }
                 $id = $dashboard_box->id ?? null;
 
                 // new dashboadbox dropdown button list

@@ -58,6 +58,7 @@ use Cache;
  * @method static string|void system_mail_oauth_connected_at($arg = null)
  * @method static boolean|void userview_available($arg = null)
  * @method static boolean|void userdashboard_available($arg = null)
+ * @method static boolean|void dashboard_guide_admin_only($arg = null)
  * @method static string|void default_date_format($arg = null)
  * @method static int|void grid_pager_count($arg = null)
  * @method static int|void datalist_pager_count($arg = null)
