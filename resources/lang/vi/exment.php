@@ -725,7 +725,7 @@ return [
                 'warning' => 'APP_KEY chưa có hoặc vẫn là giá trị mẫu.',
                 'fix' => 'Vui lòng chạy php artisan key:generate trên máy chủ. Với trang web đang được sử dụng, khóa mới sẽ khiến các giá trị đã lưu ở dạng mã hóa (mật khẩu máy chủ email...) không đọc được: khi đó vui lòng thiết lập lại.',
                 'shipped_warning' => 'APP_KEY vẫn là khóa có sẵn trong tệp zip tải về.',
-                'shipped_fix' => 'Vui lòng chạy php artisan key:generate trên máy chủ. Sau đó mọi người sẽ bị đăng xuất và phải đăng nhập lại. Các giá trị đã lưu ở dạng mã hóa (mật khẩu máy chủ email...) sẽ không đọc được: vui lòng thiết lập lại.',
+                'shipped_fix' => 'Không chạy php artisan key:generate trên trang web đang được sử dụng: các giá trị đã lưu ở dạng mã hóa (mật khẩu máy chủ email, xác thực hai yếu tố, khóa bí mật SSO...) sẽ không đọc được. Hãy sao lưu (php artisan exment:backup), cập nhật Exment lên 7.3, rồi đổi khóa bằng php artisan exment:app-key rotate và php artisan exment:app-key migrate; khi php artisan exment:app-key status không còn gì, hãy chạy php artisan exment:app-key forget-previous. Các giá trị đã lưu vẫn được giữ. Chỉ khi không thể cập nhật: chạy key:generate, thiết lập lại mọi cài đặt đã mã hóa (máy chủ email, SSO, thông báo, khóa API) và để người dùng đăng ký lại xác thực hai yếu tố. Sau đó mọi người phải đăng nhập lại.',
             ],
             'app_env' => [
                 'label' => 'Môi trường (APP_ENV)',

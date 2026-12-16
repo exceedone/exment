@@ -725,7 +725,7 @@ return [
                 'warning' => 'APP_KEY가 없거나 샘플 값 그대로입니다.',
                 'fix' => '서버에서 php artisan key:generate를 실행하십시오. 이미 사용 중인 사이트에서 키를 변경하면 암호화하여 저장한 값(메일 서버 비밀번호 등)을 읽을 수 없게 됩니다. 이 경우 다시 설정하십시오.',
                 'shipped_warning' => 'APP_KEY가 다운로드한 zip에 포함된 값 그대로입니다.',
-                'shipped_fix' => '서버에서 php artisan key:generate를 실행하십시오. 그러면 모든 사용자가 로그아웃되어 다시 로그인해야 합니다. 암호화하여 저장한 값(메일 서버 비밀번호 등)은 읽을 수 없게 되므로 다시 설정하십시오.',
+                'shipped_fix' => '사용 중인 사이트에서 php artisan key:generate를 실행하지 마십시오. 암호화하여 저장한 값(메일 서버 비밀번호, 2단계 인증, SSO 시크릿 등)을 읽을 수 없게 됩니다. 백업(php artisan exment:backup)을 한 뒤 Exment를 7.3으로 업데이트하고, php artisan exment:app-key rotate와 php artisan exment:app-key migrate를 실행하십시오. php artisan exment:app-key status에서 남은 것이 없으면 php artisan exment:app-key forget-previous를 실행하십시오. 저장한 값은 그대로 유지됩니다. 업데이트할 수 없는 경우에만 key:generate를 실행하고, 암호화된 설정(메일 서버, SSO, 알림, API 키)을 모두 다시 설정하며, 2단계 인증은 각 사용자가 다시 등록하십시오. 변경 후에는 모든 사용자가 다시 로그인합니다.',
             ],
             'app_env' => [
                 'label' => '실행 환경(APP_ENV)',

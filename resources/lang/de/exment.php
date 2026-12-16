@@ -725,7 +725,7 @@ return [
                 'warning' => 'APP_KEY fehlt oder ist noch ein Beispielwert.',
                 'fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Auf einer bereits genutzten Website macht ein neuer Schlüssel verschlüsselt gespeicherte Werte (Passwort des Mailservers...) unlesbar: Legen Sie diese erneut fest.',
                 'shipped_warning' => 'APP_KEY ist noch der Schlüssel aus dem Download-ZIP.',
-                'shipped_fix' => 'Führen Sie php artisan key:generate auf dem Server aus. Danach werden alle abgemeldet und melden sich erneut an. Verschlüsselt gespeicherte Werte (Passwort des Mailservers...) werden unlesbar: Legen Sie diese erneut fest.',
+                'shipped_fix' => 'Führen Sie php artisan key:generate nicht auf einer genutzten Website aus: Verschlüsselt gespeicherte Werte (Passwort des Mailservers, Zwei-Faktor-Authentifizierung, SSO-Geheimnisse...) würden unlesbar. Erstellen Sie eine Sicherung (php artisan exment:backup), aktualisieren Sie Exment auf 7.3 und ändern Sie den Schlüssel dann mit php artisan exment:app-key rotate und php artisan exment:app-key migrate; wenn php artisan exment:app-key status nichts mehr anzeigt, führen Sie php artisan exment:app-key forget-previous aus. Die gespeicherten Werte bleiben erhalten. Nur wenn die Website nicht aktualisiert werden kann: Führen Sie key:generate aus, legen Sie alle verschlüsselten Einstellungen (Mailserver, SSO, Benachrichtigungen, API-Schlüssel) erneut fest und lassen Sie die Benutzer die Zwei-Faktor-Authentifizierung neu registrieren. Danach melden sich alle erneut an.',
             ],
             'app_env' => [
                 'label' => 'Umgebung (APP_ENV)',

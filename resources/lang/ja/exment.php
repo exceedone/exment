@@ -745,7 +745,7 @@ return [
                 'warning' => 'APP_KEY がないか、見本の値のままです。',
                 'fix' => 'サーバーで php artisan key:generate を実行してください。すでに使っているサイトでは、キーを変えると暗号化して保存した値（メールサーバーのパスワードなど）が読めなくなります。そのときは設定し直してください。',
                 'shipped_warning' => 'APP_KEY が、ダウンロードした zip に入っていた値のままです。',
-                'shipped_fix' => 'サーバーで php artisan key:generate を実行してください。キーを変えると、全員がログインし直しになります。暗号化して保存した値（メールサーバーのパスワードなど）は読めなくなるので、設定し直してください。',
+                'shipped_fix' => '使っているサイトで php artisan key:generate を実行しないでください。暗号化して保存した値（メールサーバーのパスワード、2 段階認証、SSO のシークレットなど）が読めなくなります。バックアップ（php artisan exment:backup）を取り、Exment を 7.3 に更新してから、php artisan exment:app-key rotate と php artisan exment:app-key migrate を実行し、php artisan exment:app-key status で残りがなくなったら php artisan exment:app-key forget-previous を実行してください。保存した値はそのまま使えます。更新できない場合だけ key:generate を実行し、暗号化した設定（メールサーバー、SSO、通知、API のキー）をすべて設定し直し、2 段階認証は各ユーザーが登録し直してください。変更後は全員が再ログインします。',
             ],
             'app_env' => [
                 'label' => '動かし方（APP_ENV）',
