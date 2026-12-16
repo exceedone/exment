@@ -192,14 +192,12 @@ class ApiDataController extends AdminControllerTableBase
             'q' => 'required',
         ]);
         if ($validator->fails()) {
-            /** @phpstan-ignore-next-line */
             return abortJson(400, [
                 'errors' => $this->getErrorMessages($validator)
             ], ErrorCode::VALIDATION_ERROR());
         }
         $q = $request->get('q');
         if (!is_string($q)) {
-            /** @phpstan-ignore-next-line */
             return abortJson(400, ErrorCode::INVALID_PARAMS());
         }
 
@@ -222,7 +220,7 @@ class ApiDataController extends AdminControllerTableBase
                 $linkage_value_id = array_get($expand, 'linkage_value_id');
                 if ($this->isAccessibleLinkageValue($linkage, $linkage_value_id)) {
                     $options['filterCallback'] = function (&$query) use ($linkage, $linkage_value_id) {
-                        return $linkage->setQueryFilter($query, $linkage_value_id);
+                        $linkage->setQueryFilter($query, $linkage_value_id);
                     };
                 } else {
                     // a parent record the user cannot see: nothing to narrow to
@@ -270,19 +268,27 @@ class ApiDataController extends AdminControllerTableBase
             return collect();
         }
 
-        // as CustomValue::getBasicLabel()
+        // as CustomValue::getBasicLabel(): the label columns, or the first column
+        $ids = [];
         if (is_nullorempty($label_columns) || count($label_columns) == 0) {
-            $columns = collect([$this->custom_table->custom_columns_cache->first()]);
+            $first = $this->custom_table->custom_columns_cache->first();
+            if (isset($first)) {
+                $ids[] = $first->id;
+            }
         } else {
-            $columns = collect($label_columns)->map(function ($label_column) {
-                return $label_column instanceof CustomColumn ? $label_column : CustomColumn::getEloquent($label_column->table_label_id);
-            });
+            foreach ($label_columns as $label_column) {
+                $ids[] = $label_column->table_label_id;
+            }
         }
-        $ids = $columns->filter()->pluck('id')->all();
 
-        return collect($this->custom_table->getFreewordSearchColumns())->filter(function ($column) use ($ids) {
-            return in_array($column->id, $ids);
-        })->values();
+        /** @var array<int, CustomColumn> $columns */
+        $columns = [];
+        foreach ($this->custom_table->getFreewordSearchColumns() as $column) {
+            if (in_array($column->id, $ids)) {
+                $columns[] = $column;
+            }
+        }
+        return collect($columns);
     }
 
     /**

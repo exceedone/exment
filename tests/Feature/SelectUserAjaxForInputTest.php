@@ -216,7 +216,7 @@ class SelectUserAjaxForInputTest extends FeatureTestBase
 
         $visible = $this->table(SystemTableName::ORGANIZATION)->getValueQuery()->where('id', $org)->exists();
         $expected = $visible ? $this->pageRows($column, 'user', function (&$query) use ($linkage, $org) {
-            return $linkage->setQueryFilter($query, $org);
+            $linkage->setQueryFilter($query, $org);
         }) : [];
         $this->assertEquals($expected, $rows);
     }
