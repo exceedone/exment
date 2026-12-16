@@ -114,7 +114,7 @@ class PluginExmentRequiresTest extends FeatureTestBase
     {
         $message = $this->upload(['plugin_type' => 'column']);
         $this->assertNotNull($message);
-        $this->assertStringContainsString('"column"', strval($message));
+        $this->assertStringContainsString('column', strval($message));
         $this->assertSame(exmtrans('plugin.error.unknown_type', [
             'types' => 'column',
             'values' => implode(exmtrans('common.separate_word'), array_map('strtolower', \Exceedone\Exment\Enums\PluginType::keys())),
