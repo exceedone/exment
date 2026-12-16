@@ -1361,6 +1361,12 @@ return [
                 'warning' => 'Einige Suchindex-Spalten haben keinen Index. Erstellen Sie sie mit diesem Befehl neu.',
                 'ok' => 'alle vorhanden',
             ],
+            'numeric_index' => [
+                'label' => 'Numerische Sortierspalten (Datenbank)',
+                'explain' => 'Eine Zahlenspalte (Ganzzahl, Dezimalzahl, Währung) mit „Suchindex“ wird schnell sortiert und nach Bereichen gefiltert, wenn ihre Tabelle eine numerische Spalte dafür hat (column_<ID>_n). Spalten, die vor dieser Version angelegt wurden, haben keine, und ein Update legt sie nicht an: der folgende Befehl legt sie an. Nur Tabellen ab 10.000 Zeilen werden angezeigt.',
+                'warning' => 'Einige Zahlenspalten großer Tabellen haben keine numerische Sortierspalte: Sortieren und Bereichsfilter lesen alle Zeilen. Legen Sie sie mit diesem Befehl an (zuerst mit --dry-run prüfen und zu einer ruhigen Zeit ausführen).',
+                'ok' => 'keine fehlt',
+            ],
             'table_size' => [
                 'label' => 'Datenmenge (Tabellen)',
                 'explain' => 'Die Tabellen mit den meisten Zeilen, jede Nacht gezählt. Eine Tabelle, die seit der letzten Zählung stark gewachsen ist, wird gemeldet.',

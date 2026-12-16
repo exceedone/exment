@@ -1361,6 +1361,12 @@ return [
                 'warning' => 'Algunas columnas con índice de búsqueda no tienen índice. Vuelva a crearlos con este comando.',
                 'ok' => 'todos presentes',
             ],
+            'numeric_index' => [
+                'label' => 'Columnas numéricas de ordenación (base de datos)',
+                'explain' => 'Una columna numérica (entero, decimal, moneda) con "Índice de búsqueda" se ordena y se filtra por rango rápidamente cuando su tabla tiene una columna numérica para ella (column_<id>_n). Las columnas creadas antes de esta versión no la tienen, y una actualización no la crea: el comando siguiente la crea. Solo se muestran las tablas de 10.000 filas o más.',
+                'warning' => 'Algunas columnas numéricas de tablas grandes no tienen columna numérica de ordenación: su ordenación y sus filtros por rango leen todas las filas. Créelas con este comando (compruebe primero con --dry-run y ejecútelo en un momento tranquilo).',
+                'ok' => 'no falta ninguna',
+            ],
             'table_size' => [
                 'label' => 'Cantidad de datos (tablas)',
                 'explain' => 'Las tablas con más filas, contadas cada noche. Se avisa de una tabla que creció mucho desde el recuento anterior.',

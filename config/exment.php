@@ -787,6 +787,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sort and range filters of number columns
+    |--------------------------------------------------------------------------
+    |
+    | A number column (integer, decimal, currency) with the search index is sorted
+    | and filtered by its numeric index column (column_<id>_n) where the table has
+    | it, so the index is used. The column is made when a search index is newly made
+    | and by "php artisan exment:index-numeric"; never by an update.
+    | true: CAST(<column> AS signed / decimal) everywhere, as before (the numeric
+    | index columns are still made, not read).
+    |
+    */
+    'sort_number_cast' => env('EXMENT_SORT_NUMBER_CAST', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | search document
     |--------------------------------------------------------------------------
     |

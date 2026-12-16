@@ -1382,6 +1382,12 @@ return [
                 'warning' => 'Some search index columns have no index. Make them again with this command.',
                 'ok' => 'all present',
             ],
+            'numeric_index' => [
+                'label' => 'Numeric sort columns (database)',
+                'explain' => 'A number column (integer, decimal, currency) with "Search index" is sorted and filtered by a range quickly when its table has a numeric column for it (column_<id>_n). Columns made before this version do not have one, and an update does not make it: the command below makes it. Only tables of 10,000 rows or more are told.',
+                'warning' => 'Some number columns of large tables have no numeric sort column: their sort and range filters read all the rows. Make them with this command (check with --dry-run first, and run it at a quiet time).',
+                'ok' => 'none missing',
+            ],
             'table_size' => [
                 'label' => 'Amount of data (tables)',
                 'explain' => 'The tables with the most rows, counted every night. A table that grew much since the count before is told.',
