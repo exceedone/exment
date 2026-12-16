@@ -665,6 +665,9 @@ class ExmentServiceProvider extends ServiceProvider
         // maintenance (the restore has the site down), the session and the database. The other
         // requests go on to the maintenance as before.
         $kernel->prependMiddleware(\Exceedone\Exment\Middleware\BackupRestoreGuard::class);
+        // a site not installed whose .env cannot be written: a page that says so, before the
+        // session and the cookies (AppKey::ensure)
+        $kernel->prependMiddleware(\Exceedone\Exment\Middleware\EnvNotWritable::class);
 
         // Exment's API routes use the "api" group and its "api" rate limiter (RouteServiceProvider).
         // The Laravel 10 app Kernel had "throttle:api" in that group; Laravel 11+ adds it only when

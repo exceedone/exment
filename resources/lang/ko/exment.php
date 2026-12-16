@@ -293,6 +293,17 @@ return [
     ],
     'install' => [
         'title' => '설치',
+
+        // .env cannot be written before the install (EnvNotWritable)
+        'env_not_writable' => [
+            'title' => '설치를 계속할 수 없습니다',
+            'text' => '설정 파일 .env에 쓸 수 없어 설치를 계속할 수 없습니다. 설치는 이 사이트의 키(APP_KEY)와 데이터베이스 설정을 .env에 씁니다.',
+            'path' => '대상 파일: Exment가 설치된 폴더(artisan이 있는 폴더)의 .env',
+            'todo' => '다음 중 하나를 수행하십시오.',
+            'writable' => '웹 서버 사용자(apache, nginx, www-data 등)가 .env에 쓸 수 있게 하십시오. storage와 bootstrap/cache도 마찬가지입니다.',
+            'key_generate' => '또는 설치 전에 서버에서 직접 APP_KEY를 만드십시오(Exment 폴더에서 실행):',
+            'reload' => '그 후 이 페이지를 다시 불러오십시오. 설치는 데이터베이스 설정도 .env에 쓰므로, 설치를 마치려면 .env에 쓸 수 있어야 합니다.',
+        ],
         'database' => [
             'header' => '데이터베이스 설정',
             'connection' => '데이터베이스 유형',
