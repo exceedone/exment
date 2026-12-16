@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Model;
 
 use Exceedone\Exment\ColumnItems;
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
+use Exceedone\Exment\Services\Search\NumericIndexColumn;
 use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ConditionType;
@@ -603,6 +604,9 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
     /**
      * Alter table column
      * For add table virtual column
+     * When the search index column of a number column is newly made, its numeric index column is made
+     * too (NumericIndexColumn), except where the index column is made again for a table that had it
+     * (a read that finds it missing, a restore) or during an update (NumericIndexColumn::suspendAutoCreate).
      * @param bool $forceDropIndex drop index. calling when remove column.
      */
 
@@ -631,6 +635,10 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         // the column is being deleted: drop the index column when it is there, never add or rebuild one
         // (a table that reads physical has dropped it already: PhysicalColumnLifecycle, with a short lock wait)
         if ($forceDropIndex) {
+            // the numeric index column of a number column first (it is made after the index column)
+            if (NumericIndexColumn::present($this)) {
+                NumericIndexColumn::drop($this);
+            }
             if ($exists) {
                 \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
                 System::clearCache();
@@ -640,6 +648,10 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         //  if index_enabled = false, and exists, then drop index
         // if column exists and index_enabled = false (forceDropIndex returned above)
         if ($exists && !boolval($index_enabled)) {
+            // the numeric index column of a number column first (it is made after the index column)
+            if (NumericIndexColumn::present($this)) {
+                NumericIndexColumn::drop($this);
+            }
             \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
             System::clearCache();
         }
@@ -647,6 +659,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         elseif ($index_enabled && !$exists) {
             \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
             System::clearCache();
+            // a new search index of a number column: its numeric index column too (a failure is logged, the save goes on)
+            NumericIndexColumn::createAfterNewIndex($this);
         }
         // checking multiple enabled change
         else {
@@ -656,6 +670,9 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
                 \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
                 System::clearCache();
             }
+            // a numeric index column that is there and no longer fits the column (its type changed): dropped
+            // or made again for the new type. Nothing is made for a column that has none.
+            NumericIndexColumn::syncAfterSave($this);
         }
     }
 
@@ -700,7 +717,13 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             return;
         }
         if (!hasColumn($db_table_name, $name)) {
-            $this->alterColumn();
+            // never the numeric index column on a read (a large table would be changed when a list is opened)
+            $resume = NumericIndexColumn::suspendAutoCreate();
+            try {
+                $this->alterColumn();
+            } finally {
+                $resume();
+            }
         }
     }
 

@@ -292,6 +292,19 @@ trait BuilderTrait
     }
 
     /**
+     * The statements that add the numeric index column of a number column and its index
+     * (NumericIndexColumn), for the table of the data (without the prefix of the connection).
+     *
+     * @param string $kind 'integer' or 'decimal'
+     * @return array<int, string>
+     */
+    public function numericIndexColumnStatements(string $db_table_name, string $db_column_name, string $index_name, string $json_column_name, string $kind): array
+    {
+        $db_table_name = $this->connection->getTablePrefix().$db_table_name;
+        return $this->grammar->compileAlterNumericIndexColumn($db_table_name, $db_column_name, $index_name, $json_column_name, $kind);
+    }
+
+    /**
      *  Drop Virtual Column and Index
      *
      * @param string $db_table_name

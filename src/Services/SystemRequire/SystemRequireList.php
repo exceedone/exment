@@ -81,6 +81,8 @@ class SystemRequireList
         Tuning\AssetsTuning::class,
         Tuning\SlowQueryLogTuning::class,
         Tuning\IndexMissingTuning::class,
+        // number columns of large tables without their numeric index column
+        Tuning\NumericIndexTuning::class,
         // the data, counted every night (ISS02927)
         Tuning\TableSizeTuning::class,
         Tuning\RevisionTuning::class,

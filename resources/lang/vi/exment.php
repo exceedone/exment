@@ -1372,6 +1372,12 @@ return [
                 'warning' => 'Có cột được đặt chỉ mục tìm kiếm nhưng không có chỉ mục. Vui lòng tạo lại bằng lệnh sau.',
                 'ok' => 'đầy đủ',
             ],
+            'numeric_index' => [
+                'label' => 'Cột sắp xếp dạng số (cơ sở dữ liệu)',
+                'explain' => 'Cột số (số nguyên, số thập phân, tiền tệ) được đặt "Chỉ mục tìm kiếm" sẽ được sắp xếp và lọc theo khoảng nhanh hơn khi bảng dữ liệu có cột số dành cho nó (column_<ID>_n). Các cột tạo trước phiên bản này chưa có, và việc cập nhật cũng không tạo: lệnh dưới đây sẽ tạo. Chỉ hiển thị các bảng có từ 10.000 bản ghi trở lên.',
+                'warning' => 'Có cột số của bảng lớn chưa có cột sắp xếp dạng số: việc sắp xếp và lọc theo khoảng phải đọc toàn bộ bản ghi. Vui lòng tạo bằng lệnh sau (kiểm tra trước bằng --dry-run và chạy vào lúc ít người dùng).',
+                'ok' => 'đầy đủ',
+            ],
             'table_size' => [
                 'label' => 'Lượng dữ liệu (bảng)',
                 'explain' => 'Các bảng có nhiều dòng nhất, được đếm mỗi đêm. Bảng tăng nhiều so với lần đếm trước sẽ được báo.',

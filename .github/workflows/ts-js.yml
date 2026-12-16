@@ -60,5 +60,7 @@ jobs:
         env:
           ADMIN_CORE_TAG: v3.0.2
         run: |
-          git clone --quiet --depth 1 --branch "$ADMIN_CORE_TAG" https://github.com/exceedone/exment-admin-core.git "$RUNNER_TEMP/exment-admin-core"
-          EXMENT_LAZY_PICKER_REAL=1 EXMENT_TEST_ADMIN_CORE="$RUNNER_TEMP/exment-admin-core" node --test tests/js/lazy_date_picker.test.js
+          # a folder of its own for each run: a self-hosted runner keeps $RUNNER_TEMP of an earlier run
+          ADMIN_CORE_DIR="$RUNNER_TEMP/exment-admin-core-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git clone --quiet --depth 1 --branch "$ADMIN_CORE_TAG" https://github.com/exceedone/exment-admin-core.git "$ADMIN_CORE_DIR"
+          EXMENT_LAZY_PICKER_REAL=1 EXMENT_TEST_ADMIN_CORE="$ADMIN_CORE_DIR" node --test tests/js/lazy_date_picker.test.js
