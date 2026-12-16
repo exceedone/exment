@@ -183,39 +183,47 @@ class WorkflowListStatusTest extends FeatureTestBase
             ->assertSee(exmtrans('workflow.my_tasks.label'));
     }
 
-    public function testAListSavedByAPersonOrMadeBeforeIsLeftAlone(): void
+    public function testAListSavedByAPersonIsLeftAlone(): void
     {
-        // saved on the view page
-        $saved = $this->makeTable('wlc_');
-        $this->addColumn($saved, 'c1');
-        $this->get(admin_url("data/$saved"))->assertOk();
+        $name = $this->makeTable('wlc_');
+        $this->addColumn($name, 'c1');
+        $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
-        $view = $this->allDataView($saved);
+        $view = $this->allDataView($name);
         $this->assertNotNull($view);
-        $this->patch(admin_url("view/$saved/{$view->id}"), ['view_view_name' => 'Saved by a person'])
-            ->assertRedirect(admin_url("view/$saved"))->assertSessionHasNoErrors();
+        // saved on the view page
+        $this->patch(admin_url("view/$name/{$view->id}"), ['view_view_name' => 'Saved by a person'])
+            ->assertRedirect(admin_url("view/$name"))->assertSessionHasNoErrors();
         $this->fresh();
 
-        // made by a version before: no mark
-        $old = $this->makeTable('wld_');
-        $this->addColumn($old, 'c1');
-        $this->get(admin_url("data/$old"))->assertOk();
+        $this->assertUnchangedWhenTheWorkflowStarts($name);
+    }
+
+    public function testAListMadeBeforeIsLeftAlone(): void
+    {
+        $name = $this->makeTable('wld_');
+        $this->addColumn($name, 'c1');
+        $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
-        $view = $this->allDataView($old);
+        $view = $this->allDataView($name);
         $this->assertNotNull($view);
+        // as a version before made it: no mark
         $options = is_array($view->options) ? $view->options : [];
         unset($options[CustomView::OPTION_AUTO_COLUMNS]);
         \DB::table('custom_views')->where('id', $view->id)->update(['options' => json_encode($options)]);
         $this->fresh();
 
-        foreach ([$saved, $old] as $name) {
-            $this->startWorkflow($name);
-            $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name), $name);
-            // the button is there all the same: it is the filter the panel has already
-            $this->get(admin_url("data/$name"))->assertOk()->assertSee('exm-my-workflow-tasks', false);
-            $this->fresh();
-            $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name), $name);
-        }
+        $this->assertUnchangedWhenTheWorkflowStarts($name);
+    }
+
+    protected function assertUnchangedWhenTheWorkflowStarts(string $name): void
+    {
+        $this->startWorkflow($name);
+        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
+        // the button is there all the same: it is the filter the panel has already
+        $this->get(admin_url("data/$name"))->assertOk()->assertSee('exm-my-workflow-tasks', false);
+        $this->fresh();
+        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
     }
 
     public function testTheButtonLeadsToTheDataWaitingForTheUserOnly(): void
@@ -240,9 +248,10 @@ class WorkflowListStatusTest extends FeatureTestBase
         $grid->paginate(100);
         $me = \Exment::user()->base_user->id;
         foreach ($grid->applyFilter(false) as $row) {
-            $ids = collect($row->workflow_work_users)->map(function ($user) {
-                return $user->id;
-            })->all();
+            $ids = [];
+            foreach ($row->workflow_work_users as $user) {
+                $ids[] = $user->id;
+            }
             $this->assertContains($me, $ids, 'row ' . $row->id);
         }
 

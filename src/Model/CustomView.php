@@ -847,9 +847,7 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
             ->where('view_kind_type', ViewKindType::ALLDATA)
             ->get();
         foreach ($views as $view) {
-            if ($view instanceof CustomView) {
-                $view->addWorkflowStatusColumn();
-            }
+            $view->addWorkflowStatusColumn();
         }
     }
 
