@@ -1211,6 +1211,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | export batch size
+    |--------------------------------------------------------------------------
+    |
+    | The rows of an export of all data are read and written this many at a time
+    | (by their ids, without OFFSET), so a large table is exported with flat memory.
+    | 0: the previous way (pages of 100 with OFFSET, every row kept until the file is written).
+    |
+    */
+    'export_batch_size' => env('EXMENT_EXPORT_BATCH_SIZE', 1000),
+
+    /*
+    |--------------------------------------------------------------------------
     | import library
     |--------------------------------------------------------------------------
     |
