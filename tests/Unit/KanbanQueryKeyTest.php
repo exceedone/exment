@@ -511,7 +511,7 @@ class KanbanQueryKeyTest extends UnitTestBase
         }));
         $this->assertCount(1, $q);
         $db = $this->db();
-        $this->assertSame($this->pageSql("({$this->idx('select')} in (?))", "CAST({$this->idx('integer')} AS {$this->intCast()}) asc, {$this->qcol('id')} asc"), $q[0]['query']);
+        $this->assertSame($this->pageSql("({$this->idx('select')} in (?))", (\Exceedone\Exment\Services\Search\NumericIndexColumn::readableName($this->column('integer')) !== null ? static::q($this->db() . '.' . \Exceedone\Exment\Services\Search\NumericIndexColumn::name($this->column('integer'))) : "CAST({$this->idx('integer')} AS {$this->intCast()})") . " asc, {$this->qcol('id')} asc"), $q[0]['query']); // the numeric index column where the table has it (NumericIndexColumnTest), else the CAST
         $this->assertSame([$key], $q[0]['bindings']);
 
         $expected = $this->table()->getValueQuery()->get()->filter(function ($row) use ($key) {

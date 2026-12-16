@@ -155,6 +155,9 @@ class DateSortWithoutCastTest extends UnitTestBase
 
     public function testAnIntegerColumnKeepsItsCast(): void
     {
+        // an integer column is sorted by its numeric index column where the table has it (NumericIndexColumnTest);
+        // with the setting of the CAST it keeps the CAST
+        config(['exment.sort_number_cast' => true]);
         $sql = $this->column('integer')->column_item->getSortWrapTableColumn();
         $this->assertStringStartsWith('CAST(', $sql);
     }

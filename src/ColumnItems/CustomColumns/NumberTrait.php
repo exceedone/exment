@@ -21,6 +21,24 @@ trait NumberTrait
     }
 
     /**
+     * The numeric index column of this column to sort and to filter a range by, instead of
+     * CAST(<column> AS signed / decimal): `<table or join alias>`.`column_<suuid>_n`, wrapped. Null
+     * where the table does not have it (made before, never made by an update: the command
+     * "exment:index-numeric" makes it), on SQL Server, on a table reading typed columns, and with
+     * `exment.sort_number_cast`: the CAST stays. Nothing is made here.
+     *
+     * @return string|null
+     */
+    public function getNumericIndexColumn(): ?string
+    {
+        $name = \Exceedone\Exment\Services\Search\NumericIndexColumn::readableName($this->custom_column);
+        if ($name === null) {
+            return null;
+        }
+        return \Exment::wrapColumn($this->getTableColumn($name));
+    }
+
+    /**
      * Compare two values.
      */
     // @phpstan-ignore-next-line

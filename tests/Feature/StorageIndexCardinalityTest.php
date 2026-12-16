@@ -221,7 +221,8 @@ class StorageIndexCardinalityTest extends FeatureTestBase
             return ['sql' => $q->toSql(), 'ids' => array_map('intval', $q->pluck('id')->all())];
         };
         $json = [1 => $run(1), -1 => $run(-1)];
-        $this->assertStringContainsString('CAST(', $json[1]['sql'], 'JSON: the cast, as before');
+        // JSON: the numeric index column made with the new search index (NumericIndexColumn), else the cast as before
+        $this->assertMatchesRegularExpression('/CAST\(|' . preg_quote(\Exceedone\Exment\Services\Search\NumericIndexColumn::name($amount), '/') . '/', $json[1]['sql'], 'JSON: the numeric column, or the cast');
 
         $this->toPhysicalRead($table);
         $table = CustomTable::getEloquent($table->table_name);
