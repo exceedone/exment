@@ -166,6 +166,25 @@ class ColumnType extends EnumBase
         ];
     }
 
+    /**
+     * The column types whose new column is offered "freeword search target" on (the column page):
+     * the search by words compares the word with the stored text, from its start (or anywhere in
+     * it, by the system setting), and for these types the stored text is what the user reads and
+     * types. Not here: numbers and dates (a word is not compared as a number or a date), choices
+     * and rows of other tables (the stored value is a key), long text (no search index is advised).
+     *
+     * @return array<int, string>
+     */
+    public static function COLUMN_TYPE_FREEWORD_DEFAULT()
+    {
+        return [
+            ColumnType::TEXT,
+            ColumnType::AUTO_NUMBER,
+            ColumnType::EMAIL,
+            ColumnType::URL,
+        ];
+    }
+
     // @phpstan-ignore-next-line
     public static function isCalc($column_type)
     {

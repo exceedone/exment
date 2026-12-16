@@ -38,6 +38,9 @@ use Illuminate\Validation\Rule;
 
 class CustomColumnController extends AdminControllerTableBase
 {
+    /** form_type of columnTypeHtml(): the switch "freeword search target" of a new column */
+    public const FORM_TYPE_FREEWORD = 'freeword';
+
     use HasResourceTableActions;
 
     public function __construct(?CustomTable $custom_table, Request $request)
@@ -287,6 +290,13 @@ class CustomColumnController extends AdminControllerTableBase
                             'response' => '.form_dynamic_options_response',
                             'form_type' => 'option',
                         ],
+                        // "freeword search target" of a new column: offered on or off by the type
+                        [
+                            'url' => admin_urls('column', $this->custom_table->table_name, $id, 'columnTypeHtml'),
+                            'target' => '.form_freeword_search',
+                            'response' => '.form_freeword_search_response',
+                            'form_type' => static::FORM_TYPE_FREEWORD,
+                        ],
                     ]),
                 ])
                 ->required();
@@ -309,9 +319,12 @@ class CustomColumnController extends AdminControllerTableBase
                 ->attribute(['data-filtertrigger' =>true])
                 ->help(sprintf(exmtrans("custom_column.help.index_enabled"), getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'))));
 
-            $form->switchbool('freeword_search', exmtrans("custom_column.options.freeword_search"))
-                ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'options_index_enabled', 'value' => '1'])])
-                ->help(exmtrans("custom_column.help.freeword_search"));
+            // "freeword search target". In its own area: for a new column the page takes the switch
+            // again from the server when the column type is chosen (columnTypeHtml), because what it
+            // is offered as depends on the type. An existing column shows what it has.
+            $form->html('<div class="form_freeword_search">')->plain();
+            $this->addFreewordSearchSwitch($form, isset($id) ? null : $this->newColumnTypeOfRequest());
+            $form->html('</div>')->plain();
 
             $form->switchbool('unique', exmtrans("custom_column.options.unique"))
                 ->help(exmtrans("custom_column.help.unique"));
@@ -655,6 +668,20 @@ class CustomColumnController extends AdminControllerTableBase
         $form_uniqueName = $request->get('form_uniqueName');
         $id = $request->route('id');
 
+        // "freeword search target" of a new column, offered by the type chosen
+        if ($form_type === static::FORM_TYPE_FREEWORD) {
+            $form = new Form(new CustomColumn());
+            $form->setUniqueName($form_uniqueName)->embeds('options', exmtrans("custom_column.options.header"), function ($form) use ($id, $val) {
+                $form->html('<div class="form_freeword_search_response">')->plain();
+                $this->addFreewordSearchSwitch($form, isset($id) || !is_string($val) ? null : $val);
+                $form->html('</div>')->plain();
+            });
+            return [
+                'body'  => $form->render(),
+                'script' => \Admin::purescript()->render(),
+            ];
+        }
+
         // get custom item
         $column_item = $this->getCustomItem($request, $id, $val);
 
@@ -676,6 +703,44 @@ class CustomColumnController extends AdminControllerTableBase
         ];
     }
 
+
+    /**
+     * The switch "freeword search target" of the column page.
+     *
+     * A new column of a type found by words (ColumnType::COLUMN_TYPE_FREEWORD_DEFAULT) is offered
+     * the switch on: the search box of the data list and the box that selects a row of this table
+     * look only at the columns with the search index and this switch both on, so a column made
+     * with the index alone was not found by them. It is the default of the switch, shown to the
+     * administrator (once the search index is on) and theirs to turn off; nothing is decided at
+     * the save. Without the search index the save keeps it off (CustomColumn, saving).
+     *
+     * An existing column ($newColumnType null) has no default: it shows and keeps what it has.
+     *
+     * @param mixed $form the form of the options
+     * @param string|null $newColumnType the type chosen for a new column; null: an existing column, or no type yet
+     * @return void
+     */
+    protected function addFreewordSearchSwitch($form, ?string $newColumnType): void
+    {
+        $field = $form->switchbool('freeword_search', exmtrans("custom_column.options.freeword_search"))
+            ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'options_index_enabled', 'value' => '1'])])
+            ->help(exmtrans("custom_column.help.freeword_search"));
+        if (!is_null($newColumnType) && in_array($newColumnType, ColumnType::COLUMN_TYPE_FREEWORD_DEFAULT(), true)) {
+            $field->default('1');
+        }
+    }
+
+    /**
+     * The column type of the new column the request is about, when the page is shown again with
+     * what was typed (an error of the form): the type sent before. Null on a first visit.
+     *
+     * @return string|null
+     */
+    protected function newColumnTypeOfRequest(): ?string
+    {
+        $type = old('column_type');
+        return is_string($type) && $type !== '' ? $type : null;
+    }
 
     // @phpstan-ignore-next-line
     protected function getCustomItem(Request $request, $id, $column_type)
