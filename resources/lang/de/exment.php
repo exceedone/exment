@@ -2088,6 +2088,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'google_email_sended' => 'Die E-Mail wurde gesendet. Schließen Sie diese Seite und richten Sie die Google-Zwei-Faktor-Authentifizierung über den Link in der empfangenen E-Mail ein.',
             'input_number' => '6-stelligen Authentifizierungscode eingeben',
             'verify_failed' => 'Die Authentifizierung ist fehlgeschlagen. Der Authentifizierungscode ist falsch oder abgelaufen.',
+            'no_email' => 'Der Authentifizierungscode kann nicht gesendet werden, da keine E-Mail-Adresse hinterlegt ist. Bitte wenden Sie sich an den Administrator.',
             'key_unreadable' => 'Der Schlüssel der 2-Schritt-Verifizierung kann nicht gelesen werden. Bitten Sie den Administrator, die 2-Schritt-Verifizierung neu einzurichten.',
             'key_unreadable_subject' => 'Der 2-Schritt-Schlüssel eines Benutzers kann nicht gelesen werden',
             'key_unreadable_body' => 'Der 2-Schritt-Schlüssel von :user kann nicht gelesen werden (APP_KEY oder die Verschlüsselungsschlüssel haben sich evtl. geändert). Lassen Sie ihn neu einrichten (die Registrierung erzeugt einen neuen Schlüssel).',
