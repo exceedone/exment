@@ -852,8 +852,21 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     }
 
     /**
-     * Add the status of the workflow to this view, after the columns of the table and before the
-     * dates at its end. Only a view of all the data whose columns are still the ones Exment gave it
+     * A view column of this view for the status of the workflow, not saved yet.
+     */
+    protected function newWorkflowStatusColumn(int $order): CustomViewColumn
+    {
+        $view_column = new CustomViewColumn();
+        $view_column->custom_view_id = $this->id;
+        $view_column->view_column_target = SystemColumn::WORKFLOW_STATUS;
+        $view_column->order = $order;
+        return $view_column;
+    }
+
+    /**
+     * Add the status of the workflow to this view, right after the first column of the table in it
+     * (the columns after it move one place; without a column of the table: before the dates at its
+     * end). Only a view of all the data whose columns are still the ones Exment gave it
      * (hasAutoColumns()), that has its columns already, and once.
      *
      * @return bool whether the column was added
@@ -875,38 +888,47 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
             }
         }
 
+        // in the order the list shows them
+        $sorted = $columns->all();
+        usort($sorted, function ($a, $b) {
+            return [intval($a->order), intval($a->id)] <=> [intval($b->order), intval($b->id)];
+        });
+
         // the dates at the end of the list (the footer of the system columns)
         $footerIds = [];
         foreach (SystemColumn::getOptions(['footer' => true]) as $option) {
             $footerIds[] = array_get($option, 'id');
         }
-        $footers = [];
-        $last = 0;
-        foreach ($columns as $column) {
-            if ($column->view_column_type == ConditionType::SYSTEM && in_array($column->view_column_target_id, $footerIds)) {
-                $footers[] = $column;
-            } else {
-                $last = max($last, intval($column->order));
+
+        // after the first column of the table; without one, after the last column that is not a date
+        $after = null;
+        foreach ($sorted as $index => $column) {
+            if ($column->view_column_type == ConditionType::COLUMN && $column->view_column_table_id == $this->custom_table_id) {
+                $after = $index;
+                break;
+            }
+        }
+        if (is_null($after)) {
+            foreach ($sorted as $index => $column) {
+                if (!($column->view_column_type == ConditionType::SYSTEM && in_array($column->view_column_target_id, $footerIds))) {
+                    $after = $index;
+                }
             }
         }
 
-        $order = $last + 1;
-        $view_column = new CustomViewColumn();
-        $view_column->custom_view_id = $this->id;
-        $view_column->view_column_target = SystemColumn::WORKFLOW_STATUS;
-        $view_column->order = $order;
-        $view_column->save();
+        $order = is_null($after) ? 1 : intval($sorted[$after]->order) + 1;
+        $this->newWorkflowStatusColumn($order)->save();
 
-        // the dates stay after it
-        usort($footers, function ($a, $b) {
-            return intval($a->order) <=> intval($b->order);
-        });
-        foreach ($footers as $footer) {
-            if (intval($footer->order) <= $order) {
-                $footer->order = ++$order;
-                $footer->save();
+        // the columns after it keep their order: each moves only as far as it has to
+        foreach ($sorted as $index => $column) {
+            if (!is_null($after) && $index <= $after) {
+                continue;
+            }
+            if (intval($column->order) <= $order) {
+                $column->order = ++$order;
+                $column->save();
             } else {
-                $order = intval($footer->order);
+                $order = intval($column->order);
             }
         }
 
@@ -1104,6 +1126,10 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
             if (count($custom_columns) == 0 && $this->hasAutoColumns()) {
                 $custom_columns = $this->firstColumnsOfTable();
             }
+            // a table with a workflow: its status right after the first column of the table, so that
+            // a narrow screen shows it without scrolling sideways (only a view made as
+            // OPTION_AUTO_COLUMNS says; any other view as before)
+            $statusWaits = $this->hasAutoColumns() && !is_null(Workflow::getWorkflowByTable($this->custom_table));
             $order = 20;
             foreach ($custom_columns as $custom_column) {
                 $view_column = new CustomViewColumn();
@@ -1113,16 +1139,15 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
                 $view_column->view_column_target_id = array_get($custom_column, 'id');
                 $view_column->order = $order++;
                 $view_columns[] = $view_column;
-            }
 
-            // a table with a workflow: its status after the columns of the table (only a view made as
-            // OPTION_AUTO_COLUMNS says; any other view as before)
-            if ($this->hasAutoColumns() && !is_null(Workflow::getWorkflowByTable($this->custom_table))) {
-                $view_column = new CustomViewColumn();
-                $view_column->custom_view_id = $this->id;
-                $view_column->view_column_target = SystemColumn::WORKFLOW_STATUS;
-                $view_column->order = $order++;
-                $view_columns[] = $view_column;
+                if ($statusWaits) {
+                    $view_columns[] = $this->newWorkflowStatusColumn($order++);
+                    $statusWaits = false;
+                }
+            }
+            // no column of the table in the list: the status alone, before the dates
+            if ($statusWaits) {
+                $view_columns[] = $this->newWorkflowStatusColumn($order++);
             }
         }
 
