@@ -11,6 +11,21 @@ class InstallingForm
 {
     use EnvTrait;
 
+    /**
+     * The key of the site at the end of the install: the one made at the first screen
+     * (AppKey::ensure) is kept. Made here only when it is still empty, or the one of a download
+     * zip (.env was written by hand in between, say). True when it was made.
+     */
+    public static function makeKeyIfNeeded(): bool
+    {
+        if (!AppKey::needsNew()) {
+            return false;
+        }
+        // --force: on a production site key:generate asks, and stops without a terminal
+        \Artisan::call('key:generate', ['--force' => true]);
+        return true;
+    }
+
     // @phpstan-ignore-next-line
     public function index()
     {
@@ -77,8 +92,7 @@ class InstallingForm
         }
 
         try {
-            // --force: on a production site key:generate asks, and stops without a terminal
-            \Artisan::call('key:generate', ['--force' => true]);
+            static::makeKeyIfNeeded();
             \Artisan::call('passport:keys');
             $exitCode = \Artisan::call('exment:install');
             if ($exitCode !== 0) {
