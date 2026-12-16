@@ -162,7 +162,7 @@ class ImportCommentFileCommandTest extends FeatureTestBase
         System::clearRequestSession();
 
         // the data rows are imported
-        $after = $table->getValueModel()->query()->findOrFail($row->id);
+        $after = $table->getValueModel()->query()->findOrFail(intval($row->id));
         $this->assertSame('the text when exported', $after->getValue('text'), $output);
         $this->assertSame($count, $table->getValueModel()->query()->count(), $output);
 
