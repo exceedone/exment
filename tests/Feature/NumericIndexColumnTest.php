@@ -528,6 +528,28 @@ class NumericIndexColumnTest extends ApiTestBase
         $this->assertSame(2, DB::table(getDBTableName($this->table()))->whereNotNull('value->qty')->count());
     }
 
+    /**
+     * A database that cannot have the column (MySQL 5.7, MariaDB before 10.11): the command refuses with
+     * a message and an exit code other than 0, so that a script sees it; nothing is changed.
+     */
+    public function testTheCommandRefusesOnADatabaseThatCannotHaveIt(): void
+    {
+        $this->save([['qty' => '1']]);
+        $this->withoutNumeric('qty');
+        $engine = new \ReflectionProperty(NumericIndexColumn::class, 'engine');
+        $engine->setAccessible(true);
+        $before = $engine->getValue();
+        $engine->setValue(null, false);
+        try {
+            $this->assertSame(1, \Artisan::call('exment:index-numeric', ['table' => $this->tableName]));
+            $this->assertStringContainsString('cannot have them', \Artisan::output());
+            $this->assertSame(1, \Artisan::call('exment:index-numeric', ['--all' => true, '--dry-run' => true]));
+            $this->assertSame('none', NumericIndexColumn::state($this->column('qty')));
+        } finally {
+            $engine->setValue(null, $before);
+        }
+    }
+
     /** When the index cannot be made, the column added is dropped again: nothing half made is left. */
     public function testAFailedIndexLeavesNoColumn(): void
     {
