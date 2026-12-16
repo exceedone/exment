@@ -416,7 +416,7 @@ class NumericIndexColumnTest extends ApiTestBase
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(exment_api_urls('api', 'data', $this->tableName) . $query)
+            ->get(admin_urls('api', 'data', $this->tableName) . $query)
             ->assertStatus(200);
         $json = json_decode(strval($response->baseResponse->getContent()), true);
         return array_map(function ($row) use ($name) {
@@ -431,7 +431,7 @@ class NumericIndexColumnTest extends ApiTestBase
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-            ->get(exment_api_urls('api', 'data', $this->tableName) . $query)
+            ->get(admin_urls('api', 'data', $this->tableName) . $query)
             ->assertStatus(200);
         $json = json_decode(strval($response->baseResponse->getContent()), true);
         return array_map(function ($row) {
@@ -461,7 +461,7 @@ class NumericIndexColumnTest extends ApiTestBase
         $query = function (string $q) {
             $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
-                ->get(exment_api_urls('api', 'data', $this->tableName, 'query-column') . '?count=100&orderby=id&q=' . rawurlencode($q))
+                ->get(admin_urls('api', 'data', $this->tableName, 'query-column') . '?count=100&orderby=id&q=' . rawurlencode($q))
                 ->assertStatus(200);
             $json = json_decode(strval($response->baseResponse->getContent()), true);
             $values = array_map(fn ($row) => strval(data_get($row, 'value.qty')), (array)data_get($json, 'data', []));
