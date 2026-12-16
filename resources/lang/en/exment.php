@@ -5158,6 +5158,13 @@ If it was not you, change your password and tell the administrators.",
     ],
 
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'There is no data yet.',
+            'create_guide' => 'Press ":new" to add data.',
+            'no_match' => 'No data matches the conditions.',
+            'no_match_view' => 'No data matches the conditions of this view.',
+            'clear_filter' => 'Clear the conditions',
+        ],
         'back_to_list' => 'Back to the list',
         'document_replace' => 'Replace',
         'document_replaced' => 'Replaced. Press "Version :no" to see the earlier files.',

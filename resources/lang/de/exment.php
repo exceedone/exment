@@ -5128,6 +5128,13 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'description' => 'Legen Sie den JAN-Barcode für diese Tabelle fest.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'Es gibt noch keine Daten.',
+            'create_guide' => 'Mit „:new“ können Sie Daten hinzufügen.',
+            'no_match' => 'Keine Daten entsprechen den Bedingungen.',
+            'no_match_view' => 'Keine Daten entsprechen den Bedingungen dieser Ansicht.',
+            'clear_filter' => 'Bedingungen entfernen',
+        ],
         'back_to_list' => 'Zurück zur Liste',
         'document_replace' => 'Ersetzen',
         'document_replaced' => 'Ersetzt. Klicken Sie auf „Version :no“, um die früheren Dateien zu sehen.',

@@ -122,6 +122,24 @@ class DefaultGrid extends GridBase
 
 
     /**
+     * What to do next when the list has no row: put after the grid, in the same row of the page
+     * (it is rendered after the grid, when the grid has read its page). Null on the "choose"
+     * dialog and on a preview.
+     *
+     * @param Grid $grid the grid made by grid()
+     * @return \Exceedone\Exment\Grid\EmptyListHint|null
+     */
+    public function emptyListHint(Grid $grid)
+    {
+        if ($this->modal || $this->preview) {
+            return null;
+        }
+        return new \Exceedone\Exment\Grid\EmptyListHint($grid, $this->custom_table, $this->custom_view, function () {
+            return array_column($this->filterChipPairs, 'key');
+        });
+    }
+
+    /**
      * Get database query
      *
      * @param \Illuminate\Database\Query\Builder|\Illuminate\Database\Schema\Builder $query

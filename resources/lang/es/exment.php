@@ -5128,6 +5128,13 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'description' => 'Configure el código JAN de esta tabla.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'Todavía no hay datos.',
+            'create_guide' => 'Pulse ":new" para añadir datos.',
+            'no_match' => 'Ningún dato cumple las condiciones.',
+            'no_match_view' => 'Ningún dato cumple las condiciones de esta vista.',
+            'clear_filter' => 'Quitar las condiciones',
+        ],
         'back_to_list' => 'Volver a la lista',
         'document_replace' => 'Reemplazar',
         'document_replaced' => 'Se ha reemplazado. Pulse "Versión :no" para ver los archivos anteriores.',

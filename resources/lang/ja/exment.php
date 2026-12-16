@@ -5157,6 +5157,13 @@ IPアドレス: :ip
     ],
 
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'まだデータがありません。',
+            'create_guide' => '「:new」のボタンから登録できます。',
+            'no_match' => '条件に合うデータがありません。',
+            'no_match_view' => 'このビューの条件に合うデータがありません。',
+            'clear_filter' => '条件をはずす',
+        ],
         'description' => 'このテーブルのデータ一覧を表示します。',
         'document_replace' => '差し替え',
         'document_replaced' => '差し替えました。前のファイルは「バージョン :no」を押すと表示される一覧から開けます。',

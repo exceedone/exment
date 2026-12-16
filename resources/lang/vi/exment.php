@@ -5128,6 +5128,13 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'description' => 'Thiết lập mã vạch JAN cho bảng này.',
     ],
     'custom_value' => [
+        'empty_list' => [
+            'no_data' => 'Chưa có dữ liệu.',
+            'create_guide' => 'Nhấn ":new" để thêm dữ liệu.',
+            'no_match' => 'Không có dữ liệu nào khớp với điều kiện.',
+            'no_match_view' => 'Không có dữ liệu nào khớp với điều kiện của chế độ xem này.',
+            'clear_filter' => 'Bỏ điều kiện',
+        ],
         'back_to_list' => 'Quay lại danh sách',
         'document_replace' => 'Thay thế',
         'document_replaced' => 'Đã thay thế. Nhấn "Phiên bản :no" để xem các tệp trước đó.',
