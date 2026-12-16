@@ -45,6 +45,16 @@ interface GrammarInterface
     // @phpstan-ignore-next-line
     public function compileAlterIndexColumn($db_table_name, $db_column_name, $index_name, $json_column_name, CustomColumn $custom_column);
 
+    /**
+     * The statements that add the numeric index column of a number column (column_<suuid>_n) and its
+     * index (column_<suuid>_n, deleted_at, id); empty where it is not made.
+     *
+     * @param string $db_table_name the table, with the prefix of the connection
+     * @param string $kind 'integer' or 'decimal' (NumericIndexColumn::KIND_*)
+     * @return array<int, string>
+     */
+    public function compileAlterNumericIndexColumn(string $db_table_name, string $db_column_name, string $index_name, string $json_column_name, string $kind): array;
+
     // @phpstan-ignore-next-line
     public function compileGetIndex($tableName);
 

@@ -167,6 +167,17 @@ class Decimal extends CustomItem
     }
 
     /**
+     * The column to sort a view by: the numeric index column where the table has it (its index
+     * is used: a number, NULL for no value or a text that is not a number), else the CAST.
+     *
+     * @return string
+     */
+    public function getSortWrapTableColumn(): string
+    {
+        return $this->getNumericIndexColumn() ?? parent::getSortWrapTableColumn();
+    }
+
+    /**
      * get cast Options
      */
     // @phpstan-ignore-next-line

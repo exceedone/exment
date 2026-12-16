@@ -959,7 +959,13 @@ class Restore
                     if (!boolval($column->index_enabled)) {
                         continue;
                     }
-                    $column->alterColumn();
+                    // the index column as the backup had it; never the numeric index column (exment:index-numeric)
+                    $resume = \Exceedone\Exment\Services\Search\NumericIndexColumn::suspendAutoCreate();
+                    try {
+                        $column->alterColumn();
+                    } finally {
+                        $resume();
+                    }
                     $progress->info('converted: index column made', ['table' => $table, 'column' => strval($column->column_name)]);
                     $this->conversions++;
                 }
