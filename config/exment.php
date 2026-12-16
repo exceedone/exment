@@ -723,6 +723,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sort of date columns
+    |--------------------------------------------------------------------------
+    |
+    | A date / datetime / time column with the search index is sorted by its index
+    | column as it is (the text 'YYYY-MM-DD' ...), so the index is used.
+    | true: sort by CAST(<column> AS date / datetime / time) as before
+    | (for a site that holds values in another form, written without a save).
+    |
+    */
+    'sort_date_cast' => env('EXMENT_SORT_DATE_CAST', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | search document
     |--------------------------------------------------------------------------
     |
