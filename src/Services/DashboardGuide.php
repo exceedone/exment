@@ -93,17 +93,67 @@ class DashboardGuide
     }
 
     /**
-     * Whether the site has a table that is not one of Exment's own (made by hand, by Studio, by a
-     * template or a pack). From the list of the tables that is already kept in the cache.
+     * The templates Exment itself reads into a site: the one of the install, and the one of the
+     * system performance log (made when the log is turned on). Their tables are not "a table
+     * somebody made on this site".
+     */
+    public const INSTALLED_TEMPLATES = ['system_template', 'templates/system_logs'];
+
+    /**
+     * The names of the tables of INSTALLED_TEMPLATES (read from their config.json once).
+     *
+     * @var string[]|null
+     */
+    protected static ?array $installedTableNames = null;
+
+    /**
+     * The names of the tables the installation itself brings (document, comment, user,
+     * organization, the mail templates, "information" ...): read from the template files, so a
+     * table added to them later is known without a change here. The system flag alone does not
+     * tell them: the install makes "information" with system_flg = 0.
+     *
+     * @return string[]
+     */
+    public static function installedTableNames(): array
+    {
+        if (static::$installedTableNames !== null) {
+            return static::$installedTableNames;
+        }
+        $names = [];
+        foreach (static::INSTALLED_TEMPLATES as $template) {
+            try {
+                $path = exment_package_path($template . '/config.json');
+                $json = is_file($path) ? json_decode(strval(file_get_contents($path)), true) : null;
+                $tables = is_array($json) ? ($json['custom_tables'] ?? []) : [];
+                foreach (is_array($tables) ? $tables : [] as $table) {
+                    $name = is_array($table) ? ($table['table_name'] ?? null) : null;
+                    if (is_string($name) && $name !== '') {
+                        $names[] = $name;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // a template that cannot be read: its tables count as the site's (no guide, the safe side)
+            }
+        }
+        return static::$installedTableNames = array_values(array_unique($names));
+    }
+
+    /**
+     * Whether the site has a table somebody made on it: by hand, by Studio, by a template or a
+     * pack. Not counted: Exment's own tables (the system flag) and the tables the installation
+     * brings (installedTableNames()). From the list of the tables that is already kept in the cache.
      *
      * @return bool
      */
     public static function hasOwnTables(): bool
     {
-        $tables = CustomTable::allRecordsCache(function ($table) {
-            return !boolval($table->system_flg);
-        });
-        return $tables->count() > 0;
+        $names = [];
+        foreach (CustomTable::allRecordsCache() as $table) {
+            if (!boolval($table->system_flg)) {
+                $names[] = strval($table->table_name);
+            }
+        }
+        return count($names) > 0 && count(array_diff($names, static::installedTableNames())) > 0;
     }
 
     /**

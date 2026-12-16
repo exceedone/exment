@@ -143,3 +143,14 @@
 .box-dashboard > .box-header { align-items: center; gap: 6px; }
 .box-dashboard > .box-header > .box-title { flex: 1 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .box-dashboard > .box-header > .box-tools { position: static; flex: 0 0 auto; white-space: nowrap; }
+
+/* ---- "3 ways to start" in the guidelines (dashboard/system/first_steps) -------------- */
+/* The body of a box is at most 400px high (or the height of its row) and scrolls. With the
+   guide above them the guidelines are taller than that, and on a narrow screen their last
+   line was under the edge of the box: this one box is as tall as what is in it while the
+   guide is shown (the other boxes, and this one without the guide, keep their height). */
+.box.box-dashboard .box-body .box-body-inner-body:has(.exm-first-steps) { max-height: none !important; overflow: visible; }
+.exm-first-steps { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid rgba(128, 128, 128, .3); }
+.exm-first-steps ol { padding-left: 1.5em; margin-bottom: 8px; }
+.exm-first-steps li { margin-bottom: 6px; }
+.exm-first-steps p:last-child { margin-bottom: 0; }

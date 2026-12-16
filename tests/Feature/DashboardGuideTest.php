@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\DashboardGuide;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -26,7 +27,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - a system administrator of a site with no table of its own gets "3 ways to start" at the
  *   top of "Guidelines", each with one link.
  *
- * What a test writes (boxes, feature settings, the flags of the tables) is rolled back.
+ * What a test writes or deletes (boxes, feature settings, the rows of the tables) is rolled back.
  */
 class DashboardGuideTest extends FeatureTestBase
 {
@@ -172,11 +173,93 @@ class DashboardGuideTest extends FeatureTestBase
         $this->clear();
     }
 
-    /** No table of the site's own: every table is one of Exment's. */
-    protected function noOwnTables(): void
+    /**
+     * The tables as the installer leaves them. The database of the tests was installed by the
+     * installer itself (the import of the system template), and the test data came after: the
+     * rows of custom_tables up to "information" (the last table of the system template) are the
+     * ones the install made, as it made them (their system flags too). The tables made after are
+     * taken away here (rolled back with the test), but for the ones to keep.
+     *
+     * @param string[] $keep the names of tables made after the install that stay
+     */
+    protected function tablesAsInstalled(array $keep = []): void
     {
-        \DB::table(SystemTableName::CUSTOM_TABLE)->update(['system_flg' => 1]);
+        $information = \DB::table(SystemTableName::CUSTOM_TABLE)->where('table_name', 'information')->first();
+        $this->assertNotNull($information, 'the install makes the table "information"');
+        // what CI did not have in the first version of this test: the install makes this table
+        // with system_flg = 0, so "no table without the system flag" is never true on a real site
+        $this->assertSame(0, intval($information->system_flg));
+        $installed = \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '<=', $information->id)->pluck('table_name')->all();
+        foreach (['user', 'organization', 'information'] as $name) {
+            $this->assertContains($name, $installed);
+        }
+
+        Schema::disableForeignKeyConstraints();
+        try {
+            \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '>', $information->id)->whereNotIn('table_name', $keep)->delete();
+        } finally {
+            Schema::enableForeignKeyConstraints();
+        }
         $this->clear();
+    }
+
+    /** The body of the box "Guidelines" for the login user, as the box endpoint gives it. */
+    protected function guidelineBody(): string
+    {
+        return strval((new \Exceedone\Exment\DashboardBoxItems\SystemItems\Guideline())->body());
+    }
+
+    public function testOnARealNewInstallTheAdministratorGetsTheThreeWaysUntilTheSiteHasATable(): void
+    {
+        Features::save([
+            Features::STUDIO => ['enabled' => false, 'role_groups' => null],
+            Features::MCP => ['enabled' => false, 'role_groups' => null],
+            Features::MCP_BUILD => ['enabled' => false, 'role_groups' => null],
+        ]);
+        $this->clear();
+
+        // the install, and one table somebody made: no guide
+        $this->tablesAsInstalled([TestDefine::TESTDATA_TABLE_NAME_EDIT]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertTrue(DashboardGuide::hasOwnTables());
+        $this->assertSame([], DashboardGuide::firstSteps());
+        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
+
+        // the install alone: the guide, with its three links
+        $this->tablesAsInstalled();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertFalse(DashboardGuide::hasOwnTables(), 'the tables of the install are not tables of the site');
+        $body = $this->guidelineBody();
+        $this->assertStringContainsString('exm-first-steps', $body);
+        $this->assertStringContainsString(e(exmtrans('dashboard.first_steps.title')), $body);
+        $expected = ['pack' => admin_url('feature') . '#core', 'studio' => admin_url('feature') . '#core'];
+        if (Features::aiEnabled()) {
+            $expected['ai'] = admin_url('feature') . '#ai';
+        }
+        $this->assertSame($expected, $this->stepLinks($body));
+        // the guidelines themselves stay under it
+        $this->assertStringContainsString(e(exmtrans('dashboard.guideline.intro')), $body);
+
+        // a user who is not a system administrator never gets it
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->assertFalse(DashboardGuide::isSystemAdministrator());
+        $this->assertSame([], DashboardGuide::firstSteps());
+        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
+    }
+
+    public function testTheTablesOfTheInstallAreReadFromTheTemplatesAndAPackIsATableOfTheSite(): void
+    {
+        $installed = DashboardGuide::installedTableNames();
+        foreach (['document', 'comment', 'base_info', 'user', 'organization', 'mail_template', 'mail_send_log', 'information', 'system_logs'] as $name) {
+            $this->assertContains($name, $installed);
+        }
+        // the tables of a pack are the site's: the guide goes away once a pack is in
+        foreach (['sales_pack', 'asset_pack', 'hr_pack', 'request_pack', 'contract_pack', 'general_pack'] as $pack) {
+            $json = json_decode(strval(file_get_contents(exment_package_path('templates/' . $pack . '/config.json'))), true);
+            $names = array_column(is_array($json) ? ($json['custom_tables'] ?? []) : [], 'table_name');
+            $this->assertNotEmpty($names, $pack);
+            $this->assertSame([], array_values(array_intersect($names, $installed)), $pack);
+        }
     }
 
     public function testASiteInstalledBeforeShowsThemToEveryoneAsBefore(): void
@@ -338,8 +421,7 @@ class DashboardGuideTest extends FeatureTestBase
 
     public function testAnAdministratorOfAnEmptySiteGetsThreeWaysThatLeadToFeatureManagement(): void
     {
-        [, $guideline] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
-        $this->noOwnTables();
+        $this->tablesAsInstalled();
         Features::save([
             Features::STUDIO => ['enabled' => false, 'role_groups' => null],
             Features::MCP => ['enabled' => false, 'role_groups' => null],
@@ -349,7 +431,7 @@ class DashboardGuideTest extends FeatureTestBase
 
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertFalse(DashboardGuide::hasOwnTables());
-        $body = strval($this->boxBody($guideline));
+        $body = $this->guidelineBody();
         $this->assertStringContainsString('exm-first-steps', $body);
         $this->assertStringContainsString(e(exmtrans('dashboard.first_steps.title')), $body);
         $this->assertSame([
@@ -360,16 +442,14 @@ class DashboardGuideTest extends FeatureTestBase
         // the guidelines themselves stay under it
         $this->assertStringContainsString(e(exmtrans('dashboard.guideline.intro')), $body);
 
-        // an ordinary user never gets it (here: by the address of the box on another dashboard)
-        [, $elsewhere] = $this->dashboardWithBoxes('s14_another_dashboard');
+        // an ordinary user never gets it
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $this->assertStringNotContainsString('exm-first-steps', strval($this->boxBody($elsewhere)));
+        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
     }
 
     public function testTheWaysThatAreOnLeadToTheirScreens(): void
     {
-        [, $guideline] = $this->dashboardWithBoxes(DashboardGuide::DEFAULT_DASHBOARD);
-        $this->noOwnTables();
+        $this->tablesAsInstalled();
         Features::save([
             Features::STUDIO => ['enabled' => true, 'role_groups' => null],
             Features::API_KEYS => ['enabled' => true, 'role_groups' => null],
@@ -388,7 +468,7 @@ class DashboardGuideTest extends FeatureTestBase
             $this->assertTrue(Features::enabled(Features::MCP_BUILD));
             $expected['ai'] = admin_url('auth/api_keys');
         }
-        $this->assertSame($expected, $this->stepLinks(strval($this->boxBody($guideline))));
+        $this->assertSame($expected, $this->stepLinks($this->guidelineBody()));
     }
 
     /**
