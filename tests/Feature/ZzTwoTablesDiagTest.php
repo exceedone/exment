@@ -81,7 +81,10 @@ class ZzTwoTablesDiagTest extends FeatureTestBase
             'by_getEloquent' => $byEloquent,
             'status' => $response->getStatusCode(),
             'location' => $response->headers->get('Location'),
-            'errors' => $errors ? $errors->getBag('default')->toArray() : null,
+            'errors' => is_object($errors) ? (method_exists($errors, 'getBag') ? $errors->getBag('default')->toArray() : get_class($errors)) : $errors,
+            'c1_rows' => \DB::table('custom_columns')->where('column_name', $name)->whereIn('custom_table_id', \DB::table('custom_tables')->whereIn('table_name', $this->tables)->pluck('id')->all())->get(['id', 'custom_table_id', 'column_name'])->toArray(),
+            'tables' => \DB::table('custom_tables')->whereIn('table_name', $this->tables)->pluck('id', 'table_name')->all(),
+            'old_input' => session('_old_input'),
             'toastr' => session('toastr') ? json_encode(session('toastr')) : null,
             'exception' => $exception ? get_class($exception) . ': ' . $exception->getMessage() . ' @ ' . $exception->getFile() . ':' . $exception->getLine() . "\n" . substr($exception->getTraceAsString(), 0, 3000) : null,
             'body' => substr(strip_tags(strval($response->getContent())), 0, 600),
@@ -100,6 +103,22 @@ class ZzTwoTablesDiagTest extends FeatureTestBase
         $this->assertSame('', $this->addColumn($a, 'c1'), 'A.c1');
         $b = $this->makeTable('zdb_');
         $this->assertSame('', $this->addColumn($b, 'c1'), 'B.c1');
+    }
+
+    public function testV6TwoTablesDifferentColumnNames(): void
+    {
+        $a = $this->makeTable('zdi_');
+        $this->assertSame('', $this->addColumn($a, 'c1'), 'A.c1');
+        $b = $this->makeTable('zdj_');
+        $this->assertSame('', $this->addColumn($b, 'x9'), 'B.x9');
+    }
+
+    public function testV7TheSecondTableOnlyGetsAColumn(): void
+    {
+        $a = $this->makeTable('zdk_');
+        $b = $this->makeTable('zdl_');
+        $this->assertSame('', $this->addColumn($b, 'c1'), 'B.c1');
+        $this->assertSame('', $this->addColumn($a, 'c1'), 'A.c1');
     }
 
     public function testV2ListOfTheFirstThenTheSecondTable(): void
