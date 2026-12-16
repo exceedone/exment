@@ -330,6 +330,13 @@ trait DataImportExportServiceTrait
             ];
         }
 
+        // the settings of the import given as a file beside the data ("##setting##.csv" of the zip
+        // of an export): the same rows as the sheet of settings the import from the screen reads
+        $settingFile = array_get($options, 'setting_file');
+        if (is_string($settingFile) && $settingFile !== '' && !array_key_exists(Define::SETTING_SHEET_NAME, $datalist)) {
+            $datalist[Define::SETTING_SHEET_NAME] = $this->readSettingFile($settingFile);
+        }
+
         $result = $this->importAction->importChunk($datalist, $options);
 
         if (boolval(array_get($result, 'result'))) {
@@ -342,6 +349,25 @@ trait DataImportExportServiceTrait
                 'result' => false,
             ];
         }
+    }
+
+    /**
+     * The rows of a csv file of import settings ("##setting##.csv").
+     *
+     * @return array<mixed>
+     */
+    protected function readSettingFile(string $path): array
+    {
+        $formatObj = FormatBase::getFormatClass('csv', ExportImportLibrary::SP_OUT, false);
+        $formatObj
+            ->background()
+            ->filebasename(Define::SETTING_SHEET_NAME);
+
+        /** @var Xlsx $formatObj the formats have getDataTable() */
+        $datalist = $formatObj->getDataTable($path, ['checkCount' => false]);
+        $rows = is_array($datalist) ? ($datalist[Define::SETTING_SHEET_NAME] ?? null) : null;
+
+        return is_array($rows) ? $rows : [];
     }
 
     /**

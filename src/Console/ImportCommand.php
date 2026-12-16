@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\DataImportExport;
 
 class ImportCommand extends Command
@@ -65,6 +66,21 @@ class ImportCommand extends Command
             // get all csv file names in target directory
             $files = $this->getFiles('csv,xlsx');
 
+            // The zip of an export of all data has the file "##setting##.csv": the settings of the
+            // import (which column of another table a value points to), not a table. The import of
+            // the zip from the screen reads it as the settings of the csv files beside it; so here.
+            // (It was taken for a table whose name has "#", and the whole import stopped on it.)
+            $settingFile = null;
+            foreach ($files as $key => $file) {
+                if (file_ext_strip($file->getFileName()) !== Define::SETTING_SHEET_NAME) {
+                    continue;
+                }
+                if (strtolower(strval(file_ext($file->getFileName()))) === 'csv') {
+                    $settingFile = $file->getRealPath();
+                }
+                unset($files[$key]);
+            }
+
             $this->line(exmtrans('command.import.file_count').count($files));
 
             foreach ($files as $index => $file) {
@@ -96,7 +112,9 @@ class ImportCommand extends Command
                 // Execute import. Show message executes in service.
                 $result = $service->importBackground($this, $file_name, $file->getRealPath(), [
                     'checkCount' => false,  // whether checking count
-                    'take' => 100           // if set, taking data count
+                    'take' => 100,          // if set, taking data count
+                    // the settings of the csv files (an xlsx file has its own sheet of settings)
+                    'setting_file' => strtolower(strval($format)) === 'csv' ? $settingFile : null,
                 ]);
 
                 if (boolval($result['result'] ?? true)) {
