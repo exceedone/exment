@@ -301,7 +301,7 @@ return [
         'env_not_writable' => [
             'title' => 'インストールを続けられません',
             'text' => '設定ファイル .env に書き込めないため、インストールを続けられません。インストールでは、このサイトの鍵（APP_KEY）とデータベースの設定を .env に書きます。',
-            'path' => '.env の場所:',
+            'path' => '対象のファイル: Exment をインストールしたフォルダー（artisan のあるフォルダー）の .env',
             'todo' => '次のどちらかをしてください。',
             'writable' => '.env をWebサーバーのユーザー（apache、nginx、www-data など）が書き込めるようにする。storage と bootstrap/cache も同じです。',
             'key_generate' => 'またはサーバーで、インストールの前に APP_KEY を作る（Exment のフォルダーで実行）:',

@@ -295,7 +295,7 @@ return [
         'env_not_writable' => [
             'title' => 'Die Installation kann nicht fortgesetzt werden',
             'text' => 'Die Installation kann nicht fortgesetzt werden, weil die Einstellungsdatei .env nicht geschrieben werden kann. Die Installation schreibt den Schlüssel dieser Site (APP_KEY) und die Datenbankeinstellungen in .env.',
-            'path' => 'Pfad von .env:',
+            'path' => 'Die Datei: .env im Ordner, in dem Exment installiert ist (der Ordner mit artisan).',
             'todo' => 'Bitte führen Sie einen der folgenden Schritte aus.',
             'writable' => 'Machen Sie .env für den Benutzer des Webservers (apache, nginx, www-data usw.) beschreibbar. Dasselbe gilt für storage und bootstrap/cache.',
             'key_generate' => 'Oder erzeugen Sie APP_KEY vor der Installation selbst auf dem Server (im Ordner von Exment):',

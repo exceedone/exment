@@ -89,8 +89,10 @@ class InstallerKeyKeptTest extends UnitTestBase
         AppKey::$installed = fn () => false;
         $log = \Log::spy();
         $this->assertTrue(AppKey::ensure());
+        // the full path: in the log only
         $log->shouldHaveReceived('error')->once()->withArgs(function ($message) {
-            return str_contains(strval($message), 'cannot write APP_KEY to .env');
+            return str_contains(strval($message), 'cannot write APP_KEY to .env')
+                && str_contains(strval($message), path_join(base_path(), '.env'));
         });
         $this->assertSame(path_join(base_path(), '.env'), AppKey::$notWritten);
         // this request still has a key (nothing breaks before the page)
@@ -119,7 +121,10 @@ class InstallerKeyKeptTest extends UnitTestBase
         $response->assertStatus(200);
         $this->assertFalse($response->isRedirection(), 'no redirect');
         $response->assertSee(trans('exment::exment.install.env_not_writable.title', [], 'ja'));
-        $response->assertSee(path_join(base_path(), '.env'));
+        $response->assertSee(trans('exment::exment.install.env_not_writable.path', [], 'ja'));
+        // no path of the server on the page (anyone may open it before the install)
+        $response->assertDontSee(base_path(), false);
+        $this->assertStringNotContainsString(base_path(), strval($response->getContent()));
         $response->assertSee('php artisan key:generate');
         // no cookie at all: nothing encrypted, no session
         $this->assertSame([], $response->headers->getCookies());
@@ -135,17 +140,14 @@ class InstallerKeyKeptTest extends UnitTestBase
     {
         foreach (EnvNotWritable::LOCALES as $locale) {
             $request = Request::create('/install', 'GET', [], [], [], ['HTTP_ACCEPT_LANGUAGE' => str_replace('_', '-', $locale)]);
-            $html = strval(EnvNotWritable::response($request, '/var/www/exment/.env')->getContent());
+            $html = strval(EnvNotWritable::response($request)->getContent());
             foreach (['title', 'text', 'path', 'todo', 'writable', 'key_generate', 'reload'] as $key) {
                 $line = 'exment::exment.install.env_not_writable.' . $key;
                 $text = strval(trans($line, [], $locale));
                 $this->assertNotSame($line, $text, "{$locale}: {$key}");
                 $this->assertStringContainsString(e($text), $html, "{$locale}: {$key}");
             }
-            $this->assertStringContainsString('/var/www/exment/.env', $html);
+            $this->assertStringNotContainsString(base_path(), $html, $locale);
         }
-        // the path is escaped
-        $html = strval(EnvNotWritable::response(Request::create('/install'), '/tmp/<b>/.env')->getContent());
-        $this->assertStringNotContainsString('<b>', $html);
     }
 }
