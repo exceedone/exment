@@ -5131,6 +5131,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'back_to_list' => 'Quay lại danh sách',
         'document_replace' => 'Thay thế',
         'document_replaced' => 'Đã thay thế. Nhấn "Phiên bản :no" để xem các tệp trước đó.',
+        'search_no_target' => 'Bảng này không có cột nào để tìm kiếm. Hãy đặt ":index" và ":freeword" thành YES trong cài đặt cột để tìm kiếm.',
+        'search_no_target_setting' => 'Cài đặt cột',
         'document_replace_help' => 'Thay thế bằng tệp mới. Tệp hiện tại được giữ lại làm phiên bản cũ.',
         'document_version_no' => 'Phiên bản :no',
         'document_versions' => 'Các phiên bản cũ',

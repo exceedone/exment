@@ -5160,6 +5160,8 @@ IPアドレス: :ip
         'description' => 'このテーブルのデータ一覧を表示します。',
         'document_replace' => '差し替え',
         'document_replaced' => '差し替えました。前のファイルは「バージョン :no」を押すと表示される一覧から開けます。',
+        'search_no_target' => 'このテーブルには、検索できる列がありません。列の設定で「:index」と「:freeword」をYESにすると、検索できます。',
+        'search_no_target_setting' => '列の設定',
         'document_replace_help' => '新しいファイルに差し替えます。今のファイルは以前のバージョンとして残ります。',
         'document_version_no' => 'バージョン :no',
         'document_versions' => '以前のバージョン',

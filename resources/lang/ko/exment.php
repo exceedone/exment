@@ -5131,6 +5131,8 @@ IP 주소: :ip
         'back_to_list' => '목록으로 돌아가기',
         'document_replace' => '교체',
         'document_replaced' => '교체했습니다. 이전 파일은 "버전 :no"를 누르면 볼 수 있습니다.',
+        'search_no_target' => '이 테이블에는 검색할 수 있는 열이 없습니다. 열 설정에서 ":index"와 ":freeword"를 YES로 하면 검색할 수 있습니다.',
+        'search_no_target_setting' => '열 설정',
         'document_replace_help' => '새 파일로 교체합니다. 현재 파일은 이전 버전으로 보관됩니다.',
         'document_version_no' => '버전 :no',
         'document_versions' => '이전 버전',

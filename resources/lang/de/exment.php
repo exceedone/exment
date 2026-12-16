@@ -5131,6 +5131,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'back_to_list' => 'Zurück zur Liste',
         'document_replace' => 'Ersetzen',
         'document_replaced' => 'Ersetzt. Klicken Sie auf „Version :no“, um die früheren Dateien zu sehen.',
+        'search_no_target' => 'Diese Tabelle hat keine durchsuchbare Spalte. Stellen Sie in den Spalteneinstellungen „:index“ und „:freeword“ auf JA, um zu suchen.',
+        'search_no_target_setting' => 'Spalteneinstellungen',
         'document_replace_help' => 'Durch eine neue Datei ersetzen. Die aktuelle Datei wird als ältere Version aufbewahrt.',
         'document_version_no' => 'Version :no',
         'document_versions' => 'Ältere Versionen',
