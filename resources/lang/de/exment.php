@@ -290,6 +290,17 @@ return [
     ],
     'install' => [
         'title' => 'Installation',
+
+        // .env cannot be written before the install (EnvNotWritable)
+        'env_not_writable' => [
+            'title' => 'Die Installation kann nicht fortgesetzt werden',
+            'text' => 'Die Installation kann nicht fortgesetzt werden, weil die Einstellungsdatei .env nicht geschrieben werden kann. Die Installation schreibt den Schlüssel dieser Site (APP_KEY) und die Datenbankeinstellungen in .env.',
+            'path' => 'Pfad von .env:',
+            'todo' => 'Bitte führen Sie einen der folgenden Schritte aus.',
+            'writable' => 'Machen Sie .env für den Benutzer des Webservers (apache, nginx, www-data usw.) beschreibbar. Dasselbe gilt für storage und bootstrap/cache.',
+            'key_generate' => 'Oder erzeugen Sie APP_KEY vor der Installation selbst auf dem Server (im Ordner von Exment):',
+            'reload' => 'Laden Sie danach diese Seite neu. Die Installation schreibt auch die Datenbankeinstellungen in .env, daher muss .env beschreibbar sein, um die Installation abzuschließen.',
+        ],
         'database' => [
             'header' => 'Datenbankeinstellungen',
             'connection' => 'Datenbanktyp',
