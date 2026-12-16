@@ -103,8 +103,14 @@ namespace Exment {
             if (!target || target.nodeType !== 1 || typeof target.hasAttribute !== 'function') {
                 return false;
             }
-            // asked again (a row was added: admin-core's script runs over all the rows) - decide again
-            LazyDatePicker.waiting.delete(target);
+            // Asked again for an input that waits: the first options stay. The scripts that make pickers ask
+            // "has this input a picker?" (el._flatpickr) and leave it alone when it has one: admin-core's field
+            // script when a row is added, and Exment's own addFlatpickrs (common.ts), which would give a date
+            // column its plain options (no week numbers) if it were let through. A waiting input has a picker
+            // as far as they are concerned.
+            if (LazyDatePicker.waiting.has(target)) {
+                return true;
+            }
             try {
                 if (LazyDatePicker.whyNot(target, config) !== null) {
                     return false;
@@ -219,26 +225,41 @@ namespace Exment {
             if (target._flatpickr) {
                 return target._flatpickr;
             }
+            // With week numbers flatpickr sets the width of the calendar in the next animation frame
+            // (setCalendarWidth: it shows the calendar unseen, reads the width of the days and of the week numbers,
+            // writes the sum). A picker made when the page was drawn had that frame long before it was opened. This
+            // one is opened by the very event that makes it, before any frame: it would be placed by the width of a
+            // calendar without week numbers (right edge of the window: 42px off). So the frames flatpickr asks for while the
+            // picker is made are run here at once, before the calendar opens: the same code, at the same point of
+            // the picker's life (made, still closed). Only simple options wait (no hooks, no plugins), so nothing
+            // but that width is asked for.
+            const win: any = window;
+            const frame: any = win.requestAnimationFrame;
+            const asked: any[] = [];
             let picker: any;
             try {
+                if (typeof frame === 'function') {
+                    win.requestAnimationFrame = function (callback: any) {
+                        asked.push(callback);
+                        return 0;
+                    };
+                }
                 picker = LazyDatePicker.original(target, config);
             }
             catch (e) {
-                return undefined;
+                picker = undefined;
             }
-            // With week numbers flatpickr sets the width of the calendar in the next frame. A picker made at page
-            // load had its width long before it was opened; this one may be opened in this same moment, placed by
-            // the width before. Place it again right after that frame (what flatpickr does on a window resize).
-            if (picker && typeof picker._positionCalendar === 'function' && picker.calendarContainer && typeof window.requestAnimationFrame === 'function') {
-                window.requestAnimationFrame(function () {
-                    try {
-                        if (picker.isOpen && picker.calendarContainer) {
-                            picker._positionCalendar();
-                        }
-                    }
-                    catch (e) {
-                    }
-                });
+            finally {
+                if (typeof frame === 'function') {
+                    win.requestAnimationFrame = frame;
+                }
+            }
+            for (let i = 0; i < asked.length; i++) {
+                try {
+                    asked[i](typeof performance !== 'undefined' && performance.now ? performance.now() : 0);
+                }
+                catch (e) {
+                }
             }
             return picker;
         }
