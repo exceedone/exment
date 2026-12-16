@@ -182,7 +182,7 @@ class Csv extends PhpSpreadSheet
             }
 
             // the next rows: after one row as wide as the file, which is not copied
-            $this->fillSheet($sheet, array_merge([array_fill(0, $width, 'x')], $rows));
+            $this->fillSheet($sheet, array_merge([array_fill(0, max(1, $width), 'x')], $rows));
             $spreadsheet->addSheet($sheet);
             $spreadsheet->removeSheetByIndex(0);
             $writer = $this->createWriter($spreadsheet);
@@ -197,7 +197,7 @@ class Csv extends PhpSpreadSheet
                 $writer->save($buffer);
                 rewind($buffer);
                 $lineEnding = strval($writer->getLineEnding());
-                $head = strval(fread($buffer, 16 * $width + 1024));
+                $head = strval(fread($buffer, max(1024, 16 * $width + 1024)));
                 $end = $lineEnding === '' ? false : strpos($head, $lineEnding);
                 if ($end === false || !str_contains(substr($head, 0, $end), 'x')) {
                     throw new \RuntimeException('The CSV of a batch does not start with its first row.');

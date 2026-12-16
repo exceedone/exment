@@ -3,12 +3,14 @@
 namespace Exceedone\Exment\Services\DataImportExport\Providers\Export;
 
 use ExmentAdminCore\Admin\Grid;
+use ExmentAdminCore\Admin\Grid\Model as GridModel;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model as EloquentModel;
 
 /**
- * Reads all the rows of an export ("all data", not the current page) in batches, without OFFSET.
+ * Reads all the rows of an export ("all data" and the selected rows, not the current page) in
+ * batches, without OFFSET.
  *
  * Before: the rows were read with chunk(100), which is "limit 100 offset N" for every page. The
  * database reads and throws away N rows for each of them, so a table of 500,000 rows was 5,000
@@ -29,9 +31,9 @@ use Illuminate\Database\Eloquent\Model as EloquentModel;
  * the next, so a row could be exported twice or not at all). A row deleted while the export runs
  * is left out; a row added while it runs is not in the file.
  *
- * Not used (null, and the export reads as before) for the current page and the selected rows
- * (they are one page), for a grouped query (a summary view), when the ids cannot be read, and
- * when "exment.export_batch_size" is 0.
+ * Not used (null, and the export reads as before) for the current page (it is read as the page
+ * of the list), for a grouped query (a summary view), when the ids cannot be read, and when
+ * "exment.export_batch_size" is 0.
  */
 class ExportBatchReader
 {
@@ -122,7 +124,7 @@ class ExportBatchReader
     protected static function make(Grid $grid): ?ExportBatchReader
     {
         $model = $grid->model();
-        if (static::isPaginated($model)) {
+        if (!($model instanceof GridModel) || static::isPaginated($model)) {
             return null;
         }
         // the query of the grid was built already (read as before by somebody): as before
@@ -157,11 +159,10 @@ class ExportBatchReader
     }
 
     /**
-     * Whether the grid reads one page (the current page, the selected rows).
+     * Whether the grid reads one page (the current page).
      *
-     * @param \ExmentAdminCore\Admin\Grid\Model $model
      */
-    protected static function isPaginated($model): bool
+    protected static function isPaginated(GridModel $model): bool
     {
         // no getter in the grid: read as it is (an error: read as before, see forGrid)
         $property = new \ReflectionProperty($model, 'usePaginate');
