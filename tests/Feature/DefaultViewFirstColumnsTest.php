@@ -150,14 +150,16 @@ class DefaultViewFirstColumnsTest extends FeatureTestBase
         // no view yet, no column yet
         $this->assertTrue(CustomView::addsNewColumnByDefault($name));
 
-        // the list opened before any column: the ID and the dates only
+        // the list opened after the first column (a table without a column has no list)
+        $this->addColumn($name, 'c1');
+        $this->assertTrue(CustomView::addsNewColumnByDefault($name));
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
-        $this->assertSame(['system', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
         $this->assertTrue(CustomView::addsNewColumnByDefault($name));
 
         // the columns added with the switch on come to the list, before the dates
-        foreach (['c1', 'c2', 'c3', 'c4', 'c5'] as $column) {
+        foreach (['c2', 'c3', 'c4', 'c5'] as $column) {
             $this->addColumn($name, $column, false, true);
             $this->assertTrue(CustomView::addsNewColumnByDefault($name));
         }
@@ -170,13 +172,14 @@ class DefaultViewFirstColumnsTest extends FeatureTestBase
     public function testAViewSavedByAPersonIsLeftAlone(): void
     {
         $name = $this->makeTable('dfp_');
+        $this->addColumn($name, 'c0');
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
         $view = $this->allDataView($name);
         $this->assertNotNull($view);
         $this->assertTrue($view->hasAutoColumns());
 
-        // saved on the view page (here: only its name), with the ID and the dates only
+        // saved on the view page (here: only its name), with one column of the table
         $this->patch(admin_url("view/$name/{$view->id}"), ['view_view_name' => 'Saved by a person'])
             ->assertRedirect(admin_url("view/$name"))->assertSessionHasNoErrors();
         $this->fresh();
@@ -185,16 +188,16 @@ class DefaultViewFirstColumnsTest extends FeatureTestBase
         $this->assertFalse($view->hasAutoColumns());
         $this->assertFalse(CustomView::addsNewColumnByDefault($name));
 
-        $this->addColumn($name, 'c1');
-        $this->addColumn($name, 'c2');
+        // opening the list again adds nothing
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
-        $this->assertSame(['system', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c0', 'system', 'system'], $this->viewColumns($name));
     }
 
     public function testAViewMadeBeforeIsLeftAlone(): void
     {
         $name = $this->makeTable('dfo_');
+        $this->addColumn($name, 'c0');
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
         $view = $this->allDataView($name);
