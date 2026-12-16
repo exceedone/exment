@@ -2590,6 +2590,11 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'nextuser_not_found' => 'No existe el siguiente usuario responsable. Póngase en contacto con el administrador.',
             'status_changed' => 'No se puede ejecutar esta acción. Es posible que otro usuario haya ejecutado el flujo de trabajo.',
         ],
+        'my_tasks' => [
+            'label' => 'Pendientes de mí',
+            'help' => 'Mostrar solo los datos que esperan su acción (por ejemplo, una aprobación).',
+            'help_on' => 'Volver a mostrar todos los datos.',
+        ],
         'bulk' => [
             'title' => 'Ejecutar flujo de trabajo',
             'submit' => 'Ejecutar',

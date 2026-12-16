@@ -2590,6 +2590,11 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'nextuser_not_found' => 'Không tồn tại người xử lý tiếp theo. Vui lòng liên hệ quản trị viên.',
             'status_changed' => 'Không thể thực thi hành động này. Có thể người dùng khác đã thực thi quy trình làm việc.',
         ],
+        'my_tasks' => [
+            'label' => 'Đang chờ tôi',
+            'help' => 'Chỉ hiển thị dữ liệu đang chờ bạn xử lý (ví dụ: phê duyệt).',
+            'help_on' => 'Hiển thị lại tất cả dữ liệu.',
+        ],
         'bulk' => [
             'title' => 'Thực thi quy trình làm việc',
             'submit' => 'Thực thi',

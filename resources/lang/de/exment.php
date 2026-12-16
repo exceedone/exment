@@ -2590,6 +2590,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'nextuser_not_found' => 'Der nächste Bearbeiter existiert nicht. Bitte wenden Sie sich an den Administrator.',
             'status_changed' => 'Diese Aktion kann nicht ausgeführt werden. Möglicherweise hat ein anderer Benutzer den Workflow bereits ausgeführt.',
         ],
+        'my_tasks' => [
+            'label' => 'Wartet auf mich',
+            'help' => 'Nur die Daten anzeigen, die auf Ihre Aktion warten (zum Beispiel eine Genehmigung).',
+            'help_on' => 'Wieder alle Daten anzeigen.',
+        ],
         'bulk' => [
             'title' => 'Workflow ausführen',
             'submit' => 'Ausführen',

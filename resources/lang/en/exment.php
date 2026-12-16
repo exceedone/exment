@@ -2672,6 +2672,11 @@ If it was not you, change your password and tell the administrators.",
             'status_changed' => 'This action cannot be performed. Another user may have executed the workflow.',
         ],
         
+        'my_tasks' => [
+            'label' => 'Waiting for me',
+            'help' => 'Show only the data waiting for your action (an approval, for example).',
+            'help_on' => 'Show all the data again.',
+        ],
         'bulk' => [
             'title' => 'Run Workflow',
             'submit' => 'Run',
