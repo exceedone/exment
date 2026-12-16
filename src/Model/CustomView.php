@@ -53,6 +53,16 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     protected $casts = ['options' => 'json', 'custom_options' => 'json'];
 
     /**
+     * Option of a view of all the data: 1 while its columns are the ones Exment gave it (the view was
+     * made by createDefaultView() of this version or later, and nobody saved it on the view page).
+     * Views made before, views of templates and views a person saved do not have it.
+     */
+    public const OPTION_AUTO_COLUMNS = 'auto_columns';
+
+    /** How many columns of its table a new list starts with when no column has the search index. */
+    public const AUTO_COLUMN_COUNT = 6;
+
+    /**
      * The name in the language of the user, when one is given for it (ISS02859): the
      * stored name otherwise, and always on the pages and in the code that edit or export it
      * (NameLocales).
@@ -130,6 +140,8 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     {
         $options = array_get($array, 'options');
         if (is_array($options)) {
+            // a view of a template is a view somebody chose the columns of
+            unset($options[static::OPTION_AUTO_COLUMNS]);
             $array['options'] = static::templateExportColumnRefs($options);
         }
     }
@@ -793,10 +805,96 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         $view->view_view_name = exmtrans('custom_view.alldata_view_name');
         // its name in the other languages (ISS02998): a name of Exment, not one somebody wrote
         $options = is_array($view->options) ? $view->options : [];
+        // its columns are the ones Exment gives it, until somebody saves it on the view page
+        $options[static::OPTION_AUTO_COLUMNS] = 1;
         $view->options = $options + static::alldataNameLocales(strval($view->view_view_name));
         $view->saveOrFail();
 
         return $view;
+    }
+
+    /**
+     * Whether the columns of this view are still the ones Exment gave it (OPTION_AUTO_COLUMNS).
+     */
+    public function hasAutoColumns(): bool
+    {
+        return $this->view_kind_type == ViewKindType::ALLDATA && boolval($this->getOption(static::OPTION_AUTO_COLUMNS));
+    }
+
+    /**
+     * Somebody saved this view on the view page: its columns are theirs from now on.
+     */
+    public function endAutoColumns(): void
+    {
+        if (!boolval($this->getOption(static::OPTION_AUTO_COLUMNS))) {
+            return;
+        }
+        // 0, not forgotten: a key that is missing is put back from the stored value (prepareJson)
+        $this->setOption(static::OPTION_AUTO_COLUMNS, 0);
+        $this->save();
+    }
+
+    /**
+     * The first columns of the table, for a new list of a table none of whose columns has the search
+     * index: in the order of the column page, without the types that are long or are files.
+     *
+     * @return \Illuminate\Support\Collection<int, mixed>
+     */
+    protected function firstColumnsOfTable(): \Illuminate\Support\Collection
+    {
+        $tableId = $this->custom_table_id;
+        $skip = [
+            \Exceedone\Exment\Enums\ColumnType::TEXTAREA,
+            \Exceedone\Exment\Enums\ColumnType::EDITOR,
+            \Exceedone\Exment\Enums\ColumnType::FILE,
+            \Exceedone\Exment\Enums\ColumnType::IMAGE,
+        ];
+        return CustomColumn::query()
+            ->where('custom_table_id', $tableId)
+            ->whereNotIn('column_type', $skip)
+            ->orderBy('order')
+            ->orderBy('id')
+            ->take(static::AUTO_COLUMN_COUNT)
+            ->get();
+    }
+
+    /**
+     * Whether the column page offers "add to the default view" switched on for a new column of the
+     * table: only while the list of the table is a view of all the data whose columns are still the
+     * ones Exment gave it (or is not made yet), and it shows fewer than AUTO_COLUMN_COUNT columns of
+     * the table. Any other view: off, as before.
+     *
+     * @param mixed $tableObj table_name, object or id
+     */
+    public static function addsNewColumnByDefault($tableObj): bool
+    {
+        $tableObj = CustomTable::getEloquent($tableObj);
+        if (!isset($tableObj)) {
+            return false;
+        }
+        // the view the column page adds the column to: getDefault() without the setting of the user
+        $view = static::query()
+            ->where('custom_table_id', $tableObj->id)
+            ->where('default_flg', true)
+            ->where('view_type', ViewType::SYSTEM)
+            ->where('view_kind_type', '<>', ViewKindType::FILTER)
+            ->orderBy('id')
+            ->first();
+        if (!($view instanceof CustomView)) {
+            $view = static::query()
+                ->where('custom_table_id', $tableObj->id)
+                ->where('view_kind_type', ViewKindType::ALLDATA)
+                ->orderBy('id')
+                ->first();
+        }
+        if (!($view instanceof CustomView)) {
+            // made when the column is saved, with the first columns of the table
+            return CustomColumn::query()->where('custom_table_id', $tableObj->id)->count() < static::AUTO_COLUMN_COUNT;
+        }
+        if (!$view->hasAutoColumns()) {
+            return false;
+        }
+        return $view->custom_view_columns()->where('view_column_type', ConditionType::COLUMN)->count() < static::AUTO_COLUMN_COUNT;
     }
 
     /**
@@ -921,6 +1019,11 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
         // if $appendIndexColumn is true, append index column
         if ($appendIndexColumn) {
             $custom_columns = $this->custom_table->getSearchEnabledColumns();
+            // no column has the search index: a new list starts with the first columns of the table
+            // (only a view made as OPTION_AUTO_COLUMNS says; any other view as before)
+            if (count($custom_columns) == 0 && $this->hasAutoColumns()) {
+                $custom_columns = $this->firstColumnsOfTable();
+            }
             $order = 20;
             foreach ($custom_columns as $custom_column) {
                 $view_column = new CustomViewColumn();

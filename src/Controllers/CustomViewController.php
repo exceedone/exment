@@ -622,6 +622,12 @@ class CustomViewController extends AdminControllerTableBase
         });
 
         $form->saved(function (Form $form) use ($from_data, $custom_table) {
+            // saved by a person: the columns of the view are theirs from now on (CustomView::OPTION_AUTO_COLUMNS)
+            $saved = $form->model();
+            if ($saved instanceof CustomView) {
+                $saved->endAutoColumns();
+            }
+
             if (!is_nullorempty(request()->get('after-save'))) {
                 return;
             }

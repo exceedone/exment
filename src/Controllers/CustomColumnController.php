@@ -450,8 +450,10 @@ class CustomColumnController extends AdminControllerTableBase
             $form->switchbool('add_custom_form_flg', exmtrans("custom_column.add_custom_form_flg"))->help(exmtrans("custom_column.help.add_custom_form_flg"))
                 ->default("1")
             ;
+            // on while the list of the table still has the columns Exment gave it and shows only a
+            // few of them (a new table): the columns somebody adds come to the list. Off for any other view
             $form->switchbool('add_custom_view_flg', exmtrans("custom_column.add_custom_view_flg"))->help(exmtrans("custom_column.help.add_custom_view_flg"))
-                ->default("0")
+                ->default(CustomView::addsNewColumnByDefault($this->custom_table) ? "1" : "0")
             ;
             $form->switchbool('add_table_label_flg', exmtrans("custom_column.add_table_label_flg"))->help(exmtrans("custom_column.help.add_table_label_flg"))
                 ->default("0")
