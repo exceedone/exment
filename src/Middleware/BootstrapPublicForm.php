@@ -75,6 +75,8 @@ class BootstrapPublicForm
             // the date pickers made on first use: after flatpickr (admin-core), before the scripts of a page
             'vendor/exment/js/datepicker_lazy.js',
             'vendor/exment/js/common.js',
+            // many YES/NO switches on one page: sized with one measurement per kind (after common.js)
+            'vendor/exment/js/switch_init.js',
             'vendor/exment/js/file-required.js',
             'vendor/exment/js/calc.js',
             'vendor/exment/js/modal.js',

@@ -42,7 +42,7 @@ class SectionNav extends Field\Display
 
         return <<<SCRIPT
 (function () {
-    $('.exm-section-nav').each(function () {
+    $('.exm-section-nav').each(function (navIndex) {
         var \$nav = $(this);
         if (\$nav.data('exmSectioned')) {
             return;
@@ -114,7 +114,9 @@ class SectionNav extends Field\Display
                     \$nav.css({left: '', width: ''});
                 }
             }).observe(\$mark[0]);
-            $(window).on('resize', function () {
+            // One handler per nav, replaced when the page is opened again: without the name every
+            // visit by pjax added one more, and each kept the form of its page in memory.
+            $(window).off('resize.exmSectionNav' + navIndex).on('resize.exmSectionNav' + navIndex, function () {
                 if (\$nav.hasClass('exm-section-nav-fixed')) {
                     place();
                 }

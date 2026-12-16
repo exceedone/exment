@@ -47,7 +47,11 @@ jobs:
           fi
           echo "the js matches the ts"
 
-      - name: The tests of the js (no browser, no package)
+      - name: Install the packages of the tests (jsdom and jQuery, for the tests that need a page)
+        working-directory: tests/js
+        run: npm ci --no-audit --no-fund
+
+      - name: The tests of the js (no browser)
         run: node --test tests/js/*.test.js
 
       # flatpickr is not in this repository (exment-admin-core brings it) and jsdom is a package:

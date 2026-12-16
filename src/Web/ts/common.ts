@@ -73,9 +73,14 @@ namespace Exment {
                     sanitizeDayCount(ev.currentTarget as HTMLInputElement);
                 });
 
-            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145).
+            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145),
+            // and destroy the date pickers (flatpickr) of the inputs that are about to be removed.
+            // First of all the widgets of the old page let go of what they keep outside the page (releaseWidgets):
+            // a tooltip that is shown is hidden while the menus and the calendars are still in <body>.
             $(document).on('pjax:beforeReplace', function (event) {
+                CommonEvent.releaseWidgets(event.target);
                 CommonEvent.detachAutocompleteMenus(event.target);
+                CommonEvent.destroyFlatpickrs(event.target);
             });
 
             $(document).on('pjax:complete', function (event) {
@@ -120,6 +125,318 @@ namespace Exment {
                 }
                 catch (e) {
                 }
+            }
+            return count;
+        }
+
+        /**
+         * Destroy the date pickers (flatpickr) of the inputs in the container, before the container is replaced.
+         * flatpickr puts the calendar of an input in <body> and listens on the document (mousedown or touchstart,
+         * focus) and on the window (resize) for each input. Removing the input does not remove them: only destroy()
+         * of the picker does, and a page change by a link (PJAX) did not call it. So with every page change the
+         * calendars of the old page stayed in <body>, with their listeners and the inputs of the old page they hold.
+         * Only the inputs inside the container are touched; the pickers of the new page are made as before.
+         */
+        public static destroyFlatpickrs(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs: any;
+            try {
+                inputs = container.querySelectorAll('input');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                const instance: any = inputs[i]._flatpickr;
+                if (!instance || typeof instance.destroy !== 'function') {
+                    continue;
+                }
+                try {
+                    instance.destroy();
+                }
+                catch (e) {
+                }
+                // as flatpickr does itself when it replaces the picker of an input: the input has no picker now
+                inputs[i]._flatpickr = undefined;
+                count++;
+            }
+            return count;
+        }
+
+        /**
+         * Before the container is replaced: let go of what the widgets of the old page keep outside the page, so
+         * that the old page can leave the memory. Removing an element does not tell these libraries anything:
+         * - Bootstrap keeps every instance (tooltip, popover, dropdown, ...) in a Map with the element as the key,
+         *   until dispose() (disposeBootstrapInstances);
+         * - select2 keeps every instance in a cache of its own, until destroy (destroySelect2s);
+         * - bootstrap-fileinput listens on the window, the document and its preview dialog in <body> for every
+         *   file input (releaseFileInputs).
+         * Each of them holds an element of the old page, and with one element the whole old page stays.
+         * Only things of the container are touched. Each step is on its own: one that fails does not stop the next.
+         */
+        public static releaseWidgets(container: any): { bootstrap: number, select2: number, fileinput: number } {
+            const released = { bootstrap: 0, select2: 0, fileinput: 0 };
+            try {
+                released.bootstrap = CommonEvent.disposeBootstrapInstances(container);
+            }
+            catch (e) {
+            }
+            try {
+                released.select2 = CommonEvent.destroySelect2s(container);
+            }
+            catch (e) {
+            }
+            try {
+                released.fileinput = CommonEvent.releaseFileInputs(container);
+            }
+            catch (e) {
+            }
+            return released;
+        }
+
+        /** the components of Bootstrap 5 that keep an instance for an element */
+        private static bootstrapComponents = ['Tooltip', 'Popover', 'Dropdown', 'Collapse', 'Tab', 'Modal', 'Offcanvas', 'Toast', 'Alert', 'Button', 'Carousel', 'ScrollSpy'];
+        /**
+         * The elements that can have an instance of Bootstrap: the triggers (data-bs-toggle), an element whose title
+         * a tooltip or popover took (data-bs-original-title) or that shows one now (aria-describedby), and the
+         * elements that are a component themselves.
+         */
+        private static bootstrapElementSelector = '[data-bs-toggle],[data-bs-original-title],[aria-describedby],[data-bs-spy],.collapse,.collapsing,.modal,.offcanvas,.toast,.carousel,.column-help,.grid-column-help';
+
+        /**
+         * dispose() the instances of Bootstrap of the elements in the container, before the container is replaced.
+         * Bootstrap 5 keeps the instances in a Map (element => instances) that only dispose() takes an entry out of.
+         * A tooltip is made for a trigger when the mouse first comes over it (one delegated tooltip on <body>,
+         * selector [data-bs-toggle='tooltip']), a dropdown at the first click, and so on. A link with a tooltip that
+         * is clicked to change the page is the usual case: its tooltip is shown at that moment, so its Popper also
+         * listens to scroll and resize of the window. Without dispose() the instance, the element and the page around
+         * it stay for ever, one more with every page change.
+         * dispose() removes the listeners and the tip of that element (a tooltip gives the title back to it) and reads
+         * no layout. A modal or offcanvas that is open now is left alone (its backdrop and the scroll of the page
+         * belong to closing it).
+         * A tooltip or popover that is shown is hidden first (hideBootstrapTipNow).
+         */
+        public static disposeBootstrapInstances(container: any): number {
+            let count = 0;
+            const bs: any = (window as any).bootstrap;
+            if (!bs || !container || container.nodeType !== 1) {
+                return count;
+            }
+            const components: any[] = [];
+            for (const name of CommonEvent.bootstrapComponents) {
+                if (bs[name] && typeof bs[name].getInstance === 'function') {
+                    components.push({ name: name, component: bs[name] });
+                }
+            }
+            if (components.length === 0) {
+                return count;
+            }
+            let elements: any;
+            try {
+                elements = container.querySelectorAll(CommonEvent.bootstrapElementSelector);
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < elements.length; i++) {
+                const element = elements[i];
+                for (const c of components) {
+                    try {
+                        const instance: any = c.component.getInstance(element);
+                        if (!instance || typeof instance.dispose !== 'function') {
+                            continue;
+                        }
+                        if ((c.name === 'Modal' || c.name === 'Offcanvas') && element.classList && element.classList.contains('show')) {
+                            continue;
+                        }
+                        if (c.name === 'Tooltip' || c.name === 'Popover') {
+                            CommonEvent.hideBootstrapTipNow(instance);
+                        }
+                        instance.dispose();
+                        count++;
+                    }
+                    catch (e) {
+                    }
+                }
+            }
+            return count;
+        }
+
+        /**
+         * Hide a tooltip or popover of Bootstrap that is shown, at once (no fade), before it is disposed.
+         * On a touch screen Bootstrap puts an empty mouseover listener on every element directly in <body> while a
+         * tip is shown, and takes them off in hide(). Its listeners are kept in a list of its own with the element,
+         * so an element that still has one stays in the memory after it left the page: the calendars, the menus and
+         * the tip itself. dispose() alone does not take them off; hide() does. Without the fade hide() finishes at
+         * once, so nothing of it runs after dispose().
+         */
+        private static hideBootstrapTipNow(instance: any): void {
+            try {
+                if (typeof instance._isShown !== 'function' || typeof instance.hide !== 'function' || !instance._isShown()) {
+                    return;
+                }
+                if (instance._config) {
+                    instance._config.animation = false;
+                }
+                if (instance.tip && instance.tip.classList) {
+                    instance.tip.classList.remove('fade');
+                }
+                instance.hide();
+            }
+            catch (e) {
+            }
+        }
+
+        /**
+         * Destroy the select2 of the selects in the container, before the container is replaced.
+         * select2 4.0.13 keeps its data in a cache of its own (Utils.__cache, by data-select2-id): the instance of a
+         * select, the data of its options, and for the box it draws the select it belongs to and the data of the
+         * chosen option. Without destroy every select2 of the old page stays in that cache, and through the select the
+         * whole old page.
+         * select2('destroy') removes the box select2 drew, its observer and its listeners (a dropdown that is open is
+         * closed), shows the plain select again and takes the select and its options out of the cache. It does not
+         * take out what was kept for the box and the dropdown (the library forgets them), so every element of the
+         * container that still has an id of select2 after that is taken out here with the library's own
+         * Utils.RemoveData, and so are the entries that point to an <option> of the container.
+         * Nothing reads the layout, and nothing is painted before the container is replaced.
+         */
+        public static destroySelect2s(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1 || !(<any>$.fn).select2) {
+                return count;
+            }
+            let selects: any;
+            let marked: any;
+            try {
+                selects = container.querySelectorAll('.select2-hidden-accessible');
+                // before destroy: the boxes are still in the container
+                marked = selects.length > 0 ? Array.prototype.slice.call(container.querySelectorAll('[data-select2-id]')) : [];
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < selects.length; i++) {
+                try {
+                    const $select: any = $(selects[i]);
+                    const instance: any = $select.data('select2');
+                    if (!instance) {
+                        continue;
+                    }
+                    // the dropdown is not in the container (in <body> while it is open, nowhere while it is closed)
+                    const dropdown = instance.$dropdown && instance.$dropdown[0];
+                    if (dropdown && dropdown.nodeType === 1) {
+                        marked.push(dropdown);
+                        const inner = dropdown.querySelectorAll('[data-select2-id]');
+                        for (let j = 0; j < inner.length; j++) {
+                            marked.push(inner[j]);
+                        }
+                    }
+                    $select.select2('destroy');
+                    count++;
+                }
+                catch (e) {
+                }
+            }
+            if (count === 0) {
+                return count;
+            }
+            try {
+                const utils: any = (<any>$.fn).select2.amd.require('select2/utils');
+                if (utils && typeof utils.RemoveData === 'function') {
+                    for (const element of marked) {
+                        if (element.hasAttribute('data-select2-id')) {
+                            utils.RemoveData(element);
+                        }
+                    }
+                }
+                // what select2 drew and threw away since (the options of a dropdown, the "x" of a box: it draws them
+                // again when the dropdown opens or the value changes): no element is left to ask, their entries
+                // still hold the <option> of the select (one, or a list of the chosen ones)
+                const cache: any = utils ? utils.__cache : null;
+                if (cache && typeof cache === 'object') {
+                    for (const id of Object.keys(cache)) {
+                        const data: any = cache[id] ? cache[id].data : null;
+                        if (!data) {
+                            continue;
+                        }
+                        const items: any[] = Array.isArray(data) ? data : [data];
+                        for (const item of items) {
+                            const option = item ? item.element : null;
+                            if (option && option.nodeType === 1 && container.contains(option)) {
+                                delete cache[id];
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (e) {
+            }
+            return count;
+        }
+
+        /**
+         * Let go of the file inputs (bootstrap-fileinput) in the container, before the container is replaced.
+         * For every file input the library listens on the window (resize) and on the document (full screen, drag and
+         * drop) with a namespace of that input, and on its preview dialog (#kvFileinputModal, one for all, in <body>)
+         * with five handlers. Removing the input removes none of them, and each one holds the input.
+         * Here the handlers of the namespace of each input are taken off the window and the document (nothing is
+         * written to the page). The handlers on the dialog cannot be told apart, so the dialog itself is removed, and
+         * only when it is closed and no file input outside the container uses it: the next file input makes a new
+         * one, as on the first page.
+         */
+        public static releaseFileInputs(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs: any;
+            try {
+                inputs = container.querySelectorAll('input[type="file"]');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                try {
+                    const instance: any = $.data(inputs[i], 'fileinput');
+                    if (!instance) {
+                        continue;
+                    }
+                    count++;
+                    const ns = instance.namespace;
+                    if (typeof ns === 'string' && ns.indexOf('.fileinput_') === 0 && ns.length > 11) {
+                        $(document).off(ns);
+                        $(window).off(ns);
+                    }
+                }
+                catch (e) {
+                }
+            }
+            if (count === 0) {
+                return count;
+            }
+            try {
+                const modal = document.getElementById('kvFileinputModal');
+                if (modal && !container.contains(modal) && !modal.classList.contains('show')) {
+                    const all = document.querySelectorAll('input[type="file"]');
+                    let usedOutside = false;
+                    for (let i = 0; i < all.length; i++) {
+                        if (!container.contains(all[i]) && $.data(all[i], 'fileinput')) {
+                            usedOutside = true;
+                            break;
+                        }
+                    }
+                    if (!usedOutside) {
+                        // remove() of jQuery: the handlers and the data of the dialog go with it
+                        $(modal).remove();
+                    }
+                }
+            }
+            catch (e) {
             }
             return count;
         }
@@ -1417,6 +1734,7 @@ namespace Exment {
          * add select2
          */
         public static addSelect2() {
+            CommonEvent.quietSelect2WheelSetup();
             $('[data-add-select2]').not('.added-select2').each(function (index, elem: Element) {
                 let $elem = $(elem);
                 let allowClear = hasValue($elem.data('add-select2-allow-clear')) ? $elem.data('add-select2-allow-clear') : true;
@@ -1438,6 +1756,84 @@ namespace Exment {
                 }
                 $(elem).select2(options);
             }).addClass('added-select2');
+        }
+
+        /**
+         * Making many select2 fields at once (a child table of many rows) worked the styles of the whole page out again
+         * once per field. select2.full (4.0.13) carries jquery-mousewheel, and select2 binds 'mousewheel' on the list of
+         * each field while it is made. The setup of that event (jquery-mousewheel, special.setup) asks at once for
+         *   - the line height: the font size of the offset parent of the list. The list is not in the document yet, so
+         *     that is <html>, and $('html').css('fontSize') makes the browser work out the styles of the page, which the
+         *     select2 box put into the page a moment before has just made stale;
+         *   - the page height: $(list).height(), of a list that is not in the document: 0.
+         * Here the two questions of jquery-mousewheel are answered without the browser for an element that is not in the
+         * document: the line height is asked once and kept until the running script ends (every list gets the same
+         * number as before), the page height is 0 as before. For an element in the document nothing changes. The two
+         * numbers are only used for a wheel event that counts in lines or pages; the select2 box and its list are
+         * the same. The files of select2 are not changed. Safe to call again; does nothing without jquery-mousewheel.
+         * @returns true when the setup was changed by this call
+         */
+        public static quietSelect2WheelSetup(): boolean {
+            let special: any = null;
+            try {
+                const jq: any = $;
+                special = jq && jq.event && jq.event.special ? jq.event.special.mousewheel : null;
+            }
+            catch (e) {
+                return false;
+            }
+            if (!special || special.exmentQuietSetup
+                || typeof special.getLineHeight !== 'function' || typeof special.getPageHeight !== 'function') {
+                return false;
+            }
+            const getLineHeight = special.getLineHeight;
+            const getPageHeight = special.getPageHeight;
+            let kept: number | null = null;
+
+            special.getLineHeight = function (elem: any) {
+                if (!CommonEvent.isOutOfDocument(elem)) {
+                    return getLineHeight.call(this, elem);
+                }
+                if (kept !== null) {
+                    return kept;
+                }
+                const lineHeight = getLineHeight.call(this, elem);
+                // keep it only when it is the font size of <html> (not a number of this element), and only
+                // until the running script ends
+                let root: number = NaN;
+                try {
+                    root = parseInt($(document.documentElement).css('fontSize'), 10);
+                }
+                catch (e) {
+                }
+                if (root && root === lineHeight) {
+                    kept = lineHeight;
+                    const forget = () => { kept = null; };
+                    if (typeof Promise === 'function') {
+                        Promise.resolve().then(forget);
+                    }
+                    else {
+                        setTimeout(forget, 0);
+                    }
+                }
+                return lineHeight;
+            };
+            special.getPageHeight = function (elem: any) {
+                // not in the document and no style of its own: jQuery answers 0
+                if (CommonEvent.isOutOfDocument(elem) && !elem.getAttribute('style')) {
+                    return 0;
+                }
+                return getPageHeight.call(this, elem);
+            };
+            special.exmentQuietSetup = true;
+            return true;
+        }
+
+        /**
+         * Whether the element is surely not in a document (false when the browser cannot tell).
+         */
+        private static isOutOfDocument(elem: any): boolean {
+            return !!elem && elem.nodeType === 1 && elem.isConnected === false && typeof elem.getAttribute === 'function';
         }
 
         /**
@@ -1858,6 +2254,15 @@ namespace Exment {
             }
         }
     }
+}
+
+// select2: before the scripts of the fields make the select2 boxes (they run before the ready handler below when the
+// page is loaded in full). When select2 is loaded after this file, the document is still loading: try again then.
+Exment.CommonEvent.quietSelect2WheelSetup();
+if (typeof document !== 'undefined' && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        Exment.CommonEvent.quietSelect2WheelSetup();
+    });
 }
 
 $(function () {
