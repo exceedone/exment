@@ -5133,6 +5133,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'document_replaced' => 'Đã thay thế. Nhấn "Phiên bản :no" để xem các tệp trước đó.',
         'search_no_target' => 'Bảng này không có cột nào để tìm kiếm. Hãy đặt ":index" và ":freeword" thành YES trong cài đặt cột để tìm kiếm.',
         'search_no_target_setting' => 'Cài đặt cột',
+        'select_search_no_target' => 'Nhập vào đây sẽ không tìm thấy gì: bảng ":table" không có cột nào để tìm kiếm. Hãy đặt ":index" và ":freeword" thành YES trong cài đặt cột của bảng đó để tìm bằng cách nhập.',
         'document_replace_help' => 'Thay thế bằng tệp mới. Tệp hiện tại được giữ lại làm phiên bản cũ.',
         'document_version_no' => 'Phiên bản :no',
         'document_versions' => 'Các phiên bản cũ',

@@ -5133,6 +5133,7 @@ IP 地址: :ip
         'document_replaced' => '已替换。按“版本 :no”可在列表中打开之前的文件。',
         'search_no_target' => '此表没有可搜索的列。在列设置中将“:index”和“:freeword”设为 YES 后即可搜索。',
         'search_no_target_setting' => '列设置',
+        'select_search_no_target' => '在此输入找不到任何候选：引用的表“:table”没有可搜索的列。在其列设置中将“:index”和“:freeword”设为 YES 后即可通过输入查找。',
         'document_replace_help' => '替换为新文件。当前文件将作为旧版本保留。',
         'document_version_no' => '版本 :no',
         'document_versions' => '旧版本',

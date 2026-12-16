@@ -5133,6 +5133,7 @@ IP 주소: :ip
         'document_replaced' => '교체했습니다. 이전 파일은 "버전 :no"를 누르면 볼 수 있습니다.',
         'search_no_target' => '이 테이블에는 검색할 수 있는 열이 없습니다. 열 설정에서 ":index"와 ":freeword"를 YES로 하면 검색할 수 있습니다.',
         'search_no_target_setting' => '열 설정',
+        'select_search_no_target' => '여기에 입력해도 후보가 나오지 않습니다. 참조 대상 테이블 ":table"에 검색할 수 있는 열이 없기 때문입니다. 해당 열 설정에서 ":index"와 ":freeword"를 YES로 하면 입력하여 찾을 수 있습니다.',
         'document_replace_help' => '새 파일로 교체합니다. 현재 파일은 이전 버전으로 보관됩니다.',
         'document_version_no' => '버전 :no',
         'document_versions' => '이전 버전',
