@@ -215,6 +215,9 @@ class TuningAdviceTest extends FeatureTestBase
             $this->assertSame(2, substr_count(strval($page->getContent()), exmtrans('tuning.advice.data_not_counted_short')), 'the columns and the tables');
 
             $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertRedirect(admin_urls('tuning', 'advice'));
+            // the scheduled job of the count was found and started (not "処理が見つかりません")
+            $this->assertCount(1, $launched);
+            $this->assertStringContainsString('exment:tuning-data', $launched[0]);
 
             System::tuning_data_stats(['time' => time(), 'tables' => []]);
             System::clearCache();
@@ -227,6 +230,11 @@ class TuningAdviceTest extends FeatureTestBase
             $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertStatus(404);
         } finally {
             \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$launcher = null;
+            // the lock of the job started above (its end, exment:scheduled-job-finish, did not run)
+            $event = \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::event(TuningAdvice::COUNT_JOB);
+            if (isset($event)) {
+                $event->mutex->forget($event);
+            }
             System::tuning_data_stats($stats);
             System::clearCache();
         }

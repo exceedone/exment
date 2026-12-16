@@ -28,13 +28,14 @@ class ScheduleStatus
     }
 
     /**
-     * The short name of a task: "exment:safetywatch" for "'/usr/bin/php' 'artisan' exment:safetywatch",
+     * The short name of a task: "exment:safetywatch" for "'/usr/bin/php' 'artisan' exment:safetywatch"
+     * (and for "\"C:\php\php.exe\" \"artisan\" exment:safetywatch": Windows quotes with double quotes),
      * the description (or "closure") for a task that is not a command.
      */
     public static function taskName(Event $event): string
     {
         $command = (string) $event->command;
-        if ($command !== '' && preg_match("/artisan'?\\s+(.+)$/", $command, $m)) {
+        if ($command !== '' && preg_match("/artisan['\"]?\\s+(.+)$/", $command, $m)) {
             return trim(str_replace(["'", '"'], '', $m[1]));
         }
         if ($command !== '') {

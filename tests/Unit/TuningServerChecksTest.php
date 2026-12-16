@@ -159,6 +159,13 @@ class TuningServerChecksTest extends UnitTestBase
         $this->assertSame('exment:safetywatch', Tuning\ScheduleStatus::taskName($event));
         $event = $schedule->command('exment:maintenance tick');
         $this->assertSame('exment:maintenance tick', Tuning\ScheduleStatus::taskName($event));
+        // the command line as Linux quotes it, and as Windows quotes it (double quotes)
+        $event = $schedule->exec("'/usr/bin/php8.3' 'artisan' exment:tuning-data");
+        $this->assertSame('exment:tuning-data', Tuning\ScheduleStatus::taskName($event));
+        $event = $schedule->exec('"C:\\tools\\php83\\php.exe" "artisan" exment:tuning-data');
+        $this->assertSame('exment:tuning-data', Tuning\ScheduleStatus::taskName($event));
+        $event = $schedule->exec('"C:\\tools\\php83\\php.exe" "artisan" exment:data-archive schedule');
+        $this->assertSame('exment:data-archive schedule', Tuning\ScheduleStatus::taskName($event));
     }
 
     /**
