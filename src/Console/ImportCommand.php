@@ -138,10 +138,10 @@ class ImportCommand extends Command
     /**
      * The files without the "comment.csv" of an export with comments (Providers\Export\CommentProvider).
      *
-     * That file was imported as the rows of the system table "comment": the comments were written
-     * again, to the rows of the same id (other rows on another site). A "comment.csv" of the table
+     * That file was read as the rows of the system table "comment", and every row of it was reported
+     * as an error (the table "comment" takes no parent on import). A "comment.csv" of the table
      * "comment" itself ("exment:export comment") has the column "deleted_at" and not "created_user",
-     * and is imported as before.
+     * and is read as before.
      *
      * @param array<int, \SplFileInfo> $files
      * @return array<int, \SplFileInfo>
