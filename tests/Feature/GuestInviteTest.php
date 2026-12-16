@@ -109,6 +109,11 @@ class GuestInviteTest extends FeatureTestBase
         $this->post(admin_url('auth/login'), ['username' => 'guest-one@example.invalid', 'password' => 'Guest-pass-12345']);
         $this->assertAuthenticatedAs($login, 'admin');
 
+        // a new request of the admin: what the sign-in of the guest kept for its request (the code
+        // mail read as the guest) is not kept, as in a real new request
+        System::clearRequestSession();
+        System::clearCache();
+
         // the guests: listed, ended now
         auth()->guard('admin')->logout();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
