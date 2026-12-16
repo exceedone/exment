@@ -179,7 +179,10 @@ class ApiDataController extends AdminControllerTableBase
      * the list of the users or organizations (getInputSelectColumn()). Exactly the rows the form
      * lists when there are few (CustomTable::getSelectOptions() with the options of SelectTable):
      * the display table's users or organizations, the view of the column and its option "show
-     * all"; the relation filter of the box only narrows them. The search looks at the label
+     * all". The relation filter of the box narrows them only when the user may open the parent
+     * table (as the page's own relation call does) and can see the parent record(s) (none when
+     * not); when the user may not open the parent table, the box offers the same rows as without
+     * a parent, so this tells no more than the page. The search looks at the label
      * columns only (what the box shows), and the answer is the id and the label of each row.
      *
      * @param Request $request
@@ -218,13 +221,19 @@ class ApiDataController extends AdminControllerTableBase
             $linkage = $linkage_column instanceof CustomColumn ? Linkage::getLinkage($linkage_column, $column) : null;
             if (isset($linkage)) {
                 $linkage_value_id = array_get($expand, 'linkage_value_id');
-                if ($this->isAccessibleLinkageValue($linkage, $linkage_value_id)) {
-                    $options['filterCallback'] = function (&$query) use ($linkage, $linkage_value_id) {
-                        $linkage->setQueryFilter($query, $linkage_value_id);
-                    };
-                } else {
-                    // a parent record the user cannot see: nothing to narrow to
-                    $nothing = true;
+                $parent_table = $linkage->parent_column->select_target_table;
+                // as the page's own relation call (_relatedLinkage() on the parent table's route):
+                // narrow only when the user may open the parent table; otherwise the box offers
+                // the same rows as without a parent
+                if ($parent_table instanceof CustomTable && $parent_table->enableAccess() === true) {
+                    if ($this->isAccessibleLinkageValue($linkage, $linkage_value_id)) {
+                        $options['filterCallback'] = function (&$query) use ($linkage, $linkage_value_id) {
+                            $linkage->setQueryFilter($query, $linkage_value_id);
+                        };
+                    } else {
+                        // a parent record the user cannot see in a table they may open: nothing to narrow to
+                        $nothing = true;
+                    }
                 }
             }
         }
@@ -293,6 +302,7 @@ class ApiDataController extends AdminControllerTableBase
 
     /**
      * Whether the user can see the parent record(s) a relation filter narrows a box to.
+     * Called only when the user may open the parent table (see dataSelectForInput()).
      *
      * @param Linkage $linkage
      * @param mixed $value

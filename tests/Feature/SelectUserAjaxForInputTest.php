@@ -48,15 +48,23 @@ class SelectUserAjaxForInputTest extends FeatureTestBase
     protected function closeUsersAndOrganizations(): void
     {
         foreach ([SystemTableName::USER, SystemTableName::ORGANIZATION] as $name) {
-            $row = DB::table('custom_tables')->where('table_name', $name)->first(['id', 'options']);
-            $this->assertNotNull($row);
-            $options = json_decode(strval($row->options), true);
-            $options = is_array($options) ? $options : [];
-            foreach (['all_user_editable_flg', 'all_user_viewable_flg', 'all_user_accessable_flg'] as $key) {
-                $options[$key] = '0';
-            }
-            DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options)]);
+            $this->setAllUserFlags($name, '0');
         }
+    }
+
+    /**
+     * The "all users may ..." options of a table, straight in the table of the tables (rolled back).
+     */
+    protected function setAllUserFlags(string $name, string $value): void
+    {
+        $row = DB::table('custom_tables')->where('table_name', $name)->first(['id', 'options']);
+        $this->assertNotNull($row);
+        $options = json_decode(strval($row->options), true);
+        $options = is_array($options) ? $options : [];
+        foreach (['all_user_editable_flg', 'all_user_viewable_flg', 'all_user_accessable_flg'] as $key) {
+            $options[$key] = $key === 'all_user_viewable_flg' ? $value : '0';
+        }
+        DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options)]);
         System::clearCache();
         System::clearRequestSession();
     }
@@ -218,30 +226,77 @@ class SelectUserAjaxForInputTest extends FeatureTestBase
         }
     }
 
-    public function testARelationFilterOnlyNarrowsTheRows(): void
+    /**
+     * The relation box (users of an organization) and its parent.
+     *
+     * @return array{0: CustomColumn, 1: CustomColumn, 2: Linkage}
+     */
+    protected function relationColumns(): array
     {
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $parent = $this->column(TestDefine::TESTDATA_TABLE_NAME_PIVOT_TABLE_USER_ORG, 'organization');
         $column = $this->column(TestDefine::TESTDATA_TABLE_NAME_PIVOT_TABLE_USER_ORG, 'user_relation_filter');
         $linkage = Linkage::getLinkage($parent, $column);
         $this->assertNotNull($linkage);
+        return [$parent, $column, $linkage];
+    }
 
-        $all = $this->pageRows($column, 'user');
-        $org = TestDefine::TESTDATA_ORGANIZATION_DEV;
-        $rows = $this->selectAll('user', ['column_id' => $column->id, 'q' => 'user', 'expand' => [
+    /**
+     * @param CustomColumn $parent
+     * @param CustomColumn $column
+     * @param string $org
+     * @return array<int|string, mixed>
+     */
+    protected function selectWithParent(CustomColumn $parent, CustomColumn $column, string $org): array
+    {
+        return $this->selectAll('user', ['column_id' => $column->id, 'q' => 'user', 'expand' => [
             'column_id' => $column->id,
             'linkage_column_id' => $parent->id,
             'linkage_value_id' => $org,
         ]]);
-        foreach (array_keys($rows) as $id) {
-            $this->assertArrayHasKey($id, $all);
-        }
+    }
 
-        $visible = $this->table(SystemTableName::ORGANIZATION)->getValueQuery()->where('id', $org)->exists();
-        $expected = $visible ? $this->pageRows($column, 'user', function (&$query) use ($linkage, $org) {
+    /**
+     * A user who may not open the organizations: the parent does not narrow the box (the page's
+     * relation call is refused to them), so the answer tells nothing of who is in which organization.
+     */
+    public function testAParentTableTheUserCannotOpenDoesNotNarrow(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertUser2CannotOpenUsersAndOrganizations();
+        [$parent, $column, $linkage] = $this->relationColumns();
+        $org = TestDefine::TESTDATA_ORGANIZATION_DEV;
+
+        $all = $this->pageRows($column, 'user');
+        $members = $this->pageRows($column, 'user', function (&$query) use ($linkage, $org) {
             $linkage->setQueryFilter($query, $org);
-        }) : [];
-        $this->assertEquals($expected, $rows);
+        });
+        $this->assertNotEmpty($all);
+        // the test data has users outside the organization: the two answers differ
+        $this->assertNotEquals($members, $all);
+
+        $this->assertEquals($all, $this->selectWithParent($parent, $column, $org));
+    }
+
+    /**
+     * A user who may open the organizations: the parent narrows the box to its members.
+     */
+    public function testAParentTableTheUserCanOpenNarrows(): void
+    {
+        $this->setAllUserFlags(SystemTableName::ORGANIZATION, '1');
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertTrue($this->table(SystemTableName::ORGANIZATION)->enableAccess());
+        $this->assertNotTrue($this->table(SystemTableName::USER)->enableAccess());
+        [$parent, $column, $linkage] = $this->relationColumns();
+        $org = TestDefine::TESTDATA_ORGANIZATION_DEV;
+        $this->assertTrue($this->table(SystemTableName::ORGANIZATION)->getValueQuery()->where('id', $org)->exists());
+
+        $all = $this->pageRows($column, 'user');
+        $members = $this->pageRows($column, 'user', function (&$query) use ($linkage, $org) {
+            $linkage->setQueryFilter($query, $org);
+        });
+        $this->assertNotEquals($members, $all);
+
+        $this->assertEquals($members, $this->selectWithParent($parent, $column, $org));
     }
 
     public function testAUserWhoMayNotEditTheTableIsRefused(): void
