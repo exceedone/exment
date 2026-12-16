@@ -835,6 +835,86 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     }
 
     /**
+     * A workflow starts on the table: the views of all the data of the table whose columns are still
+     * the ones Exment gave them show its status (addWorkflowStatusColumn()).
+     *
+     * @param mixed $custom_table_id
+     */
+    public static function showWorkflowStatus($custom_table_id): void
+    {
+        $views = static::query()
+            ->where('custom_table_id', $custom_table_id)
+            ->where('view_kind_type', ViewKindType::ALLDATA)
+            ->get();
+        foreach ($views as $view) {
+            $view->addWorkflowStatusColumn();
+        }
+    }
+
+    /**
+     * Add the status of the workflow to this view, after the columns of the table and before the
+     * dates at its end. Only a view of all the data whose columns are still the ones Exment gave it
+     * (hasAutoColumns()), that has its columns already, and once.
+     *
+     * @return bool whether the column was added
+     */
+    public function addWorkflowStatusColumn(): bool
+    {
+        if (!$this->hasAutoColumns()) {
+            return false;
+        }
+        $columns = $this->custom_view_columns()->get();
+        // not filled yet: createDefaultViewColumns() adds the status when it fills the view
+        if ($columns->count() == 0) {
+            return false;
+        }
+        $statusId = array_get(SystemColumn::getOption(['name' => SystemColumn::WORKFLOW_STATUS]), 'id');
+        foreach ($columns as $column) {
+            if ($column->view_column_type == ConditionType::WORKFLOW && $column->view_column_target_id == $statusId) {
+                return false;
+            }
+        }
+
+        // the dates at the end of the list (the footer of the system columns)
+        $footerIds = [];
+        foreach (SystemColumn::getOptions(['footer' => true]) as $option) {
+            $footerIds[] = array_get($option, 'id');
+        }
+        $footers = [];
+        $last = 0;
+        foreach ($columns as $column) {
+            if ($column->view_column_type == ConditionType::SYSTEM && in_array($column->view_column_target_id, $footerIds)) {
+                $footers[] = $column;
+            } else {
+                $last = max($last, intval($column->order));
+            }
+        }
+
+        $order = $last + 1;
+        $view_column = new CustomViewColumn();
+        $view_column->custom_view_id = $this->id;
+        $view_column->view_column_target = SystemColumn::WORKFLOW_STATUS;
+        $view_column->order = $order;
+        $view_column->save();
+
+        // the dates stay after it
+        usort($footers, function ($a, $b) {
+            return intval($a->order) <=> intval($b->order);
+        });
+        foreach ($footers as $footer) {
+            if (intval($footer->order) <= $order) {
+                $footer->order = ++$order;
+                $footer->save();
+            } else {
+                $order = intval($footer->order);
+            }
+        }
+
+        \Exceedone\Exment\Model\System::clearRequestSession('cvcols_' . $this->id);
+        return true;
+    }
+
+    /**
      * The first columns of the table, for a new list of a table none of whose columns has the search
      * index: in the order of the column page, without the types that are long or are files.
      *
@@ -1031,6 +1111,16 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
                 $view_column->view_column_type = ConditionType::COLUMN;
                 $view_column->view_column_table_id = $custom_column->custom_table_id;
                 $view_column->view_column_target_id = array_get($custom_column, 'id');
+                $view_column->order = $order++;
+                $view_columns[] = $view_column;
+            }
+
+            // a table with a workflow: its status after the columns of the table (only a view made as
+            // OPTION_AUTO_COLUMNS says; any other view as before)
+            if ($this->hasAutoColumns() && !is_null(Workflow::getWorkflowByTable($this->custom_table))) {
+                $view_column = new CustomViewColumn();
+                $view_column->custom_view_id = $this->id;
+                $view_column->view_column_target = SystemColumn::WORKFLOW_STATUS;
                 $view_column->order = $order++;
                 $view_columns[] = $view_column;
             }
