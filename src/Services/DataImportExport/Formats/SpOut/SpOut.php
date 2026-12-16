@@ -40,7 +40,9 @@ abstract class SpOut extends FormatBase
             // If spout, have to set tmp file path.
             $writer->openToFile($outputPath);
 
-            $outputs = array_map(function ($output) {
+            // each row is made when it is written (not all of them first): the rows may be given
+            // one at a time (ProviderBase::rows()), and are then never all in memory
+            $toCells = function ($output) {
                 return array_map(function ($o) {
                     if ($o instanceof \Carbon\Carbon) {
                         $o = $o->__toString();
@@ -52,7 +54,7 @@ abstract class SpOut extends FormatBase
                     }
                     return Cell::fromValue($o);
                 }, $output);
-            }, $outputs);
+            };
 
             // set sheet name and create
             if ($writer instanceof \OpenSpout\Writer\XLSX\Writer) {
@@ -65,7 +67,7 @@ abstract class SpOut extends FormatBase
             }
 
             foreach ($outputs as $output) {
-                $writer->addRow(new Row($output));
+                $writer->addRow(new Row($toCells($output)));
             }
 
             // if output as zip, save file, and new writer
