@@ -177,8 +177,10 @@ class DashboardGuideTest extends FeatureTestBase
      * The tables as the installer leaves them. The database of the tests was installed by the
      * installer itself (the import of the system template), and the test data came after: the
      * rows of custom_tables up to "information" (the last table of the system template) are the
-     * ones the install made, as it made them (their system flags too). The tables made after are
-     * taken away here (rolled back with the test), but for the ones to keep.
+     * ones the install made, as it made them (their system flags too). The tables made after
+     * without the system flag (the test data) are taken away here (rolled back with the test),
+     * but for the ones to keep; the ones the install makes after the system template (LINE, the
+     * safety check: with the system flag) stay, as on a real new site.
      *
      * @param string[] $keep the names of tables made after the install that stay
      */
@@ -189,14 +191,14 @@ class DashboardGuideTest extends FeatureTestBase
         // what CI did not have in the first version of this test: the install makes this table
         // with system_flg = 0, so "no table without the system flag" is never true on a real site
         $this->assertSame(0, intval($information->system_flg));
-        $installed = \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '<=', $information->id)->pluck('table_name')->all();
-        foreach (['user', 'organization', 'information'] as $name) {
-            $this->assertContains($name, $installed);
-        }
+        $installed = \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '<=', $information->id)->orderBy('id')->pluck('table_name')->all();
+        // these rows are what the import of the installer made: the tables of system_template, in its order
+        $json = json_decode(strval(file_get_contents(exment_package_path('system_template/config.json'))), true);
+        $this->assertSame(array_column($json['custom_tables'], 'table_name'), $installed);
 
         Schema::disableForeignKeyConstraints();
         try {
-            \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '>', $information->id)->whereNotIn('table_name', $keep)->delete();
+            \DB::table(SystemTableName::CUSTOM_TABLE)->where('id', '>', $information->id)->where('system_flg', 0)->whereNotIn('table_name', $keep)->delete();
         } finally {
             Schema::enableForeignKeyConstraints();
         }
@@ -244,6 +246,16 @@ class DashboardGuideTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $this->assertFalse(DashboardGuide::isSystemAdministrator());
         $this->assertSame([], DashboardGuide::firstSteps());
+        $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
+
+        // a pack is in (Feature management imports its tables without the system flag,
+        // FeaturePacks::installNow): no guide
+        $this->tablesAsInstalled([TestDefine::TESTDATA_TABLE_NAME_EDIT]);
+        \DB::table(SystemTableName::CUSTOM_TABLE)->where('table_name', TestDefine::TESTDATA_TABLE_NAME_EDIT)
+            ->update(['table_name' => 'sales_customer', 'system_flg' => 0]);
+        $this->clear();
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertTrue(DashboardGuide::hasOwnTables());
         $this->assertStringNotContainsString('exm-first-steps', $this->guidelineBody());
     }
 
