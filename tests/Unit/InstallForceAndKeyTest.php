@@ -18,6 +18,9 @@ class InstallForceAndKeyTest extends UnitTestBase
     {
         AppKey::$envWriter = null;
         AppKey::$installed = null;
+        // made again with the key of the test
+        app()->forgetInstance('encrypter');
+        \Illuminate\Support\Facades\Crypt::clearResolvedInstance('encrypter');
         parent::tearDown();
     }
 
@@ -161,57 +164,209 @@ class InstallForceAndKeyTest extends UnitTestBase
     }
 
     /**
-     * @param bool $installed whether the site is installed
+     * An install command whose site is as given: marked installed (the marker file, EXMENT_INITIALIZE)
+     * or not, and its database: true (the table "systems" is there), false (empty), or the error
+     * reaching it gives.
+     *
+     * @param bool|\Throwable $database
+     * @param int $asked how many times the database was asked
      */
-    private function installCommand(bool $installed): InstallCommand
+    private function installCommand(bool $marked, $database, int &$asked = 0): InstallCommand
     {
-        $command = new class ($installed) extends InstallCommand {
+        $command = new class ($marked, $database, $asked) extends InstallCommand {
             /** @var bool */
-            public $siteInstalled;
+            public $marked;
 
-            public function __construct(bool $installed)
+            /** @var bool|\Throwable */
+            public $database;
+
+            /** @var int */
+            public $asked;
+
+            /**
+             * @param bool|\Throwable $database
+             */
+            public function __construct(bool $marked, $database, int &$asked)
             {
                 parent::__construct();
-                $this->siteInstalled = $installed;
+                $this->marked = $marked;
+                $this->database = $database;
+                $this->asked = &$asked;
             }
 
-            protected function installedAlready(): bool
+            protected function installedMarked(): bool
             {
-                return $this->siteInstalled;
+                return $this->marked;
+            }
+
+            /**
+             * @return array{0: string, 1: string}
+             */
+            protected function databaseConfig(): array
+            {
+                return ['mysql', 'exment_new'];
+            }
+
+            protected function hasSystemsTable(): bool
+            {
+                $this->asked++;
+                if ($this->database instanceof \Throwable) {
+                    throw $this->database;
+                }
+                return $this->database;
             }
         };
         $command->setLaravel(app());
-        $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
+        $command->setOutput(new OutputStyle(new ArrayInput([]), $this->commandOutput = new BufferedOutput()));
         return $command;
     }
 
-    private function renew(InstallCommand $command): void
+    /** @var BufferedOutput|null what the last command wrote */
+    private $commandOutput;
+
+    private function renew(InstallCommand $command): bool
     {
         $renew = new \ReflectionMethod($command, 'renewAppKey');
-        $renew->invoke($command);
+        return boolval($renew->invoke($command));
     }
 
-    public function testTheInstallCommandReplacesTheKeyOfAZip(): void
+    /**
+     * The error PDO gives when MySQL has no such database (the install makes it: migrate).
+     */
+    private function unknownDatabase(): \Throwable
+    {
+        $pdo = new \PDOException("SQLSTATE[HY000] [1049] Unknown database 'exment_new'", 1049);
+        // as Laravel gives it: a QueryException (or another) with the PDOException inside
+        return new \RuntimeException('SQLSTATE[HY000] [1049] Unknown database', 0, $pdo);
+    }
+
+    /**
+     * The error when the server is there but refuses (or is down, or the password is wrong).
+     */
+    private function refused(): \Throwable
+    {
+        $pdo = new \PDOException('SQLSTATE[HY000] [2002] Connection refused', 2002);
+        return new \RuntimeException('SQLSTATE[HY000] [2002] Connection refused', 0, $pdo);
+    }
+
+    /**
+     * @param \Closure $test fn(array &$written): void, with the key of a zip as APP_KEY
+     */
+    private function withZipKey(\Closure $test): void
     {
         $before = [config('app.key'), config('exment.shipped_app_key_sha256')];
         try {
             $written = [];
-            $zipKey = $this->zipKey($written);
-            $this->renew($this->installCommand(false));
-            $this->assertCount(1, $written);
-            $this->assertNotSame($zipKey, config('app.key'));
-
-            // a site of its own key, or installed already: not changed
-            $written = [];
-            $this->renew($this->installCommand(false));
-            $this->assertSame([], $written);
-
-            $zipKey = $this->zipKey($written);
-            $this->renew($this->installCommand(true));
-            $this->assertSame([], $written);
-            $this->assertSame($zipKey, config('app.key'));
+            $this->zipKey($written);
+            $test($written);
         } finally {
             config(['app.key' => $before[0], 'exment.shipped_app_key_sha256' => $before[1]]);
         }
+    }
+
+    public function testTheInstallCommandReplacesTheKeyOfAZipOnAnEmptyDatabase(): void
+    {
+        $this->withZipKey(function (array &$written) {
+            $zipKey = config('app.key');
+            $this->assertTrue($this->renew($this->installCommand(false, false)));
+            $this->assertCount(1, $written);
+            $this->assertNotSame($zipKey, config('app.key'));
+            $this->assertSame($written[0]['APP_KEY'], config('app.key'));
+        });
+    }
+
+    /**
+     * The usual way (the tester's report): .env of the zip, no database yet, exment:install, and
+     * migrate makes the database. Before, the error of the database was taken as "installed" and
+     * the key of the zip stayed.
+     */
+    public function testTheInstallCommandReplacesTheKeyOfAZipWhenTheDatabaseIsMadeByTheInstall(): void
+    {
+        $this->withZipKey(function (array &$written) {
+            $zipKey = config('app.key');
+            $this->assertTrue($this->renew($this->installCommand(false, $this->unknownDatabase())));
+            $this->assertCount(1, $written);
+            $this->assertNotSame($zipKey, config('app.key'));
+        });
+    }
+
+    public function testTheKeyOfAnInstalledSiteIsKept(): void
+    {
+        $this->withZipKey(function (array &$written) {
+            $zipKey = config('app.key');
+            // the table "systems" is there
+            $this->assertTrue($this->renew($this->installCommand(false, true)));
+            // marked installed, with its database down: not asked, not changed, told
+            $asked = 0;
+            $this->assertTrue($this->renew($this->installCommand(true, $this->refused(), $asked)));
+            $this->assertSame(0, $asked);
+            $this->assertStringContainsString('exment:app-key rotate', $this->commandOutput->fetch());
+            $this->assertSame([], $written);
+            $this->assertSame($zipKey, config('app.key'));
+        });
+    }
+
+    /**
+     * Not marked, and the database cannot be reached for another reason: it may be an installed
+     * site with its database down. Not guessed: the command stops, nothing changed.
+     */
+    public function testTheInstallStopsWhenTheDatabaseCannotTell(): void
+    {
+        $this->withZipKey(function (array &$written) {
+            $zipKey = config('app.key');
+            $command = $this->installCommand(false, $this->refused());
+            $this->assertFalse($this->renew($command));
+            $this->assertSame([], $written);
+            $this->assertSame($zipKey, config('app.key'));
+            $this->assertStringContainsString('Nothing was changed', $this->commandOutput->fetch());
+
+            // the command itself: the exit code 1, before anything is made
+            $command = $this->installCommand(false, $this->refused());
+            $this->assertSame(1, $command->handle());
+            $this->assertSame([], $written);
+        });
+    }
+
+    public function testTheKeyOfTheSiteIsNeverReplaced(): void
+    {
+        $before = config('app.key');
+        try {
+            $own = 'base64:' . base64_encode(random_bytes(32));
+            config(['app.key' => $own]);
+            $written = [];
+            AppKey::$envWriter = function (array $values) use (&$written) {
+                $written[] = $values;
+            };
+            foreach ([false, true, $this->unknownDatabase(), $this->refused()] as $database) {
+                $asked = 0;
+                $this->assertTrue($this->renew($this->installCommand(false, $database, $asked)));
+                $this->assertSame(0, $asked, 'the database is not even asked');
+            }
+            $this->assertSame([], $written);
+            $this->assertSame($own, config('app.key'));
+        } finally {
+            config(['app.key' => $before]);
+        }
+    }
+
+    public function testWhatIsADatabaseNotMadeYet(): void
+    {
+        $this->assertTrue(InstallCommand::databaseMissing($this->unknownDatabase(), 'mysql', 'exment_new'));
+        $this->assertTrue(InstallCommand::databaseMissing($this->unknownDatabase(), 'mariadb', 'exment_new'));
+        $this->assertTrue(InstallCommand::databaseMissing(new \PDOException('SQLSTATE[HY000] [1049] Unknown database', 1049), 'mysql', 'x'));
+        $this->assertFalse(InstallCommand::databaseMissing($this->refused(), 'mysql', 'exment_new'));
+        // access denied (1045), the server gone (2006): not "missing"
+        $this->assertFalse(InstallCommand::databaseMissing(new \PDOException('SQLSTATE[HY000] [1045] Access denied', 1045), 'mysql', 'x'));
+        $this->assertFalse(InstallCommand::databaseMissing(new \RuntimeException('timeout'), 'mysql', 'x'));
+        // 1049 of another driver: not taken
+        $this->assertFalse(InstallCommand::databaseMissing($this->unknownDatabase(), 'sqlsrv', 'exment_new'));
+
+        $pg = new \PDOException('SQLSTATE[08006] [7] connection to server failed: FATAL:  database "exment_new" does not exist');
+        $pg->errorInfo = ['08006', 7, 'database "exment_new" does not exist'];
+        $this->assertTrue(InstallCommand::databaseMissing($pg, 'pgsql', 'exment_new'));
+        $this->assertFalse(InstallCommand::databaseMissing($pg, 'pgsql', 'other'));
+
+        $sqlite = new \Illuminate\Database\SQLiteDatabaseDoesNotExistException('/tmp/none.sqlite');
+        $this->assertTrue(InstallCommand::databaseMissing($sqlite, 'sqlite', '/tmp/none.sqlite'));
     }
 }
