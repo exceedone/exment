@@ -1559,6 +1559,90 @@ namespace Exment {
         }
 
         /**
+         * Making many file fields at once (a child table of many rows) worked the styles of the whole page out again
+         * once per field. bootstrap-fileinput (5.5.4) tests the browser each time a field is made (FileInput._init ->
+         * $h.canOrientImage): it puts an <img style="width:1px;height:1px"> after the file input, asks
+         * $img.css('image-orientation') and removes the image. The image is in the document, and the box of the field
+         * made a moment before has just made the styles of the page stale, so the question makes the browser work them
+         * out. fileinput only looks whether the answer is empty (does the browser know "image-orientation"), which is
+         * the same for every field.
+         * Here jQuery gets a hook for that one question ($.cssHooks.imageOrientation, the documented way to answer a
+         * css() question): for such a test image (see isFileInputProbe) the browser is asked once and the answer is
+         * kept until the running script ends; every other element is asked as before (the hook answers nothing, and
+         * jQuery reads the computed style itself). Setting image-orientation is not touched. The files of
+         * bootstrap-fileinput are not changed. Safe to call again.
+         * @returns true when the hook was put in by this call
+         */
+        public static quietFileInputProbe(): boolean {
+            let jq: any = null;
+            try {
+                jq = $;
+            }
+            catch (e) {
+                return false;
+            }
+            if (!jq || !jq.cssHooks || typeof jq.css !== 'function' || jq.cssHooks.imageOrientation) {
+                return false;
+            }
+            let kept: string | null = null;
+            let asking = false;
+            jq.cssHooks.imageOrientation = {
+                exmentQuietProbe: true,
+                get: function (elem: any, computed: any) {
+                    // undefined: jQuery reads the computed style itself, as without the hook
+                    if (asking || !computed || !CommonEvent.isFileInputProbe(elem)) {
+                        return undefined;
+                    }
+                    if (kept !== null) {
+                        return kept;
+                    }
+                    let value: any;
+                    asking = true;
+                    try {
+                        value = jq.css(elem, 'image-orientation');
+                    }
+                    finally {
+                        asking = false;
+                    }
+                    // keep only a real answer, and only until the running script ends
+                    if (typeof value === 'string' && value !== '') {
+                        kept = value;
+                        const forget = () => { kept = null; };
+                        if (typeof Promise === 'function') {
+                            Promise.resolve().then(forget);
+                        }
+                        else {
+                            setTimeout(forget, 0);
+                        }
+                    }
+                    return value;
+                }
+            };
+            return true;
+        }
+
+        /**
+         * Whether the element is the test image of bootstrap-fileinput ($h.canOrientImage): an <img> in the document
+         * with nothing but style="width: 1px; height: 1px", right after a file input.
+         */
+        private static isFileInputProbe(elem: any): boolean {
+            try {
+                if (!elem || elem.nodeName !== 'IMG' || elem.isConnected !== true || !elem.attributes || elem.attributes.length !== 1) {
+                    return false;
+                }
+                const style = elem.style;
+                if (!style || style.length !== 2 || style.width !== '1px' || style.height !== '1px') {
+                    return false;
+                }
+                const input = elem.previousElementSibling;
+                return !!input && input.nodeName === 'INPUT' && input.type === 'file';
+            }
+            catch (e) {
+                return false;
+            }
+        }
+
+        /**
          * @param block_name block name
          */
         public static getBlockElement(block_name) : JQuery<HTMLElement>{
@@ -1986,6 +2070,8 @@ if (typeof document !== 'undefined' && document.readyState === 'loading') {
         Exment.CommonEvent.quietSelect2WheelSetup();
     });
 }
+// file fields: the same, before the scripts of the fields make them (see quietFileInputProbe)
+Exment.CommonEvent.quietFileInputProbe();
 
 $(function () {
     Exment.CommonEvent.AddEvent();
