@@ -72,6 +72,8 @@ class BootstrapPublicForm
             'vendor/exment/fullcalendar/UltraDate.min.js',
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
+            // the date pickers made on first use: after flatpickr (admin-core), before the scripts of a page
+            'vendor/exment/js/datepicker_lazy.js',
             'vendor/exment/js/common.js',
             'vendor/exment/js/file-required.js',
             'vendor/exment/js/calc.js',

@@ -49,3 +49,14 @@ jobs:
 
       - name: The tests of the js (no browser, no package)
         run: node --test tests/js/*.test.js
+
+      # flatpickr is not in this repository (exment-admin-core brings it) and jsdom is a package:
+      # both are fetched for this step only, outside the checkout. Without them the tests skip.
+      - name: The tests of the date pickers with the real flatpickr (exment-admin-core) in jsdom
+        env:
+          ADMIN_CORE_TAG: v3.0.2
+          JSDOM_VERSION: 31.3.0
+        run: |
+          git clone --quiet --depth 1 --branch "$ADMIN_CORE_TAG" https://github.com/exceedone/exment-admin-core.git "$RUNNER_TEMP/exment-admin-core"
+          npm install --prefix "$RUNNER_TEMP/jsdom" --no-audit --no-fund "jsdom@$JSDOM_VERSION"
+          EXMENT_LAZY_PICKER_REAL=1 EXMENT_ADMIN_CORE_DIR="$RUNNER_TEMP/exment-admin-core" NODE_PATH="$RUNNER_TEMP/jsdom/node_modules" node --test tests/js/lazy_date_picker.test.js
