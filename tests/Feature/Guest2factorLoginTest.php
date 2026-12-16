@@ -236,7 +236,8 @@ class Guest2factorLoginTest extends FeatureTestBase
         System::clearRequestSession();
         $this->assertNotSame(401, $this->webapiGet()->getStatusCode());
         System::clearRequestSession();
-        $page = $this->get(admin_url('dashboard'));
+        // ajax: a page the user may not see answers the error without ending the test process
+        $page = $this->get(admin_url('dashboard'), static::AJAX);
         $this->assertNotSame(admin_url('auth-2factor'), $page->headers->get('Location'));
 
         // the template was read for the mail only: the guest still may not read the templates
@@ -305,7 +306,8 @@ class Guest2factorLoginTest extends FeatureTestBase
         $this->assertNull($this->codeOf($user));
 
         System::clearRequestSession();
-        $page = $this->get(admin_url('dashboard'));
+        // ajax: a page the user may not see answers the error without ending the test process
+        $page = $this->get(admin_url('dashboard'), static::AJAX);
         $this->assertNotSame(admin_url('auth-2factor'), $page->headers->get('Location'));
         $this->webapiGet()->assertStatus(200);
     }
