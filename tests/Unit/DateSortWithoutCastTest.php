@@ -126,8 +126,9 @@ class DateSortWithoutCastTest extends UnitTestBase
 
     public function testTheSortHasNoCast(): void
     {
-        foreach (array_keys(static::COLUMNS) as $name) {
+        foreach (static::COLUMNS as $name => $type) {
             $sql = $this->column($name)->column_item->getSortWrapTableColumn();
+            $this->assertStringNotContainsString(" AS $type)", $sql, $name);
             $this->assertSame($this->indexColumn($name), $sql, $name);
             $this->assertStringNotContainsStringIgnoringCase('cast(', $sql, $name);
         }
