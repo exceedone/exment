@@ -92,7 +92,7 @@ class ListUnknownSortTest extends FeatureTestBase
      *
      * @return array{0: CustomView, 1: CustomViewColumn}
      */
-    protected function view(CustomTable $table, CustomColumn $column, ?int $sort): array
+    protected function viewWithColumn(CustomTable $table, CustomColumn $column, ?int $sort): array
     {
         $view = CustomView::create([
             'custom_table_id' => $table->id, 'view_view_name' => 'unknown sort ' . uniqid(),
@@ -133,7 +133,7 @@ class ListUnknownSortTest extends FeatureTestBase
     {
         $table = $this->table();
         $db = getDBTableName($table);
-        [$view, $viewColumn] = $this->view($table, $this->indexedColumn($table), null);
+        [$view, $viewColumn] = $this->viewWithColumn($table, $this->indexedColumn($table), null);
         $ckey = Define::COLUMN_ITEM_UNIQUE_PREFIX . $viewColumn->suuid;
 
         foreach ([1, -1] as $type) {
@@ -162,7 +162,7 @@ class ListUnknownSortTest extends FeatureTestBase
         $table = $this->table();
         $db = getDBTableName($table);
         $column = $this->indexedColumn($table);
-        [$view] = $this->view($table, $column, -1);
+        [$view] = $this->viewWithColumn($table, $column, -1);
 
         [$all, $page] = $this->listSql($table, ['view' => $view->suuid, '_sort' => ['column' => 'ckey_x', 'type' => 1]]);
         $this->assertNoSqlHas($all, 'ckey_x');
@@ -177,7 +177,7 @@ class ListUnknownSortTest extends FeatureTestBase
         $table = $this->table();
         $db = getDBTableName($table);
         $column = $this->indexedColumn($table);
-        [$view] = $this->view($table, $column, null);
+        [$view] = $this->viewWithColumn($table, $column, null);
 
         // what the header of the column sends
         $sortName = \Exceedone\Exment\ColumnItems\CustomItem::getItem($column)->getSortName();
