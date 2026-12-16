@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,7 +23,8 @@ use Symfony\Component\HttpFoundation\Response;
  * the same rows the page lists when there are few, with the id and the label only.
  *
  * user2 is in the general role group: edit on custom_value_edit_all and pivot_table_user_org,
- * view only on custom_value_view, and nothing on the user and organization tables.
+ * view only on custom_value_view, and nothing on the user and organization tables. Those two tables
+ * let every user open them on a new site ("all users may access"); the tests turn that off.
  * Every request is sent as ajax: a refused page exits otherwise.
  */
 class SelectUserAjaxForInputTest extends FeatureTestBase
@@ -36,6 +38,27 @@ class SelectUserAjaxForInputTest extends FeatureTestBase
         System::clearRequestSession();
         // the boxes ask the server
         config(['exment.select_table_limit_count' => 0]);
+        $this->closeUsersAndOrganizations();
+    }
+
+    /**
+     * Only the role groups open the user and organization tables. Straight in the table of the
+     * tables (rolled back): no event.
+     */
+    protected function closeUsersAndOrganizations(): void
+    {
+        foreach ([SystemTableName::USER, SystemTableName::ORGANIZATION] as $name) {
+            $row = DB::table('custom_tables')->where('table_name', $name)->first(['id', 'options']);
+            $this->assertNotNull($row);
+            $options = json_decode(strval($row->options), true);
+            $options = is_array($options) ? $options : [];
+            foreach (['all_user_editable_flg', 'all_user_viewable_flg', 'all_user_accessable_flg'] as $key) {
+                $options[$key] = '0';
+            }
+            DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options)]);
+        }
+        System::clearCache();
+        System::clearRequestSession();
     }
 
     protected function tearDown(): void
