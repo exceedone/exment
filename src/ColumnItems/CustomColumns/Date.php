@@ -122,6 +122,9 @@ class Date extends CustomItem
             $field->setInternal(true);
         } else {
             $field->options(['useCurrent' => false]);
+            // the calendar of this input is made when the input is first used, not when the form is
+            // drawn (public/vendor/exment/js/datepicker_lazy.js): a child table has one a row and column
+            $field->attribute('data-exment-lazy-picker', '1');
         }
     }
 

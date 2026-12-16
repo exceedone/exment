@@ -2180,6 +2180,11 @@ namespace Exment {
                 if (elem.tagName !== 'INPUT' || elem._flatpickr || !CommonEvent.isExmentDatePickerInput($(elem))) {
                     return;
                 }
+                // the field script of the column gave this input its picker already; it is made on first use
+                // (datepicker_lazy.ts), with the options of the column (week numbers, a time)
+                if ((Exment as any).LazyDatePicker && (Exment as any).LazyDatePicker.isWaiting(elem)) {
+                    return;
+                }
                 fp(elem, config);
                 $(elem).addClass('added-datepicker');
             });
