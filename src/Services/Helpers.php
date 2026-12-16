@@ -1558,6 +1558,14 @@ if (!function_exists('canConnection')) {
      */
     function canConnection()
     {
+        // a command (artisan): a database host that does not answer fails within
+        // exment.db_connect_timeout seconds, not after the timeout of the OS
+        if (app()->runningInConsole() && !System::hasRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE)
+            && \Exceedone\Exment\Database\ConnectTimeout::probe() !== null) {
+            System::setRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE, false);
+            return false;
+        }
+
         // Use session. Not request session
         return System::cache(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE, function () {
             // get all table names

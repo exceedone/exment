@@ -778,7 +778,7 @@ class BackupRuns
     public static function connectionError(?string $connection = null): ?string
     {
         try {
-            \DB::connection($connection)->getPdo();
+            \Exceedone\Exment\Database\ConnectTimeout::connect($connection);
             return null;
         } catch (\Throwable $e) {
             return SecretMasker::mask(mb_substr($e->getMessage(), 0, 500));

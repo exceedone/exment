@@ -337,7 +337,7 @@ class MeiliSetupCommand extends Command
         $waited = false;
         while (true) {
             try {
-                \DB::connection($connection)->getPdo();
+                \Exceedone\Exment\Database\ConnectTimeout::connect($connection);
                 break;
             } catch (\Throwable $e) {
                 if (time() >= $until) {

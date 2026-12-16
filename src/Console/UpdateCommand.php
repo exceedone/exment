@@ -85,6 +85,11 @@ class UpdateCommand extends Command
      */
     public function handle()
     {
+        // a database that does not answer: stopped in seconds (exment.db_connect_timeout)
+        if (!$this->databaseAnswers()) {
+            return 1;
+        }
+
         // a database older than this version needs: stopped before anything is changed
         if (($tooOld = \Exceedone\Exment\Services\Installer\DatabaseRequirement::tooOld()) !== null) {
             $this->error($tooOld);

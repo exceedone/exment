@@ -184,6 +184,10 @@ class DatabaseForm
 
         try {
             $this->connection()->disconnect();
+            // a host that does not answer: the error in exment.db_connect_timeout seconds
+            if (($error = \Exceedone\Exment\Database\ConnectTimeout::probe($database_default)) !== null) {
+                throw $error;
+            }
             $this->connection()->reconnect();
             if (!$this->connection()->canConnection()) {
                 $this->connection()->getPdo();
