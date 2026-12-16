@@ -17,9 +17,9 @@ use ExmentAdminCore\Admin\Grid;
 /**
  * The zip of an export "with comments" has the file "comment.csv" (the comments of the rows, for
  * reading only). The import of the zip from the screen ignores it; the command exment:import took
- * it for the data of the system table "comment" and wrote the comments again. Now it skips it.
- * A "comment.csv" of the table "comment" itself (the columns of "exment:export comment") is
- * imported as before.
+ * it for the data of the system table "comment" and reported an error on every row of it (the
+ * table "comment" takes no parent on import). Now it skips it. A "comment.csv" of the table
+ * "comment" itself (the columns of "exment:export comment") is read as before.
  */
 class ImportCommentFileCommandTest extends FeatureTestBase
 {
@@ -171,30 +171,27 @@ class ImportCommentFileCommandTest extends FeatureTestBase
         $this->assertSame($commentCount, \DB::table(getDBTableName($this->commentTable()))->count(), $output);
     }
 
-    public function testACommentFileOfTheTableCommentIsStillImported(): void
+    public function testACommentFileOfTheTableCommentIsStillRead(): void
     {
-        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
-        $this->assertInstanceOf(CustomTable::class, $table);
-
-        $row = $table->getValueModel();
-        $row->setValue('text', 'a row with a comment from a file');
-        $row->save();
-        System::clearRequestSession();
-
         // the columns of an export of the table "comment" itself: "deleted_at", no "created_user"
+        // (the table "comment" has no relation: the import takes only a blank parent)
         $detail = 'a comment from a file of the table comment';
         file_put_contents(
             path_join_os($this->importPath(), SystemTableName::COMMENT . '.csv'),
             '"id","suuid","parent_id","parent_type","value.comment_detail","created_at","updated_at","deleted_at"' . "\n"
             . '"ID","SUUID","Parent ID","Parent type","Comment","Created","Updated","Deleted"' . "\n"
-            . '"","","' . $row->id . '","' . $table->table_name . '","' . $detail . '","","",""' . "\n"
+            . '"","","","","' . $detail . '","","",""' . "\n"
         );
 
         $code = \Artisan::call('exment:import', ['dir' => static::DIR]);
         $output = \Artisan::output();
 
         $this->assertSame(0, $code, $output);
+        // the file is read and imported as before
+        $this->assertStringContainsString(SystemTableName::COMMENT . '.csv', $output);
         System::clearRequestSession();
-        $this->assertSame([$detail], $this->commentDetails($row), $output);
+        $this->assertSame(1, \DB::table(getDBTableName($this->commentTable()))
+            ->where('value->comment_detail', $detail)
+            ->count(), $output);
     }
 }
