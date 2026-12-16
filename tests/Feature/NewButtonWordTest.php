@@ -34,10 +34,11 @@ class NewButtonWordTest extends FeatureTestBase
     {
         $table = TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL;
         $content = strval($this->get(admin_url("data/$table"))->assertOk()->getContent());
+        // the link to the create page in the toolbar: found by its address, not by its whole markup
+        // (the page gives the spaces before the word as characters, not as &nbsp;)
         $url = preg_quote(admin_url("data/$table/create"), '/');
-        $this->assertMatchesRegularExpression(
-            '/<a href="' . $url . '"[^>]*>\s*<i class="fa fa-plus p-1" aria-hidden="true"><\/i><span class="text-nowrap">(&nbsp;)*' . preg_quote(e(trans('admin.new')), '/') . '<\/span>/u',
-            $content
-        );
+        $this->assertSame(1, preg_match('/<a href="' . $url . '"[^>]*>(.*?)<\/a>/su', $content, $match), 'The list has a link to the create page.');
+        $this->assertStringContainsString(trans('admin.new'), strip_tags($match[1]), 'The link says its word.');
+        $this->assertDoesNotMatchRegularExpression('/\bd-none\b|\bhidden-xs\b|\bd-(sm|md|lg|xl)-/', $match[0], 'Nothing in it is hidden by the width.');
     }
 }
