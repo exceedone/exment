@@ -725,7 +725,7 @@ return [
                 'warning' => 'APP_KEY no existe o sigue siendo un valor de ejemplo.',
                 'fix' => 'Ejecute php artisan key:generate en el servidor. En un sitio que ya está en uso, una clave nueva hace que los valores guardados cifrados (la contraseña del servidor de correo...) no se puedan leer: vuelva a configurarlos.',
                 'shipped_warning' => 'APP_KEY sigue siendo la clave incluida en el zip de descarga.',
-                'shipped_fix' => 'Ejecute php artisan key:generate en el servidor. Después se cerrará la sesión de todos y tendrán que volver a iniciarla. Los valores guardados cifrados (la contraseña del servidor de correo...) no se podrán leer: vuelva a configurarlos.',
+                'shipped_fix' => 'No ejecute php artisan key:generate en un sitio en uso: los valores guardados cifrados (la contraseña del servidor de correo, la autenticación de dos factores, los secretos de SSO...) no se podrían leer. Haga una copia de seguridad (php artisan exment:backup), actualice Exment a 7.3 y cambie la clave con php artisan exment:app-key rotate y php artisan exment:app-key migrate; cuando php artisan exment:app-key status no muestre nada pendiente, ejecute php artisan exment:app-key forget-previous. Los valores guardados se conservan. Solo si no puede actualizar el sitio: ejecute key:generate, vuelva a configurar todos los ajustes cifrados (servidor de correo, SSO, notificaciones, claves de API) y pida a los usuarios que registren de nuevo la autenticación de dos factores. Después todos volverán a iniciar sesión.',
             ],
             'app_env' => [
                 'label' => 'Entorno (APP_ENV)',
