@@ -438,3 +438,30 @@ test('a browser that does not know image-orientation: asked every time, the answ
         assert.equal($(this).data('fileinput').canOrientImage, false);
     });
 });
+
+test('page change: the file fields made this way are released (releaseWidgets), and the next page is made the same way', options, async (t) => {
+    const page = makePage(true);
+    const $ = page.$;
+    if (typeof page.CommonEvent.releaseWidgets !== 'function') {
+        t.skip('this version has no releaseWidgets');
+        return;
+    }
+    const list = ['empty', 'file'];
+    fill(page, 3, list);
+    init(page, list);
+    const container = page.w.document.getElementById('pjax-container');
+    // what pjax:beforeReplace does, then the page is replaced
+    const released = page.CommonEvent.releaseWidgets(container);
+    assert.equal(released.fileinput, 6);
+    await Promise.resolve();
+
+    fill(page, 2, list);
+    assert.equal(page.count(() => init(page, list)), 1);
+    const $inputs = $('#pjax-container input[type="file"]');
+    assert.equal($inputs.length, 4);
+    $inputs.each(function () {
+        assert.equal($(this).data('fileinput').canOrientImage, true);
+    });
+    assert.equal($('#pjax-container .file-input').length, 4);
+    assert.equal(page.CommonEvent.releaseWidgets(container).fileinput, 4);
+});
