@@ -290,6 +290,17 @@ return [
     ],
     'install' => [
         'title' => '安装',
+
+        // .env cannot be written before the install (EnvNotWritable)
+        'env_not_writable' => [
+            'title' => '无法继续安装',
+            'text' => '无法写入设置文件 .env，因此无法继续安装。安装会将本站点的密钥（APP_KEY）和数据库设置写入 .env。',
+            'path' => '对象文件: 安装 Exment 的文件夹（含有 artisan 的文件夹）中的 .env',
+            'todo' => '请执行以下任一操作。',
+            'writable' => '使 Web 服务器的用户（apache、nginx、www-data 等）可以写入 .env。storage 和 bootstrap/cache 也一样。',
+            'key_generate' => '或者在安装前于服务器上自行生成 APP_KEY（在 Exment 的文件夹中执行）:',
+            'reload' => '然后重新加载此页面。安装也会将数据库设置写入 .env，因此要完成安装，.env 必须可写。',
+        ],
         'database' => [
             'header' => '数据库设置',
             'connection' => '数据库类型',
