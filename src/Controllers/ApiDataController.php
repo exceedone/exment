@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Services\Search\NumericIndexColumn;
 use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Plugin;
@@ -218,7 +219,17 @@ class ApiDataController extends AdminControllerTableBase
                 } elseif (!$column->index_enabled) {
                     return abortJson(400, ErrorCode::NOT_INDEX_ENABLED());
                 }
-                $column_name = $column->getIndexColumnName();
+                // gt / gte / lt / lte of a number column with its numeric index column: compared as numbers
+                // (the index column is text: '9' > '100'). eq / ne / like stay on the text.
+                $numeric = in_array($values[1], ['gt', 'gte', 'lt', 'lte'], true) && is_numeric($values[2])
+                    ? NumericIndexColumn::readableName($column) : null;
+                if ($numeric !== null) {
+                    $column_name = $numeric;
+                    // the number as its text: the database reads it as a number against the numeric column
+                    $values[2] = trim($values[2]);
+                } else {
+                    $column_name = $column->getIndexColumnName();
+                }
             }
 
             $operator = '=';
@@ -1701,6 +1712,7 @@ class ApiDataController extends AdminControllerTableBase
 
         foreach ($params as $param) {
             $values = preg_split("/\s+/", trim($param));
+            $numeric = null;
             // @phpstan-ignore-next-line
             $column_name = $values[0];
             // @phpstan-ignore-next-line
@@ -1715,10 +1727,13 @@ class ApiDataController extends AdminControllerTableBase
                 } elseif (!$column->index_enabled) {
                     return abortJson(400, ErrorCode::NOT_INDEX_ENABLED());
                 }
-                $column_name = $column->getIndexColumnName();
+                // a number column with its numeric index column: in the order of the numbers (9, 10, 89, 100),
+                // not of the text (10, 100, 89, 9)
+                $numeric = NumericIndexColumn::readableName($column);
+                $column_name = $numeric ?? $column->getIndexColumnName();
             }
             // @phpstan-ignore-next-line
-            $orderby_list[] = [$column_name, count($values) > 1 ? $values[1] : 'asc'];
+            $orderby_list[] = [$column_name, count($values) > 1 ? $values[1] : 'asc', $numeric !== null];
         }
 
         return $orderby_list;
@@ -1749,8 +1764,12 @@ class ApiDataController extends AdminControllerTableBase
         }
 
         if (!$hasId) {
+            // after a number column sorted by its numeric index column: id in the same direction, so the
+            // index (column_<suuid>_n, deleted_at, id) is read in its order (backward for desc)
+            $last = end($orderby_list);
+            $direction = is_array($last) && !empty($last[2]) ? strtolower(strval($last[1])) : 'asc';
             // @phpstan-ignore-next-line
-            $query->orderBy('id');
+            $query->orderBy('id', $direction === 'desc' ? 'desc' : 'asc');
         }
     }
 }
