@@ -12,6 +12,7 @@ use Exceedone\Exment\Validator\PluginNamespaceRule;
 use Exceedone\Exment\Validator\PluginRequirementRule;
 use Exceedone\Exment\Services\TemplateImportExport;
 use Exceedone\Exment\Services\ZipService;
+use Exceedone\Exment\Services\PluginDistribution\ReleaseVerifier;
 use Exceedone\Exment\Storage\Disk\DiskServiceItem;
 use ZipArchive;
 use File;
@@ -454,6 +455,12 @@ class PluginInstaller
     // @phpstan-ignore-next-line
     protected static function checkRuleConfigFile($json, DiskServiceItem $tmpDiskItem, string $pluginFileBasePath)
     {
+        // a plugin for a newer Exment: said before anything else (its type may be one this Exment does not know)
+        $requiresError = static::exmentRequiresError($json);
+        if (isset($requiresError)) {
+            return $requiresError;
+        }
+
         $rules = [
             'plugin_name' => ['required', new PluginNamespaceRule($tmpDiskItem, $pluginFileBasePath)],
             'plugin_type' => new PluginTypeRule(),
@@ -473,6 +480,48 @@ class PluginInstaller
             });
             return implode("\r\n", $message->values()->toArray());
         }
+    }
+
+    /**
+     * The message when config.json asks for a version of Exment that this site does not have
+     * ("exment_requires": ">=8.0.0", a Composer constraint as the plugin market uses it).
+     * Before, the key was not read: such a plugin was refused for a type this Exment does not know,
+     * or was installed and failed later. A release of the market is checked before by its signed
+     * record (ReleaseVerifier::fits()), with the same reading of the version of this Exment.
+     *
+     * Not checked (null): no "exment_requires", a constraint that cannot be read, or a version of
+     * this Exment that is not a release (a development checkout, "dev-...").
+     *
+     * @param array<string, mixed> $json config.json
+     * @param string|null $exmentVersion null: the version of this Exment
+     * @return string|null the message, or null when the plugin may be installed
+     */
+    public static function exmentRequiresError(array $json, ?string $exmentVersion = null): ?string
+    {
+        $requires = array_get($json, 'exment_requires');
+        if (!is_string($requires) || trim($requires) === '') {
+            return null;
+        }
+        $requires = trim($requires);
+
+        $exmentVersion = $exmentVersion ?? \Exment::version(false);
+        $version = ReleaseVerifier::releaseVersion(is_string($exmentVersion) ? $exmentVersion : null);
+        if (!isset($version)) {
+            return null;
+        }
+
+        try {
+            if (\Composer\Semver\Semver::satisfies($version, $requires)) {
+                return null;
+            }
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return exmtrans('plugin.error.exment_requires', [
+            'requires' => $requires,
+            'version' => $version,
+        ]);
     }
 
     /**

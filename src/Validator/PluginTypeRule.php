@@ -11,6 +11,13 @@ use Exceedone\Exment\Enums\PluginType;
  */
 class PluginTypeRule implements Rule
 {
+    /**
+     * The types of config.json that this Exment does not know (a type of a newer Exment).
+     *
+     * @var array<int, string>
+     */
+    protected $unknownTypes = [];
+
     public function __construct()
     {
     }
@@ -28,27 +35,33 @@ class PluginTypeRule implements Rule
             return true;
         }
 
-        $values = explode(',', $value);
+        $this->unknownTypes = [];
+        $values = explode(',', strval($value));
         $pluginTypes = $this->getPluginTypeDifinitions();
         foreach ($values as $v) {
             if (!$pluginTypes->contains($v)) {
-                return false;
+                $this->unknownTypes[] = trim(strval($v));
             }
         }
 
-        return true;
+        return count($this->unknownTypes) === 0;
     }
 
     /**
      * get validation error message
+     *
+     * The type it does not know, and that the plugin may need a newer Exment: the message used to be
+     * "the selected plugin type is invalid", which did not say which type or why.
      *
      * @return string
      */
     public function message()
     {
         $pluginTypes = $this->getPluginTypeDifinitions()->toArray();
-        // @phpstan-ignore-next-line
-        return str_replace(':values', implode(exmtrans('common.separate_word'), $pluginTypes), trans('validation.in'));
+        return exmtrans('plugin.error.unknown_type', [
+            'types' => implode(exmtrans('common.separate_word'), $this->unknownTypes),
+            'values' => implode(exmtrans('common.separate_word'), $pluginTypes),
+        ]);
     }
 
     // @phpstan-ignore-next-line
