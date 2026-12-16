@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\LoginUser;
@@ -23,9 +24,9 @@ class EmptyListHintTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
-    /** user1 may edit all the data of this table */
+    /** user2 may edit all the data of this table */
     protected const TABLE_EDIT = TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL;
-    /** user1 may only read the data of this table */
+    /** user2 may only read the data of this table */
     protected const TABLE_VIEW = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
 
     protected function setUp(): void
@@ -78,6 +79,17 @@ class EmptyListHintTest extends FeatureTestBase
         return $table;
     }
 
+    /**
+     * The key of the request of the filter of the column odd_even (a text column with an index):
+     * the name of its index column, as ItemTrait::setAdminFilter() names the filter.
+     */
+    protected function filterKey(string $table_name): string
+    {
+        $column = CustomColumn::getEloquent('odd_even', $this->table($table_name));
+        $this->assertNotNull($column);
+        return strval($column->getIndexColumnName());
+    }
+
     protected function deleteAllRows(string $table_name): void
     {
         \DB::table(getDBTableName($this->table($table_name)))->delete();
@@ -99,8 +111,8 @@ class EmptyListHintTest extends FeatureTestBase
 
     public function testAnEmptyListOffersNewToAUserWhoMayCreate(): void
     {
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $this->assertTrue($this->table(static::TABLE_EDIT)->enableCreate(true) === true, 'user1 may create in ' . static::TABLE_EDIT);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertTrue($this->table(static::TABLE_EDIT)->enableCreate(true) === true, 'user2 may create in ' . static::TABLE_EDIT);
         $this->deleteAllRows(static::TABLE_EDIT);
 
         $this->openList(static::TABLE_EDIT)
@@ -114,8 +126,8 @@ class EmptyListHintTest extends FeatureTestBase
 
     public function testAnEmptyListHasNoNewForAUserWhoMayOnlyRead(): void
     {
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $this->assertFalse($this->table(static::TABLE_VIEW)->enableCreate(true) === true, 'user1 may not create in ' . static::TABLE_VIEW);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertFalse($this->table(static::TABLE_VIEW)->enableCreate(true) === true, 'user2 may not create in ' . static::TABLE_VIEW);
         $this->deleteAllRows(static::TABLE_VIEW);
 
         $this->openList(static::TABLE_VIEW)
@@ -153,7 +165,8 @@ class EmptyListHintTest extends FeatureTestBase
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
 
-        $response = $this->openList(static::TABLE_EDIT, ['execute_filter' => '1', 'odd_even' => 'no-such-value-zzz-s14']);
+        $key = $this->filterKey(static::TABLE_EDIT);
+        $response = $this->openList(static::TABLE_EDIT, ['execute_filter' => '1', $key => 'no-such-value-zzz-s14']);
         $response->assertSee('exm-empty-list', false)
             ->assertSee(exmtrans('custom_value.empty_list.no_match'))
             ->assertDontSee(exmtrans('custom_value.empty_list.no_data'))
@@ -162,7 +175,7 @@ class EmptyListHintTest extends FeatureTestBase
         $this->assertSame(1, preg_match('/<a href="([^"]*)" class="btn btn-sm btn-default exm-empty-list-clear"/', strval($response->getContent()), $m));
         $query = [];
         parse_str(strval(parse_url(html_entity_decode($m[1] ?? ''), PHP_URL_QUERY)), $query);
-        $this->assertArrayNotHasKey('odd_even', $query);
+        $this->assertArrayNotHasKey($key, $query);
         $this->assertArrayNotHasKey('execute_filter', $query);
         $this->assertArrayHasKey('view', $query);
     }
@@ -173,10 +186,10 @@ class EmptyListHintTest extends FeatureTestBase
         $this->openList(static::TABLE_EDIT)->assertDontSee('exm-empty-list', false);
 
         // a filter that matches rows: none either
-        $this->openList(static::TABLE_EDIT, ['execute_filter' => '1', 'odd_even' => 'odd'])
+        $this->openList(static::TABLE_EDIT, ['execute_filter' => '1', $this->filterKey(static::TABLE_EDIT) => 'odd'])
             ->assertDontSee('exm-empty-list', false);
 
-        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->openList(static::TABLE_VIEW)->assertDontSee('exm-empty-list', false);
     }
 }
