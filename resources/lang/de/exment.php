@@ -1564,6 +1564,8 @@ return [
             'upload_storage_failed' => 'Das Plugin konnte nicht in den Speicher hochgeladen werden. Das Plugin wurde nicht gespeichert. Bitte wenden Sie sich an Ihren Systemadministrator.',
             'cannot_read' => 'Das Plugin :plugin_view_name konnte nicht korrekt geladen werden. Bitte prüfen Sie die Plugin-Datei selbst oder wenden Sie sich an Ihren Systemadministrator.',
             'class_requirement' => 'Die erforderlichen Bibliotheken sind nicht installiert. Bitte installieren Sie die folgenden Bibliotheken mit composer. :composer',
+            'exment_requires' => 'Dieses Plugin erfordert Exment :requires. Diese Seite hat Exment :version. Aktualisieren Sie Exment und installieren Sie dann das Plugin.',
+            'unknown_type' => 'Dieses Exment kennt den Plugin-Typ ":types" nicht. Das Plugin benötigt möglicherweise ein neueres Exment. Bekannte Typen: :values',
             'class_wrongnamespace' => 'Die Namespaces in den folgenden Klassen sind möglicherweise falsch. Überprüfen Sie die Namespace-Angabe. :classes',
             'file_unreadable' => 'Die folgenden Dateien des Plugins konnten nicht gelesen werden. Erstellen Sie das ZIP neu (zum Beispiel mit 7-Zip oder im Explorer mit "Senden an > ZIP-komprimierter Ordner") und laden Sie es erneut hoch. :files',
             'file_broken' => 'Die folgenden PHP-Dateien des Plugins sind beschädigt oder keine PHP-Dateien. Prüfen Sie ihren Inhalt, erstellen Sie das ZIP neu und laden Sie es erneut hoch. :files',
