@@ -10,11 +10,13 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Model\Linkage;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\SystemColumn;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ValueType;
 use Exceedone\Exment\Enums\ViewKindType;
@@ -108,7 +110,207 @@ class ApiDataController extends AdminControllerTableBase
      */
     public function dataSelect(Request $request)
     {
+        // A user or organization box on a form, for a user who may not open the list of the users
+        // or organizations: the rows the box offers, as the page lists them when there are few.
+        if ($this->custom_table->enableAccess() !== true
+            && !is_null($column = $this->getInputSelectColumn($request))) {
+            return $this->dataSelectForInput($request, $column);
+        }
+
         return $this->_dataSelect($request);
+    }
+
+    /**
+     * The user or organization column a box on a form searches with, when the request may get the
+     * rows of that box without access to this table; otherwise null, and the request is checked
+     * as before.
+     *
+     * When a user or organization table has few rows, the form lists the rows of the box in the
+     * page, to every user who may enter the record, with their labels only (SelectTable,
+     * CustomTable::getSelectOptions()). With more rows the box asks this route as the user types,
+     * and this route asked for access to the user or organization table. So only:
+     * - the screens' own calls (admin/webapi/...), with a login user;
+     * - a column named by its id, of the type user or organization, that selects this table;
+     * - and the user may create or edit the records of the table of that column.
+     *
+     * @param Request $request
+     * @return CustomColumn|null
+     */
+    protected function getInputSelectColumn(Request $request): ?CustomColumn
+    {
+        if (is_null(\Exment::user())) {
+            return null;
+        }
+        $route = $request->route();
+        if (!($route instanceof \Illuminate\Routing\Route) || !in_array('adminwebapi', $route->gatherMiddleware(), true)) {
+            return null;
+        }
+        if (!in_array($this->custom_table->table_name, [SystemTableName::USER, SystemTableName::ORGANIZATION], true)) {
+            return null;
+        }
+
+        // the column of the box: the same keys as executeQuery(), and the two must agree
+        $expand = $request->get('expand');
+        $expand = is_array($expand) ? $expand : [];
+        $ids = collect([array_get($expand, 'column_id'), $request->get('column_id')])->filter(function ($id) {
+            return !is_nullorempty($id);
+        })->unique()->values();
+        if ($ids->count() !== 1 || !is_scalar($ids->first()) || !preg_match('/^[1-9][0-9]*$/', (string) $ids->first())) {
+            return null;
+        }
+
+        $column = CustomColumn::find((int) $ids->first());
+        if (!($column instanceof CustomColumn)) {
+            return null;
+        }
+        if (!ColumnType::isUserOrganization($column->column_type) || !isMatchString($column->column_type, $this->custom_table->table_name)) {
+            return null;
+        }
+        $column_table = $column->custom_table_cache;
+        if (!($column_table instanceof CustomTable) || !$column_table->hasPermission(Permission::AVAILABLE_EDIT_CUSTOM_VALUE)) {
+            return null;
+        }
+
+        return $column;
+    }
+
+    /**
+     * The rows of a user or organization box, for a user who may enter the box but may not open
+     * the list of the users or organizations (getInputSelectColumn()). Exactly the rows the form
+     * lists when there are few (CustomTable::getSelectOptions() with the options of SelectTable):
+     * the display table's users or organizations, the view of the column and its option "show
+     * all"; the relation filter of the box only narrows them. The search looks at the label
+     * columns only (what the box shows), and the answer is the id and the label of each row.
+     *
+     * @param Request $request
+     * @param CustomColumn $column
+     * @return mixed
+     */
+    protected function dataSelectForInput(Request $request, CustomColumn $column)
+    {
+        $validator = Validator::make($request->all(), [
+            'q' => 'required',
+        ]);
+        if ($validator->fails()) {
+            /** @phpstan-ignore-next-line */
+            return abortJson(400, [
+                'errors' => $this->getErrorMessages($validator)
+            ], ErrorCode::VALIDATION_ERROR());
+        }
+        $q = $request->get('q');
+        if (!is_string($q)) {
+            /** @phpstan-ignore-next-line */
+            return abortJson(400, ErrorCode::INVALID_PARAMS());
+        }
+
+        // the options SelectTable gives getSelectOptions(): taken from the column, never from the request
+        $options = [
+            'custom_column' => $column,
+            'display_table' => $column->custom_table_cache,
+            'target_view' => CustomView::getEloquent($column->getOption('select_target_view')),
+            'all' => $column->isGetAllUserOrganization(),
+        ];
+
+        $expand = $request->get('expand');
+        $expand = is_array($expand) ? $expand : [];
+        $nothing = false;
+        if (array_key_value_exists('linkage_column_id', $expand) && array_key_value_exists('linkage_value_id', $expand)) {
+            $linkage_column_id = array_get($expand, 'linkage_column_id');
+            $linkage_column = is_scalar($linkage_column_id) && preg_match('/^[1-9][0-9]*$/', (string) $linkage_column_id) ? CustomColumn::find((int) $linkage_column_id) : null;
+            $linkage = $linkage_column instanceof CustomColumn ? Linkage::getLinkage($linkage_column, $column) : null;
+            if (isset($linkage)) {
+                $linkage_value_id = array_get($expand, 'linkage_value_id');
+                if ($this->isAccessibleLinkageValue($linkage, $linkage_value_id)) {
+                    $options['filterCallback'] = function (&$query) use ($linkage, $linkage_value_id) {
+                        return $linkage->setQueryFilter($query, $linkage_value_id);
+                    };
+                } else {
+                    // a parent record the user cannot see: nothing to narrow to
+                    $nothing = true;
+                }
+            }
+        }
+
+        $query = $this->custom_table->getSelectOptionsQuery($options);
+        if ($nothing) {
+            $query->whereNotMatch();
+        }
+
+        // search the label columns only
+        $this->custom_table->getValueModel()->setSearchQueryOrWhere($query, $q, [
+            'searchColumns' => $this->getLabelSearchColumns(),
+        ]);
+        $query->orderBy(getDBTableName($this->custom_table) . '.id');
+
+        $paginator = $this->paginateOf($query, $request, 10);
+        $paginator->getCollection()->transform(function ($value) {
+            return [
+                'id' => $value->id,
+                'text' => $value->label,
+            ];
+        });
+        $paginator->appends(['q' => $q, 'column_id' => $column->id]);
+
+        \Exceedone\Exment\Services\LogManagement\DataAccessLogs::listed($this->custom_table);
+
+        return $paginator;
+    }
+
+    /**
+     * The columns of this table that make the label and that can be searched (search index and
+     * freeword search on): what the box shows of a row, and nothing else.
+     *
+     * @return \Illuminate\Support\Collection<int, CustomColumn>
+     */
+    protected function getLabelSearchColumns()
+    {
+        $label_columns = $this->custom_table->getLabelColumns();
+        // a label written as a format (expert mode): no column to search
+        if (is_string($label_columns)) {
+            return collect();
+        }
+
+        // as CustomValue::getBasicLabel()
+        if (is_nullorempty($label_columns) || count($label_columns) == 0) {
+            $columns = collect([$this->custom_table->custom_columns_cache->first()]);
+        } else {
+            $columns = collect($label_columns)->map(function ($label_column) {
+                return $label_column instanceof CustomColumn ? $label_column : CustomColumn::getEloquent($label_column->table_label_id);
+            });
+        }
+        $ids = $columns->filter()->pluck('id')->all();
+
+        return collect($this->custom_table->getFreewordSearchColumns())->filter(function ($column) use ($ids) {
+            return in_array($column->id, $ids);
+        })->values();
+    }
+
+    /**
+     * Whether the user can see the parent record(s) a relation filter narrows a box to.
+     *
+     * @param Linkage $linkage
+     * @param mixed $value
+     * @return bool
+     */
+    protected function isAccessibleLinkageValue(Linkage $linkage, $value): bool
+    {
+        $ids = collect(toArray($value))->filter(function ($id) {
+            return !is_nullorempty($id);
+        })->unique()->values();
+        if ($ids->isEmpty()) {
+            return false;
+        }
+        foreach ($ids as $id) {
+            if (!is_scalar($id) || !preg_match('/^[1-9][0-9]*$/', (string) $id)) {
+                return false;
+            }
+        }
+        $parent_table = $linkage->parent_column->select_target_table;
+        if (!($parent_table instanceof CustomTable)) {
+            return false;
+        }
+
+        return $parent_table->getValueQuery()->whereIn(getDBTableName($parent_table) . '.id', $ids->all())->count() === $ids->count();
     }
 
     /**
