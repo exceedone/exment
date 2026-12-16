@@ -18,7 +18,7 @@ use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * The list of a table with a workflow tells which data waits for whom:
- * - the status of the workflow is a column of the list, when the list is the view of all the data
+ * - the status of the workflow is a column of the list, right after the first column of the table, when the list is the view of all the data
  *   still as Exment made it (made after the workflow started, or the workflow starts later);
  * - a button "waiting for me" leads to the same list with the filter "work users" on.
  * Lists somebody saved and lists made before are not changed; a table without a workflow has
@@ -148,6 +148,8 @@ class WorkflowListStatusTest extends FeatureTestBase
     {
         $name = $this->makeTable('wla_');
         $this->addColumn($name, 'c1');
+        $this->addColumn($name, 'c2');
+        $this->addColumn($name, 'c3');
         $this->startWorkflow($name);
         $this->assertNull($this->allDataView($name), 'No view is made before the list is opened.');
 
@@ -155,19 +157,21 @@ class WorkflowListStatusTest extends FeatureTestBase
             ->assertSee(exmtrans('common.workflow_status'))
             ->assertSee('exm-my-workflow-tasks', false);
         $this->fresh();
-        $this->assertSame(['system', 'c1', 'workflow', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'workflow', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
     }
 
     public function testAWorkflowStartedLaterAddsTheStatusToAListStillAsExmentMadeIt(): void
     {
         $name = $this->makeTable('wlb_');
         $this->addColumn($name, 'c1');
+        $this->addColumn($name, 'c2');
+        $this->addColumn($name, 'c3');
         $this->get(admin_url("data/$name"))->assertOk()->assertDontSee('exm-my-workflow-tasks', false);
         $this->fresh();
-        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
 
         $this->startWorkflow($name);
-        $this->assertSame(['system', 'c1', 'workflow', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'workflow', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
 
         // saved again (the dates of the workflow changed, for example): once only
         foreach (WorkflowTable::where('custom_table_id', CustomTable::getEloquent($name)->id)->get() as $workflowTable) {
@@ -176,7 +180,7 @@ class WorkflowListStatusTest extends FeatureTestBase
             $workflowTable->save();
         }
         $this->fresh();
-        $this->assertSame(['system', 'c1', 'workflow', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'workflow', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
 
         $this->get(admin_url("data/$name"))->assertOk()
             ->assertSee(exmtrans('common.workflow_status'))
@@ -187,6 +191,8 @@ class WorkflowListStatusTest extends FeatureTestBase
     {
         $name = $this->makeTable('wlc_');
         $this->addColumn($name, 'c1');
+        $this->addColumn($name, 'c2');
+        $this->addColumn($name, 'c3');
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
         $view = $this->allDataView($name);
@@ -203,6 +209,8 @@ class WorkflowListStatusTest extends FeatureTestBase
     {
         $name = $this->makeTable('wld_');
         $this->addColumn($name, 'c1');
+        $this->addColumn($name, 'c2');
+        $this->addColumn($name, 'c3');
         $this->get(admin_url("data/$name"))->assertOk();
         $this->fresh();
         $view = $this->allDataView($name);
@@ -219,11 +227,11 @@ class WorkflowListStatusTest extends FeatureTestBase
     protected function assertUnchangedWhenTheWorkflowStarts(string $name): void
     {
         $this->startWorkflow($name);
-        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
         // the button is there all the same: it is the filter the panel has already
         $this->get(admin_url("data/$name"))->assertOk()->assertSee('exm-my-workflow-tasks', false);
         $this->fresh();
-        $this->assertSame(['system', 'c1', 'system', 'system'], $this->viewColumns($name));
+        $this->assertSame(['system', 'c1', 'c2', 'c3', 'system', 'system'], $this->viewColumns($name));
     }
 
     public function testTheButtonLeadsToTheDataWaitingForTheUserOnly(): void
@@ -278,5 +286,32 @@ class WorkflowListStatusTest extends FeatureTestBase
         $this->assertNotNull(Workflow::getWorkflowByTable($table));
         $view = CustomView::getAllData($table);
         $this->assertTrue($view->custom_view_columns()->where('view_column_type', ConditionType::WORKFLOW)->exists(), 'The list of the requests has the status of the workflow.');
+    }
+
+    /**
+     * Every table of the request pack that the workflow covers: the status is right after the first
+     * column of the table (each table has its own columns in its own list).
+     */
+    public function testTheRequestPackListsHaveTheStatusAfterTheirFirstColumn(): void
+    {
+        if (!CustomTable::getEloquent('request_ringi')) {
+            (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->importTemplate([json_encode(['template_type' => 'local', 'template_name' => 'request_pack'])]);
+            $this->fresh();
+        }
+        foreach (['request_ringi', 'request_expense', 'request_trip', 'request_payment', 'request_leave'] as $name) {
+            $table = CustomTable::getEloquent($name);
+            $this->assertInstanceOf(CustomTable::class, $table, $name);
+            CustomView::getAllData($table);
+            $this->fresh();
+            $columns = $this->viewColumns($name);
+            $own = CustomColumn::where('custom_table_id', $table->id)->pluck('column_name')->all();
+            $this->assertSame('system', $columns[0], $name);
+            $this->assertContains($columns[1], $own, "$name: a column of its own table comes first");
+            $this->assertSame('workflow', $columns[2], "$name: then the status");
+            $this->assertCount(1, array_keys($columns, 'workflow'), "$name: the status once");
+            foreach ($columns as $column) {
+                $this->assertStringStartsNotWith('other:', $column, "$name: no column of another table");
+            }
+        }
     }
 }
