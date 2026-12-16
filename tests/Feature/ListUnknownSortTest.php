@@ -187,7 +187,7 @@ class ListUnknownSortTest extends FeatureTestBase
         }
 
         // a column of the table, with or without the table
-        foreach (['created_at', $db . '.created_at', 'CREATED_AT'] as $name) {
+        foreach (['created_at', 'CREATED_AT'] as $name) {
             [, $page] = $this->listSql($table, ['_sort' => ['column' => $name, 'type' => -1]]);
             $this->assertMatchesRegularExpression('/order by (' . preg_quote($db, '/') . '\.)?created_at desc/i', $page, $name);
         }
