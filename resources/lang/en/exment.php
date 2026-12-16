@@ -304,7 +304,7 @@ return [
         'env_not_writable' => [
             'title' => 'The install cannot go on',
             'text' => 'The install cannot go on because the setting file .env cannot be written. The install writes the key of this site (APP_KEY) and the database settings to .env.',
-            'path' => 'The path of .env:',
+            'path' => 'The file: .env in the folder where Exment is installed (the folder with artisan).',
             'todo' => 'Do one of the following.',
             'writable' => 'Make .env writable by the user of the web server (apache, nginx, www-data and so on). The same for storage and bootstrap/cache.',
             'key_generate' => 'Or make APP_KEY yourself on the server before installing (in the folder of Exment):',

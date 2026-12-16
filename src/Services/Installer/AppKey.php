@@ -74,8 +74,9 @@ class AppKey
             }
         } catch (\Throwable $e) {
             // .env cannot be written: the install cannot go on (EnvNotWritable says so instead of the screens)
-            static::$notWritten = path_join(base_path(), '.env');
-            static::logNotWritten($e);
+            $path = path_join(base_path(), '.env');
+            static::$notWritten = $path;
+            static::logNotWritten($path, $e);
         }
         // this request too
         config(['app.key' => $key]);
@@ -85,11 +86,12 @@ class AppKey
     /**
      * At the level error: the log level of the zip (LOG_LEVEL=error) keeps it. Never an error of its
      * own: storage/logs may not be writable either, and the page that says why must still be shown.
+     * The path is here only (the page does not show it).
      */
-    protected static function logNotWritten(\Throwable $e): void
+    protected static function logNotWritten(string $path, \Throwable $e): void
     {
         try {
-            \Log::error('Exment install: cannot write APP_KEY to .env: ' . $e->getMessage());
+            \Log::error('Exment install: cannot write APP_KEY to .env (' . $path . '): ' . $e->getMessage());
         } catch (\Throwable $ignored) {
         }
     }
