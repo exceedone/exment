@@ -1456,6 +1456,7 @@ namespace Exment {
          * add select2
          */
         public static addSelect2() {
+            CommonEvent.quietSelect2WheelSetup();
             $('[data-add-select2]').not('.added-select2').each(function (index, elem: Element) {
                 let $elem = $(elem);
                 let allowClear = hasValue($elem.data('add-select2-allow-clear')) ? $elem.data('add-select2-allow-clear') : true;
@@ -1477,6 +1478,84 @@ namespace Exment {
                 }
                 $(elem).select2(options);
             }).addClass('added-select2');
+        }
+
+        /**
+         * Making many select2 fields at once (a child table of many rows) worked the styles of the whole page out again
+         * once per field. select2.full (4.0.13) carries jquery-mousewheel, and select2 binds 'mousewheel' on the list of
+         * each field while it is made. The setup of that event (jquery-mousewheel, special.setup) asks at once for
+         *   - the line height: the font size of the offset parent of the list. The list is not in the document yet, so
+         *     that is <html>, and $('html').css('fontSize') makes the browser work out the styles of the page, which the
+         *     select2 box put into the page a moment before has just made stale;
+         *   - the page height: $(list).height(), of a list that is not in the document: 0.
+         * Here the two questions of jquery-mousewheel are answered without the browser for an element that is not in the
+         * document: the line height is asked once and kept until the running script ends (every list gets the same
+         * number as before), the page height is 0 as before. For an element in the document nothing changes. The two
+         * numbers are only used for a wheel event that counts in lines or pages; the select2 box and its list are
+         * the same. The files of select2 are not changed. Safe to call again; does nothing without jquery-mousewheel.
+         * @returns true when the setup was changed by this call
+         */
+        public static quietSelect2WheelSetup(): boolean {
+            let special: any = null;
+            try {
+                const jq: any = $;
+                special = jq && jq.event && jq.event.special ? jq.event.special.mousewheel : null;
+            }
+            catch (e) {
+                return false;
+            }
+            if (!special || special.exmentQuietSetup
+                || typeof special.getLineHeight !== 'function' || typeof special.getPageHeight !== 'function') {
+                return false;
+            }
+            const getLineHeight = special.getLineHeight;
+            const getPageHeight = special.getPageHeight;
+            let kept: number | null = null;
+
+            special.getLineHeight = function (elem: any) {
+                if (!CommonEvent.isOutOfDocument(elem)) {
+                    return getLineHeight.call(this, elem);
+                }
+                if (kept !== null) {
+                    return kept;
+                }
+                const lineHeight = getLineHeight.call(this, elem);
+                // keep it only when it is the font size of <html> (not a number of this element), and only
+                // until the running script ends
+                let root: number = NaN;
+                try {
+                    root = parseInt($(document.documentElement).css('fontSize'), 10);
+                }
+                catch (e) {
+                }
+                if (root && root === lineHeight) {
+                    kept = lineHeight;
+                    const forget = () => { kept = null; };
+                    if (typeof Promise === 'function') {
+                        Promise.resolve().then(forget);
+                    }
+                    else {
+                        setTimeout(forget, 0);
+                    }
+                }
+                return lineHeight;
+            };
+            special.getPageHeight = function (elem: any) {
+                // not in the document and no style of its own: jQuery answers 0
+                if (CommonEvent.isOutOfDocument(elem) && !elem.getAttribute('style')) {
+                    return 0;
+                }
+                return getPageHeight.call(this, elem);
+            };
+            special.exmentQuietSetup = true;
+            return true;
+        }
+
+        /**
+         * Whether the element is surely not in a document (false when the browser cannot tell).
+         */
+        private static isOutOfDocument(elem: any): boolean {
+            return !!elem && elem.nodeType === 1 && elem.isConnected === false && typeof elem.getAttribute === 'function';
         }
 
         /**
@@ -1897,6 +1976,15 @@ namespace Exment {
             }
         }
     }
+}
+
+// select2: before the scripts of the fields make the select2 boxes (they run before the ready handler below when the
+// page is loaded in full). When select2 is loaded after this file, the document is still loading: try again then.
+Exment.CommonEvent.quietSelect2WheelSetup();
+if (typeof document !== 'undefined' && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        Exment.CommonEvent.quietSelect2WheelSetup();
+    });
 }
 
 $(function () {
