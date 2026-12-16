@@ -109,19 +109,29 @@ class DateSortWithoutCastTest extends UnitTestBase
     }
 
     /**
+     * @param string $sql
+     * @return array<int, int> the ids the statement returns, in its order
+     */
+    protected function ids(string $sql): array
+    {
+        return array_map(function ($row) {
+            return intval($row->id);
+        }, DB::select($sql));
+    }
+
+    /** The table of the data, quoted. */
+    protected function dbTable(): string
+    {
+        return \Exment::wrapTable(getDBTableName($this->table()));
+    }
+
+    /**
      * @return array<int, int> the ids of the rows of the table, sorted by the expression, then by id
      */
     protected function idsSortedBy(string $expression, string $direction): array
     {
-        return DB::table(getDBTableName($this->table()))
-            ->whereNull('deleted_at')
-            ->orderByRaw("$expression $direction")
-            ->orderBy('id', $direction)
-            ->pluck('id')
-            ->map(function ($id) {
-                return intval($id);
-            })
-            ->all();
+        $direction = $direction === 'desc' ? 'desc' : 'asc';
+        return $this->ids("select id from {$this->dbTable()} where deleted_at is null order by $expression $direction, id $direction");
     }
 
     public function testTheSortHasNoCast(): void
@@ -184,17 +194,13 @@ class DateSortWithoutCastTest extends UnitTestBase
     public function testAnEmptyTextStaysWithTheRowsWithNoValue(): void
     {
         $ids = $this->makeRows();
-        $dbTable = getDBTableName($this->table());
         // not what a save writes: an empty text put straight into the JSON of one row that had a date
         $emptied = $ids[2];
-        DB::table($dbTable)->where('id', $emptied)->update(['value' => DB::raw("JSON_SET(`value`, '$.date', '')")]);
-        $this->assertSame('', DB::table($dbTable)->where('id', $emptied)->value($this->column('date')->getIndexColumnName()));
+        DB::update("update {$this->dbTable()} set `value` = JSON_SET(`value`, '$.date', '') where id = ?", [$emptied]);
 
         $column = $this->indexColumn('date');
-        $dated = DB::table($dbTable)->whereNull('deleted_at')->whereNotNull(DB::raw($column))->where(DB::raw($column), '<>', '')->pluck('id')
-            ->map(function ($id) {
-                return intval($id);
-            })->all();
+        $this->assertSame([$emptied], $this->ids("select id from {$this->dbTable()} where id = " . intval($emptied) . " and $column = ''"));
+        $dated = $this->ids("select id from {$this->dbTable()} where deleted_at is null and $column is not null and $column <> ''");
         $this->assertNotContains($emptied, $dated);
 
         foreach (['asc', 'desc'] as $direction) {
