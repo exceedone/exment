@@ -50,21 +50,75 @@ class DefaultTableProvider extends ProviderBase
     // @phpstan-ignore-next-line
     public function data()
     {
-        // get header info
-        $columnDefines = $this->getColumnDefines();
+        return iterator_to_array($this->rows(), false);
+    }
+
+    /**
+     * The rows of data() one at a time: the headers, then the bodies of a batch of records after
+     * the other. Nothing of a batch is kept once its rows are given.
+     *
+     * @return iterable<int, mixed>
+     */
+    public function rows(): iterable
+    {
+        return $this->rowsOf($this->getColumnDefines());
+    }
+
+    /**
+     * @param mixed $columnDefines what getHeaders() and getBodies() take
+     * @return \Generator<int, mixed, mixed, void>
+     */
+    protected function rowsOf($columnDefines): \Generator
+    {
         // get header and body
-        $headers = $this->getHeaders($columnDefines);
+        foreach ($this->getHeaders($columnDefines) as $header) {
+            yield $header;
+        }
 
         // if only template, output only headers
         if ($this->template) {
-            $bodies = [];
-        } else {
-            $bodies = $this->getBodies($this->getRecords(), $columnDefines);
+            return;
         }
-        // get output items
-        $outputs = array_merge($headers, $bodies);
 
-        return $outputs;
+        foreach ($this->recordBatches() as $records) {
+            foreach ($this->getBodies($records, $columnDefines) as $body) {
+                yield $body;
+            }
+        }
+    }
+
+    /**
+     * The reader of all the rows of the grid in batches, or null when they are read as before
+     * (the current page, the selected rows, a summary: see ExportBatchReader).
+     */
+    protected function batchReader(): ?ExportBatchReader
+    {
+        if (!isset($this->grid)) {
+            return null;
+        }
+        $this->grid->applyQuickSearch();
+        return ExportBatchReader::forGrid($this->grid);
+    }
+
+    /**
+     * The records of the export, a batch after the other. All the rows of the table (not a child
+     * table): read by ExportBatchReader, without OFFSET. Otherwise getRecords() as one batch.
+     *
+     * @return \Generator<int, iterable<mixed>, mixed, void>
+     */
+    protected function recordBatches(): \Generator
+    {
+        $reader = isset($this->parent_table) ? null : $this->batchReader();
+        if (is_null($reader)) {
+            yield $this->getRecords();
+            return;
+        }
+
+        $this->count = 0;
+        foreach ($reader->batches() as $records) {
+            $this->count += count($records);
+            yield $records;
+        }
     }
 
     /**
@@ -125,7 +179,22 @@ class DefaultTableProvider extends ProviderBase
     {
         $records = new Collection();
         $this->grid->applyQuickSearch();
+        // all the rows: their ids are read once for the export (ExportBatchReader), without OFFSET
+        $reader = ExportBatchReader::forGrid($this->grid);
         if (isset($this->parent_table)) {
+            if (!is_null($reader)) {
+                // the rows of the parent table are known by their ids: not read again.
+                // The ids are integers written into the SQL: no limit of parameters
+                $parentIds = $reader->ids();
+                if (count($parentIds) > 0) {
+                    return getModelName($this->name())::whereIntegerInRaw('parent_id', $parentIds)
+                        ->where('parent_type', $this->parent_table)
+                        ->get();
+                }
+                $this->count = 0;
+                return $records;
+            }
+
             $func = function ($data) use (&$records) {
                 if (is_nullorempty($records)) {
                     $records = new Collection();
@@ -143,6 +212,14 @@ class DefaultTableProvider extends ProviderBase
                     ->where('parent_type', $this->parent_table)
                     ->get();
             }
+        } elseif (!is_null($reader)) {
+            $all = [];
+            foreach ($reader->batches() as $batch) {
+                foreach ($batch as $record) {
+                    $all[] = $record;
+                }
+            }
+            $records = new Collection($all);
         } else {
             $this->grid->getFilter()->chunk(function ($data) use (&$records) {
                 if (is_nullorempty($records)) {

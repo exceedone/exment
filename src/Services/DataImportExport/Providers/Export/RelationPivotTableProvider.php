@@ -105,7 +105,10 @@ class RelationPivotTableProvider extends ProviderBase
         $this->grid->model()->with($relation_name);
 
         $records = new Collection();
-        $func = function ($data) use (&$records, $relation_name) {
+        // the pairs (parent, child) taken already: looked up by key, not by reading every row taken
+        // so far for each new one
+        $taken = [];
+        $func = function ($data) use (&$records, &$taken, $relation_name) {
             if (is_nullorempty($records)) {
                 $records = new Collection();
             }
@@ -114,18 +117,23 @@ class RelationPivotTableProvider extends ProviderBase
             });
             foreach ($datalist as $d) {
                 foreach ($d as $record) {
-                    if ($records->contains(function ($value) use ($record) {
-                        return array_get($value, 'pivot.parent_id') == array_get($record, 'pivot.parent_id') &&
-                               array_get($value, 'pivot.child_id') == array_get($record, 'pivot.child_id');
-                    })) {
+                    $pair = strval(array_get($record, 'pivot.parent_id')) . '-' . strval(array_get($record, 'pivot.child_id'));
+                    if (isset($taken[$pair])) {
                         continue;
                     };
+                    $taken[$pair] = true;
                     $records->push($record);
                 }
             }
         };
-        // the current page: a paginator, whose chunk() is the one of a collection (chunk($size, $preserveKeys))
-        if ($this->grid->model()->eloquent() instanceof \Illuminate\Pagination\LengthAwarePaginator) {
+        $reader = ExportBatchReader::forGrid($this->grid);
+        if (!is_null($reader)) {
+            // all the rows: read in batches by their ids, without OFFSET (ExportBatchReader)
+            foreach ($reader->batches() as $batch) {
+                $func($batch);
+            }
+        } elseif ($this->grid->model()->eloquent() instanceof \Illuminate\Pagination\LengthAwarePaginator) {
+            // the current page: a paginator, whose chunk() is the one of a collection (chunk($size, $preserveKeys))
             $this->grid->model()->chunk($func, 100);
         } else {
             $this->grid->model()->eloquent()->chunk(100, $func);

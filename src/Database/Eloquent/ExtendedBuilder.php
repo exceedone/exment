@@ -240,6 +240,18 @@ class ExtendedBuilder extends Builder
     }
 
     /**
+     * The id sorted last, as the pages of the list are (orderByIdLast), for a reader of all the
+     * rows of the list in its order (the export: ExportBatchReader).
+     *
+     * @return $this
+     */
+    public function withIdOrderedLast()
+    {
+        $this->orderByIdLast($this->model->getTable());
+        return $this;
+    }
+
+    /**
      * Whether the query is sorted by the id of the table already: "id" or "<table>.id", quoted or
      * not (`id`, [id], "id"), in either direction, by an orderBy() or an orderByRaw() (the sorts of
      * a view and of a header are raw: "[exm__x].[id] desc" on SQL Server). A sort by id added
