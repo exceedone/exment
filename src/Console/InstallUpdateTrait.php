@@ -38,8 +38,16 @@ trait InstallUpdateTrait
      */
     protected function databaseAnswers(?\Closure $goesOn = null): bool
     {
-        $error = \Exceedone\Exment\Database\ConnectTimeout::probe();
-        if ($error === null || ($goesOn !== null && $goesOn($error))) {
+        // checked once in the command: the check while the command booted (canConnection()) is used
+        $error = \Exceedone\Exment\Database\ConnectTimeout::probeOnce();
+        if ($error === null) {
+            return true;
+        }
+        if ($goesOn !== null && $goesOn($error)) {
+            // the server answers (e.g. the database is not made yet: migrate makes it): what the
+            // check kept is dropped, the command asks the database again
+            \Exceedone\Exment\Database\ConnectTimeout::forget();
+            \Exceedone\Exment\Model\System::clearRequestSession(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE);
             return true;
         }
         $this->error($this->getName() . ': the database cannot be reached: ' . \Exceedone\Exment\Services\BackupRestore\SecretMasker::mask(mb_substr($error->getMessage(), 0, 500)));

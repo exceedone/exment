@@ -654,6 +654,8 @@ class ExmentServiceProvider extends ServiceProvider
                 return;
             }
             \Exceedone\Exment\Model\System::clearRequestSession();
+            // a database that did not answer when the worker started is asked again
+            \Exceedone\Exment\Database\ConnectTimeout::forget();
         });
 
         // register global middleware.

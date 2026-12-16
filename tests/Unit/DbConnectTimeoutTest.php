@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Database\ConnectTimeout;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 
@@ -30,6 +31,7 @@ class DbConnectTimeoutTest extends UnitTestBase
         parent::setUp();
         $this->keptSeconds = config('exment.db_connect_timeout');
         $this->keptDefault = strval(config('database.default'));
+        ConnectTimeout::forget();
     }
 
     protected function tearDown(): void
@@ -38,6 +40,7 @@ class DbConnectTimeoutTest extends UnitTestBase
         \DB::purge(self::NAME);
         config(['database.connections.' . self::NAME => null]);
         System::clearRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE);
+        ConnectTimeout::forget();
         parent::tearDown();
     }
 
@@ -182,6 +185,97 @@ class DbConnectTimeoutTest extends UnitTestBase
 
         $this->assertFalse(canConnection());
         $this->assertSame(5, $this->made[0][\PDO::ATTR_TIMEOUT] ?? null);
+    }
+
+    /** The default connection: a copy that cannot be reached (nothing listens on the port). */
+    private function unreachableDefault(): void
+    {
+        $config = $this->copyConnection(['host' => '127.0.0.1', 'port' => 1, 'unix_socket' => '']);
+        unset($config['read'], $config['write']);
+        config(['database.connections.' . self::NAME => $config, 'database.default' => self::NAME]);
+        System::clearRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE);
+    }
+
+    public function testTheCheckConnectsOnlyOnce(): void
+    {
+        $this->skipUnlessMysql();
+        config(['exment.db_connect_timeout' => 5]);
+        $this->unreachableDefault();
+
+        // Laravel's connector tries again after "Connection refused" / "Connection timed out"
+        $before = ConnectTimeout::$attempts;
+        $this->assertInstanceOf(\Throwable::class, ConnectTimeout::probe(self::NAME));
+        $this->assertSame(1, ConnectTimeout::$attempts - $before, 'one try, not two');
+        $this->assertFalse(app()->bound('db.connector.' . strval(config('database.connections.' . self::NAME . '.driver'))), 'the connector of the check is not kept');
+    }
+
+    public function testCanConnectionChecksOnceAfterAFailure(): void
+    {
+        $this->skipUnlessMysql();
+        config(['exment.db_connect_timeout' => 5]);
+        $this->unreachableDefault();
+
+        $before = ConnectTimeout::$attempts;
+        $this->assertFalse(canConnection());
+        $this->assertSame(1, ConnectTimeout::$attempts - $before);
+        $made = count($this->made);
+
+        // again, and after the request session was emptied (as a job or a command does)
+        $this->assertFalse(canConnection());
+        System::clearRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE);
+        $this->assertFalse(canConnection());
+        $this->assertSame(1, ConnectTimeout::$attempts - $before, 'not checked again');
+        $this->assertCount($made, $this->made, 'no connection made');
+    }
+
+    public function testHasTableAnswersAtOnceAfterAFailure(): void
+    {
+        $this->skipUnlessMysql();
+        config(['exment.db_connect_timeout' => 5]);
+        $this->unreachableDefault();
+
+        $this->assertFalse(canConnection());
+        $made = count($this->made);
+        $before = ConnectTimeout::$attempts;
+
+        $this->assertFalse(hasTable(SystemTableName::SYSTEM));
+        $this->assertFalse(hasTable(SystemTableName::PLUGIN));
+        $this->assertCount($made, $this->made, 'no connection made');
+        $this->assertSame($before, ConnectTimeout::$attempts, 'not checked again');
+    }
+
+    public function testOtherSettingsAreCheckedAgain(): void
+    {
+        $this->skipUnlessMysql();
+        config(['exment.db_connect_timeout' => 5]);
+        $this->unreachableDefault();
+        $this->assertFalse(canConnection());
+        $this->assertNotNull(ConnectTimeout::failed());
+
+        // the settings changed: what failed is not used
+        config(['database.connections.' . self::NAME . '.port' => 2]);
+        $this->assertNull(ConnectTimeout::failed());
+
+        // 0: no check, as before
+        config(['database.connections.' . self::NAME . '.port' => 1]);
+        ConnectTimeout::probe(self::NAME);
+        $this->assertNotNull(ConnectTimeout::failed());
+        config(['exment.db_connect_timeout' => 0]);
+        $this->assertNull(ConnectTimeout::failed());
+    }
+
+    public function testAWorkingDatabaseAnswersTrue(): void
+    {
+        $this->skipUnlessMysql();
+        config(['exment.db_connect_timeout' => 5]);
+        $this->copyConnection();
+        config(['database.default' => self::NAME]);
+        System::clearRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE);
+
+        $this->assertTrue(canConnection());
+        $this->assertNull(ConnectTimeout::failed());
+        $this->assertTrue(hasTable(SystemTableName::SYSTEM));
+        $this->assertTrue(canConnection());
     }
 
     public function testUpdateStopsWithTheMessageOfDbSettings(): void
