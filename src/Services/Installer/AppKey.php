@@ -67,8 +67,10 @@ class AppKey
             // .env cannot be written: the install screen says so; this request still works
             \Log::warning('Exment install: cannot write APP_KEY to .env: ' . $e->getMessage());
         }
-        // this request too
+        // this request too; an encrypter made before (with the old key) is made again when asked
         config(['app.key' => $key]);
+        app()->forgetInstance('encrypter');
+        \Illuminate\Support\Facades\Crypt::clearResolvedInstance('encrypter');
         return $key;
     }
 
