@@ -23,6 +23,15 @@ class AppKey
     public static $installed;
 
     /**
+     * The path of .env when the key made for this request could not be written to it (this
+     * request only). The key would be another one on each request: the session and the form
+     * token would not last, so the install screens could not go on (EnvNotWritable says so).
+     *
+     * @var string|null
+     */
+    public static $notWritten;
+
+    /**
      * Make the key when it is missing (or the one of a download zip) on a site not installed.
      * True when it was made.
      */
@@ -64,12 +73,25 @@ class AppKey
                 EnvService::setEnv(['APP_KEY' => $key]);
             }
         } catch (\Throwable $e) {
-            // .env cannot be written: the install screen says so; this request still works
-            \Log::warning('Exment install: cannot write APP_KEY to .env: ' . $e->getMessage());
+            // .env cannot be written: the install cannot go on (EnvNotWritable says so instead of the screens)
+            static::$notWritten = path_join(base_path(), '.env');
+            static::logNotWritten($e);
         }
         // this request too
         config(['app.key' => $key]);
         return $key;
+    }
+
+    /**
+     * At the level error: the log level of the zip (LOG_LEVEL=error) keeps it. Never an error of its
+     * own: storage/logs may not be writable either, and the page that says why must still be shown.
+     */
+    protected static function logNotWritten(\Throwable $e): void
+    {
+        try {
+            \Log::error('Exment install: cannot write APP_KEY to .env: ' . $e->getMessage());
+        } catch (\Throwable $ignored) {
+        }
     }
 
     protected static function currentKey(): string
