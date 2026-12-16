@@ -3,7 +3,6 @@
 namespace Exceedone\Exment\Middleware;
 
 use Closure;
-use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
 
 class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
@@ -19,9 +18,7 @@ class Authenticate2factor extends \ExmentAdminCore\Admin\Middleware\Authenticate
     public function handle($request, Closure $next)
     {
         // not use 2 factor, go next; a guest passes two factors when the rules of the guests say so (ISS02980)
-        $user = \Exment::user();
-        $guest = $user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestRules::requires2factor($user);
-        if (!$guest && (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor()))) {
+        if (!\Exceedone\Exment\Services\Auth2factor\Auth2factorService::requiredFor(\Exment::user())) {
             return $next($request);
         }
 
