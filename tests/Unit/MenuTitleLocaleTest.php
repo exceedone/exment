@@ -336,6 +336,24 @@ class MenuTitleLocaleTest extends UnitTestBase
         }
     }
 
+    /**
+     * The group of the groupware in Vietnamese: the install template says what the language file says
+     * (menu.system_definitions.groupware, #2972). The title of the install template is read first,
+     * so a template still saying "Groupware" kept the English word on the Vietnamese screens.
+     */
+    public function testTheGroupOfTheGroupwareInVietnamese(): void
+    {
+        $vi = 'Phần mềm nhóm';
+        $this->assertSame($vi, $this->templateTitles()[MenuType::PARENT_NODE . '|groupware']['vi']);
+        // a site installed in English, Japanese or Vietnamese, read in Vietnamese
+        foreach (['Groupware', 'グループウェア', $vi] as $stored) {
+            $this->assertSame($vi, MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', $stored), 'vi'), $stored);
+        }
+        // and back: a Vietnamese site read in English and Japanese
+        $this->assertSame('Groupware', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', $vi), 'en'));
+        $this->assertSame('グループウェア', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', $vi), 'ja'));
+    }
+
     public function testATitleChangedInTheDatabaseIsShownAsItIsInEveryLanguage(): void
     {
         $this->be(\Exceedone\Exment\Model\LoginUser::find(1));
