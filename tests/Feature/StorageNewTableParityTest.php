@@ -83,7 +83,9 @@ class StorageNewTableParityTest extends FeatureTestBase
             ['n' => null, 'd' => null, 'dt' => null, 't' => null],
             ['n' => '-3', 'd' => '-0.5', 'dt' => '2026-02-28', 't' => 'ア'],
             ['n' => '5', 'd' => '0.123456789', 'dt' => new \Carbon\Carbon('2026-12-01 10:00:00'), 't' => 'ｱ'],
-            ['n' => '2147483648', 'd' => '123456789012345.5', 'dt' => '2026/12/18', 't' => 'A'],
+            // the largest a decimal column takes (Decimal::setValidates: 14 digits, here 12 + 2; a value beyond it is not
+            // saved by the screens, the API or the import, and does not fit the typed column DECIMAL(22,8) either)
+            ['n' => '2147483648', 'd' => '999999999999.99', 'dt' => '2026/12/18', 't' => 'A'],
             ['n' => 'abc', 'd' => 'x', 'dt' => '2026-02-30', 't' => 'a'],
             ['n' => '7', 'd' => '2', 'dt' => '2026-12-31 08:00:00', 't' => '亜'],
             ['n' => '-10', 'd' => '0', 'dt' => '2025-01-01', 't' => '１'],
