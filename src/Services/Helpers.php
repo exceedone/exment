@@ -254,7 +254,7 @@ if (!function_exists('floorDigit')) {
     /**
      * Truncate to decimal $digit digit.
      *
-     * @param int|double|null $num
+     * @param int|double|string|null $num a number, or a number as text (the value of a form)
      * @param int $digit Decimal digits
      * @param bool $display Whether to set 0 if the number of decimal places is less than the specified number of digits
      * @return double|int|string
@@ -263,6 +263,14 @@ if (!function_exists('floorDigit')) {
     {
         if ($digit < 0) {
             $digit = 0;
+        }
+        // a float PHP writes in the exponent form (1.0E-8, 1.0E+20): its plain digits first. The text "1.0E-8"
+        // was cut after the point as it is ("1.0E" for 2 digits), so 0.00000001 became 1.
+        if (is_float($num) || is_string($num)) {
+            $plain = \Exceedone\Exment\Services\Storage\CellConverter::expandExponent(strval($num));
+            if ($plain !== null) {
+                $num = $plain;
+            }
         }
         // @phpstan-ignore-next-line
         $numPointPosition = intval(strpos($num, '.'));
