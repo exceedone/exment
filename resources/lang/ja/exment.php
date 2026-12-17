@@ -8083,6 +8083,7 @@ IPアドレス: :ip
         'preflight_help' => 'これは現在の状況の表示です。各操作は実行時に条件を改めて確認します。',
         'preflight_ok' => '変換の前提条件を満たしています。',
         'preflight_blocked' => '変換の前提条件を満たしていません。',
+        'preflight_physical' => 'このテーブルは物理列で動いています（変換は要りません）。',
         'blockers' => '変換を妨げる問題',
         'warnings' => '警告',
         'dependencies' => '未決定の仕様',

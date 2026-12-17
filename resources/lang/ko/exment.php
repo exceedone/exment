@@ -8056,6 +8056,7 @@ IP 주소: :ip
         'preflight_help' => '현재 상태를 표시합니다. 각 작업은 실행할 때 조건을 다시 확인합니다.',
         'preflight_ok' => '테이블이 변환 전제 조건을 충족합니다.',
         'preflight_blocked' => '테이블이 변환 전제 조건을 충족하지 않습니다.',
+        'preflight_physical' => '이 테이블은 물리 열로 동작하고 있습니다(변환이 필요 없습니다).',
         'blockers' => '변환을 막는 문제',
         'warnings' => '경고',
         'dependencies' => '미확정 사양',

@@ -12,7 +12,16 @@
     // the database in the words of the user, for the advice of the preflight (no internal names on the screen)
     $driverName = ['mysql' => 'MySQL 8', 'sqlsrv' => 'SQL Server', 'mariadb' => 'MariaDB'][$execution['driver'] ?? ''] ?? ($execution['driver'] ?? '');
     // the advice of the driver says all there is: the service's own (English, developer) text is not shown
-    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup', 'orphan_staging_column'];
+    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup', 'orphan_staging_column', 'state_not_json'];
+    // a table that reads the typed columns needs no conversion: that is not a problem of the preflight (from 8.0 every new
+    // table is so), it is said in one sentence instead
+    $preflight = $status['preflight'] ?? ['eligible' => true, 'blockers' => [], 'warnings' => []];
+    $readsPhysical = $state === 'physical_read';
+    if ($readsPhysical) {
+        $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
+            return ($item['code'] ?? '') !== 'state_not_json';
+        }));
+    }
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
     $queueInline = !empty($execution['queue_inline']);
     // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)
@@ -71,12 +80,16 @@
     </div>
     <div class="box-body">
         <p class="text-muted">{{ exmtrans('storage_conversion.preflight_help') }}</p>
-        <p>{{ $status['preflight']['eligible'] ? exmtrans('storage_conversion.preflight_ok') : exmtrans('storage_conversion.preflight_blocked') }}</p>
+        @if($readsPhysical && empty($preflight['blockers']))
+        <p class="sc-reads-physical">{{ exmtrans('storage_conversion.preflight_physical') }}</p>
+        @else
+        <p>{{ $preflight['eligible'] ? exmtrans('storage_conversion.preflight_ok') : exmtrans('storage_conversion.preflight_blocked') }}</p>
+        @endif
         @foreach(['blockers', 'warnings'] as $kind)
-            @if(!empty($status['preflight'][$kind]))
+            @if(!empty($preflight[$kind]))
                 <h4 class="fs-6">{{ exmtrans('storage_conversion.' . $kind) }}</h4>
                 <ul>
-                    @foreach($status['preflight'][$kind] as $item)
+                    @foreach($preflight[$kind] as $item)
                         @php $itemCode = (string)($item['code'] ?? ''); @endphp
                         <li>@if(!empty($item['column'])) ({{ $item['column'] }})@endif {{ $sc('blocker_text', $itemCode, $item['message'] ?? '', ['driver' => $driverName]) }}@if(!in_array($itemCode, $plainCodes, true) && trans()->has('exment::exment.storage_conversion.blocker_text.' . $itemCode) && !empty($item['message'])) <small class="text-muted">({{ $item['message'] }})</small>@endif</li>
                     @endforeach

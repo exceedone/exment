@@ -8056,6 +8056,7 @@ IP 地址: :ip
         'preflight_help' => '此处显示当前状况。各操作在执行时会再次检查其自身的条件。',
         'preflight_ok' => '该表满足转换的前提条件。',
         'preflight_blocked' => '该表不满足转换的前提条件。',
+        'preflight_physical' => '此表已以物理列运行（无需转换）。',
         'blockers' => '阻碍项',
         'warnings' => '警告',
         'dependencies' => '未确定的规格',
