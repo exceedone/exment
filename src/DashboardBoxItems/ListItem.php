@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\DashboardBoxType;
+use Exceedone\Exment\Enums\ViewKindType;
 
 class ListItem implements ItemInterface
 {
@@ -271,5 +272,29 @@ class ListItem implements ItemInterface
         }
 
         $this->prefetchReferences($this->paginate->getCollection(), $this->custom_view->custom_view_columns_cache);
+        $this->prefetchAuthoritables($this->paginate->getCollection());
+    }
+
+    /**
+     * The shares of the rows of the page, read in one query for the edit link of each row
+     * (CustomView::convertDataTable() asks enableEdit() per row), as the data list does
+     * (DefaultGrid::manageRowAction()). A user who may not edit every row of the table read
+     * them once or twice per row.
+     *
+     * The shares are kept for the request by table (CustomTable::setGridAuthoritable()) and
+     * answer for the rows of this page only. A box is drawn in a request of its own
+     * (DashboardBoxController::getHtml()), and nothing else there asks the shares of another
+     * row of this table: a parent is a row of another table (a relation is never to the table
+     * itself). An aggregate view draws no edit link.
+     *
+     * @param \Illuminate\Support\Collection<int, mixed> $rows
+     * @return void
+     */
+    protected function prefetchAuthoritables($rows)
+    {
+        if ($this->custom_view->view_kind_type == ViewKindType::AGGREGATE || $rows->isEmpty()) {
+            return;
+        }
+        $this->custom_table->setGridAuthoritable($rows);
     }
 }
