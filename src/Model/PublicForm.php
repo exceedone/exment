@@ -385,6 +385,10 @@ class PublicForm extends ModelBase
             ->setAction($this->getUrl())
             ->setClass('block_custom_value_form')
         ;
+        // Form::disablePjax() only sets the flag of the builder: the attribute of the form stays, and
+        // the submit handler of pjax (open-admin.js) then looks for a #pjax-container that the public
+        // form page does not have. It throws, and the browser posts the form itself.
+        $form->removeAttribute('pjax-container');
 
         if ($custom_value) {
             $form->replicate($custom_value);
