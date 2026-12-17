@@ -44,7 +44,7 @@ class DocumentTextCellTest extends FeatureTestBase
         $this->assertNotNull($table);
         $template = $this->template();
         try {
-            foreach (['12e3', '1e5', '44012300863247719e83', '123456789012345678e0', '00123'] as $text) {
+            foreach (['12e3', '1e5', '44012300863247719e83', '123456789012345678e0', '381483911216002385e1', '562215687881449434e1', '00123'] as $text) {
                 $model = $table->getValueModel();
                 $model->setValue(['text' => $text, 'integer' => 12000]);
 

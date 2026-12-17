@@ -47,12 +47,16 @@ class ExportTextCellTest extends FeatureTestBase
             ['123456789012345678e0', 7],
             ['-0', -3],
             [' 1', '42'],
+            // suuids of a real export that 7.3.15 wrote as floats ("3.81483911216E+18")
+            ['381483911216002385e1', 8],
+            ['562215687881449434e1', '9'],
         ];
     }
 
     /**
      * The texts are written as they are; the numbers as before. 7.3.15 wrote the same, but for
-     * "1e5", "12e3" and "123456789012345678e0", which it changed to numbers.
+     * "1e5", "12e3", "123456789012345678e0", "381483911216002385e1" and "562215687881449434e1",
+     * which it changed to numbers.
      * "-0" is written "0", as 7.3.15 did (the number column keeps the way of PhpSpreadsheet).
      */
     protected function numberLikeExpected(): string
@@ -65,7 +69,9 @@ class ExportTextCellTest extends FeatureTestBase
             . '"44012300863247719e83","-12.25"' . PHP_EOL
             . '"123456789012345678e0","7"' . PHP_EOL
             . '"0","-3"' . PHP_EOL
-            . '" 1","42"' . PHP_EOL;
+            . '" 1","42"' . PHP_EOL
+            . '"381483911216002385e1","8"' . PHP_EOL
+            . '"562215687881449434e1","9"' . PHP_EOL;
     }
 
     /**
@@ -132,8 +138,12 @@ class ExportTextCellTest extends FeatureTestBase
                 $this->assertSame(DataType::TYPE_STRING, $cell->getDataType(), 'A' . ($i + 2));
             }
             $this->assertSame(' 1', $sheet->getCell('A9')->getValue());
+            foreach (['A10' => '381483911216002385e1', 'A11' => '562215687881449434e1'] as $address => $text) {
+                $this->assertSame($text, $sheet->getCell($address)->getValue(), $address);
+                $this->assertSame(DataType::TYPE_STRING, $sheet->getCell($address)->getDataType(), $address);
+            }
             // the number column: numbers
-            foreach (['B2' => 123, 'B3' => 1.5, 'B4' => 123, 'B5' => 1.5, 'B6' => -12.25, 'B7' => 7, 'B8' => -3, 'B9' => 42] as $address => $number) {
+            foreach (['B2' => 123, 'B3' => 1.5, 'B4' => 123, 'B5' => 1.5, 'B6' => -12.25, 'B7' => 7, 'B8' => -3, 'B9' => 42, 'B10' => 8, 'B11' => 9] as $address => $number) {
                 $cell = $sheet->getCell($address);
                 $this->assertSame(DataType::TYPE_NUMERIC, $cell->getDataType(), $address);
                 $this->assertEquals($number, $cell->getValue(), $address);
