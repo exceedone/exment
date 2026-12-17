@@ -933,7 +933,7 @@ class TemplateImporter
         TemplateSuuids::reset();
         // an update that would change the type of a column of a typed table stops here, before anything is written
         // (the change itself is refused for the column, but the columns before it would be saved already)
-        if ($is_update && is_array($json)) {
+        if ($is_update) {
             static::assertNoTypeChangeOnTypedTables($json);
         }
 

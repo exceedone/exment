@@ -111,7 +111,7 @@ class StorageNewTableParityTest extends FeatureTestBase
      * @param array<int, int> $ids
      * @return array<int, int>
      */
-    private function run(CustomTable $table, array $ids, string $column, ?int $condition, ?string $text, int $sort): array
+    private function runView(CustomTable $table, array $ids, string $column, ?int $condition, ?string $text, int $sort): array
     {
         $view = CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => 'parity ' . substr(md5(uniqid('', true)), 0, 8),
             'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::DEFAULT]);
@@ -208,13 +208,13 @@ class StorageNewTableParityTest extends FeatureTestBase
             foreach ([1, -1] as $sort) {
                 $label = $column . ' ' . ($condition ?? 'all') . ' ' . ($text ?? '') . ($sort === 1 ? ' asc' : ' desc');
                 try {
-                    $a = $this->run($json, $jsonIds, $column, $condition, $text, $sort);
+                    $a = $this->runView($json, $jsonIds, $column, $condition, $text, $sort);
                 } catch (\Throwable $ex) {
                     $differences[] = "$label: the JSON table failed: " . $ex->getMessage();
                     continue;
                 }
                 try {
-                    $b = $this->run($typed, $typedIds, $column, $condition, $text, $sort);
+                    $b = $this->runView($typed, $typedIds, $column, $condition, $text, $sort);
                 } catch (\Throwable $ex) {
                     $differences[] = "$label: the typed table failed: " . $ex->getMessage();
                     continue;
