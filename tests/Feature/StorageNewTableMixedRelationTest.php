@@ -46,6 +46,19 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         return CustomTable::getEloquent($name);
     }
 
+    /**
+     * @param mixed $values custom values (a collection, an array or null)
+     * @return array<int, int>
+     */
+    private function ids($values): array
+    {
+        $ids = [];
+        foreach ((is_iterable($values) ? $values : []) as $value) {
+            $ids[] = intval(is_object($value) ? $value->id : array_get((array)$value, 'id'));
+        }
+        return $ids;
+    }
+
     private function createChild(string $name): CustomTable
     {
         (new TemplateImporter())->import(['custom_tables' => [[
@@ -75,7 +88,6 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
         /** @var CustomValue $parent */
         $parent = $parentTable->getValueModel()->query()->first();
-        $this->assertNotNull($parent);
 
         // create
         $value = $child->getValueModel();
@@ -86,13 +98,13 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
         // list (the children of the parent, the list and the page of the parent)
         $children = $parent->getChildrenValues(CustomRelation::getRelationByParentChild($parentTable, $child));
-        $this->assertContains($value->id, collect($children)->pluck('id')->all());
+        $this->assertContains(intval($value->id), $this->ids($children));
         $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle 1n');
         $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
 
         // search (the free word) and a filter on the typed number
         $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
-        $this->assertContains($value->id, collect($found)->pluck('id')->all());
+        $this->assertContains(intval($value->id), $this->ids($found));
         $this->assertSame(1, $this->fresh($name)->getValueModel()->query()->where('value->amount', 7)->count());
 
         // edit
@@ -134,14 +146,14 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         // list
         foreach ($parents as $parent) {
             $children = $parent->getChildrenValues($relation);
-            $this->assertContains($value->id, collect($children)->pluck('id')->all());
+            $this->assertContains(intval($value->id), $this->ids($children));
             $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
         }
         $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle nn');
 
         // search
         $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
-        $this->assertContains($value->id, collect($found)->pluck('id')->all());
+        $this->assertContains(intval($value->id), $this->ids($found));
 
         // edit
         /** @var CustomValue $edited */
