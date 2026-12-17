@@ -299,7 +299,7 @@ class ExportReferencePreloadTest extends UnitTestBase
         $this->assertSame(0, ExportReferencePreload::preload($child, $childRecords, [['id', 'suuid'], [], []]));
     }
 
-    public function testTheParentColumnsAreNotReadWhenNoRelationExportsAParentColumn()
+    public function testTheParentColumnsAreNotReadWhenNoRelationExportsAParentColumn(): void
     {
         $parent = $this->table(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
         $parentIds = $this->allIds(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
@@ -498,7 +498,11 @@ class ExportProbeAction extends CustomTableAction
     }
 }
 
-/** a record that counts how often parent_id / parent_type are read */
+/**
+ * a record that counts how often parent_id / parent_type are read
+ *
+ * @implements \ArrayAccess<string, mixed>
+ */
 class ParentReadCountingRecord implements \ArrayAccess
 {
     /** @var int */
