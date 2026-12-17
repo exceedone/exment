@@ -706,11 +706,12 @@ EOT;
     }
 
     /**
-     * The rows of a child table (1:n) in the form: a column the block shows as read-only keeps the
-     * value the row has, as on the parent. Left as sent:
-     * - a new row (no id, or not a row of this record): it shows the default, or the values of the
-     *   row or record it was copied from;
-     * - a column filled by the data linkage, a column with a calc formula, a file or an image.
+     * The rows of a child table (1:n) in the form, as on the parent: a column the block shows as
+     * read-only keeps the value the row has; in a new row it has the default (on a copy, the
+     * value of a row of the record copied, as the form shows it). A column with a calc formula
+     * is worked out from the values of the row, and for a file or an image nothing sent is used.
+     * A column filled by the data linkage is left as sent. A row sent with an id that is not of
+     * a row of this record is a new row.
      *
      * @param \Illuminate\Database\Eloquent\Model $model the record of the form
      * @param array<mixed> $input
@@ -718,14 +719,25 @@ EOT;
      */
     protected function keepReadOnlyChildValues($model, array $input): array
     {
-        if (!$model->exists) {
-            return $input;
-        }
+        /** @var CustomValue|null $parent_record */
+        $parent_record = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (!isMatchString($custom_form_block->form_block_type, FormBlockType::ONE_TO_MANY) || !$custom_form_block->available) {
                 continue;
             }
-            $columns = [];
+            list($custom_relation, $relation_name) = $custom_form_block->getRelationInfo();
+            if (!$custom_relation || !is_string($relation_name) || !method_exists($model, $relation_name)) {
+                continue;
+            }
+            $rows = array_get($input, $relation_name);
+            if (!is_array($rows)) {
+                continue;
+            }
+            $child_table = $custom_form_block->target_table_cache;
+
+            $plain = [];
+            $calc = [];
+            $files = [];
             foreach ($custom_form_block->custom_form_columns as $form_column) {
                 if ($form_column->form_column_type != FormColumnType::COLUMN) {
                     continue;
@@ -738,40 +750,171 @@ EOT;
                     continue;
                 }
                 $column = CustomColumn::getEloquent($form_column->form_column_target_id);
-                if (!isset($column) || CalcEvaluator::hasFormula($column) || ColumnType::isAttachment($column->column_type)) {
+                if (!isset($column)) {
                     continue;
                 }
-                $columns[] = $column;
+                if (CalcEvaluator::hasFormula($column)) {
+                    $calc[] = $column;
+                } elseif (ColumnType::isAttachment($column->column_type)) {
+                    $files[] = $column;
+                } else {
+                    $plain[] = [$column, $form_column];
+                }
             }
-            if (count($columns) === 0) {
-                continue;
-            }
-            list($custom_relation, $relation_name) = $custom_form_block->getRelationInfo();
-            if (!$custom_relation || !is_string($relation_name) || !method_exists($model, $relation_name)) {
-                continue;
-            }
-            $rows = array_get($input, $relation_name);
-            if (!is_array($rows)) {
-                continue;
-            }
+
+            /** @var array<int, CustomValue>|null $copied the rows of the record copied */
+            $copied = null;
             foreach ($rows as $key => $row) {
-                $id = is_array($row) ? array_get($row, 'id') : null;
-                if (!is_int($id) && !(is_string($id) && $id !== '')) {
+                if (!is_array($row)) {
                     continue;
                 }
-                // a row of this record only
-                $child = $model->$relation_name()->find($id);
-                if (!isset($child)) {
+                $id = array_get($row, 'id');
+                $child = null;
+                if (is_int($id) || (is_string($id) && $id !== '')) {
+                    // a row of this record only
+                    $child = $model->exists ? $model->$relation_name()->find($id) : null;
+                    if (!isset($child)) {
+                        if (array_get($row, Form::REMOVE_FLAG_NAME) == 1) {
+                            unset($rows[$key]);
+                            continue;
+                        }
+                        array_forget($row, 'id');
+                    }
+                }
+                if (array_get($row, Form::REMOVE_FLAG_NAME) == 1) {
+                    $rows[$key] = $row;
                     continue;
                 }
-                foreach ($columns as $column) {
-                    array_set($row, 'value.' . $column->column_name, $this->readOnlyRecordValue($column, $child));
+
+                // a file or an image: the file the row has stays as it is
+                foreach ($files as $column) {
+                    array_forget($row, 'value.' . $column->column_name);
+                }
+
+                foreach ($plain as [$column, $form_column]) {
+                    $name = $column->column_name;
+                    if (isset($child)) {
+                        $value = $this->readOnlyRecordValue($column, $child);
+                    } else {
+                        if (!isset($copied)) {
+                            $copied = $this->readOnlyCopiedRows($model, $relation_name);
+                        }
+                        $value = $this->readOnlyNewRowValue($column, $form_column, array_get($row, 'value.' . $name), $copied);
+                    }
+                    array_set($row, 'value.' . $name, $value);
+                }
+
+                if (count($calc) > 0 && isset($child_table)) {
+                    if (!isset($parent_record)) {
+                        $parent_record = $this->readOnlyParentRecord($model, $input);
+                    }
+                    $row = $this->readOnlyCalcValues($child ?? $child_table->getValueModel(), $row, $calc, $child_table, $parent_record);
                 }
                 $rows[$key] = $row;
             }
             $input[$relation_name] = $rows;
         }
         return $input;
+    }
+
+    /**
+     * The value of a read-only column in a new row of a child table: its default, or on a copy
+     * the value sent when it is the one of a row of the record copied.
+     *
+     * @param CustomColumn $column
+     * @param CustomFormColumn $form_column
+     * @param mixed $sent
+     * @param array<int, CustomValue> $copied
+     * @return mixed
+     */
+    protected function readOnlyNewRowValue(CustomColumn $column, $form_column, $sent, array $copied)
+    {
+        if ($column->column_type !== ColumnType::AUTO_NUMBER) {
+            foreach ($copied as $copied_row) {
+                if ($this->isSameReadOnlyValue($sent, $this->readOnlyRecordValue($column, $copied_row))) {
+                    return $sent;
+                }
+            }
+        }
+        $item = $column->column_item;
+        if (!isset($item)) {
+            return null;
+        }
+        $item->setFormColumnOptions($form_column);
+        return $item->getDefaultValue();
+    }
+
+    /**
+     * The rows of a child table of the record copied (create?copy_id=), for a new record the
+     * user may make from it; none otherwise.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param string $relation_name
+     * @return array<int, CustomValue>
+     */
+    protected function readOnlyCopiedRows($model, string $relation_name): array
+    {
+        if ($model->exists || $this->isPublicForm()) {
+            return [];
+        }
+        $copy_id = request()->input('readonly_copy_id');
+        if (!is_string($copy_id) && !is_int($copy_id)) {
+            return [];
+        }
+        $source = getModelName($this->custom_table)::find($copy_id);
+        if (!isset($source) || $source->enableAccess() !== true || !method_exists($source, $relation_name)) {
+            return [];
+        }
+        return $source->$relation_name()->get()->all();
+    }
+
+    /**
+     * Whether a value sent is the same as a value of a record (both empty, the same text, or
+     * the same items).
+     *
+     * @param mixed $a
+     * @param mixed $b
+     */
+    protected function isSameReadOnlyValue($a, $b): bool
+    {
+        if (is_nullorempty($a) || is_nullorempty($b)) {
+            return is_nullorempty($a) && is_nullorempty($b);
+        }
+        if (is_array($a) || is_array($b)) {
+            if (!is_array($a) || !is_array($b)) {
+                return false;
+            }
+            $a = array_map('strval', array_filter(array_values($a), 'is_scalar'));
+            $b = array_map('strval', array_filter(array_values($b), 'is_scalar'));
+            sort($a);
+            sort($b);
+            return $a === $b;
+        }
+        if (!is_scalar($a) || !is_scalar($b)) {
+            return false;
+        }
+        return strval($a) === strval($b);
+    }
+
+    /**
+     * The values of the record of the form as it is saved, for a formula of a child row that
+     * reads the parent (${parent:...}).
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     */
+    protected function readOnlyParentRecord($model, array $input): CustomValue
+    {
+        $record = $this->custom_table->getValueModel();
+        $record->setRawAttributes($model->getAttributes());
+        $record->exists = $model->exists;
+        $sent = array_get($input, 'value');
+        if (is_array($sent)) {
+            $record->setValue(array_filter($sent, function ($value) {
+                return !is_array($value);
+            }));
+        }
+        return $record;
     }
 
     /**
@@ -787,14 +930,17 @@ EOT;
      * - a formula with the rows of a child table (sum, count) is left as sent: the rows of the
      *   form are not saved yet.
      *
-     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form (or the row of a child table)
      * @param array<mixed> $input
      * @param array<int, CustomColumn> $calc_columns
+     * @param CustomTable|null $table the table of the record, when it is not the one of the form (a child row)
+     * @param CustomValue|null $parent the values of the parent, for a child row
      * @return array<mixed>
      */
-    protected function readOnlyCalcValues($model, array $input, array $calc_columns): array
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null): array
     {
-        $record = $this->custom_table->getValueModel();
+        $table = $table ?? $this->custom_table;
+        $record = $table->getValueModel();
         $record->setRawAttributes($model->getAttributes());
         $record->exists = $model->exists;
         foreach (['parent_id', 'parent_type'] as $key) {
@@ -813,7 +959,7 @@ EOT;
         $kept = [];
         $sent_values = [];
         foreach ($calc_columns as $column) {
-            if (CalcEvaluator::readsChildren($column, $this->custom_table)) {
+            if (CalcEvaluator::readsChildren($column, $table)) {
                 continue;
             }
             $name = $column->column_name;
@@ -831,7 +977,7 @@ EOT;
             $changed = false;
             foreach ($columns as $column) {
                 $name = $column->column_name;
-                [$state, $result] = CalcEvaluator::outcome($column, $record);
+                [$state, $result] = CalcEvaluator::outcome($column, $record, $parent);
                 if ($state === CalcEvaluator::EMPTY) {
                     // the page leaves it empty when it works it out
                     $result = !is_object($sent_values[$name]) && is_nullorempty($sent_values[$name]) ? null : $kept[$name];
