@@ -31,9 +31,14 @@ class AdminMenuDataIconTest extends FeatureTestBase
         MenuTitle::reset();
     }
 
-    protected function migration(): object
+    protected function migrate(bool $down = false): void
     {
-        return require exment_package_path('database/migrations/' . static::MIGRATION);
+        $migration = require exment_package_path('database/migrations/' . static::MIGRATION);
+        if ($down) {
+            $migration->down();
+        } else {
+            $migration->up();
+        }
     }
 
     /**
@@ -83,7 +88,7 @@ class AdminMenuDataIconTest extends FeatureTestBase
         // the migration has nothing to change on a new site
         $this->groupId();
         $before = $this->snapshot();
-        $this->migration()->up();
+        $this->migrate();
         $this->assertEquals($before, $this->snapshot());
     }
 
@@ -92,17 +97,17 @@ class AdminMenuDataIconTest extends FeatureTestBase
         $id = $this->groupId();
         DB::table('admin_menu')->where('id', $id)->update(['icon' => static::OLD]);
 
-        $this->migration()->up();
+        $this->migrate();
         $this->assertSame(static::NEW, $this->icon($id));
 
         // again: nothing more
         $after = $this->snapshot();
-        $this->migration()->up();
+        $this->migrate();
         $this->assertEquals($after, $this->snapshot());
 
         // an icon the administrator chose stays
         DB::table('admin_menu')->where('id', $id)->update(['icon' => 'fa-star']);
-        $this->migration()->up();
+        $this->migrate();
         $this->assertSame('fa-star', $this->icon($id));
     }
 
@@ -111,14 +116,14 @@ class AdminMenuDataIconTest extends FeatureTestBase
         $id = $this->groupId();
         DB::table('admin_menu')->where('id', $id)->update(['icon' => static::OLD]);
 
-        $this->migration()->up();
+        $this->migrate();
         $this->assertSame(static::NEW, $this->icon($id));
-        $this->migration()->down();
+        $this->migrate(true);
         $this->assertSame(static::OLD, $this->icon($id));
 
         // an icon the administrator chose stays
         DB::table('admin_menu')->where('id', $id)->update(['icon' => 'fa-star']);
-        $this->migration()->down();
+        $this->migrate(true);
         $this->assertSame('fa-star', $this->icon($id));
     }
 }
