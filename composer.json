@@ -33,7 +33,7 @@
         "myclabs/php-enum": "^1.8",
         "laravel/passport": "^13.0",
         "laravel/slack-notification-channel": "^3.0",
-        "exceedone/exment-plugins-release": "^7.2",
+        "exceedone/exment-plugins-release": "^7.2.34",
         "composer/composer": "^2.7",
         "laravel/socialite": "^5.20",
         "bacon/bacon-qr-code": "^3.0",

@@ -490,7 +490,8 @@ class PluginInstaller
      * record (ReleaseVerifier::fits()), with the same reading of the version of this Exment.
      *
      * Not checked (null): no "exment_requires", a constraint that cannot be read, or a version of
-     * this Exment that is not a release (a development checkout, "dev-...").
+     * this Exment that is not a release (a development checkout, "dev-..."; the branch of a release
+     * candidate, "dev-rc/8.0.0-rc16", is read as its release: ReleaseVerifier::releaseVersion()).
      *
      * @param array<string, mixed> $json config.json
      * @param string|null $exmentVersion null: the version of this Exment

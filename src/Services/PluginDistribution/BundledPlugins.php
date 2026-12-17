@@ -24,9 +24,11 @@ use Illuminate\Support\Facades\Storage;
  * installed or updated by itself: a newer bundled version is only shown, and
  * the version before an update is kept, to go back to it.
  *
- * One line of releases serves Exment 7.2 and 7.3 (the plugins support both): Exment 7.2
- * requires exceedone/exment-plugins-release ~7.2.0, Exment 7.3 ^7.2 (the 7.2.x releases now,
- * and a 7.3.x line too if the package is ever split).
+ * One line of releases serves Exment 7.2, 7.3 and 8.0 (the plugins support them all): Exment
+ * 7.2 requires exceedone/exment-plugins-release ~7.2.0, Exment 7.3 ^7.2, Exment 8.0 ^7.2.34 (the
+ * 7.2.x releases now, and a 7.3.x line too if the package is ever split). 7.2.34 is the first
+ * release whose records allow 8.0 ("exment_requires": ">=7.2.0 <9.0"; 7.2.33 says "<7.4", which
+ * ReleaseVerifier::fits() refuses on 8.0, so the bundled plugins could not be used).
  *
  * A site run by its provider (a SaaS) may keep the versions to itself:
  * EXMENT_BUNDLED_PLUGINS_UPDATES=false hides "use this version" and "back to

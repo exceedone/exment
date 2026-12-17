@@ -178,12 +178,20 @@ class ReleaseVerifier
      * market and for the config.json of an uploaded plugin (PluginInstaller::exmentRequiresError()):
      * without "v", and a release candidate as its release (8.0.0-rc14 is 8.0.0).
      *
+     * A release candidate is installed from its branch, as its release notes say
+     * ("exceedone/exment:dev-rc/8.0.0-rc16 as 8.0.0"): Composer gives the name of the branch,
+     * "dev-rc/8.0.0-rc16", which is read as its release too (8.0.0). Other branches (dev-master,
+     * dev-develop/8.0.0, a feature branch) are development checkouts and are not checked.
+     *
      * @return string|null null: not checked (no version, or a development checkout "dev-...")
      */
     public static function releaseVersion(?string $exmentVersion): ?string
     {
         if (!is_string($exmentVersion)) {
             return null;
+        }
+        if (preg_match('#\Adev-rc/[vV]?(\d+\.\d+\.\d+)(?:-rc\d+)?\z#', trim($exmentVersion), $match) === 1) {
+            return $match[1];
         }
         $version = ltrim(trim($exmentVersion), 'vV');
         if (preg_match('/\A\d/', $version) !== 1) {

@@ -650,13 +650,7 @@ EOT;
                     continue;
                 }
                 if ($model->exists) {
-                    $value = array_get($model->value, $name);
-                    // a date and time: the input is in the time zone of the user and is turned
-                    // into the one of the site when it is saved, so the record's value is given
-                    // in the time zone of the user (as the form shows it)
-                    if ($column->column_type === ColumnType::DATETIME && !$this->isDatetimeSetBySaving($column) && !is_array($value)) {
-                        $value = UserTimezone::formatToUser($value);
-                    }
+                    $value = $this->readOnlyRecordValue($column, $model);
                 } else {
                     $item = $column->column_item;
                     if (!isset($item)) {
@@ -688,6 +682,94 @@ EOT;
         }
         if (count($calc_columns) > 0) {
             $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
+        }
+        return $this->keepReadOnlyChildValues($model, $input);
+    }
+
+    /**
+     * The value a record has for a read-only column, as the form shows it.
+     *
+     * @param CustomColumn $column
+     * @param \Illuminate\Database\Eloquent\Model $record
+     * @return mixed
+     */
+    protected function readOnlyRecordValue(CustomColumn $column, $record)
+    {
+        $value = array_get($record->value, $column->column_name);
+        // a date and time: the input is in the time zone of the user and is turned
+        // into the one of the site when it is saved, so the record's value is given
+        // in the time zone of the user (as the form shows it)
+        if ($column->column_type === ColumnType::DATETIME && !$this->isDatetimeSetBySaving($column) && !is_array($value)) {
+            $value = UserTimezone::formatToUser($value);
+        }
+        return $value;
+    }
+
+    /**
+     * The rows of a child table (1:n) in the form: a column the block shows as read-only keeps the
+     * value the row has, as on the parent. Left as sent:
+     * - a new row (no id, or not a row of this record): it shows the default, or the values of the
+     *   row or record it was copied from;
+     * - a column filled by the data linkage, a column with a calc formula, a file or an image.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @return array<mixed>
+     */
+    protected function keepReadOnlyChildValues($model, array $input): array
+    {
+        if (!$model->exists) {
+            return $input;
+        }
+        foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
+            if (!isMatchString($custom_form_block->form_block_type, FormBlockType::ONE_TO_MANY) || !$custom_form_block->available) {
+                continue;
+            }
+            $columns = [];
+            foreach ($custom_form_block->custom_form_columns as $form_column) {
+                if ($form_column->form_column_type != FormColumnType::COLUMN) {
+                    continue;
+                }
+                $options = $form_column->options ?? [];
+                if (!array_boolval($options, 'read_only') && array_get($options, 'field_showing_type') != 'read_only') {
+                    continue;
+                }
+                if (array_key_value_exists('changedata_target_column_id', $options) && array_key_value_exists('changedata_column_id', $options)) {
+                    continue;
+                }
+                $column = CustomColumn::getEloquent($form_column->form_column_target_id);
+                if (!isset($column) || CalcEvaluator::hasFormula($column) || ColumnType::isAttachment($column->column_type)) {
+                    continue;
+                }
+                $columns[] = $column;
+            }
+            if (count($columns) === 0) {
+                continue;
+            }
+            list($custom_relation, $relation_name) = $custom_form_block->getRelationInfo();
+            if (!$custom_relation || !is_string($relation_name) || !method_exists($model, $relation_name)) {
+                continue;
+            }
+            $rows = array_get($input, $relation_name);
+            if (!is_array($rows)) {
+                continue;
+            }
+            foreach ($rows as $key => $row) {
+                $id = is_array($row) ? array_get($row, 'id') : null;
+                if (!is_int($id) && !(is_string($id) && $id !== '')) {
+                    continue;
+                }
+                // a row of this record only
+                $child = $model->$relation_name()->find($id);
+                if (!isset($child)) {
+                    continue;
+                }
+                foreach ($columns as $column) {
+                    array_set($row, 'value.' . $column->column_name, $this->readOnlyRecordValue($column, $child));
+                }
+                $rows[$key] = $row;
+            }
+            $input[$relation_name] = $rows;
         }
         return $input;
     }

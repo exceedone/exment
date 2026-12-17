@@ -62,6 +62,11 @@ class InstallCommand extends AdminInstallCommand
             return 1;
         }
 
+        // the database refuses the login (DB_PASSWORD...): one clear message, nothing changed
+        if (!$this->databaseReachable(true)) {
+            return 1;
+        }
+
         // a database older than this version needs: stopped before anything is made
         if (($tooOld = \Exceedone\Exment\Services\Installer\DatabaseRequirement::tooOld()) !== null) {
             $this->error($tooOld);
