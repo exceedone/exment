@@ -81,10 +81,11 @@ class SummaryGroupsOnceTest extends FeatureTestBase
         [$page, $sqls] = $this->groupedQueries($db, fn () => $query()->paginate(3, ['*'], 'page', 1));
         $this->assertCount(3, $sqls, implode("\n", $sqls));
         $this->assertSame($groups, $page->total());
-        $this->assertSame(
-            $query()->get()->take(3)->pluck('created_user_id')->all(),
-            collect($page->items())->pluck('created_user_id')->all()
-        );
+        $all = $query()->get()->values();
+        $this->assertCount(min(3, $groups), $page->items());
+        foreach ($page->items() as $i => $item) {
+            $this->assertSame($all[$i]->created_user_id, $item->created_user_id);
+        }
 
         // a page after the groups read (max + 1 = 2 groups read): the page read as before
         if ($groups > 2) {
