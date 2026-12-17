@@ -53,16 +53,19 @@ class DisplayMissingReferenceTest extends UnitTestBase
     }
 
     /**
+     * The first cell reads what the request needs once (the user, the table, the settings);
+     * the queries counted are those of the other cells, one per cell or more before.
+     *
      * @param \Closure $cell draws one cell
-     * @return array{0: array<int, mixed>, 1: array<int, array<string, mixed>>} what the cells drew, the queries
+     * @return array{0: array<int, mixed>, 1: array<int, array<string, mixed>>} what the cells drew, the queries of the cells after the first
      */
     protected function drawCells(\Closure $cell): array
     {
-        $drawn = [];
+        $drawn = [$cell()];
         DB::flushQueryLog();
         DB::enableQueryLog();
         try {
-            for ($i = 0; $i < static::CELLS; $i++) {
+            for ($i = 1; $i < static::CELLS; $i++) {
                 $drawn[] = $cell();
             }
             return [$drawn, DB::getQueryLog()];
@@ -80,7 +83,7 @@ class DisplayMissingReferenceTest extends UnitTestBase
         });
 
         $this->assertSame(array_fill(0, static::CELLS, exmtrans('common.trashed_user')), $drawn, 'every cell says the user is deleted');
-        $this->assertLessThanOrEqual(2, count($queries), count($queries) . ' queries for ' . static::CELLS . ' cells');
+        $this->assertLessThanOrEqual(1, count($queries), count($queries) . ' queries for ' . (static::CELLS - 1) . ' cells after the first');
     }
 
     public function testAnIdThatIsGoneIsAskedOnceForTheCellsOfTheRequest(): void
@@ -92,7 +95,7 @@ class DisplayMissingReferenceTest extends UnitTestBase
         });
 
         $this->assertSame(array_fill(0, static::CELLS, null), $drawn);
-        $this->assertLessThanOrEqual(3, count($queries), count($queries) . ' queries for ' . static::CELLS . ' cells');
+        $this->assertLessThanOrEqual(1, count($queries), count($queries) . ' queries for ' . (static::CELLS - 1) . ' cells after the first');
     }
 
     public function testASelectBoxColumnOfADeletedUserIsAskedOnce(): void
@@ -114,7 +117,6 @@ class DisplayMissingReferenceTest extends UnitTestBase
         });
 
         $this->assertCount(1, array_unique($drawn), 'every cell draws the same');
-        // the first cell reads the user (twice) and asks whether it is there; a query per cell before
-        $this->assertLessThanOrEqual(5, count($queries), count($queries) . ' queries for ' . static::CELLS . ' cells');
+        $this->assertLessThanOrEqual(1, count($queries), count($queries) . ' queries for ' . (static::CELLS - 1) . ' cells after the first');
     }
 }
