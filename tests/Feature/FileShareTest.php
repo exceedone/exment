@@ -181,8 +181,11 @@ class FileShareTest extends FeatureTestBase
         Governance::setRules($manager, $ws, $approval, ['requires_approval' => true]);
         $this->addMember($ws, TestDefine::TESTDATA_USER_LOGINID_USER1, Level::EDIT);
         $user1 = $this->libraryFor(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        // the file is made by user1 (its maker keeps editing it while it waits)
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
 
         $file = $user1->storeFile($ws, $free->refresh(), 'plan.txt', $this->local('first text'));
+        $this->assertSame($this->userId(TestDefine::TESTDATA_USER_LOGINID_USER1), $file->created_user_id);
         $link = $this->links($user1)->create($ws, $file, FileShareLink::KIND_SHARE, ['allow_download' => true]);
         $token = strval($link->plainToken());
         $this->get($this->shareUrl($link))->assertOk()->assertSee('first text');
@@ -222,6 +225,7 @@ class FileShareTest extends FeatureTestBase
         $link = $this->links($manager)->create($ws, $approval->refresh(), FileShareLink::KIND_SHARE, ['allow_download' => true]);
 
         $user1 = $this->libraryFor(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $draft = $user1->storeFile($ws, $approval->refresh(), 'waiting.txt', $this->local('waiting text'));
         $this->assertTrue($draft->isDraft());
 
