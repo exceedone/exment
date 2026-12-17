@@ -72,7 +72,7 @@ class NotifyNavbar extends ModelBase
         foreach ($userIds as $userId) {
             try {
                 $key = static::navbarVersionKey($userId);
-                \Cache::forever($key, (int) \Cache::get($key, 0) + 1);
+                \Exceedone\Exment\Services\PlainCache::put($key, (int) \Cache::get($key, 0) + 1);
             } catch (\Throwable $ex) {
                 // the cache ends after one interval anyway
             }

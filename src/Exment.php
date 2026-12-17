@@ -428,7 +428,7 @@ class Exment
                 //// get latest version
                 $json = $this->fetchPackagistJson();
 
-                Cache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION_EXECUTE, true, Define::CACHE_CLEAR_MINUTE);
+                \Exceedone\Exment\Services\PlainCache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION_EXECUTE, true, Define::CACHE_CLEAR_MINUTE);
 
                 if (!is_array($json) || empty($json)) {
                     return [null, null];
@@ -449,7 +449,7 @@ class Exment
                 $needsManual = $this->isUnreachableByComposerUpdate($latest, $latestRequires, $this->getRootComposerJson());
 
                 try {
-                    Cache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION, json_encode([
+                    \Exceedone\Exment\Services\PlainCache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION, json_encode([
                         'latest' => $latest,
                         'current' => $current,
                         'latest_requires' => $latestRequires,
@@ -460,7 +460,7 @@ class Exment
                 }
             }
         } catch (\Exception $e) {
-            Cache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION_EXECUTE, true, Define::CACHE_CLEAR_MINUTE);
+            \Exceedone\Exment\Services\PlainCache::put(Define::SYSTEM_KEY_SESSION_SYSTEM_VERSION_EXECUTE, true, Define::CACHE_CLEAR_MINUTE);
         }
 
         return [$latest ?? null, $current ?? null];
@@ -911,7 +911,7 @@ class Exment
 
         if (is_string($version) && $version !== '') {
             try {
-                Cache::forever($cacheKey, $version);
+                \Exceedone\Exment\Services\PlainCache::put($cacheKey, $version);
             } catch (\Exception $e) {
             }
         }
