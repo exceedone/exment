@@ -4758,7 +4758,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'api_setting' => 'Cài đặt ứng dụng API',
             'login_setting' => 'Cài đặt đăng nhập',
             'workflow_task' => 'Công việc chờ xử lý',
-            'groupware' => 'Groupware',
+            'groupware' => 'Phần mềm nhóm',
             'request' => 'Đề xuất & phê duyệt',
             'sales' => 'Kinh doanh & khách hàng',
             'asset' => 'Quản lý tài sản',
