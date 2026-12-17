@@ -68,7 +68,12 @@ final class PublicValueResolver
             throw new \Exceedone\Exment\Exceptions\StorageConversionException('public value refused: typed columns not selected and no complete JSON shadow', []);
         }
 
-        $original = Projection::decode($attributes[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        // value_original holds only the values a typed column cannot give back as they were written; most rows have
+        // none (NULL, or an empty object once its last key was removed): nothing to decode then
+        $original = static::isEmptyJson($attributes[PhysicalNaming::VALUE_ORIGINAL])
+            ? [] : (Projection::decode($attributes[PhysicalNaming::VALUE_ORIGINAL]) ?? []);
+        // the driver is asked once per row (before the first value rendered, as render() did), not once per column
+        $driverChecked = false;
         $public = $json ?? [];
         foreach ($columns as $name => $c) {
             if (array_key_exists($name, $original)) {
@@ -80,9 +85,24 @@ final class PublicValueResolver
                 unset($public[$name]);
                 continue;
             }
-            $public[$name] = PublicValueRenderer::render($c['type'], $typed);
+            if (!$driverChecked) {
+                DriverSupport::require(DriverSupport::VERIFY);
+                $driverChecked = true;
+            }
+            $public[$name] = PublicValueRenderer::renderSupported($c['type'], $typed);
         }
         return ($json === null && empty($public)) ? null : $public;
+    }
+
+    /**
+     * Whether a stored JSON text decodes to nothing (Projection::decode gives null or an empty array): NULL, '', and
+     * the texts an empty object or array is stored as.
+     *
+     * @param mixed $stored
+     */
+    private static function isEmptyJson($stored): bool
+    {
+        return $stored === null || $stored === '' || $stored === '{}' || $stored === '[]' || $stored === 'null';
     }
 
     /**
