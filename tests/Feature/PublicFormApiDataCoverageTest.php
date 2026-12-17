@@ -153,7 +153,8 @@ class PublicFormApiDataCoverageTest extends FeatureTestBase
 
         $response = $this->get("publicformapi/{$formKey}/data/{$tableKey}/select?q=index")
             ->assertStatus(200);
-        $ids = collect($response->json('data'))->pluck('id')->all();
+        $data = $response->json('data');
+        $ids = array_column(is_array($data) ? $data : [], 'id');
         $this->assertEquals([5], array_values(array_unique($ids)));
     }
 
