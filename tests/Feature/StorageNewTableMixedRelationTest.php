@@ -210,8 +210,9 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
     /**
      * The tables a plugin creates (its setup imports a template) are JSON even when the site makes columns: a plugin may
-     * read and write the JSON of its own tables straight (D-7). A plugin that asks for the default of the site gets it;
-     * a table the user creates follows the site.
+     * read and write the JSON of its own tables straight (D-7). A plugin whose config.json says "storage_column_ready":
+     * true (kept in its options by the installer), or that asks for the default of the site, gets the site's; one that
+     * says it is ready but asks for "storage_mode": "json" keeps JSON; a table the user creates follows the site.
      */
     public function testAPluginCreatesJsonTablesUnlessItAsks(): void
     {
@@ -234,5 +235,30 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
         (new TemplateImporter())->import($template('hyb_usr_c_' . $suffix));
         $this->assertSame(StorageMode::PHYSICAL, TableStorage::fresh($this->fresh('hyb_usr_c_' . $suffix))->mode(), 'the user: the site');
+
+        // the plugin installed: what its config.json says decides
+        $cases = [
+            'n' => [['storage_column_ready' => null], StorageMode::JSON, 'installed, nothing said: JSON'],
+            'r' => [['storage_column_ready' => true], StorageMode::PHYSICAL, 'ready: the site'],
+            'o' => [['storage_column_ready' => true, 'storage_mode' => 'json'], StorageMode::JSON, 'ready, but asks for JSON: JSON'],
+        ];
+        $plugin = new \Exceedone\Exment\Model\Plugin();
+        $plugin->plugin_name = 'ExmentStorageProbe';
+        $plugin->plugin_view_name = 'Storage probe';
+        $plugin->uuid = 'b6f0e3a2-3257-4c1d-9e8a-80a0c0d0e0f0';
+        $plugin->author = 'Exment';
+        $plugin->version = '1.0.0';
+        $plugin->plugin_types = 'page';
+        $plugin->active_flg = true;
+        try {
+            foreach ($cases as $key => [$options, $mode, $label]) {
+                $plugin->options = $options;
+                $plugin->save();
+                \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($template('hyb_plg_' . $key . '_' . $suffix));
+                $this->assertSame($mode, TableStorage::fresh($this->fresh('hyb_plg_' . $key . '_' . $suffix))->mode(), $label);
+            }
+        } finally {
+            $plugin->delete();
+        }
     }
 }

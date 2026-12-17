@@ -38,10 +38,9 @@ final class NewTableStorage
     private static $notes = [];
 
     /**
-     * What a plugin passes to TemplateImporter::setStorageMode() (or "storage_mode": "column" in the config.json of a
-     * plugin with templates) for its tables to follow the default of the site. Without it, the tables a plugin creates
-     * are JSON: a plugin may read and write the JSON of its own tables straight (ISS00064 D-7).
-     * A string, so that a plugin can pass it to an Exment that does not know it (it is then "not chosen": the default).
+     * What a plugin passes to TemplateImporter::setStorageMode() for the tables it creates to follow the default of
+     * the site. A string, so that a plugin can pass it to an Exment that does not know it (it is then "not chosen":
+     * the default).
      */
     public const SITE_DEFAULT = 'site_default';
 
@@ -49,29 +48,97 @@ final class NewTableStorage
     public const PLUGIN_NAMESPACE = 'App\\Plugins\\';
 
     /**
-     * Whether the code that runs now was called by a plugin (a class of App\Plugins\ on the stack): the tables it creates
-     * are JSON unless it asks for the default of the site (SITE_DEFAULT).
+     * The key of the config.json of a plugin (kept in its options) by which the plugin says it is ready for the typed
+     * columns: it writes its tables only through Exment (the save of a model, Exment's set-based writes), never the JSON
+     * "value" straight into a table without its typed columns. Only then do the tables it creates follow the default of
+     * the site. Without it they are JSON (ISS00064 D-7): a plugin that cannot be checked - one of the market, one made
+     * for a customer - may write its tables straight. "storage_mode": "json" in its config.json keeps them JSON anyway.
+     */
+    public const PLUGIN_READY_KEY = 'storage_column_ready';
+
+    /** The key of the config.json of a plugin (kept in its options): "json" keeps the tables of the plugin JSON. */
+    public const PLUGIN_MODE_KEY = 'storage_mode';
+
+    /**
+     * Whether the code that runs now was called by a plugin (a class of App\Plugins\ on the stack).
      */
     public static function calledFromPlugin(): bool
     {
-        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 64) as $frame) {
-            if (isset($frame['class']) && str_starts_with(strval($frame['class']), self::PLUGIN_NAMESPACE)) {
-                return true;
-            }
-        }
-        return false;
+        return !is_null(static::callingPluginNamespace());
     }
 
     /**
-     * The storage mode for the templates in the zip of a plugin (PluginInstaller): "storage_mode" of its config.json,
-     * "column" (or "site_default") for the default of the site, else JSON.
+     * The folder of the namespace of the plugin whose class called the code that runs now (App\Plugins\<this>\...), or
+     * null when no class of a plugin is on the stack.
+     */
+    public static function callingPluginNamespace(): ?string
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 64) as $frame) {
+            $class = strval($frame['class'] ?? '');
+            if (str_starts_with($class, self::PLUGIN_NAMESPACE)) {
+                $rest = substr($class, strlen(self::PLUGIN_NAMESPACE));
+                $pos = strpos($rest, '\\');
+                return $pos === false ? $rest : substr($rest, 0, $pos);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The storage mode for the tables a plugin creates, from its config.json (or the options the installer kept of it):
+     * SITE_DEFAULT when it says "storage_column_ready": true (or, as before, "storage_mode": "column"), JSON otherwise
+     * and whenever it says "storage_mode": "json".
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function forPluginConfig(array $config): string
+    {
+        $mode = strtolower(trim(strval($config[self::PLUGIN_MODE_KEY] ?? '')));
+        if ($mode === self::MODE_JSON || $mode === StorageMode::JSON) {
+            return StorageMode::JSON;
+        }
+        if (in_array($mode, [self::MODE_COLUMN, self::SITE_DEFAULT, StorageMode::PHYSICAL], true)) {
+            return self::SITE_DEFAULT;
+        }
+        $ready = $config[self::PLUGIN_READY_KEY] ?? false;
+        $ready = is_bool($ready) ? $ready : filter_var($ready, FILTER_VALIDATE_BOOLEAN);
+        return $ready ? self::SITE_DEFAULT : StorageMode::JSON;
+    }
+
+    /**
+     * The storage mode for the templates in the zip of a plugin (PluginInstaller): "storage_mode" of its config.json.
+     *
+     * The same as forPluginConfig() with "storage_mode" only (without "storage_column_ready").
      *
      * @param mixed $requested
      */
     public static function forPluginTemplates($requested): string
     {
-        $value = strtolower(trim(strval($requested ?? '')));
-        return in_array($value, [self::MODE_COLUMN, self::SITE_DEFAULT, StorageMode::PHYSICAL], true) ? self::SITE_DEFAULT : StorageMode::JSON;
+        return static::forPluginConfig([self::PLUGIN_MODE_KEY => $requested]);
+    }
+
+    /**
+     * The storage mode for the tables created by the plugin whose class called the code that runs now
+     * (TemplateImporter without an explicit mode): what its config.json said (forPluginConfig), read from the
+     * options of the installed plugin. A plugin that is not installed (a class of App\Plugins\ without its row): JSON.
+     */
+    public static function forCallingPlugin(): string
+    {
+        $namespace = static::callingPluginNamespace();
+        if (is_null($namespace)) {
+            return StorageMode::JSON;
+        }
+        try {
+            // fresh: the options are those the installer has just written
+            foreach (\Exceedone\Exment\Model\Plugin::query()->get() as $plugin) {
+                if (strcasecmp(pascalize(strval($plugin->plugin_name)), $namespace) === 0) {
+                    return static::forPluginConfig((array)($plugin->options ?? []));
+                }
+            }
+        } catch (\Throwable $ex) {
+            // the plugins cannot be read: JSON
+        }
+        return StorageMode::JSON;
     }
 
     /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
