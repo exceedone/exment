@@ -54,7 +54,7 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
     {
         $ids = [];
         foreach ((is_iterable($values) ? $values : []) as $value) {
-            $ids[] = intval(is_object($value) ? $value->id : array_get((array)$value, 'id'));
+            $ids[] = intval($value instanceof CustomValue ? $value->id : array_get((array)$value, 'id'));
         }
         return $ids;
     }
