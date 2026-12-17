@@ -1,0 +1,162 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\EnabledConversion;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A site updated to 8.0 keeps its JSON tables and creates new tables with typed columns (StorageDefaults): a JSON
+ * parent with a new typed child, 1:n and n:n, is created, listed, searched, edited and deleted as before.
+ * ISOLATED test database only (DDL, not transactional), like StorageNewTableModeCreationTest.
+ */
+class StorageNewTableMixedRelationTest extends FeatureTestBase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $c = config('database.connections.' . config('database.default'));
+        $legacy = (int)$c['port'] === 3408 && $c['database'] === 'hyb_p1_test';
+        if (!($legacy || \Exceedone\Exment\Tests\Support\IsolatedConversionExecutionProvider::guardsPass($this->app)) || !app()->environment('testing')) {
+            $this->markTestSkipped('isolated database only');
+        }
+        $this->app->instance(ConversionAvailability::class, new EnabledConversion());
+        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column']);
+        $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        System::clearRequestSession();
+    }
+
+    private function fresh(string $name): CustomTable
+    {
+        System::clearCache();
+        System::clearRequestSession();
+        return CustomTable::getEloquent($name);
+    }
+
+    private function createChild(string $name): CustomTable
+    {
+        (new TemplateImporter())->import(['custom_tables' => [[
+            'table_name' => $name,
+            'table_view_name' => $name,
+            'description' => '',
+            'options' => ['search_enabled' => 1],
+            'custom_columns' => [
+                ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => ['index_enabled' => 1]],
+                ['column_name' => 'amount', 'column_view_name' => 'amount', 'column_type' => ColumnType::INTEGER, 'options' => []],
+            ],
+        ]]]);
+        $table = $this->fresh($name);
+        $storage = TableStorage::fresh($table);
+        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the new table is typed');
+        return $table;
+    }
+
+    public function testAJsonParentWithATypedChildOneToMany(): void
+    {
+        $parentTable = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $this->assertTrue(TableStorage::fresh($parentTable)->isJson(), 'the old table stays JSON');
+        $name = 'hyb_mix_1n_' . substr(md5(uniqid('', true)), 0, 6);
+        $child = $this->createChild($name);
+        CustomRelation::create(['parent_custom_table_id' => $parentTable->id, 'child_custom_table_id' => $child->id, 'relation_type' => RelationType::ONE_TO_MANY]);
+        $child = $this->fresh($name);
+
+        /** @var CustomValue $parent */
+        $parent = $parentTable->getValueModel()->query()->first();
+        $this->assertNotNull($parent);
+
+        // create
+        $value = $child->getValueModel();
+        $value->parent_id = $parent->id;
+        $value->parent_type = $parentTable->table_name;
+        $value->setValue(['title' => 'mixneedle 1n', 'amount' => '7']);
+        $value->save();
+
+        // list (the children of the parent, the list and the page of the parent)
+        $children = $parent->getChildrenValues(CustomRelation::getRelationByParentChild($parentTable, $child));
+        $this->assertContains($value->id, collect($children)->pluck('id')->all());
+        $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle 1n');
+        $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
+
+        // search (the free word) and a filter on the typed number
+        $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
+        $this->assertContains($value->id, collect($found)->pluck('id')->all());
+        $this->assertSame(1, $this->fresh($name)->getValueModel()->query()->where('value->amount', 7)->count());
+
+        // edit
+        /** @var CustomValue $edited */
+        $edited = $this->fresh($name)->getValueModel()->find($value->id);
+        $edited->setValue('amount', '8');
+        $edited->save();
+        /** @var CustomValue $again */
+        $again = $this->fresh($name)->getValueModel()->find($value->id);
+        $this->assertSame(8, intval($again->getValue('amount')));
+        $this->assertSame($parent->id, intval($again->parent_id));
+
+        // delete
+        $again->delete();
+        $this->assertNull($this->fresh($name)->getValueModel()->find($value->id));
+    }
+
+    public function testAJsonParentWithATypedChildManyToMany(): void
+    {
+        $parentTable = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE_MANY_TO_MANY);
+        $this->assertTrue(TableStorage::fresh($parentTable)->isJson(), 'the old table stays JSON');
+        $name = 'hyb_mix_nn_' . substr(md5(uniqid('', true)), 0, 6);
+        $child = $this->createChild($name);
+        $relation = CustomRelation::create(['parent_custom_table_id' => $parentTable->id, 'child_custom_table_id' => $child->id, 'relation_type' => RelationType::MANY_TO_MANY]);
+        $child = $this->fresh($name);
+
+        $parents = $parentTable->getValueModel()->query()->take(2)->get();
+        $this->assertCount(2, $parents);
+
+        // create, and link it to two parents
+        $value = $child->getValueModel();
+        $value->setValue(['title' => 'mixneedle nn', 'amount' => '3']);
+        $value->save();
+        $pivot = CustomRelation::getRelationNamebyTables($parentTable, $child);
+        foreach ($parents as $parent) {
+            DB::table($pivot)->insert(['parent_id' => $parent->id, 'child_id' => $value->id]);
+        }
+
+        // list
+        foreach ($parents as $parent) {
+            $children = $parent->getChildrenValues($relation);
+            $this->assertContains($value->id, collect($children)->pluck('id')->all());
+            $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
+        }
+        $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle nn');
+
+        // search
+        $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
+        $this->assertContains($value->id, collect($found)->pluck('id')->all());
+
+        // edit
+        /** @var CustomValue $edited */
+        $edited = $this->fresh($name)->getValueModel()->find($value->id);
+        $edited->setValue('title', 'mixneedle nn edited');
+        $edited->save();
+        /** @var CustomValue $again */
+        $again = $this->fresh($name)->getValueModel()->find($value->id);
+        $this->assertSame('mixneedle nn edited', $again->getValue('title'));
+
+        // delete (to the trash, as on a JSON table); the pages of the parents still open
+        $again->delete();
+        $this->assertNull($this->fresh($name)->getValueModel()->find($value->id));
+        foreach ($parents as $parent) {
+            $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
+        }
+    }
+}

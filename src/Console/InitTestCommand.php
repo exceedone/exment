@@ -54,6 +54,10 @@ class InitTestCommand extends Command
         System::clearCache();
         $this->call('exment:install');
 
+        // the test data and the tests are written for JSON tables: not the 8.0 defaults of a new site
+        // (StorageDefaults; the tests of the typed columns choose the storage themselves)
+        \Exceedone\Exment\Services\Storage\StorageDefaults::forgetForTests();
+
         System::clearCache();
 
         $this->call('db:seed', ['--class' => Seeder\TestDataSeeder::class]);

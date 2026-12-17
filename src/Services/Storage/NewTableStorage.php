@@ -11,8 +11,10 @@ use Exceedone\Exment\Model\CustomTable;
  * the table screen (create and copy), the template import (the screen, the console, the install,
  * the templates of plugins), the packs of Feature management, Studio and MCP (create_table).
  *
- * One setting decides the default: EXMENT_STORAGE_NEW_TABLE_MODE = json | column (config
- * exment.storage_new_table_mode, "json" by default). "column" takes effect only while the typed columns
+ * One setting decides the default: json | column. EXMENT_STORAGE_NEW_TABLE_MODE (config
+ * exment.storage_new_table_mode) when the server sets it, else the system setting storage_new_table_mode
+ * (System settings; "json" until it is chosen, "column" on a new site and on a site updated to 8.0 on
+ * MySQL / MariaDB: StorageDefaults). "column" takes effect only while the typed columns
  * are offered (ConversionSwitch: the server switch and the feature); otherwise every new table is JSON.
  * An existing table never changes here: only the tables a caller has just created are passed in.
  * System tables always stay JSON (R6).
@@ -35,10 +37,61 @@ final class NewTableStorage
     /** @var array<string, string> the notes of this request, by table name (takeNotes()) */
     private static $notes = [];
 
-    /** The configured mode of new tables: 'json' (the default) or 'column' ('physical' is read as 'column'). */
+    /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
+    public const SETTING = 'storage_new_table_mode';
+
+    /**
+     * The configured mode of new tables: 'json' (the default) or 'column' ('physical' is read as 'column').
+     * .env (EXMENT_STORAGE_NEW_TABLE_MODE) wins; else the system setting.
+     */
     public static function configuredMode(): string
     {
-        $mode = strtolower(trim(strval(config('exment.storage_new_table_mode', self::MODE_JSON))));
+        $env = static::envMode();
+        if (!is_null($env)) {
+            return $env;
+        }
+        try {
+            $stored = \Exceedone\Exment\Model\System::storage_new_table_mode();
+        } catch (\Throwable $ex) {
+            // the settings cannot be read (no database yet, an install): JSON
+            return self::MODE_JSON;
+        }
+        return static::normalize($stored) ?? self::MODE_JSON;
+    }
+
+    /**
+     * The choices of the system settings.
+     *
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        return [
+            self::MODE_COLUMN => strval(exmtrans('system.storage_new_table_mode_options.column')),
+            self::MODE_JSON => strval(exmtrans('system.storage_new_table_mode_options.json')),
+        ];
+    }
+
+    /** EXMENT_STORAGE_NEW_TABLE_MODE of .env, normalized; null when it is not set. */
+    public static function envMode(): ?string
+    {
+        return static::normalize(config('exment.storage_new_table_mode'));
+    }
+
+    /**
+     * 'column' or 'json' ('physical' is read as 'column', any other text as 'json'); null for nothing.
+     *
+     * @param mixed $value
+     */
+    public static function normalize($value): ?string
+    {
+        if (is_null($value)) {
+            return null;
+        }
+        $mode = strtolower(trim(strval($value)));
+        if ($mode === '') {
+            return null;
+        }
         return in_array($mode, [self::MODE_COLUMN, StorageMode::PHYSICAL], true) ? self::MODE_COLUMN : self::MODE_JSON;
     }
 

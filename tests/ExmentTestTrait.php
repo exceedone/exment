@@ -57,6 +57,8 @@ trait ExmentTestTrait
             Morph::defineMorphMap();
 
             \Artisan::call('exment:install');
+            // the tests are written for JSON tables (as exment:inittest)
+            \Exceedone\Exment\Services\Storage\StorageDefaults::forgetForTests();
 
             static::$databaseSetup = true;
 
