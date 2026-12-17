@@ -254,7 +254,7 @@ if (!function_exists('floorDigit')) {
     /**
      * Truncate to decimal $digit digit.
      *
-     * @param int|double|null $num
+     * @param int|double|string|null $num a number, or a number as text (the value of a form)
      * @param int $digit Decimal digits
      * @param bool $display Whether to set 0 if the number of decimal places is less than the specified number of digits
      * @return double|int|string
