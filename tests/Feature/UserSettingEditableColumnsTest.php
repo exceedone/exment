@@ -97,7 +97,8 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
     private function putSetting(array $data): void
     {
         $response = $this->put(admin_url('auth/setting'), $data, self::AJAX);
-        $this->assertLessThan(400, $response->getStatusCode(), (string) $response->getContent());
+        // saved: back to the page (an error is shown as a page, also with status 200)
+        $this->assertSame(302, $response->getStatusCode(), substr((string) $response->getContent(), 0, 3000));
     }
 
     public function testTheEditableColumnIsSaved(): void
@@ -150,11 +151,7 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
                 'email' => 'changed@example.com',
                 // not on the page
                 'staff_rank' => 'Z',
-            ], 'id' => $other_before->id],
-            // the login itself
-            'base_user_id' => $other_before->id,
-            'login_user_id' => 'changed',
-            'login_type' => 'ldap',
+            ]],
         ]);
 
         $after = $this->userOf(TestDefine::TESTDATA_USER_LOGINID_USER2);
@@ -162,6 +159,26 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
         $this->assertSame($before->getValue('user_code'), $after->getValue('user_code'));
         $this->assertSame($before->getValue('email'), $after->getValue('email'));
         $this->assertSame('A', $after->getValue('staff_rank'));
+    }
+
+    public function testTheLoginAndAnotherUserAreNotChanged(): void
+    {
+        $login_user = $this->loginAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $before = $this->userOf(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $other_before = $this->userOf(TestDefine::TESTDATA_USER_LOGINID_USER1);
+
+        $this->putSetting([
+            'base_user' => ['value' => [
+                'user_name' => $before->getValue('user_name'),
+                'lineworks_uid' => 'testuser',
+            ], 'id' => $other_before->id],
+            // the login itself
+            'base_user_id' => $other_before->id,
+            'login_user_id' => 'changed',
+            'login_type' => 'ldap',
+        ]);
+
+        $this->assertSame('testuser', $this->userOf(TestDefine::TESTDATA_USER_LOGINID_USER2)->getValue('lineworks_uid'));
 
         /** @var LoginUser $login_after */
         $login_after = LoginUser::findOrFail($login_user->id);
