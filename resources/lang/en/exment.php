@@ -1974,7 +1974,7 @@ return [
         'help' =>[
             'file_name' => 'Please select the backup zip file.%s<br>*Up to the size listed can be uploaded from the screen. If you want to restore larger files, please refer to <a href="%s" target="_blank">here <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'If incomplete files are incomplete, an error message is displayed in this item.',
-            'backup_target' => 'The target of backup. Unless there is a particular reason, we recommend checking all items. "Config files" holds the EXMENT_ settings of .env and the like; secrets (keys, passwords, tokens) are not put in the zip. To restore to another server, set them in its .env: the ones it does not have are named when the backup is restored.',
+            'backup_target' => 'The target of backup. Unless there is a particular reason, we recommend checking all items. "Config files" holds APP_KEY, APP_LOCALE, APP_TIMEZONE and the EXMENT_ settings of .env. This zip contains the application key (APP_KEY): keep the zip in a safe place. The secrets among the EXMENT_ settings (passwords, tokens and the like) and the keys of the encrypted columns (DATA_ENCRYPTION_KEYS) are not put in the zip. To restore to another server, set them in its .env: the ones it does not have are shown when the backup is restored.',
             'enable_automatic' => 'If it is set to YES, backup will be executed automatically.',
             'automatic_term' => 'It is a setting of how many days to perform automatic backup. Example: When entering "3", execute backup every 3 days',
             'automatic_hour' => 'The start time of the automatic backup. Example: When entering "3", start backup execution at 3:00',

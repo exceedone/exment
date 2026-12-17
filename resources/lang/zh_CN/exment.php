@@ -1927,7 +1927,7 @@ return [
         'help' => [
             'file_name' => '请选择备份的 zip 文件。%s<br>※通过界面最多可上传所示大小的文件。如需还原更大的文件，请参阅<a href="%s" target="_blank">此处 <i class="fa fa-external-link"></i></a>。',
             'import_error_message' => '导入文件有问题时，此项中会显示错误信息。',
-            'backup_target' => '备份的对象。如无特殊原因，建议勾选所有项目。“设置文件”包含 .env 中的 EXMENT_ 设置等；密钥、密码、令牌等机密不会放入 zip。恢复到其他服务器时，请在目标服务器的 .env 中设置；缺少的项会在恢复时列出名称。',
+            'backup_target' => '备份的对象。如无特殊原因，建议勾选所有项目。“设置文件”包含 .env 中的 APP_KEY、APP_LOCALE、APP_TIMEZONE 和 EXMENT_ 设置。此 zip 包含应用密钥（APP_KEY），请妥善保管 zip。EXMENT_ 设置中的密码、令牌等机密以及加密列的密钥（DATA_ENCRYPTION_KEYS）不会放入 zip。恢复到其他服务器时，请在目标服务器的 .env 中设置；缺少的项会在恢复时提示。',
             'enable_automatic' => '设为 YES 时，将自动执行备份。',
             'automatic_term' => '设置每隔几天执行一次自动备份。例：输入“3”时，每隔 3 天执行备份',
             'automatic_hour' => '自动备份的开始时间。例：输入“3”时，在 3:00 开始执行备份',
