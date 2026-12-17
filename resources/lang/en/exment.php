@@ -2767,8 +2767,10 @@ If it was not you, change your password and tell the administrators.",
 
     'custom_table' => [
         'storage_mode' => 'Storage mode',
-        'storage_mode_json' => 'JSON (standard)',
-        'storage_mode_physical' => 'Typed columns (physical)',
+        'storage_mode_json' => 'JSON',
+        'storage_mode_physical' => 'Columns',
+        'storage_mode_site_default' => 'The default of this site: :mode (it can be changed in System settings)',
+        'storage_mode_site_default_env' => 'The default of this site: :mode (set in .env on the server)',
         'storage_mode_help' => 'Selectable only when the table is created. "Typed columns" creates the table so that single-valued columns are stored in ordinary (physical) columns, without the conversion workflow. A system-administrator feature; existing tables are not affected.',
         'storage_mode_unavailable' => 'Typed columns are not available. Set EXMENT_STORAGE_CONVERSION_ENABLED=true in the .env of the server and turn on "Typed columns (storage conversion)" in Feature management.',
         'storage_mode_fallback' => 'The table ":table" was created as JSON because it cannot have typed columns (:reasons). It works as usual; only its storage is JSON.',

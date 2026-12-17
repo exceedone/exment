@@ -416,7 +416,7 @@ class CustomTableController extends AdminControllerBase
                     ])
                     ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
                     ->disableClear()
-                    ->help(exmtrans('custom_table.storage_mode_help'));
+                    ->help(\Exceedone\Exment\Services\Storage\NewTableStorage::formHelp());
                 $form->ignore('storage_mode_request');
             }
         } elseif (\Exment::user() && \Exment::user()->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)
@@ -1080,7 +1080,7 @@ HTML;
                 ])
                 ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
                 ->disableClear()
-                ->help(exmtrans('custom_table.storage_mode_help'));
+                ->help(\Exceedone\Exment\Services\Storage\NewTableStorage::formHelp());
         }
 
         $form->setWidth(9, 2);

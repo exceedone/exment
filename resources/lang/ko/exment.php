@@ -2682,8 +2682,10 @@ IP 주소: :ip
     ],
     'custom_table' => [
         'storage_mode' => '저장 방식',
-        'storage_mode_json' => 'JSON(표준)',
-        'storage_mode_physical' => '유형 지정 열(물리)',
+        'storage_mode_json' => 'JSON',
+        'storage_mode_physical' => '물리 열',
+        'storage_mode_site_default' => '이 사이트의 기본값: :mode(시스템 설정에서 바꿀 수 있습니다)',
+        'storage_mode_site_default_env' => '이 사이트의 기본값: :mode(서버의 .env 로 설정됨)',
         'storage_mode_help' => '테이블을 새로 만들 때만 선택할 수 있습니다. "유형 지정 열"을 선택하면 변환 작업 없이 단일 값 열을 일반(물리) 열에 저장하는 테이블로 생성합니다. 시스템 관리자용 기능이며 기존 테이블에는 영향을 주지 않습니다.',
         'storage_mode_unavailable' => '"유형 지정 열"을 사용할 수 없습니다. 서버의 .env 에 EXMENT_STORAGE_CONVERSION_ENABLED=true 를 설정하고 기능 관리에서 "유형 지정 열(저장 방식 변환)"을 켜 주세요.',
         'storage_mode_fallback' => '테이블 ":table"은(는) 유형 지정 열을 가질 수 없어 JSON 으로 만들었습니다(:reasons). 평소처럼 사용할 수 있으며 저장 방식만 JSON 입니다.',

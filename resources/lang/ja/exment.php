@@ -2768,8 +2768,10 @@ IPアドレス: :ip
 
     'custom_table' => [
         'storage_mode' => '保存方式',
-        'storage_mode_json' => 'JSON（標準）',
+        'storage_mode_json' => 'JSON',
         'storage_mode_physical' => '物理列',
+        'storage_mode_site_default' => 'このサイトの初期値：:mode（システム設定で変えられます）',
+        'storage_mode_site_default_env' => 'このサイトの初期値：:mode（サーバーの .env で設定中）',
         'storage_mode_help' => '新規作成時のみ選択できます。「物理列」を選ぶと、変換作業なしで単一値の列を通常の列（物理列）に保存するテーブルとして作成します。システム管理者向けの機能で、既存のテーブルには影響しません。',
         'storage_mode_unavailable' => '「物理列」は現在利用できません。サーバーの .env で EXMENT_STORAGE_CONVERSION_ENABLED=true にし、機能の管理で「物理列（保存方式の変換）」をオンにしてください。',
         'storage_mode_fallback' => 'テーブル「:table」は、物理列にできないため JSON で作成しました（:reasons）。データはふつうに使えます。物理列でないだけで、そのほかの動きは変わりません。',

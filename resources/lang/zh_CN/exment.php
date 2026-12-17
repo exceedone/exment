@@ -2682,8 +2682,10 @@ IP 地址: :ip
     ],
     'custom_table' => [
         'storage_mode' => '存储模式',
-        'storage_mode_json' => 'JSON（标准）',
-        'storage_mode_physical' => '类型列（物理）',
+        'storage_mode_json' => 'JSON',
+        'storage_mode_physical' => '物理列',
+        'storage_mode_site_default' => '本站点的默认值：:mode（可在系统设置中更改）',
+        'storage_mode_site_default_env' => '本站点的默认值：:mode（由服务器的 .env 设置）',
         'storage_mode_help' => '仅在创建表时可选。选择“类型列”时，将以普通（物理）列存储单值列来创建表，无需经过转换流程。此为系统管理员功能，不影响现有表。',
         'storage_mode_unavailable' => '当前无法使用类型列。请在服务器的 .env 中设置 EXMENT_STORAGE_CONVERSION_ENABLED=true，并在功能管理中开启“类型列（存储方式转换）”。',
         'storage_mode_fallback' => '表“:table”无法使用类型列，因此以 JSON 创建（:reasons）。可以照常使用，只是存储方式为 JSON。',

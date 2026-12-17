@@ -299,7 +299,7 @@ EOT);
                     \Exceedone\Exment\Enums\StorageMode::PHYSICAL => exmtrans('custom_table.storage_mode_physical'),
                 ])
                 ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
-                ->help(exmtrans('custom_table.storage_mode_help'));
+                ->help(\Exceedone\Exment\Services\Storage\NewTableStorage::formHelp());
         }
         $this->addTemplatePlugins($form);
         $form->hidden('_token')->default(csrf_token());

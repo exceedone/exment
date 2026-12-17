@@ -72,6 +72,18 @@ final class NewTableStorage
         ];
     }
 
+    /**
+     * The help of the select "Storage mode" of the screens that create a table (create, copy, template import): what
+     * the select does, and the default of this site (the one preselected, NewTableStorage::defaultMode()) and where it
+     * is set, so that the words and the default shown agree.
+     */
+    public static function formHelp(): string
+    {
+        $mode = static::defaultMode() === StorageMode::PHYSICAL ? 'storage_mode_physical' : 'storage_mode_json';
+        $key = is_null(static::envMode()) ? 'custom_table.storage_mode_site_default' : 'custom_table.storage_mode_site_default_env';
+        return strval(exmtrans('custom_table.storage_mode_help')) . ' ' . strval(exmtrans($key, ['mode' => exmtrans('custom_table.' . $mode)]));
+    }
+
     /** EXMENT_STORAGE_NEW_TABLE_MODE of .env, normalized; null when it is not set. */
     public static function envMode(): ?string
     {

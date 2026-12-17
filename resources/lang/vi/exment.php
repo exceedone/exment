@@ -2682,8 +2682,10 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
     ],
     'custom_table' => [
         'storage_mode' => 'Phương thức lưu trữ',
-        'storage_mode_json' => 'JSON (tiêu chuẩn)',
-        'storage_mode_physical' => 'Cột có kiểu (vật lý)',
+        'storage_mode_json' => 'JSON',
+        'storage_mode_physical' => 'Cột vật lý',
+        'storage_mode_site_default' => 'Mặc định của trang này: :mode (có thể đổi trong Cài đặt hệ thống)',
+        'storage_mode_site_default_env' => 'Mặc định của trang này: :mode (đặt trong .env trên máy chủ)',
         'storage_mode_help' => 'Chỉ có thể chọn khi tạo bảng. "Cột có kiểu" tạo bảng sao cho các cột đơn trị được lưu trong các cột thông thường (vật lý), không cần quy trình chuyển đổi. Đây là chức năng dành cho quản trị viên hệ thống; các bảng hiện có không bị ảnh hưởng.',
         'storage_mode_unavailable' => 'Hiện chưa thể sử dụng cột có kiểu. Hãy đặt EXMENT_STORAGE_CONVERSION_ENABLED=true trong .env của máy chủ và bật "Cột có kiểu (chuyển đổi cách lưu)" trong Quản lý tính năng.',
         'storage_mode_fallback' => 'Bảng ":table" đã được tạo dưới dạng JSON vì không thể có cột có kiểu (:reasons). Bảng vẫn dùng bình thường; chỉ cách lưu là JSON.',

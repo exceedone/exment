@@ -2682,8 +2682,10 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
     ],
     'custom_table' => [
         'storage_mode' => 'Speichermodus',
-        'storage_mode_json' => 'JSON (Standard)',
-        'storage_mode_physical' => 'Typisierte Spalten (physisch)',
+        'storage_mode_json' => 'JSON',
+        'storage_mode_physical' => 'Spalten',
+        'storage_mode_site_default' => 'Voreinstellung dieser Website: :mode (in den Systemeinstellungen änderbar)',
+        'storage_mode_site_default_env' => 'Voreinstellung dieser Website: :mode (in .env auf dem Server festgelegt)',
         'storage_mode_help' => 'Nur beim Erstellen der Tabelle auswählbar. Bei „Typisierte Spalten“ wird die Tabelle so erstellt, dass einwertige Spalten in gewöhnlichen (physischen) Spalten gespeichert werden, ohne den Konvertierungsablauf. Eine Funktion für Systemadministratoren; bestehende Tabellen sind nicht betroffen.',
         'storage_mode_unavailable' => 'Typisierte Spalten sind nicht verfügbar. Setzen Sie EXMENT_STORAGE_CONVERSION_ENABLED=true in der .env des Servers und schalten Sie "Typisierte Spalten (Speicherkonvertierung)" in der Funktionsverwaltung ein.',
         'storage_mode_fallback' => 'Die Tabelle ":table" wurde als JSON angelegt, weil sie keine typisierten Spalten haben kann (:reasons). Sie funktioniert wie gewohnt; nur die Speicherung ist JSON.',

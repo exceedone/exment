@@ -200,6 +200,24 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         $this->assertSame(NewTableStorage::MODE_COLUMN, NewTableStorage::configuredMode(), 'env column over the setting json');
     }
 
+    public function testTheFormOfANewTableSaysTheDefaultOfTheSite(): void
+    {
+        $this->assertSame('JSON', strval(exmtrans('custom_table.storage_mode_json')), 'no "(standard)": it may not be the default');
+        StorageDefaults::apply(true);
+        $this->reload();
+        $physical = strval(exmtrans('custom_table.storage_mode_site_default', ['mode' => exmtrans('custom_table.storage_mode_physical')]));
+        $this->assertStringContainsString($physical, NewTableStorage::formHelp());
+
+        System::storage_new_table_mode(NewTableStorage::MODE_JSON);
+        $this->reload();
+        $json = strval(exmtrans('custom_table.storage_mode_site_default', ['mode' => exmtrans('custom_table.storage_mode_json')]));
+        $this->assertStringContainsString($json, NewTableStorage::formHelp());
+
+        config(['exment.storage_new_table_mode' => 'column']);
+        $env = strval(exmtrans('custom_table.storage_mode_site_default_env', ['mode' => exmtrans('custom_table.storage_mode_physical')]));
+        $this->assertStringContainsString($env, NewTableStorage::formHelp());
+    }
+
     public function testTheSystemSettingsPage(): void
     {
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
