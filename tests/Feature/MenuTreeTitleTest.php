@@ -149,6 +149,55 @@ class MenuTreeTitleTest extends FeatureTestBase
     }
 
     /**
+     * The left menu on a page where the names are as stored (the menu settings) shows the groups
+     * in the language of the user, as the other pages do: a site installed in Vietnamese has the
+     * group "groupware" stored as "Groupware", with its Vietnamese name in the options.
+     */
+    public function testTheLeftMenuOnTheMenuSettingsShowsTheGroupInTheLanguage(): void
+    {
+        $id = \Exceedone\Exment\Model\Menu::groupParentId('groupware');
+        $this->assertNotNull($id);
+        $this->beUserOf('vi');
+        \App::setLocale('vi');
+
+        $titleOn = function (string $path): ?string {
+            app()->instance('request', Request::create(admin_url($path)));
+            NameLocales::reset();
+            MenuTitle::reset();
+            MenuVisibility::forgetRows();
+            foreach ((new \Exceedone\Exment\Model\Menu())->allNodes() as $node) {
+                if (array_get($node, 'menu_type') === MenuType::PARENT_NODE && array_get($node, 'menu_name') === 'groupware') {
+                    return strval(array_get($node, 'title'));
+                }
+            }
+            return null;
+        };
+
+        // the name the group has in Vietnamese (as the Groupware plugin gives it)
+        DB::table('admin_menu')->where('id', $id)->update(['title' => 'Groupware', 'options' => json_encode([NameLocales::key('vi') => 'Nhóm (thử)'])]);
+        foreach (['', 'auth/menu', 'auth/menu/' . $id . '/edit', 'table'] as $path) {
+            $this->assertSame('Nhóm (thử)', $titleOn($path), "page: $path");
+        }
+
+        // no name of its own: the title Exment gave it, in the language of the user
+        DB::table('admin_menu')->where('id', $id)->update(['title' => 'Groupware', 'options' => null]);
+        foreach (['', 'auth/menu'] as $path) {
+            $this->assertSame('Phần mềm nhóm', $titleOn($path), "page: $path");
+        }
+
+        // the stored title is not changed
+        $this->assertSame('Groupware', DB::table('admin_menu')->where('id', $id)->value('title'));
+        // the menus for the export of a template keep it as stored
+        app()->instance('request', Request::create(admin_url('auth/menu')));
+        NameLocales::reset();
+        MenuVisibility::forgetRows();
+        $raw = collect((new \Exceedone\Exment\Model\Menu())->withHidden()->allNodes())->first(function ($node) {
+            return array_get($node, 'menu_name') === 'groupware' && array_get($node, 'menu_type') === MenuType::PARENT_NODE;
+        });
+        $this->assertSame('Groupware', array_get($raw, 'title'));
+    }
+
+    /**
      * shown() gives the names of the languages on an OFF page, and only inside it; raw() inside
      * it still gives the stored names.
      */
