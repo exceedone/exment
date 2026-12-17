@@ -282,6 +282,9 @@ jobs:
           ANTHROPIC_SDK_VERSION: '^1.20'
         run: |
           docker compose -f docker-compose.yml exec -T php composer config --no-plugins allow-plugins.php-http/discovery false
+          # the lock of the boilerplate may hold a package older than this exment needs
+          # (exceedone/exment-plugins-release): the require below re-reads the requirements, so move it first
+          docker compose -f docker-compose.yml exec -T php composer update --no-interaction --no-scripts exceedone/exment-plugins-release
           docker compose -f docker-compose.yml exec -T php composer require --dev --no-interaction --no-scripts "anthropic-ai/sdk:$ANTHROPIC_SDK_VERSION"
           docker compose -f docker-compose.yml exec -T php composer show anthropic-ai/sdk | head -5
 

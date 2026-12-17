@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Controllers\CustomColumnController;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Model\CustomColumn;
@@ -167,6 +168,55 @@ class DefaultViewFirstColumnsTest extends FeatureTestBase
         $this->assertSame(['system', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'system', 'system'], $this->viewColumns($name));
         // 6 columns are shown: the next one is off again, as before
         $this->assertFalse(CustomView::addsNewColumnByDefault($name));
+    }
+
+    /**
+     * The value of the switch "add to the default view" in a piece of the column page.
+     */
+    protected function addViewSwitchValue(string $html): ?string
+    {
+        if (preg_match('/name="add_custom_view_flg" value="([^"]*)"/u', $html, $match) !== 1) {
+            return null;
+        }
+        return $match[1];
+    }
+
+    public function testALongTextOrFileColumnIsNotOfferedOnForTheList(): void
+    {
+        $name = $this->makeTable('dft_');
+        // a new table without a column: off for a long text or a file too
+        foreach (['textarea', 'editor', 'file', 'image'] as $type) {
+            $this->assertFalse(CustomView::addsNewColumnByDefault($name, $type), "$type, no column yet");
+        }
+        $this->assertTrue(CustomView::addsNewColumnByDefault($name, 'text'));
+        $this->addColumn($name, 'c1');
+        // the list still as Exment made it, with few columns: on for a type that fits a list
+        foreach (['text', 'integer', 'date', 'select', 'yesno'] as $type) {
+            $this->assertTrue(CustomView::addsNewColumnByDefault($name, $type), $type);
+        }
+        // off for long text, editor, file and image
+        foreach (['textarea', 'editor', 'file', 'image'] as $type) {
+            $this->assertFalse(CustomView::addsNewColumnByDefault($name, $type), $type);
+        }
+
+        // what the column page takes from the server when the type is chosen
+        foreach (['text' => '1', 'textarea' => '0', 'editor' => '0', 'file' => '0', 'image' => '0'] as $type => $expected) {
+            $this->fresh();
+            $json = $this->get(admin_url("column/$name/columnTypeHtml") . '?' . http_build_query([
+                'val' => $type,
+                'form_type' => CustomColumnController::FORM_TYPE_ADD_VIEW,
+                'form_uniqueName' => 'dft',
+            ]))->assertOk()->json();
+            $html = strval($json['body'] ?? '');
+            $this->assertStringContainsString('form_add_custom_view_response', $html, $type);
+            $this->assertSame($expected, $this->addViewSwitchValue($html), $type);
+        }
+
+        // the page of a new column has the area the type replaces
+        $this->fresh();
+        $page = strval($this->get(admin_url("column/$name/create"))->assertOk()->getContent());
+        $this->assertStringContainsString('<div class="form_add_custom_view">', $page);
+        $this->assertStringContainsString('.form_add_custom_view_response', html_entity_decode($page));
     }
 
     public function testAViewSavedByAPersonIsLeftAlone(): void

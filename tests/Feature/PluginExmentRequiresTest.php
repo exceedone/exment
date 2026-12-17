@@ -142,6 +142,24 @@ class PluginExmentRequiresTest extends FeatureTestBase
     }
 
     /**
+     * A release candidate installed from its branch, as its release notes say
+     * ("exceedone/exment:dev-rc/8.0.0-rc16 as 8.0.0"): the version is the name of the branch,
+     * read as its release (8.0.0), so a plugin for a newer Exment is refused there too.
+     */
+    public function testAReleaseCandidateBranchChecksAsItsRelease(): void
+    {
+        \Exment::resolveVersionUsing(function () {
+            return [null, 'dev-rc/8.0.0-rc16'];
+        });
+        $message = $this->upload(['exment_requires' => '>=8.1.0']);
+        $this->assertSame(exmtrans('plugin.error.exment_requires', ['requires' => '>=8.1.0', 'version' => '8.0.0']), $message);
+        $this->assertNull(Plugin::getPluginByUUID(static::UUID));
+
+        $this->assertNull($this->upload(['exment_requires' => '>=8.0.0']));
+        $this->assertNotNull(Plugin::getPluginByUUID(static::UUID));
+    }
+
+    /**
      * The release of the market and the config.json read the version of this Exment the same way.
      */
     public function testTheMarketRecordIsReadTheSameWay(): void
@@ -151,6 +169,9 @@ class PluginExmentRequiresTest extends FeatureTestBase
         $this->assertTrue(ReleaseVerifier::fits(['exment_requires' => '>=8.1.0'], 'dev-develop/8.0.0'));
         $this->assertSame('8.0.0', ReleaseVerifier::releaseVersion('v8.0.0-rc14'));
         $this->assertNull(ReleaseVerifier::releaseVersion('dev-develop/8.0.0'));
+        $this->assertSame('8.0.0', ReleaseVerifier::releaseVersion('dev-rc/8.0.0-rc16'));
+        $this->assertFalse(ReleaseVerifier::fits(['exment_requires' => '>=8.1.0'], 'dev-rc/8.0.0-rc16'));
+        $this->assertTrue(ReleaseVerifier::fits(['exment_requires' => '>=8.0.0'], 'dev-rc/8.0.0-rc16'));
     }
 
     /**
@@ -166,6 +187,9 @@ class PluginExmentRequiresTest extends FeatureTestBase
             'a release candidate counts as its release' => ['>=8.0.0', '8.0.0-rc14', true],
             'a range' => ['>=7.1 <8.0', '8.0.1', false],
             'a development checkout is not checked' => ['>=8.1.0', 'dev-develop/8.0.0', true],
+            'the branch of a release candidate is its release' => ['>=8.1.0', 'dev-rc/8.0.0-rc16', false],
+            'the branch of a release candidate fits its release' => ['>=8.0.0', 'dev-rc/8.0.0-rc16', true],
+            'another branch named rc is not a release candidate' => ['>=8.1.0', 'dev-rc/next', true],
             'a constraint that cannot be read is not checked' => ['newest please', '8.0.0', true],
             'no constraint' => ['', '8.0.0', true],
         ];

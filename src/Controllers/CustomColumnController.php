@@ -40,6 +40,7 @@ class CustomColumnController extends AdminControllerTableBase
 {
     /** form_type of columnTypeHtml(): the switch "freeword search target" of a new column */
     public const FORM_TYPE_FREEWORD = 'freeword';
+    public const FORM_TYPE_ADD_VIEW = 'add_view';
 
     use HasResourceTableActions;
 
@@ -297,6 +298,13 @@ class CustomColumnController extends AdminControllerTableBase
                             'response' => '.form_freeword_search_response',
                             'form_type' => static::FORM_TYPE_FREEWORD,
                         ],
+                        // "add to the default view" of a new column: offered on or off by the type
+                        [
+                            'url' => admin_urls('column', $this->custom_table->table_name, $id, 'columnTypeHtml'),
+                            'target' => '.form_add_custom_view',
+                            'response' => '.form_add_custom_view_response',
+                            'form_type' => static::FORM_TYPE_ADD_VIEW,
+                        ],
                     ]),
                 ])
                 ->required();
@@ -464,10 +472,12 @@ class CustomColumnController extends AdminControllerTableBase
                 ->default("1")
             ;
             // on while the list of the table still has the columns Exment gave it and shows only a
-            // few of them (a new table): the columns somebody adds come to the list. Off for any other view
-            $form->switchbool('add_custom_view_flg', exmtrans("custom_column.add_custom_view_flg"))->help(exmtrans("custom_column.help.add_custom_view_flg"))
-                ->default(CustomView::addsNewColumnByDefault($this->custom_table) ? "1" : "0")
-            ;
+            // few of them (a new table), for a type that fits a list: the columns somebody adds come
+            // to the list. Off for any other view and for long text, editor, file and image columns.
+            // In its own area: the page takes the switch again when the column type is chosen.
+            $form->html('<div class="form_add_custom_view">')->plain();
+            $this->addCustomViewSwitch($form, $this->newColumnTypeOfRequest());
+            $form->html('</div>')->plain();
             $form->switchbool('add_table_label_flg', exmtrans("custom_column.add_table_label_flg"))->help(exmtrans("custom_column.help.add_table_label_flg"))
                 ->default("0")
             ;
@@ -668,6 +678,19 @@ class CustomColumnController extends AdminControllerTableBase
         $form_uniqueName = $request->get('form_uniqueName');
         $id = $request->route('id');
 
+        // "add to the default view" of a new column, offered by the type chosen
+        if ($form_type === static::FORM_TYPE_ADD_VIEW) {
+            $form = new Form(new CustomColumn());
+            $form->setUniqueName($form_uniqueName);
+            $form->html('<div class="form_add_custom_view_response">')->plain();
+            $this->addCustomViewSwitch($form, isset($id) || !is_string($val) ? null : $val);
+            $form->html('</div>')->plain();
+            return [
+                'body'  => $form->render(),
+                'script' => \Admin::purescript()->render(),
+            ];
+        }
+
         // "freeword search target" of a new column, offered by the type chosen
         if ($form_type === static::FORM_TYPE_FREEWORD) {
             $form = new Form(new CustomColumn());
@@ -728,6 +751,21 @@ class CustomColumnController extends AdminControllerTableBase
         if (!is_null($newColumnType) && in_array($newColumnType, ColumnType::COLUMN_TYPE_FREEWORD_DEFAULT(), true)) {
             $field->default('1');
         }
+    }
+
+    /**
+     * The switch "add to the default view" of a new column. Offered on only when the list of the
+     * table still has the columns Exment gave it and shows few of them, and the type fits a list
+     * (not long text, editor, file or image: CustomView::addsNewColumnByDefault()).
+     *
+     * @param mixed $form
+     * @param string|null $newColumnType the type chosen; null: no type yet
+     * @return void
+     */
+    protected function addCustomViewSwitch($form, ?string $newColumnType): void
+    {
+        $form->switchbool('add_custom_view_flg', exmtrans("custom_column.add_custom_view_flg"))->help(exmtrans("custom_column.help.add_custom_view_flg"))
+            ->default(CustomView::addsNewColumnByDefault($this->custom_table, $newColumnType) ? "1" : "0");
     }
 
     /**
