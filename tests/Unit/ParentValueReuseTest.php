@@ -39,12 +39,7 @@ class ParentValueReuseTest extends UnitTestBase
     {
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
         $this->assertNotNull($table);
-        $children = [];
-        foreach ($table->getValueModel()::query()->whereNotNull('parent_id')->take(20)->get() as $child) {
-            if ($child instanceof CustomValue) {
-                $children[] = $child;
-            }
-        }
+        $children = array_values($table->getValueModel()::query()->whereNotNull('parent_id')->take(20)->get()->all());
         $this->assertGreaterThan(1, count($children), 'the test data has child rows with a parent');
         return $children;
     }
