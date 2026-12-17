@@ -86,6 +86,7 @@ class PublicFormPageCoverageTest extends FeatureTestBase
         $html = $this->get($this->publicForm()->getUrl())
             ->assertStatus(200)
             ->getContent();
+        $this->assertIsString($html);
 
         $this->assertGreaterThan(0, preg_match_all('/<form\b[^>]*>/i', $html, $matches));
         foreach ($matches[0] as $tag) {
