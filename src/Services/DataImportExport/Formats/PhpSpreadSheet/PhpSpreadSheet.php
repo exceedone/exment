@@ -110,7 +110,8 @@ abstract class PhpSpreadSheet extends FormatBase
 
     /**
      * Put the rows into the sheet, as the export writes them: a text starting with "=" or ending
-     * with "%" stays a text, the columns sized to their content.
+     * with "%" stays a text, and so does a text like "12e3" (ExportValueBinder), the columns sized
+     * to their content.
      *
      * @param Worksheet $sheet
      * @param array<mixed> $outputs
@@ -118,6 +119,7 @@ abstract class PhpSpreadSheet extends FormatBase
      */
     protected function fillSheet(Worksheet $sheet, array $outputs)
     {
+        $sheet->getParent()?->setValueBinder(new ExportValueBinder());
         $sheet->fromArray($outputs, null, 'A1', false);
 
         // set autosize

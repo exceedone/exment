@@ -107,6 +107,121 @@ class CsvExportFormatTest extends FeatureTestBase
     }
 
     /**
+     * A text column with texts that look like numbers, and a number column.
+     *
+     * @return array<int, array<int, mixed>>
+     */
+    protected function numberLikeRows(): array
+    {
+        return [
+            ['text', 'number'],
+            ['1e5', 123],
+            ['12e3', 1.5],
+            ['00123', '123'],
+            ['=1+1', '1.5'],
+            ['44012300863247719e83', '-12.25'],
+            ['4734561028447802e240', 7],
+            ['-0', -3],
+            [' 1', '42'],
+        ];
+    }
+
+    /**
+     * The texts are written as they are; the numbers as before. 7.3.15 (PhpSpreadsheet 1.30.9)
+     * wrote the same, but for "1e5" and "12e3", which it changed to "100000" and "12000".
+     * "-0" is written "0", as 7.3.15 did (the number column keeps the way of PhpSpreadsheet).
+     */
+    protected function numberLikeExpected(): string
+    {
+        return '"text","number"' . PHP_EOL
+            . '"1e5","123"' . PHP_EOL
+            . '"12e3","1.5"' . PHP_EOL
+            . '"00123","123"' . PHP_EOL
+            . '"=1+1","1.5"' . PHP_EOL
+            . '"44012300863247719e83","-12.25"' . PHP_EOL
+            . '"4734561028447802e240","7"' . PHP_EOL
+            . '"0","-3"' . PHP_EOL
+            . '" 1","42"' . PHP_EOL;
+    }
+
+    /**
+     * @param iterable<mixed> $outputs
+     */
+    protected function exportRows(FormatBase $format, iterable $outputs): string
+    {
+        $format->filebasename('csv_format_test')->background();
+        $format->datalist([['name' => 'sheet1', 'outputs' => $outputs]]);
+        $files = $format->createFile();
+        $path = $files[0]['path'];
+        try {
+            return strval(file_get_contents($path));
+        } finally {
+            if (\File::exists($path)) {
+                \File::delete($path);
+            }
+        }
+    }
+
+    /**
+     * @param array<int, array<int, mixed>> $rows
+     * @return \Generator<int, array<int, mixed>>
+     */
+    protected function oneAtATime(array $rows): \Generator
+    {
+        foreach ($rows as $row) {
+            yield $row;
+        }
+    }
+
+    public function testATextThatLooksLikeANumberStaysAText(): void
+    {
+        $rows = $this->numberLikeRows();
+        $expected = $this->numberLikeExpected();
+        try {
+            // all the rows in one sheet (the previous way)
+            config(['exment.export_batch_size' => 0]);
+            $this->assertSame($expected, $this->exportRows(new PhpSpreadSheet\Csv(), $rows), 'one sheet');
+            $this->assertSame($expected, $this->exportRows(new PhpSpreadSheet\Csv(), $this->oneAtATime($rows)), 'one sheet, rows one at a time');
+            // a batch after the other (ExportBatchReader), the rows after the first batch too
+            foreach ([1000, 3, 1] as $size) {
+                config(['exment.export_batch_size' => $size]);
+                $this->assertSame($expected, $this->exportRows(new PhpSpreadSheet\Csv(), $this->oneAtATime($rows)), 'batches of ' . $size);
+            }
+        } finally {
+            config(['exment.export_batch_size' => null]);
+        }
+    }
+
+    public function testATextThatLooksLikeANumberIsATextCellOfTheXlsx(): void
+    {
+        $format = new PhpSpreadSheet\Xlsx();
+        $format->filebasename('csv_format_test')->background();
+        $format->datalist([['name' => 'sheet1', 'outputs' => $this->numberLikeRows()]]);
+        $files = $format->createFile();
+        $path = $files[0]['path'];
+        try {
+            $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
+            $texts = ['1e5', '12e3', '00123', '=1+1', '44012300863247719e83', '4734561028447802e240'];
+            foreach ($texts as $i => $text) {
+                $cell = $sheet->getCell('A' . ($i + 2));
+                $this->assertSame($text, $cell->getValue(), 'A' . ($i + 2));
+                $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING, $cell->getDataType(), 'A' . ($i + 2));
+            }
+            $this->assertSame(' 1', $sheet->getCell('A9')->getValue());
+            // the number column: numbers
+            foreach (['B2' => 123, 'B3' => 1.5, 'B4' => 123, 'B5' => 1.5, 'B6' => -12.25, 'B7' => 7, 'B8' => -3, 'B9' => 42] as $address => $number) {
+                $cell = $sheet->getCell($address);
+                $this->assertSame(\PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC, $cell->getDataType(), $address);
+                $this->assertEquals($number, $cell->getValue(), $address);
+            }
+        } finally {
+            if (\File::exists($path)) {
+                \File::delete($path);
+            }
+        }
+    }
+
+    /**
      * The rows a format imports from a file.
      *
      * @return array<int, array<int, string>>

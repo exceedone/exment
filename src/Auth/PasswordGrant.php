@@ -59,7 +59,41 @@ class PasswordGrant extends PasswordGrantBase
         if ($throttle) {
             $limiter->clear($key);
         }
+
+        // A user who signs in with a second factor (a guest whose rules ask for it, or
+        // anybody when the site uses it) gets no token from the password alone.
+        if (static::requires2factor($user)) {
+            throw static::twoFactorRequired();
+        }
         return $user;
+    }
+
+    /**
+     * Whether the second factor is asked of the user of the token (Auth2factorService::requiredFor,
+     * with the settings as they are now).
+     */
+    protected static function requires2factor(UserEntityInterface $user): bool
+    {
+        $login = \Exceedone\Exment\Model\LoginUser::find($user->getIdentifier());
+        return \Exceedone\Exment\Services\Auth2factor\Auth2factorService::requiredFor(
+            $login,
+            \Exceedone\Exment\Services\Auth2factor\Auth2factorSettings::current()
+        );
+    }
+
+    /**
+     * The password grant is not used for a user who signs in with a second factor.
+     *
+     * @return OAuthServerException
+     */
+    protected static function twoFactorRequired(): OAuthServerException
+    {
+        return new OAuthServerException(
+            'Two-factor sign-in is required for this user, so the password grant is not available. Use another way to get a token.',
+            10,
+            'invalid_grant',
+            400
+        );
     }
 
     /**

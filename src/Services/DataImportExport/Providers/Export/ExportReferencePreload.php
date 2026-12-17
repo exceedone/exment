@@ -40,7 +40,9 @@ class ExportReferencePreload
         foreach (static::getSelectColumns($columnDefines) as $column) {
             $selectColumns[] = [$column->column_name, $column->select_target_table];
         }
-        $hasParentId = in_array('parent_id', $columnDefines[0] ?? [], true);
+        // parent_id is always among the first columns, so also ask whether a relation makes this table a child with a
+        // parent_export_column_id: otherwise getParentTable() is null for every record and the per-record reads are wasted
+        $hasParentId = in_array('parent_id', $columnDefines[0] ?? [], true) && static::hasParentExport($customTable);
         if (empty($selectColumns) && !$hasParentId) {
             return 0;
         }
@@ -114,6 +116,24 @@ class ExportReferencePreload
         }
 
         return $result;
+    }
+
+    /**
+     * Whether a relation has this table as its child and a parent_export_column_id. When none has, getParentExportValue()
+     * returns every parent id untouched, so there is nothing to load.
+     *
+     * @param CustomTable $customTable
+     * @return bool
+     */
+    protected static function hasParentExport(CustomTable $customTable): bool
+    {
+        foreach (CustomRelation::getRelationsByChild($customTable) as $relation) {
+            if (!is_nullorempty(array_get($relation, 'options.parent_export_column_id'))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

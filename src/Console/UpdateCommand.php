@@ -104,6 +104,11 @@ class UpdateCommand extends Command
      */
     protected function runUpdate()
     {
+        // the database refuses the login (DB_PASSWORD...): one clear message, nothing changed
+        if (!$this->databaseReachable()) {
+            return 1;
+        }
+
         // a database older than this version needs: stopped before anything is changed
         if (($tooOld = \Exceedone\Exment\Services\Installer\DatabaseRequirement::tooOld()) !== null) {
             $this->error($tooOld);
