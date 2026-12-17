@@ -177,13 +177,92 @@ class NotifyUpdateTriggerTest extends ApiTestBase
      */
     public function testTheMinutesSetBySiteStillSkip(): void
     {
-        config(['exment.notify_saved_skip_minutes' => 5]);
+        config(['exment.notify_update_skip_minutes' => 5]);
         $value = $this->makeRecord('created');
         $this->at(0, 10);
         $value->setValue('text', 'updated')->save();
 
         $this->assertSame(1, $this->mailCount($value));
         $this->assertSame(1, $this->alertCount($value));
+    }
+
+    /**
+     * The config/exment.php copied to a site (at the install, and in the zips) has the old key with
+     * 5 written in. Merged as ExmentServiceProvider does (mergeConfigFrom: the site wins, a key it
+     * does not have comes from the package), it does not stop the "updated" notifications.
+     */
+    public function testAPublishedConfigWithTheOldFiveDoesNotSkip(): void
+    {
+        $this->mergeAsSite(['notify_saved_skip_minutes' => 5]);
+        $this->assertSame(0, Notify::savedSkipMinutes(), 'the old key of the copy is not read');
+
+        $value = $this->makeRecord('created');
+        $this->at(0, 10);
+        $value->setValue('text', 'updated')->save();
+        $this->at(0, 20);
+        $value->setValue('text', 'updated again')->save();
+
+        $this->assertSame(3, $this->mailCount($value), 'every update is told');
+        $this->assertSame(3, $this->alertCount($value));
+    }
+
+    /**
+     * EXMENT_NOTIFY_SAVED_SKIP_MINUTES=5 in .env still turns the check on, with the copied config too.
+     */
+    public function testTheEnvValueStillSkips(): void
+    {
+        $name = 'EXMENT_NOTIFY_SAVED_SKIP_MINUTES';
+        $before = [getenv($name), $_ENV[$name] ?? null, $_SERVER[$name] ?? null];
+        putenv("$name=5");
+        $_ENV[$name] = '5';
+        $_SERVER[$name] = '5';
+        try {
+            $this->mergeAsSite(['notify_saved_skip_minutes' => 5]);
+        } finally {
+            if ($before[0] === false) {
+                putenv($name);
+            } else {
+                putenv("$name=" . $before[0]);
+            }
+            foreach (['_ENV' => $before[1], '_SERVER' => $before[2]] as $global => $was) {
+                if (is_null($was)) {
+                    unset($GLOBALS[$global][$name]);
+                } else {
+                    $GLOBALS[$global][$name] = $was;
+                }
+            }
+        }
+        $this->assertSame(5, Notify::savedSkipMinutes(), 'the value of .env is read');
+
+        $value = $this->makeRecord('created');
+        $this->at(0, 10);
+        $value->setValue('text', 'updated')->save();
+
+        $this->assertSame(1, $this->mailCount($value), 'the update within the minutes is not told');
+        $this->assertSame(1, $this->alertCount($value));
+    }
+
+    /**
+     * Set the keys of this check as a site with its own config/exment.php gets them: the package file
+     * (read now, with the .env of now) merged with the copy, the copy winning (mergeConfigFrom).
+     *
+     * @param array<string, mixed> $published the keys of the copy that differ from the package
+     */
+    private function mergeAsSite(array $published): void
+    {
+        /** @var array<string, mixed> $package */
+        $package = require dirname(__DIR__, 2) . '/config/exment.php';
+        $this->assertArrayHasKey('notify_update_skip_minutes', $package);
+        // the copy was written before the new key
+        $copy = $package;
+        unset($copy['notify_update_skip_minutes']);
+        $copy = array_merge($copy, $published);
+        $merged = array_merge($package, $copy);
+        // only the keys of this check: the rest of the config of the test stays as it is
+        config([
+            'exment.notify_saved_skip_minutes' => $merged['notify_saved_skip_minutes'] ?? null,
+            'exment.notify_update_skip_minutes' => $merged['notify_update_skip_minutes'] ?? null,
+        ]);
     }
 
     private function at(int $minutes, int $seconds = 0): void

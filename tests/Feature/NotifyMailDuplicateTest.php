@@ -20,7 +20,7 @@ use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * A notify on saving data is not sent again to the same user for the same record within
- * exment.notify_saved_skip_minutes (when a site sets it; 0 by default): Notify::approvalSendUser() looks for the mail sent
+ * exment.notify_update_skip_minutes (when a site sets it; 0 by default): Notify::approvalSendUser() looks for the mail sent
  * log of the record (parent_id, parent_type). MailChannel::saveHistory() gave them to
  * setValue(), which keeps only custom columns, so the log had no record and every save
  * sent the notify again.
@@ -41,7 +41,7 @@ class NotifyMailDuplicateTest extends FeatureTestBase
         $this->initAllTest();
         Carbon::setTestNow(Carbon::create(2026, 11, 27, 10, 0, 0));
         // the check is off by default (every save is told, as in 7.3): a site turns it on
-        config(['exment.notify_saved_skip_minutes' => 5]);
+        config(['exment.notify_update_skip_minutes' => 5]);
 
         $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertInstanceOf(LoginUser::class, $admin);
@@ -176,7 +176,7 @@ class NotifyMailDuplicateTest extends FeatureTestBase
 
     public function testTheMinutesOfTheSettingAreUsed(): void
     {
-        config(['exment.notify_saved_skip_minutes' => 1]);
+        config(['exment.notify_update_skip_minutes' => 1]);
         $value = $this->createRecord('first');
         $this->update($value, 'update 1');
 

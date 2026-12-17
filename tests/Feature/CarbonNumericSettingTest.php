@@ -103,7 +103,7 @@ class CarbonNumericSettingTest extends FeatureTestBase
     public function testSavedNotifySkipWindowWorksWhenItIsAString(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 10, 20, 10, 0, 0));
-        config(['exment.notify_saved_skip_minutes' => '5']);
+        config(['exment.notify_update_skip_minutes' => '5']);
         $loginUser = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertNotNull($loginUser, 'Fixture: admin login user is required.');
         $this->be($loginUser, 'admin');

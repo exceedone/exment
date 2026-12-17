@@ -29,7 +29,7 @@ class NotifyManyUsersPreloadTest extends FeatureTestBase
     {
         Carbon::setTestNow(Carbon::create(2026, 11, 26, 10, 0, 0));
         try {
-            config(['exment.notify_saved_skip_minutes' => 5]);
+            config(['exment.notify_update_skip_minutes' => 5]);
             $loginUser = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
             $this->assertNotNull($loginUser);
             $this->be($loginUser, 'admin');

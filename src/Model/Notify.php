@@ -878,7 +878,7 @@ class Notify extends ModelBase
 
         $mail_send_log_table = CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG);
 
-        // if already send notify in the minutes of exment.notify_saved_skip_minutes, continue.
+        // if already send notify in the minutes of exment.notify_update_skip_minutes, continue.
         // 0 (the default): not checked, every save is told, as in 7.3
         $skip_mitutes = static::savedSkipMinutes();
         if ($checkHistory && $skip_mitutes > 0 && $custom_value && $mail_template) {
@@ -969,7 +969,11 @@ class Notify extends ModelBase
 
     /**
      * The minutes a notification of a saved record is not sent again to the same user for the same
-     * record (exment.notify_saved_skip_minutes). 0 or less: not checked.
+     * record (exment.notify_update_skip_minutes, EXMENT_NOTIFY_SAVED_SKIP_MINUTES of .env). 0 or
+     * less: not checked.
+     *
+     * Not exment.notify_saved_skip_minutes: the config/exment.php copied to every site has it with
+     * the default 5 written in, which would win over the package and keep the check on.
      *
      * Until 8.0 the mail sent log had no record (MailChannel gave parent_id and parent_type to
      * setValue(), which drops them), so this check never stopped a mail: every save was told. When
@@ -979,7 +983,7 @@ class Notify extends ModelBase
     public static function savedSkipMinutes(): int
     {
         // (int): read from .env as a string, which Carbon 3 refuses
-        return (int) config('exment.notify_saved_skip_minutes', 0);
+        return (int) config('exment.notify_update_skip_minutes', 0);
     }
 
     /**
