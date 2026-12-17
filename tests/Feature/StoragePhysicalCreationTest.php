@@ -13,10 +13,13 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionEligibility;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaPlan;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\StagingCleanup;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
@@ -229,6 +232,108 @@ class StoragePhysicalCreationTest extends FeatureTestBase
             app(PhysicalTableInitializer::class)->initialize($table, 1);
         }, 'not available');
         $this->assertTrue($this->storage($table)->isJson());
+    }
+
+    /** A new table made a system table (system_flg), as the install makes them. */
+    private function newSystemTable(string $name): CustomTable
+    {
+        $table = $this->newTable($name);
+        $this->addColumn($table, 'name', ColumnType::TEXT);
+        $this->addColumn($table, 'size', ColumnType::INTEGER);
+        DB::table('custom_tables')->where('id', $table->id)->update(['system_flg' => 1]);
+        $table = $this->fresh($name);
+        $this->assertTrue(ConversionEligibility::isSystemTable($table));
+        return $table;
+    }
+
+    /**
+     * 8.0 (owner 2026-12-18): a system table a new install has just made follows the site (typed columns); the
+     * screen of the conversion still refuses a system table.
+     */
+    public function testANewSystemTableIsMadeWithTypedColumns(): void
+    {
+        $table = $this->newSystemTable('hyb_pc_system');
+        // the screen of the conversion (resume the initialization): refused, as before
+        $this->refused(function () use ($table) {
+            $this->initializer()->initialize($table, 1);
+        }, 'cannot be created as physical');
+        $this->assertTrue($this->storage($table)->isJson());
+
+        // just made (the install: NewTableStorage::apply)
+        $this->assertNull(NewTableStorage::apply($table, StorageMode::PHYSICAL, 1));
+        $this->assertTrue($this->storage($table)->readsPhysical());
+        $this->assertSame(['initialize_physical', 'initialize_published'], $this->auditOperations($table));
+
+        $table = $this->fresh('hyb_pc_system');
+        $record = $table->getValueModel();
+        $record->setValue(['name' => 'a', 'size' => 12]);
+        $record->save();
+        $this->assertSame('12', strval(DB::table(getDBTableName($table))->where('id', $record->id)->value($this->pcol($table, 'size'))));
+        // and never converted on the screen
+        $this->assertFalse(ConversionEligibility::check($table)->isEligible());
+    }
+
+    /** A system table of an existing site (it holds rows) is never changed, also when apply() is asked. */
+    public function testAnExistingSystemTableStaysJson(): void
+    {
+        $table = $this->newSystemTable('hyb_pc_system_rows');
+        $record = $table->getValueModel();
+        $record->setValue(['name' => 'kept', 'size' => 1]);
+        $record->save();
+
+        $this->assertNull(NewTableStorage::apply($table, StorageMode::PHYSICAL, 1));
+        $this->assertTrue($this->storage($table)->isJson());
+        $this->assertSame([], $this->auditOperations($table), 'nothing was even tried');
+        $this->assertFalse(Schema::hasColumn(getDBTableName($table), PhysicalNaming::VALUE_ORIGINAL));
+    }
+
+    /**
+     * A new system table whose typed columns cannot be made stays JSON (cancelled, kept in its history) instead of
+     * stopping the install: a table left "initializing" would refuse every read (the login).
+     */
+    public function testANewSystemTableThatCannotBeInitializedStaysJson(): void
+    {
+        $table = $this->newSystemTable('hyb_pc_system_fail');
+        $this->app->instance(PhysicalSchemaManager::class, new class (app(ConversionAvailability::class)) extends PhysicalSchemaManager {
+            public function applyPlanDdl(CustomTable $table, PhysicalSchemaPlan $plan, int $generation, string $auditState = StorageState::PROVISIONED): array
+            {
+                throw new \RuntimeException('the DDL of the test fails');
+            }
+        });
+
+        $this->assertNull(NewTableStorage::apply($table, StorageMode::PHYSICAL, 1));
+        $this->app->forgetInstance(PhysicalSchemaManager::class);
+        $this->assertTrue($this->storage($table)->isJson(), 'back to JSON, not left initializing');
+        $operations = $this->auditOperations($table);
+        $this->assertContains('initialize_failed', $operations);
+        $this->assertContains('initialize_cancelled', $operations);
+        $this->assertSame('created_as_json', end($operations));
+
+        // usable as a JSON table
+        $table = $this->fresh('hyb_pc_system_fail');
+        $record = $table->getValueModel();
+        $record->setValue(['name' => 'json', 'size' => 3]);
+        $record->save();
+        $this->assertSame('json', getModelName($table)::findOrFail($record->id)->getValue('name'));
+    }
+
+    /** A business table is not changed by this: a failure still stops its creation (the screen resumes it). */
+    public function testANewBusinessTableThatCannotBeInitializedStillFails(): void
+    {
+        $table = $this->newTable('hyb_pc_business_fail');
+        $this->addColumn($table, 'size', ColumnType::INTEGER);
+        $table = $this->fresh('hyb_pc_business_fail');
+        $this->app->instance(PhysicalSchemaManager::class, new class (app(ConversionAvailability::class)) extends PhysicalSchemaManager {
+            public function applyPlanDdl(CustomTable $table, PhysicalSchemaPlan $plan, int $generation, string $auditState = StorageState::PROVISIONED): array
+            {
+                throw new \RuntimeException('the DDL of the test fails');
+            }
+        });
+        $this->refused(function () use ($table) {
+            NewTableStorage::apply($table, StorageMode::PHYSICAL, 1);
+        }, 'initialization stopped');
+        $this->app->forgetInstance(PhysicalSchemaManager::class);
+        $this->assertSame(StorageState::INITIALIZING, $this->storage($table)->state());
     }
 
     // ------------------------------------------------------------------ interrupted initialization

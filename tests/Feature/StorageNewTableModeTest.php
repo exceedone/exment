@@ -111,7 +111,7 @@ class StorageNewTableModeTest extends FeatureTestBase
         $this->assertTrue(TableStorage::fresh($table)->isJson());
 
         $system = CustomTable::getEloquent(SystemTableName::USER);
-        $this->assertNull(NewTableStorage::apply($system, StorageMode::PHYSICAL), 'R6: a system table stays JSON');
+        $this->assertNull(NewTableStorage::apply($system, StorageMode::PHYSICAL), 'R6: an existing system table (it holds rows) stays JSON');
         $this->assertTrue(TableStorage::fresh($system)->isJson());
     }
 
