@@ -367,7 +367,14 @@ class SelectTable extends CustomItem
         if (!isset($this->target_table) || boolval(array_get($this->options, 'public_form')) || is_null(\Exment::user())) {
             return null;
         }
-        if (count($this->target_table->getFreewordSearchColumns()) > 0) {
+        // once per target table and request: a form draws this box once per row of a child
+        // table, and a table with no such column read every column again for each of them
+        // (CustomColumn::allRecords() reads all again when nothing matches)
+        $target_table = $this->target_table;
+        $hasSearchColumn = System::requestSession('select_table_has_freeword_column_' . $target_table->id, function () use ($target_table) {
+            return count($target_table->getFreewordSearchColumns()) > 0;
+        });
+        if ($hasSearchColumn) {
             return null;
         }
         // Meilisearch answers the box: another search
