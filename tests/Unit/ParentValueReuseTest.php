@@ -33,14 +33,19 @@ class ParentValueReuseTest extends UnitTestBase
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, CustomValue>
+     * @return array<int, CustomValue>
      */
-    protected function children()
+    protected function children(): array
     {
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
         $this->assertNotNull($table);
-        $children = $table->getValueModel()::query()->whereNotNull('parent_id')->take(20)->get();
-        $this->assertGreaterThan(1, $children->count(), 'the test data has child rows with a parent');
+        $children = [];
+        foreach ($table->getValueModel()::query()->whereNotNull('parent_id')->take(20)->get() as $child) {
+            if ($child instanceof CustomValue) {
+                $children[] = $child;
+            }
+        }
+        $this->assertGreaterThan(1, count($children), 'the test data has child rows with a parent');
         return $children;
     }
 
@@ -61,11 +66,12 @@ class ParentValueReuseTest extends UnitTestBase
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $this->assertCount(0, $queries, count($queries) . ' queries for ' . $children->count() . ' rows');
+        $this->assertCount(0, $queries, count($queries) . ' queries for ' . count($children) . ' rows');
 
         // the same rows as a read without the scopes
         foreach ($children as $child) {
             $read = CustomTable::getEloquent($child->parent_type)->getValueModel()->withoutGlobalScopes()->find($child->parent_id);
+            $this->assertInstanceOf(CustomValue::class, $read);
             $this->assertNotNull($parents[$child->id]);
             $this->assertSame($read->id, $parents[$child->id]->id);
             $this->assertEquals($read->getAttributes(), $parents[$child->id]->getAttributes());
@@ -74,7 +80,7 @@ class ParentValueReuseTest extends UnitTestBase
 
     public function testAParentNotKeptIsReadAsBefore(): void
     {
-        $child = $this->children()->first();
+        $child = $this->children()[0];
         System::clearRequestSession();
 
         $parent = $child->getParentValue(null, true);
@@ -84,7 +90,7 @@ class ParentValueReuseTest extends UnitTestBase
 
     public function testAParentInTheTrashIsStillFound(): void
     {
-        $child = $this->children()->first();
+        $child = $this->children()[0];
         $parent_table = CustomTable::getEloquent($child->parent_type);
         DB::beginTransaction();
         try {
