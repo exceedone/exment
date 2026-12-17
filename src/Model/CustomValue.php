@@ -2134,7 +2134,15 @@ abstract class CustomValue extends ModelBase
             $parent = CustomTable::getEloquent($this->parent_type);
             if (isset($parent)) {
                 if ($noScope) {
-                    $model = $parent->getValueModel()->withoutGlobalScopes()->find($this->parent_id);
+                    // The parent the login user can see is the same row: when it is kept for the
+                    // request already (getValueModel(), as enableEdit() reads it just before), it is
+                    // not read again - the list of a child table asked once per row. A parent the
+                    // user cannot see, or one in the trash, is read without the scopes as before.
+                    System::syncModelCacheUser();
+                    $kept = System::requestSession(sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $parent->table_name, $this->parent_id));
+                    $model = ($kept instanceof CustomValue && !$kept->trashed())
+                        ? $kept
+                        : $parent->getValueModel()->withoutGlobalScopes()->find($this->parent_id);
                 } else {
                     $model = $parent->getValueModel($this->parent_id);
                 }
