@@ -98,6 +98,32 @@ class DefaultTableProvider extends ProviderBase
     }
 
     /**
+     * The size of the sheet before it is written: [rows, columns], the header rows included.
+     * Known only when all the rows of the table are read by their ids (ExportBatchReader, whose
+     * ids are then used for the export itself); null otherwise (the current page, a summary, a
+     * child table, only the headers).
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function estimateSize(): ?array
+    {
+        if ($this->template || isset($this->parent_table)) {
+            return null;
+        }
+        $reader = $this->batchReader();
+        if (is_null($reader)) {
+            return null;
+        }
+
+        $headers = $this->getHeaders($this->getColumnDefines());
+        $columns = 0;
+        foreach ($headers as $header) {
+            $columns = max($columns, is_countable($header) ? count($header) : 0);
+        }
+        return [count($headers) + $reader->count(), $columns];
+    }
+
+    /**
      * The records of the export, a batch after the other. All the rows of the table (not a child
      * table): read by ExportBatchReader, without OFFSET. Otherwise getRecords() as one batch.
      *
