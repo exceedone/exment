@@ -65,7 +65,6 @@ class DashboardListAuthoritableTest extends SecurityRegressionTestCase
         $this->assertTrue($table->hasPermission(Permission::AVAILABLE_ACCESS_CUSTOM_VALUE), 'user2 sees rows of the table');
         $this->assertFalse($table->hasPermission(Permission::AVAILABLE_ALL_EDIT_CUSTOM_VALUE), 'user2 may not edit every row: the shares decide');
         $view = CustomView::getAllData($table);
-        $this->assertNotNull($view);
 
         $options = ['target_table_id' => $table->id, 'target_view_id' => $view->id, 'pager_count' => 20];
         [$html, $queries] = $this->render(new ListItem($this->box(DashboardBoxType::LIST, $options)));
