@@ -46,6 +46,25 @@ class SomeTest extends UnitTestBase
     }
 
     /**
+     * A float PHP writes in the exponent form (1.0E-8): truncated as the number, not as its text ("1.0E" = 1).
+     *
+     * @return void
+     */
+    public function testFloatDigitExponent()
+    {
+        $this->assertSame(0.0, floorDigit(1.0E-8, 2));
+        $this->assertSame(1.0E-8, floorDigit(1.0E-8, 8));
+        $this->assertSame(1.2E-7, floorDigit(1.23E-7, 8));
+        $this->assertEquals(0.0, floorDigit(-2.5E-5, 4));
+        $this->assertSame(0.0, floorDigit('1.0E-8', 2));
+        $this->assertSame('0.00', floorDigit(1.0E-8, 2, true));
+        // a large float without a fraction: the number as it was
+        $this->assertSame(1.0E+20, floorDigit(1.0E+20, 2));
+        // no exponent: as before
+        $this->assertSame(36.81, floorDigit(36.819, 2));
+    }
+
+    /**
      * @return void
      */
     public function testFloatDigitMinus()
