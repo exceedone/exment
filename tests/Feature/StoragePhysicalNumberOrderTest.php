@@ -97,7 +97,9 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
         System::clearRequestSession();
         $table = CustomTable::getEloquent($name);
         $table->createTable();
-        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => ltrim(getModelName($table, true), '\\')]);
+        /** @var class-string<\Illuminate\Database\Eloquent\Model> $class */
+        $class = ltrim(getModelName($table, true), '\\');
+        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => $class]);
         if ($physical) {
             app(PhysicalTableInitializer::class)->initialize($table, 1);
         }
@@ -367,7 +369,7 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
                         $item = $this->columnOf($table, $column)->column_item;
                         $query = getModelName($table)::query()->withoutGlobalScopes();
                         $filter = ViewFilterBase::make($option, $item);
-                        $this->assertNotNull($filter, $option);
+                        $this->assertNotNull($filter, strval($option));
                         $filter->setFilter($query, $bound);
                         $ids = array_map('intval', $query->orderBy('id')->pluck('id')->all());
                         $this->assertSame($expected, $this->rowIndexes($table, $ids), "$label: $column $mark $bound");

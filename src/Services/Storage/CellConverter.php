@@ -198,7 +198,8 @@ final class CellConverter
             return null;
         }
         $int = $m[2];
-        $frac = $m[3] ?? '';
+        // the group of the fraction is always there (empty when not written): the exponent group follows it
+        $frac = $m[3];
         if ($int === '' && $frac === '') {
             return null;
         }
