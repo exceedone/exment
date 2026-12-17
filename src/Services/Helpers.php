@@ -255,7 +255,7 @@ if (!function_exists('floorDigit')) {
     /**
      * Truncate to decimal $digit digit.
      *
-     * @param int|double|null $num
+     * @param int|double|string|null $num a number, or a number as text (the value of a form)
      * @param int $digit Decimal digits
      * @param bool $display Whether to set 0 if the number of decimal places is less than the specified number of digits
      * @return double|int|string
@@ -265,13 +265,22 @@ if (!function_exists('floorDigit')) {
         if ($digit < 0) {
             $digit = 0;
         }
+        $original = $num;
+        // a float PHP writes in the exponent form (1.0E-8, 1.0E+20): its plain digits first. The text "1.0E-8"
+        // was cut after the point as it is ("1.0E" for 2 digits), so 0.00000001 became 1.
+        if (is_float($num) || is_string($num)) {
+            $plain = floorDigitExpandExponent(strval($num));
+            if ($plain !== null) {
+                $num = $plain;
+            }
+        }
         // @phpstan-ignore-next-line
         $numPointPosition = intval(strpos($num, '.'));
 
         // if for display
         $result = null;
         if ($numPointPosition === 0) { //$num is an integer
-            $result = $num;
+            $result = $original;
         } else {
             // @phpstan-ignore-next-line
             $result = floatval(substr($num, 0, $numPointPosition + $digit + 1));
@@ -283,6 +292,39 @@ if (!function_exists('floorDigit')) {
         }
 
         return $result;
+    }
+}
+
+if (!function_exists('floorDigitExpandExponent')) {
+    /**
+     * A number in the exponent form ("1.0E-8", "1E+5", "-2.5e-3") in plain digits ("0.000000010", "100000",
+     * "-0.0025"), or null when the text is not in that form. The digits are moved, never computed.
+     *
+     * @param string $text
+     * @return string|null
+     */
+    function floorDigitExpandExponent(string $text): ?string
+    {
+        if (!preg_match('/^([-+]?)(\d*)(?:\.(\d*))?[eE]([-+]?\d{1,4})$/', $text, $m)) {
+            return null;
+        }
+        $int = $m[2];
+        $frac = $m[3];
+        if ($int === '' && $frac === '') {
+            return null;
+        }
+        $digits = $int . $frac;
+        // where the point is in $digits once the exponent is applied
+        $point = strlen($int) + (int)$m[4];
+        if ($point <= 0) {
+            $digits = str_repeat('0', 1 - $point) . $digits;
+            $point = 1;
+        } elseif ($point > strlen($digits)) {
+            $digits .= str_repeat('0', $point - strlen($digits));
+        }
+        $whole = substr($digits, 0, $point);
+        $fraction = substr($digits, $point);
+        return ($m[1] === '-' ? '-' : '') . $whole . ($fraction === '' ? '' : '.' . $fraction);
     }
 }
 
