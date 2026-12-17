@@ -6250,6 +6250,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'plugin_column_types_help' => 'Cho phép tạo cột mới với các loại cột do plugin thêm (plugin loại "Loại cột"). Khi tắt, các cột đã tạo vẫn dùng được.',
             'mcp_build' => 'Tạo bảng (MCP)',
             'mcp_build_help' => 'AI tạo bảng mới, thêm cột và chế độ xem danh sách vào bảng đã có, đưa bảng vào menu, và tạo quan hệ, quy trình, thông báo và dữ liệu thử (dữ liệu: người được thêm dữ liệu vào bảng, dùng khóa có phạm vi "Thêm, cập nhật và xóa dữ liệu") qua MCP: trước tiên đưa ra kế hoạch để người kiểm tra, sau đó làm đúng như kế hoạch. Không thay đổi những gì đã có và không xóa gì. Dành cho quản trị viên hệ thống, dùng khóa có phạm vi "Tạo bảng". Những gì được tạo được ghi vào nhật ký thao tác.',
+            'change_approval' => 'Phê duyệt thay đổi (MCP)',
+            'change_approval_help' => 'Những gì AI tạo bằng MCP (bảng, cột, chế độ xem, menu, quan hệ, quy trình, thông báo) không được tạo ngay mà thành bản nháp chờ phê duyệt (change set). Quản trị viên hệ thống xem trên màn hình Exment những gì sẽ được tạo rồi phê duyệt (lúc đó mới tạo) hoặc từ chối. AI không thể phê duyệt. Các bảng được loại trừ vẫn được tạo ngay như trước. Cần "Tạo bảng (MCP)".',
             'ai_agent' => 'BYO AI: Tác tử AI',
             'ai_agent_help' => 'AI làm một phần công việc của một bước trong quy trình (hoặc của một plugin): đọc dữ liệu và các bảng đã chọn, rồi viết bản nháp (câu trả lời, ghi chú) vào các cột đã chọn. Con người kiểm tra, sửa và tiếp tục công việc. Dữ liệu của các bảng đã chọn được gửi đến dịch vụ AI. Dành cho quản trị viên hệ thống.',
             'byo_ai_ocr' => 'BYO AI: AI-OCR',
@@ -10361,5 +10363,16 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'send' => 'Gửi',
         'waiting' => 'Đang chờ câu trả lời...',
         'question_invalid' => 'Hãy nhập câu hỏi tối đa :max ký tự.',
+    ],
+    'change_set' => [
+        'titles' => [
+            'create_table' => 'Tạo bảng ":table" (:count cột)',
+            'add_columns' => 'Thêm :count cột vào bảng ":table"',
+            'create_view' => 'Tạo chế độ xem ":name" cho bảng ":table"',
+            'add_menu' => 'Đưa bảng ":table" vào menu',
+            'add_relation' => 'Tạo quan hệ (:parent → :child)',
+            'add_workflow' => 'Tạo quy trình ":name" cho bảng ":table"',
+            'add_notify' => 'Tạo thông báo ":name" cho bảng ":table"',
+        ],
     ],
 ];
