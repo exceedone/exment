@@ -106,7 +106,9 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
         foreach ([
             ['num', ColumnType::INTEGER, ['index_enabled' => '1']],
             ['dec', ColumnType::DECIMAL, ['index_enabled' => '1']],
-            ['cur', ColumnType::CURRENCY, ['index_enabled' => '1', 'decimal_digit' => '2', 'currency_symbol' => 'USD']],
+            ['cur', ColumnType::CURRENCY, ['index_enabled' => '1', 'currency_symbol' => 'USD']],
+            // a decimal with "decimal digits": the value is cut to the digits when it is saved (floorDigit)
+            ['dig', ColumnType::DECIMAL, ['index_enabled' => '1', 'decimal_digit' => '2']],
             ['day', ColumnType::DATE, ['index_enabled' => '1']],
         ] as [$column, $type, $options]) {
             CustomColumn::create([
@@ -127,6 +129,9 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
                 if ($row[$i] !== null) {
                     $model->setValue($column, $row[$i]);
                 }
+            }
+            if ($k === 12) {
+                $model->setValue('dig', '1.0E-8');
             }
             $model->save();
             $this->ids[$name][$k] = (int)$model->id;
@@ -381,10 +386,13 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
         $this->assertContains(12, $this->expectedMatches('dec', '>', '0'));
     }
 
-    /** The typed column holds the number of "1.0E-8" (it held NULL), the text as written stays in value_original. */
+    /**
+     * The typed column holds the number of "1.0E-8" (it held NULL), the text as written stays in value_original. A
+     * decimal with "decimal digits" cuts it to 0 (it became 1).
+     */
     public function testTheExponentFormIsStoredAsTheNumber(): void
     {
-        [, $physical] = $this->makeBothTables();
+        [$json, $physical] = $this->makeBothTables();
         $row = (array)DB::table(getDBTableName($physical))->where('id', $this->ids[$physical->table_name][12])->first();
         foreach (['dec', 'cur'] as $column) {
             $pcol = PhysicalNaming::stagingColumn($this->columnOf($physical, $column));
@@ -393,5 +401,13 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
         }
         $original = json_decode(strval($row[PhysicalNaming::VALUE_ORIGINAL] ?: '[]'), true);
         $this->assertSame('1.0E-8', data_get($original, 'dec'));
+        // with "decimal digits" (2): cut to 0, as 0.001 is, on both tables. It was cut as the text "1.0E" and saved as 1.
+        foreach ([$json, $physical] as $table) {
+            $saved = $table->getValueModel($this->ids[$table->table_name][12]);
+            $this->assertNotNull($saved, $table->table_name);
+            $this->assertEquals(0, floatval($saved->getValue('dig')), $table->table_name . ': ' . strval($saved->getValue('dig')));
+        }
+        $pcol = PhysicalNaming::stagingColumn($this->columnOf($physical, 'dig'));
+        $this->assertEquals(0, floatval($row[$pcol]));
     }
 }

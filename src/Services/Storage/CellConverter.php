@@ -192,7 +192,7 @@ final class CellConverter
      * an integer part that is too long. An exponent of more than 4 digits is not a number a column holds:
      * null (invalid), as before.
      */
-    private static function expandExponent(string $text): ?string
+    public static function expandExponent(string $text): ?string
     {
         if (!preg_match('/^([-+]?)(\d*)(?:\.(\d*))?[eE]([-+]?\d{1,4})$/', $text, $m)) {
             return null;
