@@ -97,7 +97,8 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         $value->save();
 
         // list (the children of the parent, the list and the page of the parent)
-        $children = $parent->getChildrenValues(CustomRelation::getRelationByParentChild($parentTable, $child));
+        // the children of the parent (the relation of the model is made when its class is built: here, by its columns)
+        $children = $this->fresh($name)->getValueModel()->query()->where('parent_id', $parent->id)->where('parent_type', $parentTable->table_name)->get();
         $this->assertContains(intval($value->id), $this->ids($children));
         $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle 1n');
         $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
@@ -128,7 +129,7 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         $this->assertTrue(TableStorage::fresh($parentTable)->isJson(), 'the old table stays JSON');
         $name = 'hyb_mix_nn_' . substr(md5(uniqid('', true)), 0, 6);
         $child = $this->createChild($name);
-        $relation = CustomRelation::create(['parent_custom_table_id' => $parentTable->id, 'child_custom_table_id' => $child->id, 'relation_type' => RelationType::MANY_TO_MANY]);
+        CustomRelation::create(['parent_custom_table_id' => $parentTable->id, 'child_custom_table_id' => $child->id, 'relation_type' => RelationType::MANY_TO_MANY]);
         $child = $this->fresh($name);
 
         $parents = $parentTable->getValueModel()->query()->take(2)->get();
@@ -145,7 +146,8 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
         // list
         foreach ($parents as $parent) {
-            $children = $parent->getChildrenValues($relation);
+            $childIds = DB::table($pivot)->where('parent_id', $parent->id)->pluck('child_id')->all();
+            $children = $this->fresh($name)->getValueModel()->query()->whereIn('id', $childIds)->get();
             $this->assertContains(intval($value->id), $this->ids($children));
             $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
         }

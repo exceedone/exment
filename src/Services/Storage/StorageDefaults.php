@@ -34,6 +34,12 @@ final class StorageDefaults
     /** @var string|null for tests: the driver name to take instead of the connection's */
     public static $driverForTest = null;
 
+    /**
+     * @var bool exment:inittest and the test bootstrap: the install writes nothing (the test data and the tests are written
+     *           for JSON tables; the tests of the typed columns choose the storage themselves)
+     */
+    public static $skip = false;
+
     /** The typed columns are verified on this database: MySQL (8, the minimum of 8.0) and MariaDB. */
     public static function driverSupported(): bool
     {
@@ -54,6 +60,9 @@ final class StorageDefaults
     public static function apply(bool $updated): bool
     {
         if (!Schema::hasTable('systems')) {
+            return false;
+        }
+        if (static::$skip) {
             return false;
         }
         System::clearCache();
@@ -118,11 +127,14 @@ final class StorageDefaults
         }
         DB::table('systems')->whereIn('system_name', [self::MARKER, self::NOTICE, NewTableStorage::SETTING])->delete();
         System::clearCache();
+        System::clearRequestSession();
         $settings = Features::settings();
         if (array_key_exists(ConversionSwitch::FEATURE, $settings)) {
             unset($settings[ConversionSwitch::FEATURE]);
             System::features($settings);
         }
         System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
     }
 }
