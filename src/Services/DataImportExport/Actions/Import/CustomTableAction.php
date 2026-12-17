@@ -124,8 +124,8 @@ class CustomTableAction implements ActionInterface
                             'command.import.file_row_error',
                             $options['file_name'] ?? null,
                             $table_name,
-                            $options['row_start'] ?? null,
-                            $options['row_end'] ?? null,
+                            $options['row_start'],
+                            $options['row_end'],
                             implode("\r\n", $error_msg)
                         ));
                     }
