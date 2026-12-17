@@ -95,8 +95,8 @@ class NotifyUpdateTriggerTest extends ApiTestBase
     private function reloadRecord(CustomValue $value): CustomValue
     {
         System::clearRequestSession();
-        $record = $this->targetTable()->getValueModel()->query()->withoutGlobalScopes()->find($value->id);
-        $this->assertNotNull($record);
+        $record = $this->targetTable()->getValueModel()->query()->withoutGlobalScopes()->where('id', $value->id)->first();
+        $this->assertInstanceOf(CustomValue::class, $record);
         return $record;
     }
 
