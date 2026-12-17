@@ -3742,11 +3742,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     public function getValueModelWithTrashedForDisplay($id): ?CustomValue
     {
         $model = $this->getValueModel($id);
-        if (isset($model) || static::isImpossibleId($id)) {
+        if (isset($model)) {
             return $model;
         }
-        // with the prefix of the records kept for the request: forgotten when the login user changes
-        System::syncModelCacheUser();
         $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id) . '.with_trashed';
         $model = System::requestSession($key, function () use ($id) {
             return getModelName($this->table_name)::withTrashed()->find($id) ?? false;
@@ -3765,11 +3763,6 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      */
     public function hasCustomValueInDBForDisplay($custom_value_id): bool
     {
-        if (static::isImpossibleId($custom_value_id)) {
-            return false;
-        }
-        // with the prefix of the records kept for the request: forgotten when the login user changes
-        System::syncModelCacheUser();
         $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $custom_value_id) . '.in_db';
         return boolval(System::requestSession($key, function () use ($custom_value_id) {
             return $this->hasCustomValueInDB($custom_value_id);
