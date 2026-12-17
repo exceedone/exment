@@ -91,6 +91,9 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
         return $login_user;
     }
 
+    /**
+     * @param array<string, mixed> $data
+     */
     private function putSetting(array $data): void
     {
         $response = $this->put(admin_url('auth/setting'), $data, self::AJAX);
@@ -160,6 +163,7 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
         $this->assertSame($before->getValue('email'), $after->getValue('email'));
         $this->assertSame('A', $after->getValue('staff_rank'));
 
+        /** @var LoginUser $login_after */
         $login_after = LoginUser::findOrFail($login_user->id);
         $this->assertSame($login_user->base_user_id, $login_after->base_user_id);
         $this->assertSame($login_user->login_user_id, $login_after->login_user_id);
