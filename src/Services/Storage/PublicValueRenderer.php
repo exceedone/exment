@@ -18,6 +18,17 @@ final class PublicValueRenderer
     public static function render(string $type, $value): ?string
     {
         DriverSupport::require(DriverSupport::VERIFY);
+        return static::renderSupported($type, $value);
+    }
+
+    /**
+     * render() for a caller that has checked DriverSupport::require(DriverSupport::VERIFY) itself: the public value
+     * of a row renders every typed column, and asks the driver once for the row (PublicValueResolver).
+     *
+     * @param int|string|float|\DateTimeInterface|null $value
+     */
+    public static function renderSupported(string $type, $value): ?string
+    {
         if ($value === null) {
             return null;
         }
