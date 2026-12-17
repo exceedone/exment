@@ -45,19 +45,19 @@ class InformationPriorityNormalTest extends FeatureTestBase
     public function testTheMigration(): void
     {
         $column = $this->priorityColumn();
-        $options = $this->options(intval($column->id));
+        $options = $this->columnOptions(intval($column->id));
 
         // installed in Japanese: the English choices in select_item_valtext_locale_en
         $options['select_item_valtext_locale_en'] = static::OLD;
         $this->write(intval($column->id), $options);
         $this->runMigration();
-        $this->assertSame(static::NEW, $this->options(intval($column->id))['select_item_valtext_locale_en'] ?? null);
+        $this->assertSame(static::NEW, $this->columnOptions(intval($column->id))['select_item_valtext_locale_en'] ?? null);
 
         // installed in English (Windows line ends): the choices themselves
         $options['select_item_valtext'] = str_replace("\n", "\r\n", static::OLD);
         $this->write(intval($column->id), $options);
         $this->runMigration();
-        $this->assertSame(str_replace("\n", "\r\n", static::NEW), $this->options(intval($column->id))['select_item_valtext'] ?? null);
+        $this->assertSame(str_replace("\n", "\r\n", static::NEW), $this->columnOptions(intval($column->id))['select_item_valtext'] ?? null);
 
         // changed by the site: kept
         $mine = "1,very low\n2,low\n3,usually\n4,high\n5,very high\n6,urgent";
@@ -65,7 +65,7 @@ class InformationPriorityNormalTest extends FeatureTestBase
         $options['select_item_valtext_locale_en'] = $mine;
         $this->write(intval($column->id), $options);
         $this->runMigration();
-        $after = $this->options(intval($column->id));
+        $after = $this->columnOptions(intval($column->id));
         $this->assertSame($mine, $after['select_item_valtext'] ?? null);
         $this->assertSame($mine, $after['select_item_valtext_locale_en'] ?? null);
     }
@@ -85,7 +85,7 @@ class InformationPriorityNormalTest extends FeatureTestBase
     /**
      * @return array<string, mixed>
      */
-    protected function options(int $id): array
+    protected function columnOptions(int $id): array
     {
         $options = json_decode(strval(DB::table('custom_columns')->where('id', $id)->value('options')), true);
         return is_array($options) ? $options : [];
