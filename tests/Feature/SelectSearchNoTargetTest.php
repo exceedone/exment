@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
@@ -150,5 +151,47 @@ class SelectSearchNoTargetTest extends FeatureTestBase
 
         $this->openCreateForm()
             ->assertDontSee('exm-select-search-no-target', false);
+    }
+
+    /**
+     * A form draws the box once for each row of a child table. With no column to search in the
+     * target table, the columns of every table were read again for each box: nothing matched
+     * the filter of CustomColumn::allRecords(), which then reads all again. 207 saw it on the
+     * edit page of a record with 30 child rows: 32 reads instead of none.
+     */
+    public function testTheColumnsAreNotReadAgainForEachBox(): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->turnFreewordSearchOff();
+        $this->boxesAskTheServer();
+
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertNotNull($table);
+        $column = $table->custom_columns_cache->first(function ($custom_column) {
+            return $custom_column->column_type == ColumnType::USER;
+        });
+        $this->assertNotNull($column, 'the table has a column that selects a user');
+        $item = $column->column_item;
+        $method = new \ReflectionMethod($item, 'getAppendHelpText');
+        $method->setAccessible(true);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $first = null;
+        for ($i = 0; $i < 30; $i++) {
+            $text = $method->invoke($item);
+            $first ??= $text;
+            // the same line for every box
+            $this->assertSame($first, $text);
+        }
+        $queries = DB::getQueryLog();
+        DB::disableQueryLog();
+
+        $this->assertNotNull($first, 'the line is drawn: the target table has no column to search');
+        $this->assertStringContainsString('exm-select-search-no-target', strval($first));
+        $reads = array_filter($queries, function ($query) {
+            return preg_match('/^select \* from \W?\w*custom_columns\W? order by/i', strval($query['query'])) === 1;
+        });
+        $this->assertLessThanOrEqual(1, count($reads), 'all the columns read ' . count($reads) . ' times for 30 boxes');
     }
 }
