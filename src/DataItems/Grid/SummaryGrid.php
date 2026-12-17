@@ -290,7 +290,7 @@ class SummaryGrid extends GridBase
     {
         static::setViewInfoboxFields($form);
 
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
 
         $custom_view = array_get($options, 'custom_view');
 
@@ -421,7 +421,7 @@ class SummaryGrid extends GridBase
             'ignore_multiple_refer' => true,
         ], $column_options);
 
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
         $description = exmtrans("custom_view.description_custom_view_grid_filters", $manualUrl);
         $description .= exmtrans("custom_view.description_custom_view_summary_filters");
 
