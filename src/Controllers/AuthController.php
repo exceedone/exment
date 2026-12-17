@@ -316,6 +316,8 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
 
             // $form->text('base_user.value.user_name', exmtrans('user.user_name'));
 
+            // the columns the user may change here; only these are saved (#3213)
+            $editable_columns = [];
             $user_table = CustomTable::getEloquent(SystemTableName::USER);
             foreach ($user_table->custom_columns as $custom_column) {
                 $editable_userinfo = $custom_column->getOption('editable_userinfo');
@@ -326,6 +328,8 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                     }
                     if ($editable_userinfo == EditableUserInfoType::VIEW) {
                         $column_item->setFormColumnOptions(['view_only' => true]);
+                    } elseif ($editable_userinfo == EditableUserInfoType::EDIT) {
+                        $editable_columns[] = $custom_column->column_name;
                     }
                     $field = $column_item
                         ->setCustomValue(\Exment::user()->base_user)
@@ -416,7 +420,8 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
             }
 
             $form->setAction(admin_url('auth/setting'));
-            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open', 'user_color_mode']);
+            // base_user: the values of the user's columns are saved below, only the editable ones
+            $form->ignore(['password_confirmation', 'current_password', 'login_2factor_provider', 'user_locale', 'user_timezone', 'user_menu_open', 'user_color_mode', 'base_user']);
             $form->tools(function (Form\Tools $tools) {
                 $tools->disableDelete();
                 // the API keys of the user, when the administrators allow it (ISS00437)
@@ -427,6 +432,11 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                 if (\Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Insights\Insights::MY_FEATURE)) {
                     $tools->append('<a class="btn btn-sm btn-default" href="' . esc_html(admin_url('auth/insights')) . '"><i class="fa fa-line-chart"></i> ' . esc_html(exmtrans('my_insights.header')) . '</a>');
                 }
+            });
+
+            // with the user's login, in the same transaction
+            $form->savedInTransaction(function (Form $form) use ($editable_columns) {
+                static::saveEditableUserColumns($form, $editable_columns);
             });
 
             $form->saving(function (Form $form) {
@@ -463,6 +473,57 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
         $form->removeAttribute('pjax-container');
 
         return $form;
+    }
+
+    /**
+     * Save the values of the columns of the user table that the user may change on this page
+     * ("editable" in the column's settings), on the user's own record. The value of any other
+     * column in the request is not saved: a column only shown here, or not on the page.
+     *
+     * The form cannot save them itself: they are fields of the relation base_user
+     * (base_user.value.xxx), and the form takes a relation from the request only by the name
+     * of one of its fields (#3213).
+     *
+     * @param Form $form
+     * @param array<string> $column_names
+     * @return void
+     */
+    protected static function saveEditableUserColumns(Form $form, array $column_names): void
+    {
+        $login_user = \Exment::user();
+        $base_user = isset($login_user) ? $login_user->base_user : null;
+        $values = request()->input('base_user.value');
+        if (is_null($base_user) || !is_array($values) || count($column_names) == 0) {
+            return;
+        }
+
+        $prefix = 'base_user.value.';
+        $changed = false;
+        foreach ($form->fields() as $field) {
+            $column = $field->column();
+            if (!is_string($column) || strpos($column, $prefix) !== 0) {
+                continue;
+            }
+            $column_name = substr($column, strlen($prefix));
+            if (!in_array($column_name, $column_names, true) || !array_key_exists($column_name, $values)) {
+                continue;
+            }
+            // shown only (a column set "only when created" that has a value): not changed here
+            if ($field instanceof \ExmentAdminCore\Admin\Form\Field\Display || $field instanceof \Exceedone\Exment\Form\Field\Internal) {
+                continue;
+            }
+
+            $value = $field->prepare($values[$column_name]);
+            if ($value === false) {
+                continue;
+            }
+            $base_user->setValue($column_name, $value);
+            $changed = true;
+        }
+
+        if ($changed) {
+            $base_user->save();
+        }
     }
 
     /**
