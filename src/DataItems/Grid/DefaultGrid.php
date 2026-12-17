@@ -489,6 +489,12 @@ class DefaultGrid extends GridBase
                 $eloquent->setSearchQueryOrWhere($model, $input, ['searchDocument' => true,]);
             }
         }, 'left');
+        // a word searched on a table with nothing to search: say so next to the box
+        if (!$ajax) {
+            $grid->tools(function (Grid\Tools $tools) {
+                $tools->append(new GridTools\GridSearchNoTarget($this->custom_table, !$this->modal), 'left');
+            });
+        }
 
         $grid->filter(function ($filter) use ($ajax) {
             $filter->disableIdFilter();
