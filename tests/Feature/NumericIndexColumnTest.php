@@ -480,6 +480,41 @@ class NumericIndexColumnTest extends ApiTestBase
         $this->assertSame(['9'], $query('qty gt 89'));
     }
 
+    /**
+     * The answer of the API has the values of the data only: neither the index column of a column
+     * with the search index (column_<suuid>) nor the numeric index column of a number column
+     * (column_<suuid>_n), in the list and in one row.
+     */
+    public function testTheApiAnswerHasNoNumericIndexColumn(): void
+    {
+        $ids = $this->save([['qty' => '12', 'amount' => '3.5', 'price' => '100']]);
+        $names = [];
+        foreach (['qty', 'amount', 'price'] as $name) {
+            $this->assertNotNull(NumericIndexColumn::readableName($this->column($name)), $name);
+            $names[] = NumericIndexColumn::name($this->column($name));
+            $names[] = $this->column($name)->getIndexColumnName(false);
+        }
+        $hidden = $this->table()->getMakeHiddenArray();
+        foreach ($names as $name) {
+            $this->assertContains($name, $hidden);
+        }
+
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
+        $list = json_decode(strval($this->withHeaders(['Authorization' => "Bearer $token"])
+            ->get(admin_urls('api', 'data', $this->tableName) . '?orderby=qty%20asc&count=100')
+            ->assertStatus(200)->baseResponse->getContent()), true);
+        $find = json_decode(strval($this->withHeaders(['Authorization' => "Bearer $token"])
+            ->get(admin_urls('api', 'data', $this->tableName, strval($ids[0])))
+            ->assertStatus(200)->baseResponse->getContent()), true);
+        foreach (['list' => data_get($list, 'data.0'), 'find' => $find] as $what => $row) {
+            $this->assertIsArray($row, $what);
+            $this->assertSame('12', strval(data_get($row, 'value.qty')), $what);
+            foreach ($names as $name) {
+                $this->assertArrayNotHasKey($name, $row, $what);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- the command
 
     public function testTheCommandMakesAndDropsTheColumn(): void
