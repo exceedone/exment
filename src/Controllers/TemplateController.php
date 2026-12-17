@@ -349,8 +349,7 @@ EOT);
             admin_toastr($ex->getMessage(), 'error');
             return back();
         } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
-            // a table created as physical could not be initialized: no data was loaded into it (02 §16)
-            admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
+            admin_toastr(static::storageMessage($ex), 'error');
             return back();
         }
 
@@ -360,7 +359,7 @@ EOT);
             try {
                 $importer->importTemplate($request->input('template'));
             } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
-                admin_toastr(exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->getMessage(), 'error');
+                admin_toastr(static::storageMessage($ex), 'error');
                 return back();
             }
         }
@@ -368,6 +367,20 @@ EOT);
         $this->tellPlugins($results);
         admin_toastr(trans('admin.save_succeeded'));
         return back();
+    }
+
+    /**
+     * The message of a template import stopped by the storage of a table. A column type that cannot change on a typed
+     * table: the plain sentence (nothing was written); else a table created as physical could not be initialized (no data
+     * was loaded into it, 02 §16). The internal details go to the log.
+     */
+    protected static function storageMessage(\Exceedone\Exment\Exceptions\StorageConversionException $ex): string
+    {
+        \Log::warning('[Exment] template import stopped by the storage of a table: ' . $ex->getMessage());
+        if ($ex instanceof \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException) {
+            return $ex->reason();
+        }
+        return exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->reason();
     }
 
     /**

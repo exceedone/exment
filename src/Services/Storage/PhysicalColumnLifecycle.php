@@ -34,8 +34,8 @@ use Illuminate\Support\Facades\DB;
  *
  * What the application permits and what is refused here (before anything is mutated):
  *   - column_type and column_name cannot be edited by the screen (display only after creation); a changed
- *     column_name reaching the model anyway (template import, API) is refused; a changed column_type is allowed
- *     while no row holds a value for the column (its typed column is made again), else refused with what to do;
+ *     value reaching the model anyway (template import, pack update, plugin, API) is refused, with what to do
+ *     (typeChangeRefusal; TemplateImporter checks it before it writes anything);
  *   - a single-valued column whose type has no physical type is refused at creation;
  *   - switching multiple_enabled is allowed only while NO row holds a value for the column (a value would
  *     have to move between the typed column and a JSON list; that data migration is not implemented), so
@@ -104,11 +104,14 @@ final class PhysicalColumnLifecycle
         if ($column->isDirty('column_name')) {
             throw new StorageConversionException('column change refused: column_name cannot change on a table that reads physical', ['column' => $column->column_name]);
         }
-        $old = (new CustomColumn())->forceFill($column->getOriginal());
         if ($column->isDirty('column_type')) {
-            $this->changeTypeWhileEmpty($table, $old, $column, $generation);
-            return;
+            // the screen never offers it; a template imported again, a pack update, a plugin or the API: refused with what to do
+            throw new \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException(
+                static::typeChangeRefusal($column, strval($column->getOriginal('column_type')), strval($column->column_type)),
+                ['column' => $column->column_name, 'reason' => 'column_type cannot change on a table that reads physical']
+            );
         }
+        $old = (new CustomColumn())->forceFill($column->getOriginal());
         $wasMulti = $old->isMultipleEnabled();
         $isMulti = $column->isMultipleEnabled();
         if ($wasMulti === $isMulti) {
@@ -136,42 +139,20 @@ final class PhysicalColumnLifecycle
     }
 
     /**
-     * The type of a column changes (a template imported again, a plugin, the API; the screen does not offer it): allowed
-     * while no row holds a value for the column - its typed column is dropped and added again with the new type, and so
-     * is its search index column - else refused, with what to do (the table back to JSON first). The JSON shadow needs
-     * nothing: no row has the column.
-     *
-     * @throws StorageConversionException
+     * The message of a refused change of the type of a column of a typed table: one plain sentence with the column and
+     * the two types (the screen shows it; the internal reason goes to the log).
      */
-    private function changeTypeWhileEmpty(CustomTable $table, CustomColumn $old, CustomColumn $column, int $generation): void
+    public static function typeChangeRefusal(CustomColumn $column, string $oldType, string $newType): string
     {
-        $refuse = function (string $reason) use ($column) {
-            throw new StorageConversionException(strval(exmtrans('custom_column.storage_type_change_refused', ['column' => strval($column->column_view_name ?: $column->column_name)])), [
-                'column' => $column->column_name,
-                'reason' => $reason,
-            ]);
+        $label = function (string $type): string {
+            $text = exmtrans('custom_column.column_type_options.' . $type);
+            return is_string($text) && $text !== '' ? $text : $type;
         };
-        if ($old->isMultipleEnabled() !== $column->isMultipleEnabled()) {
-            $refuse('the type and single-valued / multi-valued change together');
-        }
-        if ($this->holdsValues($table, (string)$column->column_name)) {
-            $refuse('the column holds values');
-        }
-        if (!$column->isMultipleEnabled() && PhysicalColumnType::of($column) === null) {
-            $refuse('the new type has no typed column');
-        }
-        if (boolval($old->index_enabled) && !$old->isMultipleEnabled()) {
-            $this->schema->dropIndexColumnDdl($table, $old);
-        }
-        if (!$old->isMultipleEnabled() && !empty($column->suuid) && PhysicalColumnType::of($old) !== null) {
-            $this->schema->dropColumnDdl($table, (string)$column->suuid);
-        }
-        if (!$column->isMultipleEnabled()) {
-            $this->addTyped($table, $column, $generation);
-            if (boolval($column->index_enabled)) {
-                $this->schema->addIndexColumnDdl($table, $column);
-            }
-        }
+        return strval(exmtrans('custom_column.storage_type_change_refused', [
+            'column' => strval($column->column_view_name ?: $column->column_name),
+            'old' => $label($oldType),
+            'new' => $label($newType),
+        ]));
     }
 
     /** After the column row was saved: work that must follow the metadata (dropping a typed column). */

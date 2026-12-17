@@ -367,7 +367,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $column->column_type = ColumnType::TEXT;
         $this->refused(function () use ($column) {
             $column->save();
-        }, strval(exmtrans('custom_column.storage_type_change_refused', ['column' => 'Number'])));
+        }, PhysicalColumnLifecycle::typeChangeRefusal($column, ColumnType::INTEGER, ColumnType::TEXT));
         $this->assertSame(ColumnType::INTEGER, DB::table('custom_columns')->where('id', $column->id)->value('column_type'));
         // nor the name
         $column = CustomColumn::getEloquent('num', $this->fresh('hyb_pc_update'));
@@ -700,7 +700,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         try {
             (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->import($this->templateJson('hyb_pc_tpl_chg', [['n', ColumnType::TEXT]]), false, true);
         } catch (StorageConversionException $ex) {
-            $this->assertStringContainsString(strval(exmtrans('custom_column.storage_type_change_refused', ['column' => 'n'])), $ex->getMessage());
+            $this->assertStringContainsString(PhysicalColumnLifecycle::typeChangeRefusal(CustomColumn::getEloquent('n', $table), ColumnType::INTEGER, ColumnType::TEXT), $ex->getMessage());
         }
         $this->assertSame($schema, Schema::getColumnListing($db), 'no DDL');
         $this->assertSame(ColumnType::INTEGER, CustomColumn::getEloquent('n', $this->fresh('hyb_pc_tpl_chg'))->column_type);
@@ -708,49 +708,49 @@ class StoragePhysicalCreationTest extends FeatureTestBase
     }
 
     /**
-     * The type of a column that holds no value can change on a physical table (a template imported again, a plugin's
-     * upgrade, the API): its typed column (and its search index column) is made again with the new type. Once a row
-     * holds a value it is refused with what to do.
+     * A template imported again (or a pack update) that changes the type of a column of a typed table stops before it
+     * writes anything - also the new column the same template adds - with what to do, even when no row holds a value.
      */
-    public function testTheTypeOfAnEmptyColumnCanChange(): void
+    public function testATemplateThatChangesATypeStopsBeforeAnythingIsWritten(): void
     {
-        $table = $this->physicalTable('hyb_pc_type');
-        $this->addColumn($table, 'status', ColumnType::TEXT, ['index_enabled' => '1']);
-        $this->addColumn($table, 'other', ColumnType::TEXT);
-        $table = $this->fresh('hyb_pc_type');
+        $importer = (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->setStorageMode(StorageMode::PHYSICAL);
+        $importer->import($this->templateJson('hyb_pc_tpl_stop', [['a', ColumnType::TEXT], ['n', ColumnType::INTEGER]]));
+        $table = $this->fresh('hyb_pc_tpl_stop');
         $db = getDBTableName($table);
-        // a row with a value in another column only
-        $row = $table->getValueModel();
-        $row->setValue(['other' => 'x']);
-        $row->save();
-
-        $column = CustomColumn::getEloquent('status', $table);
-        $column->column_type = ColumnType::INTEGER;
-        $column->save();
-        $table = $this->fresh('hyb_pc_type');
-        $this->assertSame(ColumnType::INTEGER, CustomColumn::getEloquent('status', $table)->column_type);
-        $this->assertTrue(Schema::hasColumn($db, $this->pcol($table, 'status')), 'the typed column is there again');
-        $this->assertSame(\Exceedone\Exment\Services\Storage\PhysicalColumnType::BIGINT, \Exceedone\Exment\Services\Storage\PhysicalColumnType::of(CustomColumn::getEloquent('status', $table)));
-        $this->assertStringContainsString('int', strtolower(Schema::getColumnType($db, $this->pcol($table, 'status'))), 'with the new type');
-
-        // it works: a value goes in, reads back, filters
-        $saved = $table->getValueModel();
-        $saved->setValue(['status' => '42', 'other' => 'y']);
-        $saved->save();
-        /** @var \Exceedone\Exment\Model\CustomValue $found */
-        $found = $this->fresh('hyb_pc_type')->getValueModel()->find($saved->id);
-        $this->assertSame(42, intval($found->getValue('status')));
-        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($this->fresh('hyb_pc_type'))->state());
-
-        // now it holds a value: refused, nothing changes
         $schema = Schema::getColumnListing($db);
-        $column = CustomColumn::getEloquent('status', $this->fresh('hyb_pc_type'));
-        $column->column_type = ColumnType::TEXT;
-        $this->refused(function () use ($column) {
-            $column->save();
-        }, strval(exmtrans('custom_column.storage_type_change_refused', ['column' => 'status'])));
-        $this->assertSame(ColumnType::INTEGER, DB::table('custom_columns')->where('id', $column->id)->value('column_type'));
-        $this->assertSame($schema, Schema::getColumnListing($db));
+        $columns = DB::table('custom_columns')->where('custom_table_id', $table->id)->orderBy('id')->get(['column_name', 'column_type'])->toArray();
+
+        $refusal = null;
+        try {
+            (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->import(
+                $this->templateJson('hyb_pc_tpl_stop', [['added', ColumnType::DATE], ['a', ColumnType::TEXT], ['n', ColumnType::TEXT]]),
+                false,
+                true
+            );
+        } catch (\Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException $ex) {
+            $refusal = $ex;
+        }
+        $this->assertNotNull($refusal, 'refused');
+        $plain = PhysicalColumnLifecycle::typeChangeRefusal(CustomColumn::getEloquent('n', $table), ColumnType::INTEGER, ColumnType::TEXT)
+            . ' ' . strval(exmtrans('custom_column.storage_type_change_refused_import'));
+        $this->assertSame($plain, $refusal->reason());
+        // what the template screen shows: the plain sentence only (the internal text goes to the log)
+        $shown = (new \ReflectionMethod(\Exceedone\Exment\Controllers\TemplateController::class, 'storageMessage'))->invoke(null, $refusal);
+        $this->assertSame($plain, $shown);
+        $this->assertStringNotContainsString('refused', $shown);
+        $this->assertStringNotContainsString('{', $shown);
+        $this->assertStringNotContainsString(strval(exmtrans('custom_table.storage_mode_failed')), $shown);
+        $this->assertSame($schema, Schema::getColumnListing($db), 'no DDL');
+        $this->assertEquals($columns, DB::table('custom_columns')->where('custom_table_id', $table->id)->orderBy('id')->get(['column_name', 'column_type'])->toArray(), 'no column saved, not even the new one');
+        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($this->fresh('hyb_pc_tpl_stop'))->state());
+
+        // the same template without the change goes on (the new column is added)
+        (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->import(
+            $this->templateJson('hyb_pc_tpl_stop', [['added', ColumnType::DATE], ['a', ColumnType::TEXT], ['n', ColumnType::INTEGER]]),
+            false,
+            true
+        );
+        $this->assertTrue(Schema::hasColumn($db, $this->pcol($this->fresh('hyb_pc_tpl_stop'), 'added')));
     }
 
     // ------------------------------------------------------------------ return to JSON

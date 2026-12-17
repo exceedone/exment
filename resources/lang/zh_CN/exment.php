@@ -2908,7 +2908,8 @@ IP 地址: :ip
         ],
     ],
     'custom_column' => [
-        'storage_type_change_refused' => '在以物理列存储的表中，列“:column”有值时不能更改类型。请先在“物理列（存储方式转换）”页面将表改回 JSON。没有任何值的列可以更改类型。',
+        'storage_type_change_refused' => '在以物理列存储的表中，不能更改列“:column”的类型（:old → :new）。',
+        'storage_type_change_refused_import' => '模板的其他内容也未导入（未做任何更改）。',
         'column_type_not_allowed' => '无法用此列类型创建新列（插件的列类型仅在功能管理中开启“列类型（插件）”时才能创建）。',
         'assign_me' => '由我负责',
         'quickadd' => '新增',

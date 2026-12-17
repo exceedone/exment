@@ -2908,7 +2908,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_column' => [
-        'storage_type_change_refused' => 'Ở bảng lưu bằng cột vật lý, không thể đổi loại của cột ":column" khi cột đang có giá trị. Hãy chuyển bảng về JSON ở trang "Cột vật lý (chuyển đổi cách lưu)" trước. Cột chưa có giá trị nào thì đổi được.',
+        'storage_type_change_refused' => 'Không thể đổi loại của cột ":column" ở bảng lưu bằng cột vật lý (:old → :new).',
+        'storage_type_change_refused_import' => 'Các nội dung khác của mẫu cũng chưa được nhập (chưa có gì thay đổi).',
         'column_type_not_allowed' => 'Không thể tạo cột mới với loại cột này (loại cột của plugin chỉ tạo được khi bật "Loại cột (plugin)" trong quản lý chức năng).',
         'assign_me' => 'Tôi phụ trách',
         'quickadd' => 'Thêm mới',

@@ -3002,7 +3002,8 @@ IPアドレス: :ip
     ],
     
     'custom_column' => [
-        'storage_type_change_refused' => '物理列のテーブルでは、値の入っている列「:column」の種類は変えられません。「物理列（保存方式の変換）」の画面でテーブルを JSON に戻してから変えてください。値が 1 件もなければ変えられます。',
+        'storage_type_change_refused' => '列「:column」の種類は、物理列のテーブルでは変えられません（:old → :new）。',
+        'storage_type_change_refused_import' => 'テンプレートのほかの内容も取りこんでいません（何も変えていません）。',
         'column_type_not_allowed' => 'この列の種類では、新しい列を作れません（プラグインの列の種類は、機能の管理で「列の種類（プラグイン）」を使うにしたときだけ作れます）。',
         'assign_me' => '私が担当',
         'quickadd' => '新規追加',
