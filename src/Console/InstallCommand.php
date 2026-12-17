@@ -230,7 +230,7 @@ class InstallCommand extends AdminInstallCommand
         $base = base_path();
         $this->line('');
         $this->info("The queue of this site is \"{$connection}\": notifications and mails wait in it until something runs them. One of:");
-        $this->line("  - a worker that keeps running (supervisor, systemd): php {$base}" . DIRECTORY_SEPARATOR . 'artisan queue:work --tries=3');
+        $this->line('  - a worker that keeps running (supervisor, systemd): ' . \Exceedone\Exment\Services\QueueWorker::command('--tries=3', "php {$base}" . DIRECTORY_SEPARATOR . 'artisan'));
         $this->line("  - a server where nothing may keep running: cron every minute, * * * * * php {$base}" . DIRECTORY_SEPARATOR . 'artisan schedule:run, and turn on "' . strval(exmtrans('system.queue_by_cron')) . '" in the settings of the search (or QUEUE_CONNECTION=sync in .env: the work is done while the page saves)');
     }
 

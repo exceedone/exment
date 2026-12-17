@@ -121,6 +121,12 @@ class StorageConversionController extends AdminControllerBase
     public function provision(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
+            // the preparation is meant to run in a queue worker; the page disables the button on the sync queue
+            $this->assertQueueWorker();
+            // a step of the table already waits or runs: not twice (the page disables the button too)
+            if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
+            }
             $this->dispatchFor($table, StorageConversionJob::OP_PROVISION);
             return 'message_queued';
         });
@@ -267,7 +273,7 @@ class StorageConversionController extends AdminControllerBase
             if ($step === null) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_retry_nothing'), []);
             }
-            if (in_array($step, [StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
+            if (in_array($step, [StorageConversionJob::OP_PROVISION, StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
                 $this->assertQueueWorker();
             }
             StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
@@ -442,12 +448,20 @@ class StorageConversionController extends AdminControllerBase
         return $back;
     }
 
-    /** The administrator's explicit attestation from the submitted form (all boxes required). */
+    /**
+     * The administrator's explicit attestation from the submitted form: every box and what was done are required
+     * (the page says the same sentence when the browser cannot send the form).
+     *
+     * @throws StorageConversionException
+     */
     protected function attestation(Request $request): DrainAttestation
     {
         $confirmations = [];
         foreach (DrainAttestation::REQUIRED as $code) {
             $confirmations[$code] = $request->boolean('attest_' . $code);
+        }
+        if (in_array(false, $confirmations, true) || trim((string)$request->get('attest_measures')) === '') {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.attest_incomplete')), []);
         }
         $user = \Exment::user();
         return new DrainAttestation(
@@ -459,16 +473,17 @@ class StorageConversionController extends AdminControllerBase
     }
 
     /**
-     * The backfill and the verification go on through the queue, a part at a time. On the sync driver
-     * the job runs inside this request and dispatches the next part from inside itself: one request for
-     * the whole table, which times out on a large one. Refused before anything changes (ISS00064 H-09).
+     * The preparation, the backfill and the verification go on through the queue (the backfill and the
+     * verification a part at a time). On the sync driver the job runs inside this request and dispatches
+     * the next part from inside itself: one request for the whole table, which times out on a large one.
+     * Refused before anything changes (ISS00064 H-09), with the same sentence the page shows.
      *
      * @throws StorageConversionException
      */
     protected function assertQueueWorker(): void
     {
         if (StorageConversionStatus::queueRunsInline()) {
-            throw new StorageConversionException('the queue runs jobs inside the request (QUEUE_CONNECTION=sync): set a queue driver and run a worker (php artisan queue:work) for the backfill and the verification', []);
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()])), []);
         }
     }
 

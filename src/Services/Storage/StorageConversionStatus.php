@@ -152,7 +152,25 @@ final class StorageConversionStatus
             'runs' => $runs,
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
+            'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
         ];
+    }
+
+    /**
+     * Whether the table reads physical because it was created so (PhysicalTableInitializer: initializing -> physical_read),
+     * not because it was converted (awaiting_confirmation -> physical_read by the cutover). The last step into
+     * physical_read of the history says it; no history: not known, false.
+     */
+    public static function createdPhysical(int $tableId): bool
+    {
+        if (!DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
+            return false;
+        }
+        $from = DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
+            ->where('to_state', \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ)
+            ->whereColumn('from_state', '<>', 'to_state')
+            ->orderByDesc('id')->value('from_state');
+        return $from === \Exceedone\Exment\Enums\StorageState::INITIALIZING;
     }
 
     /**
