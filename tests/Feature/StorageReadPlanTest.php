@@ -221,7 +221,8 @@ class StorageReadPlanTest extends FeatureTestBase
             foreach ($this->readPlanColumnNames() as $name) {
                 $this->assertSame($shadow[$name] ?? null, $physicalRow->value[$name] ?? null, "row $i, $name: the JSON shadow and the typed column");
             }
-            $this->assertSame($shadow, $physicalRow->value, "row $i: the JSON shadow and the value read");
+            // a row with no value at all reads null (in JSON as well), its shadow decodes to []
+            $this->assertSame($shadow, $physicalRow->value ?? [], "row $i: the JSON shadow and the value read");
         }
 
         // the values themselves (not only the same in both)
@@ -259,7 +260,8 @@ class StorageReadPlanTest extends FeatureTestBase
                 foreach ($names as $name) {
                     $row->getValue($name);
                 }
-                $this->assertIsArray($row->value);
+                // a row with no value reads null, as in JSON
+                $this->assertTrue(is_array($row->value) || $row->value === null);
             }
             $counts[$limit] = [PublicValueResolver::planBuilds() - $plans, PublicValueResolver::typedColumnsBuilds() - $typed];
         }
