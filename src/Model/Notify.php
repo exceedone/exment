@@ -878,8 +878,10 @@ class Notify extends ModelBase
 
         $mail_send_log_table = CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG);
 
-        // if already send notify in 1 minutes, continue.
-        if ($checkHistory && $custom_value && $mail_template) {
+        // if already send notify in the minutes of exment.notify_saved_skip_minutes, continue.
+        // 0 (the default): not checked, every save is told, as in 7.3
+        $skip_mitutes = static::savedSkipMinutes();
+        if ($checkHistory && $skip_mitutes > 0 && $custom_value && $mail_template) {
             $preloadKey = $this->sentHistoriesKey($mail_template, $custom_table, $custom_value);
             if (isset($this->sentHistories[$preloadKey]) && !is_nullorempty($user->id())) {
                 // read for all the users at once (preloadSentHistories)
@@ -900,9 +902,7 @@ class Notify extends ModelBase
             }
 
             foreach ($mail_send_histories as $mail_send_log) {
-                // If user were sending within 5 minutes, false
-                // (int): read from .env as a string, which Carbon 3 refuses
-                $skip_mitutes = (int) config('exment.notify_saved_skip_minutes', 5);
+                // If user were sending within the minutes, false
                 $send_datetime = (new Carbon($mail_send_log->getValue('send_datetime')))
                     ->addMinutes($skip_mitutes);
                 $now = Carbon::now();
@@ -932,7 +932,7 @@ class Notify extends ModelBase
      */
     protected function preloadSentHistories($mail_template, $custom_table, $custom_value, $users, $last_mail_send_log_id = null): void
     {
-        if (!$custom_value || !$mail_template || !$custom_table) {
+        if (!$custom_value || !$mail_template || !$custom_table || static::savedSkipMinutes() <= 0) {
             return;
         }
         $ids = [];
@@ -965,6 +965,21 @@ class Notify extends ModelBase
             }
         }
         $this->sentHistories[$this->sentHistoriesKey($mail_template, $custom_table, $custom_value)] = $byUser;
+    }
+
+    /**
+     * The minutes a notification of a saved record is not sent again to the same user for the same
+     * record (exment.notify_saved_skip_minutes). 0 or less: not checked.
+     *
+     * Until 8.0 the mail sent log had no record (MailChannel gave parent_id and parent_type to
+     * setValue(), which drops them), so this check never stopped a mail: every save was told. When
+     * the log got its record, the "updated" notification within 5 minutes of the "created" one (and
+     * of the update before) was no longer sent, so it is off unless a site sets the minutes.
+     */
+    public static function savedSkipMinutes(): int
+    {
+        // (int): read from .env as a string, which Carbon 3 refuses
+        return (int) config('exment.notify_saved_skip_minutes', 0);
     }
 
     /**

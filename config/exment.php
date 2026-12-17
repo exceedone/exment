@@ -610,9 +610,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | The time to send an email again when sending an email to the same data before.
+    | 0 (default): every save is told (as in 7.3). With 5, a save within 5 minutes
+    | of the mail before for the same record (the "created" one too) is not told.
     |
     */
-    'notify_saved_skip_minutes' => env('EXMENT_NOTIFY_SAVED_SKIP_MINUTES', 5),
+    'notify_saved_skip_minutes' => env('EXMENT_NOTIFY_SAVED_SKIP_MINUTES', 0),
 
     /*
     |--------------------------------------------------------------------------
