@@ -76,6 +76,23 @@ class PublicFormPageCoverageTest extends FeatureTestBase
             ->assertDontSee($message, false);
     }
 
+    /**
+     * The public form page has no #pjax-container. A form with the attribute pjax-container is sent by
+     * the submit handler of pjax, which throws for the missing container (an error in the console);
+     * the browser then posts the form itself. The form of the page is a plain form.
+     */
+    public function testTheFormIsNotSentByPjax(): void
+    {
+        $html = $this->get($this->publicForm()->getUrl())
+            ->assertStatus(200)
+            ->getContent();
+
+        $this->assertGreaterThan(0, preg_match_all('/<form\b[^>]*>/i', $html, $matches));
+        foreach ($matches[0] as $tag) {
+            $this->assertStringNotContainsString('pjax-container', $tag);
+        }
+    }
+
     protected function publicForm(): PublicForm
     {
         $form = CustomForm::getDefault(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT));
