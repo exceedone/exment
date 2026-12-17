@@ -945,15 +945,9 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     protected function firstColumnsOfTable(): \Illuminate\Support\Collection
     {
         $tableId = $this->custom_table_id;
-        $skip = [
-            \Exceedone\Exment\Enums\ColumnType::TEXTAREA,
-            \Exceedone\Exment\Enums\ColumnType::EDITOR,
-            \Exceedone\Exment\Enums\ColumnType::FILE,
-            \Exceedone\Exment\Enums\ColumnType::IMAGE,
-        ];
         return CustomColumn::query()
             ->where('custom_table_id', $tableId)
-            ->whereNotIn('column_type', $skip)
+            ->whereNotIn('column_type', static::notAutoColumnTypes())
             ->orderBy('order')
             ->orderBy('id')
             ->take(static::AUTO_COLUMN_COUNT)
@@ -961,15 +955,36 @@ class CustomView extends ModelBase implements Interfaces\TemplateImporterInterfa
     }
 
     /**
+     * The column types that do not fit a list: never given to a list by Exment (long text, editor,
+     * file, image).
+     *
+     * @return string[]
+     */
+    public static function notAutoColumnTypes(): array
+    {
+        return [
+            \Exceedone\Exment\Enums\ColumnType::TEXTAREA,
+            \Exceedone\Exment\Enums\ColumnType::EDITOR,
+            \Exceedone\Exment\Enums\ColumnType::FILE,
+            \Exceedone\Exment\Enums\ColumnType::IMAGE,
+        ];
+    }
+
+    /**
      * Whether the column page offers "add to the default view" switched on for a new column of the
      * table: only while the list of the table is a view of all the data whose columns are still the
      * ones Exment gave it (or is not made yet), and it shows fewer than AUTO_COLUMN_COUNT columns of
-     * the table. Any other view: off, as before.
+     * the table. Any other view: off, as before. A column of a type that does not fit a list (long
+     * text, editor, file, image) is always offered off.
      *
      * @param mixed $tableObj table_name, object or id
+     * @param string|null $columnType the type of the new column; null: not chosen yet
      */
-    public static function addsNewColumnByDefault($tableObj): bool
+    public static function addsNewColumnByDefault($tableObj, ?string $columnType = null): bool
     {
+        if (!is_null($columnType) && in_array($columnType, static::notAutoColumnTypes(), true)) {
+            return false;
+        }
         $tableObj = CustomTable::getEloquent($tableObj);
         if (!isset($tableObj)) {
             return false;
