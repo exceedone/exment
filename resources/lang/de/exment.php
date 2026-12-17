@@ -2908,6 +2908,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_column' => [
+        'storage_type_change_refused' => 'In einer Tabelle mit physischen Spalten kann der Typ der Spalte ":column" nicht geändert werden, solange sie Werte enthält. Wandeln Sie die Tabelle zuerst auf der Seite „Typisierte Spalten (Speicherumwandlung)“ in JSON zurück. Eine Spalte ohne Werte kann ihren Typ ändern.',
         'column_type_not_allowed' => 'Mit diesem Spaltentyp kann keine neue Spalte angelegt werden (Spaltentypen von Plugins nur, wenn „Spaltentypen (Plugins)“ in der Funktionsverwaltung aktiv ist).',
         'assign_me' => 'Mir zuweisen',
         'quickadd' => 'Neu hinzufügen',

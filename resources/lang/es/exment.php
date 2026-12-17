@@ -2908,6 +2908,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     'custom_column' => [
+        'storage_type_change_refused' => 'En una tabla con columnas físicas, el tipo de la columna ":column" no puede cambiar mientras tenga valores. Primero vuelva la tabla a JSON en la página «Columnas tipadas (conversión de almacenamiento)». Una columna sin valores sí puede cambiar de tipo.',
         'column_type_not_allowed' => 'No se puede crear una columna nueva de este tipo (los tipos de columna de los plugins solo cuando «Tipos de columna (plugins)» está activado en la gestión de funciones).',
         'assign_me' => 'Asignarme',
         'quickadd' => 'Agregar nuevo',

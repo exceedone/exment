@@ -34,7 +34,8 @@ use Illuminate\Support\Facades\DB;
  *
  * What the application permits and what is refused here (before anything is mutated):
  *   - column_type and column_name cannot be edited by the screen (display only after creation); a changed
- *     value reaching the model anyway (template import, API) is refused;
+ *     column_name reaching the model anyway (template import, API) is refused; a changed column_type is allowed
+ *     while no row holds a value for the column (its typed column is made again), else refused with what to do;
  *   - a single-valued column whose type has no physical type is refused at creation;
  *   - switching multiple_enabled is allowed only while NO row holds a value for the column (a value would
  *     have to move between the typed column and a JSON list; that data migration is not implemented), so
@@ -100,12 +101,14 @@ final class PhysicalColumnLifecycle
         }
 
         // update
-        foreach (['column_type', 'column_name'] as $immutable) {
-            if ($column->isDirty($immutable)) {
-                throw new StorageConversionException("column change refused: $immutable cannot change on a table that reads physical", ['column' => $column->column_name]);
-            }
+        if ($column->isDirty('column_name')) {
+            throw new StorageConversionException('column change refused: column_name cannot change on a table that reads physical', ['column' => $column->column_name]);
         }
         $old = (new CustomColumn())->forceFill($column->getOriginal());
+        if ($column->isDirty('column_type')) {
+            $this->changeTypeWhileEmpty($table, $old, $column, $generation);
+            return;
+        }
         $wasMulti = $old->isMultipleEnabled();
         $isMulti = $column->isMultipleEnabled();
         if ($wasMulti === $isMulti) {
@@ -129,6 +132,45 @@ final class PhysicalColumnLifecycle
         } else {
             // multi -> single: the typed column must exist before the metadata says single-valued
             $this->addTyped($table, $column, $generation);
+        }
+    }
+
+    /**
+     * The type of a column changes (a template imported again, a plugin, the API; the screen does not offer it): allowed
+     * while no row holds a value for the column - its typed column is dropped and added again with the new type, and so
+     * is its search index column - else refused, with what to do (the table back to JSON first). The JSON shadow needs
+     * nothing: no row has the column.
+     *
+     * @throws StorageConversionException
+     */
+    private function changeTypeWhileEmpty(CustomTable $table, CustomColumn $old, CustomColumn $column, int $generation): void
+    {
+        $refuse = function (string $reason) use ($column) {
+            throw new StorageConversionException(strval(exmtrans('custom_column.storage_type_change_refused', ['column' => strval($column->column_view_name ?: $column->column_name)])), [
+                'column' => $column->column_name,
+                'reason' => $reason,
+            ]);
+        };
+        if ($old->isMultipleEnabled() !== $column->isMultipleEnabled()) {
+            $refuse('the type and single-valued / multi-valued change together');
+        }
+        if ($this->holdsValues($table, (string)$column->column_name)) {
+            $refuse('the column holds values');
+        }
+        if (!$column->isMultipleEnabled() && PhysicalColumnType::of($column) === null) {
+            $refuse('the new type has no typed column');
+        }
+        if (boolval($old->index_enabled) && !$old->isMultipleEnabled()) {
+            $this->schema->dropIndexColumnDdl($table, $old);
+        }
+        if (!$old->isMultipleEnabled() && !empty($column->suuid) && PhysicalColumnType::of($old) !== null) {
+            $this->schema->dropColumnDdl($table, (string)$column->suuid);
+        }
+        if (!$column->isMultipleEnabled()) {
+            $this->addTyped($table, $column, $generation);
+            if (boolval($column->index_enabled)) {
+                $this->schema->addIndexColumnDdl($table, $column);
+            }
         }
     }
 

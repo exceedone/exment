@@ -3001,6 +3001,7 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'custom_column' => [
+        'storage_type_change_refused' => 'On a table stored in columns, the type of the column ":column" cannot change while it holds values. Return the table to JSON on the page "Typed columns (storage conversion)" first. A column without any value can change its type.',
         'column_type_not_allowed' => 'A new column of this column type cannot be made (the column types of plugins only while "Column types (plugins)" is on in Feature management).',
         'assign_me' => 'Assign to me',
         'quickadd' => 'Add new',
