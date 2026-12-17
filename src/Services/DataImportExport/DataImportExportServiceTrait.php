@@ -189,21 +189,39 @@ trait DataImportExportServiceTrait
             return $this->pluginExportAction->execute();
         }
 
-        // the date and times in the time zone of the site, or of the user when chosen (ISS02835)
-        $datalist = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action) {
+        // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
+        // The rows are read while the file is written (exportDatalist), so the file is made inside.
+        $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
             if ($action == 'view_export' && isset($this->viewExportAction)) {
-                return $this->viewExportAction->datalist();
+                $datalist = $this->exportDatalist($this->viewExportAction);
+            } else {
+                $datalist = $this->exportDatalist($this->exportAction);
             }
-            return $this->exportAction->datalist();
-        });
 
-        $files = $formatObj
-            ->datalist($datalist)
-            ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
-            ->createFile();
+            return $formatObj
+                ->datalist($datalist)
+                ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
+                ->createFile();
+        });
 
         /** @phpstan-ignore-next-line  */
         $formatObj->sendResponse($files);
+    }
+
+    /**
+     * The sheets of an export. An action that can give its rows one at a time (datalistLazy: the
+     * data of a table, a view) gives them while the file is written, a batch of records after
+     * the other; the others give them all, as before.
+     *
+     * @param mixed $exportAction
+     * @return mixed
+     */
+    protected function exportDatalist($exportAction)
+    {
+        if (is_object($exportAction) && method_exists($exportAction, 'datalistLazy')) {
+            return $exportAction->datalistLazy();
+        }
+        return $exportAction->datalist();
     }
 
     /**
@@ -312,6 +330,13 @@ trait DataImportExportServiceTrait
             ];
         }
 
+        // the settings of the import given as a file beside the data ("##setting##.csv" of the zip
+        // of an export): the same rows as the sheet of settings the import from the screen reads
+        $settingFile = array_get($options, 'setting_file');
+        if (is_string($settingFile) && $settingFile !== '' && !array_key_exists(Define::SETTING_SHEET_NAME, $datalist)) {
+            $datalist[Define::SETTING_SHEET_NAME] = $this->readSettingFile($settingFile);
+        }
+
         $result = $this->importAction->importChunk($datalist, $options);
 
         if (boolval(array_get($result, 'result'))) {
@@ -327,6 +352,25 @@ trait DataImportExportServiceTrait
     }
 
     /**
+     * The rows of a csv file of import settings ("##setting##.csv").
+     *
+     * @return array<mixed>
+     */
+    protected function readSettingFile(string $path): array
+    {
+        $formatObj = FormatBase::getFormatClass('csv', ExportImportLibrary::SP_OUT, false);
+        $formatObj
+            ->background()
+            ->filebasename(Define::SETTING_SHEET_NAME);
+
+        /** @var Xlsx $formatObj the formats have getDataTable() */
+        $datalist = $formatObj->getDataTable($path, ['checkCount' => false]);
+        $rows = is_array($datalist) ? ($datalist[Define::SETTING_SHEET_NAME] ?? null) : null;
+
+        return is_array($rows) ? $rows : [];
+    }
+
+    /**
      * execute export background
      */
     // @phpstan-ignore-next-line
@@ -335,8 +379,7 @@ trait DataImportExportServiceTrait
         \Exment::setTimeLimitLong();
         $formatObj = $this->getFormatClass(ExportImportLibrary::PHP_SPREAD_SHEET, true);
 
-        $datalist = $this->exportAction->datalist();
-        $datacount = $this->exportAction->getCount();
+        $datalist = $this->exportDatalist($this->exportAction);
 
         $files = $formatObj
             ->output_aszip(false)
@@ -344,6 +387,9 @@ trait DataImportExportServiceTrait
             ->datalist($datalist)
             ->filebasename($this->filebasename() ?? $this->exportAction->filebasename())
             ->createFile();
+
+        // the rows are read while the file is written: the count is known now
+        $datacount = $this->exportAction->getCount();
 
         if ($datacount == 0 && boolval(array_get($options, 'breakIfEmpty', false))) {
             return [

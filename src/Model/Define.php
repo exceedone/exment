@@ -17,6 +17,15 @@ class Define
 {
     public const COMPOSER_PACKAGE_NAME = 'exceedone/exment';
     public const COMPOSER_PACKAGE_NAME_EXMENT_ADMIN = 'exceedone/exment-admin-core';
+    /**
+     * The Composer v2 metadata of exceedone/exment (tagged versions; minified "composer/2.0"):
+     * what the new version notice reads first. It shows a new version within minutes of its tag.
+     */
+    public const COMPOSER_VERSION_CHECK_URL_P2 = 'https://repo.packagist.org/p2/exceedone/exment.json';
+    /**
+     * The package page JSON of packagist.org: read only when the p2 metadata cannot be read
+     * (it may show a new version some hours later).
+     */
     public const COMPOSER_VERSION_CHECK_URL = 'https://packagist.org/packages/exceedone/exment.json';
     // A static JSON file in the WordPress REST API format (the WordPress path /wp-json/wp/v2/posts redirects here).
     // It takes no query, so Exment picks the news itself (News::filterItems()).

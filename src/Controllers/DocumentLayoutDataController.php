@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DocumentLayout;
@@ -19,6 +20,7 @@ use Symfony\Component\HttpFoundation\Response;
  * The document buttons of the data page (forms without templates, phase F4):
  *
  * - GET  data/{table}/{id}/document/{layout}        the PDF, shown and not kept (the preview).
+ *   One that cannot be made: a page that says why for a browser, JSON or text for a script.
  *   For a user who may read the record; a draft only for a user who may change the table.
  * - POST data/{table}/{id}/document/{layout}/issue  the PDF kept as an attachment of the record,
  *   with its SHA-256 (DocumentIssues). For a user who may change the record.
@@ -43,7 +45,7 @@ class DocumentLayoutDataController extends Controller
         try {
             $pdf = DocumentPrinter::pdf($layout, $value, true);
         } catch (DocumentRenderException $e) {
-            return response($e->getMessage(), $e->isDenied() ? 403 : 422, ['Content-Type' => 'text/plain; charset=UTF-8']);
+            return static::previewRefused($request, $e, $value);
         }
         return response($pdf->content, 200, [
             'Content-Type' => 'application/pdf',
@@ -124,6 +126,32 @@ class DocumentLayoutDataController extends Controller
             return response()->json(['result' => false, 'message' => $e->getMessage()], $e->isDenied() ? 403 : 422);
         }
         return response()->json(['result' => true, 'html' => $html], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    /**
+     * A preview that cannot be made (no issuer yet, the seal not allowed, too many lines...): the
+     * preview opens in a tab of its own, so a browser gets a page that says why, with the way to the
+     * settings of the issuer when that is what is missing (not a tab with only a line of text).
+     * Scripts get JSON (they ask for it) or the text as before; the status is the same (403 / 422).
+     */
+    protected static function previewRefused(Request $request, DocumentRenderException $e, CustomValue $value): Response
+    {
+        $status = $e->isDenied() ? 403 : 422;
+        if ($request->expectsJson() || $request->ajax()) {
+            return response()->json(['result' => false, 'reason' => $e->reason(), 'message' => $e->getMessage()], $status);
+        }
+        if (!str_contains(strtolower(strval($request->headers->get('Accept'))), 'text/html')) {
+            return response($e->getMessage(), $status, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+        $user = \Exment::user();
+        $html = view('exment::document_layout.preview_error', [
+            'reason' => $e->reason(),
+            'message' => $e->getMessage(),
+            'may_set_issuer' => isset($user) && $user->hasPermission(Permission::SYSTEM),
+            'issuer_url' => admin_url('document_issuer'),
+            'back_url' => $value->getUrl(),
+        ])->render();
+        return response($html, $status, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'no-store']);
     }
 
     /**

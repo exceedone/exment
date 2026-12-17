@@ -106,7 +106,7 @@ class AdminNotices
                 continue;
             }
             $plugin = Features::pluginOf($key);
-            if (isset($plugin, $plugin->created_at, $since) && !\Carbon\Carbon::parse(strval($plugin->created_at))->lt($since)) {
+            if (isset($plugin, $plugin->created_at, $since) && !Features::dateOf($plugin->created_at)->lt($since)) {
                 continue;
             }
             $names[] = $key;

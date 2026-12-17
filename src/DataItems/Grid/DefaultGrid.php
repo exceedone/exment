@@ -87,6 +87,14 @@ class DefaultGrid extends GridBase
         // create grid
         $this->setGrid($grid);
 
+        // A sort by something that is not a column of the list (a hand-made
+        // url, the key of a header cell, a column the view no longer has):
+        // dropped, and the list keeps the order it has without a sort.
+        if ($this->dropUnknownSort($grid) && !$this->modal) {
+            $this->custom_view->sortModel($grid->model());
+            \Exceedone\Exment\Services\ListOrder::applyDefault($grid->model(), $this->custom_table, $this->custom_view);
+        }
+
         // manage row action
         $this->manageRowAction($grid);
 
@@ -284,6 +292,61 @@ class DefaultGrid extends GridBase
 
 
     /**
+     * Take a sort the grid cannot do out of the request.
+     *
+     * The grid (Grid\Model::setSort()) sorts by a column of the list through
+     * its sort callback. Any other value of `_sort[column]` goes to the query
+     * as it is: `orderBy('<value>')`. Laravel quotes it as a column name, so
+     * nothing but a column name can get in, but a name the table does not
+     * have - the `ckey_...` key of a header cell, a column taken out of the
+     * view since the url was saved - stops the list with an SQL error
+     * ("Unknown column") instead of showing it.
+     *
+     * Kept: the sort name of a column of the grid (what the headers send),
+     * and a column of the table itself (`id`, `created_at`, ...,
+     * `<table>.id`, `value->...`), which sorted before and still does.
+     *
+     * @param Grid $grid the grid, with its columns set
+     * @return bool true when the sort was dropped
+     */
+    protected function dropUnknownSort($grid): bool
+    {
+        $name = $grid->model()->getSortName();
+        $sort = request()->get($name);
+        if (!is_array($sort) || empty($sort['column']) || empty($sort['type'])) {
+            return false;
+        }
+        $column = $sort['column'];
+        if (is_string($column)) {
+            foreach ($grid->columns() as $gridColumn) {
+                if ($gridColumn->getSortName() == $column) {
+                    return false;
+                }
+            }
+
+            // a column of the table, with or without the name of the table
+            $db_table_name = getDBTableName($this->custom_table);
+            $target = $column;
+            $prefix = $db_table_name . '.';
+            if (strpos($target, $prefix) === 0) {
+                $target = substr($target, strlen($prefix));
+            }
+            $target = explode('->', $target)[0];
+            if ($target !== '' && strpos($target, '.') === false) {
+                $columns = \Schema::connection($grid->model()->eloquent()->getConnectionName())->getColumnListing($db_table_name);
+                if (in_array(strtolower($target), array_map('strtolower', $columns), true)) {
+                    return false;
+                }
+            }
+        }
+
+        request()->query->remove($name);
+        request()->request->remove($name);
+        return true;
+    }
+
+
+    /**
      * The key the grid tools keep their browser-side state under: pinned
      * columns and density (localStorage), the grouping, folded groups, the
      * page filter and the refresh interval (sessionStorage).
@@ -301,6 +364,26 @@ class DefaultGrid extends GridBase
     {
         $user_id = \Exment::getUserId();
         return $custom_table->table_name . (isset($user_id) ? '.u' . $user_id : '');
+    }
+
+    /**
+     * The key the per-view part of that state is kept under: the pinned
+     * columns and the grouping column (both localStorage). A view lists its
+     * own columns, so a choice made on one view of a table says nothing
+     * about another one - keyed by table alone, setting it on one view threw
+     * away what had been set on the other (#3022).
+     *
+     * @param CustomTable $custom_table
+     * @param CustomView|null $custom_view
+     * @return string
+     */
+    public static function gridViewStorageKey(CustomTable $custom_table, ?CustomView $custom_view): string
+    {
+        $key = static::gridStorageKey($custom_table);
+        if (!isset($custom_view) || empty($custom_view->suuid)) {
+            return $key;
+        }
+        return $key . '.v' . $custom_view->suuid;
     }
 
     /**
@@ -647,8 +730,9 @@ class DefaultGrid extends GridBase
             $tools->append(new GridTools\GridFilterChips($this->custom_table, $this->filterChipPairs));
             $tools->append(new GridTools\GridColumnVisibility($grid));
             $storageKey = static::gridStorageKey($this->custom_table);
-            $tools->append(new GridTools\GridColumnPin($grid, $storageKey));
-            $tools->append(new GridTools\GridGroupBy($grid, $storageKey));
+            $viewStorageKey = static::gridViewStorageKey($this->custom_table, $this->custom_view);
+            $tools->append(new GridTools\GridColumnPin($grid, $storageKey, $viewStorageKey));
+            $tools->append(new GridTools\GridGroupBy($grid, $storageKey, $viewStorageKey));
             $tools->append(new GridTools\GridDensity());
             $tools->append(new GridTools\GridKeyboard());
             $tools->append(new GridTools\GridAutoRefresh($storageKey));

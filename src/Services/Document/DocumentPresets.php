@@ -17,8 +17,11 @@ use Exceedone\Exment\Model\DocumentLayout;
  * A column may be "<select_table column>.<column>" (the name of the customer). A part without its
  * columns is left out (no lines: no table of the lines and no tax).
  *
- * What the issuer shows follows the kind: the registration number on a delivery note, an invoice
- * and a receipt; the bank account on an invoice only (DocumentIssuerCheck asks for the same).
+ * What the issuer shows follows the kind: the bank account on an invoice only. The registration
+ * number on every kind: an invoice and a receipt need it (a qualified invoice; DocumentIssuerCheck
+ * asks for it there and on a delivery note), a quote and an order print it when the issuer has one,
+ * as many businesses do on all their documents (not needed there, so not asked for; a layout may
+ * leave it out). The issuer is on the right of its row on every kind.
  */
 class DocumentPresets
 {
@@ -37,8 +40,8 @@ class DocumentPresets
     ];
 
     protected const ISSUER_FIELDS = [
-        'quote' => ['name', 'postal_code', 'address', 'tel', 'email'],
-        'order' => ['name', 'postal_code', 'address', 'tel', 'email'],
+        'quote' => ['name', 'postal_code', 'address', 'tel', 'email', 'registration_number'],
+        'order' => ['name', 'postal_code', 'address', 'tel', 'email', 'registration_number'],
         'delivery' => ['name', 'postal_code', 'address', 'tel', 'registration_number'],
         'invoice' => ['name', 'postal_code', 'address', 'tel', 'email', 'registration_number'],
         'receipt' => ['name', 'postal_code', 'address', 'tel', 'registration_number'],
@@ -168,8 +171,8 @@ class DocumentPresets
 
         // the right: the issuer, and its seal (over the name on an invoice and a receipt)
         $overName = boolval($options['seal'] ?? true) && in_array($kind, self::SEAL_OVER_NAME, true) && boolval($options['seal_over_name'] ?? true);
-        // over the name: the issuer on the right, so that its name ends where the seal is
-        $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind]] + ($overName ? ['align' => 'right'] : [])];
+        // the issuer on the right on every kind (with the seal over the name, its name ends where the seal is)
+        $right = [['type' => 'issuer', 'show' => self::ISSUER_FIELDS[$kind], 'align' => 'right']];
         if (boolval($options['seal'] ?? true)) {
             $right[] = $overName
                 ? ['type' => 'seal', 'width_mm' => 12, 'overlap' => true, 'offset_x_mm' => 0, 'offset_y_mm' => 0, 'opacity' => 75]

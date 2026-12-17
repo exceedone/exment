@@ -65,6 +65,11 @@ class TemplateController extends AdminControllerBase
             if (!$login_user || !$login_user->hasPermission(Permission::SYSTEM)) {
                 abort(403);
             }
+            // these routes are open before the login (the install): a user who has passed the
+            // password but not yet the second factor is refused as by the other pages
+            if (\Exceedone\Exment\Services\Auth2factor\Auth2factorService::waiting($login_user)) {
+                abort(403);
+            }
         }
 
         // search from exment api
@@ -323,6 +328,11 @@ class TemplateController extends AdminControllerBase
         if (System::initialized()) {
             $login_user = \Exment::user();
             if (!$login_user || !$login_user->hasPermission(Permission::SYSTEM)) {
+                abort(403);
+            }
+            // these routes are open before the login (the install): a user who has passed the
+            // password but not yet the second factor is refused as by the other pages
+            if (\Exceedone\Exment\Services\Auth2factor\Auth2factorService::waiting($login_user)) {
                 abort(403);
             }
         }

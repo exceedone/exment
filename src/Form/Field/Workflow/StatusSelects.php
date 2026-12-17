@@ -79,7 +79,10 @@ class StatusSelects extends Select
             $this->options(call_user_func($this->options, $this->value, $this, $this->form->model()));
         }
         // @phpstan-ignore-next-line
-        $this->options = array_filter($this->options, 'strlen');
+        $this->options = array_filter($this->options, static function ($option) {
+            // a name read from the database may be null: strlen(null) is deprecated
+            return $option !== null && $option !== '';
+        });
 
         // Whether is show id
         $action_id = null;

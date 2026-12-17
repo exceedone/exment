@@ -503,11 +503,15 @@ return [
         // extra options of the client commands, separated by spaces (each one is escaped), e.g.
         // "--ssl-mode=DISABLED" (MySQL client) or "--skip-ssl-verify-server-cert" (MariaDB client).
         // The TLS files of the PDO options the connection has (MYSQL_ATTR_SSL_CA of .env) are
-        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key when
-        // the options have them; the --ssl-capath of the MariaDB client works only when it is built
-        // with OpenSSL); these options come after them and can change them.
-        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT=false is not given: add e.g.
-        // "--skip-ssl-verify-server-cert" or "--ssl-mode=REQUIRED" here for that.
+        // given to the commands first, as --ssl-ca (and --ssl-capath / --ssl-cert / --ssl-key /
+        // --ssl-cipher when the options have them; the --ssl-capath of the MariaDB client works only
+        // when it is built with OpenSSL); these options come after them and can change them.
+        // MYSQL_ATTR_SSL_VERIFY_SERVER_CERT, when the options have it (true or false), is given as
+        // --ssl-verify-server-cert / --skip-ssl-verify-server-cert (MariaDB client) or
+        // --ssl-mode=VERIFY_IDENTITY / --ssl-mode=REQUIRED (MySQL client). When it is false, the CA
+        // (--ssl-ca / --ssl-capath) is not given: the clients check the chain with it, PDO does not.
+        // Without any TLS option, PDO connects without TLS, but the MariaDB client 11.4 or later uses
+        // TLS by default: it is given --skip-ssl (unless these options have a TLS option, e.g. --ssl).
         'dump_options' => env('EXMENT_DB_DUMP_OPTIONS'),
         'restore_options' => env('EXMENT_DB_RESTORE_OPTIONS'),
         'def_file' => 'table_definition.sql',
@@ -716,6 +720,34 @@ return [
     |
     */
     'custom_value_filter_ajax' => env('EXMENT_CUSTOM_VALUE_FILTER_AJAX', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sort of date columns
+    |--------------------------------------------------------------------------
+    |
+    | A date / datetime / time column with the search index is sorted by its index
+    | column as it is (the text 'YYYY-MM-DD' ...), so the index is used.
+    | true: sort by CAST(<column> AS date / datetime / time) as before
+    | (for a site that holds values in another form, written without a save).
+    |
+    */
+    'sort_date_cast' => env('EXMENT_SORT_DATE_CAST', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sort and range filters of number columns
+    |--------------------------------------------------------------------------
+    |
+    | A number column (integer, decimal, currency) with the search index is sorted
+    | and filtered by its numeric index column (column_<id>_n) where the table has
+    | it, so the index is used. The column is made when a search index is newly made
+    | and by "php artisan exment:index-numeric"; never by an update.
+    | true: CAST(<column> AS signed / decimal) everywhere, as before (the numeric
+    | index columns are still made, not read).
+    |
+    */
+    'sort_number_cast' => env('EXMENT_SORT_NUMBER_CAST', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -1204,6 +1236,18 @@ return [
     |
     */
     'export_library' => env('EXMENT_EXPORT_LIBRARY'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | export batch size
+    |--------------------------------------------------------------------------
+    |
+    | The rows of an export of all data are read and written this many at a time
+    | (by their ids, without OFFSET), so a large table is exported with flat memory.
+    | 0: the previous way (pages of 100 with OFFSET, every row kept until the file is written).
+    |
+    */
+    'export_batch_size' => env('EXMENT_EXPORT_BATCH_SIZE', 1000),
 
     /*
     |--------------------------------------------------------------------------

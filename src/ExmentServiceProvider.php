@@ -145,6 +145,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MaintenanceCommand::class,
         \Exceedone\Exment\Console\ScheduleStatusCommand::class,
         \Exceedone\Exment\Console\ScheduledJobFinishCommand::class,
+        \Exceedone\Exment\Console\IndexNumericCommand::class,
     ];
 
 
@@ -498,6 +499,13 @@ class ExmentServiceProvider extends ServiceProvider
      */
     public function register()
     {
+        // PhpSpreadsheet 1.30.9 (1.x, no longer supported upstream) prints a one-time
+        // E_USER_DEPRECATED "This branch of PhpSpreadsheet is deprecated" on the first new Spreadsheet().
+        // Its own switch silences that notice only; a site that defines the constant first wins.
+        if (!defined('PHPSPREADSHEET_SILENCE_DEPRECATION')) {
+            define('PHPSPREADSHEET_SILENCE_DEPRECATION', true);
+        }
+
         parent::register();
         require_once(__DIR__ . '/Services/Helpers.php');
 
@@ -564,6 +572,9 @@ class ExmentServiceProvider extends ServiceProvider
         // maintenance (the restore has the site down), the session and the database. The other
         // requests go on to the maintenance as before.
         $kernel->prependMiddleware(\Exceedone\Exment\Middleware\BackupRestoreGuard::class);
+        // a site not installed whose .env cannot be written: a page that says so, before the
+        // session and the cookies (AppKey::ensure)
+        $kernel->prependMiddleware(\Exceedone\Exment\Middleware\EnvNotWritable::class);
 
         // Exment's API routes use the "api" group and its "api" rate limiter (RouteServiceProvider).
         // The Laravel 10 app Kernel had "throttle:api" in that group; Laravel 11+ adds it only when

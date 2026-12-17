@@ -5,9 +5,10 @@ namespace Exceedone\Exment\Tests\Unit;
 use Exceedone\Exment\Form\Field\Checkboxone;
 
 /**
- * Exment 7.3 is built on admin-core 2.x (ISS02862 B5): no iCheck is loaded, and the date
- * pickers of Exment's own scripts are flatpickr. The old paths stay for a page (a plugin) that
- * still loads the old plugins.
+ * Exment 7.3 is written for admin-core 2 (ISS02862 B5): Exment itself loads no iCheck, and the
+ * date pickers of Exment's own scripts are flatpickr. The old paths stay for a page that still
+ * loads the old plugins: the released admin-core 2.1.x does (its check box, radio and date fields
+ * load iCheck and the datetimepicker), the branch 2.x of admin-core does not.
  *
  * The scripts are javascript the test runner does not execute; this reads the sources.
  */
@@ -44,7 +45,12 @@ class AdminCoreTwoTest extends UnitTestBase
     {
         foreach (['src/Web/ts/common.ts', 'public/vendor/exment/js/common.js'] as $path) {
             $source = $this->read($path);
-            $this->assertMatchesRegularExpression('/if \(typeof (\(window as any\)|window)\.flatpickr === \'function\'\) \{\s*CommonEvent\.addFlatpickrs\(SELECTOR\);/', $source, $path);
+            // an admin-core without the old datetimepicker: flatpickr for every date input of Exment
+            $this->assertMatchesRegularExpression('/if \(typeof (\(\$ as any\)|\$)\.fn\.datetimepicker !== \'function\'\) \{\s*CommonEvent\.addFlatpickrs\(SELECTOR\);/', $source, $path);
+            // the released admin-core 2.1.x loads both: its date fields keep their datetimepicker, and
+            // flatpickr is only for the inputs Exment writes itself (one picker for an input)
+            $this->assertStringContainsString('CommonEvent.addFlatpickrs(CommonEvent.OWN_DATE_INPUT_SELECTOR);', $source, $path);
+            $this->assertStringContainsString("return 'input[data-column_type=\"date\"]:not([data-add-date])';", $source, $path);
             $this->assertStringContainsString("dateFormat: 'Y-m-d'", $source, $path);
             $this->assertStringContainsString('elem._flatpickr', $source, $path . ': once an input');
         }
@@ -77,11 +83,17 @@ class AdminCoreTwoTest extends UnitTestBase
         }
     }
 
-    public function testTheCiUsesAdminCoreTwo(): void
+    /**
+     * The CI runs on the admin-core a site gets: the newest released v2.x.y tag (what ^2.1.1 takes),
+     * not a branch. (The branch "2.x" has changes that are in no 2.1.x release.)
+     */
+    public function testTheCiUsesTheReleasedAdminCoreTwo(): void
     {
         foreach (['unittest', 'phpstan', 'coverage', 'check-lang'] as $name) {
-            $workflow = $this->read(".github/workflows/{$name}.yml");
-            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: 2\.x\n/', $workflow, $name);
+            $workflow = str_replace("\r\n", "\n", $this->read(".github/workflows/{$name}.yml"));
+            $this->assertStringContainsString("git ls-remote --tags --refs https://github.com/exceedone/exment-admin-core.git 'v2.*'", $workflow, $name);
+            $this->assertMatchesRegularExpression('/repository: exceedone\/exment-admin-core\n(\s+#[^\n]*\n)*\s+ref: \$\{\{ steps\.admincore\.outputs\.ref \}\}\n/', $workflow, $name);
+            $this->assertDoesNotMatchRegularExpression('/^\s+ref: (2\.x|master)\s*$/m', $workflow, $name);
             $this->assertStringContainsString('"dev-master as 2.99.0"', $workflow, $name);
         }
     }

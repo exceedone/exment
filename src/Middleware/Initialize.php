@@ -229,6 +229,28 @@ class Initialize
     }
 
     /**
+     * $options with the TLS options of PDO for MySQL that $from has (MYSQL_ATTR_SSL_*, or
+     * Pdo\Mysql::ATTR_SSL_* on PHP 8.4 or later: the same numbers). A value set to false is kept
+     * (array_key_exists); null, and an empty file or cipher, is not set. Only values of the config
+     * (strings, booleans): the config can be cached (config:cache).
+     *
+     * @param array<mixed> $options
+     * @param array<mixed> $from
+     * @param array<int, string> $except the names to leave as $options has them (e.g. "SSL_CA")
+     * @return array<mixed>
+     */
+    public static function withPdoTlsOptions(array $options, array $from, array $except = []): array
+    {
+        $attributes = \Exceedone\Exment\Database\MySqlConnection::pdoMysqlTlsAttributes();
+        foreach (\Exceedone\Exment\Database\MySqlConnection::pdoMysqlTlsOptions($from) as $name => $value) {
+            if (!in_array($name, $except, true)) {
+                $options[$attributes[$name]] = $value;
+            }
+        }
+        return $options;
+    }
+
+    /**
      * @param bool $setDatabase
      * @return void
      */
@@ -405,31 +427,45 @@ class Initialize
         ]);
 
         // mysql setting
-        if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+        // the attributes of pdo_mysql: Pdo\Mysql::ATTR_* on PHP 8.4 or later (PDO::MYSQL_ATTR_* is
+        // deprecated on 8.5), PDO::MYSQL_ATTR_* before; the same numbers
+        $localInfile = \Exceedone\Exment\Database\MySqlConnection::pdoMysqlAttribute('LOCAL_INFILE');
+        if ($localInfile !== null) {
             $options = [
                 PDO::ATTR_CASE => PDO::CASE_LOWER,
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_ORACLE_NULLS => PDO::NULL_NATURAL,
                 PDO::ATTR_STRINGIFY_FETCHES => true,
                 PDO::ATTR_EMULATE_PREPARES => true,
-                PDO::MYSQL_ATTR_LOCAL_INFILE => true,
+                $localInfile => true,
             ];
             // Preserve the TLS CA that config/database.php already set. This
             // Config::set replaces the WHOLE options array, so without this the
             // MYSQL_ATTR_SSL_CA is dropped and connections to a server with
             // require_secure_transport=ON (e.g. AWS RDS) are rejected.
             $currentOptions = Config::get('database.connections.mysql.options', []);
-            $sslCa = $currentOptions[PDO::MYSQL_ATTR_SSL_CA] ?? env('MYSQL_ATTR_SSL_CA');
-            if (!empty($sslCa)) {
-                $options[PDO::MYSQL_ATTR_SSL_CA] = $sslCa;
+            $sslCaKey = \Exceedone\Exment\Database\MySqlConnection::pdoMysqlAttribute('SSL_CA');
+            $sslCa = (isset($sslCaKey) ? ($currentOptions[$sslCaKey] ?? null) : null) ?? env('MYSQL_ATTR_SSL_CA');
+            if (!empty($sslCa) && isset($sslCaKey)) {
+                $options[$sslCaKey] = $sslCa;
             }
+            // The other TLS options that config/database.php set are kept too (CAPATH, CERT, KEY,
+            // CIPHER, VERIFY_SERVER_CERT), a false as well: a client certificate, or the check of
+            // the server certificate, is not lost (#3058). Nothing changes without them.
+            $options = static::withPdoTlsOptions($options, is_array($currentOptions) ? $currentOptions : [], ['SSL_CA']);
             Config::set('database.connections.mysql.strict', false);
             Config::set('database.connections.mysql.options', $options);
         }
 
-        // mariadb setting
+        // mariadb setting: the one of mysql, with the TLS options the mariadb connection has
+        // itself in config/database.php (DB_CONNECTION=mariadb), which win over the ones of mysql
+        $mariadbOptions = Config::get('database.connections.mariadb.options');
         Config::set('database.connections.mariadb', Config::get('database.connections.mysql'));
         Config::set('database.connections.mariadb.driver', 'mariadb');
+        $options = Config::get('database.connections.mariadb.options');
+        if (is_array($options) && is_array($mariadbOptions)) {
+            Config::set('database.connections.mariadb.options', static::withPdoTlsOptions($options, $mariadbOptions));
+        }
 
         //override
         Config::set('admin.database.menu_model', \Exceedone\Exment\Model\Menu::class);
