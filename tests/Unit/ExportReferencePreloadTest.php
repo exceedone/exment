@@ -277,6 +277,8 @@ class ExportReferencePreloadTest extends UnitTestBase
 
         $defines = $this->defines($this->allColumnsExportColumns($table, false));
         $this->clearModelCache();
+        // the relation metadata (read once per request, whether this table is a child) is not a lookup of the preload
+        CustomRelation::getRelationsByChild($table);
         $this->queries = 0;
         $this->assertSame(0, ExportReferencePreload::preload($table, $records, $defines));
         $this->assertSame(0, $this->queries, 'no select_export_column_id: the values are exported as ids, no lookup');
@@ -295,6 +297,37 @@ class ExportReferencePreloadTest extends UnitTestBase
         $this->assertGreaterThan(0, ExportReferencePreload::preload($child, $childRecords, $this->defines([])));
         // a window without a parent_id column asks for nothing even when the relation exports one
         $this->assertSame(0, ExportReferencePreload::preload($child, $childRecords, [['id', 'suuid'], [], []]));
+    }
+
+    public function testTheParentColumnsAreNotReadWhenNoRelationExportsAParentColumn()
+    {
+        $parent = $this->table(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $parentIds = $this->allIds(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $this->assertNotEmpty($parentIds);
+        $records = function () use ($parent, $parentIds) {
+            return array_map(fn($id) => new ParentReadCountingRecord(['id' => 1, 'parent_id' => (int)$id, 'parent_type' => $parent->table_name]), $parentIds);
+        };
+
+        // not a child table: parent_id is among the first columns, but the records are not read for it
+        $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        foreach (CustomRelation::getRelationsByChild($table) as $relation) {
+            $this->assertTrue(is_nullorempty(array_get($relation, 'options.parent_export_column_id')), 'precondition: no relation exports a parent column');
+        }
+        $notChild = $records();
+        $this->assertSame(0, ExportReferencePreload::preload($table, $notChild, $this->defines([])));
+        $this->assertSame(0, array_sum(array_map(fn($r) => $r->parentReads, $notChild)), 'no parent_id / parent_type read per record');
+
+        // a child table whose relation has no parent_export_column_id: the same
+        $child = $this->table(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $childRecords = $records();
+        $this->assertSame(0, ExportReferencePreload::preload($child, $childRecords, $this->defines([])));
+        $this->assertSame(0, array_sum(array_map(fn($r) => $r->parentReads, $childRecords)));
+
+        // once the relation exports a parent column, the parents are read and loaded
+        $this->enableParentExport();
+        $childRecords = $records();
+        $this->assertSame(count($parentIds), ExportReferencePreload::preload($child, $childRecords, $this->defines([])));
+        $this->assertGreaterThan(0, array_sum(array_map(fn($r) => $r->parentReads, $childRecords)));
     }
 
     public function testBatchAndWindowBoundariesDoNotChangeTheOutput()
@@ -462,5 +495,43 @@ class ExportProbeAction extends CustomTableAction
         $provider->preload = $this->preload;
 
         return $provider;
+    }
+}
+
+/** a record that counts how often parent_id / parent_type are read */
+class ParentReadCountingRecord implements \ArrayAccess
+{
+    /** @var int */
+    public $parentReads = 0;
+
+    /**
+     * @param array<string, mixed> $attributes
+     */
+    public function __construct(protected array $attributes)
+    {
+    }
+
+    public function offsetExists(mixed $offset): bool
+    {
+        return array_key_exists($offset, $this->attributes);
+    }
+
+    public function offsetGet(mixed $offset): mixed
+    {
+        if (in_array($offset, ['parent_id', 'parent_type'], true)) {
+            $this->parentReads++;
+        }
+
+        return $this->attributes[$offset] ?? null;
+    }
+
+    public function offsetSet(mixed $offset, mixed $value): void
+    {
+        $this->attributes[$offset] = $value;
+    }
+
+    public function offsetUnset(mixed $offset): void
+    {
+        unset($this->attributes[$offset]);
     }
 }
