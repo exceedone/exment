@@ -240,8 +240,54 @@ var Exment;
     SwitchInit.currentWidths = null;
     SwitchInit.currentPlace = null;
     Exment.SwitchInit = SwitchInit;
+    /**
+     * A read-only YES/NO switch is not changed by the user. bootstrap-switch looks at "readonly" for its own
+     * handles, its knob and the arrow keys, but not for the checkbox inside it: the checkbox can have the focus, and
+     * Space (or a click on the label of the field) checks it like any checkbox, which the library then shows and
+     * writes to the hidden input that is posted. "readonly" does not stop that on a checkbox. So Space and the click
+     * on such a checkbox are stopped here, before anything changes. The scripts of Exment that set the value of a
+     * read-only switch (the data linkage: toggleReadonly, state, toggleReadonly) do not go through these events.
+     */
+    class SwitchReadonly {
+        /** the checkbox of a switch field that is read-only (a plain checkbox too, when the switch is not made) */
+        static isReadonly(target) {
+            if (!target || target.nodeType !== 1 || target.tagName !== 'INPUT' || String(target.type).toLowerCase() !== 'checkbox') {
+                return false;
+            }
+            if (target.hasAttribute('readonly') && (target.classList.contains('la_checkbox') || target.closest('.bootstrap-switch'))) {
+                return true;
+            }
+            return !!target.closest('.bootstrap-switch-readonly');
+        }
+        static install() {
+            if (SwitchReadonly.installed) {
+                return;
+            }
+            SwitchReadonly.installed = true;
+            // capture: before the handlers of the page and of the library
+            document.addEventListener('keydown', function (event) {
+                if ((event.key === ' ' || event.key === 'Spacebar' || event.keyCode === 32) && SwitchReadonly.isReadonly(event.target)) {
+                    event.preventDefault();
+                }
+            }, true);
+            document.addEventListener('keyup', function (event) {
+                if ((event.key === ' ' || event.key === 'Spacebar' || event.keyCode === 32) && SwitchReadonly.isReadonly(event.target)) {
+                    event.preventDefault();
+                }
+            }, true);
+            // a click (also the one Space or the label of the field makes): the checkbox stays as it is
+            document.addEventListener('click', function (event) {
+                if (SwitchReadonly.isReadonly(event.target)) {
+                    event.preventDefault();
+                }
+            }, true);
+        }
+    }
+    SwitchReadonly.installed = false;
+    Exment.SwitchReadonly = SwitchReadonly;
 })(Exment || (Exment = {}));
 (function () {
+    Exment.SwitchReadonly.install();
     // The script of the page that makes the switches runs on "ready", and it is put on the list before this file is
     // loaded. So wrap the library now, or (when it is loaded after this file) before "ready" is given out.
     if (!Exment.SwitchInit.install()) {
