@@ -244,7 +244,20 @@ EOT);
      */
     public static function decryptValues(array $values, ?CustomTable $table): array
     {
-        foreach (static::namesOf($table) as $name) {
+        return static::decryptNamed($values, static::namesOf($table));
+    }
+
+    /**
+     * decryptValues() with the names of the encrypted columns already in hand (namesOf(), kept per table by
+     * PublicValueResolver::plan for the reads of every row).
+     *
+     * @param array<string, mixed> $values
+     * @param array<int, string> $names
+     * @return array<string, mixed>
+     */
+    public static function decryptNamed(array $values, array $names): array
+    {
+        foreach ($names as $name) {
             $value = $values[$name] ?? null;
             if (EncryptedValue::isEncrypted($value)) {
                 $plain = EncryptedValue::decrypt($value);
