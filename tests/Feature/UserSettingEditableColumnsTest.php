@@ -3,8 +3,12 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\EditableUserInfoType;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
@@ -69,6 +73,19 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
         $column->column_type = 'text';
         $column->options = ['index_enabled' => '0', 'editable_userinfo' => $type];
         $column->save();
+
+        // on the form of the user table too, as a column added on the screen
+        $form = CustomForm::getDefault($this->userTable());
+        $form_block = $form->custom_form_blocks()->where('form_block_type', FormBlockType::DEFAULT)->firstOrFail();
+        $form_column = new CustomFormColumn();
+        $form_column->custom_form_block_id = $form_block->id;
+        $form_column->form_column_type = FormColumnType::COLUMN;
+        $form_column->form_column_target_id = $column->id;
+        $form_column->row_no = 1;
+        $form_column->column_no = 1;
+        $form_column->width = 2;
+        $form_column->order = 1000;
+        $form_column->save();
     }
 
     /**
@@ -242,7 +259,9 @@ class UserSettingEditableColumnsTest extends FeatureTestBase
                 'staff_rank' => 'B',
             ],
         ], self::AJAX);
-        $this->assertLessThan(400, $response->getStatusCode(), (string) $response->getContent());
+        $content = (string) $response->getContent();
+        $this->assertLessThan(400, $response->getStatusCode(), $content);
+        $this->assertStringNotContainsString('"errors"', $content, $content);
 
         $after = $this->userOf('user2');
         $this->assertSame('from-the-edit-page', $after->getValue('lineworks_uid'));
