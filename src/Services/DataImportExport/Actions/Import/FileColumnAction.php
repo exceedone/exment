@@ -50,7 +50,18 @@ class FileColumnAction implements ActionInterface
                 $options['row_start'] = ($import_loop_count * $take) + 1;
                 $options['row_end'] = (($import_loop_count + 1) * $take);
 
-                // execute command
+                // get target data and model list
+                $dataObject = $provider->getDataObject($data, $options);
+                // check has data
+                if (empty($dataObject)) {
+                    break;
+                }
+
+                // execute command: the rows of this chunk, not a range past the last row (the sheet
+                // has 2 lines of headers before the rows)
+                if (is_countable($data)) {
+                    $options['row_end'] = min($options['row_end'], max($options['row_start'], count($data) - 2));
+                }
                 if (isset($options['command'])) {
                     $options['command']->line(exmtrans(
                         'command.import.file_row_info',
@@ -59,13 +70,6 @@ class FileColumnAction implements ActionInterface
                         $options['row_start'] ?? null,
                         $options['row_end'] ?? null
                     ));
-                }
-
-                // get target data and model list
-                $dataObject = $provider->getDataObject($data, $options);
-                // check has data
-                if (empty($dataObject)) {
-                    break;
                 }
 
                 // validate data
@@ -89,8 +93,8 @@ class FileColumnAction implements ActionInterface
                             'command.import.file_row_error',
                             $options['file_name'] ?? null,
                             $table_name,
-                            $options['start'] ?? null,
-                            $options['end'] ?? null,
+                            $options['row_start'] ?? null,
+                            $options['row_end'] ?? null,
                             implode("\r\n", $error_msg)
                         ));
                     }

@@ -184,6 +184,11 @@ class DefaultViewFirstColumnsTest extends FeatureTestBase
     public function testALongTextOrFileColumnIsNotOfferedOnForTheList(): void
     {
         $name = $this->makeTable('dft_');
+        // a new table without a column: off for a long text or a file too
+        foreach (['textarea', 'editor', 'file', 'image'] as $type) {
+            $this->assertFalse(CustomView::addsNewColumnByDefault($name, $type), "$type, no column yet");
+        }
+        $this->assertTrue(CustomView::addsNewColumnByDefault($name, 'text'));
         $this->addColumn($name, 'c1');
         // the list still as Exment made it, with few columns: on for a type that fits a list
         foreach (['text', 'integer', 'date', 'select', 'yesno'] as $type) {
