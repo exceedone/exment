@@ -42,6 +42,8 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
         $relation = CustomRelation::getRelationByParentChild($this->parent, $this->child, RelationType::ONE_TO_MANY, true);
         $this->assertNotNull($relation, 'the test data has the 1:n relation parent_table -> child_table');
         $this->relation = $relation;
+        // the form of the data page is chosen for the user (getPriorityForm)
+        $this->login();
     }
 
     protected function tearDown(): void
