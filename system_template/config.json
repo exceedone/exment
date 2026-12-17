@@ -671,7 +671,7 @@
                     "options": {
                         "default": "3",
                         "required": "1",
-                        "select_item_valtext": "1,very low\n2,low\n3,usually\n4,high\n5,very high"
+                        "select_item_valtext": "1,very low\n2,low\n3,normal\n4,high\n5,very high"
                     }
                 }
             ]
