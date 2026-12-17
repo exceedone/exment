@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ConversionEligibility;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -58,5 +59,35 @@ class StorageConversionPageStepsTest extends FeatureTestBase
         $html = $this->render('provisioned', true);
         $this->assertStringNotContainsString($provision, $html, 'complete: not offered again');
         $this->assertStringContainsString($dualwrite, $html, 'complete: the next step');
+    }
+
+    /**
+     * The preflight speaks to the user: no internal codes (driver_unverified), no open points of the development
+     * (D-3 ...), one plain sentence for the database. The data of ConversionEligibility is unchanged.
+     */
+    public function testThePreflightShowsNoDeveloperWords(): void
+    {
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $html = view('exment::storage-conversion.show', [
+            'execution' => ['available' => true, 'missing' => [], 'driver' => 'mysql', 'installed' => true, 'queue_inline' => false],
+            'table' => $table,
+            'status' => [
+                'provision_complete' => false,
+                'storage' => ['mode' => 'json', 'state' => 'json', 'generation' => 1],
+                'preflight' => ['eligible' => true, 'blockers' => [], 'plan_error' => null,
+                    'warnings' => [['code' => 'driver_unverified', 'message' => 'MySQL: implemented, not yet verified on MySQL 8']],
+                    'dependencies' => ConversionEligibility::DEPENDENCIES],
+                'plan' => null,
+                'runs' => [],
+                'l5_report' => null,
+                'transitions' => [],
+            ],
+            'attestationCodes' => DrainAttestation::REQUIRED,
+            'actionBase' => admin_url('storage_conversion/' . $table->id),
+        ])->render();
+        foreach (['driver_unverified', 'D-3', 'D-1/D-2', 'not yet verified', strval(exmtrans('storage_conversion.dependencies'))] as $word) {
+            $this->assertStringNotContainsString($word, $html, $word);
+        }
+        $this->assertStringContainsString(e(strval(exmtrans('storage_conversion.blocker_text.driver_unverified', ['driver' => 'MySQL 8']))), $html);
     }
 }

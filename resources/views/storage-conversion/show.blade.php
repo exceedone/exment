@@ -5,10 +5,16 @@
     // the steps back to JSON are offered while the conversion is unavailable too: a restore needs them (ISS00064 H-08)
     $backDisabled = '';
     // a text of the language for a code of the service; the code or the service's own text when there is none
-    $sc = function (string $group, $code, $fallback = null) {
+    $sc = function (string $group, $code, $fallback = null, array $params = []) {
         $key = 'storage_conversion.' . $group . '.' . $code;
-        return trans()->has('exment::exment.' . $key) ? exmtrans($key) : ($fallback ?? $code);
+        return trans()->has('exment::exment.' . $key) ? exmtrans($key, $params) : ($fallback ?? $code);
     };
+    // the database in the words of the user, for the advice of the preflight (no internal names on the screen)
+    $driverName = ['mysql' => 'MySQL 8', 'sqlsrv' => 'SQL Server', 'mariadb' => 'MariaDB'][$execution['driver'] ?? ''] ?? ($execution['driver'] ?? '');
+    // the advice of the driver says all there is: the service's own (English, developer) text is not shown
+    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup'];
+    // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
+    $queueInline = !empty($execution['queue_inline']);
     $modeText = function ($mode) {
         return $mode === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($mode === 'json' ? exmtrans('custom_table.storage_mode_json') : $mode);
     };
@@ -68,20 +74,13 @@
                 <h4 class="fs-6">{{ exmtrans('storage_conversion.' . $kind) }}</h4>
                 <ul>
                     @foreach($status['preflight'][$kind] as $item)
-                        <li><code>{{ $item['code'] ?? '' }}</code>@if(!empty($item['column'])) ({{ $item['column'] }})@endif {{ $sc('blocker_text', $item['code'] ?? '', $item['message'] ?? '') }}@if(trans()->has('exment::exment.storage_conversion.blocker_text.' . ($item['code'] ?? '')) && !empty($item['message'])) <small class="text-muted">({{ $item['message'] }})</small>@endif</li>
+                        @php $itemCode = (string)($item['code'] ?? ''); @endphp
+                        <li>@if(!empty($item['column'])) ({{ $item['column'] }})@endif {{ $sc('blocker_text', $itemCode, $item['message'] ?? '', ['driver' => $driverName]) }}@if(!in_array($itemCode, $plainCodes, true) && trans()->has('exment::exment.storage_conversion.blocker_text.' . $itemCode) && !empty($item['message'])) <small class="text-muted">({{ $item['message'] }})</small>@endif</li>
                     @endforeach
                 </ul>
             @endif
         @endforeach
-        {{-- the open points of the development: only where conversion is turned on (the system administrators of that site) --}}
-        @if($execution['available'] && !empty($status['preflight']['dependencies']))
-        <h4 class="fs-6">{{ exmtrans('storage_conversion.dependencies') }}</h4>
-        <ul>
-            @foreach($status['preflight']['dependencies'] as $code => $text)
-                <li><code>{{ $code }}</code> {{ $sc('dependency_text', $code, $text) }}</li>
-            @endforeach
-        </ul>
-        @endif
+        {{-- the open points of the development (ConversionEligibility::DEPENDENCIES) stay in the data, not on the screen --}}
     </div>
 </div>
 
@@ -183,7 +182,10 @@
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
-                <button type="submit" class="btn btn-default" {{ $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
+                <button type="submit" class="btn btn-default" {{ $queueInline ? 'disabled' : $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
+                @if($queueInline)
+                <p class="text-muted mt-2 mb-0 sc-provision-needs-worker">{{ exmtrans('storage_conversion.queue_worker_required') }}</p>
+                @endif
             </form>
         @endif
         {{-- the typed columns are being added: the next step comes when every one is there (ISS00064) --}}
