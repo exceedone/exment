@@ -76,7 +76,7 @@ class DisplayMissingReferenceTest extends UnitTestBase
         $id = $this->deletedUserId();
 
         [$drawn, $queries] = $this->drawCells(function () use ($id) {
-            return getUserName($id, true, true);
+            return getUserName(strval($id), true, true);
         });
 
         $this->assertSame(array_fill(0, static::CELLS, exmtrans('common.trashed_user')), $drawn, 'every cell says the user is deleted');
@@ -88,7 +88,7 @@ class DisplayMissingReferenceTest extends UnitTestBase
         $id = intval(DB::table(getDBTableName(CustomTable::getEloquent(SystemTableName::USER)))->max('id')) + 1000;
 
         [$drawn, $queries] = $this->drawCells(function () use ($id) {
-            return getUserName($id);
+            return getUserName(strval($id));
         });
 
         $this->assertSame(array_fill(0, static::CELLS, null), $drawn);
