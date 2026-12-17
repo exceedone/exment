@@ -82,7 +82,7 @@ class NativeCsvWriterTest extends FeatureTestBase
      * Rows as a provider gives them: two header rows, then one value a row next to a text and a
      * number; the last column is empty in every row of data (as "deleted_at").
      *
-     * @return array<int, array<int, mixed>>
+     * @return array<int, array<int|string, mixed>>
      */
     protected function rows(): array
     {
@@ -96,7 +96,7 @@ class NativeCsvWriterTest extends FeatureTestBase
     /**
      * Rows of odd shapes: shorter and longer than the header, empty in the middle and at the end.
      *
-     * @return array<int, array<int, mixed>>
+     * @return array<int, array<int|string, mixed>>
      */
     protected function oddRows(): array
     {
@@ -117,7 +117,7 @@ class NativeCsvWriterTest extends FeatureTestBase
     /**
      * Rows of many values in a random order, as a large export.
      *
-     * @return array<int, array<int, mixed>>
+     * @return array<int, array<int|string, mixed>>
      */
     protected function generatedRows(int $count): array
     {
@@ -143,8 +143,8 @@ class NativeCsvWriterTest extends FeatureTestBase
     }
 
     /**
-     * @param array<int, array<int, mixed>> $rows
-     * @return \Generator<int, array<int, mixed>, mixed, void>
+     * @param array<int, array<int|string, mixed>> $rows
+     * @return \Generator<int, array<int|string, mixed>, mixed, void>
      */
     protected function oneAtATime(array $rows): \Generator
     {
@@ -156,7 +156,7 @@ class NativeCsvWriterTest extends FeatureTestBase
     /**
      * The bytes the CSV export writes for the rows given one at a time (a batch after the other).
      *
-     * @param array<int, array<int, mixed>> $rows
+     * @param array<int, array<int|string, mixed>> $rows
      */
     protected function write(bool $native, array $rows): string
     {
@@ -180,7 +180,7 @@ class NativeCsvWriterTest extends FeatureTestBase
      * The same bytes with and without NativeCsvWriter, the BOM off and on, in batches of 1000,
      * 3 and 1 rows.
      *
-     * @param array<int, array<int, mixed>> $rows
+     * @param array<int, array<int|string, mixed>> $rows
      */
     protected function assertSameBytes(array $rows, string $name): void
     {
