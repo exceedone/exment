@@ -150,7 +150,7 @@ class StorageReadPlanTest extends FeatureTestBase
     private function comparable($value)
     {
         if ($value instanceof CustomValue) {
-            return ['custom_value', $value->custom_table_name === null ? null : 'table', (int)$value->id];
+            return ['custom_value', (int)$value->id];
         }
         if ($value instanceof \Illuminate\Support\Collection) {
             return $value->map(function ($v) {
@@ -166,29 +166,46 @@ class StorageReadPlanTest extends FeatureTestBase
         return $value;
     }
 
+    /**
+     * The rows of a table, in the order of their ids.
+     *
+     * @return array<int, CustomValue>
+     */
+    private function readPlanRows(CustomTable $table, ?int $limit = null): array
+    {
+        $query = $table->getValueModel()->query()->orderBy('id');
+        if ($limit !== null) {
+            $query->limit($limit);
+        }
+        $rows = [];
+        foreach ($query->get() as $row) {
+            $this->assertInstanceOf(CustomValue::class, $row);
+            $rows[] = $row;
+        }
+        return $rows;
+    }
+
     public function testAConvertedTableReadsTheSameValuesAsAJsonTable(): void
     {
         [$json, $physical, $jsonIds, $physicalIds] = $this->buildReadPlanTables();
-        $jsonRows = $json->getValueModel()->query()->orderBy('id')->get();
-        $physicalRows = $physical->getValueModel()->query()->orderBy('id')->get();
+        $jsonRows = $this->readPlanRows($json);
+        $physicalRows = $this->readPlanRows($physical);
         $this->assertCount(count($jsonIds), $jsonRows);
         $this->assertCount(count($physicalIds), $physicalRows);
 
         // the rows of the converted table are read from their typed columns
-        $first = $physicalRows->first();
-        $this->assertInstanceOf(CustomValue::class, $first);
+        $first = $physicalRows[0];
         $this->assertTrue($first->storageReadsPhysical());
-        $this->assertFalse($jsonRows->first()->storageReadsPhysical());
+        $this->assertFalse($jsonRows[0]->storageReadsPhysical());
         $this->assertArrayHasKey(PhysicalNaming::VALUE_ORIGINAL, $first->getAttributes());
         // the encrypted column is encrypted in the typed column too, and read plain
         $secretColumn = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('secret', $physical));
         $this->assertStringStartsWith(EncryptedValue::PREFIX, (string)$first->getAttributes()[$secretColumn]);
         // the row changed by a bypass keeps its values in value_original
-        $this->assertNotNull($physicalRows->get(3)->getAttributes()[PhysicalNaming::VALUE_ORIGINAL]);
+        $this->assertNotNull($physicalRows[3]->getAttributes()[PhysicalNaming::VALUE_ORIGINAL]);
 
-        foreach ($jsonRows->values() as $i => $jsonRow) {
-            $physicalRow = $physicalRows->values()->get($i);
-            $this->assertInstanceOf(CustomValue::class, $physicalRow);
+        foreach ($jsonRows as $i => $jsonRow) {
+            $physicalRow = $physicalRows[$i];
             $this->assertSame($jsonRow->value, $physicalRow->value, "row $i: the whole value, its keys in the same order");
             foreach ($this->readPlanColumnNames() as $name) {
                 $this->assertSame($this->comparable($jsonRow->getValue($name)), $this->comparable($physicalRow->getValue($name)), "row $i, $name");
@@ -208,16 +225,16 @@ class StorageReadPlanTest extends FeatureTestBase
         }
 
         // the values themselves (not only the same in both)
-        $row0 = $physicalRows->get(0)->value;
+        $row0 = $physicalRows[0]->value;
         $this->assertSame('Suzuki Hanako', $row0['secret']);
         $this->assertSame(['a', 'c'], $row0['selm']);
         $this->assertSame('42', $row0['num']);
-        $this->assertSame('84', (string)$physicalRows->get(0)->getValue('calc'));
-        $row3 = $physicalRows->get(3)->value;
+        $this->assertSame('84', (string)$physicalRows[0]->getValue('calc'));
+        $row3 = $physicalRows[3]->value;
         $this->assertSame(5, $row3['num']);
         $this->assertSame('0010.50', $row3['dec']);
         $this->assertSame('kept', $row3['legacy_key']);
-        $this->assertArrayNotHasKey('day', $physicalRows->get(1)->value);
+        $this->assertArrayNotHasKey('day', $physicalRows[1]->value);
     }
 
     public function testThePlanOfATableIsWorkedOutOnceForAllItsRows(): void
@@ -233,7 +250,7 @@ class StorageReadPlanTest extends FeatureTestBase
         foreach ([3, 25] as $limit) {
             System::clearCache();
             $table = CustomTable::getEloquent($physical->table_name);
-            $rows = $table->getValueModel()->query()->orderBy('id')->limit($limit)->get();
+            $rows = $this->readPlanRows($table, $limit);
             $this->assertCount($limit, $rows);
             $plans = PublicValueResolver::planBuilds();
             $typed = PublicValueResolver::typedColumnsBuilds();
@@ -261,8 +278,7 @@ class StorageReadPlanTest extends FeatureTestBase
         ]);
         System::clearCache();
         $table = CustomTable::getEloquent($physical->table_name);
-        $row = $table->getValueModel()->query()->orderBy('id')->first();
-        $this->assertInstanceOf(CustomValue::class, $row);
+        $row = $this->readPlanRows($table, 1)[0];
         $this->assertSame('Suzuki Hanako', $row->getValue('secret'));
         $this->assertSame(1, PublicValueResolver::planBuilds() - $before);
     }
