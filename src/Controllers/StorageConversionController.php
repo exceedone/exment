@@ -444,12 +444,20 @@ class StorageConversionController extends AdminControllerBase
         return $back;
     }
 
-    /** The administrator's explicit attestation from the submitted form (all boxes required). */
+    /**
+     * The administrator's explicit attestation from the submitted form: every box and what was done are required
+     * (the page says the same sentence when the browser cannot send the form).
+     *
+     * @throws StorageConversionException
+     */
     protected function attestation(Request $request): DrainAttestation
     {
         $confirmations = [];
         foreach (DrainAttestation::REQUIRED as $code) {
             $confirmations[$code] = $request->boolean('attest_' . $code);
+        }
+        if (in_array(false, $confirmations, true) || trim((string)$request->get('attest_measures')) === '') {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.attest_incomplete')), []);
         }
         $user = \Exment::user();
         return new DrainAttestation(

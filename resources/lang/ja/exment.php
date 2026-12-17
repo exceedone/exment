@@ -8170,6 +8170,7 @@ IPアドレス: :ip
         'attest_no_raw_or_plugin_value_writers' => 'このテーブルの値をSQLやプラグインで直接書き込む処理がない、または停止した',
         'attest_no_external_direct_writers' => '外部ツールからデータベースへの直接書き込みがない',
         'attest_measures' => '実施した内容',
+        'attest_incomplete' => 'チェックをすべて入れ、実施した内容を書いてください。',
         'message_queued' => '処理を登録しました。進捗はこの画面で確認できます。',
         'message_done' => '操作を実行しました。',
         'message_unavailable' => '変換の実行は現在利用できないため、操作は実行されませんでした。',

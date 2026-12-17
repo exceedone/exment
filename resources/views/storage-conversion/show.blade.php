@@ -284,7 +284,8 @@
                 <p class="text-muted">{{ exmtrans('storage_conversion.reconcile_help') }}</p>
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_reconcile') }}</button>
             </form>
-            @if(empty($status['runs']))
+            {{-- only a table created as physical (initialized), not one that was converted --}}
+            @if(!empty($status['created_physical']))
                 <p class="text-muted">{{ exmtrans('storage_conversion.direct_physical_help') }}</p>
             @endif
             <form method="POST" action="{{ $actionBase }}/rollback" class="mb-3 sc-action--warn">{{ csrf_field() }}

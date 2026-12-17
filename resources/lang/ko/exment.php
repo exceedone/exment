@@ -8143,6 +8143,7 @@ IP 주소: :ip
         'attest_no_raw_or_plugin_value_writers' => '이 테이블의 값을 직접 쓰는 SQL이나 플러그인이 없거나, 해당 처리가 중지되었습니다',
         'attest_no_external_direct_writers' => '데이터베이스에 직접 쓰는 외부 도구가 없습니다',
         'attest_measures' => '수행한 조치',
+        'attest_incomplete' => '모든 항목에 체크하고 실시한 내용을 적어 주세요.',
         'message_queued' => '작업이 대기열에 등록되었습니다. 진행 상황은 이 화면에서 확인할 수 있습니다.',
         'message_done' => '작업이 실행되었습니다.',
         'message_unavailable' => '현재 변환을 실행할 수 없어 아무 작업도 수행되지 않았습니다.',

@@ -8143,6 +8143,7 @@ IP 地址: :ip
         'attest_no_raw_or_plugin_value_writers' => '没有 SQL 或插件直接写入此表的值，或此类写入方已停止',
         'attest_no_external_direct_writers' => '没有外部工具直接写入数据库',
         'attest_measures' => '已采取的措施',
+        'attest_incomplete' => '请勾选所有项目，并填写已实施的内容。',
         'message_queued' => '操作已加入队列。进度将显示在此画面中。',
         'message_done' => '操作已执行。',
         'message_unavailable' => '当前无法执行转换，未进行任何操作。',
