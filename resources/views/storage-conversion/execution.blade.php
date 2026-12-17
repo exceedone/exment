@@ -23,6 +23,6 @@
 @endif
 @if(!empty($execution['queue_inline']))
 <div class="alert alert-warning">
-    <div>{{ exmtrans('storage_conversion.execution_queue_inline') }}</div>
+    <div>{{ exmtrans('storage_conversion.execution_queue_inline', ['queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
 </div>
 @endif

@@ -178,6 +178,15 @@ final class StorageJobProgress
         }
 
         if ($p === null || !empty($p['finished_at'])) {
+            // the cache says nothing (lost, or another store than the request's) but the jobs table has a job of the
+            // table that no worker took: it waits, and after the wait no worker reads the storage queue (database driver)
+            foreach ($rows ?? [] as $row) {
+                if ($row['table_id'] === $tableId && $row['reserved_at'] === null) {
+                    $since = $row['available_at'];
+                    return ['step' => (string)($row['operation'] ?? ''), 'phase' => 'queued', 'since' => $since, 'minutes' => static::waitMinutes(),
+                        'hint' => $now - $since >= $limit ? self::HINT_WAITING_WORKER : null];
+                }
+            }
             return null;
         }
         if (empty($p['started_at'])) {
@@ -222,7 +231,7 @@ final class StorageJobProgress
      *
      * The payload is only matched with patterns (never unserialized): the public properties of StorageConversionJob.
      *
-     * @return array<int, array{id: int, table_id: int|null, operation: string|null, delivery: string|null, reserved_at: int|null, attempts: int}>|null
+     * @return array<int, array{id: int, table_id: int|null, operation: string|null, delivery: string|null, reserved_at: int|null, available_at: int, attempts: int}>|null
      */
     public static function queueRows(?int $tableId): ?array
     {
@@ -232,7 +241,7 @@ final class StorageJobProgress
                 return null;
             }
             $found = $query->where('payload', 'like', '%StorageConversionJob%')->orderBy('id')->limit(200)
-                ->get(['id', 'payload', 'reserved_at', 'attempts']);
+                ->get(['id', 'payload', 'reserved_at', 'available_at', 'attempts']);
         } catch (\Throwable $ex) {
             return null;
         }
@@ -250,6 +259,7 @@ final class StorageJobProgress
                 'operation' => preg_match('/s:9:"operation";s:\d+:"([a-z_]+)";/', $command, $m) ? $m[1] : null,
                 'delivery' => preg_match('/s:8:"delivery";s:\d+:"([A-Za-z0-9]+)";/', $command, $m) ? $m[1] : null,
                 'reserved_at' => $row->reserved_at === null ? null : (int)$row->reserved_at,
+                'available_at' => (int)($row->available_at ?? 0),
                 'attempts' => (int)$row->attempts,
             ];
         }

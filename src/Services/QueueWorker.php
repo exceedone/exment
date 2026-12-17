@@ -88,6 +88,29 @@ class QueueWorker
         static::$held = null;
     }
 
+    /**
+     * Every queue Exment puts jobs on, for "queue:work --queue=": those of the full-text search first (the index
+     * again, then the changes), then the default one, then the conversion of the storage (its own queue,
+     * exment-storage: a worker of the default queue alone never takes those jobs). Each once.
+     *
+     * @return array<int, string>
+     */
+    public static function queues(): array
+    {
+        return array_values(array_unique(array_filter([
+            strval(config('meilisearch.reindex_queue')),
+            strval(config('meilisearch.sync_queue')),
+            'default',
+            strval(\Exceedone\Exment\Services\Storage\StorageJobProgress::queueName()),
+        ])));
+    }
+
+    /** The command of a worker that takes every job of Exment (the queues of queues()). */
+    public static function command(string $options = '--tries=3 --max-time=3600', string $artisan = 'php artisan'): string
+    {
+        return trim($artisan . ' queue:work --queue=' . implode(',', static::queues()) . ' ' . $options);
+    }
+
     /** Whether the site uses a queue (else every job runs in the request: nothing to watch). */
     public static function used(): bool
     {

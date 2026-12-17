@@ -108,8 +108,13 @@ class ExtendedBuilder extends Builder
      * the groups (`select count(*) from (... group by ...)`) and then the page: both read every row,
      * and the count was half the time of a summary (ISS00064, a million rows: the same GROUP BY twice).
      * The groups are few as a rule (a status, a month); up to `exment.summary_fetch_all_max`
-     * (10,000) of them are read and the page is taken from them. More than that, or not a grouped
-     * query: null, and paginate() counts as before.
+     * (10,000) of them are read and the page is taken from them. Not a grouped query: null, and
+     * paginate() counts as before.
+     *
+     * More groups than that: the groups are counted, and the page is still taken from the groups
+     * read when it is among them (the first pages), so the GROUP BY runs twice as in 7.3, not three
+     * times. The groups are read as plain rows; only the rows of the page are made models (10,001
+     * models made and thrown away made a summary of that many groups 27% slower than 7.3).
      *
      * @param  int|null|\Closure  $perPage
      * @param  array<int, string>|string  $columns
@@ -125,13 +130,25 @@ class ExtendedBuilder extends Builder
         if ($max < 1) {
             return null;
         }
-        $all = (clone $this)->limit($max + 1)->get($columns);
-        if ($all->count() > $max) {
-            return null;
-        }
-        $total = $all->count();
+        // as get() reads them (scopes, eager loads), but plain rows until the page is known
+        $builder = $this->applyScopes();
+        $rows = (clone $builder->getQuery())->limit($max + 1)->get($columns)->all();
+        $total = count($rows) > $max ? $this->countForPagination() : count($rows);
         $perPage = intval(value($perPage, $total) ?: $this->model->getPerPage());
-        return $this->paginator($all->forPage($page, $perPage)->values(), $total, $perPage, $page, [
+        $offset = max(0, ($page - 1) * $perPage);
+        if ($total === 0) {
+            $results = $this->model->newCollection();
+        } elseif ($offset + $perPage <= count($rows) || count($rows) <= $max) {
+            $models = $builder->hydrate(array_slice($rows, $offset, $perPage))->all();
+            if (count($models) > 0) {
+                $models = $builder->eagerLoadRelations($models);
+            }
+            $results = $this->applyAfterQueryCallbacks($builder->getModel()->newCollection($models));
+        } else {
+            // a page after the groups read
+            $results = $this->executeQuery($page, $perPage, $columns);
+        }
+        return $this->paginator($results, $total, $perPage, $page, [
             'path' => Paginator::resolveCurrentPath(),
             'pageName' => $pageName,
         ]);
