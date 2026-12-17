@@ -289,14 +289,26 @@ abstract class CustomValue extends ModelBase
         if (!is_array($json) && $json !== null) {
             return $json;
         }
-        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolve($this, $json);
+        // the table and what its rows need (the typed columns, the encrypted columns ...) once per row, and those
+        // worked out once per table (PublicValueResolver::plan), not once per row and per use (ISS00064)
+        $table = $this->custom_table;
+        if (!($table instanceof CustomTable)) {
+            $this->storageReadsPhysical = false;
+            return $json;
+        }
+        $plan = \Exceedone\Exment\Services\Storage\PublicValueResolver::plan($table);
+        // the answer of storageReadsPhysical() is kept for the instance, as it was
+        if ($this->storageReadsPhysical === null) {
+            $this->storageReadsPhysical = $plan['readsPhysical'];
+        }
+        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolveWith($this, $json, $plan);
         // the encrypted columns are read as their plain values (ISS00148). This accessor takes the
         // place of the json cast, where castAttribute() does it, so it is done here as well: for the
         // stored json, and for a table reading physical (its typed columns hold the encrypted text).
-        if (is_array($public)
+        if (is_array($public) && count($plan['encrypted']) > 0
             && ((is_string($raw) && str_contains($raw, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX))
-                || $this->storageReadsPhysical())) {
-            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($public, $this->custom_table);
+                || $this->storageReadsPhysical)) {
+            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptNamed($public, $plan['encrypted']);
         }
         return $public;
     }
@@ -310,7 +322,7 @@ abstract class CustomValue extends ModelBase
         if ($this->storageReadsPhysical === null) {
             $table = $this->custom_table;
             $this->storageReadsPhysical = $table instanceof CustomTable
-                && \Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->readsPhysical();
+                && \Exceedone\Exment\Services\Storage\PublicValueResolver::plan($table)['readsPhysical'];
         }
         return $this->storageReadsPhysical;
     }
