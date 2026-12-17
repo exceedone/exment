@@ -1313,6 +1313,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | export csv native
+    |--------------------------------------------------------------------------
+    |
+    | The CSV export written batch by batch writes its lines itself, without a
+    | sheet of PhpSpreadsheet: the same bytes, faster. false: PhpSpreadsheet,
+    | as before. The xlsx export always uses PhpSpreadsheet.
+    |
+    */
+    'export_csv_native' => env('EXMENT_EXPORT_CSV_NATIVE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | import library
     |--------------------------------------------------------------------------
     |
