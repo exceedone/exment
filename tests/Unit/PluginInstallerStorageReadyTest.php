@@ -39,7 +39,8 @@ class PluginInstallerStorageReadyTest extends UnitTestBase
         $updated = $this->prepareData([], '1.1.0');
         $this->assertTrue($updated->exists);
         $updated->save();
-        $updated = Plugin::query()->find($updated->id);
+        $updated = Plugin::query()->whereKey($updated->id)->first();
+        $this->assertInstanceOf(Plugin::class, $updated);
         $this->assertNull($updated->getOption('storage_column_ready'));
         $this->assertSame(\Exceedone\Exment\Enums\StorageMode::JSON, NewTableStorage::forPluginConfig((array)$updated->options));
     }
