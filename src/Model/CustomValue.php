@@ -1909,7 +1909,6 @@ abstract class CustomValue extends ModelBase
                     // request already (getValueModel(), as enableEdit() reads it just before), it is
                     // not read again - the list of a child table asked once per row. A parent the
                     // user cannot see, or one in the trash, is read without the scopes as before.
-                    System::syncModelCacheUser();
                     $kept = System::requestSession(sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $parent->table_name, $this->parent_id));
                     $model = ($kept instanceof CustomValue && !$kept->trashed())
                         ? $kept
