@@ -12,7 +12,7 @@
     // the database in the words of the user, for the advice of the preflight (no internal names on the screen)
     $driverName = ['mysql' => 'MySQL 8', 'sqlsrv' => 'SQL Server', 'mariadb' => 'MariaDB'][$execution['driver'] ?? ''] ?? ($execution['driver'] ?? '');
     // the advice of the driver says all there is: the service's own (English, developer) text is not shown
-    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup'];
+    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup', 'orphan_staging_column'];
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
     $queueInline = !empty($execution['queue_inline']);
     // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)

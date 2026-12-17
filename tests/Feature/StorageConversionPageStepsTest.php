@@ -75,7 +75,7 @@ class StorageConversionPageStepsTest extends FeatureTestBase
                 'provision_complete' => false,
                 'storage' => ['mode' => 'json', 'state' => 'json', 'generation' => 1],
                 'preflight' => ['eligible' => true, 'blockers' => [], 'plan_error' => null,
-                    'warnings' => [['code' => 'driver_unverified', 'message' => 'MySQL: implemented, not yet verified on MySQL 8']],
+                    'warnings' => [['code' => 'driver_unverified', 'message' => 'MySQL: implemented, not yet verified on MySQL 8'], ['code' => 'orphan_staging_column', 'message' => 'pcol_62ba0000 has no current column; it is not dropped']],
                     'dependencies' => ConversionEligibility::DEPENDENCIES],
                 'plan' => null,
                 'runs' => [],
@@ -85,9 +85,10 @@ class StorageConversionPageStepsTest extends FeatureTestBase
             'attestationCodes' => DrainAttestation::REQUIRED,
             'actionBase' => admin_url('storage_conversion/' . $table->id),
         ])->render();
-        foreach (['driver_unverified', 'D-3', 'D-1/D-2', 'not yet verified', strval(exmtrans('storage_conversion.dependencies'))] as $word) {
+        foreach (['driver_unverified', 'D-3', 'D-1/D-2', 'not yet verified', 'orphan_staging_column', 'pcol_62ba0000', 'has no current column', strval(exmtrans('storage_conversion.dependencies'))] as $word) {
             $this->assertStringNotContainsString($word, $html, $word);
         }
         $this->assertStringContainsString(e(strval(exmtrans('storage_conversion.blocker_text.driver_unverified', ['driver' => 'MySQL 8']))), $html);
+        $this->assertStringContainsString(e(strval(exmtrans('storage_conversion.blocker_text.orphan_staging_column'))), $html);
     }
 }
