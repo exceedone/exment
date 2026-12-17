@@ -19,24 +19,14 @@ class ViewAction extends CustomTableAction
         $this->grid = array_get($args, 'grid');
     }
 
-    // @phpstan-ignore-next-line
-    public function datalist()
+    /**
+     * The provider of the view (datalist() and datalistLazy() of CustomTableAction).
+     *
+     * @return array<int, Export\ProviderBase>
+     */
+    protected function providers(): array
     {
-        $providers = [];
-
-        $providers[] = $this->getProvider();
-
-        $datalist = [];
-        foreach ($providers as $provider) {
-            if (!$provider->isOutput()) {
-                continue;
-            }
-
-            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data()];
-            $this->count .= $provider->getCount();
-        }
-
-        return $datalist;
+        return [$this->getProvider()];
     }
 
 

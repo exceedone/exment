@@ -361,10 +361,21 @@ JSON;
         $this->assertSame(['down', 'backup', 'composer', 'update', 'up'], $this->runner->calls);
     }
 
+    public function testComposerWritesTheOptimizedClassMap(): void
+    {
+        // the map of every class (as the zip has): the classes are found without looking through the folders
+        file_put_contents($this->dir . DIRECTORY_SEPARATOR . 'composer.json', $this->boilerplate739());
+
+        $this->pending(['--force' => true])->expectsOutputToContain('--optimize-autoloader')->assertExitCode(0)->run();
+
+        $this->assertContains('--optimize-autoloader', $this->runner->composerArguments);
+        $this->assertSame(['update', '-W', '--no-interaction', '--optimize-autoloader'], array_slice($this->runner->composerArguments, -4));
+    }
+
     public function testTheCommandShownIsExmentUpdate(): void
     {
         $this->assertSame('php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::COMMAND);
-        $this->assertStringEndsWith('composer update && php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK);
+        $this->assertStringEndsWith('composer update -o && php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK);
         $this->assertStringEndsWith('php artisan exment:update', \Exceedone\Exment\Services\Update\UpgradeHint::NEW_VERSION);
     }
 
@@ -666,7 +677,9 @@ class SiteUpgradeTestRunner extends UpgradeRunner
     public bool $backupFails = false;
     /** @var array<string, string> the environment given to exment:update */
     public array $updateEnv = [];
-    /** composer.lock after composer update (null: exceedone/exment v9.9.9) */
+    /** @var string[] the command line of composer update */
+    public array $composerArguments = [];
+        /** composer.lock after composer update (null: exceedone/exment v9.9.9) */
     public ?string $lockAfter = null;
 
     public function run(array $command, array $env = [], ?callable $output = null, ?int $timeout = 7200): int
@@ -681,6 +694,7 @@ class SiteUpgradeTestRunner extends UpgradeRunner
         }
         if (in_array('update', $command, true)) {
             $this->calls[] = 'composer';
+            $this->composerArguments = $command;
             // composer changes composer.lock (and may stop in the middle)
             file_put_contents(SiteUpgrade::basePath('composer.lock'), $this->lockAfter ?? '{"packages": [{"name": "exceedone/exment", "version": "v9.9.9"}]}');
             return $this->composerCode;

@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Console;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Services\Installer\AppKey;
 use Exceedone\Exment\Services\Installer\InstalledState;
+use Exceedone\Exment\Services\SystemRequire\Security\AppKeySecurity;
 use ExmentAdminCore\Admin\Console\InstallCommand as AdminInstallCommand;
 
 class InstallCommand extends AdminInstallCommand
@@ -52,7 +53,10 @@ class InstallCommand extends AdminInstallCommand
      */
     public function handle()
     {
-        $this->renewAppKey();
+        // stopped when the database cannot say whether this site is new (nothing changed yet)
+        if (!$this->renewAppKey()) {
+            return 1;
+        }
 
         $this->publishStaticFiles();
 
@@ -75,36 +79,129 @@ class InstallCommand extends AdminInstallCommand
         return 0;
     }
 
+    /** The site, as the key step sees it: set up (marker, .env, or the table "systems"). */
+    public const SITE_INSTALLED = 'installed';
+
+    /** No table "systems" yet, or no database yet (migrate makes it): nothing is encrypted yet. */
+    public const SITE_NEW = 'new';
+
+    /** The database cannot be reached for another reason: whether the site is new is not known. */
+    public const SITE_UNKNOWN = 'unknown';
+
+    /** @var string|null why the database could not be reached (SITE_UNKNOWN) */
+    protected $databaseError = null;
+
     /**
-     * A new site (not installed, no table yet) whose APP_KEY is empty or the one of a download zip:
-     * a key of its own, before anything is encrypted with it. As the install screen does
-     * (key:generate); an installed site is never changed here (exment:app-key rotate keeps what
-     * is encrypted).
+     * A new site whose APP_KEY is empty or the one of a download zip: a key of its own, before
+     * anything is encrypted with it. As the install screen does (key:generate).
+     *
+     * A new site is also one whose database does not exist yet: migrate makes it (it asks
+     * "Would you like to create it?" without --force). Before, every error of the database was
+     * taken as "installed", so the key of the zip stayed on such a site.
+     *
+     * An installed site is never changed here (a new key would make what is encrypted with the
+     * old one unreadable: exment:app-key rotate keeps it). When the database cannot be reached for
+     * another reason (refused, a password...), the site may be installed with its database down:
+     * the command stops and changes nothing, instead of guessing.
+     *
+     * @return bool false: stopped (nothing changed)
      */
-    protected function renewAppKey(): void
+    protected function renewAppKey(): bool
     {
-        if (!AppKey::needsNew() || $this->installedAlready()) {
-            return;
+        if (!AppKey::needsNew()) {
+            return true;
         }
-        AppKey::make();
-        $this->info('APP_KEY: a new key of this site was written to .env.');
+        $site = $this->siteState();
+        if ($site === static::SITE_NEW) {
+            AppKey::make();
+            $this->info('APP_KEY: a new key of this site was written to .env.');
+            return true;
+        }
+        if ($site === static::SITE_INSTALLED) {
+            if (AppKeySecurity::isShipped()) {
+                $this->warn('APP_KEY is the one of a download zip, kept: this site is installed, and what is encrypted with it would not be read with a new key. See the security check of the dashboard (php artisan exment:app-key rotate).');
+            }
+            return true;
+        }
+        $this->error('exment:install: the database cannot be reached: ' . strval($this->databaseError));
+        $this->error('APP_KEY is empty or the one of a download zip, and is replaced only on a site not installed yet; whether this site is installed is not known while its database cannot be reached. Nothing was changed. Check DB_* in .env and run again.');
+        return false;
     }
 
     /**
-     * Installed, or the table "systems" is there (asked to the database itself: hasTable() keeps
-     * the list it read for the rest of the process, and the tables are made after this). Unknown:
-     * taken as installed.
+     * Installed, new, or unknown (SITE_*). Installed: the marker file or EXMENT_INITIALIZE (without
+     * the database), or the table "systems" (asked to the database itself: hasTable() keeps the
+     * list it read for the rest of the process, and the tables are made after this).
      */
-    protected function installedAlready(): bool
+    protected function siteState(): string
     {
-        if (InstalledState::isInstalled()) {
-            return true;
+        if ($this->installedMarked()) {
+            return static::SITE_INSTALLED;
         }
         try {
-            return \Schema::hasTable(SystemTableName::SYSTEM);
+            return $this->hasSystemsTable() ? static::SITE_INSTALLED : static::SITE_NEW;
         } catch (\Throwable $e) {
-            return true;
+            [$driver, $database] = $this->databaseConfig();
+            if (static::databaseMissing($e, $driver, $database)) {
+                return static::SITE_NEW;
+            }
+            $this->databaseError = $e->getMessage();
+            return static::SITE_UNKNOWN;
         }
+    }
+
+    protected function installedMarked(): bool
+    {
+        return InstalledState::isInstalled();
+    }
+
+    /**
+     * The driver and the database name of the default connection, from the config (no connection).
+     *
+     * @return array{0: string, 1: string}
+     */
+    protected function databaseConfig(): array
+    {
+        $default = strval(config('database.default'));
+        return [
+            strval(config("database.connections.{$default}.driver")),
+            strval(config("database.connections.{$default}.database")),
+        ];
+    }
+
+    /**
+     * @throws \Throwable the database cannot be reached
+     */
+    protected function hasSystemsTable(): bool
+    {
+        return \Schema::hasTable(SystemTableName::SYSTEM);
+    }
+
+    /**
+     * Whether the error says the database itself does not exist (and nothing else): the cases
+     * migrate makes it in (Laravel's MigrateCommand::handleMissingDatabase): MySQL / MariaDB
+     * 1049 "Unknown database", PostgreSQL 08006 naming the database, SQLite without its file.
+     * SQL Server: migrate does not make it, so not here (the install stops; make it and run again).
+     */
+    public static function databaseMissing(\Throwable $e, string $driver, string $database): bool
+    {
+        for ($ex = $e; $ex !== null; $ex = $ex->getPrevious()) {
+            if ($ex instanceof \Illuminate\Database\SQLiteDatabaseDoesNotExistException) {
+                return $driver === 'sqlite';
+            }
+            if (!$ex instanceof \PDOException) {
+                continue;
+            }
+            if (in_array($driver, ['mysql', 'mariadb'], true)
+                && (intval($ex->getCode()) === 1049 || intval($ex->errorInfo[1] ?? 0) === 1049)) {
+                return true;
+            }
+            if ($driver === 'pgsql' && strval($ex->errorInfo[0] ?? '') === '08006'
+                && $database !== '' && str_contains($ex->getMessage(), '"' . $database . '"')) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

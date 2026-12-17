@@ -50,6 +50,24 @@ class CountryData
     }
 
     /**
+     * When the data was made, in the time zone of the site (Y-m-d H:i:s). It is kept with its
+     * offset (the job and the page may run in other time zones); a time kept without one (before)
+     * is read in the time zone of the site.
+     */
+    public static function madeAtText(?string $madeAt): ?string
+    {
+        if (is_null($madeAt) || $madeAt === '') {
+            return null;
+        }
+        $timezone = strval(config('app.timezone') ?: date_default_timezone_get());
+        try {
+            return Carbon::parse($madeAt, $timezone)->setTimezone($timezone)->format('Y-m-d H:i:s');
+        } catch (\Throwable $e) {
+            return $madeAt;
+        }
+    }
+
+    /**
      * What is known of the data: when it was made, the ranges, the countries.
      *
      * @return array{made_at: ?string, v4: int, v6: int, countries: array<int, string>}
@@ -226,7 +244,7 @@ class CountryData
         $countries = array_keys($countries);
         sort($countries);
         @file_put_contents($dir . DIRECTORY_SEPARATOR . 'countries.json', json_encode([
-            'made_at' => Carbon::now()->format('Y-m-d H:i:s'), 'v4' => $n4, 'v6' => $n6, 'countries' => $countries,
+            'made_at' => Carbon::now()->toIso8601String(), 'v4' => $n4, 'v6' => $n6, 'countries' => $countries,
         ]));
         return true;
     }

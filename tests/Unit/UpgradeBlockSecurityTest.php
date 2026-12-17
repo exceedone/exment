@@ -256,7 +256,7 @@ class UpgradeBlockSecurityTest extends UnitTestBase
         $this->assertSame('php artisan exment:update', UpgradeBlockSecurity::fixCommand());
         // one composer line for every notice
         $this->assertSame(\Exceedone\Exment\Services\Update\UpgradeHint::FALLBACK, UpgradeBlockSecurity::FALLBACK_COMMAND);
-        $this->assertStringEndsWith('composer update && php artisan exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
+        $this->assertStringEndsWith('composer update -o && php artisan exment:update', UpgradeBlockSecurity::FALLBACK_COMMAND);
     }
 
     public function testOnlyAFixedVersionIsSure(): void

@@ -12,7 +12,12 @@ namespace Exment {
          * Call only once. It's $(document).on event.
          */
         public static AddEventOnce() {
-            $(document).on('change', '[data-changedata]', {}, async (ev) => { await CommonEvent.changeModelData($(ev.target)); });
+            $(document).on('change', '[data-changedata]', {}, async (ev) => {
+                if (CommonEvent.isRowCopying($(ev.target))) {
+                    return;
+                }
+                await CommonEvent.changeModelData($(ev.target));
+            });
             $(document).on('ifChanged change check', '[data-filter],[data-filtertrigger]', {}, (ev: JQueryEventObject) => {
                 CommonEvent.setFormFilter($(ev.target));
             });
@@ -68,6 +73,13 @@ namespace Exment {
                     sanitizeDayCount(ev.currentTarget as HTMLInputElement);
                 });
 
+            // Before PJAX replaces the page: take the menus of the autocomplete fields out of the document (#3145),
+            // and destroy the date pickers (flatpickr) of the inputs that are about to be removed.
+            $(document).on('pjax:beforeReplace', function (event) {
+                CommonEvent.detachAutocompleteMenus(event.target);
+                CommonEvent.destroyFlatpickrs(event.target);
+            });
+
             $(document).on('pjax:complete', function (event) {
                 CommonEvent.AddEvent();
                 // PJAX replaces the form DOM, so recalculate whether a deferred relation still blocks submit.
@@ -79,6 +91,78 @@ namespace Exment {
                 CommonEvent.pjaxError(xhr, textStatus, error, options);
             });
         }
+        /**
+         * Take the menus of the autocomplete fields in the container out of the document, before the container is replaced.
+         * Removing a field destroys its jQuery UI autocomplete, and the destroy of its menu calls show() on the hidden
+         * <ul> of the menu (in <body>). For an element in the document, show() asks the browser for the computed style,
+         * so the styles of the page are worked out again once per field: seconds with a child table of many rows (#3145).
+         * For an element out of the document show() asks nothing. The destroy still runs as before (events, data and
+         * the menu itself are removed); only where the menu is at that moment changes.
+         */
+        public static detachAutocompleteMenus(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs: any;
+            try {
+                inputs = container.querySelectorAll('.ui-autocomplete-input');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                try {
+                    const instance: any = $.data(inputs[i], 'ui-autocomplete');
+                    const menu = instance && instance.menu && instance.menu.element ? instance.menu.element[0] : null;
+                    if (menu && menu.parentNode) {
+                        menu.parentNode.removeChild(menu);
+                        count++;
+                    }
+                }
+                catch (e) {
+                }
+            }
+            return count;
+        }
+
+        /**
+         * Destroy the date pickers (flatpickr) of the inputs in the container, before the container is replaced.
+         * flatpickr puts the calendar of an input in <body> and listens on the document (mousedown or touchstart,
+         * focus) and on the window (resize) for each input. Removing the input does not remove them: only destroy()
+         * of the picker does, and a page change by a link (PJAX) did not call it. So with every page change the
+         * calendars of the old page stayed in <body>, with their listeners and the inputs of the old page they hold.
+         * Only the inputs inside the container are touched; the pickers of the new page are made as before.
+         */
+        public static destroyFlatpickrs(container: any): number {
+            let count = 0;
+            if (!container || container.nodeType !== 1) {
+                return count;
+            }
+            let inputs: any;
+            try {
+                inputs = container.querySelectorAll('input');
+            }
+            catch (e) {
+                return count;
+            }
+            for (let i = 0; i < inputs.length; i++) {
+                const instance: any = inputs[i]._flatpickr;
+                if (!instance || typeof instance.destroy !== 'function') {
+                    continue;
+                }
+                try {
+                    instance.destroy();
+                }
+                catch (e) {
+                }
+                // as flatpickr does itself when it replaces the picker of an input: the input has no picker now
+                inputs[i]._flatpickr = undefined;
+                count++;
+            }
+            return count;
+        }
+
         public static AddEvent() {
             // Safety: never keep the pre-show guard across screen transitions.
             try {
@@ -803,6 +887,16 @@ namespace Exment {
         }
 
         /**
+         * Whether the element is in a child table row that is being copied (hasmany-copy.js, #3043).
+         * The copy puts the values of the row into the new row and fires 'change' on them, so that
+         * select2, switches and calculations follow; the form linkage (changedata, linkage) is not run
+         * then, or it would overwrite or clear the copied values. Later edits run it as usual.
+         */
+        public static isRowCopying($elem: JQuery<any>): boolean {
+            return !!$elem && $elem.closest('[data-exment-row-copying]').length > 0;
+        }
+
+        /**
          * Set changedata event
          */
         public static setChangedataEvent(datalist) {
@@ -814,6 +908,9 @@ namespace Exment {
                 let $targetBox = CommonEvent.getBlockElement(key.split('/')[0]);
                 let column_name = key.split('/')[1];
                 $targetBox.on('change', CommonEvent.getClassKey(column_name), { data: data }, async (ev) => {
+                    if (CommonEvent.isRowCopying($(ev.target))) {
+                        return;
+                    }
                     CalcEvent.resetLoopConnt();
                     await CommonEvent.changeModelData($(ev.target), ev.data.data);
                 });
@@ -831,6 +928,10 @@ namespace Exment {
                             continue;
                         }
                         $(d.to_block).on('click', '.add', { key: key, data: target_table_data, index: i, table_name: table_name }, async (ev) => {
+                            // a row added to copy another row gets the values of that row
+                            if (CommonEvent.isRowCopying($(ev.target))) {
+                                return;
+                            }
                             // get target
                             let $target = CommonEvent.getParentRow($(ev.target)).find(CommonEvent.getClassKey(ev.data.key));
                             let data = ev.data.data;
@@ -1032,6 +1133,9 @@ namespace Exment {
             if (!hasValue(linkages)) {
                 return;
             }
+            // While a row is copied, its select keeps the value copied into it, and gets the choices
+            // of the copied value of $base, without running another linkage (#3043).
+            var copying = CommonEvent.isRowCopying($base);
 
             // execute linkage event
             for (var key in linkages) {
@@ -1052,10 +1156,13 @@ namespace Exment {
                     }
 
                     select2_expand['linkage_value_id'] = $base.val();
-                    $target.data('add-select2-expand', select2_expand).val(null).trigger("change");
+                    $target.data('add-select2-expand', select2_expand);
+                    if (!copying) {
+                        $target.val(null).trigger("change");
+                    }
                     continue;
                 }
-                WebApi.make().linkage($target, uri, $base.val(), expand);
+                WebApi.make().linkage($target, uri, $base.val(), expand, undefined, copying);
             }
         }
 
@@ -1067,6 +1174,8 @@ namespace Exment {
             if (!hasValue($base)) {
                 return;
             }
+            // while a row is copied, the targets keep the copied values (#3043)
+            let copying = CommonEvent.isRowCopying($base);
             let $parent = CommonEvent.getParentRow($base);
             let linkages = $base.data('linkage');
             if (!hasValue(linkages)) {
@@ -1107,7 +1216,7 @@ namespace Exment {
                     linkage_text = link.text;
                 }
                 var $target = $parent.find(CommonEvent.getClassKey(key));
-                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text);
+                WebApi.make().linkage($target, url, $base.val(), expand, linkage_text, copying);
             }
         }
 
@@ -1347,6 +1456,7 @@ namespace Exment {
          * add select2
          */
         public static addSelect2() {
+            CommonEvent.quietSelect2WheelSetup();
             $('[data-add-select2]').not('.added-select2').each(function (index, elem: Element) {
                 let $elem = $(elem);
                 let allowClear = hasValue($elem.data('add-select2-allow-clear')) ? $elem.data('add-select2-allow-clear') : true;
@@ -1368,6 +1478,168 @@ namespace Exment {
                 }
                 $(elem).select2(options);
             }).addClass('added-select2');
+        }
+
+        /**
+         * Making many select2 fields at once (a child table of many rows) worked the styles of the whole page out again
+         * once per field. select2.full (4.0.13) carries jquery-mousewheel, and select2 binds 'mousewheel' on the list of
+         * each field while it is made. The setup of that event (jquery-mousewheel, special.setup) asks at once for
+         *   - the line height: the font size of the offset parent of the list. The list is not in the document yet, so
+         *     that is <html>, and $('html').css('fontSize') makes the browser work out the styles of the page, which the
+         *     select2 box put into the page a moment before has just made stale;
+         *   - the page height: $(list).height(), of a list that is not in the document: 0.
+         * Here the two questions of jquery-mousewheel are answered without the browser for an element that is not in the
+         * document: the line height is asked once and kept until the running script ends (every list gets the same
+         * number as before), the page height is 0 as before. For an element in the document nothing changes. The two
+         * numbers are only used for a wheel event that counts in lines or pages; the select2 box and its list are
+         * the same. The files of select2 are not changed. Safe to call again; does nothing without jquery-mousewheel.
+         * @returns true when the setup was changed by this call
+         */
+        public static quietSelect2WheelSetup(): boolean {
+            let special: any = null;
+            try {
+                const jq: any = $;
+                special = jq && jq.event && jq.event.special ? jq.event.special.mousewheel : null;
+            }
+            catch (e) {
+                return false;
+            }
+            if (!special || special.exmentQuietSetup
+                || typeof special.getLineHeight !== 'function' || typeof special.getPageHeight !== 'function') {
+                return false;
+            }
+            const getLineHeight = special.getLineHeight;
+            const getPageHeight = special.getPageHeight;
+            let kept: number | null = null;
+
+            special.getLineHeight = function (elem: any) {
+                if (!CommonEvent.isOutOfDocument(elem)) {
+                    return getLineHeight.call(this, elem);
+                }
+                if (kept !== null) {
+                    return kept;
+                }
+                const lineHeight = getLineHeight.call(this, elem);
+                // keep it only when it is the font size of <html> (not a number of this element), and only
+                // until the running script ends
+                let root: number = NaN;
+                try {
+                    root = parseInt($(document.documentElement).css('fontSize'), 10);
+                }
+                catch (e) {
+                }
+                if (root && root === lineHeight) {
+                    kept = lineHeight;
+                    const forget = () => { kept = null; };
+                    if (typeof Promise === 'function') {
+                        Promise.resolve().then(forget);
+                    }
+                    else {
+                        setTimeout(forget, 0);
+                    }
+                }
+                return lineHeight;
+            };
+            special.getPageHeight = function (elem: any) {
+                // not in the document and no style of its own: jQuery answers 0
+                if (CommonEvent.isOutOfDocument(elem) && !elem.getAttribute('style')) {
+                    return 0;
+                }
+                return getPageHeight.call(this, elem);
+            };
+            special.exmentQuietSetup = true;
+            return true;
+        }
+
+        /**
+         * Whether the element is surely not in a document (false when the browser cannot tell).
+         */
+        private static isOutOfDocument(elem: any): boolean {
+            return !!elem && elem.nodeType === 1 && elem.isConnected === false && typeof elem.getAttribute === 'function';
+        }
+
+        /**
+         * Making many file fields at once (a child table of many rows) worked the styles of the whole page out again
+         * once per field. bootstrap-fileinput (5.5.4) tests the browser each time a field is made (FileInput._init ->
+         * $h.canOrientImage): it puts an <img style="width:1px;height:1px"> after the file input, asks
+         * $img.css('image-orientation') and removes the image. The image is in the document, and the box of the field
+         * made a moment before has just made the styles of the page stale, so the question makes the browser work them
+         * out. fileinput only looks whether the answer is empty (does the browser know "image-orientation"), which is
+         * the same for every field.
+         * Here jQuery gets a hook for that one question ($.cssHooks.imageOrientation, the documented way to answer a
+         * css() question): for such a test image (see isFileInputProbe) the browser is asked once and the answer is
+         * kept until the running script ends; every other element is asked as before (the hook answers nothing, and
+         * jQuery reads the computed style itself). Setting image-orientation is not touched. The files of
+         * bootstrap-fileinput are not changed. Safe to call again.
+         * @returns true when the hook was put in by this call
+         */
+        public static quietFileInputProbe(): boolean {
+            let jq: any = null;
+            try {
+                jq = $;
+            }
+            catch (e) {
+                return false;
+            }
+            if (!jq || !jq.cssHooks || typeof jq.css !== 'function' || jq.cssHooks.imageOrientation) {
+                return false;
+            }
+            let kept: string | null = null;
+            let asking = false;
+            jq.cssHooks.imageOrientation = {
+                exmentQuietProbe: true,
+                get: function (elem: any, computed: any) {
+                    // undefined: jQuery reads the computed style itself, as without the hook
+                    if (asking || !computed || !CommonEvent.isFileInputProbe(elem)) {
+                        return undefined;
+                    }
+                    if (kept !== null) {
+                        return kept;
+                    }
+                    let value: any;
+                    asking = true;
+                    try {
+                        value = jq.css(elem, 'image-orientation');
+                    }
+                    finally {
+                        asking = false;
+                    }
+                    // keep only a real answer, and only until the running script ends
+                    if (typeof value === 'string' && value !== '') {
+                        kept = value;
+                        const forget = () => { kept = null; };
+                        if (typeof Promise === 'function') {
+                            Promise.resolve().then(forget);
+                        }
+                        else {
+                            setTimeout(forget, 0);
+                        }
+                    }
+                    return value;
+                }
+            };
+            return true;
+        }
+
+        /**
+         * Whether the element is the test image of bootstrap-fileinput ($h.canOrientImage): an <img> in the document
+         * with nothing but style="width: 1px; height: 1px", right after a file input.
+         */
+        private static isFileInputProbe(elem: any): boolean {
+            try {
+                if (!elem || elem.nodeName !== 'IMG' || elem.isConnected !== true || !elem.attributes || elem.attributes.length !== 1) {
+                    return false;
+                }
+                const style = elem.style;
+                if (!style || style.length !== 2 || style.width !== '1px' || style.height !== '1px') {
+                    return false;
+                }
+                const input = elem.previousElementSibling;
+                return !!input && input.nodeName === 'INPUT' && input.type === 'file';
+            }
+            catch (e) {
+                return false;
+            }
         }
 
         /**
@@ -1418,6 +1690,19 @@ namespace Exment {
          */
         private static get DATE_INPUT_SELECTOR(): string {
             return '[data-add-date], input[data-column_type="date"]';
+        }
+        /**
+         * The date inputs Exment writes itself (no field of admin-core sets up a picker for them).
+         */
+        private static get OWN_DATE_INPUT_SELECTOR(): string {
+            return '[data-add-date]';
+        }
+        /**
+         * The date inputs of the fields of admin-core (a date column of a form, of a child row, of a
+         * view condition): with the released admin-core 2.1.x the field sets up the old datetimepicker.
+         */
+        private static get ADMIN_DATE_INPUT_SELECTOR(): string {
+            return 'input[data-column_type="date"]:not([data-add-date])';
         }
         private static get DATE_PICKER_ICONS(): any {
             return {
@@ -1559,13 +1844,28 @@ namespace Exment {
          */
         private static addFieldEvent() {
             var SELECTOR = CommonEvent.DATE_INPUT_SELECTOR;
+            // the inputs in an input-group whose button opens the old datetimepicker
+            var GROUP_INPUTS = 'input[data-column_type="date"], input[data-add-date]';
+            // whether the date fields of admin-core set up their datetimepicker themselves
+            var adminFieldsOnly = false;
 
-            // admin-core 2.0: flatpickr. It puts its calendar on <body> and places it itself, so the
-            // positioning fixes of the old datetimepicker below are not needed.
             if (typeof (window as any).flatpickr === 'function') {
-                CommonEvent.addFlatpickrs(SELECTOR);
-                CommonEvent.addCheckFields();
-                return;
+                // An admin-core without the old datetimepicker: its date fields are flatpickr, and so are
+                // the date inputs of Exment. flatpickr puts its calendar on <body> and places it itself,
+                // so the positioning fixes of the old datetimepicker below are not needed.
+                if (typeof ($ as any).fn.datetimepicker !== 'function') {
+                    CommonEvent.addFlatpickrs(SELECTOR);
+                    CommonEvent.addCheckFields();
+                    return;
+                }
+                // An admin-core that loads both (the released 2.1.x): its date fields set up the old
+                // datetimepicker themselves. One picker for an input: flatpickr only for the inputs
+                // Exment marks itself ([data-add-date]), and the rest of this function, which is for the
+                // datetimepicker, only for the date fields of admin-core.
+                CommonEvent.addFlatpickrs(CommonEvent.OWN_DATE_INPUT_SELECTOR);
+                SELECTOR = CommonEvent.ADMIN_DATE_INPUT_SELECTOR;
+                GROUP_INPUTS = SELECTOR;
+                adminFieldsOnly = true;
             }
 
             // Lazy init/show (installed once): covers pages where the datetimepicker plugin loads after the initial AddEvent().
@@ -1603,7 +1903,7 @@ namespace Exment {
                         .on('mousedown.exmentDtpPrep pointerdown.exmentDtpPrep touchstart.exmentDtpPrep focusin.exmentDtpPrep', SELECTOR + ', .input-group .input-group-addon, .input-group .btn', function (this: any, e: any) {
                             try {
                                 var $src = $(this);
-                                var $dateInput = $src.is(SELECTOR) ? $src : $src.closest('.input-group').find('input[data-column_type="date"], input[data-add-date]').first();
+                                var $dateInput = $src.is(SELECTOR) ? $src : $src.closest('.input-group').find(GROUP_INPUTS).first();
                                 // Skip Number filter fields (e.g. "X days before/after") that only inherit
                                 // data-column_type="date"; their up/down buttons must keep working.
                                 if (!CommonEvent.isExmentDatePickerInput($dateInput) || !$dateInput.closest('.table-responsive').length) {
@@ -1674,8 +1974,11 @@ namespace Exment {
                         });
                 }
 
-                // Initialize pickers for the date inputs already on the page.
-                var targets: any[] = $(SELECTOR).filter(function (this: any) {
+                // Initialize pickers for the date inputs already on the page. Not for the fields of
+                // admin-core alone: the script of the field sets up its picker (with its own options),
+                // and a picker made here before that script runs would be a second one on the field.
+                // An input that still has none when it is clicked gets it then (the lazy init above).
+                var targets: any[] = adminFieldsOnly ? [] : $(SELECTOR).filter(function (this: any) {
                     return CommonEvent.isExmentDatePickerInput($(this));
                 }).map(function (this: any) {
                     return CommonEvent.datePickerTarget($(this)).get(0);
@@ -1712,6 +2015,10 @@ namespace Exment {
             }
             $(selector).each(function (index: number, elem: any) {
                 if (elem.tagName !== 'INPUT' || elem._flatpickr || !CommonEvent.isExmentDatePickerInput($(elem))) {
+                    return;
+                }
+                // one picker for an input: not a second one where the old datetimepicker is already set up
+                if (CommonEvent.findDatePicker($(elem))) {
                     return;
                 }
                 fp(elem, config);
@@ -1789,6 +2096,17 @@ namespace Exment {
         }
     }
 }
+
+// select2: before the scripts of the fields make the select2 boxes (they run before the ready handler below when the
+// page is loaded in full). When select2 is loaded after this file, the document is still loading: try again then.
+Exment.CommonEvent.quietSelect2WheelSetup();
+if (typeof document !== 'undefined' && document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () {
+        Exment.CommonEvent.quietSelect2WheelSetup();
+    });
+}
+// file fields: the same, before the scripts of the fields make them (see quietFileInputProbe)
+Exment.CommonEvent.quietFileInputProbe();
 
 $(function () {
     Exment.CommonEvent.AddEvent();

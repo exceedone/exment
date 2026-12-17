@@ -92,6 +92,18 @@ class SqlServerGrammar extends BaseGrammar implements GrammarInterface
         ];
     }
 
+    /**
+     * Not made on SQL Server: the sort and the filters of number columns keep the CAST (there is no
+     * SQL Server in the CI to check an index on a computed column; its search index columns have no
+     * index either).
+     *
+     * @return array<int, string>
+     */
+    public function compileAlterNumericIndexColumn(string $db_table_name, string $db_column_name, string $index_name, string $json_column_name, string $kind): array
+    {
+        return [];
+    }
+
     // @phpstan-ignore-next-line
     public function compileAlterPrimaryKey($db_table_name, $db_column_name = 'id')
     {

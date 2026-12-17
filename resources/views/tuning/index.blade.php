@@ -18,6 +18,10 @@
                 <label><input type="checkbox" name="auto_tuning[]" value="{{ $key }}" checked> {{ $label }}</label>
             </div>
             @endforeach
+            {{-- the config cache keeps .env as it was: a change by hand needs config:clear --}}
+            @if(isset($autoItems['config_cache']))
+            <p class="help-block" id="tuning-auto-config-cache-help">{{ exmtrans('tuning.auto.config_cache_help') }}</p>
+            @endif
             <button type="submit" class="btn btn-sm btn-primary">{{ exmtrans('tuning.auto.button') }}</button>
         </form>
         @else

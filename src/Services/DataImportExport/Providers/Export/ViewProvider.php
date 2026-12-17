@@ -28,19 +28,18 @@ class ViewProvider extends DefaultTableProvider
     // @phpstan-ignore-next-line
     public function data()
     {
-        // get header and body
-        $headers = $this->getHeaders(null);
+        return iterator_to_array($this->rows(), false);
+    }
 
-        // if only template, output only headers
-        if ($this->template) {
-            $bodies = [];
-        } else {
-            $bodies = $this->getBodies($this->getRecords(), null);
-        }
-        // get output items
-        $outputs = array_merge($headers, $bodies);
-
-        return $outputs;
+    /**
+     * The rows of data() one at a time: the headers, then the rows of the view a batch of records
+     * after the other (all the rows of a view that is not a summary), or as getRecords() reads them.
+     *
+     * @return iterable<int, mixed>
+     */
+    public function rows(): iterable
+    {
+        return $this->rowsOf(null);
     }
 
     /**

@@ -80,9 +80,28 @@ class UpdateCommand extends Command
     /**
      * Execute the console command.
      *
+     * An update makes no numeric index column of a number column (column_<suuid>_n): not for the
+     * tables there are, and not for a search index column the update itself makes. The site makes
+     * them when it chooses, with "php artisan exment:index-numeric".
+     *
      * @return int
      */
     public function handle()
+    {
+        $resume = \Exceedone\Exment\Services\Search\NumericIndexColumn::suspendAutoCreate();
+        try {
+            return $this->runUpdate();
+        } finally {
+            $resume();
+        }
+    }
+
+    /**
+     * The update (handle(), with no numeric index column made).
+     *
+     * @return int
+     */
+    protected function runUpdate()
     {
         // no question, also on a production site: running the command is the choice (--force is
         // accepted and changes nothing). When composer.json or the packages need fixing, and

@@ -4,11 +4,13 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Controllers\ApiDataController;
 use Exceedone\Exment\Controllers\CustomViewController;
+use Exceedone\Exment\DataItems\Grid\DefaultGrid;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\Grid\Tools\GridColumnPin;
 use Exceedone\Exment\Grid\Tools\GridContextMenu;
 use Exceedone\Exment\Grid\Tools\GridInlineEditor;
 use Exceedone\Exment\Middleware\Initialize;
@@ -442,6 +444,37 @@ class GridScreenEditTest extends UnitTestBase
 
         $this->assertNotSame($admin, $user1, 'two users of one table do not share the stored filter, groups and pins');
         $this->assertStringStartsWith(self::TABLE, $user1);
+    }
+
+    // #3022: the pinned columns and the grouping column are kept per view ---
+
+    public function testPinAndGroupStateIsKeptPerView(): void
+    {
+        $this->bootAdmin();
+        $view = CustomView::where('custom_table_id', $this->table()->id)
+            ->where('view_kind_type', ViewKindType::DEFAULT)->first();
+        $this->assertNotNull($view);
+        $tableKey = DefaultGrid::gridStorageKey($this->table());
+        $viewKey = DefaultGrid::gridViewStorageKey($this->table(), $view);
+
+        $this->assertSame($tableKey . '.v' . $view->suuid, $viewKey, 'table, user and view');
+        $other = new CustomView();
+        $other->suuid = 'otherview01';
+        $this->assertNotSame($viewKey, DefaultGrid::gridViewStorageKey($this->table(), $other), 'two views of one table do not share it');
+        $this->assertSame($tableKey, DefaultGrid::gridViewStorageKey($this->table(), null), 'no view: the per-table key');
+
+        // the tools the data grid really builds carry both keys: the per-table one (folds, page
+        // filter, pin switches, and the pins stored by earlier versions) and the per-view one
+        $html = $this->gridGroupByTool()->render();
+        $this->assertStringContainsString('data-key="' . e($tableKey) . '"', $html);
+        $this->assertStringContainsString('data-view-key="' . e($viewKey) . '"', $html);
+
+        $pin = new GridColumnPin($view->grid_item->grid(), $tableKey, $viewKey);
+        $this->assertStringContainsString('data-view-key="' . e($viewKey) . '"', $pin->render());
+
+        // without a view key nothing changes in the markup
+        $plain = new GridColumnPin($view->grid_item->grid(), $tableKey);
+        $this->assertStringNotContainsString('data-view-key', $plain->render());
     }
 
     // I-1: the group-by menu takes its brackets from the translation ---------

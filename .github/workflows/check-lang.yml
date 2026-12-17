@@ -35,12 +35,23 @@ jobs:
           path: ./docker-exment/exment-boilerplate/exment
           ref: ${{ github.event.pull_request.head.sha }}
 
-      # composer.dev.lock of exment-boilerplate installs exment-admin-core from the path ./exment-admin-core
+      # composer.dev.lock of exment-boilerplate installs exment-admin-core from the path ./exment-admin-core.
+      # Exment 7.3 requires exment-admin-core ^2.1.1: a site gets the newest v2.x.y tag (composer
+      # update, and the zip of a release). The tests use that tag, so they run on what is released.
+      # (Not the branch "2.x": it has changes that are in no 2.1.x release, such as the flatpickr
+      # date pickers and the native check boxes of v2.0.0, and it lacks the fixes of 2.1.x.)
+      - name: The newest released v2 tag of exment-admin-core
+        id: admincore
+        run: |
+          tag=$(git ls-remote --tags --refs https://github.com/exceedone/exment-admin-core.git 'v2.*' | sed -E 's#.*refs/tags/##' | grep -E '^v2\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          if [ -z "$tag" ]; then echo "::error::no v2.x.y tag of exment-admin-core was found"; exit 1; fi
+          echo "exment-admin-core $tag"
+          echo "ref=$tag" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
         with:
           repository: exceedone/exment-admin-core
-          # Exment 7.3 is built on the 2.x line of admin-core (ISS02862)
-          ref: 2.x
+          ref: ${{ steps.admincore.outputs.ref }}
           path: ./docker-exment/exment-boilerplate/exment-admin-core
 
       # the downloads of composer are kept between runs (fewer downloads: faster, and fewer
@@ -87,8 +98,9 @@ jobs:
         run: |
           docker compose -f docker-compose.yml exec -T php cp composer.dev.json composer.json
           docker compose -f docker-compose.yml exec -T php cp composer.dev.lock composer.lock
-          # admin-core 2.x (ISS02862): the boilerplate takes it as "dev-master as 1.0.x". Here
-          # dev-master stands for 2.99.0 (the newest of the 2.x line), in the json and in the lock (its alias, and the requirement
+          # admin-core 2 (the released tag checked out above): the boilerplate takes the path as the
+          # branch master, "dev-master as 1.0.x". Here the tag is given the branch name master, and
+          # dev-master stands for 2.99.0 (any 2.x.y), in the json and in the lock (its alias, and the requirement
           # of exment it keeps), so exment's ^2.1.1 is met.
           git -C exment-boilerplate/exment-admin-core checkout -B master
           docker compose -f docker-compose.yml exec -T php sed -i -E -e 's/"dev-master as 1\.[0-9.]+"/"dev-master as 2.99.0"/' -e 's/"alias": "1\.[0-9.]+"/"alias": "2.99.0"/' -e 's/"alias_normalized": "1\.[0-9.]+"/"alias_normalized": "2.99.0.0"/' -e 's#"exceedone/exment-admin-core": "\^1\.[0-9.]+"#"exceedone/exment-admin-core": "^2.0"#' composer.json composer.lock

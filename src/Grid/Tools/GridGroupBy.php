@@ -29,23 +29,49 @@ use ExmentAdminCore\Admin\Grid\Tools\ColumnSelector;
 class GridGroupBy extends ColumnSelector
 {
     /**
-     * Key the chosen column is stored under. sessionStorage, not local:
-     * grouping reorders rows, and a reordering the user set up last week
-     * should not be waiting for them tomorrow morning.
+     * Key of the per-table state around the grouping: the folded groups
+     * (sessionStorage - they hold cell values, which are data).
+     *
+     * The chosen column itself is kept per view under viewStorageKey, in
+     * localStorage like the pinned columns, so it is still there after the
+     * browser is closed (#3022). It is a column name, not data.
      *
      * @var string
      */
     protected $storageKey;
 
     /**
+     * Key of the per-view part ({table}.u{user}.v{view suuid}, see
+     * DefaultGrid::gridViewStorageKey). Null keeps everything on storageKey.
+     *
+     * @var string|null
+     */
+    protected $viewStorageKey;
+
+    /**
      * @param Grid $grid
      * @param string $storageKey
+     * @param string|null $viewStorageKey
      */
-    public function __construct(Grid $grid, string $storageKey)
+    public function __construct(Grid $grid, string $storageKey, ?string $viewStorageKey = null)
     {
         parent::__construct($grid);
 
         $this->storageKey = $storageKey;
+        $this->viewStorageKey = $viewStorageKey;
+    }
+
+    /**
+     * The data-view-key attribute, or nothing when there is no view key.
+     *
+     * @return string
+     */
+    protected function viewKeyAttribute(): string
+    {
+        if (!isset($this->viewStorageKey) || $this->viewStorageKey === '') {
+            return '';
+        }
+        return ' data-view-key="' . e($this->viewStorageKey) . '"';
     }
 
     /**
@@ -60,6 +86,7 @@ class GridGroupBy extends ColumnSelector
 
         $gridId = e($this->grid->tableID);
         $key = e($this->storageKey);
+        $viewKey = $this->viewKeyAttribute();
         $title = e(exmtrans('common.grid_group'));
         $page = e(exmtrans('common.grid_group_page'));
         $scope = e(exmtrans('common.grid_group_scope', ['page' => exmtrans('common.grid_group_page')]));
@@ -83,7 +110,7 @@ HTML;
         }
 
         return <<<HTML
-<div class="btn-group exm-grid-tool exm-grid-group" data-grid="{$gridId}" data-key="{$key}"
+<div class="btn-group exm-grid-tool exm-grid-group" data-grid="{$gridId}" data-key="{$key}"{$viewKey}
     data-page-label="{$page}">
     <button type="button" class="btn btn-sm btn-default dropdown-toggle exm-group-btn"
         data-bs-toggle="dropdown" aria-expanded="false" title="{$title}">

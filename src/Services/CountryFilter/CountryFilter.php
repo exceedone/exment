@@ -173,17 +173,77 @@ class CountryFilter
     }
 
     /**
-     * The name of a country in the language of the page (its code when PHP has no intl).
+     * The name of a country in the language of the page: from intl, else from the names kept in
+     * resources/lang/{locale}/countries.php (when PHP has no intl), else its code.
      */
-    public static function name(string $code): string
+    public static function name(string $code, bool $intl = true): string
     {
-        if (class_exists(\Locale::class)) {
+        $code = strtoupper($code);
+        if ($intl && class_exists(\Locale::class)) {
             $name = \Locale::getDisplayRegion('-' . $code, str_replace('_', '-', \App::getLocale()));
             if (is_string($name) && $name !== '' && $name !== $code) {
                 return $name;
             }
         }
+        $key = 'exment::countries.' . $code;
+        $name = trans($key);
+        if (is_string($name) && $name !== '' && $name !== $key) {
+            return $name;
+        }
         return $code;
+    }
+
+    /**
+     * The codes of the countries whose names are kept (resources/lang/en/countries.php).
+     *
+     * @return array<int, string>
+     */
+    public static function knownCodes(): array
+    {
+        $names = trans('exment::countries', [], 'en');
+        return is_array($names) ? array_map('strval', array_keys($names)) : [];
+    }
+
+    /**
+     * The name of a country and its code, as "日本（JP）" ("Japan (JP)"); the code alone when it has
+     * no name.
+     */
+    public static function label(string $code, bool $intl = true): string
+    {
+        $code = strtoupper($code);
+        $name = static::name($code, $intl);
+        if ($name === $code) {
+            return $code;
+        }
+        return exmtrans('country_filter.country_label', ['name' => $name, 'code' => $code]);
+    }
+
+    /**
+     * The countries to choose from: code => label, in the order of the names in the language of
+     * the page.
+     *
+     * @param array<int, string> $codes
+     * @return array<string, string>
+     */
+    public static function labels(array $codes, bool $intl = true): array
+    {
+        $names = [];
+        foreach (array_unique(array_map('strtoupper', array_map('strval', $codes))) as $code) {
+            $names[$code] = static::name($code, $intl);
+        }
+        if (class_exists(\Collator::class)) {
+            $collator = new \Collator(str_replace('-', '_', \App::getLocale()));
+            uasort($names, function ($a, $b) use ($collator) {
+                return intval($collator->compare($a, $b));
+            });
+        } else {
+            uasort($names, 'strnatcasecmp');
+        }
+        $labels = [];
+        foreach ($names as $code => $name) {
+            $labels[strval($code)] = $name === strval($code) ? strval($code) : exmtrans('country_filter.country_label', ['name' => $name, 'code' => $code]);
+        }
+        return $labels;
     }
 
     /**

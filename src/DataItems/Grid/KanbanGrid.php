@@ -1414,8 +1414,11 @@ class KanbanGrid extends GridBase
         // tells every record apart - a priority, a due date, or no sort at all.
         // The database may then hand tied rows back in a different order for
         // each slice, and "load more" would skip some and repeat others. The
-        // id settles every tie the same way each time.
-        $query->orderBy(getDBTableName($this->custom_table) . '.id');
+        // id settles every tie the same way each time. Not when the view sorts by the id
+        // already: SQL Server refuses the same column twice in ORDER BY.
+        if (!\Exceedone\Exment\Database\Eloquent\ExtendedBuilder::sortsById($query, getDBTableName($this->custom_table))) {
+            $query->orderBy(getDBTableName($this->custom_table) . '.id');
+        }
         $this->applyEmbedFilter($query);
         $this->applyBoardState($query);
         if (isset($workflow)) {

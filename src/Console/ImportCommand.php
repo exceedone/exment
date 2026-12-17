@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Services\DataImportExport;
 
 class ImportCommand extends Command
@@ -65,6 +67,25 @@ class ImportCommand extends Command
             // get all csv file names in target directory
             $files = $this->getFiles('csv,xlsx');
 
+            // The zip of an export of all data has the file "##setting##.csv": the settings of the
+            // import (which column of another table a value points to), not a table. The import of
+            // the zip from the screen reads it as the settings of the csv files beside it; so here.
+            // (It was taken for a table whose name has "#", and the whole import stopped on it.)
+            $settingFile = null;
+            foreach ($files as $key => $file) {
+                if (file_ext_strip($file->getFileName()) !== Define::SETTING_SHEET_NAME) {
+                    continue;
+                }
+                if (strtolower(strval(file_ext($file->getFileName()))) === 'csv') {
+                    $settingFile = $file->getRealPath();
+                }
+                unset($files[$key]);
+            }
+
+            // The zip of an export "with comments" has the file "comment.csv": the comments of the
+            // exported rows, for reading only. The import of the zip from the screen ignores it; so here.
+            $files = $this->withoutCommentsOfExport($files);
+
             $this->line(exmtrans('command.import.file_count').count($files));
 
             foreach ($files as $index => $file) {
@@ -96,7 +117,9 @@ class ImportCommand extends Command
                 // Execute import. Show message executes in service.
                 $result = $service->importBackground($this, $file_name, $file->getRealPath(), [
                     'checkCount' => false,  // whether checking count
-                    'take' => 100           // if set, taking data count
+                    'take' => 100,          // if set, taking data count
+                    // the settings of the csv files (an xlsx file has its own sheet of settings)
+                    'setting_file' => strtolower(strval($format)) === 'csv' ? $settingFile : null,
                 ]);
 
                 if (boolval($result['result'] ?? true)) {
@@ -110,5 +133,63 @@ class ImportCommand extends Command
         }
 
         return 0;
+    }
+
+    /**
+     * The files without the "comment.csv" of an export with comments (Providers\Export\CommentProvider).
+     *
+     * That file was read as the rows of the system table "comment", and every row of it was reported
+     * as an error (the table "comment" takes no parent on import). A "comment.csv" of the table
+     * "comment" itself ("exment:export comment") has the column "deleted_at" and not "created_user",
+     * and is read as before.
+     *
+     * @param array<int, \SplFileInfo> $files
+     * @return array<int, \SplFileInfo>
+     */
+    protected function withoutCommentsOfExport(array $files): array
+    {
+        foreach ($files as $key => $file) {
+            $file_name = $file->getFileName();
+            if (file_ext_strip($file_name) !== SystemTableName::COMMENT
+                || strtolower(strval(file_ext($file_name))) !== 'csv') {
+                continue;
+            }
+            $path = $file->getRealPath();
+            if (is_string($path) && $this->isCommentsOfExport($path)) {
+                unset($files[$key]);
+            }
+        }
+        return $files;
+    }
+
+    /**
+     * Whether the csv file has the columns of the comments of an export (the first row: the names
+     * of the columns, with "created_user" and "updated_user" in place of "deleted_at").
+     */
+    protected function isCommentsOfExport(string $path): bool
+    {
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return false;
+        }
+        try {
+            $line = fgets($handle);
+        } finally {
+            fclose($handle);
+        }
+        if (!is_string($line)) {
+            return false;
+        }
+        // the BOM of the setting "export_append_csv_bom"
+        if (strncmp($line, "\xEF\xBB\xBF", 3) === 0) {
+            $line = substr($line, 3);
+        }
+        $names = array_map(function ($name) {
+            return trim(strval($name));
+        }, str_getcsv($line, ',', '"', ''));
+
+        return in_array('created_user', $names, true)
+            && in_array('updated_user', $names, true)
+            && !in_array('deleted_at', $names, true);
     }
 }

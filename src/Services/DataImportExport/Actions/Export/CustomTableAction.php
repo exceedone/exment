@@ -62,8 +62,68 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
         $this->add_comment = boolval(array_get($args, 'add_comment', false));
     }
 
+    /**
+     * The providers of datalistLazy(), whose counts are known once their rows were written.
+     *
+     * @var array<int, Export\ProviderBase>
+     */
+    protected $lazyProviders = [];
+
     // @phpstan-ignore-next-line
     public function datalist()
+    {
+        $datalist = [];
+        foreach ($this->providers() as $provider) {
+            if (!$provider->isOutput()) {
+                continue;
+            }
+
+            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data()];
+            $this->count .= $provider->getCount();
+        }
+
+        return $datalist;
+    }
+
+    /**
+     * The same list as datalist(), but "outputs" gives the rows one at a time as the file is
+     * written (ProviderBase::rows()): the rows of a large table are never all in memory.
+     * getCount() is right once the file was written.
+     *
+     * @return array<int, array{name: mixed, outputs: iterable<int, mixed>}>
+     */
+    public function datalistLazy(): array
+    {
+        $datalist = [];
+        $this->lazyProviders = [];
+        foreach ($this->providers() as $provider) {
+            if (!$provider->isOutput()) {
+                continue;
+            }
+
+            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->rows()];
+            $this->lazyProviders[] = $provider;
+        }
+
+        return $datalist;
+    }
+
+    // @phpstan-ignore-next-line
+    public function getCount()
+    {
+        $count = $this->count;
+        foreach ($this->lazyProviders as $provider) {
+            $count .= $provider->getCount();
+        }
+        return $count;
+    }
+
+    /**
+     * The providers of the export: the table, its child tables, the comments, the settings.
+     *
+     * @return array<int, Export\ProviderBase>
+     */
+    protected function providers(): array
     {
         $providers = [];
 
@@ -112,17 +172,7 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
             );
         }
 
-        $datalist = [];
-        foreach ($providers as $provider) {
-            if (!$provider->isOutput()) {
-                continue;
-            }
-
-            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data()];
-            $this->count .= $provider->getCount();
-        }
-
-        return $datalist;
+        return $providers;
     }
 
     // @phpstan-ignore-next-line

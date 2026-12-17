@@ -28,15 +28,15 @@
   var PIN_PREFIX = 'exment_grid_pin_';
   var PIN_RIGHT_PREFIX = 'exment_grid_pinright_';
   var PIN_HEAD_PREFIX = 'exment_grid_pinhead_';
-  var GROUP_PREFIX = 'exment_grid_group_';
   // Marks each row with the position the server gave it, so grouping can
   // be undone. On the element rather than in a variable because pjax
   // replaces the tbody wholesale and a stale index list would outlive it.
   var ROW_SEQ_ATTR = 'data-exm-row-seq';
   var NOWRAP_KEY = 'exment_grid_nowrap';
   // sessionStorage, both of them, and on purpose: which groups are folded
-  // and what the page is filtered on are "this sitting" state like the
-  // grouping column itself - none of it should ambush the user tomorrow.
+  // and what the page is filtered on hold cell values - data - and are
+  // "this sitting" state. The grouping column itself is a column name and
+  // is kept per view in localStorage (GROUP_VIEW_PREFIX, #3022).
   var GROUP_FOLD_PREFIX = 'exment_grid_groupfold_';
   var FILTER_PREFIX = 'exment_grid_pagefilter_';
 
@@ -58,6 +58,7 @@
     return null;
   }
 
+  // exm-grid-store:begin
   // Storage access is wrapped: private-browsing modes and locked-down
   // policies make localStorage throw on access rather than return null.
   function readStore(store, key) {
@@ -79,6 +80,7 @@
       /* preference simply does not survive the reload */
     }
   }
+  // exm-grid-store:end
 
   /**
    * An on/off preference whose default is not "off".
@@ -576,6 +578,7 @@
 
   /* --------------------------------------------------- column pin --- */
 
+  // exm-grid-pins:begin
   /**
    * The pinned set, or null when the user has never chosen one.
    *
@@ -598,6 +601,91 @@
     // An empty list is written, not removed - see readPins.
     writeStore('localStorage', PIN_PREFIX + key, JSON.stringify(list));
   }
+  // exm-grid-pins:end
+
+  // exm-grid-view-state:begin
+  /**
+   * The pinned columns and the grouping column are kept per view (#3022):
+   * a view lists its own columns, and keyed by table alone, setting either
+   * on one view threw away what had been set on another view of the table.
+   * Both are column names, never cell values, so they go to localStorage
+   * and are still there after the browser is closed.
+   *
+   * The key comes from the server (data-view-key: table, user and view -
+   * DefaultGrid::gridViewStorageKey). A box rendered without one keeps
+   * using data-key, the per-table key.
+   */
+  var GROUP_VIEW_PREFIX = 'exment_grid_groupview_';
+
+  function viewKeyOf(box) {
+    return box.getAttribute('data-view-key') || box.getAttribute('data-key') || '';
+  }
+
+  /**
+   * The column names a tool's menu offers - the columns this view has.
+   */
+  function menuColumns(box, itemSelector) {
+    var names = [];
+    Array.prototype.forEach.call(box.querySelectorAll(itemSelector), function (item) {
+      var name = item.getAttribute('data-col');
+      if (name) names.push(name);
+    });
+    return names;
+  }
+
+  /**
+   * The pinned set to use, from the set stored for this view (own) and
+   * the per-table set of earlier versions (legacy). Each is null when
+   * nothing is stored. Columns the view no longer has are dropped.
+   *
+   * null still means "never chosen" (defaultPins). A legacy set none of
+   * whose columns this view has counts as never chosen too - it was made
+   * for another view.
+   */
+  function storedPins(own, legacy, names) {
+    function keep(list) {
+      if (!names || !names.length) return list.slice();
+      return list.filter(function (name) { return names.indexOf(name) > -1; });
+    }
+    if (own !== null && own !== undefined) return keep(own);
+    if (legacy === null || legacy === undefined) return null;
+    var kept = keep(legacy);
+    return (legacy.length && !kept.length) ? null : kept;
+  }
+
+  function readViewPins(box) {
+    var key = box.getAttribute('data-key') || '';
+    var viewKey = viewKeyOf(box);
+    var own = readPins(viewKey);
+    var legacy = (own === null && key && viewKey !== key) ? readPins(key) : null;
+    return storedPins(own, legacy, menuColumns(box, '.exm-pin-item'));
+  }
+
+  function writeViewPins(box, list) {
+    writePins(viewKeyOf(box), list);
+  }
+
+  /**
+   * The grouping column to use: '' when none is stored, or when the
+   * stored one is not in this view's menu any more (the column was taken
+   * out of the view, or it is an image column).
+   */
+  function storedGroup(raw, names) {
+    if (!raw) return '';
+    return names.indexOf(raw) > -1 ? raw : '';
+  }
+
+  function readGroup(box) {
+    return storedGroup(
+      readStore('localStorage', GROUP_VIEW_PREFIX + viewKeyOf(box)),
+      menuColumns(box, '.exm-group-item')
+    );
+  }
+
+  function writeGroup(box, col) {
+    writeStore('localStorage', GROUP_VIEW_PREFIX + viewKeyOf(box), col || null);
+  }
+  // exm-grid-view-state:end
 
   /**
    * What freezes on a grid nobody has configured.
@@ -638,8 +726,8 @@
     var item = box.querySelector('.exm-pin-head');
     if (item) item.classList.toggle('active', on);
 
-    sc.classList.toggle('exm-headlock', on);
     if (!on) {
+      sc.classList.remove('exm-headlock');
       sc.classList.remove('exm-headlock-scrolled');
       sc.style.removeProperty('max-height');
       return;
@@ -650,10 +738,42 @@
     // keeps the paginator visible below the box; the 200px floor stops a
     // small window from squeezing the table into a letterbox (then the
     // page scrolls as before - worse than ideal, never broken).
+    //
+    // Read before the class goes on. Where the box starts does not depend
+    // on the class (it only lets the box scroll downwards), and a class
+    // written first made this read lay the whole table out again.
     var top = sc.getBoundingClientRect().top
       + (window.pageYOffset || document.documentElement.scrollTop || 0);
     var h = Math.max(200, window.innerHeight - top - 60);
-    sc.style.maxHeight = h + 'px';
+    sc.classList.add('exm-headlock');
+    // Written only when it changes: a pass that re-applies the same pins
+    // (resize timer, a pin click) then leaves the box as it was, and the
+    // next read does not have to lay the table out again for nothing.
+    if (sc.style.maxHeight !== h + 'px') sc.style.maxHeight = h + 'px';
+  }
+
+  // Tables whose header lock primeHeadLock has just applied; applyPins
+  // takes its table out and skips the height pass for it.
+  var headLockPrimed = [];
+
+  /**
+   * The header lock of every grid, ahead of the pin pass.
+   *
+   * The boot calls this while the table is still laid out (right after
+   * the density pass has read it) and before the passes that move cells
+   * around. Where the scroll box starts depends on what is above the
+   * table, not on what is in it, so the number read here is the one the
+   * pin pass would read after those passes - without laying the whole
+   * table out once more to get it.
+   */
+  function primeHeadLock() {
+    headLockPrimed = [];
+    each(document.querySelectorAll('.exm-grid-pin[data-grid]'), function (box) {
+      var table = gridOf(box);
+      if (!table) return;
+      applyHeadLock(box, table, box.getAttribute('data-key'));
+      headLockPrimed.push(table);
+    });
   }
 
   /* ------------------------------------------- action column side --- */
@@ -677,6 +797,10 @@
     var mark = table.getAttribute('data-exm-actions')
       || (document.body ? document.body.getAttribute('data-exm-actions') : null);
     if (mark) return mark === 'left';
+    return modernCssLoaded();
+  }
+
+  function modernCssLoaded() {
     return !!document.querySelector('link[rel="stylesheet"][href*="/vendor/exment/css/modern.css"]');
   }
 
@@ -707,6 +831,66 @@
     });
   }
 
+  // exm-grid-pin-apply:begin
+  /**
+   * Widest cell of each column from `from` on, read in one go.
+   *
+   * Reads only - nothing is written between two cells, so the browser
+   * lays the table out once for the whole pass, however many columns
+   * are frozen.
+   */
+  function measurePinColumns(cols, from) {
+    for (var i = from; i < cols.length; i++) {
+      // Fractional widths are kept as they are. Rounding every column and
+      // adding up the rounded numbers is what produces the 1px seams
+      // between frozen columns.
+      var width = 0;
+      each(cols[i].cells, function (cell) {
+        var w = cell.getBoundingClientRect().width;
+        if (w > width) width = w;
+      });
+      cols[i].width = width;
+    }
+  }
+
+  // The `left` this file wrote on a cell, as it was written. The browser
+  // may hand the value back in another spelling, so the cell's own style
+  // cannot be compared with the number that is about to be written.
+  var pinLeftOf = new WeakMap();
+
+  function clearPinCell(cell) {
+    cell.classList.remove('exm-pin', 'exm-pin-last', 'exm-pin-right-first');
+    cell.style.removeProperty('left');
+    cell.style.removeProperty('right');
+    pinLeftOf.delete(cell);
+  }
+
+  /**
+   * Bring one cell to the state it is wanted in, writing only what is
+   * not there yet. `want.left` is the offset on the left (null for a cell
+   * of the right block), `want.last` the seam of the left block,
+   * `want.right` the action column frozen on the right.
+   */
+  function markPinCell(cell, want) {
+    var classes = cell.classList;
+    if (!classes.contains('exm-pin')) classes.add('exm-pin');
+    if (classes.contains('exm-pin-last') !== want.last) classes.toggle('exm-pin-last', want.last);
+    if (classes.contains('exm-pin-right-first') !== want.right) classes.toggle('exm-pin-right-first', want.right);
+
+    if (want.left === null) {
+      if (cell.style.left) cell.style.removeProperty('left');
+      pinLeftOf.delete(cell);
+    } else if (pinLeftOf.get(cell) !== want.left || !cell.style.left) {
+      cell.style.left = want.left;
+      pinLeftOf.set(cell, want.left);
+    }
+    if (!want.right) {
+      if (cell.style.right) cell.style.removeProperty('right');
+    } else if (cell.style.right !== '0px') {
+      cell.style.right = '0px';
+    }
+  }
+
   /**
    * Freeze the chosen columns.
    *
@@ -715,6 +899,16 @@
    * `.exm-pin` plus the `left` it has to stick at. Everything hanging off
    * a row - the batch checkbox, the action links, the cell appearance
    * markup - therefore keeps working untouched.
+   *
+   * One layout of the table per pass, and none when nothing changed:
+   *   1. the markers in the headers are put right (they change widths),
+   *   2. everything is read in one go - the box, the scroll position the
+   *      seam shadows go by, every width,
+   *   3. only the cells whose state differs are written.
+   * The pins that are already on the table stay on it while it is read:
+   * `exm-pin`, `exm-pin-last` and `left` make a cell sticky and paint
+   * it, they do not change the size of anything. The one exception is
+   * handled below (see `redo`).
    */
   function applyPins(box, notify) {
     var table = gridOf(box);
@@ -730,24 +924,34 @@
     var actionsLeft = table.classList.contains(ACTIONS_LEFT)
       && !!table.querySelector('thead > tr > th.column-' + ACTION_COLUMN);
 
-    // Height first, widths second - see the note on applyHeadLock.
-    applyHeadLock(box, table, key);
+    // Height first, widths second - see the note on applyHeadLock. The
+    // boot has done the height already (primeHeadLock).
+    var primed = headLockPrimed.indexOf(table);
+    if (primed > -1) {
+      headLockPrimed.splice(primed, 1);
+    } else {
+      applyHeadLock(box, table, key);
+    }
 
     // Measured after the height pass on purpose: capping the box is what
     // brings the vertical scrollbar in, and defaultPins compares widths.
-    var pinned = readPins(key);
+    var pinned = readViewPins(box);
     if (pinned === null) pinned = defaultPins(table);
 
-    // Full reset first: the offsets are cumulative, so they can only be
-    // measured on a table where nothing is sticky yet.
-    each(table.querySelectorAll('.exm-pin, .exm-pin-last, .exm-pin-right-first'), function (cell) {
-      cell.classList.remove('exm-pin', 'exm-pin-last', 'exm-pin-right-first');
-      cell.style.removeProperty('left');
-      cell.style.removeProperty('right');
-    });
-    each(table.querySelectorAll('.exm-pin-flag'), function (flag) {
-      flag.remove();
-    });
+    var marked = table.querySelectorAll('.exm-pin, .exm-pin-last, .exm-pin-right-first');
+
+    // The exception: modern.css draws a 1px line on the left of the action
+    // column frozen on the right (`.exm-pin-right-first`), and a border
+    // can make that column wider. Where that block is on the table or is
+    // about to be, the pass is done the long way: every pin off first, so
+    // the widths are read on a table where nothing is frozen, and the
+    // shadows are read after the last write.
+    var redo = modernCssLoaded()
+      && ((pinRight && !actionsLeft) || !!table.querySelector('.exm-pin-right-first'));
+    if (redo) {
+      each(marked, clearPinCell);
+      marked = [];
+    }
 
     // Order comes from the table, never from the order the user ticked
     // the menu: pinned columns have to stack the way they are rendered or
@@ -781,11 +985,23 @@
     // as the id grows by the width of the icon, and an offset measured
     // before that happens leaves the next frozen column sitting on top of
     // it - which is exactly how the marker ended up half cut off.
+    //
+    // One marker per pinned header, as the last thing in it. A header that
+    // has it already is left alone; any other marker is taken out.
     var flagTitle = box.getAttribute('data-flag') || '';
+    var flagged = [];
     group.forEach(function (name) {
       if (name === SELECTOR_COLUMN || name === ACTION_COLUMN) return;
       var th = table.querySelector('thead > tr > th.column-' + name);
-      if (!th) return;
+      if (th) flagged.push(th);
+    });
+    each(table.querySelectorAll('.exm-pin-flag'), function (flag) {
+      var owner = flag.parentNode;
+      if (flagged.indexOf(owner) === -1 || owner.lastElementChild !== flag) flag.remove();
+    });
+    flagged.forEach(function (th) {
+      var tail = th.lastElementChild;
+      if (tail && tail.classList.contains('exm-pin-flag')) return;
       th.insertAdjacentHTML(
         'beforeend',
         '<i class="fa fa-thumbtack exm-pin-flag" title="' + flagTitle + '"></i>'
@@ -800,36 +1016,38 @@
     // same grid pins fully again the moment it gets a wider screen.
     var scBox = scrollBoxOf(table);
     var boxWidth = scBox ? scBox.clientWidth : Infinity;
+    // What the seam shadows go by, read with the widths: nothing written
+    // after this point moves the scroll position or the scrollable width.
+    var scroll = scBox ? readPinScroll(scBox) : null;
 
     // Room the frozen action column takes on the other side. Both blocks
     // stop inside this same box, so a left block sized without counting
     // the buttons ends up sliding underneath them.
     var rightWidth = 0;
-    if (pinRight && !actionsLeft) {
-      each(table.querySelectorAll('.column-' + ACTION_COLUMN), function (cell) {
-        var w = cell.getBoundingClientRect().width;
-        if (w > rightWidth) rightWidth = w;
-      });
-    }
+    var rightCells = (pinRight && !actionsLeft) ? table.querySelectorAll('.column-' + ACTION_COLUMN) : [];
+    each(rightCells, function (cell) {
+      var w = cell.getBoundingClientRect().width;
+      if (w > rightWidth) rightWidth = w;
+    });
 
     var budget = scBox ? Math.max(0, boxWidth * 0.6 - rightWidth) : Infinity;
+
+    // Every width, before a single offset is written.
+    var cols = [];
+    group.forEach(function (name) {
+      var cells = table.querySelectorAll('.column-' + name);
+      if (!cells.length) return;
+      cols.push({ name: name, cells: cells, width: 0, left: 0 });
+    });
+    measurePinColumns(cols, 0);
 
     var left = 0;
     var keptData = 0;
     var dropped = 0;
-    var lastKept = null;
-    group.forEach(function (name) {
-      var cells = table.querySelectorAll('.column-' + name);
-      if (!cells.length) return;
-
-      // Fractional widths are kept as they are. Rounding every column and
-      // adding up the rounded numbers is what produces the 1px seams
-      // between frozen columns.
-      var width = 0;
-      each(cells, function (cell) {
-        var w = cell.getBoundingClientRect().width;
-        if (w > width) width = w;
-      });
+    var kept = [];
+    cols.forEach(function (col, at) {
+      var name = col.name;
+      var width = col.width;
 
       // The selector column (and the action column, when it is on this
       // side) rides along for free; a data column has to fit the budget. The FIRST data column is pinned even when it
@@ -839,24 +1057,68 @@
       if (isData && keptData > 0 && left + width > budget) {
         dropped++;
         var straggler = table.querySelector('thead > tr > th.column-' + name + ' .exm-pin-flag');
-        if (straggler) straggler.remove();
+        if (straggler) {
+          straggler.remove();
+          // Taking the marker out can change widths, so the columns still
+          // to come are read again - and the scrollable width with them.
+          // Only on a box too narrow for the chosen pins.
+          measurePinColumns(cols, at + 1);
+          if (scBox) scroll = readPinScroll(scBox);
+        }
         return;
       }
 
-      each(cells, function (cell) {
-        cell.classList.add('exm-pin');
-        cell.style.left = left + 'px';
-      });
+      col.left = left;
+      kept.push(col);
       if (isData) keptData++;
-      lastKept = name;
       left += width;
     });
-    // The seam shadow belongs to the rightmost column that actually froze.
-    if (lastKept) {
-      each(table.querySelectorAll('.column-' + lastKept), function (cell) {
-        cell.classList.add('exm-pin-last');
+
+    // What every cell should end up as. A later column wins a cell that
+    // two columns share, as the last write used to.
+    var want = new Map();
+    kept.forEach(function (col, at) {
+      var offset = col.left + 'px';
+      // The seam shadow belongs to the rightmost column that actually froze.
+      var last = at === kept.length - 1;
+      each(col.cells, function (cell) {
+        var state = want.get(cell);
+        if (!state) {
+          state = { left: null, last: false, right: false };
+          want.set(cell, state);
+        }
+        state.left = offset;
+        if (last) state.last = true;
+      });
+    });
+
+    // On by default (see above). On a table that fits, sticky-right
+    // resolves to the cell's own place, so it costs nothing there.
+    // The first data column freezes even when it is over budget, so the
+    // left block can still grow past what the box can hold. Freezing the
+    // buttons as well would park them on top of that frozen text, and the
+    // buttons are the easier of the two to reach by scrolling. The stored
+    // choice is untouched - it applies again on a wider screen.
+    if (pinRight && !actionsLeft && left + rightWidth <= boxWidth) {
+      each(rightCells, function (cell) {
+        var state = want.get(cell);
+        if (!state) {
+          state = { left: null, last: false, right: false };
+          want.set(cell, state);
+        }
+        state.right = true;
       });
     }
+
+    // All the writes, after the last read - and only where the table is
+    // not already what it should be. Applying the same pins again (the
+    // resize timer, a second boot of the page) writes nothing.
+    each(marked, function (cell) {
+      if (!want.has(cell)) clearPinCell(cell);
+    });
+    want.forEach(function (state, cell) {
+      markPinCell(cell, state);
+    });
 
     // Said once, on the action itself - not again on every resize or
     // pjax reload re-applying the same stored pins.
@@ -867,20 +1129,6 @@
       }
     }
 
-    // On by default (see above). On a table that fits, sticky-right
-    // resolves to the cell's own place, so it costs nothing there.
-    // The first data column freezes even when it is over budget, so the
-    // left block can still grow past what the box can hold. Freezing the
-    // buttons as well would park them on top of that frozen text, and the
-    // buttons are the easier of the two to reach by scrolling. The stored
-    // choice is untouched - it applies again on a wider screen.
-    if (pinRight && !actionsLeft && left + rightWidth <= boxWidth) {
-      each(table.querySelectorAll('.column-' + ACTION_COLUMN), function (cell) {
-        cell.classList.add('exm-pin', 'exm-pin-right-first');
-        cell.style.right = '0px';
-      });
-    }
-
     each(box.querySelectorAll('.exm-pin-item'), function (item) {
       item.classList.toggle('active', pinned.indexOf(item.getAttribute('data-col')) > -1);
     });
@@ -889,8 +1137,13 @@
     var btn = box.querySelector('.exm-pin-btn');
     if (btn) btn.classList.toggle('active', group.length > 0 || pinRight);
 
-    updatePinShadow(table);
+    if (redo) {
+      updatePinShadow(table);
+    } else if (scBox) {
+      setPinShadow(scBox, scroll);
+    }
   }
+  // exm-grid-pin-apply:end
 
   /**
    * The seam shadows only make sense once something is scrolled under
@@ -900,12 +1153,21 @@
   function updatePinShadow(table) {
     var sc = scrollBoxOf(table);
     if (!sc) return;
-    sc.classList.toggle('exm-pin-scrolled', sc.scrollLeft > 2);
-    sc.classList.toggle('exm-pin-scrolled-end', sc.scrollLeft + sc.clientWidth < sc.scrollWidth - 2);
+    setPinShadow(sc, readPinScroll(sc));
+  }
+
+  // The scroll position of the box, as the shadows need it. Reads only.
+  function readPinScroll(sc) {
+    return { left: sc.scrollLeft, width: sc.clientWidth, full: sc.scrollWidth, top: sc.scrollTop };
+  }
+
+  function setPinShadow(sc, scroll) {
+    sc.classList.toggle('exm-pin-scrolled', scroll.left > 2);
+    sc.classList.toggle('exm-pin-scrolled-end', scroll.left + scroll.width < scroll.full - 2);
     // Vertical twin of the seam shadows above: the line under the locked
     // header only appears once rows are actually sliding beneath it.
     sc.classList.toggle('exm-headlock-scrolled',
-      sc.classList.contains('exm-headlock') && sc.scrollTop > 2);
+      sc.classList.contains('exm-headlock') && scroll.top > 2);
   }
 
   /**
@@ -1020,7 +1282,9 @@
     });
 
     var key = box.getAttribute('data-key');
-    var col = readStore('sessionStorage', GROUP_PREFIX + key) || '';
+    // Read after the image columns left the menu, so one of them stored
+    // before cannot come back through here.
+    var col = readGroup(box);
     if (col && isImageColumn(table, col)) col = '';
 
     markRowOrder(tbody);
@@ -1188,7 +1452,7 @@
     if (!table || !table.id) return '';
     var box = document.querySelector('.exm-grid-group[data-grid="' + table.id + '"]');
     if (!box) return '';
-    return readStore('sessionStorage', GROUP_PREFIX + box.getAttribute('data-key')) || '';
+    return readGroup(box);
   }
 
   /**
@@ -4210,9 +4474,8 @@
       e.stopPropagation();
       var pinBox = closest(pinItem, '.exm-grid-pin[data-key]');
       if (!pinBox) return;
-      var pinKey = pinBox.getAttribute('data-key');
       var pinTable = gridOf(pinBox);
-      var pins = readPins(pinKey);
+      var pins = readViewPins(pinBox);
       // The first tick on an untouched grid starts from what is on screen,
       // not from an empty list - otherwise the default pin would silently
       // vanish the moment the user pins a second column.
@@ -4224,7 +4487,7 @@
       } else {
         pins.push(col);
       }
-      writePins(pinKey, pins);
+      writeViewPins(pinBox, pins);
       applyPins(pinBox, true);
       return;
     }
@@ -4278,7 +4541,7 @@
       var table = gridOf(presetBox);
       if (!table) return;
       var take = parseInt(pinPreset.getAttribute('data-preset') || '0', 10);
-      writePins(presetBox.getAttribute('data-key'), dataColumnNames(table).slice(0, take));
+      writeViewPins(presetBox, dataColumnNames(table).slice(0, take));
       applyPins(presetBox, true);
       return;
     }
@@ -4289,7 +4552,7 @@
       var groupBox = closest(groupItem, '.exm-grid-group[data-key]');
       if (!groupBox) return;
       var groupCol = groupItem.getAttribute('data-col') || '';
-      writeStore('sessionStorage', GROUP_PREFIX + groupBox.getAttribute('data-key'), groupCol || null);
+      writeGroup(groupBox, groupCol);
       applyGroup(groupBox);
       return;
     }
@@ -4522,13 +4785,19 @@
     placeFilterChips();
     initHeaderFlag();
     initDensity();
+    // The toolbar only; ahead of the header lock, which measures what is
+    // above the table.
+    initRefresh();
+    // While the table is still laid out from the density pass - see
+    // primeHeadLock.
+    primeHeadLock();
     // Right after the density pass, which is what marks the table as a
     // grid, and before anything measures a column.
     initActionsSide();
-    initRefresh();
     // Grouping moves rows around, so it runs before the pins are measured.
     initGroup();
     initPin();
+    headLockPrimed = [];
     // After group and pin: re-applying a stored filter re-runs both over
     // the rows it hides, so this order does the double work only when a
     // filter actually exists.
@@ -4670,9 +4939,11 @@
   // and initBulk must not run twice (see initAllQueued).
   function initLazyRows() {
     initDensity();
+    primeHeadLock();
     initActionsSide();
     initGroup();
     initPin();
+    headLockPrimed = [];
     initFilter();
     initInline();
     initKeyboard();

@@ -266,7 +266,7 @@ class AccountInactivity
             }
             $last = static::lastUsed($userId, $settings['exclude_api']);
             $last = (!is_null($last) && $last->greaterThan($since)) ? $last : $since;
-            $warnedAt = $personLogins->pluck('inactivity_warned_at')->filter()->map(fn ($at) => Carbon::parse(strval($at)))->sort()->first();
+            $warnedAt = $personLogins->pluck('inactivity_warned_at')->filter()->map(fn ($at) => Features::dateOf($at))->sort()->first();
             if ($last->greaterThanOrEqualTo($limit)) {
                 // used: counted again
                 if (isset($warnedAt)) {
@@ -343,12 +343,14 @@ class AccountInactivity
         $dates = [GuestDaily::lastSignIn($userId)];
         $user = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->find($userId);
         if (isset($user) && isset($user->created_at)) {
-            $dates[] = Carbon::parse(strval($user->created_at));
+            // the date itself, never its text: the text of a Carbon follows the date-time format
+            // of the system setting, which may not be read back (#3146)
+            $dates[] = Features::dateOf($user->created_at);
         }
         if ($api && Schema::hasTable('user_api_keys')) {
             $at = \DB::table('user_api_keys')->where('user_id', $userId)->max('last_used_at');
             if (isset($at)) {
-                $dates[] = Carbon::parse(strval($at));
+                $dates[] = Features::dateOf($at);
             }
         }
         $dates = array_filter($dates);

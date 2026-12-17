@@ -55,6 +55,9 @@ class AutoTuningPageTest extends FeatureTestBase
         $this->assertStringContainsString('name="auto_tuning[]" value="cache_driver" checked', $content);
         $this->assertStringContainsString('name="auto_tuning[]" value="session_driver" checked', $content);
         $this->assertStringContainsString('name="auto_tuning[]" value="config_cache" checked', $content);
+        // with the config cache: what to do after changing .env by hand
+        $this->assertStringContainsString('id="tuning-auto-config-cache-help"', $content);
+        $this->assertStringContainsString('php artisan config:clear', $content);
 
         $this->post(admin_url('tuning/action'), ['action' => 'auto', 'auto_tuning' => ['cache_driver', 'config_cache']])
             ->assertRedirect(admin_url('tuning'));
@@ -93,6 +96,7 @@ class AutoTuningPageTest extends FeatureTestBase
         $content = (string) $this->get(admin_url('tuning'), ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->getContent();
         $this->assertStringNotContainsString('id="tuning-auto-form"', $content);
         $this->assertSame([], (new AutoTuning(true))->available(), 'nor at the setup');
+        $this->assertStringNotContainsString('id="tuning-auto-config-cache-help"', $content, 'no config cache offered: no help about it');
 
         $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
             ->post(admin_url('tuning/action'), ['action' => 'auto', 'auto_tuning' => ['cache_driver']])

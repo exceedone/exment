@@ -73,6 +73,8 @@ class BootstrapPublicForm
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/common.js',
+            // many YES/NO switches on one page: sized with one measurement per kind (after common.js)
+            'vendor/exment/js/switch_init.js',
             'vendor/exment/js/file-required.js',
             'vendor/exment/js/calc.js',
             'vendor/exment/js/modal.js',

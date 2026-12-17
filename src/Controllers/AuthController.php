@@ -121,7 +121,9 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                     return redirect(admin_url('auth/change'));
                 }
 
-                $this->postVerifyEmail2factor();
+                if (!is_null($response = $this->postVerifyEmail2factor())) {
+                    return $response;
+                }
                 // @phpstan-ignore-next-line
                 return $this->sendLoginResponse($request);
             }
@@ -234,15 +236,32 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
         return redirect(\URL::route('exment.login'));
     }
 
-    // @phpstan-ignore-next-line
+    /**
+     * Make and send the code of the second factor, when it is asked of the user: a guest whose
+     * rules ask for it (also when the site does not use the 2-step verification), or anybody
+     * when the site uses it.
+     *
+     * @return \Illuminate\Http\RedirectResponse|null a response when the login can not go on
+     */
     protected function postVerifyEmail2factor()
     {
-        if (!boolval(config('exment.login_use_2factor', false)) || !boolval(System::login_use_2factor())) {
-            return;
+        $user = \Exment::user();
+        if (!Auth2factorService::requiredFor($user)) {
+            return null;
+        }
+
+        // a guest gets the code by mail: without a mail address it can not come, so the login stops here
+        if (\Exceedone\Exment\Services\Guest\GuestPolicy::is($user) && is_nullorempty($user->email)) {
+            $this->guard()->logout();
+            request()->session()->invalidate();
+            return redirect(admin_url('auth/login'))->withInput(get_flash_input())->withErrors([
+                $this->username() => exmtrans('2factor.message.no_email'),
+            ]);
         }
 
         $auth2factor = Auth2factorService::getProvider();
         $auth2factor->insertVerify();
+        return null;
     }
 
     /**
