@@ -103,9 +103,7 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle 1n');
         $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
 
-        // search (the free word) and a filter on the typed number
-        $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
-        $this->assertContains(intval($value->id), $this->ids($found));
+        // a filter on the typed number (the free word search: StorageNewTableParityTest, JSON and typed side by side)
         $this->assertSame(1, $this->fresh($name)->getValueModel()->query()->where('value->amount', 7)->count());
 
         // edit
@@ -152,10 +150,6 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
             $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
         }
         $this->get(admin_url('data/' . $name))->assertOk()->assertSee('mixneedle nn');
-
-        // search
-        $found = $this->fresh($name)->searchValue('mixneedle', ['maxCount' => 10]);
-        $this->assertContains(intval($value->id), $this->ids($found));
 
         // edit
         /** @var CustomValue $edited */

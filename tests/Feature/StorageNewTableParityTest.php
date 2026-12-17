@@ -177,6 +177,28 @@ class StorageNewTableParityTest extends FeatureTestBase
             }
         }
 
+        // the free word search (the columns "search index" on: n and t)
+        foreach (['あ', 'ア', 'A', 'a', '5', '0', '亜'] as $word) {
+            $index = function (array $ids, $found) {
+                $flip = array_flip($ids);
+                $out = [];
+                foreach ((is_iterable($found) ? $found : []) as $row) {
+                    $out[] = $flip[intval($row instanceof CustomValue ? $row->id : 0)] ?? -1;
+                }
+                sort($out);
+                return $out;
+            };
+            try {
+                $a = $index($jsonIds, $this->fresh($json->table_name)->searchValue($word, ['maxCount' => 50]));
+                $b = $index($typedIds, $this->fresh($typed->table_name)->searchValue($word, ['maxCount' => 50]));
+                if ($a !== $b) {
+                    $differences[] = "search '$word': json [" . implode(',', $a) . '] / typed [' . implode(',', $b) . ']';
+                }
+            } catch (\Throwable $ex) {
+                $differences[] = "search '$word' failed: " . $ex->getMessage();
+            }
+        }
+
         // the filters of a view (with a sort, both directions)
         $cases = [
             ['n', FilterOption::NUMBER_GT, '0'],
