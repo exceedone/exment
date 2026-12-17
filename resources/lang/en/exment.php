@@ -845,7 +845,7 @@ return [
             'datalist_pager_count' => 'It is the default number of display of data that is displayed in keyword search and data list of dashboard. It is reflected in the whole system.',
             'data_optimistic_lock' => 'When two people edit the same record, the later save is stopped and shows who changed what (what was typed stays). Choosing "Overwrite anyway" saves it. When this is off, the later save overwrites, as before.',
             'storage_new_table_mode' => 'How the tables created from now on store their values. "Columns" keeps each value in a column of its own: searching, sorting and filtering many records is faster. Existing tables do not change (to change one, convert it on the page "Typed columns (storage conversion)").',
-            'storage_new_table_mode_feature_off' => 'While "Typed columns (storage conversion)" is off in Feature management, new tables are JSON whichever is chosen.',
+            'storage_new_table_mode_feature_off' => '"Typed columns (storage conversion)" is off in Feature management now, so new tables are created as JSON whatever is set here.',
             'grid_default_order' => 'The order of a data list when neither the view nor the column headers sort it. With "Newest first", a row just made shows on page 1. Rows with the same value are always in the order of their ID.',
             'menu_open' => 'The default of how an item of the left menu with items under it opens. When a user chooses in the personal settings, their choice is used. On a phone or other touch screen they always open below.',
             'meili_host' => 'e.g. http://127.0.0.1:7700. Meilisearch Cloud has an https address such as https://ms-xxxxxxxx.meilisearch.io (only https for a server on the internet).',

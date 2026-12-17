@@ -159,4 +159,44 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
             $this->get(admin_url('data/' . $parentTable->table_name . '/' . $parent->id))->assertOk();
         }
     }
+
+    /**
+     * Every way a table is created reads the same default (NewTableStorage), here the system setting (no .env):
+     * the copy of a table and a pack of Feature management. The table screen, the template import, MCP and Studio:
+     * StorageNewTableModeCreationTest.
+     */
+    public function testTheCopyFollowsTheSystemSetting(): void
+    {
+        config(['exment.storage_new_table_mode' => null]);
+        System::storage_new_table_mode('column');
+        $source = 'hyb_mix_src_' . substr(md5(uniqid('', true)), 0, 6);
+        (new TemplateImporter())->setStorageMode(StorageMode::JSON)->import(['custom_tables' => [[
+            'table_name' => $source, 'table_view_name' => $source, 'description' => '', 'options' => [],
+            'custom_columns' => [['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []]],
+        ]]]);
+        $this->assertTrue(TableStorage::fresh($this->fresh($source))->isJson());
+
+        $copy = 'hyb_mix_cp_' . substr(md5(uniqid('', true)), 0, 6);
+        $this->post(admin_url('table/' . $this->fresh($source)->id . '/copy'), ['table_name' => $copy, 'table_view_name' => $copy])->assertOk();
+        $storage = TableStorage::fresh($this->fresh($copy));
+        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the copy follows the setting');
+        $this->assertTrue(TableStorage::fresh($this->fresh($source))->isJson(), 'the source does not change');
+    }
+
+    public function testAPackFollowsTheSystemSetting(): void
+    {
+        config(['exment.storage_new_table_mode' => null]);
+        System::storage_new_table_mode('column');
+        $before = CustomTable::query()->pluck('id')->all();
+        \Exceedone\Exment\Services\FeaturePacks::install(\Exceedone\Exment\Services\Features::GENERAL_AFFAIRS);
+        $notes = \Exceedone\Exment\Services\Storage\NewTableStorage::takeNotes();
+        System::clearCache();
+        $made = CustomTable::query()->whereNotIn('id', $before)->get();
+        $this->assertGreaterThan(0, $made->count(), 'the pack made its tables');
+        foreach ($made as $table) {
+            $storage = TableStorage::fresh($table);
+            // physical, or JSON with a note to the administrator (over a limit of the database, M3)
+            $this->assertTrue($storage->mode() === StorageMode::PHYSICAL || array_key_exists($table->table_name, $notes), $table->table_name . ' follows the setting');
+        }
+    }
 }

@@ -242,6 +242,15 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         $this->reload();
         $this->assertSame(NewTableStorage::MODE_JSON, System::storedValue(NewTableStorage::SETTING));
 
+        // the feature turned off afterwards: the page says new tables are JSON (not silent), with .env and without
+        $off = strval(exmtrans('system.help.storage_new_table_mode_feature_off'));
+        $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertDontSee($off);
+        Features::save([ConversionSwitch::FEATURE => ['enabled' => false, 'role_groups' => null]]);
+        $this->reload();
+        $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee($off);
+        config(['exment.storage_new_table_mode' => null]);
+        $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertSee($off);
+
         // the server stops the typed columns: not on the page
         config(['exment.storage_conversion_enabled' => false, 'exment.storage_new_table_mode' => null]);
         $page = $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();

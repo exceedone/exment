@@ -826,7 +826,7 @@ return [
             'datalist_pager_count' => 'Số dòng hiển thị mặc định của dữ liệu trong tìm kiếm từ khóa và danh sách dữ liệu trên bảng điều khiển. Áp dụng cho toàn hệ thống.',
             'data_optimistic_lock' => 'Khi hai người cùng sửa một bản ghi, lần lưu sau sẽ bị dừng và hiển thị ai đã thay đổi gì (nội dung đã nhập vẫn giữ). Chọn "Vẫn ghi đè" để lưu. Khi tắt, lần lưu sau sẽ ghi đè như trước.',
             'storage_new_table_mode' => 'Cách các bảng tạo từ bây giờ lưu giá trị. "Cột vật lý" lưu mỗi giá trị trong một cột riêng: tìm kiếm, sắp xếp và lọc khi có nhiều bản ghi sẽ nhanh hơn. Các bảng hiện có không thay đổi (muốn đổi thì chuyển từng bảng ở trang "Cột vật lý (chuyển đổi cách lưu)").',
-            'storage_new_table_mode_feature_off' => 'Khi "Cột vật lý (chuyển đổi cách lưu)" đang tắt trong Quản lý chức năng, bảng mới luôn được tạo bằng JSON dù chọn gì.',
+            'storage_new_table_mode_feature_off' => 'Hiện "Cột vật lý (chuyển đổi cách lưu)" đang tắt trong Quản lý chức năng, nên bảng mới được tạo bằng JSON bất kể cài đặt ở đây.',
             'grid_default_order' => 'Thứ tự của danh sách dữ liệu khi cả chế độ xem lẫn tiêu đề cột đều không sắp xếp. Với "Mới nhất trước", dòng vừa tạo sẽ hiện ở trang 1. Các dòng có cùng giá trị luôn theo thứ tự ID.',
             'menu_open' => 'Giá trị mặc định cho cách mở mục có menu con ở menu bên trái. Nếu người dùng chọn trong thiết lập cá nhân thì dùng lựa chọn đó. Trên điện thoại và màn hình cảm ứng, menu luôn mở xuống dưới.',
             'meili_host' => 'Ví dụ: http://127.0.0.1:7700. Meilisearch Cloud có địa chỉ https như https://ms-xxxxxxxx.meilisearch.io (máy chủ trên internet chỉ dùng https).',
