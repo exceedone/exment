@@ -81,9 +81,10 @@ class ApiPasswordGrant2factorTest extends ApiTestBase
      */
     protected function assertTwoFactorRequired($response): void
     {
-        $response->assertStatus(400);
-        $this->assertSame('invalid_grant', $response->json('error'));
-        $this->assertStringContainsString('Two-factor sign-in is required', strval($response->json('error_description')));
+        // in 7.3 every OAuth error of the token endpoint is answered as 401 {"message": ...}
+        // (Exceptions\Handler::render)
+        $response->assertStatus(401);
+        $this->assertStringContainsString('Two-factor sign-in is required', strval($response->json('message')));
         $this->assertNull($response->json('access_token'));
     }
 
