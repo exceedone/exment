@@ -471,7 +471,7 @@ class StorageConversionController extends AdminControllerBase
     protected function assertQueueWorker(): void
     {
         if (StorageConversionStatus::queueRunsInline()) {
-            throw new StorageConversionException(strval(exmtrans('storage_conversion.queue_worker_required')), []);
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()])), []);
         }
     }
 

@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -77,9 +78,9 @@ class StorageQueueInlineTest extends FeatureTestBase
     {
         $table = $this->table();
         config(['queue.default' => 'sync']);
-        $this->get(admin_url('storage_conversion'))->assertSee(exmtrans('storage_conversion.execution_queue_inline'));
+        $this->get(admin_url('storage_conversion'))->assertSee(exmtrans('storage_conversion.execution_queue_inline', ['queues' => StorageJobProgress::workerQueues()]));
         config(['queue.default' => 'database']);
-        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee(exmtrans('storage_conversion.execution_queue_inline'));
+        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee(exmtrans('storage_conversion.execution_queue_inline', ['queues' => StorageJobProgress::workerQueues()]));
     }
 
     /** The preparation is refused on the sync queue too, with the sentence the page shows under its button. */
@@ -90,7 +91,7 @@ class StorageQueueInlineTest extends FeatureTestBase
         $table = $this->table();
         $this->post(admin_url("storage_conversion/{$table->id}/provision"))->assertRedirect(admin_url('storage_conversion/' . $table->id));
         $message = strval(session('toastr')->get('message')[0] ?? '');
-        $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required'), $message);
+        $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $message);
         Queue::assertNothingPushed();
         $this->assertTrue(TableStorage::fresh($table)->isJson(), 'the table did not move');
         $this->assertSame(0, DB::table('custom_table_storage_runs')->count());
@@ -102,7 +103,7 @@ class StorageQueueInlineTest extends FeatureTestBase
         $table = $this->table();
         config(['queue.default' => 'sync']);
         $html = $this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent();
-        $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required'), $html);
+        $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $html);
         $this->assertMatchesRegularExpression('#/provision"[^>]*>\s*<input[^>]*>\s*<button[^>]*disabled#', $html);
         $this->assertStringNotContainsString('driver_unverified', $html);
         $this->assertStringNotContainsString('D-3</code>', $html);
@@ -110,7 +111,7 @@ class StorageQueueInlineTest extends FeatureTestBase
 
         config(['queue.default' => 'database']);
         $html = $this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent();
-        $this->assertStringNotContainsString(exmtrans('storage_conversion.queue_worker_required'), $html);
+        $this->assertStringNotContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $html);
         $this->assertDoesNotMatchRegularExpression('#/provision"[^>]*>\s*<input[^>]*>\s*<button[^>]*disabled#', $html);
     }
 }

@@ -184,7 +184,7 @@
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $queueInline ? 'disabled' : $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
                 @if($queueInline)
-                <p class="text-muted mt-2 mb-0 sc-provision-needs-worker">{{ exmtrans('storage_conversion.queue_worker_required') }}</p>
+                <p class="text-muted mt-2 mb-0 sc-provision-needs-worker">{{ exmtrans('storage_conversion.queue_worker_required', ['queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</p>
                 @endif
             </form>
         @endif
