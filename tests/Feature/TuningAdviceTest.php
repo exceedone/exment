@@ -204,6 +204,8 @@ class TuningAdviceTest extends FeatureTestBase
         \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$launcher = function (string $line) use (&$launched) {
             $launched[] = $line;
         };
+        \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$processAvailable = true;
+        $this->freeCountLock();
         try {
             System::tuning_data_stats(null);
             System::clearCache();
@@ -214,7 +216,15 @@ class TuningAdviceTest extends FeatureTestBase
                 ->assertSee('value="' . TuningAdvice::ACTION_COUNT . '"', false);
             $this->assertSame(2, substr_count(strval($page->getContent()), exmtrans('tuning.advice.data_not_counted_short')), 'the columns and the tables');
 
-            $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertRedirect(admin_urls('tuning', 'advice'));
+            // the button starts the job that counts (as php artisan exment:tuning-data), not "not found"
+            $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT], $ajax)->assertRedirect(admin_urls('tuning', 'advice'));
+            $this->assertCount(1, $launched);
+            $this->assertStringContainsString('exment:tuning-data', $launched[0]);
+            $toastr = session('toastr');
+            $this->assertNotNull($toastr);
+            $this->assertSame(exmtrans('tuning.advice.count_started'), $toastr->first('message'));
+            $this->assertStringNotContainsString(strval(exmtrans('scheduled_jobs.run_unavailable.not_found')), strval($toastr->first('message')));
+            $this->freeCountLock();
 
             System::tuning_data_stats(['time' => time(), 'tables' => []]);
             System::clearCache();
@@ -227,8 +237,21 @@ class TuningAdviceTest extends FeatureTestBase
             $this->post(admin_urls('tuning', 'action'), ['action' => TuningAdvice::ACTION_COUNT])->assertStatus(404);
         } finally {
             \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$launcher = null;
+            \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::$processAvailable = null;
+            $this->freeCountLock();
             System::tuning_data_stats($stats);
             System::clearCache();
+        }
+    }
+
+    /**
+     * The mutex of the job that counts is in the cache, not in the transaction of the test.
+     */
+    protected function freeCountLock(): void
+    {
+        $event = \Exceedone\Exment\Services\ScheduledJobs\ScheduledJobs::event(TuningAdvice::COUNT_JOB);
+        if (isset($event)) {
+            $event->mutex->forget($event);
         }
     }
 

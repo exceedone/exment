@@ -29,8 +29,8 @@ class TuningAdvice
     /** the action that counts the data now (the scheduled job of exment:tuning-data) */
     public const ACTION_COUNT = 'advice_count';
 
-    /** the scheduled job that counts the data */
-    public const COUNT_JOB = 'tuning_data';
+    /** the scheduled job that counts the data: its key on the page of the jobs (the command, not its name) */
+    public const COUNT_JOB = 'exment:tuning-data';
 
     /** how many of each are shown */
     public const SHOWN = 10;
