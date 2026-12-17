@@ -87,11 +87,21 @@ class TemplateImporter
 
     /**
      * The mode of the tables this import creates: the explicit setter, else the submitted form field,
-     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
-     * the packs, MCP, the templates of plugins - follows the same setting).
+     * else the default of the site (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP - follows the same setting). The tables a plugin creates (called by a class of a plugin, or the
+     * templates in the zip of a plugin) are JSON unless the plugin asks for NewTableStorage::SITE_DEFAULT.
      */
     protected function storageModeOfImport(): string
     {
+        // a plugin asked for the default of the site
+        if ($this->storageMode === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT) {
+            return \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode();
+        }
+        // the tables a plugin creates (its setup, its upgrade) are JSON unless it asks: a plugin may read and write
+        // the JSON of its own tables straight (ISS00064 D-7)
+        if (is_null($this->storageMode) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+            return \Exceedone\Exment\Enums\StorageMode::JSON;
+        }
         return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
     }
 

@@ -37,6 +37,43 @@ final class NewTableStorage
     /** @var array<string, string> the notes of this request, by table name (takeNotes()) */
     private static $notes = [];
 
+    /**
+     * What a plugin passes to TemplateImporter::setStorageMode() (or "storage_mode": "column" in the config.json of a
+     * plugin with templates) for its tables to follow the default of the site. Without it, the tables a plugin creates
+     * are JSON: a plugin may read and write the JSON of its own tables straight (ISS00064 D-7).
+     * A string, so that a plugin can pass it to an Exment that does not know it (it is then "not chosen": the default).
+     */
+    public const SITE_DEFAULT = 'site_default';
+
+    /** The namespace of the plugins (PluginBootGuard). */
+    public const PLUGIN_NAMESPACE = 'App\\Plugins\\';
+
+    /**
+     * Whether the code that runs now was called by a plugin (a class of App\Plugins\ on the stack): the tables it creates
+     * are JSON unless it asks for the default of the site (SITE_DEFAULT).
+     */
+    public static function calledFromPlugin(): bool
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 64) as $frame) {
+            if (isset($frame['class']) && str_starts_with(strval($frame['class']), self::PLUGIN_NAMESPACE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The storage mode for the templates in the zip of a plugin (PluginInstaller): "storage_mode" of its config.json,
+     * "column" (or "site_default") for the default of the site, else JSON.
+     *
+     * @param mixed $requested
+     */
+    public static function forPluginTemplates($requested): string
+    {
+        $value = strtolower(trim(strval($requested ?? '')));
+        return in_array($value, [self::MODE_COLUMN, self::SITE_DEFAULT, StorageMode::PHYSICAL], true) ? self::SITE_DEFAULT : StorageMode::JSON;
+    }
+
     /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
     public const SETTING = 'storage_new_table_mode';
 

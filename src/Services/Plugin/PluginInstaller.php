@@ -205,7 +205,9 @@ class PluginInstaller
         $tmpDiskItem = $diskService->tmpDiskItem();
         $directories = static::getTemplateDirectories($pluginFileBasePath, $diskService, $tmpDiskItem);
 
-        $importer = new TemplateImportExport\TemplateImporter();
+        // the tables of a plugin are JSON unless its config.json says "storage_mode": "column" (ISS00064 D-7)
+        $importer = (new TemplateImportExport\TemplateImporter())
+            ->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::forPluginTemplates(array_get($json, 'storage_mode')));
 
         foreach ($directories as $directory) {
             if (false === $importer->uploadTemplateWithPlugin($tmpDiskItem, $directory, $keepExisting)) {

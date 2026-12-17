@@ -218,6 +218,18 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         $this->assertStringContainsString($env, NewTableStorage::formHelp());
     }
 
+    public function testAPluginIsToldApart(): void
+    {
+        require_once __DIR__ . '/../fixtures/StoragePluginProbe.php';
+        $this->assertFalse(NewTableStorage::calledFromPlugin(), 'the core');
+        $this->assertTrue(\App\Plugins\ExmentStorageProbe\StoragePluginProbe::calledFromPlugin(), 'a class of a plugin');
+        // the templates in the zip of a plugin: JSON unless its config.json asks
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginTemplates(null));
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginTemplates('json'));
+        $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginTemplates('column'));
+        $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginTemplates('site_default'));
+    }
+
     public function testTheSystemSettingsPage(): void
     {
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));

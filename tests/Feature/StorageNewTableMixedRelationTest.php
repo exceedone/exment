@@ -211,4 +211,32 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
             $this->assertTrue($storage->mode() === StorageMode::PHYSICAL || array_key_exists($table->table_name, $notes), $table->table_name . ' follows the setting');
         }
     }
+
+    /**
+     * The tables a plugin creates (its setup imports a template) are JSON even when the site makes columns: a plugin may
+     * read and write the JSON of its own tables straight (D-7). A plugin that asks for the default of the site gets it;
+     * a table the user creates follows the site.
+     */
+    public function testAPluginCreatesJsonTablesUnlessItAsks(): void
+    {
+        require_once __DIR__ . '/../fixtures/StoragePluginProbe.php';
+        config(['exment.storage_new_table_mode' => null]);
+        System::storage_new_table_mode('column');
+        $template = function (string $name): array {
+            return ['custom_tables' => [[
+                'table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => [],
+                'custom_columns' => [['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []]],
+            ]]];
+        };
+        $suffix = substr(md5(uniqid('', true)), 0, 6);
+
+        \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($template('hyb_plg_j_' . $suffix));
+        $this->assertTrue(TableStorage::fresh($this->fresh('hyb_plg_j_' . $suffix))->isJson(), 'a plugin: JSON');
+
+        \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($template('hyb_plg_c_' . $suffix), \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT);
+        $this->assertSame(StorageMode::PHYSICAL, TableStorage::fresh($this->fresh('hyb_plg_c_' . $suffix))->mode(), 'a plugin that asks: the site');
+
+        (new TemplateImporter())->import($template('hyb_usr_c_' . $suffix));
+        $this->assertSame(StorageMode::PHYSICAL, TableStorage::fresh($this->fresh('hyb_usr_c_' . $suffix))->mode(), 'the user: the site');
+    }
 }
