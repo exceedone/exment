@@ -102,7 +102,7 @@ class StorageQueueInlineTest extends FeatureTestBase
     {
         $table = $this->table();
         config(['queue.default' => 'sync']);
-        $html = $this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent();
+        $html = strval($this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent());
         $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $html);
         $this->assertMatchesRegularExpression('#/provision"[^>]*>\s*<input[^>]*>\s*<button[^>]*disabled#', $html);
         $this->assertStringNotContainsString('driver_unverified', $html);
@@ -110,7 +110,7 @@ class StorageQueueInlineTest extends FeatureTestBase
         $this->assertStringNotContainsString(strval(exmtrans('storage_conversion.dependencies')), $html);
 
         config(['queue.default' => 'database']);
-        $html = $this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent();
+        $html = strval($this->get(admin_url('storage_conversion/' . $table->id))->assertStatus(200)->getContent());
         $this->assertStringNotContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $html);
         $this->assertDoesNotMatchRegularExpression('#/provision"[^>]*>\s*<input[^>]*>\s*<button[^>]*disabled#', $html);
     }
