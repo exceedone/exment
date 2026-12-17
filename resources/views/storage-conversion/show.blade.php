@@ -15,6 +15,8 @@
     $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup'];
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
     $queueInline = !empty($execution['queue_inline']);
+    // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)
+    $jobPending = !empty($status['job']) && empty($status['failure']);
     $modeText = function ($mode) {
         return $mode === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($mode === 'json' ? exmtrans('custom_table.storage_mode_json') : $mode);
     };
@@ -42,7 +44,8 @@
             @if(!empty($status['job']) && empty($status['failure']))
                 @php $job = $status['job']; @endphp
                 <p class="mt-2 mb-0 sc-job sc-job-{{ $job['phase'] }}"><i class="fa fa-spinner"></i>
-                    {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']), 'since' => date('Y-m-d H:i:s', $job['since'])]) }}</p>
+                    {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']),
+                        'since' => date($job['phase'] === 'queued' ? 'H:i' : 'Y-m-d H:i:s', $job['since']), 'ago' => max(0, intdiv(time() - (int)$job['since'], 60))]) }}</p>
                 @if($job['hint'] === 'waiting_worker')
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-waiting">{{ exmtrans('storage_conversion.job_hint_waiting_worker', ['minutes' => $job['minutes'], 'queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
                 @elseif(in_array($job['hint'], ['stalled', 'not_queued', 'reserved_stale'], true))
@@ -182,7 +185,7 @@
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
-                <button type="submit" class="btn btn-default" {{ $queueInline ? 'disabled' : $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
+                <button type="submit" class="btn btn-default" {{ ($queueInline || $jobPending) ? 'disabled' : $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
                 @if($queueInline)
                 <p class="text-muted mt-2 mb-0 sc-provision-needs-worker">{{ exmtrans('storage_conversion.queue_worker_required', ['queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</p>
                 @endif

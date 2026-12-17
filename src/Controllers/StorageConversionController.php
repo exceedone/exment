@@ -123,6 +123,10 @@ class StorageConversionController extends AdminControllerBase
         return $this->act($id, function (CustomTable $table) {
             // the preparation is meant to run in a queue worker; the page disables the button on the sync queue
             $this->assertQueueWorker();
+            // a step of the table already waits or runs: not twice (the page disables the button too)
+            if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
+            }
             $this->dispatchFor($table, StorageConversionJob::OP_PROVISION);
             return 'message_queued';
         });
