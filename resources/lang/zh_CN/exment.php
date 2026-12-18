@@ -8019,6 +8019,8 @@ IP 地址: :ip
         'col_generation' => '世代',
         'not_installed' => '尚未创建存储用表（未执行迁移）。',
         'system_table' => '系统表（不可转换）',
+        'system_table_column' => '此系统表的值保存在类型化列中：安装站点时由 Exment 如此创建并自动管理。此处无法更改。',
+        'system_table_json' => '此系统表保持 JSON。系统表不在此处转换。',
         'detail' => '详情',
         'back' => '返回列表',
         'driver' => '数据库',
@@ -8072,7 +8074,7 @@ IP 地址: :ip
         ],
         'blocker_text' => [
             'storage_not_installed' => '未安装存储用的列（请执行迁移）。',
-            'system_table' => '系统表始终保持 JSON。',
+            'system_table' => '系统表不在此处转换（新站点创建时以类型化列保存，现有站点保持 JSON）。',
             'value_table_missing' => '值表不存在。',
             'state_not_json' => '表不处于 JSON 状态。',
             'unsupported_column_type' => '单值列没有对应的物理类型。',

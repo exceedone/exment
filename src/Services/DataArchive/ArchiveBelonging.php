@@ -234,7 +234,15 @@ class ArchiveBelonging
                     return !isset($there[strval($row['id'])]);
                 }));
                 if (count($new) > 0) {
-                    \DB::table($dbTable)->insert($new);
+                    // the comments and documents stored in typed columns (a new 8.0 site, ISS00064): the archive holds
+                    // the columns of custom_values only, so their typed columns are made from the JSON put back
+                    \Exceedone\Exment\Services\Storage\StorageBulkWrite::run($dbTable, function () use ($dbTable, $new) {
+                        return \DB::table($dbTable)->insert($new);
+                    }, null, function ($storageTable) use ($dbTable, $new) {
+                        foreach ($new as $row) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $dbTable, $row['id']);
+                        }
+                    });
                     $done['related'] += count($new);
                 }
             }

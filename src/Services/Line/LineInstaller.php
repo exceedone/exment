@@ -264,6 +264,10 @@ class LineInstaller
 
         static::markSystem($table);
         static::markSystemColumns($table, static::OWNED_MARKERS['line_flex_template']);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     public static function ensureSendLogTable(): void
@@ -314,6 +318,10 @@ class LineInstaller
 
         static::markSystem($table);
         static::markSystemColumns($table, static::OWNED_MARKERS['line_send_log']);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     protected static function markSystem(CustomTable $table): void

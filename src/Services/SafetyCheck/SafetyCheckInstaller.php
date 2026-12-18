@@ -152,6 +152,10 @@ class SafetyCheckInstaller
         }
         static::markSystem($table);
         LineInstaller::markSystemColumns($table, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_EVENT]);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     /**
@@ -192,6 +196,10 @@ class SafetyCheckInstaller
         static::ensureColumns($table, static::answerColumns());
         static::markSystem($table);
         LineInstaller::markSystemColumns($table, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_ANSWER]);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     /** The order of the menu at the top, on a site without the group "hr" (50): right after it. */

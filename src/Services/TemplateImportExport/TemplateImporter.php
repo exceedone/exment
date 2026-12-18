@@ -164,7 +164,7 @@ class TemplateImporter
             if (!($table instanceof CustomTable)) {
                 continue;
             }
-            // R6: system tables stay JSON (NewTableStorage::apply)
+            // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
             $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
             if (isset($note)) {
                 $this->storageNotes[$table_name] = $note;

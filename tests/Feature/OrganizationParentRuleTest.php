@@ -128,9 +128,10 @@ class OrganizationParentRuleTest extends FeatureTestBase
             $org->save();
             $ids[$name] = intval($org->id);
         }
+        // past the rule (a loop made before it), by the set-based write of Exment: a typed organization table keeps
+        // its typed column with the JSON (a raw UPDATE of value-> would leave it behind)
         foreach ($links as [$child, $parent]) {
-            \DB::table(getDBTableName(SystemTableName::ORGANIZATION))->where('id', $ids[$child])
-                ->update(['value->parent_organization' => strval($ids[$parent])]);
+            \Exceedone\Exment\Model\ValueBulkWriter::setKey(getDBTableName(SystemTableName::ORGANIZATION), $ids[$child], 'parent_organization', strval($ids[$parent]));
         }
         System::clearRequestSession();
         return $ids;
