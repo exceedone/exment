@@ -94,8 +94,12 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
                         ->postJson(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'x', $column => $value]]);
                     $content = strval($response->getContent());
                     $this->assertSame(400, $response->getStatusCode(), "$mode $column '$value': $content");
-                    $errors = (array)(json_decode($content, true)['errors'] ?? []);
-                    $this->assertNotEmpty(array_filter(array_keys($errors), function ($key) use ($column) {
+                    // the errors of one row: [{"<column>": "<message>"}]
+                    $keys = [];
+                    foreach ((array)(json_decode($content, true)['errors'] ?? []) as $key => $error) {
+                        $keys = array_merge($keys, is_array($error) ? array_keys($error) : [$key]);
+                    }
+                    $this->assertNotEmpty(array_filter($keys, function ($key) use ($column) {
                         return strval($key) === $column || str_ends_with(strval($key), ".$column");
                     }), "$mode $column '$value': the error of the column: $content");
                     $this->assertSame($before, $this->rowCount($name), "$mode $column '$value': not saved");
@@ -140,8 +144,14 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
                         ['ID', 'title', $column],
                         ['', 'x', $value],
                     ]]);
+                    // the answer of the screen: {"result": false, "errors": {"import_error_message": {"message": "row 1 : ... (<column>) ..."}}}
+                    if ($result instanceof \Symfony\Component\HttpFoundation\Response) {
+                        $result = json_decode(strval($result->getContent()), true);
+                    }
                     $this->assertIsArray($result, "$mode $column '$value'");
-                    $this->assertFalse(boolval($result['result'] ?? false), "$mode $column '$value': " . json_encode($result, JSON_UNESCAPED_UNICODE));
+                    $text = json_encode($result, JSON_UNESCAPED_UNICODE);
+                    $this->assertFalse(boolval($result['result'] ?? false), "$mode $column '$value': $text");
+                    $this->assertStringContainsString("($column)", strval(data_get($result, 'errors.import_error_message.message')), "$mode $column '$value': the error of the column: $text");
                     $this->assertSame($before, $this->rowCount($name), "$mode $column '$value': not saved");
                 }
             }
