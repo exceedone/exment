@@ -3,35 +3,42 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use PhpOffice\PhpSpreadsheet\Reader\Csv;
 
 trait ImportTrait
 {
     /**
+     * The rows of a CSV file as their texts (an empty field: null, as toArray() gives it).
+     *
+     * Read with fgetcsv, not with the reader of PhpSpreadsheet: its value binder takes a text such as
+     * "74257027182785906e52" (a suuid) for a number, and the test compared "7.4257027182786E+68" with the text the
+     * file has. The export writes such a text as it is (ExportValueBinder).
+     *
      * @param mixed $file
      * @return mixed
      */
     protected function _getCsvArray($file)
     {
-        $original_locale = setlocale(LC_CTYPE, "0");
-
-        // set C locale
-        if (0 === strpos(PHP_OS, 'WIN')) {
-            setlocale(LC_CTYPE, 'C');
+        $handle = fopen(strval($file), 'rb');
+        if ($handle === false) {
+            $this->fail('The CSV is not readable: ' . strval($file));
         }
-
-        /** @var Csv $reader */
-        $reader = IOFactory::createReader('Csv');
-        $reader->setInputEncoding('UTF-8');
-        $reader->setDelimiter(",");
-        $spreadsheet = $reader->load($file);
-        $array = $spreadsheet->getActiveSheet()->toArray();
-
-        // revert to original locale
-        // @phpstan-ignore-next-line
-        setlocale(LC_CTYPE, $original_locale);
-
-        return $array;
+        $rows = [];
+        try {
+            $first = true;
+            while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
+                if ($first && isset($row[0]) && is_string($row[0])) {
+                    // the BOM ("export_append_csv_bom")
+                    $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
+                }
+                $first = false;
+                $rows[] = array_map(function ($value) {
+                    return ($value === null || $value === '') ? null : $value;
+                }, $row);
+            }
+        } finally {
+            fclose($handle);
+        }
+        return $rows;
     }
 
     /**
