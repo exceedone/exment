@@ -206,7 +206,8 @@ class OAuthAuthorizationCodeTest extends ApiTestBase
             'consent screen' => ['GET', 'oauth/authorize'],
             'approve' => ['POST', 'oauth/authorize'],
             'deny' => ['DELETE', 'oauth/authorize'],
-            'token' => ['POST', 'oauth/token'],
+            // POST oauth/token is there again on a site with a prefix (v7's URL), with the middleware
+            // of Exment: OAuthLegacyTokenUrlTest
             'transient token' => ['POST', 'oauth/token/refresh'],
             'device user code' => ['GET', 'oauth/device'],
             'device code' => ['POST', 'oauth/device/code'],
