@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\File as ExmentFile;
@@ -24,6 +25,9 @@ class DefaultTableProvider extends ProviderBase
     protected $parent_table;
     // @phpstan-ignore-next-line
     protected $custom_table;
+
+    /** @var \WeakMap<CustomColumn, array{name: string, simple_name: bool, type: mixed, encrypted: bool, datetime: bool, attachment: bool, select_table: bool, decimal: bool}>|null exportColumnInfo() */
+    protected $exportColumnInfos;
 
     // @phpstan-ignore-next-line
     public function __construct($args = [])
@@ -303,7 +307,24 @@ class DefaultTableProvider extends ProviderBase
     protected function getBodyItems($record, $columns, $array_header_key = null, $view_column_type = ConditionType::SYSTEM)
     {
         $body_items = [];
+        // the values of a record ("value"), read once per row, not once per column through Eloquent
+        $readsValues = $array_header_key === "value." && $record instanceof CustomValue;
+        $values = null;
+        $valuesRead = false;
         foreach ($columns as $column) {
+            // a custom column: its value from the values of the row, as array_get($record, "value.<name>") gives it
+            if ($readsValues && $column instanceof CustomColumn) {
+                $info = $this->exportColumnInfo($column);
+                if ($info['simple_name']) {
+                    if (!$valuesRead) {
+                        $values = $record->value;
+                        $valuesRead = true;
+                    }
+                    $body_items[] = $this->getBodyValue(is_array($values) ? ($values[$info['name']] ?? null) : null, $column, $view_column_type, $record);
+                    continue;
+                }
+            }
+
             // get key.
             if (is_array($column) || $column instanceof CustomColumn) {
                 $key = (isset($array_header_key) ? $array_header_key : "").array_get($column, 'column_name');
@@ -315,6 +336,39 @@ class DefaultTableProvider extends ProviderBase
             $body_items[] = $value;
         }
         return $body_items;
+    }
+
+    /**
+     * What the export needs to know of a custom column (its name, its type, whether it is encrypted), worked out once
+     * per column, not once per cell: each of them is a read through Eloquent, the options a json decoded each time.
+     * Kept with the column object while it lives (the columns of the table are the same objects for all the rows).
+     *
+     * @return array{name: string, simple_name: bool, type: mixed, encrypted: bool, datetime: bool, attachment: bool, select_table: bool, decimal: bool}
+     */
+    protected function exportColumnInfo(CustomColumn $column): array
+    {
+        if ($this->exportColumnInfos === null) {
+            $this->exportColumnInfos = new \WeakMap();
+        }
+        $info = $this->exportColumnInfos[$column] ?? null;
+        if ($info !== null) {
+            return $info;
+        }
+        $name = strval(array_get($column, 'column_name'));
+        $type = array_get($column, 'column_type');
+        $info = [
+            'name' => $name,
+            // a name with a dot is read by array_get() as a path: left to it
+            'simple_name' => $name !== '' && strpos($name, '.') === false,
+            'type' => $type,
+            'encrypted' => EncryptedColumns::isEncrypted($column),
+            'datetime' => $type == ColumnType::DATETIME,
+            'attachment' => boolval(ColumnType::isAttachment($type)),
+            'select_table' => boolval(ColumnType::isSelectTable($type)),
+            'decimal' => in_array($type, [ColumnType::DECIMAL, ColumnType::CURRENCY], true),
+        ];
+        $this->exportColumnInfos[$column] = $info;
+        return $info;
     }
 
     /**
@@ -333,10 +387,27 @@ class DefaultTableProvider extends ProviderBase
             return null;
         }
 
-        $convertValueFunc = function ($value, $column, $view_column_type) use ($record) {
+        // the type of a custom column, once per cell (and for a column object, once per column: exportColumnInfo)
+        $info = null;
+        if ($view_column_type == ConditionType::COLUMN) {
+            if ($column instanceof CustomColumn) {
+                $info = $this->exportColumnInfo($column);
+            } else {
+                $type = array_get($column, 'column_type');
+                $info = [
+                    'encrypted' => false,
+                    'datetime' => $type == ColumnType::DATETIME,
+                    'attachment' => boolval(ColumnType::isAttachment($type)),
+                    'select_table' => boolval(ColumnType::isSelectTable($type)),
+                    'decimal' => in_array($type, [ColumnType::DECIMAL, ColumnType::CURRENCY], true),
+                ];
+            }
+        }
+
+        $convertValueFunc = function ($value, $column, $view_column_type) use ($record, $info) {
             // an export in the time zone of the user: the date and times in it (ISS02835)
             if (UserTimezone::dataAsUser()) {
-                if ($view_column_type == ConditionType::COLUMN && array_get($column, 'column_type') == ColumnType::DATETIME) {
+                if ($info !== null && $info['datetime']) {
                     return UserTimezone::formatToUser($value);
                 }
                 if ($view_column_type == ConditionType::SYSTEM && in_array($column, ['created_at', 'updated_at', 'deleted_at'], true)) {
@@ -344,25 +415,25 @@ class DefaultTableProvider extends ProviderBase
                 }
             }
 
-            // an encrypted column is exported masked (ISS00148)
-            if ($view_column_type == ConditionType::COLUMN && $column instanceof CustomColumn && EncryptedColumns::isEncrypted($column)) {
-                return EncryptedColumns::masked($column, $value);
-            }
-
             // if $view_column_type is column, get customcolumn
-            if ($view_column_type == ConditionType::COLUMN) {
+            if ($info !== null) {
+                // an encrypted column is exported masked (ISS00148)
+                if ($info['encrypted'] && $column instanceof CustomColumn) {
+                    return EncryptedColumns::masked($column, $value);
+                }
+
                 // if attachment, set url
-                if (ColumnType::isAttachment(array_get($column, 'column_type'))) {
+                if ($info['attachment']) {
                     return ExmentFile::getUrl($value);
                 }
 
                 // if select table and has select_export_column_id, change value
-                elseif (ColumnType::isSelectTable(array_get($column, 'column_type'))) {
+                elseif ($info['select_table']) {
                     return $this->getSelectTableExportValue($column, $value);
                 }
 
                 // a decimal stored by an earlier version in the exponent form ("5.0E-5"): its plain digits
-                elseif (in_array(array_get($column, 'column_type'), [ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+                elseif ($info['decimal']) {
                     return \Exceedone\Exment\Services\DecimalText::plainIfExponent($value);
                 }
             }
