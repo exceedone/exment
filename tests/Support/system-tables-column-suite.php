@@ -15,8 +15,12 @@
  * reset, the two-factor login, the lock, SSO (SAML, OAuth) and LDAP, the guests, the API (me, users, members,
  * comments), the import and export, the archive, the notifications. SystemTablesColumnTest checks that the system
  * tables are typed and that every row follows its JSON; the job runs it again alone after the others.
- * Left out: the tests that reinstall or restore the whole database (they would put back JSON system tables) and the
- * installers of LINE and the safety check (they remove and make their tables again).
+ * Left out: the tests that reinstall or restore the whole database (they would put back JSON system tables), the
+ * installers of LINE and the safety check (they remove and make their tables again), and the tests that add a column
+ * to the users inside the transaction of a test (AccountInactivityTest, UserSettingEditableColumnsTest): on a typed
+ * table the column is an ALTER TABLE, which ends the transaction on MySQL / MariaDB, so what the test changes after it
+ * is kept and breaks the tests that follow (the login users stopped, a column left). SystemTablesColumnAddedColumnTest
+ * adds a column to the typed users without a transaction and removes it again.
  */
 
 $tests = getenv('EXMENT_TESTS_DIR') ?: 'vendor/exceedone/exment/tests';
@@ -33,7 +37,6 @@ $files = [
     'Feature/LoginSettingCoverageTest.php',
     'Feature/LoginHistoryPageTest.php',
     'Feature/AdministratorUserLockTest.php',
-    'Feature/AccountInactivityTest.php',
     'Feature/ChangePasswordCoverageTest.php',
     'Feature/PasswordChangeRememberTokenTest.php',
     'Feature/PasswordExpiredNoticeTest.php',
@@ -80,7 +83,6 @@ $files = [
     'Feature/RoleGroupPermissionScopeTest.php',
     'Feature/RoleGroupUserCountTest.php',
     'Feature/RoleGroupsOfMembersTest.php',
-    'Feature/UserSettingEditableColumnsTest.php',
     'Feature/UserLocaleTest.php',
     'Feature/InitialsAvatarUserTest.php',
     'Feature/UserRoleMenuLogCoverageTest.php',
@@ -129,6 +131,9 @@ $files = [
     'Feature/SafetyCheck/SafetyCheckSendProgressTest.php',
     'Feature/SafetyCheck/SafetyCheckWebAnswerTest.php',
     'Feature/SafetyCheck/SafetyCheckAdminPageTest.php',
+
+    // a column added to the users (an ALTER of the typed table: not in a transaction of a test)
+    'Feature/SystemTablesColumnAddedColumnTest.php',
 
     // every admin screen answers (the lists and forms of the users and organizations among them)
     'Feature/AdminScreensSmokeTest.php',

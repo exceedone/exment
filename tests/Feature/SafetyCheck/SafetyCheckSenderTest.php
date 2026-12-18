@@ -109,9 +109,8 @@ class SafetyCheckSenderTest extends FeatureTestBase
 
         // reserved by a 再送 meanwhile: the send lock rules that out unless the lock lapsed
         $reservedAt = now()->format('Y-m-d H:i:s');
-        \DB::table(getDBTableName(CustomTable::getEloquent('safety_check_event')))
-            ->where('id', $event->id)
-            ->update(['value->resent_at' => $reservedAt]);
+        // as the 再送 writes it (SafetyCheckController: one key, the typed column of a typed table with it)
+        \Exceedone\Exment\Model\ValueBulkWriter::setKey(getDBTableName(CustomTable::getEloquent('safety_check_event')), $event->id, 'resent_at', $reservedAt);
 
         SafetyCheckSender::send($readBeforeSending);
 
