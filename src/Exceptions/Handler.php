@@ -40,6 +40,14 @@ class Handler extends ExceptionHandler
             $exception = $exception->getPrevious();
         }
 
+        // a table being prepared for a few seconds (created as physical): not a server error, the user is asked to try again
+        if ($exception instanceof TableInitializingException) {
+            if ($this->shouldReport($exception)) {
+                $this->newLogger()->info($exception->logMessage());
+            }
+            return;
+        }
+
         // an OAuth request the client got wrong (invalid_scope, invalid_client, ...): a warning, without the stack trace
         $oauthError = static::oauthClientError($exception);
         if ($oauthError !== null) {

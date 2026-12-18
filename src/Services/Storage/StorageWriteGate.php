@@ -83,6 +83,10 @@ final class StorageWriteGate
         if ($state === StorageState::PHYSICAL_READ && $storage->mode() === StorageMode::PHYSICAL) {
             return self::DUAL_WRITE;
         }
+        // being prepared (a table created as physical, for a few seconds): the user is asked to try again
+        if ($state === StorageState::INITIALIZING) {
+            throw new \Exceedone\Exment\Exceptions\TableInitializingException(strval($table->table_name));
+        }
         throw new StorageConversionException("write refused: table {$table->table_name} storage is {$storage->mode()}/{$state}", ['storage' => $storage->toArray()]);
     }
 }

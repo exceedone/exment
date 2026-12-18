@@ -316,10 +316,31 @@ class UserLocale
     {
         \App::setLocale($locale);
         static::aliasAdminLang($locale);
+        static::addMissingAdminLines($locale);
         try {
             \Carbon\Carbon::setLocale($locale);
         } catch (\Throwable $ex) {
             // a language Carbon does not know
+        }
+    }
+
+    /**
+     * The texts exment-admin-core uses but has in no language (the title of an error shown inside a page, e.g. a list
+     * that could not be read): from Exment's language files, so that the key itself ("admin.error_exception") is never
+     * shown. A text admin-core (or the site) has is kept.
+     */
+    protected static function addMissingAdminLines(string $locale): void
+    {
+        $translator = app('translator');
+        $lines = [];
+        foreach (['error_exception' => 'error.error_exception'] as $key => $exmentKey) {
+            if ($translator->hasForLocale('admin.' . $key, $locale)) {
+                continue;
+            }
+            $lines['admin.' . $key] = strval(exmtrans($exmentKey));
+        }
+        if (count($lines) > 0) {
+            $translator->addLines($lines, $locale);
         }
     }
 

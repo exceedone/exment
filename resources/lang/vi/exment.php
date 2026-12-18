@@ -258,6 +258,12 @@ return [
     ],
     'error' => [
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
+        'table_initializing_header' => 'Đang chuẩn bị bảng',
+        'table_initializing' => 'Bảng này đang được chuẩn bị. Vui lòng mở lại sau vài giây.',
+        'table_initializing_reload' => 'Sẽ tự động mở lại sau :seconds giây.',
+        'table_initializing_gave_up' => 'Bảng vẫn đang được chuẩn bị. Vui lòng mở lại sau.',
+        'table_initializing_reload_now' => 'Mở lại ngay',
+        'error_exception' => 'Đã xảy ra lỗi trong khi xử lý.',
         'header' => 'Đã xảy ra lỗi',
         'description' => 'Đã xảy ra lỗi. Vui lòng kiểm tra nội dung lỗi.',
         'error_message' => 'Thông báo lỗi',

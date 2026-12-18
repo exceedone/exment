@@ -258,6 +258,12 @@ return [
     ],
     'error' => [
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
+        'table_initializing_header' => 'Tabelle wird vorbereitet',
+        'table_initializing' => 'Diese Tabelle wird gerade vorbereitet. Bitte öffnen Sie sie in einigen Sekunden erneut.',
+        'table_initializing_reload' => 'Wird in :seconds Sekunden automatisch erneut geöffnet.',
+        'table_initializing_gave_up' => 'Die Tabelle wird noch vorbereitet. Bitte öffnen Sie sie später erneut.',
+        'table_initializing_reload_now' => 'Jetzt erneut öffnen',
+        'error_exception' => 'Bei der Verarbeitung ist ein Fehler aufgetreten.',
         'header' => 'Ein Fehler ist aufgetreten',
         'description' => 'Ein Fehler ist aufgetreten. Bitte prüfen Sie den Inhalt des Fehlers.',
         'error_message' => 'Fehlermeldung',

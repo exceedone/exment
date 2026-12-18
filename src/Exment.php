@@ -164,6 +164,10 @@ class Exment
             && $exception->getResponse()->headers->has(\Exceedone\Exment\Services\Features::DENIED_HEADER)) {
             return $exception->getResponse();
         }
+        // a table being prepared (created as physical a few seconds ago): "try again", on every screen and the API
+        if ($exception instanceof \Exceedone\Exment\Exceptions\TableInitializingException) {
+            return $this->tableInitializing($request, $exception);
+        }
         // hybrid storage (02 §16): a refused change of a screen (e.g. a column change a physical table cannot take)
         // is told to the user on the screen they came from, not shown as a server error. A refused READ of a page
         // and the API keep their own answers (the API's is in storageRefusal() too, for the exception handler).
@@ -1522,6 +1526,113 @@ class Exment
 
 
     /**
+     * The answer while a table is being prepared (TableInitializingException: created as physical, the typed columns
+     * are being made for a few seconds). Not a server error: HTTP 503 with Retry-After. The API and the scripts get
+     * JSON; a page gets a short notice that opens the page again by itself a few times (a countdown), then asks the
+     * user to open it later. A pjax page gets 200, so that pjax shows it instead of loading the page twice.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Exceedone\Exment\Exceptions\TableInitializingException $exception
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function tableInitializing($request, $exception)
+    {
+        $retryAfter = \Exceedone\Exment\Exceptions\TableInitializingException::RETRY_AFTER;
+        $message = strval(exmtrans('error.table_initializing'));
+        $headers = ['Retry-After' => strval($retryAfter)];
+
+        if ($this->isApiEndpoint() || $request->expectsJson() || (!$request->pjax() && $request->ajax())) {
+            return response()->json([
+                'result' => false,
+                'code' => 'table_initializing',
+                'message' => $message,
+                'toastr' => $message,
+                'retry_after' => $retryAfter,
+            ], 503, $headers);
+        }
+
+        $html = $this->tableInitializingHtml($message, $retryAfter);
+        $script = static::tableInitializingScript();
+        $status = $request->pjax() ? 200 : 503;
+        // without a login (a public form): the notice alone
+        if (!$this->user()) {
+            return response('<!DOCTYPE html><html><head><meta charset="utf-8"><title>'
+                . esc_html(exmtrans('error.table_initializing_header')) . '</title></head><body>' . $html . '<script>' . $script . '</script></body></html>', 503, $headers);
+        }
+        try {
+            \ExmentAdminCore\Admin\Facades\Admin::script($script);
+            /** @phpstan-ignore-next-line response expects array|Illuminate\Contracts\View\View|string|null, Content given */
+            return response(\ExmentAdminCore\Admin\Facades\Admin::content(function (\ExmentAdminCore\Admin\Layout\Content $content) use ($html) {
+                $content->header(strval(exmtrans('error.table_initializing_header')));
+                $content->row(new \ExmentAdminCore\Admin\Widgets\Box(strval(exmtrans('error.table_initializing_header')), $html));
+            }), $status, $headers);
+        } catch (\Throwable $ex) {
+            return response($html . '<script>' . $script . '</script>', $status, $headers);
+        }
+    }
+
+    /**
+     * The notice of a table being prepared, with the countdown that opens the page again (at most
+     * TABLE_INITIALIZING_RELOADS times in a row; the count is kept in the session storage of the browser for a minute).
+     */
+    protected function tableInitializingHtml(string $message, int $retryAfter): string
+    {
+        $countdown = esc_html(exmtrans('error.table_initializing_reload', ['seconds' => '__SECONDS__']));
+        $countdown = str_replace('__SECONDS__', '<span class="exment-initializing-seconds">' . $retryAfter . '</span>', $countdown);
+        return '<div id="exment-table-initializing" data-retry-after="' . $retryAfter . '" data-max-reloads="' . self::TABLE_INITIALIZING_RELOADS . '">'
+            . '<p>' . esc_html($message) . '</p>'
+            . '<p class="exment-initializing-countdown">' . $countdown . '</p>'
+            . '<p class="exment-initializing-gave-up" style="display:none">' . esc_html(exmtrans('error.table_initializing_gave_up')) . '</p>'
+            . '<p><button type="button" class="btn btn-default btn-sm exment-initializing-reload">' . esc_html(exmtrans('error.table_initializing_reload_now')) . '</button></p>'
+            . '</div>';
+    }
+
+    /** The script of the notice: the countdown, and the button that opens the page again now. */
+    protected static function tableInitializingScript(): string
+    {
+        return <<<'JS'
+(function () {
+    var box = document.getElementById('exment-table-initializing');
+    if (!box || box.getAttribute('data-started') === '1') { return; }
+    box.setAttribute('data-started', '1');
+    var wait = parseInt(box.getAttribute('data-retry-after'), 10) || 5;
+    var max = parseInt(box.getAttribute('data-max-reloads'), 10) || 3;
+    var key = 'exment.table_initializing.' + location.pathname;
+    var tries = 0;
+    try {
+        var kept = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (kept && (Date.now() - kept.t) < 60000) { tries = kept.n; }
+    } catch (e) {}
+    var button = box.querySelector('.exment-initializing-reload');
+    if (button) { button.addEventListener('click', function () { location.reload(); }); }
+    var countdown = box.querySelector('.exment-initializing-countdown');
+    var gaveUp = box.querySelector('.exment-initializing-gave-up');
+    if (tries >= max) {
+        try { sessionStorage.removeItem(key); } catch (e) {}
+        countdown.style.display = 'none';
+        gaveUp.style.display = '';
+        return;
+    }
+    var seconds = box.querySelector('.exment-initializing-seconds');
+    var left = wait;
+    var timer = setInterval(function () {
+        if (!document.body.contains(box)) { clearInterval(timer); return; }
+        left -= 1;
+        seconds.textContent = String(Math.max(left, 0));
+        if (left <= 0) {
+            clearInterval(timer);
+            try { sessionStorage.setItem(key, JSON.stringify({n: tries + 1, t: Date.now()})); } catch (e) {}
+            location.reload();
+        }
+    }, 1000);
+})();
+JS;
+    }
+
+    /** How many times in a row the notice of a table being prepared opens the page again by itself. */
+    public const TABLE_INITIALIZING_RELOADS = 3;
+
+    /**
      * this url is ApiEndpoint
      */
     /**
@@ -1535,6 +1646,9 @@ class Exment
      */
     public function storageRefusal($request, $exception)
     {
+        if ($exception instanceof \Exceedone\Exment\Exceptions\TableInitializingException) {
+            return $this->tableInitializing($request, $exception);
+        }
         if (!($exception instanceof \Exceedone\Exment\Exceptions\StorageConversionException) || $request->method() === 'GET') {
             return null;
         }
