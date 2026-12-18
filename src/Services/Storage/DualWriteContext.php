@@ -17,6 +17,8 @@ final class DualWriteContext
     private $table;
     /** @var bool */
     private $projected = false;
+    /** @var array<string, string> column_name => reason of the cells the projection could not type */
+    private $reasons = [];
 
     public function __construct(TableStorage $storage, CustomTable $table)
     {
@@ -42,5 +44,17 @@ final class DualWriteContext
     public function wasProjected(): bool
     {
         return $this->projected;
+    }
+
+    /** @param array<string, string> $reasons column_name => reason (Projection::reasons) */
+    public function recordReasons(array $reasons): void
+    {
+        $this->reasons = $reasons;
+    }
+
+    /** @return array<string, string> */
+    public function reasons(): array
+    {
+        return $this->reasons;
     }
 }

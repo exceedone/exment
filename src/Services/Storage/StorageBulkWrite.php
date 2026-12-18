@@ -81,6 +81,7 @@ final class StorageBulkWrite
         $update = $projection->typed();
         $update[PhysicalNaming::VALUE_ORIGINAL] = empty($original) ? null : Json::encode($original);
         DB::table($db_table_name)->where('id', $id)->update($update);
+        UnfitCells::logWrite($table, $id, $projection->reasons());
     }
 
     /**
@@ -103,6 +104,7 @@ final class StorageBulkWrite
         $update = $projection->typed();
         $update[PhysicalNaming::VALUE_ORIGINAL] = empty($original) ? null : Json::encode($original);
         DB::table($db_table_name)->where('id', $id)->update($update);
+        UnfitCells::logWrite($table, $id, $projection->reasons());
     }
 
     /**

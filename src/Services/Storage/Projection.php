@@ -29,14 +29,54 @@ final class Projection
     {
         $projection = new self();
         $json = $json ?? [];
-        foreach ($table->custom_columns_cache as $column) {
+        foreach (static::plan($table) as [$pcol, $name, $type]) {
+            $projection->put($pcol, $name, $type, $json);
+        }
+        return $projection;
+    }
+
+    /** @var \WeakMap<object, array<int, array{0: string, 1: string, 2: string}>>|null plans by the collection of columns */
+    private static $plans = null;
+
+    /**
+     * The columns of a table that have a typed column: [staging column, column_name, physical type], in the order of the
+     * columns. Worked out once for each set of columns and reused for every row (Projection::of): working it out again
+     * for each row decoded the options of every column and checked every name, the larger part of projecting a row.
+     *
+     * Kept for the collection of columns the table holds (custom_columns_cache): a change of the columns (saved, or the
+     * caches cleared) gives the table a new collection, and so a new plan; the old one goes with its collection.
+     *
+     * @return array<int, array{0: string, 1: string, 2: string}>
+     */
+    public static function plan(CustomTable $table): array
+    {
+        $columns = $table->custom_columns_cache;
+        if (self::$plans === null) {
+            self::$plans = new \WeakMap();
+        }
+        if (!isset(self::$plans[$columns])) {
+            self::$plans[$columns] = static::buildPlan($columns);
+        }
+        return self::$plans[$columns];
+    }
+
+    /**
+     * The plan of a set of columns, not kept (plan() keeps it).
+     *
+     * @param iterable<\Exceedone\Exment\Model\CustomColumn> $columns
+     * @return array<int, array{0: string, 1: string, 2: string}>
+     */
+    public static function buildPlan(iterable $columns): array
+    {
+        $plan = [];
+        foreach ($columns as $column) {
             $type = PhysicalColumnType::of($column);
             if ($type === null) {
                 continue;
             }
-            $projection->put(PhysicalNaming::stagingColumn($column), (string)$column->column_name, $type, $json);
+            $plan[] = [PhysicalNaming::stagingColumn($column), (string)$column->column_name, $type];
         }
-        return $projection;
+        return $plan;
     }
 
     /**
