@@ -1,11 +1,16 @@
 @include('exment::storage-conversion.execution', ['execution' => $execution])
 
+{{-- the tables of the page stay inside their box on a narrow screen: the cells wrap (the theme keeps them on one line) --}}
+<style>
+    .sc-wrap { width: 100%; }
+    .sc-wrap th, .sc-wrap td { white-space: normal !important; overflow-wrap: anywhere; }
+</style>
 <div class="box card p-3">
     <div class="box-header with-border d-flex align-items-center border-bottom pb-2 mb-3">
         <h3 class="box-title fs-5 m-0"><i class="fa fa-table"></i> {{ exmtrans('storage_conversion.tables') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-hover">
+        <table class="table table-hover sc-wrap">
             <thead>
                 <tr>
                     <th>{{ exmtrans('storage_conversion.col_table') }}</th>

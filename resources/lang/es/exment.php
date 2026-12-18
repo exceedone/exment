@@ -614,7 +614,7 @@ return [
         'data_optimistic_lock' => 'Detener un guardado sobre una versión más reciente',
         'storage_new_table_mode' => 'Almacenamiento de las tablas nuevas',
         'storage_new_table_mode_options' => [
-            'column' => 'Columnas (recomendado)',
+            'column' => 'Columnas físicas (recomendado)',
             'json' => 'JSON (como antes)',
         ],
         'storage_new_table_mode_env' => '%s (definido por EXMENT_STORAGE_NEW_TABLE_MODE en .env; lo decide el servidor, no se puede cambiar aquí)',
@@ -2693,11 +2693,11 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
     'custom_table' => [
         'storage_mode' => 'Modo de almacenamiento',
         'storage_mode_json' => 'JSON',
-        'storage_mode_physical' => 'Columnas',
+        'storage_mode_physical' => 'Columnas físicas',
         'storage_mode_site_default' => 'Valor predeterminado de este sitio: :mode (se puede cambiar en la configuración del sistema)',
         'storage_mode_site_default_env' => 'Valor predeterminado de este sitio: :mode (definido en .env del servidor)',
-        'storage_mode_help' => 'Solo se puede seleccionar al crear la tabla. «Columnas» crea la tabla de modo que las columnas de un solo valor se almacenen en columnas ordinarias (físicas), sin pasar por el flujo de conversión. Función exclusiva del administrador del sistema; las tablas existentes no se ven afectadas.',
-        'storage_mode_unavailable' => '«Columnas» no está disponible. :reason',
+        'storage_mode_help' => 'Solo se puede seleccionar al crear la tabla. «Columnas físicas» crea la tabla de modo que las columnas de un solo valor se almacenen en columnas ordinarias (físicas), sin pasar por el flujo de conversión. Función exclusiva del administrador del sistema; las tablas existentes no se ven afectadas.',
+        'storage_mode_unavailable' => '«Columnas físicas» no está disponible. :reason',
         'storage_mode_fallback' => 'La tabla ":table" se creó como JSON porque no puede tener columnas físicas (:reasons). Funciona como siempre; solo su almacenamiento es JSON.',
         'storage_mode_fallback_reasons' => [
             'too_many_columns' => 'supera el límite de columnas de la base de datos',
