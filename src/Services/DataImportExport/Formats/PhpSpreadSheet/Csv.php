@@ -251,7 +251,7 @@ class Csv extends PhpSpreadSheet
         $width = 0;
         try {
             while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
-                if (count($rows) === 0 && isset($row[0]) && is_string($row[0])) {
+                if (count($rows) === 0 && isset($row[0])) {
                     // the BOM
                     $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
                 }
