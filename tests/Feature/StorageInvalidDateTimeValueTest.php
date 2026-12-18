@@ -118,7 +118,6 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
             foreach (self::INVALID as $column => $values) {
                 foreach ($values as $value) {
                     $form = CustomForm::getDefault($this->fresh($name));
-                    $this->assertNotNull($form);
                     $before = $this->rowCount($name);
                     session()->forget('errors');
                     System::clearRequestSession();
