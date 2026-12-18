@@ -22,6 +22,8 @@
 $tests = getenv('EXMENT_TESTS_DIR') ?: 'vendor/exceedone/exment/tests';
 $files = [
     'Feature/SystemTablesColumnTest.php',
+    // the page of the conversion never handles a system table
+    'Feature/StorageConversionSystemTableTest.php',
 
     // the login, the passwords, the lock, the two-factor login
     'Feature/LoginLockoutTest.php',

@@ -8016,6 +8016,8 @@ IP 주소: :ip
         'col_generation' => '세대',
         'not_installed' => '저장 방식 테이블이 아직 생성되지 않았습니다(마이그레이션 미실행).',
         'system_table' => '시스템 테이블(변환 불가)',
+        'system_table_column' => '이 시스템 테이블은 값을 유형 지정 열에 저장합니다. 사이트 설치 시 Exment가 이렇게 만들었으며 자동으로 관리합니다. 여기에서는 변경할 수 없습니다.',
+        'system_table_json' => '이 시스템 테이블은 JSON으로 유지됩니다. 시스템 테이블은 여기에서 변환하지 않습니다.',
         'detail' => '상세',
         'back' => '목록으로 돌아가기',
         'driver' => '데이터베이스',
@@ -8069,7 +8071,7 @@ IP 주소: :ip
         ],
         'blocker_text' => [
             'storage_not_installed' => '저장소 열이 설치되어 있지 않습니다(마이그레이션을 실행하세요).',
-            'system_table' => '시스템 테이블은 항상 JSON으로 유지됩니다.',
+            'system_table' => '시스템 테이블은 여기에서 변환하지 않습니다(새 사이트에서는 생성 시 유형 지정 열로 저장, 기존 사이트에서는 JSON 유지).',
             'value_table_missing' => '값 테이블이 존재하지 않습니다.',
             'state_not_json' => '테이블이 JSON 상태가 아닙니다.',
             'unsupported_column_type' => '단일 값 열에 해당하는 물리 타입이 없습니다.',

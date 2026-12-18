@@ -8043,6 +8043,8 @@ IPアドレス: :ip
         'col_generation' => '世代',
         'not_installed' => '保存方式のテーブル定義がまだ作成されていません（マイグレーション未実行）。',
         'system_table' => 'システムテーブル（変換対象外）',
+        'system_table_column' => 'このシステムテーブルは値を列で保存しています。サイトをインストールしたときに Exment が列で作り、自動で管理しています。ここでは変更できません。',
+        'system_table_json' => 'このシステムテーブルは JSON のままです。システムテーブルはここでは変換しません。',
         'detail' => '詳細',
         'back' => '一覧へ戻る',
         'driver' => 'データベース',
@@ -8096,7 +8098,7 @@ IPアドレス: :ip
         ],
         'blocker_text' => [
             'storage_not_installed' => '保存方式の列がありません（マイグレーションを実行してください）。',
-            'system_table' => 'システムテーブルは常に JSON のままです。',
+            'system_table' => 'システムテーブルはここでは変換しません（新しいサイトでは作るときに列で保存、既存のサイトでは JSON のまま）。',
             'value_table_missing' => '値のテーブルが存在しません。',
             'state_not_json' => 'テーブルが JSON の状態ではありません。',
             'unsupported_column_type' => '単一値の列に対応する物理型がありません。',
