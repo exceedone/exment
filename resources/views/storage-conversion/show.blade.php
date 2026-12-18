@@ -458,7 +458,8 @@
                             {{-- a step that failed, and "again": the state did not change --}}
                             {{ $stateText($t['to_state']) }}: <span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
                         @elseif(($t['operation'] ?? null) === 'job_retried')
-                            {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.action_retry') }}@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
+                            {{-- the step was queued once more (the words of the "again" button are for the button only) --}}
+                            {{ $stateText($t['to_state']) }}: <i class="fa fa-repeat" aria-hidden="true"></i>@if(!empty($t['step'])) {{ $sc('job_step', $t['step']) }}@endif
                         @else
                             {{ $stateText($t['from_state']) }} &rarr; {{ $stateText($t['to_state']) }}
                         @endif
