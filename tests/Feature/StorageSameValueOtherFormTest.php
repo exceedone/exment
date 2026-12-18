@@ -100,7 +100,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
     }
 
     /** @return array<string, mixed> */
-    private function json(CustomTable $table, int $id): array
+    private function storedJson(CustomTable $table, int $id): array
     {
         return (array)json_decode((string)DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
     }
@@ -228,7 +228,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $this->assertNull(DB::table($db)->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL));
 
         // an SQL writes the same values in other forms (the JSON only)
-        $json = $this->json($table, $id);
+        $json = $this->storedJson($table, $id);
         $other = ['dn' => '1900.00', 'd2' => '0.50', 'd8' => '-0', 'cur' => '1.9E+3', 'num' => '007', 'day' => '2026-01-02 00:00:00', 'at' => '2026-01-02 10:00', 'flag' => true];
         DB::table($db)->where('id', $id)->update(['value' => json_encode(array_merge($json, $other))]);
 
@@ -268,7 +268,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $m = $table->getValueModel();
         $m->setValue(['memo' => 'm', 'dn' => '1900', 'd2' => '0.5', 'd8' => '0', 'cur' => '1900', 'num' => '7', 'day' => '2026-01-02', 'at' => '2026-01-02 10:00:00', 'flag' => '1'])->save();
         $id = (int)$m->id;
-        $json = $this->json($table, $id);
+        $json = $this->storedJson($table, $id);
         $json[$name] = $value;
         DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]);
 
@@ -281,6 +281,6 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         } catch (StorageConversionException $e) {
             $this->assertStringContainsString($name, $e->getMessage());
         }
-        $this->assertSame($value, $this->json($table, $id)[$name], 'the change made around Exment is kept');
+        $this->assertSame($value, $this->storedJson($table, $id)[$name], 'the change made around Exment is kept');
     }
 }
