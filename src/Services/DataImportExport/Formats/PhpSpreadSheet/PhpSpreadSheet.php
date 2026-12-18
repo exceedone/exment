@@ -66,11 +66,13 @@ abstract class PhpSpreadSheet extends FormatBase
                 $outputs = iterator_to_array($outputs, false);
             }
 
+            // in the workbook before it is filled: the style of a cell (the number format of a small decimal,
+            // smallDecimalAsNumber) needs the workbook of its sheet
             $sheet = new Worksheet($spreadsheet, $sheet_name);
+            $spreadsheet->addSheet($sheet);
             $this->fillSheet($sheet, $outputs);
 
             if ($this->isOutputAsZip()) {
-                $spreadsheet->addSheet($sheet);
                 $spreadsheet->removeSheetByIndex(0);
 
                 // save file
@@ -84,8 +86,6 @@ abstract class PhpSpreadSheet extends FormatBase
 
                 // recreate Spreadsheet
                 $spreadsheet = new Spreadsheet();
-            } else {
-                $spreadsheet->addSheet($sheet);
             }
         }
 
