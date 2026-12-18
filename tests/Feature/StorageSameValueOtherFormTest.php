@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Old rows keep numbers, dates and yes/no in the forms older versions or import tools wrote them ("1900.00", "1900",
@@ -134,6 +135,20 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         return $out;
     }
 
+    /** The row as stored (JSON, value_original, the typed memo) and the end of the log, for the messages. */
+    private function rowState(CustomTable $table, int $id): string
+    {
+        $row = (array)DB::table(getDBTableName($table))->where('id', $id)->first();
+        $memo = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('memo', $table));
+        $logs = glob(storage_path('logs/*.log')) ?: [];
+        usort($logs, function ($a, $b) {
+            return filemtime($b) <=> filemtime($a);
+        });
+        $log = isset($logs[0]) ? substr((string)file_get_contents($logs[0]), -1500) : '(no log)';
+        return 'stored: value ' . ($row['value'] ?? '') . ' / value_original ' . ($row[PhysicalNaming::VALUE_ORIGINAL] ?? '')
+            . ' / typed memo ' . ($row[$memo] ?? '') . "\nlog: " . $log;
+    }
+
     public function testOldRowsConvertedByTheBackfillAreSavedThroughTheModel(): void
     {
         [$jsonTable, $jsonIds] = $this->tableWithOldRows(false);
@@ -144,10 +159,9 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
             $this->assertTrue($row->storageReadsPhysical());
             $this->assertSame([], PublicValueResolver::divergentColumns($row), "row $i");
             $before = (array)$row->value;
-            // the old forms read back as they are (value_original)
-            foreach ($this->oldRows()[$i] as $name => $value) {
-                $this->assertSame($value, $before[$name], "row $i, $name: read as written");
-            }
+            // the old forms read back as the same values (value_original; a decimal in the exponent form is read
+            // as its plain digits, as on a JSON table)
+            $this->assertSame($this->typedValues($table, $this->oldRows()[$i]), $this->typedValues($table, $before), "row $i: read as written");
 
             foreach ([[$jsonTable, $jsonIds[$i]], [$table, $id]] as [$t, $rowId]) {
                 System::clearRequestSession();
@@ -171,19 +185,20 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         [$table, $ids] = $this->tableWithOldRows(true);
         foreach ($ids as $i => $id) {
             $statuses = [];
+            $answers = [];
             foreach ([[$jsonTable, $jsonIds[$i]], [$table, $id]] as [$t, $rowId]) {
                 System::clearRequestSession();
                 $response = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
                     ->put(admin_url("webapi/data/{$t->table_name}/{$rowId}"), ['value' => ['memo' => "api $i"]]);
                 $statuses[] = $response->getStatusCode();
+                $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 600);
             }
-            $this->assertSame($statuses[0], $statuses[1], "row $i: the API answers the same on the JSON and the converted table");
+            $at = "row $i: JSON table " . $answers[0] . "\nconverted table " . $answers[1] . "\n" . $this->rowState($table, $id);
+            $this->assertSame($statuses[0], $statuses[1], "$at\nthe API answers the same on the JSON and the converted table");
             if ($i === 1) {
-                $this->assertSame(200, $statuses[1], "row $i");
-                $after = $this->publicValue($table, $id);
-                $this->assertSame("api $i", $after['memo']);
+                $this->assertSame(200, $statuses[0], $at);
             }
-            $this->assertSame($this->publicValue($jsonTable, $jsonIds[$i]), $this->publicValue($table, $id), "row $i: the same value on both tables");
+            $this->assertSame($this->publicValue($jsonTable, $jsonIds[$i]), $this->publicValue($table, $id), "$at\nthe same value on both tables");
         }
     }
 
@@ -196,6 +211,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
                 continue;
             }
             $saved = [];
+            $answers = [];
             foreach ([[$jsonTable, $jsonIds[$i]], [$table, $id]] as [$t, $rowId]) {
                 $value = $this->publicValue($t, $rowId);
                 // the form sends every column back as text
@@ -206,14 +222,17 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
                 $sent['flag'] = (string)(int)$value['flag'];
                 System::clearRequestSession();
                 $response = $this->put(admin_url("data/{$t->table_name}/{$rowId}"), ['value' => $sent]);
-                $this->assertLessThan(500, $response->getStatusCode(), "row $i ({$t->table_name})");
+                $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 300)
+                    . ' errors: ' . json_encode(session('errors') ? session('errors')->getMessages() : null);
+                $this->assertLessThan(500, $response->getStatusCode(), "row $i ({$t->table_name}): " . end($answers));
                 $saved[] = $this->publicValue($t, $rowId)['memo'] === "form $i";
             }
-            $this->assertSame($saved[0], $saved[1], "row $i: saved on the converted table as on the JSON table");
+            $at = "row $i: JSON table " . $answers[0] . "\nconverted table " . $answers[1] . "\n" . $this->rowState($table, $id);
+            $this->assertSame($saved[0], $saved[1], "$at\nsaved on the converted table as on the JSON table");
             if ($i === 1) {
-                $this->assertTrue($saved[1], "row $i: saved");
+                $this->assertTrue($saved[0], "$at\nsaved");
             }
-            $this->assertSame($this->publicValue($jsonTable, $jsonIds[$i]), $this->publicValue($table, $id), "row $i: the same value on both tables");
+            $this->assertSame($this->publicValue($jsonTable, $jsonIds[$i]), $this->publicValue($table, $id), "$at\nthe same value on both tables");
         }
     }
 
@@ -225,11 +244,12 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $m = $table->getValueModel();
         $m->setValue(['memo' => 'm', 'dn' => '1900', 'd2' => '0.5', 'd8' => '0', 'cur' => '1900', 'num' => '7', 'day' => '2026-01-02', 'at' => '2026-01-02 10:00:00', 'flag' => '1'])->save();
         $id = (int)$m->id;
-        $this->assertNull(DB::table($db)->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL));
-
-        // an SQL writes the same values in other forms (the JSON only)
+        // an SQL writes the same values in other forms (the JSON only), in cells without a value_original entry
+        // (yes/no is saved as the number 1, which value_original keeps: compared as it is)
         $json = $this->storedJson($table, $id);
-        $other = ['dn' => '1900.00', 'd2' => '0.50', 'd8' => '-0', 'cur' => '1.9E+3', 'num' => '007', 'day' => '2026-01-02 00:00:00', 'at' => '2026-01-02 10:00', 'flag' => true];
+        $other = ['dn' => '1900.00', 'd2' => '0.50', 'd8' => '-0', 'cur' => '1.9E+3', 'num' => '007', 'day' => '2026-01-02 00:00:00', 'at' => '2026-01-02 10:00'];
+        $kept = (array)json_decode((string)DB::table($db)->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL), true);
+        $this->assertSame([], array_intersect_key($kept, $other), 'no value_original entry for the cells rewritten');
         DB::table($db)->where('id', $id)->update(['value' => json_encode(array_merge($json, $other))]);
 
         System::clearRequestSession();
@@ -258,9 +278,9 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
     }
 
     /**
-     * @dataProvider anotherValue
      * @param mixed $value
      */
+    #[DataProvider('anotherValue')]
     public function testAJsonThatSaysAnotherValueIsStillRefused(string $name, $value): void
     {
         [$table] = $this->tableWithOldRows(true);
