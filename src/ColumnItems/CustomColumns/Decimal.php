@@ -261,8 +261,11 @@ class Decimal extends CustomItem
             ->min(0)
             ->max(8);
         // 2 for a new column only: a column saved with no decimal places set keeps none (its values are not cut)
+        // (the number field shows 0 when it has no default: an existing column without places shows an empty field)
         if (!$this->custom_column->exists) {
             $field->default(2);
+        } else {
+            $field->defaultEmpty();
         }
     }
 }
