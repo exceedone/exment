@@ -7,6 +7,7 @@ use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Form\Field;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Services\DecimalText;
 use Exceedone\Exment\Enums\DatabaseDataType;
 use Exceedone\Exment\Grid\Filter as ExmFilter;
 
@@ -14,8 +15,16 @@ class Decimal extends CustomItem
 {
     use NumberTrait;
 
+    /**
+     * The value as it was given, before prepare() read it as a float: saving() writes its digits (DecimalText).
+     *
+     * @var mixed
+     */
+    protected $givenValue;
+
     public function prepare()
     {
+        $this->givenValue = $this->value;
         if (!is_null($this->value)) {
             if (is_list($this->value)) {
                 $this->value = collect($this->value)->map(function ($v) {
@@ -51,7 +60,7 @@ class Decimal extends CustomItem
         // display number as percent
         if (array_has($this->custom_column, 'options.percent_format')) {
             if (boolval(array_get($this->custom_column, 'options.percent_format')) && isset($text)) {
-                $text = strval(parseFloat($text) * 100) . '%';
+                $text = DecimalText::plain(parseFloat($text) * 100) . '%';
             }
         }
         return esc_html($text);
@@ -79,7 +88,8 @@ class Decimal extends CustomItem
                 return number_format($v);
             }
         }
-        return $this->_value($v);
+        // the number without the exponent PHP writes a small or a large float in ("5.0E-5")
+        return DecimalText::plain($this->_value($v));
     }
     // @phpstan-ignore-next-line
     public function saving()
@@ -87,6 +97,18 @@ class Decimal extends CustomItem
         $rmv = rmcomma($this->value);
         if (!isset($rmv)) {
             return null;
+        }
+        // plain decimal text, never the exponent form of strval() ("5.0E-5"): the digits as they were given (a form,
+        // an import, the API), cut after decimal_digit as prepare() does; a float as PHP writes it, without the exponent
+        if (is_scalar($this->givenValue) && is_scalar($rmv)) {
+            $digit = array_has($this->custom_column, 'options.decimal_digit') ? intval(array_get($this->custom_column, 'options.decimal_digit')) : null;
+            $plain = DecimalText::plain($this->givenValue, $digit);
+            if (!is_string($plain) || !is_numeric($plain)) {
+                $plain = DecimalText::plain($rmv);
+            }
+            if (is_string($plain) && is_numeric($plain)) {
+                return $plain;
+            }
         }
         return strval($rmv);
     }

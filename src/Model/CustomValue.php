@@ -310,6 +310,16 @@ abstract class CustomValue extends ModelBase
                 || $this->storageReadsPhysical)) {
             $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptNamed($public, $plan['encrypted']);
         }
+        // a decimal stored in the exponent form by an earlier version ("5.0E-5", Decimal::saving through strval) is read
+        // as plain text ("0.00005"): the list, the record, the form, the API, the exports and the documents show the
+        // number, with no change to the stored data
+        if (is_array($public)) {
+            foreach ($plan['decimals'] as $name) {
+                if (isset($public[$name])) {
+                    $public[$name] = \Exceedone\Exment\Services\DecimalText::plainIfExponent($public[$name]);
+                }
+            }
+        }
         return $public;
     }
 

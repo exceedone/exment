@@ -42,7 +42,7 @@ final class PublicValueResolver
      * its plan once per row and gives them here.
      *
      * @param array<string, mixed>|null $json the decoded `value` attribute
-     * @param array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>} $plan
+     * @param array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>} $plan
      * @return array<string, mixed>|null
      */
     public static function resolveWith(CustomValue $model, ?array $json, array $plan): ?array
@@ -116,7 +116,7 @@ final class PublicValueResolver
      * cleared, a transition, a column added or changed and saved) gets a new plan, so it says what fromModel(),
      * typedColumns() and namesOf() would say of the same model.
      *
-     * @return array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>}
+     * @return array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}
      */
     public static function plan(CustomTable $table): array
     {
@@ -144,12 +144,30 @@ final class PublicValueResolver
             'readsPhysical' => $readsPhysical,
             'typed' => static::typedColumns($table),
             'encrypted' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table),
+            // the decimal and currency columns: a value stored in the exponent form ("5.0E-5") is read as plain text
+            'decimals' => static::decimalColumns($table),
         ];
         static::$plans[$table] = ['columns' => $columns, 'key' => $key, 'plan' => $plan];
         return $plan;
     }
 
-    /** @var \WeakMap<CustomTable, array{columns: mixed, key: array<int, mixed>, plan: array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>}}>|null */
+    /**
+     * The names of the decimal and currency columns of a table (DecimalText::plainIfExponent).
+     *
+     * @return array<int, string>
+     */
+    private static function decimalColumns(CustomTable $table): array
+    {
+        $names = [];
+        foreach ($table->custom_columns_cache as $column) {
+            if (in_array((string)$column->column_type, [\Exceedone\Exment\Enums\ColumnType::DECIMAL, \Exceedone\Exment\Enums\ColumnType::CURRENCY], true)) {
+                $names[] = (string)$column->column_name;
+            }
+        }
+        return $names;
+    }
+
+    /** @var \WeakMap<CustomTable, array{columns: mixed, key: array<int, mixed>, plan: array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}}>|null */
     private static $plans;
 
     /** @var int how many times plan() worked a plan out (not taken from what it kept); read by the tests */
