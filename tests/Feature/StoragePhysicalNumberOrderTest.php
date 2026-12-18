@@ -387,7 +387,7 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
     }
 
     /**
-     * The typed column holds the number of "1.0E-8" (it held NULL), the text as written stays in value_original. A
+     * The typed column holds the number of "1.0E-8" (it held NULL); the value is saved as its digits ("0.00000001"). A
      * decimal with "decimal digits" cuts it to 0 (it became 1).
      */
     public function testTheExponentFormIsStoredAsTheNumber(): void
@@ -400,7 +400,10 @@ class StoragePhysicalNumberOrderTest extends ApiTestBase
             $this->assertEqualsWithDelta(1.0E-8, floatval($row[$pcol]), 1.0E-12, $column);
         }
         $original = json_decode(strval($row[PhysicalNaming::VALUE_ORIGINAL] ?: '[]'), true);
-        $this->assertSame('1.0E-8', data_get($original, 'dec'));
+        // given as "1.0E-8", it is saved as its digits (Decimal::saving, DecimalText): the typed column gives it back
+        // as it is, so value_original has no entry for it
+        $this->assertNull(data_get($original, 'dec'));
+        $this->assertSame('0.00000001', data_get(json_decode(strval($row['value']), true), 'dec'));
         // with "decimal digits" (2): cut to 0, as 0.001 is, on both tables. It was cut as the text "1.0E" and saved as 1.
         foreach ([$json, $physical] as $table) {
             $saved = $table->getValueModel($this->ids[$table->table_name][12]);
