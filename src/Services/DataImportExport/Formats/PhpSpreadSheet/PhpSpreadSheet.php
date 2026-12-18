@@ -137,7 +137,7 @@ abstract class PhpSpreadSheet extends FormatBase
         $binder = Cell\Cell::getValueBinder();
         Cell\Cell::setValueBinder(new ExportValueBinder());
         try {
-            $sheet->fromArray($outputs, null, 'A1', false);
+            $this->putRows($sheet, $outputs);
         } finally {
             Cell\Cell::setValueBinder($binder);
         }
@@ -150,12 +150,18 @@ abstract class PhpSpreadSheet extends FormatBase
             $highestRow = $sheet->getHighestRow();
             $highestColumn = $sheet->getHighestColumn();
             $highestColumnIndex = Cell\Coordinate::columnIndexFromString($highestColumn);
+            $hasTextColumns = count($this->textColumns) > 0;
             for ($row = 1; $row <= $highestRow; ++$row) {
+                // the values of the row in the order of its cells, once per row (not once per cell)
+                $rowValues = $hasTextColumns ? static::rowValues($outputs[$row - 1] ?? null) : null;
                 for ($col = 1; $col <= $highestColumnIndex; ++$col) {
                     $cell = $sheet->getCellByColumnAndRow($col, $row);
-                    // a text column: its text as it is (the binder took "-0" for the number 0)
+                    // a text column: its text as it is (put by putRows; here only an empty text or the number 0,
+                    // which the rows leave out, as fromArray() does)
                     if (isset($this->textColumns[$col - 1])) {
-                        static::textCell($cell, $outputs[$row - 1] ?? null, $col - 1);
+                        if ($rowValues !== null) {
+                            static::emptyTextCell($cell, $rowValues[$col - 1] ?? null);
+                        }
                         continue;
                     }
                     if (strpos_ex($cell->getValue(), '=') === 0) {
@@ -180,18 +186,65 @@ abstract class PhpSpreadSheet extends FormatBase
     }
 
     /**
-     * The cell of a text column: the text of its value in the row as given (not as the binder typed it).
+     * Put the rows into the sheet as fromArray() does (a value that equals null, such as "" or 0, is left out; a value
+     * has the type the binder gives it), but for the values of a text column (textColumns): a text or an integer is
+     * put once as the text cell it is, not first as the binder types it ("-0": the number 0) and then again as a
+     * text. Which column is a text column is known once per sheet, not worked out per cell.
      *
-     * @param mixed $row the row of the outputs
+     * @param array<int, mixed> $outputs
      */
-    protected static function textCell(Cell\Cell $cell, $row, int $index): void
+    protected function putRows(Worksheet $sheet, array $outputs): void
     {
-        if (!is_array($row)) {
+        // a list of values, not of rows: fromArray() takes it for one row
+        if (count($this->textColumns) === 0 || !is_array(end($outputs))) {
+            $sheet->fromArray($outputs, null, 'A1', false);
             return;
         }
-        // the cells of a row are put in its order (fromArray), whatever its keys
-        $value = array_is_list($row) ? ($row[$index] ?? null) : (array_values($row)[$index] ?? null);
-        if (is_string($value) || is_int($value)) {
+        $textColumns = $this->textColumns;
+        $rowNo = 1;
+        foreach ($outputs as $rowData) {
+            $isArray = is_array($rowData);
+            $index = 0;
+            foreach ($rowData as $cellValue) {
+                // the same test as fromArray() (loose: "" and 0 equal null)
+                if ($cellValue != null) {
+                    $address = Cell\Coordinate::stringFromColumnIndex($index + 1) . $rowNo;
+                    if ($isArray && isset($textColumns[$index]) && (is_string($cellValue) || is_int($cellValue))) {
+                        $sheet->getCell($address)->setValueExplicit((string)$cellValue, Cell\DataType::TYPE_STRING);
+                    } else {
+                        $sheet->getCell($address)->setValue($cellValue);
+                    }
+                }
+                $index++;
+            }
+            $rowNo++;
+        }
+    }
+
+    /**
+     * The values of a row of the outputs in the order of its cells (fromArray() puts them in that order, whatever
+     * the keys), or null for a row that is not an array.
+     *
+     * @param mixed $row
+     * @return array<int, mixed>|null
+     */
+    protected static function rowValues($row): ?array
+    {
+        if (!is_array($row)) {
+            return null;
+        }
+        return array_is_list($row) ? $row : array_values($row);
+    }
+
+    /**
+     * The cell of a text column whose value putRows() left out, as fromArray() does: an empty text, or the integer 0
+     * (written "0"), is a text cell too.
+     *
+     * @param mixed $value the value of the cell in its row
+     */
+    protected static function emptyTextCell(Cell\Cell $cell, $value): void
+    {
+        if ((is_string($value) || is_int($value)) && $value == null) {
             $cell->setValueExplicit((string)$value, Cell\DataType::TYPE_STRING);
         }
     }
