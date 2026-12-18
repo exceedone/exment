@@ -462,6 +462,78 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertNull(AiCostLimits::refusal($user));
     }
 
+    // ---------------------------------------------------------------- the requests of one day
+
+    public function testTheDailyLimitOfTheRequests(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 0]);
+        $admin = $this->userId();
+        $user = $this->userId(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        // none by default
+        $this->assertSame(0, AiCostLimits::settings()['site_daily_requests']);
+        $this->assertSame(0, AiCostLimits::settings()['user_daily_requests']);
+        // today: an AI worker and a request of the chatbot of the admin (a model without a price too); the day before: not counted
+        $this->spendAgent(0.1, $admin);
+        $this->spendFeature('chat', null, $admin, 'llama3.1:8b');
+        $this->spendFeature('chat', 0.1, $admin, 'claude-sonnet-5-5', Carbon::parse('2031-06-14 23:59:59'));
+        $this->spendFeature('chat', 0.1, $user, 'claude-sonnet-5-5', Carbon::parse('2031-06-15 00:00:00'));
+        $this->assertSame(3, AiCostLimits::requestsToday());
+        $this->assertSame(2, AiCostLimits::requestsToday($admin));
+        $this->assertSame(1, AiCostLimits::requestsToday($user));
+        $this->assertNull(AiCostLimits::refusal($admin));
+
+        // of the site
+        AiCostLimits::save(['site_daily_requests' => 3]);
+        $this->assertSame(AiCostLimits::DAILY_REQUESTS, AiCostLimits::refusal($user));
+        $this->assertSame(AiCostLimits::DAILY_REQUESTS, AiCostLimits::refusal(null));
+        $this->assertFalse(AiAgents::monthlyLimitReached(), 'not the limit of the month');
+        AiCostLimits::save(['site_daily_requests' => 4]);
+        $this->assertNull(AiCostLimits::refusal($user));
+
+        // of a person
+        AiCostLimits::save(['site_daily_requests' => 0, 'user_daily_requests' => 2]);
+        $this->assertSame(AiCostLimits::DAILY_REQUESTS_USER, AiCostLimits::refusal($admin));
+        $this->assertNull(AiCostLimits::refusal($user), 'the others go on');
+        $this->assertNull(AiCostLimits::refusal(null));
+
+        // AI-OCR: nothing sent, the words of the day
+        $this->login();
+        $fake = new FakeAiProvider([FakeAiProvider::answer('read')]);
+        $row = $this->startOcr($fake);
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiCostLimits::DAILY_REQUESTS_USER, $row->error_code);
+        $this->assertSame(0, intval($row->bytes_sent));
+        $this->assertCount(0, $fake->requests);
+        $this->assertSame(strval(exmtrans('ai_guard.cost.refused_daily_user')), AiFeatureCall::failureText($row->error_code));
+        $this->assertSame(strval(exmtrans('ai_guard.cost.refused_daily')), AiFeatureCall::failureText(AiCostLimits::DAILY_REQUESTS));
+        $this->assertNotSame(strval(exmtrans('ai_guard.cost.refused_user')), AiFeatureCall::failureText($row->error_code));
+
+        // an AI worker: the work stays with a person, nothing queued
+        Queue::fake();
+        $agent = AiAgentUsers::create('AI agent (daily)');
+        $run = AiAgents::request($this->readableRow(), intval($agent->base_user_id), $this->login());
+        $this->assertSame(AiAgentRun::FAILED, $run->status);
+        $this->assertSame(AiCostLimits::DAILY_REQUESTS_USER, $run->reason);
+        $this->assertSame(strval(exmtrans('ai_agent.run.reasons.daily_requests_user')), AiAgentRun::reasonText($run->reason));
+        Queue::assertNotPushed(AiAgentRunJob::class);
+
+        // the next day: given again
+        Carbon::setTestNow(Carbon::parse('2031-06-16 00:00:01'));
+        $this->assertSame(0, AiCostLimits::requestsToday($admin));
+        $this->assertNull(AiCostLimits::refusal($admin));
+        $row = $this->startOcr($fake);
+        $this->assertSame(AiFeatureRequest::COMPLETED, $row->status);
+        $this->assertCount(1, $fake->requests);
+
+        // every language has the words
+        foreach (['de', 'en', 'es', 'ja', 'ko', 'vi', 'zh_CN'] as $locale) {
+            foreach (['ai_guard.cost.site_daily_requests', 'ai_guard.cost.user_daily_requests', 'ai_guard.cost.help_daily_requests', 'ai_guard.cost.refused_daily', 'ai_guard.cost.refused_daily_user', 'ai_agent.run.reasons.daily_requests', 'ai_agent.run.reasons.daily_requests_user'] as $key) {
+                $this->assertTrue(\Lang::has('exment::exment.' . $key, $locale, false), $locale . ' ' . $key);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- the words of a use
 
     public function testAUseIsSaidAgainstEachOfItsLimits(): void
@@ -648,6 +720,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->login();
         $this->get(admin_url('ai_guard'))->assertOk()
             ->assertSee(exmtrans('ai_guard.cost.header'))
+            ->assertSee(exmtrans('ai_guard.cost.user_daily_requests'))
             ->assertSee('ai-cost-banner-default', false)
             ->assertSee(exmtrans('ai_guard.cost.usage_header'))
             ->assertSee(exmtrans('ai_guard.cost.estimate'))
@@ -658,6 +731,7 @@ class AiCostLimitsTest extends FeatureTestBase
         $base = ['clients_unknown' => AiGuard::UNKNOWN_REFUSE];
         $this->post(admin_url('ai_guard'), $base + ['cost_monthly_limit' => '-1', 'cost_user_monthly_limit' => '0'])->assertRedirect()->assertSessionHasErrors('cost_monthly_limit');
         $this->post(admin_url('ai_guard'), $base + ['cost_monthly_limit' => '10', 'cost_site_requests' => '1.5'])->assertRedirect()->assertSessionHasErrors('cost_site_requests');
+        $this->post(admin_url('ai_guard'), $base + ['cost_monthly_limit' => '10', 'cost_user_daily_requests' => '-1'])->assertRedirect()->assertSessionHasErrors('cost_user_daily_requests');
         AiCostLimits::reset();
         $this->assertNull(AiCostLimits::settings()['monthly_limit']);
 
@@ -668,6 +742,8 @@ class AiCostLimitsTest extends FeatureTestBase
             'cost_max_output_tokens' => '4000',
             'cost_site_requests' => '500',
             'cost_user_tokens' => '100000',
+            'cost_site_daily_requests' => '200',
+            'cost_user_daily_requests' => '20',
             'cost_prices' => [['model' => 'local-model', 'input' => '0.5', 'output' => '1'], ['model' => '', 'input' => '1', 'output' => '1']],
         ])->assertRedirect();
         AiCostLimits::reset();
@@ -679,6 +755,8 @@ class AiCostLimitsTest extends FeatureTestBase
         $this->assertSame(500, $settings['site_requests']);
         $this->assertSame(0, $settings['site_tokens']);
         $this->assertSame(100000, $settings['user_tokens']);
+        $this->assertSame(200, $settings['site_daily_requests']);
+        $this->assertSame(20, $settings['user_daily_requests']);
         $this->assertSame(['local-model' => ['input' => 0.5, 'output' => 1.0]], $settings['prices']);
         $this->assertSame(AiCostLimits::SOURCE_SCREEN, AiCostLimits::monthlyLimit()['source']);
         $this->get(admin_url('ai_guard'))->assertOk()->assertDontSee('ai-cost-banner-default', false);
