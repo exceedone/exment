@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -28,6 +29,32 @@ class ProjectionPlanTest extends UnitTestBase
         return $table;
     }
 
+    /**
+     * A value for every column with a typed column (the test data may have no row).
+     *
+     * @return array<string, mixed>
+     */
+    private function sampleJson(CustomTable $table): array
+    {
+        $samples = [
+            PhysicalColumnType::MEDIUMTEXT => "line 1\nline 2",
+            PhysicalColumnType::VARCHAR255 => 'abc',
+            PhysicalColumnType::VARCHAR768 => 'abc',
+            PhysicalColumnType::BIGINT => '12',
+            PhysicalColumnType::UINT => '12',
+            PhysicalColumnType::DECIMAL => '1.50',
+            PhysicalColumnType::DATE => '2026-12-01',
+            PhysicalColumnType::DATETIME => '2026-12-01 10:00:00',
+            PhysicalColumnType::TIME => '10:00:00',
+            PhysicalColumnType::TINYINT => '1',
+        ];
+        $json = [];
+        foreach (Projection::plan($table) as [, $name, $type]) {
+            $json[$name] = $samples[$type] ?? 'abc';
+        }
+        return $json;
+    }
+
     public function testThePlanIsTheSameAsWorkedOutEachTime(): void
     {
         $table = $this->table();
@@ -37,9 +64,7 @@ class ProjectionPlanTest extends UnitTestBase
         $this->assertSame($plan, Projection::plan($table), 'the same plan the second time');
 
         // the projection of a row is what it was: each column converted on its own
-        $row = $table->getValueModel()->newQueryWithoutScopes()->orderBy('id')->first();
-        $this->assertNotNull($row);
-        $json = Projection::decode($row->getRawOriginal('value'));
+        $json = $this->sampleJson($table);
         $projection = Projection::of($table, $json);
         $typed = [];
         $original = [];
@@ -71,9 +96,7 @@ class ProjectionPlanTest extends UnitTestBase
     public function testTheTimeOf3000Rows(): void
     {
         $table = $this->table();
-        $row = $table->getValueModel()->newQueryWithoutScopes()->orderBy('id')->first();
-        $this->assertNotNull($row);
-        $json = Projection::decode($row->getRawOriginal('value'));
+        $json = $this->sampleJson($table);
 
         // what each row cost before on top of the conversion: the plan worked out again
         $start = microtime(true);
@@ -94,6 +117,6 @@ class ProjectionPlanTest extends UnitTestBase
             $old * 1000,
             $new * 1000
         ));
-        $this->assertTrue(true);
+        $this->assertNotEmpty(Projection::plan($table));
     }
 }

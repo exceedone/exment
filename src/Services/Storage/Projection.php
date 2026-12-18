@@ -51,9 +51,6 @@ final class Projection
     public static function plan(CustomTable $table): array
     {
         $columns = $table->custom_columns_cache;
-        if (!is_object($columns)) {
-            return static::buildPlan($columns ?? []);
-        }
         if (self::$plans === null) {
             self::$plans = new \WeakMap();
         }
