@@ -166,7 +166,7 @@ final class StorageConversionStatus
             'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
             // back in provisioned by a cancel of this generation, and the staging cleanup of it not finished: the typed
             // columns may still hold values, so the return to JSON (deprovision) waits for the cleanup
-            'cleanup_needed' => $state === \Exceedone\Exment\Enums\StorageState::PROVISIONED && $storage !== null
+            'cleanup_needed' => $state === \Exceedone\Exment\Enums\StorageState::PROVISIONED
                 && static::cleanupNeeded((int)$table->id, $generation, $runs[StagingCleanup::KIND] ?? null),
             // the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells)
             'unfit' => static::listsUnfitRows($storage) ? UnfitCells::summary($table) : null,

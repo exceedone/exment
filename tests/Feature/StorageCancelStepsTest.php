@@ -141,7 +141,7 @@ class StorageCancelStepsTest extends FeatureTestBase
     private function deprovisionButton(string $html): string
     {
         $this->assertSame(1, preg_match('#/deprovision".*?(<button[^>]*>)#s', $html, $m), 'the deprovision form is on the page');
-        return $m[1];
+        return $m[1] ?? '';
     }
 
     /** The provisioned page says the order, and the deprovision waits for the cleanup after a cancel. */
