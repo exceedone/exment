@@ -37,7 +37,8 @@ class SummaryGroupsOnceTest extends FeatureTestBase
         $sqls = [];
         DB::listen(function ($query) use (&$sqls, $db) {
             $sql = str_replace('`', '', strtolower($query->sql));
-            if (str_contains($sql, $db) && str_contains($sql, 'group by')) {
+            // not the lookup of the indexes of the table (information_schema, once per process: SummaryIndexHint on MariaDB)
+            if (str_contains($sql, $db) && str_contains($sql, 'group by') && !str_contains($sql, 'information_schema')) {
                 $sqls[] = $sql;
             }
         });
