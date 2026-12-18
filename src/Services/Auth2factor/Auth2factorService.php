@@ -118,6 +118,9 @@ class Auth2factorService
                 System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
             );
 
+        // Google Authenticator without its library (pragmarx/google2fa): a code by mail
+        $provider = Auth2factorSettings::usableProvider(is_null($provider) ? null : strval($provider));
+
         if (!array_has(static::$providers, $provider)) {
             throw new \Exception("Login 2factor provider [$provider] does not exist.");
         }
@@ -133,7 +136,7 @@ class Auth2factorService
      * @param bool $matchDelete if true, remove match records
      * @return mixed|bool
      */
-    public static function verifyCode($verify_type, $verify_code, $matchDelete = false)
+    public static function verifyCode($verify_type, #[\SensitiveParameter] $verify_code, $matchDelete = false)
     {
         $loginuser = \Admin::user();
 
@@ -173,7 +176,7 @@ class Auth2factorService
      * @return bool
      */
     // @phpstan-ignore-next-line
-    public static function addAndSendVerify($verify_type, $verify_code, $valid_period_datetime, $mail_template, $mail_prms = [])
+    public static function addAndSendVerify($verify_type, #[\SensitiveParameter] $verify_code, $valid_period_datetime, $mail_template, $mail_prms = [])
     {
         // @phpstan-ignore-next-line
         static::addVerify($verify_type, $verify_code, $valid_period_datetime);
@@ -199,7 +202,7 @@ class Auth2factorService
      * @param \Carbon\Carbon $valid_period_datetime
      * @return bool
      */
-    protected static function addVerify($verify_type, $verify_code, $valid_period_datetime)
+    protected static function addVerify($verify_type, #[\SensitiveParameter] $verify_code, $valid_period_datetime)
     {
         $loginuser = \Exment::user();
 
@@ -398,7 +401,7 @@ class Auth2factorService
     }
 
     // @phpstan-ignore-next-line
-    public static function deleteCode($verify_type, $verify_code)
+    public static function deleteCode($verify_type, #[\SensitiveParameter] $verify_code)
     {
         $loginuser = \Admin::user();
         \DB::table(SystemTableName::EMAIL_CODE_VERIFY)

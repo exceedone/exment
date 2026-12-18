@@ -361,12 +361,21 @@ class BackupRunTest extends FeatureTestBase
         // the restore replaced the table: the rows of the day of the backup, one of them running then
         \DB::table(BackupRun::TABLE)->delete();
         $fromBackup = $this->makeRun(BackupRun::STATUS_RUNNING, Carbon::now()->subWeek());
+        // a restore not over then (a backup made before a restore, in the run of that restore)
+        $restoreThen = $this->makeRun(BackupRun::STATUS_RUNNING, Carbon::now()->subWeek());
+        $restoreThen->kind = BackupRun::KIND_RESTORE;
+        $restoreThen->save();
 
         $current->status = BackupRun::STATUS_SUCCEEDED;
         BackupRuns::reinstate($snapshot, $current);
 
-        $this->assertSame(BackupRun::STATUS_STALLED, $fromBackup->refresh()->status);
-        $this->assertSame(strval(exmtrans('backup.run.message.stalled_restored')), $fromBackup->message);
+        // the backup running then is the one that made the file restored: done, not stalled
+        $this->assertSame(BackupRun::STATUS_SUCCEEDED, $fromBackup->refresh()->status);
+        $this->assertSame(100, intval($fromBackup->progress));
+        $this->assertNotNull($fromBackup->finished_at);
+        $this->assertSame(strval(exmtrans('backup.run.message.restored_from_this')), $fromBackup->message);
+        $this->assertSame(BackupRun::STATUS_STALLED, $restoreThen->refresh()->status);
+        $this->assertSame(strval(exmtrans('backup.run.message.stalled_restored')), $restoreThen->message);
         $this->assertTrue(BackupRun::query()->where('uuid', $before->uuid)->where('status', BackupRun::STATUS_SUCCEEDED)->exists());
         $this->assertSame(1, BackupRun::query()->where('uuid', $current->uuid)->count());
         $this->assertSame(BackupRun::STATUS_SUCCEEDED, BackupRun::query()->where('uuid', $current->uuid)->value('status'));

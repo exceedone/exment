@@ -132,6 +132,12 @@ class Auth2factorController extends \ExmentAdminCore\Admin\Controllers\AuthContr
             return $provider->$method();
         }
 
+        // a page of another provider (e.g. the registration of Google Authenticator while a code is
+        // sent by mail, its library not installed): the page that asks for the code
+        if (in_array($method, ['sendmail', 'register'], true)) {
+            return redirect(admin_url('auth-2factor'));
+        }
+
         parent::__call($method, $parameters);
     }
 }
