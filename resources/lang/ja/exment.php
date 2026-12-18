@@ -2201,7 +2201,7 @@ return [
         'server_value' => ':value（サーバーの設定）',
         'no_setting' => 'SSO の設定はまだありません。',
         'ldap_schema' => 'スキーマ',
-        'email_or_usercode' => 'メールアドレスorユーザーコード',
+        'email_or_usercode' => 'メールアドレスまたはユーザーコード',
         'forget_password' => 'パスワードを忘れた',
         'password_reset' => 'パスワードリセット',
         'password_reset_throttled' => 'パスワードリセットメールは送信済みです。しばらくしてから再度お試しください。',
