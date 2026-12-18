@@ -499,8 +499,17 @@ trait DecimalGoldenTable
     {
         $ids = [];
         foreach (static::$roundTripValues as $key) {
+            $values = [];
+            foreach (static::$goldenColumns as $column => [$type, $options]) {
+                // 999999999999.99 only where the import takes it: its validation allows 14 digits in all
+                // (999999999.99999 for 5 places), as before; the model saves it anyway
+                if ($key === 'max' && (static::places($options) ?? 0) > 2) {
+                    continue;
+                }
+                $values[$column] = static::$goldenValues[$key];
+            }
             $model = $table->getValueModel();
-            $model->setValue(array_fill_keys(array_keys(static::$goldenColumns), static::$goldenValues[$key]))->save();
+            $model->setValue($values)->save();
             $ids[] = (int)$model->id;
         }
         foreach (static::$roundTripTexts as $text) {
