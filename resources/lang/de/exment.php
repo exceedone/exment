@@ -2699,6 +2699,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'row_format_unsupported' => 'das Zeilenformat der Datenbank wird nicht unterstützt',
             'unsupported_column_type' => 'ein Spaltentyp hat keine typisierte Spalte',
         ],
+        'storage_mode_fallback_kept' => 'Die Tabelle funktioniert so, wie sie ist. Sobald der Grund behoben ist (bei einer zu großen Zeile: bei einigen Spalten den „Suchindex“ ausschalten), kann sie auf dem Bildschirm „Tabellenspeicher-Konvertierung“ in typisierte Spalten umgewandelt werden.',
         'storage_mode_failed' => 'Die Tabelle wurde erstellt, aber ihr physisches Schema ist nicht bereit. Wiederholen Sie den Vorgang oder brechen Sie ihn auf dem Bildschirm „Tabellenspeicher-Konvertierung“ ab.',
         'storage_mode_manage' => 'Speicherstatus und Konvertierungsverwaltung öffnen',
         'emoji' => 'Emoji',

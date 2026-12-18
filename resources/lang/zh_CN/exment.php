@@ -2699,6 +2699,7 @@ IP 地址: :ip
             'row_format_unsupported' => '不支持数据库的行格式',
             'unsupported_column_type' => '存在无法使用类型列的列类型',
         ],
+        'storage_mode_fallback_kept' => '该表可以照常使用。解决原因后（行过大时：关闭部分列的“搜索索引”），可以在“表存储转换”画面中转换为物理列。',
         'storage_mode_failed' => '表已创建，但其物理结构尚未就绪。请在“表存储转换”画面中重试或取消。',
         'storage_mode_manage' => '打开存储状态与转换管理',
         'emoji' => '表情符号',
