@@ -463,34 +463,35 @@ trait DecimalGoldenTable
         $format->datalist($this->goldenExport($table)->datalist());
         $files = $format->createFile();
         $sheet = IOFactory::load($files[0]['path'])->getSheet(0);
+        // a cell read by its address and used at once: PhpSpreadsheet 1 detaches a cell object when another one is
+        // read, and its style is then not its own
+        $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
         $header = [];
+        for ($col = 1; $col <= $lastColumn; $col++) {
+            $header[(string)$sheet->getCell(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . '1')->getValue()] = $col;
+        }
         $rows = [];
-        foreach ($sheet->getRowIterator() as $rowIndex => $row) {
-            $cells = [];
-            foreach ($row->getCellIterator() as $cell) {
-                $cells[] = $cell;
-            }
-            if ($rowIndex === 1) {
-                foreach ($cells as $i => $cell) {
-                    $header[$i] = (string)$cell->getValue();
-                }
-                continue;
-            }
-            $named = [];
-            foreach ($cells as $i => $cell) {
-                $named[$header[$i] ?? ''] = $cell;
-            }
-            $idCell = $named['id'] ?? null;
-            $id = $idCell ? intval($idCell->getValue()) : 0;
+        $idColumn = $header['id'] ?? null;
+        if ($idColumn === null) {
+            return $rows;
+        }
+        for ($row = 2; $row <= $sheet->getHighestRow(); $row++) {
+            $id = intval($sheet->getCell(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idColumn) . $row)->getValue());
             if ($id <= 0) {
                 continue;
             }
             foreach (array_keys(static::$goldenColumns) as $column) {
-                $cell = $named['value.' . $column] ?? null;
-                if ($cell !== null && $cell->getValue() !== null && $cell->getValue() !== '') {
-                    $rows[$id][$column] = ['type' => $cell->getDataType(), 'value' => $cell->getValue(),
-                        'format' => (string)$cell->getStyle()->getNumberFormat()->getFormatCode()];
+                $col = $header['value.' . $column] ?? null;
+                if ($col === null) {
+                    continue;
                 }
+                $cell = $sheet->getCell(\PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col) . $row);
+                $value = $cell->getValue();
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $rows[$id][$column] = ['type' => $cell->getDataType(), 'value' => $value,
+                    'format' => (string)$sheet->getStyle($cell->getCoordinate())->getNumberFormat()->getFormatCode()];
             }
         }
         return $rows;
