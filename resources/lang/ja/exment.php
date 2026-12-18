@@ -2114,6 +2114,7 @@ return [
                 'stalled' => ':minutes 分以上、進みがありませんでした。処理が止まったとみなしました。もう一度実行できます。',
                 'stalled_queued' => ':minutes 分以上、キューで待機したまま開始されませんでした。キューのワーカーが動作しているかご確認ください。',
                 'stalled_restored' => 'リストアしたバックアップの時点で動いていた記録です。',
+                'restored_from_this' => 'この実行で作ったバックアップを、このサイトにリストアしました（バックアップの時点では実行中でした）。',
                 'cli_started' => ':kind を始めました（:uuid）',
                 'cli_log' => 'ログ: :path',
                 'verify_sha256' => 'バックアップのファイルが、作成時から変更されています（sha256 が一致しません）。破損しているか、別のファイルです。リストアは実行しませんでした。',
@@ -2429,6 +2430,7 @@ IPアドレス: :ip
             'key_unreadable' => '二要素認証の鍵を読めません。管理者に、二要素認証の設定のしなおしを頼んでください。',
             'key_unreadable_subject' => '二要素認証の鍵を読めないユーザーがいます',
             'key_unreadable_body' => ':user さんの二要素認証の鍵を読めません（APP_KEY か暗号化の鍵が変わった可能性があります）。二要素認証の設定をしなおしてもらってください（登録の画面で新しい鍵ができます）。',
+            'google_unavailable' => 'このサイトには Google 認証システムを使うためのライブラリ（pragmarx/google2fa）が入っていません。メールの認証コードで確認します。',
 
             'google' => [
                 'resend' => 'Google 認証システム登録メールを再送する',
@@ -2446,6 +2448,7 @@ IPアドレス: :ip
             'submit_verify_code' => 'メールを正常に送信できるかどうかを検証するために、現在ログインしているユーザーのメールアドレスに、認証コードを送信します。',
             'login_2factor_provider' => '既定で使用する、二要素認証の方式を選択してください。この設定は、ユーザーが個別に変更できます。',
             'login_2factor_provider_user' => '二要素認証の方式を選択してください。',
+            'google_unavailable' => 'Google 認証システムを選ぶには、サーバーで composer require pragmarx/google2fa を実行してください（いまはこのサイトに入っていないため、選べません）。',
             'login_2factor_verify_code' => '受信した認証コードを、このフォームに入力してください。',
             'required_fixed' => 'このサイトでは、サーバーの設定（EXMENT_LOGIN_2FACTOR_REQUIRED）で二要素認証が必須です。この画面では止められません。',
             'login_2factor_valid_period' => 'メールで送る認証コードの有効期限（分）です。空のときは、.env の値（いまは:env分）を使います。',

@@ -52,7 +52,7 @@ class PasswordGrant extends PasswordGrantBase
             $user = $this->validateUserOnce($request, $client);
         } catch (OAuthServerException $ex) {
             if ($throttle && $ex->getErrorType() == 'invalid_grant') {
-                $limiter->hit($key, \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes() * 60);
+                \Exceedone\Exment\Services\Login\LoginThrottle::hit($limiter, $key, $maxAttempts, \Exceedone\Exment\Services\Login\LoginThrottle::decayMinutes() * 60);
             }
             throw $ex;
         }
@@ -180,7 +180,7 @@ class PasswordGrant extends PasswordGrantBase
      * {@inheritdoc}
      */
     // @phpstan-ignore-next-line
-    public function getUserEntityByUserCredentials($username, $password, $login_type, $login_setting, $grantType, ClientEntityInterface $clientEntity)
+    public function getUserEntityByUserCredentials($username, #[\SensitiveParameter] $password, $login_type, $login_setting, $grantType, ClientEntityInterface $clientEntity)
     {
         $provider = config('auth.guards.api.provider');
 

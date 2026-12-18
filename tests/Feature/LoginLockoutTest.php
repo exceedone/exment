@@ -124,6 +124,33 @@ class LoginLockoutTest extends FeatureTestBase
         $this->assertSame(1, app(RateLimiter::class)->attempts($this->loginKey()));
     }
 
+    /**
+     * The stop lasts the minutes of the setting from the failure that reaches the limit (what the message
+     * tells then), not from the first failure of the series.
+     */
+    public function testTheLockCountsFromTheFailureThatReachesTheLimit(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 11, 27, 10, 0, 0));
+        $this->postLogin()->assertStatus(302);
+        Carbon::setTestNow(Carbon::create(2026, 11, 27, 10, 5, 0));
+        for ($i = 1; $i < self::MAX_ATTEMPTS; $i++) {
+            $this->postLogin()->assertStatus(302);
+            $this->assertSame(exmtrans('error.login_failed'), $this->loginError());
+        }
+        $this->assertLockedForTheDecay($this->loginKey());
+        $this->postLogin()->assertStatus(302);
+        $this->assertSame($this->lockMessage(), $this->loginError(), 'the minutes of the setting, from now');
+
+        // still locked one second before the minutes from the last failure (it ended at 10:07 before)
+        Carbon::setTestNow(Carbon::create(2026, 11, 27, 10, 5 + self::DECAY_MINUTES - 1, 59));
+        $this->postLogin()->assertStatus(302);
+        $this->assertSame(exmtrans('login.throttle', 1), $this->loginError());
+
+        Carbon::setTestNow(Carbon::create(2026, 11, 27, 10, 5 + self::DECAY_MINUTES, 1));
+        $this->postLogin()->assertStatus(302);
+        $this->assertSame(exmtrans('error.login_failed'), $this->loginError());
+    }
+
     public function testLoginIsNotLockedBeforeMaxAttempts(): void
     {
         for ($i = 0; $i < self::MAX_ATTEMPTS - 1; $i++) {
