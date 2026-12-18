@@ -251,7 +251,7 @@ final class NewTableStorage
             if ($system) {
                 return null;
             }
-            throw new StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+            throw new StorageConversionException(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
         if ($system && !static::isNewSystemTable($table)) {

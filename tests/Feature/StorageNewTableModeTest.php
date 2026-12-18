@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -123,7 +124,7 @@ class StorageNewTableModeTest extends FeatureTestBase
             NewTableStorage::apply($table, StorageMode::PHYSICAL);
             $this->fail('physical must be refused while the typed columns are off');
         } catch (StorageConversionException $ex) {
-            $this->assertSame(exmtrans('custom_table.storage_mode_unavailable'), $ex->getMessage());
+            $this->assertSame(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), $ex->getMessage());
         }
         $this->assertTrue(TableStorage::fresh($table)->isJson());
     }

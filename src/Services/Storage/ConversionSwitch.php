@@ -96,6 +96,40 @@ final class ConversionSwitch
     }
 
     /**
+     * Why the typed columns cannot be used on this site, for a screen (empty while both switches are on):
+     *  - the server administrator stopped them (EXMENT_STORAGE_CONVERSION_ENABLED=false, a SaaS): said so,
+     *    with nothing to change by the site (a tenant cannot edit the .env);
+     *  - not set, on a database other than MySQL / MariaDB: not offered on this database;
+     *  - the feature is off: where a system administrator turns it on (Admin Setting > Feature management).
+     */
+    public static function unavailableReason(): string
+    {
+        $missing = static::missing();
+        if (empty($missing)) {
+            return '';
+        }
+        return static::noteOf($missing[0]);
+    }
+
+    /** The text of a code of missing() (MISSING_SERVER, MISSING_FEATURE). */
+    public static function noteOf(string $code): string
+    {
+        if ($code === static::MISSING_SERVER) {
+            return strval(exmtrans(static::serverStopped() ? 'storage_conversion.missing_server_switch' : 'storage_conversion.missing_database'));
+        }
+        return strval(exmtrans('storage_conversion.missing_feature_switch'));
+    }
+
+    /**
+     * A message of the language file with a ":reason" (custom_table.storage_mode_unavailable,
+     * tuning.advice.conversion_off), the reason filled by unavailableReason().
+     */
+    public static function unavailableMessage(string $key): string
+    {
+        return trim(strval(exmtrans($key, ['reason' => static::unavailableReason()])));
+    }
+
+    /**
      * Whether the page of the conversion (storage_conversion) and its actions may be opened: while the conversion
      * is available, or while the site has something of it (a table that is not plain JSON, a run, a step or a failed
      * job), so that the steps back to JSON and the history stay reachable after the switches are turned off.
