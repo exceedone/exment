@@ -10,6 +10,14 @@ use PhpOffice\PhpSpreadsheet\Cell;
 abstract class PhpSpreadSheet extends FormatBase
 {
     /**
+     * The columns of the sheet being written whose values are texts (0: the first; ProviderBase::textColumnIndexes),
+     * keyed by their index.
+     *
+     * @var array<int, true>
+     */
+    protected $textColumns = [];
+
+    /**
      * create file
      * 1 sheet - 1 table data
      */
@@ -28,6 +36,10 @@ abstract class PhpSpreadSheet extends FormatBase
         foreach ($this->datalist as $index => $data) {
             $sheet_name = array_get($data, 'name');
             $outputs = array_get($data, 'outputs');
+            $this->textColumns = [];
+            foreach ((array)array_get($data, 'textColumns', []) as $textColumn) {
+                $this->textColumns[(int)$textColumn] = true;
+            }
             $isFirst = $first;
             $first = false;
 
@@ -111,7 +123,8 @@ abstract class PhpSpreadSheet extends FormatBase
     /**
      * Put the rows into the sheet, as the export writes them: a text starting with "=" or ending
      * with "%" stays a text, and so does a text like "12e3" (ExportValueBinder), the columns sized
-     * to their content.
+     * to their content. The values of a text column (textColumns) are text cells, whatever they look like
+     * ("-0", "+5", "0012", "0.00005"): the file has the text of the record, and gives it back when imported.
      *
      * @param Worksheet $sheet
      * @param array<mixed> $outputs
@@ -121,6 +134,7 @@ abstract class PhpSpreadSheet extends FormatBase
     {
         $sheet->getParent()?->setValueBinder(new ExportValueBinder());
         $smallDecimalsAsNumbers = $this instanceof Xlsx;
+        $outputs = array_values($outputs);
         $sheet->fromArray($outputs, null, 'A1', false);
 
         // set autosize
@@ -133,6 +147,11 @@ abstract class PhpSpreadSheet extends FormatBase
                 for ($col = 1; $col <= $highestColumnIndex; ++$col) {
                     // by its address ("B3"): getCellByColumnAndRow() is gone in PhpSpreadsheet 2 (ISS00170)
                     $cell = $sheet->getCell(Cell\Coordinate::stringFromColumnIndex($col) . $row);
+                    // a text column: its text as it is (the binder took "-0" for the number 0)
+                    if (isset($this->textColumns[$col - 1])) {
+                        static::textCell($cell, $outputs[$row - 1] ?? null, $col - 1);
+                        continue;
+                    }
                     if (strpos_ex($cell->getValue(), '=') === 0) {
                         $cell->setDataType(Cell\DataType::TYPE_STRING);
                     }
@@ -151,6 +170,23 @@ abstract class PhpSpreadSheet extends FormatBase
             for ($i = 0; $i < $counts; $i++) {
                 $sheet->getColumnDimension(getCellAlphabet($i + 1))->setAutoSize(true);
             }
+        }
+    }
+
+    /**
+     * The cell of a text column: the text of its value in the row as given (not as the binder typed it).
+     *
+     * @param mixed $row the row of the outputs
+     */
+    protected static function textCell(Cell\Cell $cell, $row, int $index): void
+    {
+        if (!is_array($row)) {
+            return;
+        }
+        // the cells of a row are put in its order (fromArray), whatever its keys
+        $value = array_is_list($row) ? ($row[$index] ?? null) : (array_values($row)[$index] ?? null);
+        if (is_string($value) || is_int($value)) {
+            $cell->setValueExplicit((string)$value, Cell\DataType::TYPE_STRING);
         }
     }
 
@@ -278,6 +314,6 @@ abstract class PhpSpreadSheet extends FormatBase
         elseif ($value instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) {
             $value = $value->getPlainText();
         }
-        return $value;
+        return \Exceedone\Exment\Services\DataImportExport\Formats\FormatBase::plainNumberCell($value);
     }
 }
