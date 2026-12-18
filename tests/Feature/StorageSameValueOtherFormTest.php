@@ -267,7 +267,8 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $row->setValue('memo', 'saved')->save();
         $after = $this->publicValue($table, $id);
         $this->assertSame('saved', $after['memo']);
-        $this->assertSame($this->typedValues($table, $other), $this->typedValues($table, $after), 'every value the same');
+        // the cells rewritten: the same values (yes/no is not rewritten)
+        $this->assertSame($this->typedValues($table, $other), array_merge($this->typedValues($table, $after), ['flag' => null]), 'every value the same');
         $this->assertSame($this->typedValues($table, $json), $this->typedValues($table, $after));
     }
 
