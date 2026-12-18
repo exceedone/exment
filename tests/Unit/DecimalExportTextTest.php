@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet\ExportValueBinder;
+use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet\PhpSpreadSheet;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -22,6 +23,27 @@ class DecimalExportTextTest extends UnitTestBase
         foreach (['1.5', '123', '999999999999.99', '-12.5'] as $text) {
             $this->assertSame(DataType::TYPE_NUMERIC, ExportValueBinder::dataTypeForValue($text), $text);
         }
+    }
+
+    /** xlsx: the number, with a format of its digits (Excel's General would show 5E-05) */
+    public function testTheXlsxCellIsANumberShownWithItsDigits(): void
+    {
+        $spreadsheet = new Spreadsheet();
+        $spreadsheet->setValueBinder(new ExportValueBinder());
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray([['0.00005', '0.00000001', '1.5', '12345678901234567']], null, 'A1', false);
+        $method = new \ReflectionMethod(PhpSpreadSheet::class, 'smallDecimalAsNumber');
+        foreach (['A1', 'B1', 'C1', 'D1'] as $address) {
+            $method->invoke(null, $sheet->getCell($address));
+        }
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('A1')->getDataType());
+        $this->assertEqualsWithDelta(0.00005, $sheet->getCell('A1')->getValue(), 1e-12);
+        $this->assertSame('0.00005', $sheet->getCell('A1')->getFormattedValue());
+        $this->assertSame('0.00000001', $sheet->getCell('B1')->getFormattedValue());
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C1')->getDataType());
+        // more digits than a float holds: the text of its digits
+        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D1')->getDataType());
+        $this->assertSame('12345678901234567', $sheet->getCell('D1')->getValue());
     }
 
     public function testTheCsvHasTheDigits(): void

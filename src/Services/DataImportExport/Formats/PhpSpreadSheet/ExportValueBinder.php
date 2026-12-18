@@ -29,9 +29,18 @@ class ExportValueBinder extends DefaultValueBinder
         }
         // a decimal text PHP writes in the exponent form once it is a float ("0.00005" is 5.0E-5): kept as the text
         // it is, or the csv has "5.0E-5" in its place
-        if ($type === DataType::TYPE_NUMERIC && is_string($value) && strpbrk(strval((float)$value), 'eE') !== false) {
+        if ($type === DataType::TYPE_NUMERIC && is_string($value) && static::isSmallDecimal($value)) {
             return DataType::TYPE_STRING;
         }
         return $type;
+    }
+
+    /**
+     * Whether a text is a number without an exponent that PHP writes in the exponent form once it is a float
+     * ("0.00005" is 5.0E-5; a number of 16 digits or more, too, which a float would also round).
+     */
+    public static function isSmallDecimal(string $value): bool
+    {
+        return is_numeric($value) && strpbrk($value, 'eE') === false && strpbrk(strval((float)$value), 'eE') !== false;
     }
 }
