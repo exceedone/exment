@@ -31,6 +31,11 @@
         $key = 'storage_conversion.state_' . $code;
         return trans()->has('exment::exment.' . $key) ? exmtrans($key) : $code;
     };
+    // a column in the words of the user: its display name, with the column name (the CSV and the log use it) after it
+    $columnNames = [];
+    foreach ($table->custom_columns_cache as $customColumn) {
+        $columnNames[(string)$customColumn->column_name] = (string)$customColumn->column_view_name;
+    }
     $modeText = function ($mode) {
         return $mode === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($mode === 'json' ? exmtrans('custom_table.storage_mode_json') : $mode);
     };
@@ -126,7 +131,7 @@
                 <strong>{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $failure['step']), 'reason' => $sc('job_reason', $failure['reason'])]) }}</strong>
                 @if(!empty($failure['at']))<div><small>{{ $failure['at'] }}</small></div>@endif
                 {{-- the internal name of the error, for the administrator who looks in the log: folded --}}
-                @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><small><code>{{ $failure['error'] }}</code></small></details>@endif
+                @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $failure['error'] }}</span></details>@endif
                 <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
                     <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
                     <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
@@ -158,8 +163,8 @@
                             @endif
                         @endforeach
                     </small></td>
-                    <td style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ $sc('job_reason', 'error') }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
-                        <details class="sc-run-error-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><small><code>{{ $run['error'] }}</code></small></details>@endif</td>
+                    <td style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ \Illuminate\Support\Str::ucfirst($sc('job_reason', 'error')) }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
+                        <details class="sc-run-error-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $run['error'] }}</span></details>@endif</td>
                 </tr>
             @endforeach
             </tbody>
@@ -184,7 +189,7 @@
             <tbody>
             @foreach($status['l5_report']['l5'] as $column => $reasons)
                 @foreach($reasons as $reason => $count)
-                    <tr><td>{{ $column }}</td><td>{{ exmtrans('storage_conversion.reason_' . $reason) }}</td><td>{{ $count }}</td></tr>
+                    <tr><td>@if(($columnNames[$column] ?? '') !== ''){{ $columnNames[$column] }} <small class="text-muted">({{ $column }})</small>@else{{ $column }}@endif</td><td>{{ exmtrans('storage_conversion.reason_' . $reason) }}</td><td>{{ $count }}</td></tr>
                 @endforeach
             @endforeach
             </tbody>
@@ -205,16 +210,21 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.unfit_title') }}</h3>
     </div>
     <div class="box-body">
-        <p class="text-muted">{{ exmtrans('storage_conversion.check_unfit_before') }} {{ exmtrans('storage_conversion.unfit_help') }}</p>
+        @php
+            // before the backfill is done the rows are not all known yet (value_original is written by it)
+            $unfitUnknown = $state === 'dualwrite' || ($state === 'backfilling' && ($status['runs']['backfill']['status'] ?? null) !== 'completed');
+        @endphp
+        <p class="text-muted">@if(!$readsPhysical){{ exmtrans('storage_conversion.check_unfit_before') }} @endif{{ exmtrans('storage_conversion.unfit_help') }}</p>
         @if($unfit['out_of_range_rows'] > 0)
             <div class="alert alert-warning sc-unfit-out-of-range">{{ exmtrans('storage_conversion.unfit_out_of_range_rows', ['count' => $unfit['out_of_range_rows'] . ($unfit['complete'] ? '' : '+')]) }}</div>
         @endif
         @if(empty($unfit['groups']))
-            <p>{{ exmtrans('storage_conversion.unfit_none') }}</p>
+            <p class="sc-unfit-{{ $unfitUnknown ? 'unknown' : 'none' }}">{{ exmtrans($unfitUnknown ? 'storage_conversion.unfit_unknown' : 'storage_conversion.unfit_none') }}</p>
         @else
         <div class="table-responsive">
-        <table class="table table-sm">
-            <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th>{{ exmtrans('storage_conversion.col_count') }}</th><th>{{ exmtrans('storage_conversion.col_rows') }}</th></tr></thead>
+        {{-- fixed layout and wrapping cells: the explanation of a range is long, and the count and the ids stay on the screen --}}
+        <table class="table table-sm sc-unfit-table" style="table-layout: fixed; width: 100%;">
+            <thead><tr><th style="width: 20%;">{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th style="width: 5em;">{{ exmtrans('storage_conversion.col_count') }}</th><th style="width: 24%;">{{ exmtrans('storage_conversion.col_rows') }}</th></tr></thead>
             <tbody>
             @foreach($unfit['groups'] as $column => $reasons)
                 @foreach($reasons as $reason => $group)
@@ -222,14 +232,14 @@
                         $range = $reason === 'out_of_range' && isset($unfit['types'][$column]) ? \Exceedone\Exment\Services\Storage\UnfitCells::rangeText($unfit['types'][$column]) : null;
                     @endphp
                     <tr>
-                        <td>{{ $column }}</td>
-                        <td>{{ exmtrans('storage_conversion.reason_' . $reason) }}
+                        <td style="white-space: normal; overflow-wrap: anywhere;">@if(($columnNames[$column] ?? '') !== ''){{ $columnNames[$column] }} <small class="text-muted">({{ $column }})</small>@else{{ $column }}@endif</td>
+                        <td style="white-space: normal; overflow-wrap: anywhere;">{{ exmtrans('storage_conversion.reason_' . $reason) }}
                             @if($range)
-                                <div class="small text-muted sc-unfit-range">{{ exmtrans('storage_conversion.' . $range[0], $range[1]) }} {{ exmtrans('storage_conversion.unfit_effect') }}</div>
+                                <div class="small text-muted sc-unfit-range" style="white-space: normal;">{{ exmtrans('storage_conversion.' . $range[0], $range[1]) }} {{ exmtrans('storage_conversion.unfit_effect') }}</div>
                             @endif
                         </td>
                         <td>{{ $group['count'] }}</td>
-                        <td class="sc-unfit-ids">
+                        <td class="sc-unfit-ids" style="white-space: normal; overflow-wrap: anywhere;">
                             @foreach($group['ids'] as $rowId => $deleted)
                                 @if($deleted)
                                     <span class="text-muted">{{ $rowId }} ({{ exmtrans('storage_conversion.unfit_deleted') }})</span>
@@ -341,7 +351,7 @@
             </form>
         @endif
         @if(in_array($state, ['backfilling', 'verifying', 'physical_read'], true))
-            <p class="text-muted mb-1">{{ exmtrans('storage_conversion.check_unfit_before') }}</p>
+            @if(!$readsPhysical)<p class="text-muted mb-1">{{ exmtrans('storage_conversion.check_unfit_before') }}</p>@endif
             <form method="POST" action="{{ $actionBase }}/verify" class="mb-3">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_verify') }}</button>
             </form>
