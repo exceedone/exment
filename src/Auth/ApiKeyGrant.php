@@ -112,7 +112,7 @@ class ApiKeyGrant extends AbstractGrant
      * @param string $api_key
      * @return UserEntityInterface|null
      */
-    public function getUserEntityByUserCredentials($api_key, ?ClientEntityInterface $client = null)
+    public function getUserEntityByUserCredentials(#[\SensitiveParameter] $api_key, ?ClientEntityInterface $client = null)
     {
         /** @var ApiKey $api_key */
         $api_key = ApiKey::where('key', $api_key)->first();

@@ -373,7 +373,6 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
     {
         // create tsv file
         $file = new \SplFileObject(path_join($tempDir, $table . '.tsv'), 'w');
-        $file->setCsvControl("\t", escape: '\\');
 
         // get column definition
         $columns = \Schema::getColumnDefinitions($table);
@@ -386,7 +385,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             }
         }
         // write column header
-        $file->fputcsv($outcols);
+        $file->fwrite(static::tsvLine($outcols));
 
         $count = 0;
         // execute backup. contains soft deleted table. By the id (not an offset), so a large table is
@@ -399,11 +398,58 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                     return $array[$key];
                 }, $outcols);
                 // write detail data
-                $file->fputcsv($row);
+                $file->fwrite(static::tsvLine($row));
             }
         }, 'id');
 
         return $count;
+    }
+
+    /**
+     * The value of Backup's version file that tells a tsv writes NULL as the word NULL (importTsv()).
+     */
+    public const TSV_NULL_WORD = 'word';
+
+    /**
+     * One line of the tsv of a custom table, as importTsv() loads it with LOAD DATA
+     * (FIELDS TERMINATED BY tab, OPTIONALLY ENCLOSED BY and ESCAPED BY '"').
+     *
+     * NULL is the bare word NULL and an empty string an empty field, so the two stay apart
+     * (fputcsv wrote both as an empty field). A value that is the word NULL, or that has a tab,
+     * a line break or a '"', is enclosed in '"' with each '"' doubled.
+     *
+     * @param array<int, mixed> $values
+     */
+    public static function tsvLine(array $values): string
+    {
+        return implode("\t", array_map(function ($value) {
+            if (is_null($value)) {
+                return 'NULL';
+            }
+            if (is_bool($value)) {
+                $value = $value ? '1' : '0';
+            }
+            $value = strval($value);
+            if (strcasecmp($value, 'NULL') === 0 || strpbrk($value, "\t\n\r\"") !== false) {
+                return '"' . str_replace('"', '""', $value) . '"';
+            }
+            return $value;
+        }, $values)) . "\n";
+    }
+
+    /**
+     * Whether the tsv files of a folder write NULL as the word NULL (a backup made by tsvLine()):
+     * Backup records it in its version file. Older backups and other folders write NULL as an
+     * empty field, like an empty string.
+     */
+    protected function tsvWritesNullWord(string $dirFullPath): bool
+    {
+        $file = path_join($dirFullPath, \Exceedone\Exment\Model\Define::BACKUP_VERSION_FILE);
+        if (!\File::exists($file)) {
+            return false;
+        }
+        $json = json_decode(strval(\File::get($file)), true);
+        return is_array($json) && ($json['tsv_null'] ?? null) === static::TSV_NULL_WORD;
     }
 
 
@@ -1049,6 +1095,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         // the tsv is written from the utf8mb4 connection: load it with the same charset.
         // 'UTF8' means utf8mb3, which turns every 4-byte character (emoji, rare kanji) into "?"
         $charset = config('database.connections.mysql.charset', 'utf8mb4');
+        $nullWord = $this->tsvWritesNullWord(strval($dirFullPath));
 
         try {
             \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
@@ -1086,11 +1133,13 @@ __EOT__;
                 // value_original and the typed columns) shifts every field after it. ISS00064 H-11
                 $header = $this->tsvHeaderColumns($file->getPathName());
                 $known = array_map('strtolower', \Schema::getColumnListing($table));
-                // The tsv writes NULL as an empty field. The internal columns of a converted table (value_original,
-                // the typed pcol_ columns) are never an empty string, but an empty field is not valid JSON, an integer
-                // or a date: MySQL stops the restore (error 3140) after it emptied the table, MariaDB (CHECK json_valid)
-                // drops the whole row without an error, and a number column stores 0. They are read into a variable
-                // and set with nullif() (the column is converted before a SET that names the column itself).
+                // A tsv of an older backup writes NULL as an empty field, like an empty string. For the internal
+                // columns of a converted table (value_original, the typed pcol_ columns) an empty field is not valid
+                // JSON, an integer or a date: MySQL stops the restore (error 3140) after it emptied the table, MariaDB
+                // (CHECK json_valid) drops the whole row without an error, and a number column stores 0. They are read
+                // into a variable and set with nullif() (the column is converted before a SET that names the column
+                // itself). A backup written by tsvLine() has NULL as the word NULL: an empty field is an empty string
+                // and is kept as it is (a text column keeps '', not NULL).
                 $fields = [];
                 $sets = [];
                 foreach ($header as $i => $column) {
@@ -1098,7 +1147,7 @@ __EOT__;
                         $fields[] = "@skipped{$i}";
                     } elseif (\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute($column)) {
                         $fields[] = "@internal{$i}";
-                        $sets[] = "`{$column}` = nullif(@internal{$i}, '')";
+                        $sets[] = $nullWord ? "`{$column}` = @internal{$i}" : "`{$column}` = nullif(@internal{$i}, '')";
                     } else {
                         $fields[] = "`{$column}`";
                     }

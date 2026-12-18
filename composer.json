@@ -39,7 +39,8 @@
         "bacon/bacon-qr-code": "^3.0",
         "elibyy/tcpdf-laravel": "^13.0",
         "exceedone/exment-admin-core": "^3.0",
-        "sabre/dav": "^4.7"
+        "sabre/dav": "^4.7",
+        "pragmarx/google2fa": "^8.0"
     },
     "suggest": {
         "anthropic-ai/sdk": "Required to use the AI agents with the models of Anthropic (config('exment.ai_agent.provider') = anthropic). Install with: composer require anthropic-ai/sdk",

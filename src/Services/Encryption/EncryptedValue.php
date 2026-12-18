@@ -45,7 +45,7 @@ class EncryptedValue
      *
      * @throws \RuntimeException when there is no key (DATA_ENCRYPTION_KEYS)
      */
-    public static function encrypt(string $plain): string
+    public static function encrypt(#[\SensitiveParameter] string $plain): string
     {
         $id = DataKeys::currentId();
         $encrypter = isset($id) ? DataKeys::encrypter($id) : null;
