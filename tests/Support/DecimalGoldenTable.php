@@ -53,7 +53,11 @@ trait DecimalGoldenTable
         'curn' => [ColumnType::CURRENCY, []],
     ];
 
-    /** the values given, by a key for the messages */
+    /**
+     * the values given, by a key for the messages
+     *
+     * @var array<string, string|null>
+     */
     protected static $goldenValues = [
         'zero' => '0',
         'small' => '0.00005',
@@ -148,7 +152,7 @@ trait DecimalGoldenTable
     protected static function plainText(string $text, ?int $places = null): string
     {
         if (preg_match('/^([-+]?)(\d*)(?:\.(\d*))?[eE]([-+]?\d+)$/', $text, $m)) {
-            $digits = $m[2] . ($m[3] ?? '');
+            $digits = $m[2] . $m[3];
             $point = strlen($m[2]) + intval($m[4]);
             if ($point <= 0) {
                 $digits = str_repeat('0', 1 - $point) . $digits;
