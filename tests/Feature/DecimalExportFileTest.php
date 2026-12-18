@@ -38,7 +38,7 @@ class DecimalExportFileTest extends FeatureTestBase
     }
 
     /**
-     * @param array<int, array{name: string, outputs: array<int, array<int, mixed>>}> $datalist
+     * @param array<int, array{name: string, outputs: array<int, array<int, mixed>>, textColumns?: array<int, int>}> $datalist
      * @return array<int, array{name: string, path: string}>
      */
     private function create(FormatBase $format, array $datalist): array
@@ -131,5 +131,71 @@ class DecimalExportFileTest extends FeatureTestBase
             $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C' . ($index + 2))->getDataType(), 'xlsx: the decimal');
             $this->assertSame('0.00000', $sheet->getStyle('C' . ($index + 2))->getNumberFormat()->getFormatCode(), 'xlsx: the decimal');
         }
+    }
+
+    /**
+     * The values of a text column (textColumns of the datalist, ProviderBase::textColumnIndexes) are written as their
+     * texts: "-0" and "+5" were written as the numbers 0 and 5, and an import of the file changed the text. The
+     * values of the other columns as before (a number column: "-0" is the number 0, a small decimal a number).
+     */
+    public function testTheValuesOfATextColumnStayTheirTexts(): void
+    {
+        $values = ['-0', '+5', '0.00005', '12', '1.50'];
+        $rows = [['id', 'value.text', 'value.num'], ['ID', 'text', 'num']];
+        foreach ($values as $index => $value) {
+            $rows[] = [$index + 1, $value, $value];
+        }
+        $datalist = [['name' => 'sheet1', 'outputs' => $rows, 'textColumns' => [1]]];
+
+        $files = $this->create(new PhpSpreadSheet\Csv(), $datalist);
+        $handle = fopen($files[0]['path'], 'rb');
+        if ($handle === false) {
+            $this->fail('the CSV is not readable');
+        }
+        $read = [];
+        while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
+            $read[] = $row;
+        }
+        fclose($handle);
+        \File::delete($files[0]['path']);
+        $this->assertSame(['id', 'value.text', 'value.num'], $read[0]);
+        foreach ($values as $index => $value) {
+            $this->assertSame($value, $read[$index + 2][1] ?? null, "csv: the text $value");
+        }
+        // the number column as before (7.3.16)
+        $this->assertSame(['0', '5', '0.00005', '12'], array_map(function ($row) {
+            return $row[2] ?? null;
+        }, array_slice($read, 2, 4)));
+
+        $format = new PhpSpreadSheet\Xlsx();
+        $files = $this->create($format, $datalist);
+        $sheet = IOFactory::load($files[0]['path'])->getSheet(0);
+        \File::delete($files[0]['path']);
+        foreach ($values as $index => $value) {
+            $cell = $sheet->getCell('B' . ($index + 3));
+            $this->assertSame(DataType::TYPE_STRING, $cell->getDataType(), "xlsx: the text $value");
+            $this->assertSame($value, $cell->getValue(), "xlsx: the text $value");
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C' . ($index + 3))->getDataType(), "xlsx: the number $value");
+        }
+        $this->assertSame('0.00000', $sheet->getStyle('C5')->getNumberFormat()->getFormatCode(), 'xlsx: the small decimal of the number column');
+        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('B1')->getDataType(), 'the header');
+    }
+
+    /**
+     * A sheet of an import: a number cell PHP reads as a float in the exponent form (0.00005 is 5.0E-5) is its
+     * plain digits, so a decimal column takes it; other values as they are.
+     */
+    public function testANumberCellOfAnImportIsItsPlainDigits(): void
+    {
+        $this->assertSame('0.00005', FormatBase::plainNumberCell(0.00005));
+        $this->assertSame('0.00000001', FormatBase::plainNumberCell(0.00000001));
+        $this->assertSame('-0.00005', FormatBase::plainNumberCell(-0.00005));
+        $this->assertSame('100000000000000000000', FormatBase::plainNumberCell(1.0E+20));
+        $this->assertSame(1.5, FormatBase::plainNumberCell(1.5));
+        $this->assertSame(-0.00012, FormatBase::plainNumberCell(-0.00012));
+        $this->assertSame(999999999999.99, FormatBase::plainNumberCell(999999999999.99));
+        $this->assertSame(12, FormatBase::plainNumberCell(12));
+        $this->assertSame('5.0E-5', FormatBase::plainNumberCell('5.0E-5'), 'a text is the text');
+        $this->assertNull(FormatBase::plainNumberCell(null));
     }
 }

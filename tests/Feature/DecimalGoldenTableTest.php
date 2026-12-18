@@ -41,7 +41,10 @@ class DecimalGoldenTableTest extends ApiTestBase
         parent::tearDown();
     }
 
-    private function goldenTable(): CustomTable
+    /**
+     * @param array<int, array{0: string, 1: string, 2: array<string, mixed>}>|null $columns null: the golden columns
+     */
+    private function goldenTable(?array $columns = null): CustomTable
     {
         $this->tableName = 'decgold_' . substr(md5(uniqid('', true)), 0, 8);
         $table = CustomTable::create([
@@ -52,7 +55,7 @@ class DecimalGoldenTableTest extends ApiTestBase
         /** @var class-string<\Illuminate\Database\Eloquent\Model> $class */
         $class = ltrim(getModelName($table, true), '\\');
         \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$this->tableName => $class]);
-        foreach ($this->goldenColumnDefinitions() as [$name, $type, $options]) {
+        foreach ($columns ?? $this->goldenColumnDefinitions() as [$name, $type, $options]) {
             CustomColumn::create([
                 'custom_table_id' => $table->id,
                 'column_name' => $name,
@@ -80,5 +83,17 @@ class DecimalGoldenTableTest extends ApiTestBase
         $ids = $this->saveGoldenRows($table);
         $this->assertGoldenExits($table, $ids, 'json');
         $this->assertDecimalPlacesFormDefault($table);
+    }
+
+    /**
+     * Export (CSV, XLSX), then import the same file by id: every value of the decimal and the text columns as it was
+     * ("-0" and "+5" of a text column stay texts; 0.00005 of a decimal column, a number cell in the XLSX, is imported
+     * again).
+     */
+    public function testExportThenImportKeepsEveryValue(): void
+    {
+        $table = $this->goldenTable($this->roundTripColumnDefinitions());
+        $ids = $this->saveRoundTripRows($table);
+        $this->assertExportImportRoundTrip($table, $ids, 'json');
     }
 }
