@@ -125,6 +125,10 @@ final class DecimalText
      */
     public static function expandExponent(string $text): ?string
     {
+        // most values have no exponent: no regex for them (this runs for every decimal cell of a list or an export)
+        if (strpbrk($text, 'eE') === false) {
+            return null;
+        }
         if (!preg_match('/^([-+]?)(\d*)(?:\.(\d*))?[eE]([-+]?\d{1,4})$/', $text, $m)) {
             return null;
         }
