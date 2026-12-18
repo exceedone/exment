@@ -147,18 +147,13 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         }
     }
 
-    /** The row as stored (JSON, value_original, the typed memo) and the end of the log, for the messages. */
+    /** The row as stored (JSON, value_original, the typed memo), for the messages. */
     private function rowState(CustomTable $table, int $id): string
     {
         $row = (array)DB::table(getDBTableName($table))->where('id', $id)->first();
         $memo = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('memo', $table));
-        $logs = glob(storage_path('logs/*.log')) ?: [];
-        usort($logs, function ($a, $b) {
-            return filemtime($b) <=> filemtime($a);
-        });
-        $log = isset($logs[0]) ? substr((string)file_get_contents($logs[0]), -1500) : '(no log)';
         return 'stored: value ' . ($row['value'] ?? '') . ' / value_original ' . ($row[PhysicalNaming::VALUE_ORIGINAL] ?? '')
-            . ' / typed memo ' . ($row[$memo] ?? '') . "\nlog: " . $log;
+            . ' / typed memo ' . ($row[$memo] ?? '');
     }
 
     public function testOldRowsConvertedByTheBackfillAreSavedThroughTheModel(): void
@@ -204,7 +199,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
                 $response = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
                     ->put(admin_url("webapi/data/{$t->table_name}/{$rowId}"), ['value' => ['memo' => "api $i"]]);
                 $statuses[] = $response->getStatusCode();
-                $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 600);
+                $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 200);
             }
             $at = "row $i: JSON table " . $answers[0] . "\nconverted table " . $answers[1] . "\n" . $this->rowState($table, $id);
             $this->assertSame($statuses[0], $statuses[1], "$at\nthe API answers the same on the JSON and the converted table");
@@ -236,7 +231,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
                 System::clearRequestSession();
                 $this->forgetControllers();
                 $response = $this->put(admin_url("data/{$t->table_name}/{$rowId}"), ['value' => $sent]);
-                $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 300)
+                $answers[] = $response->getStatusCode() . ' ' . str_replace("\n", ' ', substr((string)$response->getContent(), 0, 200))
                     . ' errors: ' . json_encode(session('errors') ? session('errors')->getMessages() : null);
                 $this->assertLessThan(500, $response->getStatusCode(), "row $i ({$t->table_name}): " . end($answers));
                 $saved[] = $this->publicValue($t, $rowId)['memo'] === "form $i";
