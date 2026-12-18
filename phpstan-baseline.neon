@@ -265,12 +265,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
 
 		-
-			message: '#^Unknown PHPDoc tag\: @phpstan\-ignore\-next\-lineAccess$#'
-			identifier: phpDoc.phpstanTag
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
-
-		-
 			message: '#^Call to function method_exists\(\) with \$this\(Exceedone\\Exment\\Controllers\\Auth2factorController\) and ''clearLoginAttempts'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -627,12 +621,6 @@ parameters:
 		-
 			message: '#^Unable to resolve the template type TValue in call to function collect$#'
 			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/PublicFormApiDataController.php
-
-		-
-			message: '#^Unknown PHPDoc tag\: @phpstan\-ignore\-next\-lineAccess$#'
-			identifier: phpDoc.phpstanTag
 			count: 1
 			path: vendor/exceedone/exment/src/Controllers/PublicFormApiDataController.php
 
