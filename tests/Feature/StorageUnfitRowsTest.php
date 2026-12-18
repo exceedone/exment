@@ -231,4 +231,49 @@ class StorageUnfitRowsTest extends FeatureTestBase
         $page->assertDontSee('12345678901234');
         $this->assertSame(['id,column,reason,deleted', "$saved,amount,out_of_range,0", "$bulk,amount,out_of_range,0"], $this->csvLines($table));
     }
+
+    /**
+     * The rows counted are those with a value its typed column does not hold (UnfitCells::NOT_HELD), as the list
+     * below the count: a number out of range, a date that is none and a date before the year 1000 are three rows.
+     * The warning of the log stays that of the out-of-range value.
+     */
+    public function testEveryValueTheColumnDoesNotHoldIsCounted(): void
+    {
+        $table = $this->newTable('hyb_unfit_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['amount', ColumnType::DECIMAL, []],
+            ['due', ColumnType::DATE, []],
+        ]);
+        $first = $table->getValueModel();
+        $first->setValue(['amount' => '1.5', 'due' => '2026-11-25'])->save();
+        $this->toPhysicalRead($table);
+
+        $ids = [];
+        foreach (['big', 'no_date', 'old_date'] as $name) {
+            $m = $table->getValueModel();
+            $m->setValue(['amount' => '2.5', 'due' => '2026-11-26'])->save();
+            $ids[$name] = (int)$m->id;
+        }
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged) {
+            $logged[] = $event;
+        });
+        $db = getDBTableName($table);
+        ValueBulkWriter::setKey($db, $ids['big'], 'amount', self::TOO_BIG);
+        ValueBulkWriter::setKey($db, $ids['no_date'], 'due', '2026-13-45');
+        ValueBulkWriter::setKey($db, $ids['old_date'], 'due', '0099-01-01');
+
+        $summary = UnfitCells::summary($table);
+        $this->assertTrue($summary['complete']);
+        $this->assertSame(3, $summary['out_of_range_rows'], 'the three rows are counted');
+        $this->assertSame([$ids['big'] => false], $summary['groups']['amount'][UnfitCells::OUT_OF_RANGE]['ids'] ?? null);
+        $this->assertSame([$ids['no_date'] => false, $ids['old_date'] => false], $summary['groups']['due']['invalid']['ids'] ?? null, 'a date before the year 1000 is told as not of the type');
+        $this->assertSame(['rows' => 3, 'complete' => true], UnfitCells::outOfRangeRowsCached($table), 'the same count on the list of tables');
+
+        $warnings = array_values(array_filter($logged, function (MessageLogged $event) use ($table) {
+            return $event->level === 'warning' && ($event->context['table'] ?? null) === $table->table_name;
+        }));
+        $this->assertSame([['column' => 'amount', 'id' => $ids['big']]], array_map(function (MessageLogged $event) {
+            return ['column' => $event->context['column'] ?? null, 'id' => $event->context['id'] ?? null];
+        }, $warnings), 'the log warns of the out-of-range value only');
+    }
 }
