@@ -813,7 +813,11 @@ class DataArchiver
             if ($text !== '') {
                 $line = strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
                 if (mb_stripos($line, $text) === false) {
-                    return;
+                    // MariaDB keeps json as text with \uXXXX (as PHP wrote it): look in it with the characters
+                    $plain = strval(json_encode(JsonText::row($row), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+                    if ($plain === $line || mb_stripos($plain, $text) === false) {
+                        return;
+                    }
                 }
             }
             $rows[] = $row;
