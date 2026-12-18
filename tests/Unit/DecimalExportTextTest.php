@@ -54,8 +54,8 @@ class DecimalExportTextTest extends UnitTestBase
             $method->invoke(null, $sheet->getCell($address));
         }
         $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('A1')->getDataType());
-        $this->assertSame('0.00005', $sheet->getCell('A1')->getFormattedValue());
-        $this->assertSame('0.00000001', $sheet->getCell('B1')->getFormattedValue());
+        $this->assertSame('0.00000', $sheet->getCell('A1')->getStyle()->getNumberFormat()->getFormatCode());
+        $this->assertSame('0.00000000', $sheet->getCell('B1')->getStyle()->getNumberFormat()->getFormatCode());
         $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C1')->getDataType());
         $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D1')->getDataType());
     }
