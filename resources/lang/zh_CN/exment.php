@@ -2067,6 +2067,7 @@ return [
                 'stalled' => '已有 :minutes 分钟以上没有进展，视为已停止。可以再次执行。',
                 'stalled_queued' => '在队列中等待 :minutes 分钟以上仍未开始。请确认队列的 worker 是否在运行。',
                 'stalled_restored' => '这是还原的备份创建时正在执行的记录。',
+                'restored_from_this' => '此次执行创建的备份已还原到本站点（创建备份时该执行仍在进行中）。',
                 'cli_started' => ':kind 已开始（:uuid）',
                 'cli_log' => '日志：:path',
                 'verify_sha256' => '备份文件与创建时不同（sha256 不一致）。文件已损坏或是其他文件。未执行还原。',
@@ -2356,6 +2357,7 @@ IP 地址: :ip
             'key_unreadable' => '无法读取两步验证的密钥。请联系管理员重新设置两步验证。',
             'key_unreadable_subject' => '有用户的两步验证密钥无法读取',
             'key_unreadable_body' => '无法读取 :user 的两步验证密钥（APP_KEY 或加密密钥可能已更改）。请让其重新设置（注册页面会生成新密钥）。',
+            'google_unavailable' => '本站点未安装 Google 身份验证器所需的库（pragmarx/google2fa）。将改为通过邮件发送验证码。',
             'google' => [
                 'resend' => '重新发送 Google 双重验证注册邮件',
                 'message_available' => '需要注册 Google 双重验证的设置。系统将向您注册的电子邮箱发送 Google 双重验证链接，请完成注册。',
@@ -2371,6 +2373,7 @@ IP 地址: :ip
             'submit_verify_code' => '为验证邮件能否正常发送，系统将向当前登录用户的电子邮箱发送验证码。',
             'login_2factor_provider' => '请选择默认使用的双重验证方式。用户可以单独更改此设置。',
             'login_2factor_provider_user' => '请选择双重验证方式。',
+            'google_unavailable' => '要选择 Google 身份验证器，请在服务器上运行 composer require pragmarx/google2fa（本站点当前未安装，因此无法选择）。',
             'login_2factor_verify_code' => '请在此表单中输入收到的验证码。',
             'required_fixed' => '本站点通过服务器设置（EXMENT_LOGIN_2FACTOR_REQUIRED）要求必须使用两步验证，无法在此关闭。',
             'login_2factor_valid_period' => '通过邮件发送的验证码的有效分钟数。为空时使用 .env 的值（当前为:env分钟）。',

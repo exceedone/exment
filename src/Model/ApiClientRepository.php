@@ -27,7 +27,7 @@ class ApiClientRepository extends ClientRepository
      * @param string|null $secret plain secret; random when null
      * @return \Laravel\Passport\Client
      */
-    public function createClientCredentials($userId, $name, $redirect, ?string $secret = null)
+    public function createClientCredentials($userId, $name, $redirect, #[\SensitiveParameter] ?string $secret = null)
     {
         return $this->createExmentClient($userId, $name, $redirect, false, $secret);
     }
@@ -41,7 +41,7 @@ class ApiClientRepository extends ClientRepository
      * @param string|null $secret plain secret; random when null
      * @return \Laravel\Passport\Client
      */
-    public function createPasswordClient($userId, $name, $redirect = 'http://localhost', ?string $secret = null)
+    public function createPasswordClient($userId, $name, $redirect = 'http://localhost', #[\SensitiveParameter] ?string $secret = null)
     {
         return $this->createExmentClient($userId, $name, $redirect, true, $secret);
     }
@@ -54,7 +54,7 @@ class ApiClientRepository extends ClientRepository
      * @param string|null $secret
      * @return \Laravel\Passport\Client
      */
-    protected function createExmentClient($userId, $name, $redirect, bool $password, ?string $secret = null)
+    protected function createExmentClient($userId, $name, $redirect, bool $password, #[\SensitiveParameter] ?string $secret = null)
     {
         $client = Passport::client()->forceFill([
             'user_id' => $userId,
@@ -80,7 +80,7 @@ class ApiClientRepository extends ClientRepository
      * @param string|null $secret plain secret; random when null
      * @return \Laravel\Passport\Client
      */
-    public function createApiKey($userId, $name, $redirect, ?string $secret = null)
+    public function createApiKey($userId, $name, $redirect, #[\SensitiveParameter] ?string $secret = null)
     {
         $client = Passport::client()->forceFill([
             'user_id' => $userId,

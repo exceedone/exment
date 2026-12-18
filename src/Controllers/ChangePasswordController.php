@@ -83,7 +83,7 @@ class ChangePasswordController extends Controller
      * @param  string  $password
      * @return void
      */
-    protected function changePassword(LoginUser $user, $password)
+    protected function changePassword(LoginUser $user, #[\SensitiveParameter] $password)
     {
         // password sets at LoginUser Model
         $user->password = $password;

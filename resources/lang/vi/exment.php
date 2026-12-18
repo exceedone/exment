@@ -2067,6 +2067,7 @@ return [
                 'stalled' => 'Không có tiến triển trong :minutes phút trở lên nên được xem là đã dừng. Bạn có thể chạy lại.',
                 'stalled_queued' => 'Đã chờ trong hàng đợi :minutes phút trở lên mà không bắt đầu. Hãy kiểm tra worker của hàng đợi có đang chạy không.',
                 'stalled_restored' => 'Lần chạy này đang diễn ra vào lúc tạo bản sao lưu đã được khôi phục.',
+                'restored_from_this' => 'Bản sao lưu do lần chạy này tạo đã được khôi phục vào trang này (lần chạy vẫn đang diễn ra khi tạo bản sao lưu).',
                 'cli_started' => 'Đã bắt đầu :kind (:uuid)',
                 'cli_log' => 'Nhật ký: :path',
                 'verify_sha256' => 'Tệp sao lưu khác với lúc được tạo (sha256 không khớp). Tệp bị hỏng hoặc là tệp khác. Chưa khôi phục gì.',
@@ -2356,6 +2357,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'key_unreadable' => 'Không đọc được khóa xác thực 2 bước. Hãy nhờ quản trị viên thiết lập lại xác thực 2 bước.',
             'key_unreadable_subject' => 'Có người dùng không đọc được khóa xác thực 2 bước',
             'key_unreadable_body' => 'Không đọc được khóa xác thực 2 bước của :user (APP_KEY hoặc khóa mã hóa có thể đã thay đổi). Hãy cho thiết lập lại (màn hình đăng ký sẽ tạo khóa mới).',
+            'google_unavailable' => 'Trang này chưa cài thư viện cho Google Authenticator (pragmarx/google2fa). Mã xác thực sẽ được gửi qua email thay thế.',
             'google' => [
                 'resend' => 'Gửi lại email đăng ký xác thực hai yếu tố Google.',
                 'message_available' => 'Cần đăng ký thiết lập xác thực hai yếu tố Google. Liên kết thiết lập sẽ được gửi đến địa chỉ email đã đăng ký, vui lòng thực hiện đăng ký.',
@@ -2371,6 +2373,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'submit_verify_code' => 'Gửi mã xác thực đến địa chỉ email của người dùng đang đăng nhập để kiểm tra xem có thể gửi email bình thường hay không.',
             'login_2factor_provider' => 'Vui lòng chọn phương thức xác thực hai yếu tố sử dụng mặc định. Người dùng có thể thay đổi riêng thiết lập này.',
             'login_2factor_provider_user' => 'Vui lòng chọn phương thức xác thực hai yếu tố.',
+            'google_unavailable' => 'Để chọn Google Authenticator, hãy chạy composer require pragmarx/google2fa trên máy chủ (hiện trang này chưa cài nên không thể chọn).',
             'login_2factor_verify_code' => 'Vui lòng nhập mã xác thực đã nhận vào biểu mẫu này.',
             'required_fixed' => 'Trên trang này, xác thực 2 bước là bắt buộc theo cài đặt máy chủ (EXMENT_LOGIN_2FACTOR_REQUIRED). Không thể tắt tại đây.',
             'login_2factor_valid_period' => 'Số phút mã xác nhận gửi qua email còn hiệu lực. Khi để trống, dùng giá trị trong .env (hiện tại :env phút).',
