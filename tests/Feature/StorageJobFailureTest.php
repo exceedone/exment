@@ -99,6 +99,13 @@ class StorageJobFailureTest extends FeatureTestBase
         $page->assertSee(exmtrans('storage_conversion.action_retry'));
         $page->assertSee(exmtrans('storage_conversion.worker_restart_note'));
 
+        // the list of the tables says it too (the state alone reads as in progress)
+        $this->assertArrayHasKey((int)$table->id, StorageJobFailure::latestOfTables());
+        $this->get(admin_url('storage_conversion'))->assertStatus(200)->assertSee(exmtrans('storage_conversion.job_failed', [
+            'step' => exmtrans('storage_conversion.job_step.provision'),
+            'reason' => exmtrans('storage_conversion.job_reason.worker_restart'),
+        ]));
+
         // still off: "again" is refused and says which switch; the failure stays
         Queue::fake();
         $this->post(admin_url("storage_conversion/{$table->id}/retry"))->assertRedirect(admin_url('storage_conversion/' . $table->id));

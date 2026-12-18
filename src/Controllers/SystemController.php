@@ -517,7 +517,7 @@ class SystemController extends AdminControllerBase
         $form->disableReset()->disableSubmit();
 
         $form->display('version_latest', exmtrans($version == SystemVersion::PRE_RELEASE ? 'system.version_latest_stable_label' : 'system.version_latest_label'))
-            ->default($latest);
+            ->default(is_nullorempty($latest) ? '-' : $latest);
 
         $updateButton = false;
         if ($version == SystemVersion::ERROR) {
@@ -530,7 +530,7 @@ class SystemController extends AdminControllerBase
             // the latest stable version is older than this one: not an update
             $message = exmtrans("system.version_pre_release", ['version' => $latest]);
         } else {
-            $message = exmtrans("system.version_old") . '(' . $latest . ')';
+            $message = exmtrans("system.version_old") . ' (' . $latest . ')';
             $updateButton = true;
         }
         $form->display('version_compare', exmtrans('system.version_compare_label'))

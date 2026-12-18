@@ -60,6 +60,8 @@ final class StorageConversionStatus
         $rows = [];
         $plugins = PluginTableStorage::plugins();
         $started = microtime(true);
+        // a queued step that failed and waits for "again": the list says so (the state alone reads "in progress")
+        $failures = StorageJobFailure::latestOfTables();
         foreach (CustomTable::allRecords() as $table) {
             $storage = $this->storage($table);
             $rows[] = [
@@ -70,6 +72,7 @@ final class StorageConversionStatus
                 // created by a plugin that has not declared it is ready for the typed columns
                 'plugin_warning' => PluginTableStorage::warning($table, $plugins),
                 'storage' => $storage ? $storage->toArray() : null,
+                'failure' => $failures[(int)$table->id] ?? null,
                 // rows with a value out of the range of its typed column (UnfitCells; kept a while for this list)
                 'out_of_range' => static::listsUnfitRows($storage)
                     ? UnfitCells::outOfRangeRowsCached($table, microtime(true) - $started < UnfitCells::LIST_SCAN_SECONDS) : null,
@@ -244,9 +247,15 @@ final class StorageConversionStatus
         }
         return DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
             ->orderByDesc('id')->limit(20)
-            ->get(['from_state', 'to_state', 'from_generation', 'to_generation', 'actor_user_id', 'created_at'])
+            ->get(['from_state', 'to_state', 'from_generation', 'to_generation', 'actor_user_id', 'created_at', 'attestation'])
             ->map(function ($r) {
-                return (array)$r;
+                // of the details only the operation and its step (codes), for the rows that do not change the state
+                $details = json_decode(strval($r->attestation ?? ''), true);
+                $row = (array)$r;
+                unset($row['attestation']);
+                $row['operation'] = is_array($details) && is_string($details['operation'] ?? null) ? $details['operation'] : null;
+                $row['step'] = is_array($details) && is_string($details['step'] ?? null) ? $details['step'] : null;
+                return $row;
             })->all();
     }
 }

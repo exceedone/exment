@@ -1,11 +1,12 @@
 {{-- The versions of the system setting (ISS02828): SystemInfo::items, a copy button, the latest version and a link to tuning --}}
 <div class="exm-version-info">
-    <table class="table table-condensed" style="max-width: 640px;">
+    {{-- fixed layout and wrapping: a long value (the OS) stays inside the box on a narrow screen --}}
+    <table class="table table-condensed" style="max-width: 640px; width: 100%; table-layout: fixed;">
         <tbody>
             @foreach($items as $label => $value)
             <tr>
                 <th style="width: 30%;">{{ $label }}</th>
-                <td data-version-info="{{ $label }}">{{ $value }}</td>
+                <td data-version-info="{{ $label }}" style="overflow-wrap: anywhere;">{{ $value }}</td>
             </tr>
             @endforeach
         </tbody>
