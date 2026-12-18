@@ -39,8 +39,8 @@ class Currency extends Decimal
         if (boolval(array_get($this->custom_column, 'options.number_format'))
         && is_numeric($v)
         && !boolval(array_get($this->options, 'disable_number_format'))) {
-            if (array_has($this->custom_column, 'options.decimal_digit')) {
-                $digit = intval(array_get($this->custom_column, 'options.decimal_digit'));
+            $digit = $this->decimalDigit();
+            if ($digit !== null) {
                 // @phpstan-ignore-next-line
                 $value = number_format($v, $digit);
             //$value = preg_replace("/\.?0+$/",'', $value);
@@ -51,8 +51,8 @@ class Currency extends Decimal
         } else {
             // the number without the exponent PHP writes a small or a large float in ("5.0E-5")
             $value = \Exceedone\Exment\Services\DecimalText::plain($v);
-            if (array_has($this->custom_column, 'options.decimal_digit')) {
-                $digit = intval(array_get($this->custom_column, 'options.decimal_digit'));
+            $digit = $this->decimalDigit();
+            if ($digit !== null) {
                 if ($digit > 0) {
                     $value = sprintf('%.' . $digit . 'f', $v);
                 }
@@ -108,9 +108,12 @@ class Currency extends Decimal
                 return $options;
             });
 
-        $form->number('decimal_digit', exmtrans("custom_column.options.decimal_digit"))
-            ->default(2)
+        $field = $form->number('decimal_digit', exmtrans("custom_column.options.decimal_digit"))
             ->min(0)
             ->max(8);
+        // 2 for a new column only: a column saved with no decimal places set keeps none (its values are not cut)
+        if (!$this->custom_column->exists) {
+            $field->default(2);
+        }
     }
 }
