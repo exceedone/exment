@@ -49,7 +49,8 @@ class Currency extends Decimal
                 $value = number_format($v);
             }
         } else {
-            $value = $v;
+            // the number without the exponent PHP writes a small or a large float in ("5.0E-5")
+            $value = \Exceedone\Exment\Services\DecimalText::plain($v);
             if (array_has($this->custom_column, 'options.decimal_digit')) {
                 $digit = intval(array_get($this->custom_column, 'options.decimal_digit'));
                 if ($digit > 0) {
