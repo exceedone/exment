@@ -25,11 +25,11 @@
 </head>
 <body class="d-flex justify-content-center bg-light" style="padding-top: 130px;">
   {{-- mw-100: on a narrow screen the card is as wide as the screen (a long option of a select made it wider) --}}
-  <div class="d-flex flex-column justify-content-center mw-100 px-2">
+  <div class="d-flex flex-column justify-content-center mw-100 px-2" style="min-width: 0; box-sizing: border-box;">
     <div class="login-logo mb-3 text-center">
       <img src="{{ asset('images/exment_logo.svg') }}" alt="Exment" width="360" class="mw-100" style="height: auto;" />
     </div>
-    <div class="card shadow rounded p-4 {{ $login_box_classname ?? '' }}">
+    <div class="card shadow rounded p-4 {{ $login_box_classname ?? '' }}" style="max-width: 100%; min-width: 0; box-sizing: border-box;">
       @yield('content')
     </div>
 

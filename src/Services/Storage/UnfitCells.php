@@ -20,6 +20,12 @@ use Illuminate\Support\Facades\Log;
 final class UnfitCells
 {
     public const OUT_OF_RANGE = 'out_of_range';
+    /**
+     * The reasons for which the typed column holds nothing of the value (it is NULL there): out of range, not of the
+     * type of the column (a date that is none), too long, an object or an array. The rows with such a value are the
+     * ones counted on the pages. The other reasons (another text form, rounded, empty ...) have a typed value.
+     */
+    public const NOT_HELD = [self::OUT_OF_RANGE, 'invalid', 'too_long', 'not_scalar'];
     /** ids shown per column and reason on the page */
     public const SAMPLE = 20;
     /** rows with value_original read for the page (the CSV reads them all) */
@@ -84,7 +90,7 @@ final class UnfitCells
 
     /**
      * Per column and reason: the count and the first ids (with whether the row is deleted), and the count of rows
-     * with an out-of-range value.
+     * with a value its typed column does not hold (NOT_HELD; the key keeps its name).
      *
      * @return array{complete: bool, out_of_range_rows: int, types: array<string, string>, groups: array<string, array<string, array{count: int, ids: array<int, bool>}>>}
      */
@@ -100,7 +106,7 @@ final class UnfitCells
             if (count($groups[$column][$reason]['ids']) < $sample) {
                 $groups[$column][$reason]['ids'][$id] = $deleted;
             }
-            if ($reason === self::OUT_OF_RANGE) {
+            if (in_array($reason, self::NOT_HELD, true)) {
                 $outOfRange[$id] = true;
             }
         }, $maxRows);
@@ -117,7 +123,7 @@ final class UnfitCells
     }
 
     /**
-     * The count of rows with an out-of-range value, for the list of tables: kept a while (the list reads every
+     * The count of rows with a value its typed column does not hold (NOT_HELD), for the list of tables: kept a while (the list reads every
      * table), forgotten when a write puts such a value in (logWrite) and renewed by the page of the table.
      *
      * Not known (null) when it is not kept and $mayScan is false: the list stops reading tables after a while
@@ -137,7 +143,7 @@ final class UnfitCells
         return Cache::remember(static::cacheKey($table), self::LIST_CACHE_SECONDS, function () use ($table) {
             $rows = [];
             $complete = static::each($table, function (int $id, string $column, string $reason) use (&$rows) {
-                if ($reason === self::OUT_OF_RANGE) {
+                if (in_array($reason, self::NOT_HELD, true)) {
                     $rows[$id] = true;
                 }
             }, self::PAGE_SCAN_LIMIT);
@@ -157,6 +163,10 @@ final class UnfitCells
     {
         $logged = false;
         foreach ($reasons as $column => $reason) {
+            if (in_array($reason, self::NOT_HELD, true)) {
+                // the count kept for the list of tables is counted again
+                $logged = true;
+            }
             if ($reason !== self::OUT_OF_RANGE) {
                 continue;
             }

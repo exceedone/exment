@@ -6,7 +6,7 @@
             @foreach($items as $label => $value)
             <tr>
                 <th style="width: 30%;">{{ $label }}</th>
-                <td data-version-info="{{ $label }}" style="overflow-wrap: anywhere;">{{ $value }}</td>
+                <td data-version-info="{{ $label }}" style="white-space: normal; overflow-wrap: anywhere; word-break: break-word;">{{ $value }}</td>
             </tr>
             @endforeach
         </tbody>
