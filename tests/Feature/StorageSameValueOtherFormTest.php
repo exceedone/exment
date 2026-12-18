@@ -135,6 +135,18 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         return $out;
     }
 
+    /**
+     * A request to another table in the same test: the routes keep the controller of the request before (the data
+     * controllers take their table when they are made), so the request would go to the table before. A request of a
+     * site always has new controllers.
+     */
+    private function forgetControllers(): void
+    {
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
+            $route->flushController();
+        }
+    }
+
     /** The row as stored (JSON, value_original, the typed memo) and the end of the log, for the messages. */
     private function rowState(CustomTable $table, int $id): string
     {
@@ -188,6 +200,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
             $answers = [];
             foreach ([[$jsonTable, $jsonIds[$i]], [$table, $id]] as [$t, $rowId]) {
                 System::clearRequestSession();
+                $this->forgetControllers();
                 $response = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
                     ->put(admin_url("webapi/data/{$t->table_name}/{$rowId}"), ['value' => ['memo' => "api $i"]]);
                 $statuses[] = $response->getStatusCode();
@@ -221,6 +234,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
                 }
                 $sent['flag'] = (string)(int)$value['flag'];
                 System::clearRequestSession();
+                $this->forgetControllers();
                 $response = $this->put(admin_url("data/{$t->table_name}/{$rowId}"), ['value' => $sent]);
                 $answers[] = $response->getStatusCode() . ' ' . substr((string)$response->getContent(), 0, 300)
                     . ' errors: ' . json_encode(session('errors') ? session('errors')->getMessages() : null);
