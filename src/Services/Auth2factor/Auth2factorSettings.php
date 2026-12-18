@@ -140,10 +140,49 @@ class Auth2factorSettings
         return null;
     }
 
+    /** @var (\Closure(): bool)|null for the tests: whether the library of Google Authenticator is there */
+    protected static ?\Closure $googleResolver = null;
+
     /**
-     * The provider of the user (email or google): the user's own choice, else the site's.
+     * For the tests: answer googleAvailable() with this (null: the library is looked for again).
+     *
+     * @param (callable(): bool)|null $resolver
      */
-    public static function providerOf(LoginUser $user): string
+    public static function resolveGoogleAvailableUsing(?callable $resolver): void
+    {
+        static::$googleResolver = is_null($resolver) ? null : \Closure::fromCallable($resolver);
+    }
+
+    /**
+     * Whether Google Authenticator can be used: its library (pragmarx/google2fa) is installed.
+     */
+    public static function googleAvailable(): bool
+    {
+        if (!is_null(static::$googleResolver)) {
+            return boolval(call_user_func(static::$googleResolver));
+        }
+        return class_exists(\PragmaRX\Google2FA\Google2FA::class);
+    }
+
+    /**
+     * The providers that can be chosen: Google Authenticator only when its library is installed.
+     *
+     * @return array<mixed>
+     */
+    public static function providerOptions(): array
+    {
+        $options = (array) Login2FactorProviderType::transKeyArray('2factor.2factor_provider_options');
+        if (!static::googleAvailable()) {
+            unset($options[Login2FactorProviderType::GOOGLE]);
+        }
+        return $options;
+    }
+
+    /**
+     * The provider set for the user (email or google): the user's own choice, else the site's,
+     * as it is stored (Google even when its library is not installed).
+     */
+    public static function chosenProviderOf(LoginUser $user): string
     {
         if (GuestPolicy::is($user)) {
             return Login2FactorProviderType::EMAIL;
@@ -152,6 +191,36 @@ class Auth2factorSettings
             implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
             System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
         ));
+    }
+
+    /**
+     * The provider used for the user (email or google): the one set (chosenProviderOf), but a code
+     * by mail when it is Google and its library is not installed.
+     */
+    public static function providerOf(LoginUser $user): string
+    {
+        return static::usableProvider(static::chosenProviderOf($user));
+    }
+
+    /**
+     * The provider that is used for the one set: Google without its library is a code by mail.
+     */
+    public static function usableProvider(?string $provider): string
+    {
+        $provider = is_nullorempty($provider) ? Login2FactorProviderType::EMAIL : strval($provider);
+        if ($provider === Login2FactorProviderType::GOOGLE && !static::googleAvailable()) {
+            return Login2FactorProviderType::EMAIL;
+        }
+        return $provider;
+    }
+
+    /**
+     * Whether the user has Google Authenticator set, but its library is not installed (the code is
+     * sent by mail instead, and the page tells why).
+     */
+    public static function googleMissingFor(LoginUser $user): bool
+    {
+        return static::chosenProviderOf($user) === Login2FactorProviderType::GOOGLE && !static::googleAvailable();
     }
 
     /**

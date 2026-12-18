@@ -48,7 +48,14 @@ class Email
             $this->sendFromPage($user);
         }
 
+        // Google Authenticator is set, but its library is not installed: the code comes by mail, and the page tells why
+        $googleMissing = $user instanceof LoginUser && Auth2factorSettings::googleMissingFor($user);
+        if ($googleMissing) {
+            \Log::warning('[2factor] Google Authenticator is set, but pragmarx/google2fa is not installed: a code is sent by mail (composer require pragmarx/google2fa)');
+        }
+
         return view('exment::auth.2factor.2factor-email', $this->getLoginPageData([
+            'google_unavailable' => $googleMissing ? exmtrans('2factor.message.google_unavailable') : null,
             'email_send_verify' => exmtrans('2factor.message.email_send_verify', Auth2factorSettings::validPeriod()),
             'resent' => session(static::SESSION_RESENT),
             'resend_wait' => session(static::SESSION_RESEND_WAIT),

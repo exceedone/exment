@@ -181,7 +181,7 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
     }
 
     // @phpstan-ignore-next-line
-    public function findForPassport($username, $credentials = [])
+    public function findForPassport($username, #[\SensitiveParameter] $credentials = [])
     {
         // Passport 13 passes the OAuth client entity as the second argument;
         // Exment's own LDAP password grant passes an array of credentials.
@@ -191,7 +191,7 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
 
 
     // @phpstan-ignore-next-line
-    public function validateForPassportPasswordGrant($password, $credentials = [])
+    public function validateForPassportPasswordGrant(#[\SensitiveParameter] $password, #[\SensitiveParameter] $credentials = [])
     {
         $credentials = is_array($credentials) ? $credentials : [];
         return LoginUserProvider::ValidateCredential($this, array_merge(['password' => $password], $credentials));
