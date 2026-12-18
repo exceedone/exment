@@ -6,6 +6,8 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Model\ValueBulkWriter;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\DB;
 
@@ -98,6 +100,18 @@ class StorageDecimalPlainTextTest extends FeatureTestBase
         $this->assertShown($table, $small, ['dec' => '0.00005', 'price' => '0.00000001'], 'physical');
         $this->assertShown($table, $exp, ['dec' => '0.00005', 'free' => '-0.00012'], 'physical');
         $this->assertShown($table, $legacy, $legacyShown, 'physical');
+
+        // the typed column of a value in the exponent form is its number: the row an earlier version saved (projected by
+        // the backfill), and a value written in that form through Exment's projection (set-based write)
+        $db = getDBTableName($table);
+        $decColumn = CustomColumn::getEloquent('dec', $table);
+        $this->assertInstanceOf(CustomColumn::class, $decColumn);
+        $pcol = PhysicalNaming::stagingColumn($decColumn);
+        $this->assertEquals(0.00005, (float)DB::table($db)->where('id', $legacy)->value($pcol), 'the legacy row');
+        ValueBulkWriter::setKey($db, $exp, 'dec', '5.0E-5');
+        $this->assertSame('5.0E-5', $this->stored($table, $exp)['dec']);
+        $this->assertEquals(0.00005, (float)DB::table($db)->where('id', $exp)->value($pcol), 'written in the exponent form');
+        $this->assertShown($table, $exp, ['dec' => '0.00005'], 'physical, exponent form written');
 
         $new = $this->save($table, ['dec' => '0.00000001', 'free' => '7E-7']);
         $this->assertSame('0.00000001', $this->stored($table, $new)['dec']);
