@@ -124,21 +124,8 @@ final class NewTableStorage
      */
     public static function forCallingPlugin(): string
     {
-        $namespace = static::callingPluginNamespace();
-        if (is_null($namespace)) {
-            return StorageMode::JSON;
-        }
-        try {
-            // fresh: the options are those the installer has just written
-            foreach (\Exceedone\Exment\Model\Plugin::query()->get() as $plugin) {
-                if (strcasecmp(pascalize(strval($plugin->plugin_name)), $namespace) === 0) {
-                    return static::forPluginConfig((array)($plugin->options ?? []));
-                }
-            }
-        } catch (\Throwable $ex) {
-            // the plugins cannot be read: JSON
-        }
-        return StorageMode::JSON;
+        $plugin = PluginTableStorage::callingPlugin();
+        return is_null($plugin) ? StorageMode::JSON : static::forPluginConfig((array)($plugin->options ?? []));
     }
 
     /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */

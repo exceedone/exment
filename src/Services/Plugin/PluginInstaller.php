@@ -207,7 +207,8 @@ class PluginInstaller
 
         // the tables of a plugin are JSON unless its config.json says "storage_column_ready": true (ISS00064 D-7)
         $importer = (new TemplateImportExport\TemplateImporter())
-            ->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::forPluginConfig($json));
+            ->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::forPluginConfig($json))
+            ->setCreatorPlugin(is_nullorempty(array_get($json, 'uuid')) ? null : strval(array_get($json, 'uuid')));
 
         foreach ($directories as $directory) {
             if (false === $importer->uploadTemplateWithPlugin($tmpDiskItem, $directory, $keepExisting)) {

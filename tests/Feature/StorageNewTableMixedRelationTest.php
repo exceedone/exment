@@ -255,8 +255,27 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
                 $plugin->options = $options;
                 $plugin->save();
                 \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($template('hyb_plg_' . $key . '_' . $suffix));
-                $this->assertSame($mode, TableStorage::fresh($this->fresh('hyb_plg_' . $key . '_' . $suffix))->mode(), $label);
+                $made = $this->fresh('hyb_plg_' . $key . '_' . $suffix);
+                $this->assertSame($mode, TableStorage::fresh($made)->mode(), $label);
+
+                // the plugin that created it is kept, and the page of the conversion warns unless the plugin is ready
+                $this->assertSame($plugin->uuid, $made->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION), $label . ': the creator is kept');
+                $warning = \Exceedone\Exment\Services\Storage\PluginTableStorage::warning($made);
+                if ($key === 'r') {
+                    $this->assertNull($warning, 'ready: no warning');
+                } else {
+                    $this->assertSame(strval(exmtrans('storage_conversion.plugin_not_ready', ['plugin' => 'Storage probe'])), $warning, $label . ': warned');
+                }
+                $row = collect(app(\Exceedone\Exment\Services\Storage\StorageConversionStatus::class)->tables())->firstWhere('table_name', $made->table_name);
+                $this->assertSame($warning, $row['plugin_warning'] ?? null, $label . ': the same in the list');
+                $this->assertSame($warning, app(\Exceedone\Exment\Services\Storage\StorageConversionStatus::class)->table($made)['plugin_warning'], $label . ': and on the page of the table');
             }
+            // a table the user created: no creator, no warning
+            $userTable = $this->fresh('hyb_usr_c_' . $suffix);
+            $this->assertNull($userTable->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION));
+            $this->assertNull(\Exceedone\Exment\Services\Storage\PluginTableStorage::warning($userTable));
+            // a plugin with no row (the first imports above): nothing to keep
+            $this->assertNull($this->fresh('hyb_plg_j_' . $suffix)->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION));
         } finally {
             $plugin->delete();
         }

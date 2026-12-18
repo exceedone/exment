@@ -120,7 +120,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     public static $templateItems = [
         // storage_*: per-installation storage metadata; neither exported nor imported (the import
         // assigns attributes directly, bypassing $guarded) - an imported table is JSON
-        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation'],
+        // options.created_by_plugin: the plugin that created the table on this site (PluginTableStorage), not exported
+        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation', 'options.created_by_plugin'],
         'uniqueKeys' => ['table_name'],
         'langs' => [
             'keys' => ['table_name'],

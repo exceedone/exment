@@ -8015,6 +8015,7 @@ IP 地址: :ip
         'col_state' => '状态',
         'col_generation' => '世代',
         'not_installed' => '尚未创建存储用表（未执行迁移）。',
+        'plugin_not_ready' => '此表由插件“:plugin”创建。该插件未声明支持物理列。如果插件直接写入数据库，物理列的值会不一致。请先向作者确认后再转换。',
         'system_table' => '系统表（不可转换）',
         'detail' => '详情',
         'back' => '返回列表',

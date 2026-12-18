@@ -63,6 +63,19 @@ class TemplateImporter
     /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
     protected $storageMode = null;
 
+    /** @var string|null the uuid of the plugin the tables this import creates are made for (PluginTableStorage) */
+    protected $creatorPlugin = null;
+
+    /**
+     * The plugin the tables this import creates are made for (the templates in the zip of a plugin). Without it, the
+     * plugin whose class called the import, if any.
+     */
+    public function setCreatorPlugin(?string $pluginUuid): self
+    {
+        $this->creatorPlugin = $pluginUuid;
+        return $this;
+    }
+
     /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
     protected $storageNotes = [];
 
@@ -1124,6 +1137,14 @@ class TemplateImporter
 
         TemplateSuuids::reset();
         System::clearCache();
+
+        // the plugin the new tables are made for: the page of the conversion warns about them when it is not ready
+        $creator = $this->creatorPlugin;
+        if (is_null($creator) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+            $plugin = \Exceedone\Exment\Services\Storage\PluginTableStorage::callingPlugin();
+            $creator = $plugin ? strval($plugin->uuid) : null;
+        }
+        \Exceedone\Exment\Services\Storage\PluginTableStorage::recordCreator($createdTableNames, $creator);
 
         // tables created as physical: the schema is complete here, before any data of the template is loaded
         $this->initializeCreatedAsPhysical($createdTableNames);
