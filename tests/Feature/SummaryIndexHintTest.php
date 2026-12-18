@@ -65,7 +65,7 @@ class SummaryIndexHintTest extends FeatureTestBase
         $sql = strtolower($view->getQuery($table->getValueQuery())->toSql());
         $this->assertStringContainsString('group by', $sql);
         if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
-            $this->assertStringContainsString('ignore index (`' . strtolower($index) . '`)', $sql);
+            $this->assertStringContainsString('ignore index (' . strtolower($index) . ')', $sql);
         } else {
             $this->assertStringNotContainsString('ignore index', $sql, 'MySQL: the summary as before');
         }

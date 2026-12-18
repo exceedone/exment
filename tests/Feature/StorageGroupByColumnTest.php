@@ -131,7 +131,7 @@ class StorageGroupByColumnTest extends FeatureTestBase
         $index = \Exceedone\Exment\Services\Storage\StorageListIndexHint::deletedAtIndex(getDBTableName($table));
         $this->assertNotNull($index, 'the value table keeps the index of deleted_at alone after the conversion');
         $sql = $this->groupBySql($table, $c['day'], $c['amount'], ['view_group_condition' => 'ym']);
-        $hint = 'ignore index (`' . strtolower($index) . '`)';
+        $hint = 'ignore index (' . strtolower($index) . ')';
         if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() !== 'mariadb') {
             $this->assertStringNotContainsString('ignore index', $sql, 'MySQL: as before');
             return;
