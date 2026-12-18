@@ -321,6 +321,16 @@ trait ApiDataTrait
             $custom_value->setValueDirectly(EncryptedColumns::maskValues($custom_value->value, $custom_value->custom_table));
         }
 
+        // a decimal stored by an earlier version in the exponent form ("5.0E-5") is given as plain text ("0.00005")
+        if ($custom_value instanceof CustomValue && $custom_value->custom_table instanceof \Exceedone\Exment\Model\CustomTable
+            && count(\Exceedone\Exment\Services\DecimalText::columnNames($custom_value->custom_table)) > 0) {
+            $value = $custom_value->value;
+            $plain = \Exceedone\Exment\Services\DecimalText::plainValues($value, $custom_value->custom_table);
+            if ($plain !== $value) {
+                $custom_value->setValueDirectly($plain);
+            }
+        }
+
         /** @phpstan-ignore-next-line */
         if ($request->has('dot') && boolval($request->get('dot'))) {
             $custom_value = array_dot($custom_value->toArray());
