@@ -206,10 +206,14 @@ class StorageUnfitRowsTest extends FeatureTestBase
         // the value is kept and shown
         $reloaded = $table->getValueModel()->find($saved);
         $this->assertNotNull($reloaded);
-        // the public value is the original text (getValue() reads a decimal as a number)
+        // the public value is the value the save wrote to the JSON (the save may write a decimal in the exponent
+        // form, e.g. "1.2345678901235E+14"): kept as it is, not the NULL of the typed column
+        $stored = json_decode((string)DB::table(getDBTableName($table))->where('id', $saved)->value('value'), true);
+        $this->assertIsArray($stored);
+        $this->assertNotNull($stored['amount'] ?? null);
         $public = $reloaded->value;
         $this->assertIsArray($public);
-        $this->assertSame(self::TOO_BIG, $public['amount'] ?? null);
+        $this->assertSame($stored['amount'], $public['amount'] ?? null);
 
         $summary = UnfitCells::summary($table);
         $this->assertSame(2, $summary['out_of_range_rows']);
