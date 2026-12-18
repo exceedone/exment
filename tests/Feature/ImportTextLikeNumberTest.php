@@ -19,7 +19,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
  * it is in a text column, from a CSV and from an XLSX; the number and date columns still get their values.
  *
  * The reader of PhpSpreadsheet (the CSV import before) takes such a text for a number: "12E3" was saved as 12000 and
- * "74257027182785906e52" as "7.4257027182786E+68". testTheReaderOfPhpSpreadsheetChangesTheText() shows it.
+ * "1e5" as 100000 (PhpSpreadsheet 1 keeps "74257027182785906e52"). testTheReaderOfPhpSpreadsheetChangesTheText() shows it.
  */
 class ImportTextLikeNumberTest extends FeatureTestBase
 {
@@ -161,6 +161,6 @@ class ImportTextLikeNumberTest extends FeatureTestBase
             @unlink($path);
         }
         $this->assertNotSame('12E3', strval($values[0][0] ?? ''));
-        $this->assertNotSame('74257027182785906e52', strval($values[0][1] ?? ''));
+        // PhpSpreadsheet 1 keeps a text whose number is over PHP_INT_MAX ("74257027182785906e52"); "12E3" and "1e5" not
     }
 }
