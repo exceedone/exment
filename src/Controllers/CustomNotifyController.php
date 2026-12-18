@@ -115,7 +115,7 @@ class CustomNotifyController extends AdminControllerTableBase
                 return NotifyTrigger::transKeyArray("notify.notify_trigger_options");
             });
 
-            $filter->equal('target_id', exmtrans("notify.target_id"))->select(function ($val) {
+            $filter->equal('target_id', exmtrans("notify.custom_table_id"))->select(function ($val) {
                 return CustomTable::filterList()->pluck('table_view_name', 'id');
             });
         });
