@@ -87,4 +87,48 @@ class DecimalExportFileTest extends FeatureTestBase
             }
         }
     }
+
+    /**
+     * A text that looks like a number with an exponent ("74257027182785906e52", a suuid; "12e3", "1e5") or with a
+     * leading zero ("0012") is written as the text it is, in the csv and in the xlsx; a small decimal is still a number
+     * with the format of its digits. Read with fgetcsv (the reader of PhpSpreadsheet would take the text for a number).
+     */
+    public function testATextThatLooksLikeANumberStaysTheText(): void
+    {
+        $texts = ['74257027182785906e52', '12e3', '1e5', '0012'];
+        $rows = [['id', 'value.text', 'value.dec']];
+        foreach ($texts as $index => $text) {
+            $rows[] = [$index + 1, $text, '0.00005'];
+        }
+
+        foreach (['PhpSpreadsheet' => new PhpSpreadSheet\Csv(), 'openspout' => new SpOut\Csv()] as $library => $format) {
+            $files = $this->create($format, [['name' => 'sheet1', 'outputs' => $rows]]);
+            $handle = fopen($files[0]['path'], 'rb');
+            if ($handle === false) {
+                $this->fail('the CSV is not readable');
+            }
+            $read = [];
+            while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
+                $read[] = $row;
+            }
+            fclose($handle);
+            \File::delete($files[0]['path']);
+            foreach ($texts as $index => $text) {
+                $this->assertSame($text, $read[$index + 1][1] ?? null, "$library: $text");
+                $this->assertSame('0.00005', $read[$index + 1][2] ?? null, "$library: the decimal");
+            }
+        }
+
+        $format = new PhpSpreadSheet\Xlsx();
+        $files = $this->create($format, [['name' => 'sheet1', 'outputs' => $rows]]);
+        $sheet = IOFactory::load($files[0]['path'])->getSheet(0);
+        \File::delete($files[0]['path']);
+        foreach ($texts as $index => $text) {
+            $cell = $sheet->getCell('B' . ($index + 2));
+            $this->assertSame(DataType::TYPE_STRING, $cell->getDataType(), "xlsx: $text");
+            $this->assertSame($text, $cell->getValue(), "xlsx: $text");
+            $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C' . ($index + 2))->getDataType(), 'xlsx: the decimal');
+            $this->assertSame('0.00000', $sheet->getStyle('C' . ($index + 2))->getNumberFormat()->getFormatCode(), 'xlsx: the decimal');
+        }
+    }
 }
