@@ -169,14 +169,14 @@ class LoginUser extends ModelBase implements \Illuminate\Contracts\Auth\Authenti
 
 
     // @phpstan-ignore-next-line
-    public function findForPassport($username, ?array $credentials = [])
+    public function findForPassport($username, #[\SensitiveParameter] ?array $credentials = [])
     {
         return LoginUserProvider::RetrieveByCredential(array_merge(['username' => $username], $credentials));
     }
 
 
     // @phpstan-ignore-next-line
-    public function validateForPassportPasswordGrant($password, ?array $credentials = [])
+    public function validateForPassportPasswordGrant(#[\SensitiveParameter] $password, #[\SensitiveParameter] ?array $credentials = [])
     {
         return LoginUserProvider::ValidateCredential($this, array_merge(['password' => $password], $credentials));
     }

@@ -66,17 +66,91 @@ class Auth2factorService
         return !boolval(session(Define::SYSTEM_KEY_SESSION_AUTH_2FACTOR));
     }
 
+    /** @var (\Closure(): bool)|null for the tests: whether the library of Google Authenticator is there */
+    protected static ?\Closure $googleResolver = null;
+
+    /**
+     * For the tests: answer googleAvailable() with this (null: the library is looked for again).
+     *
+     * @param (callable(): bool)|null $resolver
+     */
+    public static function resolveGoogleAvailableUsing(?callable $resolver): void
+    {
+        static::$googleResolver = is_null($resolver) ? null : \Closure::fromCallable($resolver);
+    }
+
+    /**
+     * Whether Google Authenticator can be used: its library (pragmarx/google2fa) is installed.
+     */
+    public static function googleAvailable(): bool
+    {
+        if (!is_null(static::$googleResolver)) {
+            return boolval(call_user_func(static::$googleResolver));
+        }
+        return class_exists(\PragmaRX\Google2FA\Google2FA::class);
+    }
+
+    /**
+     * The providers that can be chosen: Google Authenticator only when its library is installed.
+     *
+     * @return array<mixed>
+     */
+    public static function providerOptions(): array
+    {
+        $options = (array) Login2FactorProviderType::transKeyArray('2factor.2factor_provider_options');
+        if (!static::googleAvailable()) {
+            unset($options[Login2FactorProviderType::GOOGLE]);
+        }
+        return $options;
+    }
+
+    /**
+     * The provider that is used for the one set: Google without its library is a code by mail.
+     */
+    public static function usableProvider(?string $provider): string
+    {
+        $provider = is_nullorempty($provider) ? Login2FactorProviderType::EMAIL : strval($provider);
+        if ($provider === Login2FactorProviderType::GOOGLE && !static::googleAvailable()) {
+            return Login2FactorProviderType::EMAIL;
+        }
+        return $provider;
+    }
+
+    /**
+     * The provider set for the user (the user's own choice, else the site's), as it is stored.
+     *
+     * @param mixed $user
+     */
+    public static function chosenProviderOf($user): string
+    {
+        // a guest: always a code by mail (the rules of the guests, ISS02980), whatever the site uses
+        if (!isset($user) || ($user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestPolicy::is($user))) {
+            return Login2FactorProviderType::EMAIL;
+        }
+        $provider = $user->getSettingValue(
+            implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
+            System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
+        );
+        return is_scalar($provider) ? strval($provider) : Login2FactorProviderType::EMAIL;
+    }
+
+    /**
+     * Whether the user has Google Authenticator set, but its library is not installed (the code is
+     * sent by mail instead, and the page tells why).
+     *
+     * @param mixed $user
+     */
+    public static function googleMissingFor($user): bool
+    {
+        return static::chosenProviderOf($user) === Login2FactorProviderType::GOOGLE && !static::googleAvailable();
+    }
+
     // @phpstan-ignore-next-line
     public static function getProvider()
     {
         $user = \Exment::user();
-        // a guest: always a code by mail (the rules of the guests, ISS02980), whatever the site uses
-        $provider = $user instanceof \Exceedone\Exment\Model\LoginUser && \Exceedone\Exment\Services\Guest\GuestPolicy::is($user)
-            ? Login2FactorProviderType::EMAIL
-            : $user->getSettingValue(
-                implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
-                System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
-            );
+        // Google Authenticator without its library (pragmarx/google2fa): a code by mail
+        $provider = static::usableProvider(static::chosenProviderOf($user));
 
         if (!array_has(static::$providers, $provider)) {
             throw new \Exception("Login 2factor provider [$provider] does not exist.");
@@ -93,7 +167,7 @@ class Auth2factorService
      * @param bool $matchDelete if true, remove match records
      * @return mixed|bool
      */
-    public static function verifyCode($verify_type, $verify_code, $matchDelete = false)
+    public static function verifyCode($verify_type, #[\SensitiveParameter] $verify_code, $matchDelete = false)
     {
         $loginuser = \Admin::user();
 
@@ -133,7 +207,7 @@ class Auth2factorService
      * @return bool
      */
     // @phpstan-ignore-next-line
-    public static function addAndSendVerify($verify_type, $verify_code, $valid_period_datetime, $mail_template, $mail_prms = [])
+    public static function addAndSendVerify($verify_type, #[\SensitiveParameter] $verify_code, $valid_period_datetime, $mail_template, $mail_prms = [])
     {
         // @phpstan-ignore-next-line
         static::addVerify($verify_type, $verify_code, $valid_period_datetime);
@@ -159,7 +233,7 @@ class Auth2factorService
      * @param \Carbon\Carbon $valid_period_datetime
      * @return bool
      */
-    protected static function addVerify($verify_type, $verify_code, $valid_period_datetime)
+    protected static function addVerify($verify_type, #[\SensitiveParameter] $verify_code, $valid_period_datetime)
     {
         $loginuser = \Exment::user();
 
@@ -229,7 +303,7 @@ class Auth2factorService
     }
 
     // @phpstan-ignore-next-line
-    public static function deleteCode($verify_type, $verify_code)
+    public static function deleteCode($verify_type, #[\SensitiveParameter] $verify_code)
     {
         $loginuser = \Admin::user();
         \DB::table(SystemTableName::EMAIL_CODE_VERIFY)
