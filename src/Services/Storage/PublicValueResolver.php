@@ -220,11 +220,50 @@ final class PublicValueResolver
             } else {
                 $public = null;
             }
-            if (json_encode($expected) !== json_encode($public)) {
-                $divergent[] = (string)$name;
+            if (json_encode($expected) === json_encode($public)) {
+                continue;
             }
+            if (!array_key_exists($name, $original) && static::sameValueInAnotherForm($c['type'], $expected, $raw[$c['pcol']])) {
+                continue;
+            }
+            $divergent[] = (string)$name;
         }
         return $divergent;
+    }
+
+    /**
+     * Whether a JSON value that is not the text of its typed column is still the same value, only written
+     * in another form: "1900.00", "1.9E+3" or 1900 for a decimal column holding 1900.00000000, "007" or 7
+     * for an integer 7, "2026-01-02 00:00:00" for a date 2026-01-02, true / 1 for yes, "2026-01-02 10:00"
+     * for a datetime 2026-01-02 10:00:00. Such a row was not changed outside Exment in what it says (an
+     * import tool or an SQL that wrote the same number with its zeros): saving it writes the same value
+     * and is not refused. Only for a cell whose typed column holds a value and has no value_original
+     * entry (value_original keeps the exact JSON of the cells the typed column cannot give back, and
+     * that JSON is compared as it is). Never for a value the conversion rounds or cuts: a decimal with
+     * more than 8 fractional digits, a date with a time other than midnight, a date and time with
+     * fractions of a second or a time zone.
+     *
+     * @param mixed $json the JSON value of the cell
+     * @param mixed $typed the typed column as the driver returned it
+     */
+    private static function sameValueInAnotherForm(string $type, $json, $typed): bool
+    {
+        if ($json === null || $typed === null) {
+            return false;
+        }
+        $cell = CellConverter::convertAs($type, $json);
+        if ($cell->typed() === null || !in_array($cell->reason(), [null, 'text_form', 'json_type'], true)) {
+            return false;
+        }
+        if ($type === PhysicalColumnType::DATE
+            && !(is_string($json) && preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]00:00(?::00)?)?$/', $json))) {
+            return false;
+        }
+        if ($type === PhysicalColumnType::DATETIME
+            && !(is_string($json) && preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/', $json))) {
+            return false;
+        }
+        return PublicValueRenderer::render($type, $cell->typed()) === PublicValueRenderer::render($type, $typed);
     }
 
     /**
