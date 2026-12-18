@@ -13,6 +13,25 @@ abstract class ExistsBase extends ViewFilterBase
      */
     protected static $isConditionPassAsArray = true;
 
+    /** The values are compared with the column (= / <> / in): on a typed column, as values of its type (ViewFilterBase::typedSearchValue). */
+    protected static $comparesSearchValue = true;
+
+    /**
+     * The values of the search value: a list, or the JSON of one (as _setFilter() reads it).
+     *
+     * @param mixed $query_value
+     * @return array<int, mixed>
+     */
+    protected function searchValues($query_value): array
+    {
+        return array_values((array)jsonToArray($query_value));
+    }
+
+    protected function searchValuesAreList(): bool
+    {
+        return true;
+    }
+
     /**
      * A multi-value column is matched element by element.
      *

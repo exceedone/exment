@@ -131,12 +131,18 @@ class Date extends CustomItem
     protected function getDateUseValue($v, $format)
     {
         if (is_array($v)) {
-            // @phpstan-ignore-next-line
-            return (new \Carbon\Carbon(array_get($v, 'date')))->format($format) ?? null;
+            $v = array_get($v, 'date');
         }
 
-        // @phpstan-ignore-next-line
-        return (new \Carbon\Carbon($v))->format($format) ?? null;
+        try {
+            // @phpstan-ignore-next-line
+            return (new \Carbon\Carbon($v))->format($format) ?? null;
+        } catch (\Exception $ex) {
+            // a value that is not a date or a time ('25:00:00', '2026-13-01'): kept as it was, not a server error.
+            // The form, the API and the import refuse it (the rules of the column); a save by the model or a plugin
+            // keeps it, as the other columns keep a value of another form, and the screens show it as it is.
+            return $v;
+        }
     }
 
     // @phpstan-ignore-next-line
