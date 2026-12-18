@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\UnfitCells;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -110,6 +111,31 @@ class StorageConversionController extends AdminControllerBase
             'attestationCodes' => DrainAttestation::REQUIRED,
             'actionBase' => admin_url('storage_conversion/' . $table->id),
         ]));
+    }
+
+    /**
+     * Every row whose values do not fit the typed columns, as CSV: row id, column, reason, deleted. Read-only, like
+     * the page; never a value (UnfitCells).
+     *
+     * @param mixed $id
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     */
+    public function unfitCsv(Request $request, $id)
+    {
+        $this->authorizeSystemAdmin();
+        $table = $this->table($id);
+        $filename = 'unfit_rows_' . $table->table_name . '_' . date('YmdHis') . '.csv';
+        return response()->streamDownload(function () use ($table) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fputcsv($out, ['id', 'column', 'reason', 'deleted'], ',', '"', '');
+            UnfitCells::each($table, function (int $rowId, string $column, string $reason, bool $deleted) use ($out) {
+                fputcsv($out, [$rowId, $column, $reason, $deleted ? '1' : '0'], ',', '"', '');
+            });
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     // ------------------------------------------------------------------ actions
