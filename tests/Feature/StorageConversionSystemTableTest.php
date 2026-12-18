@@ -30,9 +30,23 @@ class StorageConversionSystemTableTest extends FeatureTestBase
     {
         parent::setUp();
         $this->initAllTest();
-        if (!TableStorage::installed() || !app(ConversionAvailability::class)->isAvailable()) {
+        // the storage jobs (an isolated database: the conversion is allowed there) or a site where it is on (the job
+        // "systables": the defaults of a new 8.0 site); elsewhere the page answers 404 to everyone
+        $isolated = \Exceedone\Exment\Tests\Support\IsolatedConversionExecutionProvider::guardsPass($this->app) && app()->environment('testing');
+        if (!TableStorage::installed() || !($isolated || app(ConversionAvailability::class)->isAvailable())) {
             $this->markTestSkipped('the conversion is not available on this site: the page answers 404 to everyone');
         }
+        $this->app->instance(ConversionAvailability::class, new class () implements ConversionAvailability {
+            public function isAvailable(): bool
+            {
+                return true;
+            }
+
+            public function missing(): array
+            {
+                return [];
+            }
+        });
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         System::clearRequestSession();
     }
