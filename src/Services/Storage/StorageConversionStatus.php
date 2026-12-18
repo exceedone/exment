@@ -58,6 +58,7 @@ final class StorageConversionStatus
     public function tables(): array
     {
         $rows = [];
+        $plugins = PluginTableStorage::plugins();
         $started = microtime(true);
         foreach (CustomTable::allRecords() as $table) {
             $storage = $this->storage($table);
@@ -66,6 +67,8 @@ final class StorageConversionStatus
                 'table_name' => (string)$table->table_name,
                 'table_view_name' => (string)$table->table_view_name,
                 'system_table' => ConversionEligibility::isSystemTable($table),
+                // created by a plugin that has not declared it is ready for the typed columns
+                'plugin_warning' => PluginTableStorage::warning($table, $plugins),
                 'storage' => $storage ? $storage->toArray() : null,
                 // rows with a value out of the range of its typed column (UnfitCells; kept a while for this list)
                 'out_of_range' => static::listsUnfitRows($storage)
@@ -145,6 +148,7 @@ final class StorageConversionStatus
             'auto_index' => $autoIndex,
             'index_outcomes' => $indexOutcomes,
             'storage' => $storage ? $storage->toArray() : null,
+            'plugin_warning' => PluginTableStorage::warning($table),
             'preflight' => [
                 'eligible' => $eligibility ? $eligibility->isEligible() : false,
                 'blockers' => $eligibility ? $eligibility->blockers() : [['code' => 'storage_not_installed']],

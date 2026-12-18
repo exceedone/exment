@@ -19,7 +19,11 @@
             <tbody>
                 @foreach($tables as $row)
                 <tr @if(!$row['system_table']) class="exm-storage-row" style="cursor: pointer;" tabindex="0" @endif>
-                    <td>{{ $row['table_view_name'] }} <small class="text-muted">({{ $row['table_name'] }})</small></td>
+                    <td>{{ $row['table_view_name'] }} <small class="text-muted">({{ $row['table_name'] }})</small>
+                        @if(!empty($row['plugin_warning']))
+                            <div class="text-warning exm-storage-plugin-warning"><small><i class="fa fa-exclamation-triangle"></i> {{ $row['plugin_warning'] }}</small></div>
+                        @endif
+                    </td>
                     @if($row['storage'])
                         <td>{{ $row['storage']['mode'] === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($row['storage']['mode'] === 'json' ? exmtrans('custom_table.storage_mode_json') : $row['storage']['mode']) }}</td>
                         <td>{{ exmtrans('storage_conversion.state_' . $row['storage']['state']) }}</td>

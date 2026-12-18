@@ -223,11 +223,21 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         require_once __DIR__ . '/../fixtures/StoragePluginProbe.php';
         $this->assertFalse(NewTableStorage::calledFromPlugin(), 'the core');
         $this->assertTrue(\App\Plugins\ExmentStorageProbe\StoragePluginProbe::calledFromPlugin(), 'a class of a plugin');
+        $this->assertNull(NewTableStorage::callingPluginNamespace(), 'the core: no plugin');
+        $this->assertSame('ExmentStorageProbe', \App\Plugins\ExmentStorageProbe\StoragePluginProbe::callingPluginNamespace(), 'the plugin is named');
         // the templates in the zip of a plugin: JSON unless its config.json asks
         $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginTemplates(null));
         $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginTemplates('json'));
         $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginTemplates('column'));
         $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginTemplates('site_default'));
+        // "storage_column_ready": the plugin writes its tables only through Exment
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginConfig([]), 'nothing said: JSON');
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginConfig(['storage_column_ready' => false]));
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginConfig(['storage_column_ready' => null]), 'a key an update took away');
+        $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginConfig(['storage_column_ready' => true]), 'ready: the site');
+        $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginConfig(['storage_column_ready' => 'true']));
+        $this->assertSame(StorageMode::JSON, NewTableStorage::forPluginConfig(['storage_column_ready' => true, 'storage_mode' => 'json']), 'ready but asks for JSON: JSON');
+        $this->assertSame(NewTableStorage::SITE_DEFAULT, NewTableStorage::forPluginConfig(['storage_mode' => 'column']), 'storage_mode column: the site');
     }
 
     public function testTheSystemSettingsPage(): void

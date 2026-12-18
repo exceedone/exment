@@ -36,6 +36,10 @@
 
 <p><a href="{{ admin_url('storage_conversion') }}">&laquo; {{ exmtrans('storage_conversion.back') }}</a></p>
 
+@if(!empty($status['plugin_warning']))
+<div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
+@endif
+
 {{-- Status --}}
 <div class="box card p-3 mb-3">
     <div class="box-header with-border border-bottom pb-2 mb-3">

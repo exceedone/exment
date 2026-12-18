@@ -63,6 +63,19 @@ class TemplateImporter
     /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
     protected $storageMode = null;
 
+    /** @var string|null the uuid of the plugin the tables this import creates are made for (PluginTableStorage) */
+    protected $creatorPlugin = null;
+
+    /**
+     * The plugin the tables this import creates are made for (the templates in the zip of a plugin). Without it, the
+     * plugin whose class called the import, if any.
+     */
+    public function setCreatorPlugin(?string $pluginUuid): self
+    {
+        $this->creatorPlugin = $pluginUuid;
+        return $this;
+    }
+
     /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
     protected $storageNotes = [];
 
@@ -89,7 +102,8 @@ class TemplateImporter
      * The mode of the tables this import creates: the explicit setter, else the submitted form field,
      * else the default of the site (NewTableStorage: every way into import() - the screen, the console,
      * the packs, MCP - follows the same setting). The tables a plugin creates (called by a class of a plugin, or the
-     * templates in the zip of a plugin) are JSON unless the plugin asks for NewTableStorage::SITE_DEFAULT.
+     * templates in the zip of a plugin) follow that setting only when the plugin says it is ready for the typed columns
+     * ("storage_column_ready": true in its config.json) or asks for NewTableStorage::SITE_DEFAULT; otherwise JSON.
      */
     protected function storageModeOfImport(): string
     {
@@ -97,10 +111,12 @@ class TemplateImporter
         if ($this->storageMode === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT) {
             return \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode();
         }
-        // the tables a plugin creates (its setup, its upgrade) are JSON unless it asks: a plugin may read and write
-        // the JSON of its own tables straight (ISS00064 D-7)
+        // the tables a plugin creates (its setup, its upgrade): JSON unless its config.json says it is ready for the
+        // typed columns - a plugin that cannot be checked may write the JSON of its own tables straight (ISS00064 D-7)
         if (is_null($this->storageMode) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
-            return \Exceedone\Exment\Enums\StorageMode::JSON;
+            return \Exceedone\Exment\Services\Storage\NewTableStorage::forCallingPlugin() === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT
+                ? \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode()
+                : \Exceedone\Exment\Enums\StorageMode::JSON;
         }
         return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
     }
@@ -1121,6 +1137,14 @@ class TemplateImporter
 
         TemplateSuuids::reset();
         System::clearCache();
+
+        // the plugin the new tables are made for: the page of the conversion warns about them when it is not ready
+        $creator = $this->creatorPlugin;
+        if (is_null($creator) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+            $plugin = \Exceedone\Exment\Services\Storage\PluginTableStorage::callingPlugin();
+            $creator = $plugin ? strval($plugin->uuid) : null;
+        }
+        \Exceedone\Exment\Services\Storage\PluginTableStorage::recordCreator($createdTableNames, $creator);
 
         // tables created as physical: the schema is complete here, before any data of the template is loaded
         $this->initializeCreatedAsPhysical($createdTableNames);

@@ -16,6 +16,11 @@ class StoragePluginProbe
         return NewTableStorage::calledFromPlugin();
     }
 
+    public static function callingPluginNamespace(): ?string
+    {
+        return NewTableStorage::callingPluginNamespace();
+    }
+
     /**
      * @param array<string, mixed> $json
      */

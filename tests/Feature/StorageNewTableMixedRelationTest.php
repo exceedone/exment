@@ -210,8 +210,9 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
     /**
      * The tables a plugin creates (its setup imports a template) are JSON even when the site makes columns: a plugin may
-     * read and write the JSON of its own tables straight (D-7). A plugin that asks for the default of the site gets it;
-     * a table the user creates follows the site.
+     * read and write the JSON of its own tables straight (D-7). A plugin whose config.json says "storage_column_ready":
+     * true (kept in its options by the installer), or that asks for the default of the site, gets the site's; one that
+     * says it is ready but asks for "storage_mode": "json" keeps JSON; a table the user creates follows the site.
      */
     public function testAPluginCreatesJsonTablesUnlessItAsks(): void
     {
@@ -234,5 +235,49 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
 
         (new TemplateImporter())->import($template('hyb_usr_c_' . $suffix));
         $this->assertSame(StorageMode::PHYSICAL, TableStorage::fresh($this->fresh('hyb_usr_c_' . $suffix))->mode(), 'the user: the site');
+
+        // the plugin installed: what its config.json says decides
+        $cases = [
+            'n' => [['storage_column_ready' => null], StorageMode::JSON, 'installed, nothing said: JSON'],
+            'r' => [['storage_column_ready' => true], StorageMode::PHYSICAL, 'ready: the site'],
+            'o' => [['storage_column_ready' => true, 'storage_mode' => 'json'], StorageMode::JSON, 'ready, but asks for JSON: JSON'],
+        ];
+        $plugin = new \Exceedone\Exment\Model\Plugin();
+        $plugin->plugin_name = 'ExmentStorageProbe';
+        $plugin->plugin_view_name = 'Storage probe';
+        $plugin->uuid = 'b6f0e3a2-3257-4c1d-9e8a-80a0c0d0e0f0';
+        $plugin->author = 'Exment';
+        $plugin->version = '1.0.0';
+        $plugin->plugin_types = 'page';
+        $plugin->active_flg = true;
+        try {
+            foreach ($cases as $key => [$options, $mode, $label]) {
+                $plugin->options = $options;
+                $plugin->save();
+                \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($template('hyb_plg_' . $key . '_' . $suffix));
+                $made = $this->fresh('hyb_plg_' . $key . '_' . $suffix);
+                $this->assertSame($mode, TableStorage::fresh($made)->mode(), $label);
+
+                // the plugin that created it is kept, and the page of the conversion warns unless the plugin is ready
+                $this->assertSame($plugin->uuid, $made->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION), $label . ': the creator is kept');
+                $warning = \Exceedone\Exment\Services\Storage\PluginTableStorage::warning($made);
+                if ($key === 'r') {
+                    $this->assertNull($warning, 'ready: no warning');
+                } else {
+                    $this->assertSame(strval(exmtrans('storage_conversion.plugin_not_ready', ['plugin' => 'Storage probe'])), $warning, $label . ': warned');
+                }
+                $row = collect(app(\Exceedone\Exment\Services\Storage\StorageConversionStatus::class)->tables())->firstWhere('table_name', $made->table_name);
+                $this->assertSame($warning, $row['plugin_warning'] ?? null, $label . ': the same in the list');
+                $this->assertSame($warning, app(\Exceedone\Exment\Services\Storage\StorageConversionStatus::class)->table($made)['plugin_warning'], $label . ': and on the page of the table');
+            }
+            // a table the user created: no creator, no warning
+            $userTable = $this->fresh('hyb_usr_c_' . $suffix);
+            $this->assertNull($userTable->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION));
+            $this->assertNull(\Exceedone\Exment\Services\Storage\PluginTableStorage::warning($userTable));
+            // a plugin with no row (the first imports above): nothing to keep
+            $this->assertNull($this->fresh('hyb_plg_j_' . $suffix)->getOption(\Exceedone\Exment\Services\Storage\PluginTableStorage::CREATOR_OPTION));
+        } finally {
+            $plugin->delete();
+        }
     }
 }
