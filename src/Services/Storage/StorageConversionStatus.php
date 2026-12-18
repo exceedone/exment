@@ -164,6 +164,10 @@ final class StorageConversionStatus
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
             'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
+            // back in provisioned by a cancel of this generation, and the staging cleanup of it not finished: the typed
+            // columns may still hold values, so the return to JSON (deprovision) waits for the cleanup
+            'cleanup_needed' => $state === \Exceedone\Exment\Enums\StorageState::PROVISIONED
+                && static::cleanupNeeded((int)$table->id, $generation, $runs[StagingCleanup::KIND] ?? null),
             // the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells)
             'unfit' => static::listsUnfitRows($storage) ? UnfitCells::summary($table) : null,
         ];
@@ -202,6 +206,29 @@ final class StorageConversionStatus
             ->whereColumn('from_state', '<>', 'to_state')
             ->orderByDesc('id')->value('from_state');
         return $from === \Exceedone\Exment\Enums\StorageState::INITIALIZING;
+    }
+
+    /**
+     * Whether the table came back to provisioned by a cancel (from a dual-write state) at this generation and the staging
+     * cleanup of the generation has not completed: the typed columns of the rows written during dual-write still hold
+     * values, and deprovision refuses until the cleanup emptied them. From the history alone (no scan of the table); a
+     * table that never dual-wrote needs no cleanup. No history: false (the server still refuses a column with values).
+     *
+     * @param array<string, mixed>|null $cleanupRun the cleanup run of the generation, as in the status
+     */
+    public static function cleanupNeeded(int $tableId, int $generation, ?array $cleanupRun): bool
+    {
+        if ($cleanupRun !== null && $cleanupRun['status'] === StorageRunRepository::STATUS_COMPLETED) {
+            return false;
+        }
+        if (!DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
+            return false;
+        }
+        return DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
+            ->where('to_state', \Exceedone\Exment\Enums\StorageState::PROVISIONED)
+            ->where('to_generation', $generation)
+            ->whereIn('from_state', \Exceedone\Exment\Enums\StorageState::dualWriteStates())
+            ->exists();
     }
 
     /**

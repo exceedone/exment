@@ -40,6 +40,12 @@ class PhysicalSchemaManager
     public const SQLSRV_MAX_INDEXES = 999;
     public const SQLSRV_MAX_KEY_BYTES = 1700;
 
+    /**
+     * The code (details 'code') of the refusal of dropEmptyStagingColumns() when a staging column still holds values: after a
+     * cancelled conversion the staging cleanup comes first. The screen says so in the user's language.
+     */
+    public const REFUSAL_HOLDS_VALUES = 'staging_holds_values';
+
     /** @var ConversionAvailability */
     private $availability;
 
@@ -995,14 +1001,14 @@ class PhysicalSchemaManager
                 throw new StorageConversionException("$name is not a staging column of this code; nothing dropped", ['column' => $live]);
             }
             if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
-                throw new StorageConversionException("$name holds values; nothing dropped", []);
+                throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }
         if (($plan->valueOriginal()['action'] ?? null) === 'exists') {
             $name = PhysicalNaming::VALUE_ORIGINAL;
             if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
-                throw new StorageConversionException("$name holds values; nothing dropped", []);
+                throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }
