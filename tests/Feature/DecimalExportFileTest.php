@@ -146,7 +146,9 @@ class DecimalExportFileTest extends FeatureTestBase
         }
         $datalist = [['name' => 'sheet1', 'outputs' => $rows, 'textColumns' => [1]]];
 
-        $files = $this->create(new PhpSpreadSheet\Csv(), $datalist);
+        // the format is kept while its file is read: its temporary folder goes with it
+        $csvFormat = new PhpSpreadSheet\Csv();
+        $files = $this->create($csvFormat, $datalist);
         $handle = fopen($files[0]['path'], 'rb');
         if ($handle === false) {
             $this->fail('the CSV is not readable');
