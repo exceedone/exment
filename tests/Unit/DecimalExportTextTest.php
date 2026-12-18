@@ -38,8 +38,8 @@ class DecimalExportTextTest extends UnitTestBase
         }
         $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('A1')->getDataType());
         $this->assertEqualsWithDelta(0.00005, $sheet->getCell('A1')->getValue(), 1e-12);
-        $this->assertSame('0.00005', $sheet->getCell('A1')->getFormattedValue());
-        $this->assertSame('0.00000001', $sheet->getCell('B1')->getFormattedValue());
+        $this->assertSame('0.00000', $sheet->getCell('A1')->getStyle()->getNumberFormat()->getFormatCode());
+        $this->assertSame('0.00000000', $sheet->getCell('B1')->getStyle()->getNumberFormat()->getFormatCode());
         $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('C1')->getDataType());
         // more digits than a float holds: the text of its digits
         $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('D1')->getDataType());

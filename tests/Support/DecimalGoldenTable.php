@@ -341,9 +341,15 @@ trait DecimalGoldenTable
                     } elseif ($cell === null) {
                         $failures[] = "$at / xlsx: no cell";
                     } else {
-                        $shown = (string)$cell['shown'];
-                        if (stripos($shown, 'e') !== false || abs(floatval($cell['value']) - floatval($expected)) > abs(floatval($expected)) * 1e-12) {
+                        if (abs(floatval($cell['value']) - floatval($expected)) > abs(floatval($expected)) * 1e-12) {
                             $failures[] = "$at / xlsx: expected $expected, got " . var_export($cell, true);
+                        }
+                        // a number PHP writes in the exponent form: the number format of its digits (Excel's General
+                        // would show 5E-05); the format code is read, not the text PhpSpreadsheet makes of it
+                        $point = strpos($expected, '.');
+                        $format = $point === false ? '0' : '0.' . str_repeat('0', strlen($expected) - $point - 1);
+                        if (is_float($cell['value']) && stripos((string)$cell['value'], 'e') !== false && $cell['format'] !== $format) {
+                            $failures[] = "$at / xlsx: the format $format expected, got " . var_export($cell, true);
                         }
                         // a number cell, except a number of more digits than a float holds (the text of its digits)
                         if (abs(floatval($expected)) < 1e14 && $cell['type'] !== DataType::TYPE_NUMERIC) {
@@ -449,7 +455,7 @@ trait DecimalGoldenTable
         return $rows;
     }
 
-    /** @return array<int, array<string, array{type: string, value: mixed, shown: string}>> row id => column => cell */
+    /** @return array<int, array<string, array{type: string, value: mixed, format: string}>> row id => column => cell */
     protected function goldenXlsxRows(CustomTable $table): array
     {
         $format = new PhpSpreadSheet\Xlsx();
@@ -482,7 +488,8 @@ trait DecimalGoldenTable
             foreach (array_keys(static::$goldenColumns) as $column) {
                 $cell = $named['value.' . $column] ?? null;
                 if ($cell !== null && $cell->getValue() !== null && $cell->getValue() !== '') {
-                    $rows[$id][$column] = ['type' => $cell->getDataType(), 'value' => $cell->getValue(), 'shown' => (string)$cell->getFormattedValue()];
+                    $rows[$id][$column] = ['type' => $cell->getDataType(), 'value' => $cell->getValue(),
+                        'format' => (string)$cell->getStyle()->getNumberFormat()->getFormatCode()];
                 }
             }
         }

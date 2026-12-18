@@ -67,7 +67,9 @@ class DecimalExportFileTest extends FeatureTestBase
             foreach ($sheets as $name) {
                 $datalist[] = ['name' => $name, 'outputs' => $this->rows()];
             }
-            $files = $this->create(new PhpSpreadSheet\Xlsx(), $datalist);
+            // the format is kept while its file is read: its temporary folder goes with it
+            $format = new PhpSpreadSheet\Xlsx();
+            $files = $this->create($format, $datalist);
             $book = IOFactory::load($files[0]['path']);
             \File::delete($files[0]['path']);
             $this->assertSame($sheets, $book->getSheetNames(), $case);
@@ -75,9 +77,12 @@ class DecimalExportFileTest extends FeatureTestBase
                 $sheet = $book->getSheetByName($name);
                 $this->assertNotNull($sheet, "$case: $name");
                 $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell('B2')->getDataType(), "$case: $name");
-                $this->assertSame('0.00005', $sheet->getCell('B2')->getFormattedValue(), "$case: $name");
-                $this->assertSame('0.00000001', $sheet->getCell('C2')->getFormattedValue(), "$case: $name");
-                $this->assertSame('-0.00012', $sheet->getCell('B3')->getFormattedValue(), "$case: $name");
+                // the format code in the file (Excel shows the number with it), not the text PhpSpreadsheet makes of it
+                $this->assertEqualsWithDelta(0.00005, $sheet->getCell('B2')->getValue(), 1e-12, "$case: $name");
+                $this->assertSame('0.00000', $sheet->getCell('B2')->getStyle()->getNumberFormat()->getFormatCode(), "$case: $name");
+                $this->assertSame('0.00000000', $sheet->getCell('C2')->getStyle()->getNumberFormat()->getFormatCode(), "$case: $name");
+                // -0.00012 is written by PHP without the exponent: a number as before
+                $this->assertEqualsWithDelta(-0.00012, $sheet->getCell('B3')->getValue(), 1e-12, "$case: $name");
                 $this->assertEquals(12.5, $sheet->getCell('D2')->getValue(), "$case: $name");
             }
         }
