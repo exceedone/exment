@@ -245,13 +245,15 @@ class StorageTypedSearchValueTest extends ApiTestBase
         $exists = ViewFilterBase::make(FilterOption::SELECT_EXISTS, $item);
         $this->assertNotNull($exists);
         $query = $table->getValueQuery();
-        $exists->setFilter($query, ['5', '-3']);
+        // the filter sets its condition on the query of the builder
+        $exists->setFilter($query->getQuery(), ['5', '-3']);
         $this->assertStringContainsString($this->typedColumn('n'), $query->toSql());
         $this->assertSame([1, 2], $this->rowsOf($query));
 
         // one value is no number: the whole condition reads the JSON key
         $query = $table->getValueQuery();
-        $exists->setFilter($query, ['5', 'x']);
+        // the filter sets its condition on the query of the builder
+        $exists->setFilter($query->getQuery(), ['5', 'x']);
         $this->assertStringNotContainsString($this->typedColumn('n'), $query->toSql());
     }
 
