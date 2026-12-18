@@ -82,6 +82,24 @@ class RouteOAuthServiceProvider extends ServiceProvider
             ]);
         });
 
+        // v7 (Passport 12) also answered "/oauth/token" without the prefix (Passport's own route,
+        // with its "throttle"); 8.0 stops Passport's own routes (ExmentServiceProvider), and the
+        // API clients of a site with a prefix that called that URL got a 404 after the update.
+        // Only this one comes back, with the same middleware as "<api>/oauth/token" (the IP
+        // filter, the maintenance, the log) and v7's throttle. The other routes of Passport under
+        // "/oauth" (authorize, tokens, clients, ...) did not work with the login of Exment in v7
+        // and are not registered.
+        if (RoutePrefixes::hasLegacyOAuthTokenPath()) {
+            $options = $this->getOauthAnonymousOptions();
+            $options['prefix'] = 'oauth';
+            $options['middleware'] = array_merge((array)$options['middleware'], [\Illuminate\Routing\Middleware\ThrottleRequests::class . ':60,1']);
+            Route::group($options, function ($router) {
+                $router->post('/token', [
+                    'uses' => 'AccessTokenController@issueToken',
+                ]);
+            });
+        }
+
         Route::group($this->getOauthDefaultOptions(), function ($router) {
             $router->get('/tokens', [
                 'uses' => 'AuthorizedAccessTokenController@forUser',

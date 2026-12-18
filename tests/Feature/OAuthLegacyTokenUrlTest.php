@@ -1,0 +1,306 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Middleware\LogOperation;
+use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Providers\RouteOAuthServiceProvider;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
+use Exceedone\Exment\Services\MaintenanceMode;
+use Exceedone\Exment\Services\Site\RoutePrefixes;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Route;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * v7 (Passport 12) answered "/oauth/token" without the prefix too (Passport's own route); 8.0 stops
+ * Passport's own routes, and the API clients of a site with a prefix ("admin") that called that URL
+ * got a 404 after the update. Only POST "/oauth/token" comes back, with the middleware of
+ * "<api>/oauth/token" (the IP filter, the maintenance, the log) and v7's throttle; nothing else
+ * of Passport under "/oauth".
+ */
+class OAuthLegacyTokenUrlTest extends ApiTestBase
+{
+    use DatabaseTransactions;
+
+    protected const LEGACY = '/oauth/token';
+
+    /** @var array<string, mixed> */
+    protected array $configBefore = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        $this->configBefore = [
+            'admin.route.prefix' => config('admin.route.prefix'),
+            'exment.api_route_prefix' => config('exment.api_route_prefix'),
+            'exment.features_locked' => config('exment.features_locked'),
+            'exment.maintenance_operator_file' => config('exment.maintenance_operator_file'),
+        ];
+        if (!RoutePrefixes::hasLegacyOAuthTokenPath() || !System::api_available()) {
+            $this->markTestSkipped('the test site has no prefix of the API, or no API');
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        config($this->configBefore);
+        LogPrivacy::$storeInput = null;
+        System::api_ip_filters('');
+        System::clearCache();
+        System::clearRequestSession();
+        MaintenanceMode::reset();
+        Features::reset();
+        parent::tearDown();
+    }
+
+    /**
+     * @param array<string, mixed> $server
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    protected function passwordToken(string $url, array $server = [])
+    {
+        [$client_id, $client_secret] = $this->getClientIdAndSecret();
+        return $this->withServerVariables($server)->post($url, [
+            'grant_type' => 'password',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'username' => 'admin',
+            'password' => 'adminadmin',
+            'scope' => implode(' ', ApiScope::arrays()),
+        ]);
+    }
+
+    protected function routeOf(string $method, string $path): \Illuminate\Routing\Route
+    {
+        return Route::getRoutes()->match(Request::create($path, $method));
+    }
+
+    /**
+     * The routes RouteOAuthServiceProvider::map() registers, in a router of its own.
+     *
+     * @return string[] "METHOD uri"
+     */
+    protected function mappedRoutes(): array
+    {
+        $original = Route::getFacadeRoot();
+        $router = new Router(app('events'), app());
+        Route::swap($router);
+        try {
+            (new RouteOAuthServiceProvider(app()))->map();
+        } finally {
+            Route::swap($original);
+        }
+        $routes = [];
+        foreach ($router->getRoutes()->getRoutes() as $route) {
+            foreach ($route->methods() as $method) {
+                $routes[] = $method . ' ' . trim($route->uri(), '/');
+            }
+        }
+        return $routes;
+    }
+
+    public function testTheTokenIsIssuedAtTheUrlOfV7(): void
+    {
+        $tokens = $this->passwordToken(self::LEGACY)->assertOk()->json();
+        $this->assertSame('Bearer', $tokens['token_type']);
+        $this->assertNotEmpty($tokens['access_token']);
+        $this->assertNotEmpty($tokens['refresh_token']);
+
+        // the token calls the API (under the prefix, as in v7)
+        $this->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
+            ->get(exment_api_urls('api', 'me'))
+            ->assertOk();
+
+        // the refresh token at the same URL
+        [$client_id, $client_secret] = $this->getClientIdAndSecret();
+        $refreshed = $this->post(self::LEGACY, [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'refresh_token' => $tokens['refresh_token'],
+        ])->assertOk()->json();
+        $this->assertNotSame($tokens['access_token'], $refreshed['access_token']);
+
+        // the API key of the client too
+        [$client_id, $client_secret, $api_key] = $this->getClientIdAndSecretAndKey();
+        $this->post(self::LEGACY, [
+            'grant_type' => 'api_key',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'api_key' => $api_key,
+            'scope' => implode(' ', ApiScope::arrays()),
+        ])->assertOk();
+
+        // the URL with the prefix answers as before
+        $this->passwordToken(exment_api_urls('oauth', 'token'))->assertOk();
+    }
+
+    public function testTheSameMiddlewareAsWithThePrefixAndTheThrottleOfV7(): void
+    {
+        $legacy = $this->routeOf('POST', self::LEGACY);
+        $prefixed = $this->routeOf('POST', RoutePrefixes::apiBasePath('oauth/token'));
+        $this->assertNotSame(trim($legacy->uri(), '/'), trim($prefixed->uri(), '/'));
+        $this->assertSame('oauth/token', trim($legacy->uri(), '/'));
+        $this->assertSame($prefixed->getActionName(), $legacy->getActionName());
+        $this->assertContains('adminapi_anonymous', $prefixed->middleware());
+        $this->assertSame(
+            array_merge($prefixed->middleware(), [ThrottleRequests::class . ':60,1']),
+            $legacy->middleware()
+        );
+    }
+
+    public function testNothingElseOfPassportIsUnderOauth(): void
+    {
+        $refused = [
+            ['GET', '/oauth/authorize'],
+            ['POST', '/oauth/authorize'],
+            ['DELETE', '/oauth/authorize'],
+            ['POST', '/oauth/token/refresh'],
+            ['GET', '/oauth/token/refresh'],
+            ['GET', '/oauth/tokens'],
+            ['DELETE', '/oauth/tokens/abc'],
+            ['GET', '/oauth/clients'],
+            ['POST', '/oauth/clients'],
+            ['PUT', '/oauth/clients/abc'],
+            ['DELETE', '/oauth/clients/abc'],
+            ['GET', '/oauth/scopes'],
+            ['GET', '/oauth/personal-access-tokens'],
+            ['POST', '/oauth/personal-access-tokens'],
+            ['DELETE', '/oauth/personal-access-tokens/abc'],
+        ];
+        foreach ($refused as [$method, $path]) {
+            try {
+                $route = $this->routeOf($method, $path);
+                $this->fail($method . ' ' . $path . ' is a route: ' . $route->uri());
+            } catch (NotFoundHttpException $e) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        // GET of the token URL is not a route (only POST), as in v7
+        try {
+            $this->routeOf('GET', self::LEGACY);
+            $this->fail('GET ' . self::LEGACY . ' is a route');
+        } catch (MethodNotAllowedHttpException $e) {
+            $this->addToAssertionCount(1);
+        }
+        $this->get('/oauth/authorize')->assertNotFound();
+        $this->get('/oauth/clients')->assertNotFound();
+        $this->assertNotSame(200, $this->get(self::LEGACY)->getStatusCode());
+    }
+
+    public function testTheRouteIsOnlyThereWithAPrefixAndTheApi(): void
+    {
+        // with the prefix of the API: POST oauth/token, and nothing else outside the prefix
+        $routes = $this->mappedRoutes();
+        $this->assertContains('POST oauth/token', $routes);
+        $outside = array_filter($routes, function ($route) {
+            return str_contains($route, ' oauth/');
+        });
+        $this->assertSame(['POST oauth/token'], array_values($outside));
+        $this->assertContains('POST ' . trim(RoutePrefixes::apiBasePath('oauth/token'), '/'), $routes);
+
+        // no prefix of the API: "oauth/token" is the route of the API itself, once
+        config(['exment.api_route_prefix' => '']);
+        $this->assertFalse(RoutePrefixes::hasLegacyOAuthTokenPath());
+        $routes = $this->mappedRoutes();
+        $this->assertSame(1, count(array_keys($routes, 'POST oauth/token', true)));
+        $this->assertNotContains('GET oauth/token', $routes);
+        config(['exment.api_route_prefix' => $this->configBefore['exment.api_route_prefix']]);
+
+        // the API not used: no route of OAuth at all
+        System::api_available(false);
+        System::clearCache();
+        $this->assertSame([], $this->mappedRoutes());
+        System::api_available(true);
+        System::clearCache();
+    }
+
+    public function testTheIpFilterOfTheApi(): void
+    {
+        System::api_ip_filters('192.0.2.0/24');
+        System::clearCache();
+
+        foreach ([self::LEGACY, exment_api_urls('oauth', 'token')] as $url) {
+            System::clearRequestSession();
+            $this->passwordToken($url, ['REMOTE_ADDR' => '198.51.100.7'])->assertStatus(400);
+            System::clearRequestSession();
+            $this->passwordToken($url, ['REMOTE_ADDR' => '192.0.2.5'])->assertOk();
+        }
+    }
+
+    public function testTheMaintenance(): void
+    {
+        config(['exment.features_locked' => '']);
+        config(['exment.maintenance_operator_file' => storage_path('framework/exment-maintenance-legacy-token-' . getmypid() . '.json')]);
+        $settings = Features::settings();
+        $settings[MaintenanceMode::FEATURE] = ['enabled' => true, 'role_groups' => null, 'menu' => true];
+        System::features($settings);
+        System::maintenance([]);
+        System::clearRequestSession();
+        Features::reset();
+        MaintenanceMode::reset();
+
+        // getting a token is stopped too
+        MaintenanceMode::start();
+        MaintenanceMode::save(['api' => MaintenanceMode::API_STOP]);
+        MaintenanceMode::reset();
+        foreach ([self::LEGACY, exment_api_urls('oauth', 'token')] as $url) {
+            System::clearRequestSession();
+            $this->assertNull($this->passwordToken($url)->json('access_token'), $url);
+            $this->passwordToken($url)->assertStatus(503);
+        }
+
+        System::maintenance([]);
+        MaintenanceMode::reset();
+    }
+
+    public function testTheSecretsAreNotInTheOperationLog(): void
+    {
+        // the masks of "oauth/*" at the URL without the prefix too
+        foreach (['client_secret', 'client_id', 'api_key', 'password', 'refresh_token'] as $key) {
+            $this->assertContains($key, LogOperation::getHideColumnsByPath('oauth/token'), $key);
+        }
+
+        // with "keep the input in the logs" on (the values are kept, the secrets masked)
+        LogPrivacy::$storeInput = true;
+        [$client_id, $client_secret, $api_key] = $this->getClientIdAndSecretAndKey();
+        $tokens = $this->passwordToken(self::LEGACY)->assertOk()->json();
+        $this->post(self::LEGACY, [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'refresh_token' => $tokens['refresh_token'],
+        ]);
+        $this->post(self::LEGACY, [
+            'grant_type' => 'api_key',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'api_key' => $api_key,
+        ]);
+        LogWriter::flush();
+
+        $rows = OperationLog::query()->where('path', 'oauth/token')->get();
+        $this->assertGreaterThanOrEqual(3, $rows->count(), 'the requests are in the log');
+        foreach ([$client_secret, 'adminadmin', $api_key, $tokens['refresh_token']] as $secret) {
+            $this->assertSame(0, OperationLog::query()->where('input', 'like', '%' . $secret . '%')->count());
+        }
+        /** @var OperationLog|null $first */
+        $first = $rows->first();
+        $this->assertNotNull($first);
+        $input = json_decode(strval($first->input), true);
+        $this->assertIsArray($input);
+        $this->assertSame('password', $input['grant_type'] ?? null, 'the input is kept');
+        $this->assertNotSame($client_secret, $input['client_secret'] ?? null);
+        $this->assertNotSame('adminadmin', $input['password'] ?? null);
+    }
+}
