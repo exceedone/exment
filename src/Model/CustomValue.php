@@ -196,9 +196,12 @@ abstract class CustomValue extends ModelBase
                     );
                 }
             }
-            $this->storageWriteContext = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
+            $this->storageWriteContext = $context = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
             try {
-                return parent::save($options);
+                $saved = parent::save($options);
+                // a value its typed column cannot hold (a plugin or an import around the validation): logged with the row id
+                \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($table, $this->id, $context->reasons());
+                return $saved;
             } finally {
                 $this->storageWriteContext = null;
             }
