@@ -300,7 +300,9 @@ class StorageParityOperationsTest extends ApiTestBase
         foreach ($this->names as $side => $name) {
             $text = str_replace([getDBTableName($name), $name], ['<db>', '<table>'], $text);
         }
-        return $this->short((string)preg_replace('/exm__[0-9a-f]+/', '<db>', $text), 300);
+        // the names of the classes of the models and of their relations are made of the hash of the table
+        $text = (string)preg_replace(['/exm__[0-9a-f]+/', '/Class_[0-9a-f]+/', '/pivot__[0-9a-f_]+/'], ['<db>', 'Class_<hash>', 'pivot__<hash>'], $text);
+        return $this->short($text, 300);
     }
 
     private function short(string $text, int $max = 120): string

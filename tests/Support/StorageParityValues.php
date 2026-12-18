@@ -188,7 +188,9 @@ final class StorageParityValues
     /**
      * The columns of a parity table (template form: column_name, column_type, options). Every column type, the
      * multi-valued variants, a calc column (a decimal with a formula), an auto number. Search ("index_enabled",
-     * "freeword_search") on every column that may have it.
+     * "freeword_search") on 10 columns of different types, not on all: each one has a generated index column of
+     * nvarchar(768) (3,072 bytes), and with them on every column the row is over the 65,535 bytes of MySQL, so the
+     * table is made JSON in place of typed columns (NewTableStorage M3, row_size_exceeded).
      *
      * @param string $selectTarget the name of the table the select_table columns point to
      * @return array<int, array{0: string, 1: string, 2: array<string, mixed>}>
@@ -200,30 +202,30 @@ final class StorageParityValues
             ['c_text', ColumnType::TEXT, $index],
             ['c_textarea', ColumnType::TEXTAREA, []],
             ['c_editor', ColumnType::EDITOR, []],
-            ['c_url', ColumnType::URL, $index],
+            ['c_url', ColumnType::URL, []],
             ['c_email', ColumnType::EMAIL, $index],
             ['c_integer', ColumnType::INTEGER, $index],
             ['c_decimal', ColumnType::DECIMAL, $index + ['decimal_digit' => '8']],
             ['c_currency', ColumnType::CURRENCY, $index + ['decimal_digit' => '2', 'currency_symbol' => 'JPY1']],
             ['c_date', ColumnType::DATE, $index],
-            ['c_time', ColumnType::TIME, $index],
+            ['c_time', ColumnType::TIME, []],
             ['c_datetime', ColumnType::DATETIME, $index],
             ['c_select', ColumnType::SELECT, $index + ['select_item' => self::SELECT_ITEMS]],
-            ['c_valtext', ColumnType::SELECT_VALTEXT, $index + ['select_item_valtext' => self::SELECT_VALTEXT_ITEMS]],
+            ['c_valtext', ColumnType::SELECT_VALTEXT, ['select_item_valtext' => self::SELECT_VALTEXT_ITEMS]],
             ['c_seltable', ColumnType::SELECT_TABLE, $index + ['select_target_table_name' => $selectTarget]],
             ['c_user', ColumnType::USER, $index + ['showing_all_user_organizations' => '1']],
-            ['c_org', ColumnType::ORGANIZATION, $index + ['showing_all_user_organizations' => '1']],
-            ['c_yesno', ColumnType::YESNO, $index],
-            ['c_boolean', ColumnType::BOOLEAN, $index + ['true_value' => 'ok', 'true_label' => 'OK', 'false_value' => 'ng', 'false_label' => 'NG']],
-            ['c_autonum', ColumnType::AUTO_NUMBER, $index + ['auto_number_type' => 'format', 'auto_number_format' => 'AN-${id}']],
+            ['c_org', ColumnType::ORGANIZATION, ['showing_all_user_organizations' => '1']],
+            ['c_yesno', ColumnType::YESNO, []],
+            ['c_boolean', ColumnType::BOOLEAN, ['true_value' => 'ok', 'true_label' => 'OK', 'false_value' => 'ng', 'false_label' => 'NG']],
+            ['c_autonum', ColumnType::AUTO_NUMBER, ['auto_number_type' => 'format', 'auto_number_format' => 'AN-${id}']],
             ['c_image', ColumnType::IMAGE, []],
             ['c_file', ColumnType::FILE, []],
             ['c_calc', ColumnType::DECIMAL, ['decimal_digit' => '2', 'calc_formula' => '${value:c_integer} * 2']],
             ['m_select', ColumnType::SELECT, $index + ['select_item' => self::SELECT_ITEMS, 'multiple_enabled' => '1']],
-            ['m_valtext', ColumnType::SELECT_VALTEXT, $index + ['select_item_valtext' => self::SELECT_VALTEXT_ITEMS, 'multiple_enabled' => '1']],
-            ['m_seltable', ColumnType::SELECT_TABLE, $index + ['select_target_table_name' => $selectTarget, 'multiple_enabled' => '1']],
-            ['m_user', ColumnType::USER, $index + ['showing_all_user_organizations' => '1', 'multiple_enabled' => '1']],
-            ['m_org', ColumnType::ORGANIZATION, $index + ['showing_all_user_organizations' => '1', 'multiple_enabled' => '1']],
+            ['m_valtext', ColumnType::SELECT_VALTEXT, ['select_item_valtext' => self::SELECT_VALTEXT_ITEMS, 'multiple_enabled' => '1']],
+            ['m_seltable', ColumnType::SELECT_TABLE, ['select_target_table_name' => $selectTarget, 'multiple_enabled' => '1']],
+            ['m_user', ColumnType::USER, ['showing_all_user_organizations' => '1', 'multiple_enabled' => '1']],
+            ['m_org', ColumnType::ORGANIZATION, ['showing_all_user_organizations' => '1', 'multiple_enabled' => '1']],
             ['m_image', ColumnType::IMAGE, ['multiple_enabled' => '1']],
             ['m_file', ColumnType::FILE, ['multiple_enabled' => '1']],
         ];
