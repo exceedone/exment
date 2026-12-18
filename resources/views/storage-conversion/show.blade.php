@@ -232,7 +232,7 @@
         @if(!$unfit['complete'])
             <p class="text-muted">{{ exmtrans('storage_conversion.unfit_partial', ['count' => \Exceedone\Exment\Services\Storage\UnfitCells::PAGE_SCAN_LIMIT]) }}</p>
         @endif
-        <p><a href="{{ $actionBase }}/unfit_rows" class="sc-unfit-csv"><i class="fa fa-download"></i> {{ exmtrans('storage_conversion.unfit_csv') }}</a></p>
+        <p><a href="{{ $actionBase }}/unfit_rows" class="sc-unfit-csv" target="_blank" rel="noopener" download><i class="fa fa-download"></i> {{ exmtrans('storage_conversion.unfit_csv') }}</a></p>
         @if($status['l5_report'])
             <p><small class="text-muted">{{ exmtrans('storage_conversion.unfit_not_in_version') }}</small></p>
         @endif
