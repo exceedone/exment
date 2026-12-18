@@ -614,7 +614,7 @@ return [
         'data_optimistic_lock' => 'Speichern über eine neuere Fassung verhindern',
         'storage_new_table_mode' => 'Speicherung neuer Tabellen',
         'storage_new_table_mode_options' => [
-            'column' => 'Spalten (empfohlen)',
+            'column' => 'Physische Spalten (empfohlen)',
             'json' => 'JSON (wie bisher)',
         ],
         'storage_new_table_mode_env' => '%s (festgelegt durch EXMENT_STORAGE_NEW_TABLE_MODE in .env; der Server bestimmt es, hier nicht änderbar)',
@@ -2693,11 +2693,11 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
     'custom_table' => [
         'storage_mode' => 'Speichermodus',
         'storage_mode_json' => 'JSON',
-        'storage_mode_physical' => 'Spalten',
+        'storage_mode_physical' => 'Physische Spalten',
         'storage_mode_site_default' => 'Voreinstellung dieser Website: :mode (in den Systemeinstellungen änderbar)',
         'storage_mode_site_default_env' => 'Voreinstellung dieser Website: :mode (in .env auf dem Server festgelegt)',
-        'storage_mode_help' => 'Nur beim Erstellen der Tabelle auswählbar. Bei „Spalten“ wird die Tabelle so erstellt, dass einwertige Spalten in gewöhnlichen (physischen) Spalten gespeichert werden, ohne den Konvertierungsablauf. Eine Funktion für Systemadministratoren; bestehende Tabellen sind nicht betroffen.',
-        'storage_mode_unavailable' => '„Spalten“ ist nicht verfügbar. :reason',
+        'storage_mode_help' => 'Nur beim Erstellen der Tabelle auswählbar. Bei „Physische Spalten“ wird die Tabelle so erstellt, dass einwertige Spalten in gewöhnlichen (physischen) Spalten gespeichert werden, ohne den Konvertierungsablauf. Eine Funktion für Systemadministratoren; bestehende Tabellen sind nicht betroffen.',
+        'storage_mode_unavailable' => '„Physische Spalten“ ist nicht verfügbar. :reason',
         'storage_mode_fallback' => 'Die Tabelle ":table" wurde als JSON angelegt, weil sie keine physischen Spalten haben kann (:reasons). Sie funktioniert wie gewohnt; nur die Speicherung ist JSON.',
         'storage_mode_fallback_reasons' => [
             'too_many_columns' => 'über der Spaltengrenze der Datenbank',

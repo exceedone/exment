@@ -1,11 +1,26 @@
 @include('exment::storage-conversion.execution', ['execution' => $execution])
 
+{{-- the tables of the page stay inside their box: on a wide screen the cells wrap, on a narrow one the table scrolls sideways --}}
+<style>
+    /* wide: the cells wrap and the table has the width of its box */
+    .sc-wrap { width: 100%; }
+    .sc-wrap th, .sc-wrap td { white-space: normal !important; overflow-wrap: anywhere; }
+    /* the table scrolls sideways inside this box; the box itself never makes the page wider (contain) */
+    .sc-scroll { display: block; width: 100%; max-width: 100%; overflow-x: auto !important; contain: inline-size; -webkit-overflow-scrolling: touch; }
+    /* narrow: the columns are not squeezed - the cells stay on one line and the table scrolls; a long text
+       (an error, a failure) wraps inside a width of its own */
+    @media (max-width: 991.98px) {
+        .sc-wrap { width: auto; min-width: 100%; }
+        .sc-wrap th, .sc-wrap td { white-space: nowrap !important; overflow-wrap: normal; }
+        .sc-wrap td.sc-long { white-space: normal !important; overflow-wrap: anywhere; min-width: 16em; max-width: 24em; }
+    }
+</style>
 <div class="box card p-3">
     <div class="box-header with-border d-flex align-items-center border-bottom pb-2 mb-3">
         <h3 class="box-title fs-5 m-0"><i class="fa fa-table"></i> {{ exmtrans('storage_conversion.tables') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-hover">
+        <div class="sc-scroll"><table class="table table-hover sc-wrap">
             <thead>
                 <tr>
                     <th>{{ exmtrans('storage_conversion.col_table') }}</th>
@@ -26,7 +41,7 @@
                     </td>
                     @if($row['storage'])
                         <td>{{ $row['storage']['mode'] === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($row['storage']['mode'] === 'json' ? exmtrans('custom_table.storage_mode_json') : $row['storage']['mode']) }}</td>
-                        <td>
+                        <td @if(!empty($row['failure'])) class="sc-long" @endif>
                             @if(!empty($row['failure']))
                                 {{-- a queued step failed and waits for "again": not "in progress" --}}
                                 <span class="text-danger sc-list-failed">{{ exmtrans('storage_conversion.job_failed', [
@@ -63,7 +78,7 @@
                 </tr>
                 @endforeach
             </tbody>
-        </table>
+        </table></div>
     </div>
 </div>
 

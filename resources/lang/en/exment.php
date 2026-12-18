@@ -629,7 +629,7 @@ return [
         'data_optimistic_lock' => 'Stop a save over a newer one',
         'storage_new_table_mode' => 'Storage of new tables',
         'storage_new_table_mode_options' => [
-            'column' => 'Columns (recommended)',
+            'column' => 'Physical columns (recommended)',
             'json' => 'JSON (as before)',
         ],
         'storage_new_table_mode_env' => '%s (set by EXMENT_STORAGE_NEW_TABLE_MODE in .env; the server decides it, it cannot be changed here)',
@@ -2778,11 +2778,11 @@ If it was not you, change your password and tell the administrators.",
     'custom_table' => [
         'storage_mode' => 'Storage mode',
         'storage_mode_json' => 'JSON',
-        'storage_mode_physical' => 'Columns',
+        'storage_mode_physical' => 'Physical columns',
         'storage_mode_site_default' => 'The default of this site: :mode (it can be changed in System settings)',
         'storage_mode_site_default_env' => 'The default of this site: :mode (set in .env on the server)',
-        'storage_mode_help' => 'Selectable only when the table is created. "Columns" creates the table so that single-valued columns are stored in ordinary (physical) columns, without the conversion workflow. A system-administrator feature; existing tables are not affected.',
-        'storage_mode_unavailable' => '"Columns" is not available. :reason',
+        'storage_mode_help' => 'Selectable only when the table is created. "Physical columns" creates the table so that single-valued columns are stored in ordinary (physical) columns, without the conversion workflow. A system-administrator feature; existing tables are not affected.',
+        'storage_mode_unavailable' => '"Physical columns" is not available. :reason',
         'storage_mode_fallback' => 'The table ":table" was created as JSON because it cannot have physical columns (:reasons). It works as usual; only its storage is JSON.',
         'storage_mode_fallback_reasons' => [
             'too_many_columns' => 'over the column limit of the database',
