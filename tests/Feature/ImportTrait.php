@@ -26,7 +26,7 @@ trait ImportTrait
         try {
             $first = true;
             while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
-                if ($first && isset($row[0]) && is_string($row[0])) {
+                if ($first && isset($row[0])) {
                     // the BOM ("export_append_csv_bom")
                     $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
                 }
