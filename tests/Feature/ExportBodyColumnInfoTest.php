@@ -101,7 +101,12 @@ class ExportBodyColumnInfoTest extends FeatureTestBase
      */
     protected function rowsOf(DefaultTableProvider $provider): array
     {
-        return iterator_to_array($provider->rows(), false);
+        // a date and time (created_at ...) is a new Carbon for each read: compared by its value, not as the object
+        return array_map(function ($row) {
+            return is_array($row) ? array_map(function ($value) {
+                return $value instanceof \DateTimeInterface ? $value->format('Y-m-d H:i:s.u e') : $value;
+            }, $row) : $row;
+        }, iterator_to_array($provider->rows(), false));
     }
 
     /**
