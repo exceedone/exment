@@ -728,7 +728,8 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $raw = (array)DB::table($db)->where('id', $record->id)->first();
         $this->assertSame('twelve', strval($raw[$numCol]));
         $this->assertSame(strval($row->id), strval($raw[$this->pcol($this->fresh('hyb_pc_retype'), 'word')]));
-        $read = $this->fresh('hyb_pc_retype')->getValueModel()->find($record->id);
+        $read = $this->fresh('hyb_pc_retype')->getValueModel()->query()->where('id', $record->id)->first();
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $read);
         $this->assertSame('twelve', strval($read->getValue('num')));
         $linked = $read->getValue('word');
         $this->assertSame(intval($row->id), intval($linked instanceof \Exceedone\Exment\Model\CustomValue ? $linked->id : $linked));
