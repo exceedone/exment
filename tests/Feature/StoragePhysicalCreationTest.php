@@ -2,16 +2,22 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Jobs\StorageColumnDropJob;
 use Exceedone\Exment\Jobs\StorageConversionJob;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataArchive\ArchiveStore;
+use Exceedone\Exment\Services\DataArchive\DataArchiver;
+use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\ConversionEligibility;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
@@ -334,6 +340,91 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         }, 'initialization stopped');
         $this->app->forgetInstance(PhysicalSchemaManager::class);
         $this->assertSame(StorageState::INITIALIZING, $this->storage($table)->state());
+    }
+
+    /**
+     * The rows of a table in typed columns archived and put back (DataArchiver::restore): the archive holds the
+     * columns of custom_values only, so the typed columns and value_original are made again from the JSON. Every
+     * row comes back as it was: value, typed columns and value_original.
+     */
+    public function testArchivedRowsOfAPhysicalTableComeBackWithTheirTypedColumns(): void
+    {
+        DataArchive::forgetTableExists();
+        System::data_archive_driver(ArchiveStore::DRIVER_LOCAL);
+        System::data_archive_policies([]);
+        System::clearCache();
+
+        $table = $this->newTable('hyb_pc_archive');
+        $this->addColumn($table, 'name', ColumnType::TEXT);
+        $this->addColumn($table, 'size', ColumnType::INTEGER);
+        $this->addColumn($table, 'price', ColumnType::DECIMAL, ['decimal_digit' => 2]);
+        $this->addColumn($table, 'day', ColumnType::DATE);
+        $this->addColumn($table, 'flag', ColumnType::YESNO);
+        $this->addColumn($table, 'kind', ColumnType::SELECT, ['select_item' => "a\nb"]);
+        $this->addColumn($table, 'tags', ColumnType::SELECT, ['select_item' => "x\ny\nz", 'multiple_enabled' => '1']);
+        $target = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $this->assertInstanceOf(CustomTable::class, $target);
+        $targetIds = DB::table(getDBTableName($target))->whereNull('deleted_at')->orderBy('id')->limit(2)->pluck('id')->all();
+        $this->assertCount(2, $targetIds);
+        $this->addColumn($table, 'ref', ColumnType::SELECT_TABLE, ['select_target_table' => $target->id]);
+        $this->initializer()->initialize($this->fresh('hyb_pc_archive'), 1);
+        $table = $this->fresh('hyb_pc_archive');
+        $this->assertTrue($this->storage($table)->readsPhysical());
+        $db = getDBTableName($table);
+
+        $ids = [];
+        foreach ([1, 2, 3, 4, 5] as $i) {
+            $record = $table->getValueModel();
+            $record->setValue([
+                'name' => "row $i", 'size' => $i * 10, 'price' => $i . '.25', 'day' => '2001-06-0' . $i,
+                'flag' => $i % 2, 'kind' => $i % 2 ? 'a' : 'b', 'tags' => $i % 2 ? ['x', 'z'] : ['y'],
+                'ref' => $targetIds[$i % 2],
+            ]);
+            $record->save();
+            $ids[] = intval($record->id);
+            // a comment and a document on each row (they go and come back with it: ArchiveBelonging)
+            $record->addComment("the comment of row $i");
+            $document = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getValueModel();
+            $document->parent_id = $record->id;
+            $document->parent_type = $table->table_name;
+            $document->setValue(['document_name' => "document $i.txt", 'file_uuid' => (string)\Illuminate\Support\Str::uuid()]);
+            $document->save();
+        }
+        DB::table($db)->whereIn('id', $ids)->update(['updated_at' => '2001-06-01 10:00:00']);
+        $belonging = [getDBTableName(SystemTableName::COMMENT), getDBTableName(SystemTableName::DOCUMENT)];
+        $rows = function () use ($db, $ids, $belonging, $table) {
+            $out = ['rows' => DB::table($db)->whereIn('id', $ids)->orderBy('id')->get()->map(function ($row) {
+                return (array)$row;
+            })->all()];
+            foreach ($belonging as $related) {
+                $out[$related] = DB::table($related)->where('parent_type', $table->table_name)->whereIn('parent_id', $ids)->orderBy('id')->get()->map(function ($row) {
+                    return (array)$row;
+                })->all();
+            }
+            return $out;
+        };
+        $before = $rows();
+        $this->assertNotNull($before['rows'][0][$this->pcol($table, 'size')], 'the typed columns are written by the save');
+        $this->assertNotNull($before['rows'][0][$this->pcol($table, 'ref')]);
+        foreach ($belonging as $related) {
+            $this->assertCount(5, $before[$related], $related);
+        }
+
+        TableRows::savePolicy($table, ['date_column' => 'updated_at', 'older_days' => 0, 'trash_days' => 30]);
+        System::clearCache();
+        try {
+            $archive = DataArchiver::archive(TableRows::keyOf($table), Carbon::parse('2002-01-01'), 5, 1);
+            $this->assertSame(0, DB::table($db)->whereIn('id', $ids)->count(), 'archived');
+            foreach ($belonging as $related) {
+                $this->assertSame(0, DB::table($related)->where('parent_type', $table->table_name)->count(), "$related went with the rows");
+            }
+            $this->assertSame(5, DataArchiver::restore($archive, 1));
+            $this->assertEquals($before, $rows(), 'value, typed columns and value_original as they were, the comments and documents too');
+            ArchiveStore::delete(strval($archive->disk), strval($archive->path));
+        } finally {
+            TableRows::savePolicy($table, null);
+            System::clearCache();
+        }
     }
 
     // ------------------------------------------------------------------ interrupted initialization
