@@ -306,7 +306,7 @@
             {{-- a provision that stopped (failed, or no progress): its columns can be dropped and the table returned to JSON --}}
             @if(!empty($status['failure']) || in_array($status['job']['hint'] ?? null, ['stalled', 'reserved_stale'], true))
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger">{{ csrf_field() }}
-                <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
+                <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_stopped_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" autocomplete="off" required>
                 <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
             </form>
@@ -317,6 +317,8 @@
                 <button type="submit" class="btn btn-primary" {{ $disabled }}><i class="fa fa-play"></i> {{ exmtrans('storage_conversion.action_dualwrite') }}</button>
             </form>
             <div class="sc-danger-zone"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.danger_zone') }}</div>
+            {{-- the way back to JSON is two steps after a cancel: the cleanup, then the deprovision --}}
+            <p class="sc-steps-back-to-json">{{ exmtrans('storage_conversion.steps_back_to_json') }}</p>
             <form method="POST" action="{{ $actionBase }}/cleanup" class="mb-3 sc-action--warn sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.cleanup_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
@@ -324,8 +326,13 @@
             </form>
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
+                {{-- after a cancel the typed columns still hold values until the cleanup of this generation finished: the
+                     server would refuse, so the button waits for the cleanup and says why --}}
+                @if(!empty($status['cleanup_needed']))
+                <div class="alert alert-warning sc-deprovision-after-cleanup">{{ exmtrans('storage_conversion.deprovision_after_cleanup') }}</div>
+                @endif
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
-                <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
+                <button type="submit" class="btn btn-danger" {{ !empty($status['cleanup_needed']) ? 'disabled' : $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
             </form>
             <script>
                 // The button stays locked until the exact table name is typed; the server still validates it.

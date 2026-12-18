@@ -254,7 +254,8 @@ class StorageConversionController extends AdminControllerBase
     {
         return $this->act($id, function (CustomTable $table) {
             app(StorageTransitions::class)->cancel($table, (int)\Exment::getUserId());
-            return 'message_done';
+            // not back to JSON yet: the message says the two steps that are (staging cleanup, then deprovision)
+            return 'message_cancelled';
         }, true);
     }
 
@@ -396,7 +397,15 @@ class StorageConversionController extends AdminControllerBase
             if (!hash_equals((string)$table->table_name, (string)$request->get('confirm_table_name'))) {
                 throw new StorageConversionException('deprovision refused: the typed table name does not match', []);
             }
-            app(PhysicalSchemaManager::class)->deprovision($table);
+            try {
+                app(PhysicalSchemaManager::class)->deprovision($table);
+            } catch (StorageConversionException $ex) {
+                // a staging column still holds values (a cancelled conversion): say what to do first, in plain words
+                if (($ex->details()['code'] ?? null) === PhysicalSchemaManager::REFUSAL_HOLDS_VALUES) {
+                    throw new StorageConversionException(strval(exmtrans('storage_conversion.message_deprovision_holds_values')), []);
+                }
+                throw $ex;
+            }
             return 'message_done';
         }, true);
     }
