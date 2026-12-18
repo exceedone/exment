@@ -49,13 +49,12 @@ class Currency extends Decimal
                 $value = number_format($v);
             }
         } else {
-            // the number without the exponent PHP writes a small or a large float in ("5.0E-5")
-            $value = \Exceedone\Exment\Services\DecimalText::plain($v);
             $digit = $this->decimalDigit();
-            if ($digit !== null) {
-                if ($digit > 0) {
-                    $value = sprintf('%.' . $digit . 'f', $v);
-                }
+            if ($digit !== null && $digit > 0) {
+                $value = sprintf('%.' . $digit . 'f', $v);
+            } else {
+                // the number without the exponent PHP writes a small or a large float in ("5.0E-5")
+                $value = \Exceedone\Exment\Services\DecimalText::plain($v);
             }
         }
 
