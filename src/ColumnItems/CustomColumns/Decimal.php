@@ -38,12 +38,22 @@ class Decimal extends CustomItem
         return $this;
     }
 
+    /**
+     * The decimal places of the column, or null when they are not set (no option, null or empty): the digits of a
+     * value are then never cut, as the form already does (no step).
+     */
+    protected function decimalDigit(): ?int
+    {
+        $digit = array_get($this->custom_column, 'options.decimal_digit');
+        return is_nullorempty($digit) ? null : intval($digit);
+    }
+
     // @phpstan-ignore-next-line
     protected function _format($v)
     {
         $v = parseFloat($v);
-        if (array_has($this->custom_column, 'options.decimal_digit')) {
-            $digit = intval(array_get($this->custom_column, 'options.decimal_digit'));
+        $digit = $this->decimalDigit();
+        if ($digit !== null) {
             $v = floorDigit($v, $digit);
         }
         return $v;
@@ -75,8 +85,8 @@ class Decimal extends CustomItem
         if (boolval(array_get($this->custom_column, 'options.number_format'))
         && is_numeric($v)
         && !boolval(array_get($this->options, 'disable_number_format'))) {
-            if (array_has($this->custom_column, 'options.decimal_digit')) {
-                $digit = intval(array_get($this->custom_column, 'options.decimal_digit'));
+            $digit = $this->decimalDigit();
+            if ($digit !== null) {
                 // @phpstan-ignore-next-line
                 $number = number_format($v, $digit);
                 if ($digit > 0 && strpos($number, '.') !== false) {
@@ -101,7 +111,7 @@ class Decimal extends CustomItem
         // plain decimal text, never the exponent form of strval() ("5.0E-5"): the digits as they were given (a form,
         // an import, the API), cut after decimal_digit as prepare() does; a float as PHP writes it, without the exponent
         if (is_scalar($this->givenValue) && is_scalar($rmv)) {
-            $digit = array_has($this->custom_column, 'options.decimal_digit') ? intval(array_get($this->custom_column, 'options.decimal_digit')) : null;
+            $digit = $this->decimalDigit();
             $plain = DecimalText::plain($this->givenValue, $digit);
             if (!is_string($plain) || !is_numeric($plain)) {
                 $plain = DecimalText::plain($rmv);
@@ -129,7 +139,7 @@ class Decimal extends CustomItem
         if (!is_null(array_get($options, 'number_max'))) {
             $field->attribute(['max' => array_get($options, 'number_max')]);
         }
-        if (!is_null(array_get($options, 'decimal_digit'))) {
+        if ($this->decimalDigit() !== null) {
             $field->attribute(['decimal_digit' => array_get($options, 'decimal_digit')]);
         }
 
@@ -210,10 +220,11 @@ class Decimal extends CustomItem
     // @phpstan-ignore-next-line
     protected function getCastOptions()
     {
-        if (array_has($this->custom_column, 'options.decimal_digit')) {
+        $digit = $this->decimalDigit();
+        if ($digit !== null) {
             return [DatabaseDataType::TYPE_DECIMAL, true, [
                 'length' => 50,
-                'decimal_digit' => intval(array_get($this->custom_column, 'options.decimal_digit', 2))
+                'decimal_digit' => $digit,
             ]];
         } else {
             return [DatabaseDataType::TYPE_DECIMAL, true, []];
@@ -251,9 +262,12 @@ class Decimal extends CustomItem
         $form->switchbool('percent_format', exmtrans("custom_column.options.percent_format"))
             ->help(exmtrans("custom_column.help.percent_format"));
 
-        $form->number('decimal_digit', exmtrans("custom_column.options.decimal_digit"))
-            ->default(2)
+        $field = $form->number('decimal_digit', exmtrans("custom_column.options.decimal_digit"))
             ->min(0)
             ->max(8);
+        // 2 for a new column only: a column saved with no decimal places set keeps none (its values are not cut)
+        if (!$this->custom_column->exists) {
+            $field->default(2);
+        }
     }
 }
