@@ -189,7 +189,7 @@ abstract class SpOut extends FormatBase
         if (is_nullorempty($value)) {
             $value = null;
         }
-        return $value;
+        return \Exceedone\Exment\Services\DataImportExport\Formats\FormatBase::plainNumberCell($value);
     }
 
     /**

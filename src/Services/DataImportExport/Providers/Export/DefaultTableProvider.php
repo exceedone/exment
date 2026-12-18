@@ -136,6 +136,25 @@ class DefaultTableProvider extends ProviderBase
     }
 
     /**
+     * The custom columns of a text type (ProviderBase::isTextColumnType), placed after the first columns.
+     *
+     * @return array<int, int>
+     */
+    public function textColumnIndexes(): array
+    {
+        list($firstColumns, $custom_columns) = $this->getColumnDefines();
+        $indexes = [];
+        $index = count($firstColumns);
+        foreach ($custom_columns as $column) {
+            if (static::isTextColumnType(array_get($column, 'column_type'))) {
+                $indexes[] = $index;
+            }
+            $index++;
+        }
+        return $indexes;
+    }
+
+    /**
      * get export headers
      * contains custom column name, column view name
      */
