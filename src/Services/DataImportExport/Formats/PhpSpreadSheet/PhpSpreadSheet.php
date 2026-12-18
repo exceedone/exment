@@ -66,11 +66,13 @@ abstract class PhpSpreadSheet extends FormatBase
                 $outputs = iterator_to_array($outputs, false);
             }
 
+            // in the workbook before it is filled: the style of a cell (the number format of a small decimal,
+            // smallDecimalAsNumber) needs the workbook of its sheet
             $sheet = new Worksheet($spreadsheet, $sheet_name);
+            $spreadsheet->addSheet($sheet);
             $this->fillSheet($sheet, $outputs);
 
             if ($this->isOutputAsZip()) {
-                $spreadsheet->addSheet($sheet);
                 $spreadsheet->removeSheetByIndex(0);
 
                 // save file
@@ -84,8 +86,6 @@ abstract class PhpSpreadSheet extends FormatBase
 
                 // recreate Spreadsheet
                 $spreadsheet = new Spreadsheet();
-            } else {
-                $spreadsheet->addSheet($sheet);
             }
         }
 
@@ -120,6 +120,7 @@ abstract class PhpSpreadSheet extends FormatBase
     protected function fillSheet(Worksheet $sheet, array $outputs)
     {
         $sheet->getParent()?->setValueBinder(new ExportValueBinder());
+        $smallDecimalsAsNumbers = $this instanceof Xlsx;
         $sheet->fromArray($outputs, null, 'A1', false);
 
         // set autosize
@@ -139,6 +140,11 @@ abstract class PhpSpreadSheet extends FormatBase
                     elseif (rstrpos($cell->getValue(), '%') === 0) {
                         $cell->setDataType(Cell\DataType::TYPE_STRING);
                     }
+                    // xlsx: a small decimal ("0.00005", kept a text by ExportValueBinder for the csv) is a number with
+                    // a format of its digits ("0.00000"): Excel's General would show 5E-05, and the column sorts as numbers
+                    elseif ($smallDecimalsAsNumbers) {
+                        static::smallDecimalAsNumber($cell);
+                    }
                 }
             }
             $counts = count($outputs[0]);
@@ -146,6 +152,27 @@ abstract class PhpSpreadSheet extends FormatBase
                 $sheet->getColumnDimension(getCellAlphabet($i + 1))->setAutoSize(true);
             }
         }
+    }
+
+    /**
+     * A cell with the text of a small decimal (ExportValueBinder::isSmallDecimal): the number, with a number format
+     * of exactly its digits ("0.00005": "0.00000"), so Excel shows the digits and not 5E-05.
+     */
+    protected static function smallDecimalAsNumber(Cell\Cell $cell): void
+    {
+        $value = $cell->getValue();
+        if (!is_string($value) || !ExportValueBinder::isSmallDecimal($value)) {
+            return;
+        }
+        $plain = \Exceedone\Exment\Services\DecimalText::plain($value);
+        // a large one (more digits than a float holds) stays the text of its digits
+        if (!is_string($plain) || abs((float)$plain) >= 1) {
+            return;
+        }
+        $point = strpos($plain, '.');
+        $decimals = $point === false ? 0 : strlen($plain) - $point - 1;
+        $cell->setValueExplicit((float)$plain, Cell\DataType::TYPE_NUMERIC);
+        $cell->getStyle()->getNumberFormat()->setFormatCode($decimals > 0 ? '0.' . str_repeat('0', $decimals) : '0');
     }
 
     /**
