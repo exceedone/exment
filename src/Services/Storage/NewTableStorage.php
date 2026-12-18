@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 
@@ -17,7 +18,10 @@ use Exceedone\Exment\Model\CustomTable;
  * MySQL / MariaDB: StorageDefaults). "column" takes effect only while the typed columns
  * are offered (ConversionSwitch: the server switch and the feature); otherwise every new table is JSON.
  * An existing table never changes here: only the tables a caller has just created are passed in.
- * System tables always stay JSON (R6).
+ * System tables (8.0, owner 2026-12-18): the system tables a new install creates (the system template, LINE, the
+ * safety check, the system performance log) follow the default of the site too; an existing system table never
+ * changes (R6: it holds rows, or it is not JSON, and the screen of the conversion refuses it), and a system table
+ * that cannot be initialized stays JSON instead of stopping the install (systemTableStaysJson()).
  *
  * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
  * in-record size, row format) or with a single-valued column type that has no typed column - is
@@ -225,26 +229,37 @@ final class NewTableStorage
     }
 
     /**
-     * Give a table the caller has just created the mode resolved for it. JSON (or a system table):
-     * nothing to do. Physical: its value table is created when missing and the table is initialized
-     * (PhysicalTableInitializer), before any record can be written.
+     * Give a table the caller has just created the mode resolved for it. JSON: nothing to do. Physical: its value
+     * table is created when missing and the table is initialized (PhysicalTableInitializer), before any record can
+     * be written.
+     *
+     * A system table (8.0): only one that is still empty and JSON is initialized (an existing one never changes),
+     * and it never stops the install: not offered, a blocker or a failure leaves it JSON (the login of the site
+     * depends on it; a table left "initializing" would refuse every read).
      *
      * @return string|null a note for the administrator (null: nothing to tell)
      * @throws StorageConversionException physical was asked where it is not offered, or the initialization failed
      */
     public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null): ?string
     {
-        if ($mode !== StorageMode::PHYSICAL || ConversionEligibility::isSystemTable($table)) {
+        if ($mode !== StorageMode::PHYSICAL) {
             return null;
         }
+        $system = ConversionEligibility::isSystemTable($table);
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {
+            if ($system) {
+                return null;
+            }
             throw new StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
+        if ($system && !static::isNewSystemTable($table)) {
+            return null;
+        }
 
         // M3: over a limit of the database (or a column type without a typed column): JSON, and say so
-        $blockers = $initializer->blockers($table);
+        $blockers = $initializer->blockers($table, $system);
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
         }, $blockers)));
@@ -252,8 +267,68 @@ final class NewTableStorage
             return static::createdAsJson($table, $blockers, $actorUserId);
         }
 
+        if ($system) {
+            if (!empty($codes)) {
+                \Log::warning('[Exment] the system table ' . $table->table_name . ' stays JSON: ' . implode(', ', $codes));
+                return null;
+            }
+            try {
+                $initializer->initialize($table, $actorUserId, true);
+            } catch (\Throwable $ex) {
+                static::systemTableStaysJson($table, $ex, $actorUserId);
+            }
+            return null;
+        }
+
         $initializer->initialize($table, $actorUserId);
         return null;
+    }
+
+    /**
+     * The default of the site for a system table the caller has just created outside a template (LINE, the safety
+     * check): physical on a new 8.0 site on MySQL / MariaDB, else JSON. Nothing for an existing table.
+     */
+    public static function applyToNewSystemTable(CustomTable $table): void
+    {
+        static::apply($table, static::defaultMode(), static::actor());
+    }
+
+    /**
+     * A system table that may still be initialized: JSON and no row at all (soft-deleted ones included). A system
+     * table of an existing site holds rows (the users, the mail templates) or was made long ago: it never changes.
+     */
+    private static function isNewSystemTable(CustomTable $table): bool
+    {
+        try {
+            if (!TableStorage::fresh($table)->isJson()) {
+                return false;
+            }
+        } catch (\InvalidArgumentException $ex) {
+            return false;
+        }
+        return !\Illuminate\Support\Facades\DB::table(getDBTableName($table))->exists();
+    }
+
+    /**
+     * The initialization of a new system table failed: it is cancelled (the empty typed columns dropped, back to
+     * JSON) and the table stays JSON, kept in its storage history and the log. When even the cancel fails, the
+     * error is thrown: the table would refuse every read.
+     */
+    private static function systemTableStaysJson(CustomTable $table, \Throwable $ex, ?int $actorUserId): void
+    {
+        $storage = TableStorage::fresh($table);
+        if ($storage->state() === StorageState::INITIALIZING) {
+            app(PhysicalTableInitializer::class)->cancel($table, $actorUserId);
+        } elseif (!$storage->isJson()) {
+            throw $ex;
+        }
+        $storage = TableStorage::fresh($table);
+        StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
+            'operation' => 'created_as_json',
+            'reasons' => ['initialize_failed'],
+            'error' => get_class($ex),
+        ], $actorUserId);
+        \Log::warning('[Exment] the system table ' . $table->table_name . ' was created as JSON: its typed columns could not be made (' . get_class($ex) . ': ' . $ex->getMessage() . ')');
     }
 
     /**

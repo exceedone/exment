@@ -12,6 +12,7 @@
                     <th>{{ exmtrans('storage_conversion.col_mode') }}</th>
                     <th>{{ exmtrans('storage_conversion.col_state') }}</th>
                     <th>{{ exmtrans('storage_conversion.col_generation') }}</th>
+                    <th>{{ exmtrans('storage_conversion.col_out_of_range') }}</th>
                     <th></th>
                 </tr>
             </thead>
@@ -27,8 +28,20 @@
                         <td>{{ $row['storage']['mode'] === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($row['storage']['mode'] === 'json' ? exmtrans('custom_table.storage_mode_json') : $row['storage']['mode']) }}</td>
                         <td>{{ exmtrans('storage_conversion.state_' . $row['storage']['state']) }}</td>
                         <td>{{ $row['storage']['generation'] }}</td>
+                        <td class="sc-out-of-range">
+                            @if(!empty($row['out_of_range']))
+                                @if($row['out_of_range']['rows'] > 0)
+                                    <span class="text-warning">{{ $row['out_of_range']['rows'] }}{{ $row['out_of_range']['complete'] ? '' : '+' }}</span>
+                                @else
+                                    0
+                                @endif
+                            @elseif(in_array($row['storage']['state'], ['dualwrite', 'backfilling', 'verifying', 'awaiting_confirmation', 'physical_read'], true))
+                                {{-- not counted in this request (the list reads tables for a while only): the page of the table counts it --}}
+                                <span class="text-muted">-</span>
+                            @endif
+                        </td>
                     @else
-                        <td colspan="3" class="text-muted">{{ exmtrans('storage_conversion.not_installed') }}</td>
+                        <td colspan="4" class="text-muted">{{ exmtrans('storage_conversion.not_installed') }}</td>
                     @endif
                     <td>
                         @if($row['system_table'])

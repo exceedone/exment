@@ -105,6 +105,10 @@ jobs:
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               for i in range(1, storage_parts + 1):
                   add('default', default, db, f'storage-{i}')
+          # the system tables of a new 8.0 site in typed columns (owner 2026-12-18): the tests of the login, the users,
+          # the API, ... on a site installed so (tests/Support/system-tables-column-suite.php)
+          for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              add('default', default, db, 'systables')
           add('default', default, 'mysql', 'skeleton')
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
@@ -416,6 +420,30 @@ jobs:
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
+            exit 1
+          fi
+
+      # 8.0: the system tables of a new site are in typed columns (owner 2026-12-18). The site is installed so
+      # (exment:inittest --system-tables-column: the test data stays JSON), then the tests of what reads and writes
+      # the users, the organizations, the comments, the mails, ... run on it; SystemTablesColumnTest checks that the
+      # system tables are typed and that every row follows its JSON, first and again alone at the end.
+      - name: PHPUnit Test (the system tables in typed columns)
+        if: matrix.test == 'systables'
+        working-directory: docker-exment
+        run: |
+          set -o pipefail
+          docker compose -f docker-compose.yml exec -T php php artisan exment:inittest --yes --system-tables-column
+          docker compose -f docker-compose.yml exec -T php php ./vendor/exceedone/exment/tests/Support/system-tables-column-suite.php
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-systables.xml -d memory_limit=1024M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
+            echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
+            tail -20 "$RUNNER_TEMP/phpunit.log"
+            exit 1
+          fi
+          # after all of them: still typed, and every row still follows its JSON (none may be skipped)
+          docker compose -f docker-compose.yml exec -T php ./vendor/bin/phpunit --fail-on-skipped ./vendor/exceedone/exment/tests/Feature/SystemTablesColumnTest.php 2>&1 | tee "$RUNNER_TEMP/phpunit-last.log"
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit-last.log" | grep -qE '^OK \('; then
+            echo "::error::the system tables are not all typed, or a row does not follow its JSON"
             exit 1
           fi
 

@@ -59,6 +59,7 @@ final class StorageConversionStatus
     {
         $rows = [];
         $plugins = PluginTableStorage::plugins();
+        $started = microtime(true);
         foreach (CustomTable::allRecords() as $table) {
             $storage = $this->storage($table);
             $rows[] = [
@@ -69,6 +70,9 @@ final class StorageConversionStatus
                 // created by a plugin that has not declared it is ready for the typed columns
                 'plugin_warning' => PluginTableStorage::warning($table, $plugins),
                 'storage' => $storage ? $storage->toArray() : null,
+                // rows with a value out of the range of its typed column (UnfitCells; kept a while for this list)
+                'out_of_range' => static::listsUnfitRows($storage)
+                    ? UnfitCells::outOfRangeRowsCached($table, microtime(true) - $started < UnfitCells::LIST_SCAN_SECONDS) : null,
             ];
         }
         return $rows;
@@ -157,7 +161,27 @@ final class StorageConversionStatus
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
             'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
+            // the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells)
+            'unfit' => static::listsUnfitRows($storage) ? UnfitCells::summary($table) : null,
         ];
+    }
+
+    /**
+     * Whether the rows of the table are projected to typed columns (the states from dual-write on): only then can a
+     * value not fit its typed column.
+     */
+    private static function listsUnfitRows(?TableStorage $storage): bool
+    {
+        if ($storage === null) {
+            return false;
+        }
+        return in_array($storage->state(), [
+            \Exceedone\Exment\Enums\StorageState::DUALWRITE,
+            \Exceedone\Exment\Enums\StorageState::BACKFILLING,
+            \Exceedone\Exment\Enums\StorageState::VERIFYING,
+            \Exceedone\Exment\Enums\StorageState::AWAITING_CONFIRMATION,
+            \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ,
+        ], true);
     }
 
     /**

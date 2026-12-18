@@ -180,6 +180,70 @@
 </div>
 @endif
 
+{{-- the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells) --}}
+@if(!empty($status['unfit']))
+@php
+    $unfit = $status['unfit'];
+@endphp
+<div class="box card p-3 mb-3 sc-unfit">
+    <div class="box-header with-border border-bottom pb-2 mb-3">
+        <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.unfit_title') }}</h3>
+    </div>
+    <div class="box-body">
+        <p class="text-muted">{{ exmtrans('storage_conversion.check_unfit_before') }} {{ exmtrans('storage_conversion.unfit_help') }}</p>
+        @if($unfit['out_of_range_rows'] > 0)
+            <div class="alert alert-warning sc-unfit-out-of-range">{{ exmtrans('storage_conversion.unfit_out_of_range_rows', ['count' => $unfit['out_of_range_rows'] . ($unfit['complete'] ? '' : '+')]) }}</div>
+        @endif
+        @if(empty($unfit['groups']))
+            <p>{{ exmtrans('storage_conversion.unfit_none') }}</p>
+        @else
+        <div class="table-responsive">
+        <table class="table table-sm">
+            <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th>{{ exmtrans('storage_conversion.col_count') }}</th><th>{{ exmtrans('storage_conversion.col_rows') }}</th></tr></thead>
+            <tbody>
+            @foreach($unfit['groups'] as $column => $reasons)
+                @foreach($reasons as $reason => $group)
+                    @php
+                        $range = $reason === 'out_of_range' && isset($unfit['types'][$column]) ? \Exceedone\Exment\Services\Storage\UnfitCells::rangeText($unfit['types'][$column]) : null;
+                    @endphp
+                    <tr>
+                        <td>{{ $column }}</td>
+                        <td>{{ exmtrans('storage_conversion.reason_' . $reason) }}
+                            @if($range)
+                                <div class="small text-muted sc-unfit-range">{{ exmtrans('storage_conversion.' . $range[0], $range[1]) }} {{ exmtrans('storage_conversion.unfit_effect') }}</div>
+                            @endif
+                        </td>
+                        <td>{{ $group['count'] }}</td>
+                        <td class="sc-unfit-ids">
+                            @foreach($group['ids'] as $rowId => $deleted)
+                                @if($deleted)
+                                    <span class="text-muted">{{ $rowId }} ({{ exmtrans('storage_conversion.unfit_deleted') }})</span>
+                                @else
+                                    <a href="{{ admin_urls('data', $table->table_name, $rowId) }}" target="_blank" rel="noopener">{{ $rowId }}</a>
+                                @endif
+                            @endforeach
+                            @if($group['count'] > count($group['ids']))
+                                <span class="text-muted">{{ exmtrans('storage_conversion.unfit_more', ['count' => $group['count'] - count($group['ids'])]) }}</span>
+                            @endif
+                        </td>
+                    </tr>
+                @endforeach
+            @endforeach
+            </tbody>
+        </table>
+        </div>
+        @endif
+        @if(!$unfit['complete'])
+            <p class="text-muted">{{ exmtrans('storage_conversion.unfit_partial', ['count' => \Exceedone\Exment\Services\Storage\UnfitCells::PAGE_SCAN_LIMIT]) }}</p>
+        @endif
+        <p><a href="{{ $actionBase }}/unfit_rows" class="sc-unfit-csv" target="_blank" rel="noopener" download><i class="fa fa-download"></i> {{ exmtrans('storage_conversion.unfit_csv') }}</a></p>
+        @if($status['l5_report'])
+            <p><small class="text-muted">{{ exmtrans('storage_conversion.unfit_not_in_version') }}</small></p>
+        @endif
+    </div>
+</div>
+@endif
+
 {{-- Actions: offered by state; every one is re-checked by its service and refused while unavailable --}}
 <style>
     .sc-actions form { background: #fff; border: 1px solid #e3e8ef; border-left: 4px solid #2563eb; border-radius: 10px; padding: 16px 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: box-shadow .15s ease, transform .15s ease; }
@@ -262,6 +326,7 @@
             </form>
         @endif
         @if(in_array($state, ['backfilling', 'verifying', 'physical_read'], true))
+            <p class="text-muted mb-1">{{ exmtrans('storage_conversion.check_unfit_before') }}</p>
             <form method="POST" action="{{ $actionBase }}/verify" class="mb-3">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_verify') }}</button>
             </form>

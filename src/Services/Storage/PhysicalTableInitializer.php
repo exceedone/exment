@@ -9,7 +9,8 @@ use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A business table created directly as physical (02 §16). No conversion workflow: the table must be
+ * A table created directly as physical (02 §16): a business table, or (8.0) a system table a new install
+ * creates (NewTableStorage::apply, $createdNow). No conversion workflow: the table must be
  * provably empty, so dual-write, backfill, verification, the L5 report and the drain attestation have
  * nothing to act on and are omitted; everything that protects consistency is kept.
  *
@@ -61,13 +62,14 @@ final class PhysicalTableInitializer
      *
      * @return array<int, array<string, mixed>>
      */
-    public function blockers(CustomTable $table): array
+    public function blockers(CustomTable $table, bool $createdNow = false): array
     {
         $blockers = [];
         if (!TableStorage::installed()) {
             return [['code' => 'storage_not_installed', 'message' => 'run the migrations: custom_tables has no storage columns']];
         }
-        if (ConversionEligibility::isSystemTable($table)) {
+        // R6: an existing system table is never changed; one a new install has just created follows the site (8.0)
+        if (!$createdNow && ConversionEligibility::isSystemTable($table)) {
             $blockers[] = ['code' => 'system_table', 'message' => "R6: system table {$table->table_name} stays JSON"];
         }
         if (!DB::connection()->getSchemaBuilder()->hasTable(getDBTableName($table))) {
@@ -86,12 +88,14 @@ final class PhysicalTableInitializer
     /**
      * Initialize (or resume the initialization of) a table as physical.
      *
+     * @param bool $createdNow the caller has just created the table (NewTableStorage::apply): a system table may be
+     *                         initialized then, never afterwards (the screen of the conversion)
      * @throws StorageConversionException
      */
-    public function initialize(CustomTable $table, ?int $actorUserId = null): TableStorage
+    public function initialize(CustomTable $table, ?int $actorUserId = null, bool $createdNow = false): TableStorage
     {
         $this->assertAvailable();
-        $blockers = $this->blockers($table);
+        $blockers = $this->blockers($table, $createdNow);
         if (!empty($blockers)) {
             throw new StorageConversionException('table cannot be created as physical', ['blockers' => $blockers]);
         }

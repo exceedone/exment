@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\UnfitCells;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -102,6 +103,9 @@ class StorageConversionController extends AdminControllerBase
     {
         $this->authorizeSystemAdmin();
         $table = $this->table($id);
+        if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+            return $this->refuseSystemTable($table, 'info');
+        }
         $status = app(StorageConversionStatus::class);
         return $this->AdminContent($content)->body(view('exment::storage-conversion.show', [
             'execution' => $status->execution(),
@@ -110,6 +114,31 @@ class StorageConversionController extends AdminControllerBase
             'attestationCodes' => DrainAttestation::REQUIRED,
             'actionBase' => admin_url('storage_conversion/' . $table->id),
         ]));
+    }
+
+    /**
+     * Every row whose values do not fit the typed columns, as CSV: row id, column, reason, deleted. Read-only, like
+     * the page; never a value (UnfitCells).
+     *
+     * @param mixed $id
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     */
+    public function unfitCsv(Request $request, $id)
+    {
+        $this->authorizeSystemAdmin();
+        $table = $this->table($id);
+        $filename = 'unfit_rows_' . $table->table_name . '_' . date('YmdHis') . '.csv';
+        return response()->streamDownload(function () use ($table) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fputcsv($out, ['id', 'column', 'reason', 'deleted'], ',', '"', '');
+            UnfitCells::each($table, function (int $rowId, string $column, string $reason, bool $deleted) use ($out) {
+                fputcsv($out, [$rowId, $column, $reason, $deleted ? '1' : '0'], ',', '"', '');
+            });
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     // ------------------------------------------------------------------ actions
@@ -426,6 +455,11 @@ class StorageConversionController extends AdminControllerBase
     {
         $this->authorizeSystemAdmin();
         $table = $this->table($id);
+        // a system table is never handled here, also by its address: an existing one stays JSON, one a new 8.0 site
+        // made with typed columns is kept so by Exment (a step back to JSON would leave its typed columns behind)
+        if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+            return $this->refuseSystemTable($table, 'error');
+        }
         $back = redirect(admin_url('storage_conversion/' . $table->id));
         // a step back to JSON (cancel, rollback, cleanup, deprovision) is allowed while the conversion is
         // unavailable: a restore is refused until every table is JSON again (ISS00064 H-08)
@@ -446,6 +480,16 @@ class StorageConversionController extends AdminControllerBase
             admin_toastr(exmtrans('storage_conversion.message_refused') . ' ' . $ex->getMessage(), 'error');
         }
         return $back;
+    }
+
+    /**
+     * A system table: back to the list, with how it is stored (the list shows it without a link). Nothing changes.
+     */
+    protected function refuseSystemTable(CustomTable $table, string $level): \Illuminate\Http\RedirectResponse
+    {
+        $key = TableStorage::fresh($table)->isJson() ? 'system_table_json' : 'system_table_column';
+        admin_toastr(strval(exmtrans('storage_conversion.' . $key)), $level);
+        return redirect(admin_url('storage_conversion'));
     }
 
     /**

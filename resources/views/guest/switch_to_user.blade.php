@@ -8,7 +8,7 @@
                 <tbody>
                 <tr><th style="width:30%">{{ exmtrans('guest.switch.domain') }}</th><td data-guest-switch-domain>{{ $domain }}</td></tr>
                 <tr><th>{{ exmtrans('guest.invite.company') }}</th><td>{{ isset($profile) ? $profile->company : '' }}</td></tr>
-                <tr><th>{{ exmtrans('guest.until') }}</th><td>{{ isset($profile, $profile->expires_at) ? $profile->expires_at->format('Y-m-d H:i') : exmtrans('guest.no_end') }}</td></tr>
+                <tr><th>{{ exmtrans('guest.until') }}</th><td>{{ isset($profile, $profile->expires_at) ? $profile->expires_at->format('Y-m-d H:i') : '-' }}</td></tr>
                 </tbody>
             </table>
             <div class="form-group row"><label class="col-sm-2 control-label">{{ exmtrans('guest.switch.kinds.role_groups') }}</label>

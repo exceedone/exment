@@ -22,7 +22,7 @@
                 @endforeach 
             @endif
 
-            <label class="form-label fw-bold">Language:</label>
+            <label class="form-label fw-bold">Language{{ exmtrans('user.locale') === 'Language' ? '' : ' / ' . exmtrans('user.locale') }}:</label>
             <select name="locale" class="form-select">
                 @foreach($locale_options as $key => $value)
                     <option value="{{$key}}" {{ $key == $locale_default ? 'selected' : '' }}>{{$value}}</option>
@@ -39,7 +39,7 @@
                 @endforeach 
             @endif
 
-            <label class="form-label fw-bold">Timezone:</label>
+            <label class="form-label fw-bold">Timezone{{ in_array(exmtrans('user.timezone'), ['Timezone', 'Time zone'], true) ? '' : ' / ' . exmtrans('user.timezone') }}:</label>
             <select name="timezone" class="form-select">
                 @foreach($timezone_options as $key => $value)
                     <option value="{{$key}}" {{ $key == $timezone_default ? 'selected' : '' }}>{{$value}}</option>
