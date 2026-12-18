@@ -44,10 +44,20 @@
 @include('exment::storage-conversion.execution', ['execution' => $execution])
 @include('exment::storage-conversion.sqlsrv-index-warning', ['mode' => $status['auto_index']['sqlsrv_index_mode'] ?? null])
 
-{{-- the tables of the page stay inside their box on a narrow screen: the cells wrap (the theme keeps them on one line) --}}
+{{-- the tables of the page stay inside their box: on a wide screen the cells wrap, on a narrow one the table scrolls sideways --}}
 <style>
+    /* wide: the cells wrap and the table has the width of its box */
     .sc-wrap { width: 100%; }
     .sc-wrap th, .sc-wrap td { white-space: normal !important; overflow-wrap: anywhere; }
+    /* the table scrolls sideways inside this box; the box itself never makes the page wider (contain) */
+    .sc-scroll { display: block; width: 100%; max-width: 100%; overflow-x: auto !important; contain: inline-size; -webkit-overflow-scrolling: touch; }
+    /* narrow: the columns are not squeezed - the cells stay on one line and the table scrolls; a long text
+       (an error, a failure) wraps inside a width of its own */
+    @media (max-width: 991.98px) {
+        .sc-wrap { width: auto; min-width: 100%; }
+        .sc-wrap th, .sc-wrap td { white-space: nowrap !important; overflow-wrap: normal; }
+        .sc-wrap td.sc-long { white-space: normal !important; overflow-wrap: anywhere; min-width: 16em; max-width: 24em; }
+    }
 </style>
 <p><a href="{{ admin_url('storage_conversion') }}">&laquo; {{ exmtrans('storage_conversion.back') }}</a></p>
 
@@ -149,7 +159,7 @@
         @if(empty($status['runs']))
             <p class="text-muted mb-0">{{ exmtrans('storage_conversion.no_runs') }}</p>
         @else
-        <table class="table sc-wrap">
+        <div class="sc-scroll"><table class="table sc-wrap">
             <thead><tr>
                 <th>{{ exmtrans('storage_conversion.col_run') }}</th><th>{{ exmtrans('storage_conversion.col_status') }}</th>
                 <th>{{ exmtrans('storage_conversion.col_checkpoint') }}</th><th>{{ exmtrans('storage_conversion.col_pending') }}</th>
@@ -164,19 +174,19 @@
                     <td>{{ $run['checkpoint_id'] }} / {{ $run['boundary_id'] }}</td>
                     <td>{{ $run['pending'] }}</td>
                     {{-- the counters with their names; the ones that are 0 are left out (the rows always), and the cell wraps --}}
-                    <td class="sc-run-counts" style="white-space: normal; min-width: 14em;"><small>
+                    <td class="sc-run-counts sc-long" style="white-space: normal; min-width: 14em;"><small>
                         @foreach(['rows', 'written', 'unchanged', 'matched', 'deleted', 'pending_added', 'pending_resolved', 'batches'] as $c)
                             @if($c === 'rows' || ($run['counts'][$c] ?? 0) > 0)
                                 <span style="display: inline-block; margin-right: .75em;">{{ $sc('count_text', $c) }}: {{ $run['counts'][$c] ?? 0 }}</span>
                             @endif
                         @endforeach
                     </small></td>
-                    <td style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ \Illuminate\Support\Str::ucfirst($sc('job_reason', 'error')) }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
+                    <td class="sc-long" style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ \Illuminate\Support\Str::ucfirst($sc('job_reason', 'error')) }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
                         <details class="sc-run-error-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $run['error'] }}</span></details>@endif</td>
                 </tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
         @endif
     </div>
 </div>
@@ -192,7 +202,7 @@
         @if(empty($status['l5_report']['l5']))
             <p>{{ exmtrans('storage_conversion.l5_none') }}</p>
         @else
-        <table class="table table-sm sc-wrap">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th>{{ exmtrans('storage_conversion.col_count') }}</th></tr></thead>
             <tbody>
             @foreach($status['l5_report']['l5'] as $column => $reasons)
@@ -201,7 +211,7 @@
                 @endforeach
             @endforeach
             </tbody>
-        </table>
+        </table></div>
         @endif
         <p><small>{{ exmtrans('storage_conversion.report_version') }}: <code>{{ $status['l5_report']['version'] }}</code></small></p>
     </div>
@@ -443,14 +453,14 @@
             <p>{{ exmtrans('storage_conversion.auto_index_budget') }}: {{ $ai['existing'] }} / {{ $ai['limit'] }} ({{ exmtrans('storage_conversion.auto_index_engine_max') }} {{ $ai['engine_max'] }})</p>
         @endif
         @if(!empty($ai['candidates']))
-        <table class="table table-sm sc-wrap">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_index') }}</th><th>{{ exmtrans('storage_conversion.col_status') }}</th></tr></thead>
             <tbody>
             @foreach($ai['candidates'] as $c)
                 <tr><td>{{ $c['column'] }}</td><td>{{ $c['index_name'] }}</td><td>{{ exmtrans('storage_conversion.index_' . $c['status']) }}</td></tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
         @endif
         @if(!empty($status['index_outcomes']))
         <h4 class="fs-6">{{ exmtrans('storage_conversion.auto_index_outcomes') }}</h4>
@@ -476,11 +486,11 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.lifecycle') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-sm sc-wrap">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <tbody>
             @foreach($status['transitions'] as $t)
                 <tr><td>{{ $t['created_at'] }}</td>
-                    <td>
+                    <td @if(($t['operation'] ?? null) === 'job_failed') class="sc-long" @endif>
                         @if(($t['operation'] ?? null) === 'job_failed')
                             {{-- a step that failed, and "again": the state did not change --}}
                             {{ $stateText($t['to_state']) }}: <span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
@@ -494,7 +504,7 @@
                     <td>{{ $t['from_generation'] }} &rarr; {{ $t['to_generation'] }}</td></tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
     </div>
 </div>
 @endif
