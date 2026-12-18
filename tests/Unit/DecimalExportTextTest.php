@@ -17,10 +17,11 @@ class DecimalExportTextTest extends UnitTestBase
 {
     public function testTheBinderKeepsTheDigitsOfASmallDecimal(): void
     {
-        foreach (['0.00005', '0.00000001', '-0.00012'] as $text) {
+        foreach (['0.00005', '0.00000001', '-0.00005'] as $text) {
             $this->assertSame(DataType::TYPE_STRING, ExportValueBinder::dataTypeForValue($text), $text);
         }
-        foreach (['1.5', '123', '999999999999.99', '-12.5'] as $text) {
+        // -0.00012 is written by PHP without the exponent ("-0.00012"): a number as before
+        foreach (['1.5', '123', '999999999999.99', '-12.5', '-0.00012'] as $text) {
             $this->assertSame(DataType::TYPE_NUMERIC, ExportValueBinder::dataTypeForValue($text), $text);
         }
     }
