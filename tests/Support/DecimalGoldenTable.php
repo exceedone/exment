@@ -459,6 +459,163 @@ trait DecimalGoldenTable
         return $rows;
     }
 
+    // ------------------------------------------------------------------ export, then import the file again
+
+    /**
+     * The values of the round trip (export, then import of the same file by id): the decimals of the golden table
+     * the import accepts (its validation is not changed: an exponent "1.0E-8" is refused), and texts that look
+     * like numbers in a text column.
+     *
+     * @var array<int, string>
+     */
+    protected static $roundTripValues = ['zero', 'small', 'tiny', 'negative', 'plain', 'max'];
+
+    /** @var array<int, string> */
+    protected static $roundTripTexts = ['-0', '+5', '0012', '12E3', '1e5', '1.0E-8', '00.50', '0.00005', '-0.00012', '7', 'abc'];
+
+    /** @var array<string, string> the text columns of the round trip: name => type */
+    protected static $roundTripTextColumns = ['tx' => ColumnType::TEXT, 'ta' => ColumnType::TEXTAREA];
+
+    /**
+     * The golden columns and the text columns of the round trip.
+     *
+     * @return array<int, array{0: string, 1: string, 2: array<string, mixed>}>
+     */
+    protected function roundTripColumnDefinitions(): array
+    {
+        $out = $this->goldenColumnDefinitions();
+        foreach (static::$roundTripTextColumns as $name => $type) {
+            $out[] = [$name, $type, []];
+        }
+        return $out;
+    }
+
+    /**
+     * One row per decimal value (every golden column given it), one row per text (every text column given it).
+     *
+     * @return array<int, int> the ids
+     */
+    protected function saveRoundTripRows(CustomTable $table): array
+    {
+        $ids = [];
+        foreach (static::$roundTripValues as $key) {
+            $model = $table->getValueModel();
+            $model->setValue(array_fill_keys(array_keys(static::$goldenColumns), static::$goldenValues[$key]))->save();
+            $ids[] = (int)$model->id;
+        }
+        foreach (static::$roundTripTexts as $text) {
+            $model = $table->getValueModel();
+            $model->setValue(array_fill_keys(array_keys(static::$roundTripTextColumns), $text))->save();
+            $ids[] = (int)$model->id;
+        }
+        return $ids;
+    }
+
+    /**
+     * The values of the rows as Exment reads them (the stored JSON and the public value), every column as text.
+     *
+     * @param array<int, int> $ids
+     * @return array<int, array<string, array{stored: string|null, value: string|null}>>
+     */
+    protected function roundTripValuesOf(CustomTable $table, array $ids): array
+    {
+        System::clearCache();
+        $table = CustomTable::getEloquent($table->table_name);
+        $db = getDBTableName($table);
+        $text = function ($value): ?string {
+            return ($value === null || $value === '') ? null : (is_scalar($value) ? (string)$value : (string)json_encode($value));
+        };
+        $out = [];
+        foreach ($ids as $id) {
+            $raw = json_decode((string)DB::table($db)->where('id', $id)->value('value'), true);
+            $raw = is_array($raw) ? $raw : [];
+            $model = $table->getValueModel()->find($id);
+            $public = $model ? $model->value : [];
+            $public = is_array($public) ? $public : [];
+            foreach (array_merge(array_keys(static::$goldenColumns), array_keys(static::$roundTripTextColumns)) as $column) {
+                $out[$id][$column] = ['stored' => $text($raw[$column] ?? null), 'value' => $text($public[$column] ?? null)];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Export the table (CSV, then XLSX), import the file again by id: every value as it was. The text columns are
+     * text cells ("-0" and "+5" stay texts), the decimal columns number cells (a small decimal too, shown with its
+     * digits), and the XLSX of the export is imported again (a number cell 0.00005 is "0.00005", not "5.0E-5").
+     *
+     * @param array<int, int> $ids
+     */
+    protected function assertExportImportRoundTrip(CustomTable $table, array $ids, string $mode): void
+    {
+        $before = $this->roundTripValuesOf($table, $ids);
+        foreach ($ids as $index => $id) {
+            if ($index >= count(static::$roundTripValues)) {
+                $text = static::$roundTripTexts[$index - count(static::$roundTripValues)];
+                $this->assertSame($text, $before[$id]['tx']['value'], "$mode: the text $text before the export");
+            }
+        }
+
+        foreach (['csv', 'xlsx'] as $kind) {
+            $this->flushHeaders();
+            $this->goldenAsAdmin();
+            $table = CustomTable::getEloquent($table->table_name);
+            $format = $kind === 'csv' ? new PhpSpreadSheet\Csv() : new PhpSpreadSheet\Xlsx();
+            $format->filebasename('decimal_round_trip')->background();
+            $format->datalist($this->goldenExport($table)->datalist());
+            $files = $format->createFile();
+            $content = (string)file_get_contents($files[0]['path']);
+            if ($kind === 'csv') {
+                $this->assertStringContainsString('"-0"', $content, "$mode / csv: the text -0");
+                $this->assertStringContainsString('"+5"', $content, "$mode / csv: the text +5");
+            } else {
+                $this->assertRoundTripXlsxCells($files[0]['path'], "$mode / xlsx");
+            }
+
+            $this->goldenAsAdmin();
+            $response = $this->post(admin_urls('data', $table->table_name, 'import'), [
+                'custom_table_file' => \Illuminate\Http\UploadedFile::fake()->createWithContent($table->table_name . '.' . $kind, $content),
+                'select_primary_key' => 'id',
+            ]);
+            $this->assertSame(200, $response->getStatusCode(), "$mode / $kind: " . (string)$response->getContent());
+            $this->assertTrue((bool)array_get(json_decode((string)$response->getContent(), true), 'result'), "$mode / $kind: " . (string)$response->getContent());
+
+            $after = $this->roundTripValuesOf($table, $ids);
+            $this->assertSame($before, $after, "$mode / $kind: every value as it was after the export and the import");
+        }
+    }
+
+    /** The cells of the text columns are texts, the cells of the decimal columns numbers. */
+    protected function assertRoundTripXlsxCells(string $path, string $at): void
+    {
+        $sheet = IOFactory::load($path)->getSheet(0);
+        $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::columnIndexFromString($sheet->getHighestColumn());
+        $failures = [];
+        $seen = 0;
+        for ($col = 1; $col <= $lastColumn; $col++) {
+            $letter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($col);
+            $name = substr((string)$sheet->getCell($letter . '1')->getValue(), strlen('value.'));
+            $type = array_key_exists($name, static::$roundTripTextColumns) ? DataType::TYPE_STRING
+                : (array_key_exists($name, static::$goldenColumns) ? DataType::TYPE_NUMERIC : null);
+            if ($type === null) {
+                continue;
+            }
+            for ($row = 3; $row <= $sheet->getHighestRow(); $row++) {
+                $cell = $sheet->getCell($letter . $row);
+                $value = $cell->getValue();
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $seen++;
+                if ($cell->getDataType() !== $type) {
+                    $failures[] = "$at / $name / row $row: a cell of type $type expected, got " . $cell->getDataType() . ' ' . var_export($value, true);
+                }
+            }
+        }
+        $this->assertGreaterThan(0, $seen, "$at: cells read");
+        $this->assertSame([], $failures, implode("\n", $failures));
+    }
+
     /** @return array<int, array<string, array{type: string, value: mixed, format: string}>> row id => column => cell */
     protected function goldenXlsxRows(CustomTable $table): array
     {
