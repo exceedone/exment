@@ -104,7 +104,7 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
      * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      */
     // @phpstan-ignore-next-line
-    protected function executeLogin(Request $request, array $credentials, ?LoginSetting $login_setting = null)
+    protected function executeLogin(Request $request, #[\SensitiveParameter] array $credentials, ?LoginSetting $login_setting = null)
     {
         $remember = boolval($request->get('remember', false));
         $error_url = admin_url('auth/login');
@@ -450,9 +450,11 @@ class AuthController extends \ExmentAdminCore\Admin\Controllers\AuthController
                     implode(".", [UserSetting::USER_SETTING, 'login_2factor_provider']),
                     System::login_2factor_provider() ?? Login2FactorProviderType::EMAIL
                 );
+                // Google Authenticator only when its library (pragmarx/google2fa) is installed
+                $login_2factor_provider = Auth2factorSettings::usableProvider(is_scalar($login_2factor_provider) ? strval($login_2factor_provider) : null);
 
                 $form->select('login_2factor_provider', exmtrans("2factor.login_2factor_provider_user"))
-                    ->options(Login2FactorProviderType::transKeyArray('2factor.2factor_provider_options'))
+                    ->options(Auth2factorSettings::providerOptions())
                     ->disableClear()
                     ->default($login_2factor_provider)
                     ->help(exmtrans("2factor.help.login_2factor_provider_user"));

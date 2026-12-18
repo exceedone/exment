@@ -1208,9 +1208,12 @@ class BackupRuns
     }
 
     /**
-     * After a restore: the runs of the backup that were not over are marked stalled (they were
-     * running when the backup was taken), the runs before the restore are put back, and the
-     * current one is written.
+     * After a restore: the runs of the backup that were not over are closed, the runs before the
+     * restore are put back, and the current one is written.
+     *
+     * A backup is taken while its own run is running (one run at a time): that run, in the restored
+     * table, is the one that made the file just restored, so it is marked done with a message that
+     * says so (not "stalled"). Another run not over then (a restore) is marked stalled.
      *
      * @param array<int, array<string, mixed>> $rows
      */
@@ -1222,6 +1225,12 @@ class BackupRuns
                 return;
             }
             $now = Carbon::now();
+            \DB::table(BackupRun::TABLE)->whereIn('status', BackupRun::ACTIVE)->where('kind', BackupRun::KIND_BACKUP)->update([
+                'status' => BackupRun::STATUS_SUCCEEDED,
+                'progress' => 100,
+                'finished_at' => $now,
+                'message' => strval(exmtrans('backup.run.message.restored_from_this')),
+            ]);
             \DB::table(BackupRun::TABLE)->whereIn('status', BackupRun::ACTIVE)->update([
                 'status' => BackupRun::STATUS_STALLED,
                 'finished_at' => $now,

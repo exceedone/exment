@@ -378,6 +378,8 @@ class Backup
             'laravel' => app()->version(),
             // which APP_KEY encrypted the values of the backup (its fingerprint only, ISS00152)
             'app_key' => static::appKeyFingerprint(strval(config('app.key'))),
+            // the tsv files write NULL as the word NULL, an empty string as an empty field (MySqlConnection::tsvLine)
+            'tsv_null' => \Exceedone\Exment\Database\MySqlConnection::TSV_NULL_WORD,
         ], JSON_THROW_ON_ERROR));
     }
 
