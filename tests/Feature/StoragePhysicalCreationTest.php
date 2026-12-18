@@ -685,6 +685,63 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $this->assertFalse(Schema::hasColumn(getDBTableName($json), PhysicalNaming::VALUE_ORIGINAL));
     }
 
+    /**
+     * A column that holds no value may change its type on a typed table (a plugin's setup converts the columns of the
+     * tables it has just created, e.g. a word list into a link to a table): the typed column is made again for the new
+     * type, and a value saved afterwards is in it. With a value, it is refused (testColumnUpdateRefusalsMutateNothing).
+     */
+    public function testTheTypeOfAnEmptyColumnChangesOnAPhysicalTable(): void
+    {
+        $target = $this->physicalTable('hyb_pc_retype_t');
+        $this->addColumn($target, 'label', ColumnType::TEXT);
+        $table = $this->physicalTable('hyb_pc_retype');
+        $this->addColumn($table, 'num', ColumnType::INTEGER);
+        $this->addColumn($table, 'word', ColumnType::SELECT_VALTEXT, ['select_item_valtext' => "a,A\nb,B"]);
+        $table = $this->fresh('hyb_pc_retype');
+        $db = getDBTableName($table);
+        $numCol = $this->pcol($table, 'num');
+        $before = Schema::getColumnType($db, $numCol);
+
+        // integer -> text, nothing holds a value
+        $column = CustomColumn::getEloquent('num', $table);
+        $column->column_type = ColumnType::TEXT;
+        $column->save();
+        $this->assertSame(ColumnType::TEXT, DB::table('custom_columns')->where('id', $column->id)->value('column_type'));
+        $this->assertTrue(Schema::hasColumn($db, $numCol), 'the typed column is there again');
+        $this->assertNotSame($before, Schema::getColumnType($db, $numCol), 'for the new type');
+
+        // a word list -> a link to a table (what ExmentPM's setup does)
+        $row = $this->fresh('hyb_pc_retype_t')->getValueModel();
+        $row->setValue(['label' => 'first']);
+        $row->save();
+        $column = CustomColumn::getEloquent('word', $this->fresh('hyb_pc_retype'));
+        $column->setOption('select_item_valtext', null);
+        $column->setOption('select_target_table', $this->fresh('hyb_pc_retype_t')->id);
+        $column->column_type = ColumnType::SELECT_TABLE;
+        $column->save();
+        $this->assertSame(ColumnType::SELECT_TABLE, DB::table('custom_columns')->where('id', $column->id)->value('column_type'));
+
+        // a record saved afterwards: its typed columns hold the values of the new types, and Exment reads them
+        $record = $this->fresh('hyb_pc_retype')->getValueModel();
+        $record->setValue(['num' => 'twelve', 'word' => $row->id]);
+        $record->save();
+        $raw = (array)DB::table($db)->where('id', $record->id)->first();
+        $this->assertSame('twelve', strval($raw[$numCol]));
+        $this->assertSame(strval($row->id), strval($raw[$this->pcol($this->fresh('hyb_pc_retype'), 'word')]));
+        $read = $this->fresh('hyb_pc_retype')->getValueModel()->find($record->id);
+        $this->assertSame('twelve', strval($read->getValue('num')));
+        $linked = $read->getValue('word');
+        $this->assertSame(intval($row->id), intval($linked instanceof \Exceedone\Exment\Model\CustomValue ? $linked->id : $linked));
+        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($this->fresh('hyb_pc_retype'))->state());
+
+        // now it holds a value: refused
+        $column = CustomColumn::getEloquent('num', $this->fresh('hyb_pc_retype'));
+        $column->column_type = ColumnType::INTEGER;
+        $this->refused(function () use ($column) {
+            $column->save();
+        }, PhysicalColumnLifecycle::typeChangeRefusal($column, ColumnType::TEXT, ColumnType::INTEGER));
+    }
+
     public function testTemplateImportUpdateNeverChangesTheTypeOfAnExistingColumnOfAPhysicalTable(): void
     {
         $importer = (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->setStorageMode(StorageMode::PHYSICAL);
