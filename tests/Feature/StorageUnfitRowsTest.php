@@ -206,7 +206,10 @@ class StorageUnfitRowsTest extends FeatureTestBase
         // the value is kept and shown
         $reloaded = $table->getValueModel()->find($saved);
         $this->assertNotNull($reloaded);
-        $this->assertSame(self::TOO_BIG, $reloaded->getValue('amount'));
+        // the public value is the original text (getValue() reads a decimal as a number)
+        $public = $reloaded->value;
+        $this->assertIsArray($public);
+        $this->assertSame(self::TOO_BIG, $public['amount'] ?? null);
 
         $summary = UnfitCells::summary($table);
         $this->assertSame(2, $summary['out_of_range_rows']);
