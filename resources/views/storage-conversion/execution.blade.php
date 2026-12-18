@@ -6,7 +6,8 @@
     <div>{{ exmtrans('storage_conversion.execution_unavailable_back_help') }}</div>
     <ul class="mb-0">
         @foreach($execution['missing'] as $code)
-            <li>{{ exmtrans('storage_conversion.missing_' . $code) }}</li>
+            {{-- a switch that is off: the server stopped it, the database, or the feature (where to turn it on) --}}
+            <li>{{ in_array($code, [\Exceedone\Exment\Services\Storage\ConversionSwitch::MISSING_SERVER, \Exceedone\Exment\Services\Storage\ConversionSwitch::MISSING_FEATURE], true) ? \Exceedone\Exment\Services\Storage\ConversionSwitch::noteOf($code) : exmtrans('storage_conversion.missing_' . $code) }}</li>
         @endforeach
     </ul>
 </div>

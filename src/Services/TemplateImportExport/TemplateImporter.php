@@ -173,7 +173,7 @@ class TemplateImporter
             return;
         }
         if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
-            throw new \Exceedone\Exment\Exceptions\StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException(\Exceedone\Exment\Services\Storage\ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
         foreach ($table_names as $table_name) {
             $table = CustomTable::getEloquent($table_name);

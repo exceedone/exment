@@ -68,7 +68,7 @@ class StorageConversionController extends AdminControllerBase
         }
         $request = request();
         $message = strval(exmtrans('feature.message_not_used'));
-        $note = ConversionSwitch::serverEnabled() ? exmtrans('storage_conversion.missing_feature_switch') : exmtrans('storage_conversion.missing_server_switch');
+        $note = ConversionSwitch::unavailableReason();
         if ($request->expectsJson() || $request->ajax()) {
             throw new HttpResponseException(response()->json(['result' => false, 'message' => $message, 'toastr' => $message], 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
         }
@@ -467,7 +467,7 @@ class StorageConversionController extends AdminControllerBase
             // which switch is off (ConversionSwitch), so the administrator knows what to turn on
             $switches = array_intersect(app(ConversionAvailability::class)->missing(), [ConversionSwitch::MISSING_SERVER, ConversionSwitch::MISSING_FEATURE]);
             $why = implode(' ', array_map(function ($code) {
-                return exmtrans('storage_conversion.missing_' . $code);
+                return ConversionSwitch::noteOf(strval($code));
             }, $switches));
             admin_toastr(trim(exmtrans('storage_conversion.message_unavailable') . ' ' . $why), 'error');
             return $back;
