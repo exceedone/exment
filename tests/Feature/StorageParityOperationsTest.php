@@ -982,7 +982,7 @@ class StorageParityOperationsTest extends ApiTestBase
         }
         foreach ($made['json']->values() as $n => $a) {
             $b = $made['physical']->values()->get($n);
-            if (!($a instanceof CustomValue) || !($b instanceof CustomValue)) {
+            if (is_null($b)) {
                 continue;
             }
             foreach ($this->columns as [$column]) {
