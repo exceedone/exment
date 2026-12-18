@@ -33,10 +33,11 @@ class JsonText
         // each escape from the left: "\\" is one escape, so the "u" after it is not read as one
         $out = preg_replace_callback(
             '/\\\\u([dD][89abAB][0-9a-fA-F]{2})\\\\u([dD][c-fC-F][0-9a-fA-F]{2})|\\\\u([0-9a-fA-F]{4})|\\\\./s',
+            /** @param array<array-key, string> $m */
             function (array $m): string {
-                if (isset($m[2]) && $m[1] !== '' && $m[2] !== '') {
+                if (strlen($m[2] ?? '') === 4) {
                     $code = 0x10000 + ((intval(hexdec($m[1])) - 0xD800) << 10) + (intval(hexdec($m[2])) - 0xDC00);
-                } elseif (isset($m[3]) && $m[3] !== '') {
+                } elseif (strlen($m[3] ?? '') === 4) {
                     $code = intval(hexdec($m[3]));
                     if ($code < 0x20 || $code === 0x22 || $code === 0x5C || $code === 0x2028 || $code === 0x2029
                         || ($code >= 0xD800 && $code <= 0xDFFF)) {
@@ -45,8 +46,8 @@ class JsonText
                 } else {
                     return $m[0];
                 }
-                $char = mb_chr($code, 'UTF-8');
-                return is_string($char) ? $char : $m[0];
+                // a code point of U+0020..U+10FFFF, not a surrogate
+                return mb_chr($code, 'UTF-8');
             },
             $text
         );
