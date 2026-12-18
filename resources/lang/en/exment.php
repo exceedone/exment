@@ -262,6 +262,12 @@ return [
 
     'error' => [
         'undefined_error' => 'Undefined Error.',
+        'table_initializing_header' => 'Preparing the table',
+        'table_initializing' => 'This table is being prepared. Please open it again in a few seconds.',
+        'table_initializing_reload' => 'Opening it again automatically in :seconds seconds.',
+        'table_initializing_gave_up' => 'The table is still being prepared. Please open it again later.',
+        'table_initializing_reload_now' => 'Open again now',
+        'error_exception' => 'An error occurred while processing.',
         'header' => 'An error occurred',
         'description' => 'An error has occurred. Please check the content of the error.',
         'error_message' => 'Error Message',

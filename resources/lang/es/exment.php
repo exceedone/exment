@@ -257,6 +257,12 @@ return [
     ],
     'error' => [
         'undefined_error' => 'Se produjo un error inesperado.',
+        'table_initializing_header' => 'Preparando la tabla',
+        'table_initializing' => 'Esta tabla se está preparando. Vuelva a abrirla en unos segundos.',
+        'table_initializing_reload' => 'Se volverá a abrir automáticamente en :seconds segundos.',
+        'table_initializing_gave_up' => 'La tabla todavía se está preparando. Vuelva a abrirla más tarde.',
+        'table_initializing_reload_now' => 'Volver a abrir ahora',
+        'error_exception' => 'Se produjo un error durante el procesamiento.',
         'header' => 'Se produjo un error',
         'description' => 'Se produjo un error. Revise el contenido del error.',
         'error_message' => 'Mensaje de error',

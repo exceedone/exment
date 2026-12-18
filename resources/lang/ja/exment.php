@@ -262,6 +262,12 @@ return [
 
     'error' => [
         'undefined_error' => '予期せぬエラーが発生しました。',
+        'table_initializing_header' => 'テーブルの準備中',
+        'table_initializing' => 'このテーブルは準備中です。数秒後にもう一度開いてください。',
+        'table_initializing_reload' => 'あと :seconds 秒で、自動でもう一度開きます。',
+        'table_initializing_gave_up' => 'まだ準備が終わっていません。しばらくしてから、もう一度開いてください。',
+        'table_initializing_reload_now' => '今すぐ開き直す',
+        'error_exception' => '処理中にエラーが発生しました。',
         'header' => 'エラーが発生しました',
         'description' => 'エラーが発生しました。エラー内容をご確認ください。',
         'error_message' => 'エラーメッセージ',

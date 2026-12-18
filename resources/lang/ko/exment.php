@@ -257,6 +257,12 @@ return [
     ],
     'error' => [
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
+        'table_initializing_header' => '테이블 준비 중',
+        'table_initializing' => '이 테이블은 준비 중입니다. 몇 초 후에 다시 열어 주세요.',
+        'table_initializing_reload' => ':seconds초 후에 자동으로 다시 엽니다.',
+        'table_initializing_gave_up' => '테이블이 아직 준비 중입니다. 잠시 후 다시 열어 주세요.',
+        'table_initializing_reload_now' => '지금 다시 열기',
+        'error_exception' => '처리 중에 오류가 발생했습니다.',
         'header' => '오류가 발생했습니다',
         'description' => '오류가 발생했습니다. 오류 내용을 확인하십시오.',
         'error_message' => '오류 메시지',

@@ -257,6 +257,12 @@ return [
     ],
     'error' => [
         'undefined_error' => '发生了意外错误。',
+        'table_initializing_header' => '正在准备数据表',
+        'table_initializing' => '此数据表正在准备中。请几秒后再打开。',
+        'table_initializing_reload' => ':seconds 秒后将自动重新打开。',
+        'table_initializing_gave_up' => '数据表仍在准备中。请稍后再打开。',
+        'table_initializing_reload_now' => '立即重新打开',
+        'error_exception' => '处理时发生错误。',
         'header' => '发生错误',
         'description' => '发生了错误。请查看错误内容。',
         'error_message' => '错误信息',

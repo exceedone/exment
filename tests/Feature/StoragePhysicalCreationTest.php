@@ -442,12 +442,19 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $this->assertSame(StorageState::INITIALIZING, $this->storage($table)->state());
 
         // application data access is closed: writes (gate) and reads (scope)
-        $this->refused(function () use ($table) {
+        // both as "being prepared" (TableInitializingException): the screens and the API ask to try again
+        foreach ([function () use ($table) {
             $table->getValueModel()->setValue(['label' => 'x'])->save();
-        }, 'write refused');
-        $this->refused(function () use ($table) {
+        }, function () use ($table) {
             $table->getValueModel()->query()->count();
-        }, 'data access refused');
+        }] as $call) {
+            try {
+                $call();
+                $this->fail('expected a refusal');
+            } catch (\Exceedone\Exment\Exceptions\TableInitializingException $ex) {
+                $this->assertSame('hyb_pc_stuck', $ex->tableName());
+            }
+        }
         // administration works: the column list is readable, and columns cannot change meanwhile
         $this->assertCount(2, $table->custom_columns_cache);
         $this->refused(function () use ($table) {
