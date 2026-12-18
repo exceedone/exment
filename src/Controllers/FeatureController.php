@@ -286,6 +286,7 @@ class FeatureController extends AdminControllerBase
     {
         AdminNotices::markKnown(AdminNotices::newFeatureKeys());
         \Exceedone\Exment\Services\FeaturePacks::clearNotices();
+        \Exceedone\Exment\Services\Storage\StorageDefaults::noticeKnown();
         return response()->json(['result' => true]);
     }
 

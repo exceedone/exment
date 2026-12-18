@@ -758,6 +758,11 @@ class DashboardController extends AdminControllerBase
                     admin_html_message(e(exmtrans('install.route_prefix.notice')) . '<br>' . implode('<br>', $lines) . $only)
                 );
             }
+            // a site updated to 8.0: the tables created from now on are typed columns (StorageDefaults), told once
+            if (\Exceedone\Exment\Services\Storage\StorageDefaults::noticePending()) {
+                admin_info(exmtrans('system.storage_new_table_notice_subject'), admin_html_message(e(exmtrans('system.storage_new_table_notice'))
+                    . '<br><a href="' . e(admin_url('system') . '?advanced=1') . '">' . e(exmtrans('system.storage_new_table_notice_open')) . '</a>' . $only . static::noticesKnownScript()));
+            }
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
             if (count($features) > 0) {
                 admin_info(exmtrans('plugin_distribution.notice_features_subject'), admin_html_message(e(exmtrans('plugin_distribution.notice_features', ['names' => implode(', ', $features)])) . '<br>' . $link . $only . static::noticesKnownScript()));

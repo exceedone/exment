@@ -87,12 +87,61 @@ class TemplateImporter
 
     /**
      * The mode of the tables this import creates: the explicit setter, else the submitted form field,
-     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
-     * the packs, MCP, the templates of plugins - follows the same setting).
+     * else the default of the site (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP - follows the same setting). The tables a plugin creates (called by a class of a plugin, or the
+     * templates in the zip of a plugin) are JSON unless the plugin asks for NewTableStorage::SITE_DEFAULT.
      */
     protected function storageModeOfImport(): string
     {
+        // a plugin asked for the default of the site
+        if ($this->storageMode === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT) {
+            return \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode();
+        }
+        // the tables a plugin creates (its setup, its upgrade) are JSON unless it asks: a plugin may read and write
+        // the JSON of its own tables straight (ISS00064 D-7)
+        if (is_null($this->storageMode) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+            return \Exceedone\Exment\Enums\StorageMode::JSON;
+        }
         return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
+    }
+
+    /**
+     * A template imported again (or the update of a pack) must not change the type of a column of a table whose values
+     * are in typed columns (PhysicalColumnLifecycle refuses it): checked for the whole template first, so that the
+     * import stops before anything is written, with what to do.
+     *
+     * @param array<string, mixed> $json
+     * @throws \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException
+     */
+    public static function assertNoTypeChangeOnTypedTables(array $json): void
+    {
+        if (!\Exceedone\Exment\Services\Storage\TableStorage::installed()) {
+            return;
+        }
+        foreach ((array)array_get($json, 'custom_tables', []) as $tableJson) {
+            if (!is_array($tableJson) || is_nullorempty(array_get($tableJson, 'table_name'))) {
+                continue;
+            }
+            $table = CustomTable::getEloquent(strval(array_get($tableJson, 'table_name')));
+            if (!($table instanceof CustomTable) || \Exceedone\Exment\Services\Storage\TableStorage::fresh($table)->isJson()) {
+                continue;
+            }
+            foreach ((array)array_get($tableJson, 'custom_columns', []) as $columnJson) {
+                if (!is_array($columnJson) || !array_key_exists('column_type', $columnJson) || is_nullorempty(array_get($columnJson, 'column_name'))) {
+                    continue;
+                }
+                $column = \Exceedone\Exment\Model\CustomColumn::getEloquent(strval($columnJson['column_name']), $table);
+                if (isset($column) && strval($columnJson['column_type']) !== strval($column->column_type)) {
+                    $message = \Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle::typeChangeRefusal($column, strval($column->column_type), strval($columnJson['column_type']))
+                        . ' ' . strval(exmtrans('custom_column.storage_type_change_refused_import'));
+                    throw new \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException($message, [
+                        'table' => $table->table_name,
+                        'column' => $column->column_name,
+                        'reason' => 'a template would change the type of a column of a typed table',
+                    ]);
+                }
+            }
+        }
     }
 
     /**
@@ -882,6 +931,11 @@ class TemplateImporter
     {
         System::clearCache();
         TemplateSuuids::reset();
+        // an update that would change the type of a column of a typed table stops here, before anything is written
+        // (the change itself is refused for the column, but the columns before it would be saved already)
+        if ($is_update) {
+            static::assertNoTypeChangeOnTypedTables($json);
+        }
 
         $createdTableNames = [];
         \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {

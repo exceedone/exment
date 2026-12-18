@@ -52,7 +52,15 @@ class InitTestCommand extends Command
         $this->call('migrate:reset');
 
         System::clearCache();
-        $this->call('exment:install');
+        // the test data and the tests are written for JSON tables: not the 8.0 defaults of a new site
+        // (StorageDefaults; the tests of the typed columns choose the storage themselves)
+        \Exceedone\Exment\Services\Storage\StorageDefaults::$skip = true;
+        try {
+            $this->call('exment:install');
+        } finally {
+            \Exceedone\Exment\Services\Storage\StorageDefaults::$skip = false;
+        }
+        \Exceedone\Exment\Services\Storage\StorageDefaults::forgetForTests();
 
         System::clearCache();
 

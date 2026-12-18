@@ -620,6 +620,15 @@ return [
         'grid_pager_count' => 'データ一覧の表示件数',
         'datalist_pager_count' => '検索・ダッシュボードの表示件数',
         'data_optimistic_lock' => '同時に直したときに止める',
+        'storage_new_table_mode' => '新しいテーブルの保存方式',
+        'storage_new_table_mode_options' => [
+            'column' => '物理列（おすすめ）',
+            'json' => 'JSON（今までの方式）',
+        ],
+        'storage_new_table_mode_env' => '%s（.env の EXMENT_STORAGE_NEW_TABLE_MODE で設定中。サーバーで決めているため、ここでは変えられません）',
+        'storage_new_table_notice_subject' => '新しいテーブルの保存方式',
+        'storage_new_table_notice' => 'これから作るテーブルは物理列で作ります。今までのテーブルは変わりません。システム設定で JSON に戻せます。',
+        'storage_new_table_notice_open' => 'システム設定を開く',
         'grid_default_order' => '並び順を決めていない一覧',
         'grid_default_order_options' => [
             'desc' => '新しい順',
@@ -837,6 +846,8 @@ return [
             'grid_default_order' => 'データ一覧で、ビューにも見出しにも並べ替えがない場合の並び順です。「新しい順」の場合、作成したばかりのデータが 1 ページ目に表示されます。同じ値のデータは、常に ID の順に並びます。',
             'menu_open' => '左のメニューで、下位メニューがある項目の開き方の初期値です。ユーザーが個人設定で選択した場合は、そちらを使用します。スマートフォンなどタッチ操作の画面では、常に下に開きます。',
             'data_optimistic_lock' => '同じデータを 2 人が開いて直したとき、あとから保存した人の保存を止めて、だれが何を変えたかを見せます（入力した値は残ります）。「それでも上書きする」を選べば保存できます。切ると、前のように、あとから保存した内容で上書きします。',
+            'storage_new_table_mode' => '8.0 から、新しく作るテーブルは物理列で作ります（MySQL 8・MariaDB）。今あるテーブルは変わりません。JSON にもどせます。JSON の中身を直接 SQL で読み書きする自作のプラグインや外の仕組みがあれば、JSON にしてください。',
+            'storage_new_table_mode_feature_off' => 'いまは機能の管理で「物理列（保存方式の変換）」がオフなので、新しいテーブルはここの設定にかかわらず JSON で作ります。',
             'meili_host' => '例: http://127.0.0.1:7700。Meilisearch Cloud は https://ms-xxxxxxxx.meilisearch.io のような https のアドレスです（インターネットの先は https だけ）。',
             'meili_host_hidden' => 'サーバーの設定の Meilisearch を使っています。アドレスは表示しません。別の Meilisearch を使うときだけ入力します（例: http://127.0.0.1:7700）。',
             'meili_key' => 'Meilisearch の API キー（マスターキー、または検索と書きこみのできるキー）です。暗号化して保存し、画面には表示しません。新しいキーを入れたときだけ置きかわり、空欄のままなら今のキーのままです。消すと .env の MEILISEARCH_KEY を使います。',
@@ -2757,8 +2768,10 @@ IPアドレス: :ip
 
     'custom_table' => [
         'storage_mode' => '保存方式',
-        'storage_mode_json' => 'JSON（標準）',
+        'storage_mode_json' => 'JSON',
         'storage_mode_physical' => '物理列',
+        'storage_mode_site_default' => 'このサイトの初期値：:mode（システム設定で変えられます）',
+        'storage_mode_site_default_env' => 'このサイトの初期値：:mode（サーバーの .env で設定中）',
         'storage_mode_help' => '新規作成時のみ選択できます。「物理列」を選ぶと、変換作業なしで単一値の列を通常の列（物理列）に保存するテーブルとして作成します。システム管理者向けの機能で、既存のテーブルには影響しません。',
         'storage_mode_unavailable' => '「物理列」は現在利用できません。サーバーの .env で EXMENT_STORAGE_CONVERSION_ENABLED=true にし、機能の管理で「物理列（保存方式の変換）」をオンにしてください。',
         'storage_mode_fallback' => 'テーブル「:table」は、物理列にできないため JSON で作成しました（:reasons）。データはふつうに使えます。物理列でないだけで、そのほかの動きは変わりません。',
@@ -2989,6 +3002,8 @@ IPアドレス: :ip
     ],
     
     'custom_column' => [
+        'storage_type_change_refused' => '列「:column」の種類は、物理列のテーブルでは変えられません（:old → :new）。',
+        'storage_type_change_refused_import' => 'テンプレートのほかの内容も取りこんでいません（何も変えていません）。',
         'column_type_not_allowed' => 'この列の種類では、新しい列を作れません（プラグインの列の種類は、機能の管理で「列の種類（プラグイン）」を使うにしたときだけ作れます）。',
         'assign_me' => '私が担当',
         'quickadd' => '新規追加',
@@ -8068,6 +8083,7 @@ IPアドレス: :ip
         'preflight_help' => 'これは現在の状況の表示です。各操作は実行時に条件を改めて確認します。',
         'preflight_ok' => '変換の前提条件を満たしています。',
         'preflight_blocked' => '変換の前提条件を満たしていません。',
+        'preflight_physical' => 'このテーブルは物理列で動いています（変換は要りません）。',
         'blockers' => '変換を妨げる問題',
         'warnings' => '警告',
         'dependencies' => '未決定の仕様',

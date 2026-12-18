@@ -17,7 +17,7 @@ use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * The storage of new tables is decided in one place (NewTableStorage, ISS00064 M1) by one setting,
- * EXMENT_STORAGE_NEW_TABLE_MODE = json | column (json by default), and only while the typed columns are
+ * json | column (EXMENT_STORAGE_NEW_TABLE_MODE, else the system setting; json by default), and only while the typed columns are
  * offered. No DDL here: the creation itself is in StorageNewTableModeCreationTest (isolated database).
  */
 class StorageNewTableModeTest extends FeatureTestBase
@@ -47,7 +47,9 @@ class StorageNewTableModeTest extends FeatureTestBase
 
     public function testFreshDefaultIsJson(): void
     {
-        $this->assertSame('json', config('exment.storage_new_table_mode'), 'the default of EXMENT_STORAGE_NEW_TABLE_MODE');
+        // EXMENT_STORAGE_NEW_TABLE_MODE is not set by default (the system settings decide), and nothing is saved there
+        $this->assertNull(config('exment.storage_new_table_mode'), 'the default of EXMENT_STORAGE_NEW_TABLE_MODE');
+        $this->assertNull(\Exceedone\Exment\Model\System::storedValue(NewTableStorage::SETTING));
         $this->offered(true);
         $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
         $this->assertSame(StorageMode::JSON, NewTableStorage::defaultMode());

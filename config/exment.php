@@ -1485,16 +1485,17 @@ return [
     | Hybrid storage: the server switch of the typed columns
     |--------------------------------------------------------------------------
     |
-    | Off by default. While it is off, no table is converted and no table is created with typed
-    | (physical) columns: every table stays JSON, as before. When it is true, a system administrator
-    | can turn on "Typed columns (storage conversion)" in Feature management; only then are the
-    | conversion and the creation with typed columns offered (Services\Storage\ConversionSwitch).
-    | A SaaS keeps it off for its tenants by leaving this false.
+    | The server administrator's switch. Not set (the default): on MySQL and MariaDB the feature
+    | "Typed columns (storage conversion)" is decided in Feature management (off until a system administrator
+    | turns it on; a new site, and a site updated to 8.0, get it on once: Services\Storage\StorageDefaults).
+    | On SQL Server and the other databases it stays off unless this is true. false: the typed columns are
+    | stopped on this server (not listed in Feature management, every new table JSON, nothing written by the
+    | install or the update). A SaaS sets false for its tenants.
     | A queue worker keeps the .env it was started with: after changing this, restart the queue workers
     | (php artisan queue:restart). A step run by a worker started before says so on the conversion page.
     |
     */
-    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED', false),
+    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED'),
 
     /*
     |--------------------------------------------------------------------------
@@ -1518,15 +1519,18 @@ return [
     | Hybrid storage: the storage of new tables
     |--------------------------------------------------------------------------
     |
-    | json (the default) or column. With column, a table created from now on (the table screen and its
-    | copy, a template, a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | json or column. With column, a table created from now on (the table screen and its copy, a template,
+    | a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | Not set (the default): the system settings decide it (System settings > the storage of new tables;
+    | json until it is chosen there, column on a new site and a site updated to 8.0 on MySQL / MariaDB:
+    | Services\Storage\StorageDefaults). Set here, it wins and the page only shows it.
     | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
     | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
     | A new table that would exceed a limit of the database (columns, row size) is created as JSON,
     | and the administrator is told.
     |
     */
-    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE', 'json'),
+    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE'),
 
     /*
     |--------------------------------------------------------------------------

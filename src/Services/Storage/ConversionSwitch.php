@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\Schema;
  * The switches that let a site use the typed (physical) columns: converting a table, and creating a
  * table with typed columns. Both are off by default.
  *
- *  1. the server: EXMENT_STORAGE_CONVERSION_ENABLED=true (config exment.storage_conversion_enabled).
- *     While it is off, the feature below is not even listed in Feature management.
+ *  1. the server: EXMENT_STORAGE_CONVERSION_ENABLED (config exment.storage_conversion_enabled). Not set: allowed on
+ *     MySQL / MariaDB (StorageDefaults::driverSupported), off on the other databases; true: allowed; false: stopped
+ *     (a SaaS). While it is off, the feature below is not even listed in Feature management.
  *  2. the site: the feature "storage_conversion" in Feature management, turned on by a system
  *     administrator (a new feature is off until it is turned on).
  *
@@ -32,10 +33,36 @@ final class ConversionSwitch
     public const MISSING_SERVER = 'server_switch';
     public const MISSING_FEATURE = 'feature_switch';
 
-    /** The server switch (EXMENT_STORAGE_CONVERSION_ENABLED). */
+    /**
+     * The server switch (EXMENT_STORAGE_CONVERSION_ENABLED). Not set: allowed where the typed columns are
+     * verified (MySQL / MariaDB), so that Feature management decides; set: what it says.
+     */
     public static function serverEnabled(): bool
     {
-        return boolval(config('exment.storage_conversion_enabled', false));
+        $value = static::serverSetting();
+        if (is_null($value)) {
+            return StorageDefaults::driverSupported();
+        }
+        return $value;
+    }
+
+    /** The server administrator set EXMENT_STORAGE_CONVERSION_ENABLED=false: the typed columns are stopped (a SaaS). */
+    public static function serverStopped(): bool
+    {
+        return static::serverSetting() === false;
+    }
+
+    /** EXMENT_STORAGE_CONVERSION_ENABLED as a bool, null when it is not set. */
+    public static function serverSetting(): ?bool
+    {
+        $value = config('exment.storage_conversion_enabled');
+        if (is_null($value) || (is_string($value) && trim($value) === '')) {
+            return null;
+        }
+        if (is_bool($value)) {
+            return $value;
+        }
+        return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? boolval($value);
     }
 
     /** The site switch (Feature management); false while the server switch is off. */

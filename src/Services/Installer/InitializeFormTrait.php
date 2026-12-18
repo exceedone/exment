@@ -383,6 +383,18 @@ trait InitializeFormTrait
                 array_forget($inputs, $key);
             }
         }
+        // the storage of new tables: only from the page that shows it (not while .env sets it or the server stops
+        // the typed columns), json or column
+        if (array_key_exists(\Exceedone\Exment\Services\Storage\NewTableStorage::SETTING, $inputs)) {
+            $mode = \Exceedone\Exment\Services\Storage\NewTableStorage::normalize($inputs[\Exceedone\Exment\Services\Storage\NewTableStorage::SETTING]);
+            if (!$request->has(\Exceedone\Exment\Services\Storage\NewTableStorage::SETTING) || is_null($mode)
+                || !is_null(\Exceedone\Exment\Services\Storage\NewTableStorage::envMode())
+                || !\Exceedone\Exment\Services\Storage\ConversionSwitch::serverEnabled()) {
+                array_forget($inputs, \Exceedone\Exment\Services\Storage\NewTableStorage::SETTING);
+            } else {
+                $inputs[\Exceedone\Exment\Services\Storage\NewTableStorage::SETTING] = $mode;
+            }
+        }
         // the language of the browser: not saved while .env sets it (the page only shows it)
         if (!is_null(\Exceedone\Exment\Services\UserLocale::browserLanguageFromEnv())) {
             array_forget($inputs, 'locale_from_browser');
