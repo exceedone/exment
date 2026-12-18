@@ -13,6 +13,9 @@ namespace Exceedone\Exment\Services;
  */
 final class DecimalText
 {
+    /** @var \WeakMap<\Exceedone\Exment\Model\CustomTable, array{0: mixed, 1: array<int, string>}>|null */
+    private static $names;
+
     /**
      * @param mixed $value
      * @param int|null $digit the digits kept after the point (cut, as floorDigit() does), null: all
@@ -63,6 +66,52 @@ final class DecimalText
         }
         if (is_array($value)) {
             return array_map([static::class, 'plainIfExponent'], $value);
+        }
+        return $value;
+    }
+
+    /**
+     * The names of the decimal and currency columns of a table: worked out once per table (kept with the table model
+     * while its list of columns, the cached collection, stays the same), not once per row.
+     *
+     * @return array<int, string>
+     */
+    public static function columnNames(\Exceedone\Exment\Model\CustomTable $table): array
+    {
+        if (static::$names === null) {
+            static::$names = new \WeakMap();
+        }
+        $columns = $table->custom_columns_cache;
+        $entry = static::$names[$table] ?? null;
+        if ($entry !== null && $entry[0] === $columns) {
+            return $entry[1];
+        }
+        $names = [];
+        foreach ($columns as $column) {
+            if (in_array((string)$column->column_type, [\Exceedone\Exment\Enums\ColumnType::DECIMAL, \Exceedone\Exment\Enums\ColumnType::CURRENCY], true)) {
+                $names[] = (string)$column->column_name;
+            }
+        }
+        static::$names[$table] = [$columns, $names];
+        return $names;
+    }
+
+    /**
+     * The value of a record with its decimals stored by an earlier version in the exponent form ("5.0E-5") as plain
+     * text: per decimal or currency column a cheap check (strpbrk 'eE') before any parsing.
+     *
+     * @param mixed $value the value of a record (column name => value)
+     * @return mixed
+     */
+    public static function plainValues($value, \Exceedone\Exment\Model\CustomTable $table)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        foreach (static::columnNames($table) as $name) {
+            if (isset($value[$name])) {
+                $value[$name] = static::plainIfExponent($value[$name]);
+            }
         }
         return $value;
     }

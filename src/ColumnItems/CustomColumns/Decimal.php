@@ -135,6 +135,11 @@ class Decimal extends CustomItem
 
         $field->attribute(['style' => 'max-width: 200px']);
 
+        // a value stored by an earlier version in the exponent form ("5.0E-5") is in the box as plain text ("0.00005")
+        $field->customFormat(function ($value) {
+            return DecimalText::plainIfExponent($value);
+        });
+
         if (array_key_value_exists('decimal_digit', $options)) {
             $digit = intval(array_get($options, 'decimal_digit'));
 
