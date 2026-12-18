@@ -245,13 +245,13 @@ class StorageTypedSearchValueTest extends ApiTestBase
         $exists = ViewFilterBase::make(FilterOption::SELECT_EXISTS, $item);
         $this->assertNotNull($exists);
         $query = $table->getValueQuery();
-        $exists->setFilter($query, ['5', '-3']);
+        $this->applyFilter($exists, $query, ['5', '-3']);
         $this->assertStringContainsString($this->typedColumn('n'), $query->toSql());
         $this->assertSame([1, 2], $this->rowsOf($query));
 
         // one value is no number: the whole condition reads the JSON key
         $query = $table->getValueQuery();
-        $exists->setFilter($query, ['5', 'x']);
+        $this->applyFilter($exists, $query, ['5', 'x']);
         $this->assertStringNotContainsString($this->typedColumn('n'), $query->toSql());
     }
 
@@ -266,5 +266,16 @@ class StorageTypedSearchValueTest extends ApiTestBase
         }, $query->pluck('id')->all());
         sort($rows);
         return $rows;
+    }
+
+    /**
+     * The filter on the query of the table (an Eloquent builder, as the view gives it; setFilter() names the query builder).
+     *
+     * @param mixed $query
+     * @param array<int, string> $values
+     */
+    private function applyFilter(ViewFilterBase $filter, $query, array $values): void
+    {
+        $filter->setFilter($query, $values);
     }
 }
