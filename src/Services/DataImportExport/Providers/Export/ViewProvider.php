@@ -50,13 +50,16 @@ class ViewProvider extends DefaultTableProvider
     public function textColumnIndexes(): array
     {
         $indexes = [];
-        foreach (array_values(collect($this->summary_index_and_view_columns)->all()) as $index => $summary_index_and_view_column) {
+        // in the order of the cells of a row (getHeaders(), getBodies())
+        $index = 0;
+        foreach ($this->summary_index_and_view_columns as $summary_index_and_view_column) {
             $item = array_get($summary_index_and_view_column, 'item');
             $column_item = $item->column_item ?? null;
             if ($column_item instanceof \Exceedone\Exment\ColumnItems\CustomItem
                 && static::isTextColumnType(array_get($column_item->getCustomColumn(), 'column_type'))) {
                 $indexes[] = $index;
             }
+            $index++;
         }
         return $indexes;
     }
