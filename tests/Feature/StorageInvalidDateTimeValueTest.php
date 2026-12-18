@@ -78,7 +78,7 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
         return $table;
     }
 
-    private function count(string $name): int
+    private function rowCount(string $name): int
     {
         return $this->fresh($name)->getValueModel()->query()->withoutGlobalScopes()->count();
     }
@@ -89,7 +89,7 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
         foreach ($this->names as $mode => $name) {
             foreach (self::INVALID as $column => $values) {
                 foreach ($values as $value) {
-                    $before = $this->count($name);
+                    $before = $this->rowCount($name);
                     $response = $this->withHeaders(['Authorization' => "Bearer $token"])
                         ->postJson(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'x', $column => $value]]);
                     $content = strval($response->getContent());
@@ -98,7 +98,7 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
                     $this->assertNotEmpty(array_filter(array_keys($errors), function ($key) use ($column) {
                         return strval($key) === $column || str_ends_with(strval($key), ".$column");
                     }), "$mode $column '$value': the error of the column: $content");
-                    $this->assertSame($before, $this->count($name), "$mode $column '$value': not saved");
+                    $this->assertSame($before, $this->rowCount($name), "$mode $column '$value': not saved");
                 }
             }
             // a value of the type is saved
@@ -115,13 +115,13 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
                 foreach ($values as $value) {
                     $form = CustomForm::getDefault($this->fresh($name));
                     $this->assertNotNull($form);
-                    $before = $this->count($name);
+                    $before = $this->rowCount($name);
                     session()->forget('errors');
                     System::clearRequestSession();
                     $response = $this->post(admin_url('data/' . $name), ['formid' => $form->suuid, 'value' => ['title' => 'x', $column => $value]]);
                     $this->assertLessThan(500, $response->getStatusCode(), "$mode $column '$value'");
                     $response->assertSessionHasErrors("value.$column");
-                    $this->assertSame($before, $this->count($name), "$mode $column '$value': not saved");
+                    $this->assertSame($before, $this->rowCount($name), "$mode $column '$value': not saved");
                 }
             }
         }
@@ -134,7 +134,7 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
             foreach (self::INVALID as $column => $values) {
                 foreach ($values as $value) {
                     $table = $this->fresh($name);
-                    $before = $this->count($name);
+                    $before = $this->rowCount($name);
                     $result = (new CustomTableAction(['custom_table' => $table]))->import([$name => [
                         ['id', 'value.title', "value.$column"],
                         ['ID', 'title', $column],
@@ -142,7 +142,7 @@ class StorageInvalidDateTimeValueTest extends ApiTestBase
                     ]]);
                     $this->assertIsArray($result, "$mode $column '$value'");
                     $this->assertFalse(boolval($result['result'] ?? false), "$mode $column '$value': " . json_encode($result, JSON_UNESCAPED_UNICODE));
-                    $this->assertSame($before, $this->count($name), "$mode $column '$value': not saved");
+                    $this->assertSame($before, $this->rowCount($name), "$mode $column '$value': not saved");
                 }
             }
         }
