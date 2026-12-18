@@ -47,6 +47,19 @@ class StorageDecimalPlainTextTest extends FeatureTestBase
         return (int)$m->id;
     }
 
+    /**
+     * The decimal columns of a stored row, by name (MySQL keeps the keys of a JSON in its own order).
+     *
+     * @param array<string, mixed> $stored
+     * @return array<string, mixed>
+     */
+    private function pick(array $stored): array
+    {
+        $picked = array_intersect_key($stored, array_flip(['dec', 'amount', 'free', 'price']));
+        ksort($picked);
+        return $picked;
+    }
+
     /** @return array<string, mixed> the stored JSON of a row */
     private function stored(CustomTable $table, int $id): array
     {
@@ -81,8 +94,8 @@ class StorageDecimalPlainTextTest extends FeatureTestBase
         $exp = $this->save($table, ['dec' => '5E-5', 'amount' => '-0.004', 'free' => '-0.00012', 'price' => '1.5E-6']);
 
         // saved as plain decimal text, the digits as they were given (cut after decimal_digit)
-        $this->assertSame(['dec' => '0.00005', 'amount' => '999999999999.99', 'free' => '12.5', 'price' => '0.00000001'], array_intersect_key($this->stored($table, $small), array_flip(['dec', 'amount', 'free', 'price'])));
-        $this->assertSame(['dec' => '0.00005', 'amount' => '0', 'free' => '-0.00012', 'price' => '0.0000015'], array_intersect_key($this->stored($table, $exp), array_flip(['dec', 'amount', 'free', 'price'])));
+        $this->assertSame(['amount' => '999999999999.99', 'dec' => '0.00005', 'free' => '12.5', 'price' => '0.00000001'], $this->pick($this->stored($table, $small)));
+        $this->assertSame(['amount' => '0', 'dec' => '0.00005', 'free' => '-0.00012', 'price' => '0.0000015'], $this->pick($this->stored($table, $exp)));
 
         // what an earlier version stored (Decimal::saving through strval): shown as plain text, the data unchanged
         $legacy = $this->save($table, ['dec' => '1']);
