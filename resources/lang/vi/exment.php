@@ -2696,6 +2696,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'row_format_unsupported' => 'định dạng dòng của cơ sở dữ liệu không được hỗ trợ',
             'unsupported_column_type' => 'có loại cột không có cột có kiểu',
         ],
+        'storage_mode_fallback_kept' => 'Bảng vẫn dùng được như hiện tại. Sau khi xử lý lý do (khi một dòng quá lớn: tắt "Chỉ mục tìm kiếm" ở một số cột), có thể chuyển sang cột vật lý trên màn hình "Chuyển đổi phương thức lưu trữ bảng".',
         'storage_mode_failed' => 'Bảng đã được tạo nhưng lược đồ vật lý chưa sẵn sàng. Hãy thử lại hoặc hủy trên màn hình "Chuyển đổi phương thức lưu trữ bảng".',
         'storage_mode_manage' => 'Mở màn hình quản lý trạng thái lưu trữ và chuyển đổi',
         'emoji' => 'Emoji',

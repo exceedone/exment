@@ -49,6 +49,11 @@
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt><dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_generation') }}</dt><dd class="col-sm-9">{{ $storage['generation'] }}</dd>
             </dl>
+            {{-- asked for with typed columns and created as JSON: why (NewTableFallback), while it stays so --}}
+            @php $fallbackNote = \Exceedone\Exment\Services\Storage\NewTableFallback::note($table); @endphp
+            @if(!is_null($fallbackNote))
+                <div class="alert alert-warning mt-2 mb-0 exm-storage-fallback"><i class="fa fa-exclamation-triangle"></i> {{ $fallbackNote }}</div>
+            @endif
             {{-- the queued step: waiting for a worker or running (StorageJobProgress), with a hint after a while --}}
             @if(!empty($status['job']) && empty($status['failure']))
                 @php $job = $status['job']; @endphp

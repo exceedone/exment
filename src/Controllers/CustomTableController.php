@@ -423,8 +423,12 @@ class CustomTableController extends AdminControllerBase
             && !\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable(CustomTable::getEloquent($id))
             && app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             // the way to the page of this table (it has no other entry): system administrators only, like the page
+            // a table asked for with typed columns and created as JSON: why, as long as it stays so (NewTableFallback)
+            $fallbackTable = CustomTable::getEloquent($id);
+            $fallback = $fallbackTable instanceof CustomTable ? \Exceedone\Exment\Services\Storage\NewTableFallback::note($fallbackTable) : null;
             $form->display('storage_mode_manage', exmtrans('custom_table.storage_mode'))
-                ->displayText('<a href="' . e(admin_url('storage_conversion/' . intval($id))) . '">' . e(exmtrans('custom_table.storage_mode_manage')) . '</a>')
+                ->displayText('<a href="' . e(admin_url('storage_conversion/' . intval($id))) . '">' . e(exmtrans('custom_table.storage_mode_manage')) . '</a>'
+                    . (is_null($fallback) ? '' : '<div class="text-warning exm-storage-fallback mt-1"><i class="fa fa-exclamation-triangle"></i> ' . e($fallback) . '</div>'))
                 ->escape(false);
         }
 
