@@ -341,6 +341,11 @@ class DefaultTableProvider extends ProviderBase
                 elseif (ColumnType::isSelectTable(array_get($column, 'column_type'))) {
                     return $this->getSelectTableExportValue($column, $value);
                 }
+
+                // a decimal stored by an earlier version in the exponent form ("5.0E-5"): its plain digits
+                elseif (in_array(array_get($column, 'column_type'), [ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+                    return \Exceedone\Exment\Services\DecimalText::plainIfExponent($value);
+                }
             }
 
             // export parent id
