@@ -30,7 +30,6 @@ class RestoreEmptyStringTest extends FeatureTestBase
             $this->markTestSkipped('LOAD DATA is MySQL / MariaDB only');
         }
         $enabled = \Closure::bind(function () {
-            /** @phpstan-ignore-next-line */
             return $this->localInfileEnabled();
         }, $connection, get_class($connection))();
         if (!$enabled[0] || !$enabled[1]) {
@@ -86,7 +85,6 @@ class RestoreEmptyStringTest extends FeatureTestBase
 
             // the backup of the table, and the version file Backup writes with it
             $backup = \Closure::bind(function ($dir, $table) {
-                /** @phpstan-ignore-next-line */
                 return $this->backupTable($dir, $table);
             }, $connection, get_class($connection));
             $this->assertSame(4, $backup($dir, $table));
