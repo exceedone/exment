@@ -60,7 +60,10 @@
             <dl class="row mb-0">
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_mode') }}</dt><dd class="col-sm-9">{{ $modeText($storage['mode']) }}</dd>
                 {{-- a state whose queued work is done says so (backfilled, verified); the state itself moves on the next action --}}
-                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt><dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>
+                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt>@if(!empty($status['failure']))
+                    {{-- a queued step failed and waits for "again": the state alone would read "in progress" (as on the list of tables) --}}
+                    <dd class="col-sm-9 sc-state sc-state-failed"><span class="text-danger">{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $status['failure']['step']), 'reason' => $sc('job_reason', $status['failure']['reason'])]) }}</span> <small class="text-muted">{{ $stateText($status['display_state'] ?? $state) }}</small></dd>
+                @else<dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>@endif
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_generation') }}</dt><dd class="col-sm-9">{{ $storage['generation'] }}</dd>
             </dl>
             {{-- asked for with typed columns and created as JSON: why (NewTableFallback), while it stays so --}}
