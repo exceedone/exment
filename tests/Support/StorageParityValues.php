@@ -278,7 +278,7 @@ final class StorageParityValues
      */
     public static function rows(array $valuesByColumn): array
     {
-        $count = max(array_map('count', $valuesByColumn));
+        $count = max(array_merge([1], array_values(array_map('count', $valuesByColumn))));
         $rows = [];
         for ($i = 0; $i < $count; $i++) {
             $row = [];

@@ -83,7 +83,7 @@ class DirectValueWriteScanner
             $tableVars[$function] = $tableVars[$function] ?? [];
             $queryVars[$function] = $queryVars[$function] ?? [];
             foreach ($this->kindsOf($text, $strings, $tableVars[$function], $queryVars[$function]) as $kind) {
-                $findings[] = ['function' => $function, 'kind' => $kind, 'statement' => static::short($text)];
+                $findings[] = ['function' => $function, 'kind' => $kind, 'statement' => self::short($text)];
             }
         }
         return $findings;
@@ -189,9 +189,9 @@ class DirectValueWriteScanner
         $pendingFunction = null;
         $expectName = null;
         $previous = null;
-        $emit = function () use (&$out, &$levels, &$class, &$function) {
+        $emit = function (string $class, string $function) use (&$out, &$levels) {
             $level = count($levels) - 1;
-            $text = static::normalize($levels[$level][0]);
+            $text = self::normalize($levels[$level][0]);
             if ($text !== '') {
                 $out[] = [($class !== '' ? $class : '(file)') . '::' . ($function !== '' ? $function : '(body)'), $text, $levels[$level][1]];
             }
@@ -249,14 +249,14 @@ class DirectValueWriteScanner
             $paren = $levels[$top][2];
             if ($token === '{') {
                 if ($pendingClass !== null && $paren === 0) {
-                    $emit();
+                    $emit($class, $function);
                     $stack[] = ['class', $class];
                     $class = $pendingClass;
                     $pendingClass = null;
                     continue;
                 }
                 if ($pendingFunction !== null && $paren === 0) {
-                    $emit();
+                    $emit($class, $function);
                     $stack[] = ['function', $function];
                     $function = $pendingFunction;
                     $pendingFunction = null;
@@ -264,7 +264,7 @@ class DirectValueWriteScanner
                 }
                 if ($paren === 0) {
                     // a block (if, foreach, ...): the statement before it ends
-                    $emit();
+                    $emit($class, $function);
                     $stack[] = 'block';
                     continue;
                 }
@@ -277,7 +277,7 @@ class DirectValueWriteScanner
             if ($token === '}') {
                 $open = array_pop($stack);
                 if (is_array($open)) {
-                    $emit();
+                    $emit($class, $function);
                     if ($open[0] === 'class') {
                         $class = $open[1];
                     } else {
@@ -286,14 +286,14 @@ class DirectValueWriteScanner
                     continue;
                 }
                 if ($open === 'closure') {
-                    $emit();
+                    $emit($class, $function);
                     if (count($levels) > 1) {
                         array_pop($levels);
                     }
                     continue;
                 }
                 if ($open === 'block') {
-                    $emit();
+                    $emit($class, $function);
                     continue;
                 }
                 $levels[$top][0] .= '}';
@@ -303,14 +303,14 @@ class DirectValueWriteScanner
                 // an abstract method or one of an interface: no body
                 $pendingFunction = null;
                 if ($paren === 0) {
-                    $emit();
+                    $emit($class, $function);
                     continue;
                 }
             }
             $levels[$top][0] .= $token;
         }
         while (count($levels) > 0) {
-            $emit();
+            $emit($class, $function);
             array_pop($levels);
         }
         return $out;

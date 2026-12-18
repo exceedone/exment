@@ -183,7 +183,11 @@ class StorageParityOperationsTest extends ApiTestBase
         }
     }
 
-    /** The ids of the rows of the select_table columns, the users, the organizations. @return array<string, array<int, int>> */
+    /**
+     * The ids of the rows of the select_table columns, the users, the organizations.
+     *
+     * @return array<string, array<int, int>>
+     */
     private function references(): array
     {
         $ids = function (string $table): array {
@@ -243,7 +247,11 @@ class StorageParityOperationsTest extends ApiTestBase
         }
     }
 
-    /** The rows both tables have (saved on both). @return array<int, int> */
+    /**
+     * The rows both tables have (saved on both).
+     *
+     * @return array<int, int>
+     */
     private function common(): array
     {
         return array_values(array_intersect(array_keys($this->ids['json']), array_keys($this->ids['physical'])));
@@ -334,6 +342,14 @@ class StorageParityOperationsTest extends ApiTestBase
     }
 
     /**
+     * @param mixed $rows a list of rows, or what failed
+     */
+    private function listText($rows): string
+    {
+        return is_array($rows) ? '[' . implode(',', $rows) . ']' : strval($rows);
+    }
+
+    /**
      * The same rows (in any order), or a difference: decided when it is only of the decided cells of $column.
      *
      * @param array<int, int>|string $a the rows of the JSON table, or what failed
@@ -346,7 +362,7 @@ class StorageParityOperationsTest extends ApiTestBase
                 if (is_string($a) && !is_string($b)) {
                     $this->referenceFailures[] = "$label: the JSON table failed: $a";
                 } else {
-                    $this->bugs[] = "$label: json " . (is_string($a) ? $a : '[' . implode(',', $a) . ']') . ' / physical ' . (is_string($b) ? $b : '[' . implode(',', $b) . ']');
+                    $this->bugs[] = "$label: json " . $this->listText($a) . ' / physical ' . $this->listText($b);
                 }
             }
             return;
@@ -464,8 +480,8 @@ class StorageParityOperationsTest extends ApiTestBase
         $json = $this->sideTable('json');
         $physical = $this->sideTable('physical');
         foreach ($this->common() as $i) {
-            $a = $json->getValueModel()->find($this->ids['json'][$i]);
-            $b = $physical->getValueModel()->find($this->ids['physical'][$i]);
+            $a = $json->getValueModel()->query()->whereKey($this->ids['json'][$i])->first();
+            $b = $physical->getValueModel()->query()->whereKey($this->ids['physical'][$i])->first();
             if (!($a instanceof CustomValue) || !($b instanceof CustomValue)) {
                 $this->bugs[] = "$label row $i: json " . ($a instanceof CustomValue ? 'found' : 'missing') . ' / physical ' . ($b instanceof CustomValue ? 'found' : 'missing');
                 continue;
@@ -870,7 +886,7 @@ class StorageParityOperationsTest extends ApiTestBase
             foreach (['eq', 'ne', 'gt', 'lt', 'like'] as $operator) {
                 $probes = $operator === 'like' ? ['%a%', '%😀%'] : array_merge(array_slice($this->probes($name, null, FilterOption::EQ), 0, 2), ['1.5']);
                 foreach (array_unique($probes) as $probe) {
-                    $rows = [];
+                    $rows = ['json' => '', 'physical' => ''];
                     foreach (array_keys(self::SIDES) as $side) {
                         $list = $valuesOf($side, $get(exment_api_urls('api', 'data', $this->names[$side], 'query-column') . '?count=100&q=' . rawurlencode("$name $operator $probe")));
                         $rows[$side] = is_string($list) ? $list : array_column($list, 'row');
@@ -1070,7 +1086,7 @@ class StorageParityOperationsTest extends ApiTestBase
         foreach (array_keys(self::SIDES) as $side) {
             foreach ($saved[$side] as $i => $value) {
                 if ($back[$side][$i] !== $value) {
-                    $this->bugs[] = "archive and restore $side row $i: before " . $this->short($value, 150) . ' / after ' . $this->short($back[$side][$i], 150);
+                    $this->bugs[] = "archive and restore $side row $i: before " . $this->short(strval($value), 150) . ' / after ' . $this->short(strval($back[$side][$i]), 150);
                 }
             }
         }
