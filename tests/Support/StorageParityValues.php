@@ -273,6 +273,24 @@ final class StorageParityValues
     }
 
     /**
+     * One value per row: each value of each list alone in its row (the other columns empty), so that a value the
+     * API, the form or the import refuses does not take the other values of its row with it.
+     *
+     * @param array<string, array<int, mixed>> $valuesByColumn
+     * @return array<int, array<string, mixed>>
+     */
+    public static function oneValueRows(array $valuesByColumn): array
+    {
+        $rows = [];
+        foreach ($valuesByColumn as $column => $values) {
+            foreach ($values as $value) {
+                $rows[] = [$column => $value];
+            }
+        }
+        return $rows;
+    }
+
+    /**
      * The rows: row i takes the value i of each list (from its start again when the list is shorter).
      *
      * @param array<string, array<int, mixed>> $valuesByColumn

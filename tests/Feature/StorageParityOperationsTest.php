@@ -78,6 +78,8 @@ class StorageParityOperationsTest extends ApiTestBase
     private array $ids = [];
     /** @var array<int, array<string, mixed>> the rows saved (row index => column => value) */
     private array $rows = [];
+    /** @var array<string, array<int, mixed>> the values of the fixture, by column */
+    private array $valuesByColumn = [];
     /** @var array<int, array{0: string, 1: string, 2: array<string, mixed>}> */
     private array $columns = [];
     /** @var array<int, array<string, mixed>> row index => the value of the JSON table as read back */
@@ -207,7 +209,8 @@ class StorageParityOperationsTest extends ApiTestBase
     {
         $refs = $this->references();
         $this->createPair($prefix, StorageParityValues::columns(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL), $create);
-        $this->rows = StorageParityValues::rows(StorageParityValues::valuesByColumn($refs['target'], $refs['user'], $refs['org']));
+        $this->valuesByColumn = StorageParityValues::valuesByColumn($refs['target'], $refs['user'], $refs['org']);
+        $this->rows = StorageParityValues::rows($this->valuesByColumn);
     }
 
     /**
@@ -628,7 +631,9 @@ class StorageParityOperationsTest extends ApiTestBase
             return ['3'];
         }
         if ($valueType === FilterType::DAY) {
-            return ['2024-02-29', '2038-01-19', Carbon::today()->format('Y-m-d')];
+            // valid dates, and values that are not a date (a date that does not exist, a text): they must find
+            // nothing on both tables (the screen takes a date, the API and a saved view may hold anything)
+            return ['2024-02-29', '2038-01-19', Carbon::today()->format('Y-m-d'), '2026-02-30', 'x'];
         }
         if (in_array($option, [FilterOption::NUMBER_GT, FilterOption::NUMBER_LT, FilterOption::NUMBER_GTE, FilterOption::NUMBER_LTE], true)) {
             return ['0', '1.5', '-1'];
@@ -654,6 +659,11 @@ class StorageParityOperationsTest extends ApiTestBase
         if (in_array($option, [FilterOption::EQ, FilterOption::NE], true)) {
             // the number 0 and its other forms
             $probes[] = '0';
+            if ($this->typeOf($column) === ColumnType::TIME) {
+                // a time without its seconds, and one that does not exist
+                $probes[] = '12:34';
+                $probes[] = '25:00:00';
+            }
         }
         $probes[] = $number ? '99998' : 'not-in-the-rows';
         return array_values(array_unique($probes));
@@ -739,13 +749,15 @@ class StorageParityOperationsTest extends ApiTestBase
     }
 
     /**
-     * The rows through the API (POST /api/data) and the form of the screen (POST admin/data): the same rows saved
-     * (or refused with the same errors), then the same values. The form sends text (no null, no number); the files
-     * are not sent by the form (an upload, not a value).
+     * The values through the API (POST /api/data) and the form of the screen (POST admin/data), one value per row
+     * (a value refused alone, not with the others of a mixed row): saved alike or refused with the same errors, then
+     * the same values. The form sends text (no null, no number); the file columns are not sent by the form (an
+     * upload, not a value).
      */
     public function testTheSameRowsSavedByTheApiAndTheForm(): void
     {
         $this->allTypesPair('par_af');
+        $this->rows = StorageParityValues::oneValueRows($this->valuesByColumn);
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
         $this->assertNotEmpty($token, 'the API token');
         foreach ($this->rows as $i => $row) {
@@ -770,6 +782,9 @@ class StorageParityOperationsTest extends ApiTestBase
         // the form: the next rows (index + 1000)
         $files = ['c_image', 'c_file', 'm_image', 'm_file'];
         foreach ($this->rows as $i => $row) {
+            if (count(array_diff(array_keys($row), $files)) === 0) {
+                continue;
+            }
             $form = [];
             foreach ($row as $column => $value) {
                 if (in_array($column, $files, true)) {
@@ -901,8 +916,8 @@ class StorageParityOperationsTest extends ApiTestBase
     }
 
     /**
-     * The CSV export of both tables (the same file but the ids and the times), then the import of the same file into
-     * both (the same rows made, the same values).
+     * The CSV export of both tables (the same file but the ids and the times), then the import of each value of the
+     * fixture into both (one value per file: made or refused alike, then the same values).
      */
     public function testTheCsvExportAndImport(): void
     {
@@ -928,73 +943,71 @@ class StorageParityOperationsTest extends ApiTestBase
         }
         foreach ($exported['json'] as $key => $line) {
             $other = $exported['physical'][$key] ?? null;
-            if ($line !== $other) {
-                $this->bugs[] = "CSV export $key: json " . $this->short((string)json_encode($line, JSON_UNESCAPED_UNICODE), 250) . ' / physical ' . $this->short((string)json_encode($other, JSON_UNESCAPED_UNICODE), 250);
+            if (!is_array($other)) {
+                $this->bugs[] = "CSV export $key: only json";
+                continue;
+            }
+            // only the cells that differ
+            foreach (array_keys($line + $other) as $cell) {
+                if (($line[$cell] ?? null) !== ($other[$cell] ?? null)) {
+                    $this->bugs[] = "CSV export $key $cell: json " . $this->short((string)json_encode($line[$cell] ?? null, JSON_UNESCAPED_UNICODE), 100)
+                        . ' / physical ' . $this->short((string)json_encode($other[$cell] ?? null, JSON_UNESCAPED_UNICODE), 100);
+                }
             }
         }
         foreach (array_diff_key($exported['physical'], $exported['json']) as $key => $line) {
             $this->bugs[] = "CSV export $key: only physical " . $this->short((string)json_encode($line, JSON_UNESCAPED_UNICODE), 250);
         }
 
-        // the import of the same file (the file of the JSON table without its ids) into both
-        $header = $files['json']['rows'][0] ?? [];
-        $labels = $files['json']['rows'][1] ?? [];
-        $keep = [];
-        foreach ($header as $index => $key) {
-            if (strpos(strval($key), 'value.') === 0) {
-                $keep[] = $index;
-            }
-        }
-        // the column "id" empty: every row is new
-        $lines = [array_merge(['id'], array_values(array_intersect_key($header, array_flip($keep)))), array_merge(['ID'], array_values(array_intersect_key($labels, array_flip($keep))))];
-        foreach (array_slice($files['json']['rows'], 2) as $line) {
-            $lines[] = array_merge([''], array_values(array_intersect_key($line, array_flip($keep))));
-        }
-        $before = [];
-        $results = [];
+        // the import: one value per file (the import takes a file whole or not at all, so a value it refuses would
+        // take the others with it), the same file into both tables; the rows made are rows 2000 + k
+        $dirs = [];
         foreach (array_keys(self::SIDES) as $side) {
-            $before[$side] = intval($this->sideTable($side)->getValueModel()->query()->withoutGlobalScopes()->max('id'));
-            $dir = 'parity_' . $side . '_' . substr(md5(uniqid('', true)), 0, 6);
-            $path = storage_path(path_join_os('app', 'import', $dir));
+            $dirs[$side] = 'parity_' . $side . '_' . substr(md5(uniqid('', true)), 0, 6);
+            $path = storage_path(path_join_os('app', 'import', $dirs[$side]));
             $this->dirs[] = $path;
             \Exment::makeDirectory($path);
-            $handle = fopen($path . DIRECTORY_SEPARATOR . $this->names[$side] . '.csv', 'wb');
-            if ($handle === false) {
-                $this->fail('the file to import cannot be written');
-            }
-            foreach ($lines as $line) {
-                fputcsv($handle, array_map('strval', $line), ',', '"', '');
-            }
-            fclose($handle);
-            System::clearRequestSession();
-            $results[$side] = \Artisan::call('exment:import', ['dir' => $dir]);
         }
-        if ($results['json'] !== $results['physical']) {
-            $this->bugs[] = "CSV import: json code {$results['json']} / physical code {$results['physical']}";
-        }
-        $made = [];
-        foreach (array_keys(self::SIDES) as $side) {
-            $made[$side] = $this->sideTable($side)->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $before[$side])->orderBy('id')->get();
-        }
-        if ($made['json']->count() === 0) {
-            $this->referenceFailures[] = 'CSV import into the JSON table: no row made (code ' . $results['json'] . ')';
-        }
-        if ($made['json']->count() !== $made['physical']->count()) {
-            $this->bugs[] = 'CSV import rows made: json ' . $made['json']->count() . ' / physical ' . $made['physical']->count();
-        }
-        foreach ($made['json']->values() as $n => $a) {
-            $b = $made['physical']->values()->get($n);
-            if (is_null($b)) {
-                continue;
-            }
-            foreach ($this->columns as [$column]) {
-                $va = json_encode(array_get((array)$a->value, $column), JSON_UNESCAPED_UNICODE);
-                $vb = json_encode(array_get((array)$b->value, $column), JSON_UNESCAPED_UNICODE);
-                if ($va !== $vb) {
-                    $this->bugs[] = "CSV import row $n $column: json " . $this->short((string)$va, 80) . ' / physical ' . $this->short((string)$vb, 80);
+        $imported = 0;
+        foreach (StorageParityValues::oneValueRows($this->valuesByColumn) as $k => $row) {
+            $column = strval(array_key_first($row));
+            $value = $row[$column];
+            $cell = is_array($value) ? implode(',', array_map('strval', $value)) : (is_bool($value) ? ($value ? '1' : '0') : strval($value));
+            $lines = [['id', 'value.' . $column], ['ID', $column], ['', $cell]];
+            $outcome = [];
+            foreach (array_keys(self::SIDES) as $side) {
+                $before = intval($this->sideTable($side)->getValueModel()->query()->withoutGlobalScopes()->max('id'));
+                $path = storage_path(path_join_os('app', 'import', $dirs[$side])) . DIRECTORY_SEPARATOR . $this->names[$side] . '.csv';
+                $handle = fopen($path, 'wb');
+                if ($handle === false) {
+                    $this->fail('the file to import cannot be written');
                 }
+                foreach ($lines as $line) {
+                    fputcsv($handle, $line, ',', '"', '');
+                }
+                fclose($handle);
+                System::clearRequestSession();
+                $code = \Artisan::call('exment:import', ['dir' => $dirs[$side]]);
+                @unlink($path);
+                $made = $this->sideTable($side)->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $before)->orderBy('id')->pluck('id')->all();
+                if (count($made) === 1) {
+                    $this->ids[$side][2000 + $k] = intval($made[0]);
+                }
+                $outcome[$side] = "code $code, " . count($made) . ' made';
             }
+            if ($outcome['json'] !== $outcome['physical']) {
+                $this->bugs[] = "CSV import of $column " . $this->short((string)json_encode($cell, JSON_UNESCAPED_UNICODE), 60) . ": json {$outcome['json']} / physical {$outcome['physical']}";
+            }
+            if (isset($this->ids['json'][2000 + $k])) {
+                $imported++;
+            }
+            $this->rows[2000 + $k] = [$column => $cell];
         }
+        if ($imported === 0) {
+            $this->referenceFailures[] = 'CSV import into the JSON table: no value was imported';
+        }
+        $this->readStored();
+        $this->compareValues('model and import');
         $this->assertNoDifference('the CSV export and import');
     }
 
@@ -1396,6 +1409,54 @@ class StorageParityOperationsTest extends ApiTestBase
             $this->assertSame($this->sorted($this->runView('json', $this->sideTable('json'), $name, $option, null, null)),
                 $this->sorted($this->runView('physical', $physical, $name, $option, null, null)), "$name: not empty, as the JSON table says");
         }
+    }
+
+    /**
+     * A search value its typed column cannot hold finds what it finds on the JSON table: a time column (its filter is
+     * a free text) compared with "0" or a text must not find the rows of 00:00:00 (the database casts the text to
+     * 00:00:00 when the filter reads the typed column), and "is not" must not leave them out; a day filter with a date
+     * that does not exist or a text, as the JSON table. Fails until the filter of a typed column checks its search
+     * value (the product fix is a separate pull request).
+     */
+    public function testASearchValueTheTypedColumnCannotHoldFindsWhatTheJsonFinds(): void
+    {
+        $this->createPair('par_sv', [
+            ['tm', ColumnType::TIME, []],
+            ['dt', ColumnType::DATE, []],
+            ['dtm', ColumnType::DATETIME, []],
+        ]);
+        $this->rows = [
+            ['tm' => '00:00:00', 'dt' => '2026-02-28', 'dtm' => '2026-02-28 00:00:00'],
+            ['tm' => '12:34:56', 'dt' => '2026-03-02', 'dtm' => '2026-03-02 12:00:00'],
+            ['tm' => null, 'dt' => null, 'dtm' => null],
+        ];
+        $this->saveRowsByModel();
+        $this->assertSame([0, 1, 2], $this->common(), 'saved on both');
+        $json = $this->sideTable('json');
+        $physical = $this->sideTable('physical');
+        $cases = [
+            ['tm', FilterOption::EQ, '0'], ['tm', FilterOption::EQ, 'not-a-time'], ['tm', FilterOption::EQ, '25:00:00'],
+            ['tm', FilterOption::NE, '0'], ['tm', FilterOption::NE, 'not-a-time'],
+            ['dt', FilterOption::DAY_ON, '2026-02-30'], ['dt', FilterOption::DAY_ON, 'x'], ['dt', FilterOption::DAY_ON_OR_AFTER, 'x'],
+            ['dtm', FilterOption::DAY_ON, '2026-02-30'], ['dtm', FilterOption::DAY_ON_OR_BEFORE, 'x'],
+        ];
+        $differences = [];
+        foreach ($cases as [$column, $option, $text]) {
+            try {
+                $a = $this->sorted($this->runView('json', $json, $column, $option, $text, null));
+            } catch (\Throwable $ex) {
+                $a = 'failed: ' . $this->scrub($ex->getMessage());
+            }
+            try {
+                $b = $this->sorted($this->runView('physical', $physical, $column, $option, $text, null));
+            } catch (\Throwable $ex) {
+                $b = 'failed: ' . $this->scrub($ex->getMessage());
+            }
+            if ($a !== $b) {
+                $differences[] = "$column $option '$text': json " . $this->listText($a) . ' / physical ' . $this->listText($b);
+            }
+        }
+        $this->assertSame([], $differences, 'a search value the typed column cannot hold');
     }
 
     /**
