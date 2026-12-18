@@ -22,7 +22,17 @@
                     <td>{{ $row['table_view_name'] }} <small class="text-muted">({{ $row['table_name'] }})</small></td>
                     @if($row['storage'])
                         <td>{{ $row['storage']['mode'] === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($row['storage']['mode'] === 'json' ? exmtrans('custom_table.storage_mode_json') : $row['storage']['mode']) }}</td>
-                        <td>{{ exmtrans('storage_conversion.state_' . $row['storage']['state']) }}</td>
+                        <td>
+                            @if(!empty($row['failure']))
+                                {{-- a queued step failed and waits for "again": not "in progress" --}}
+                                <span class="text-danger sc-list-failed">{{ exmtrans('storage_conversion.job_failed', [
+                                    'step' => trans()->has('exment::exment.storage_conversion.job_step.' . $row['failure']['step']) ? exmtrans('storage_conversion.job_step.' . $row['failure']['step']) : $row['failure']['step'],
+                                    'reason' => trans()->has('exment::exment.storage_conversion.job_reason.' . $row['failure']['reason']) ? exmtrans('storage_conversion.job_reason.' . $row['failure']['reason']) : $row['failure']['reason'],
+                                ]) }}</span>
+                            @else
+                                {{ exmtrans('storage_conversion.state_' . $row['storage']['state']) }}
+                            @endif
+                        </td>
                         <td>{{ $row['storage']['generation'] }}</td>
                         <td class="sc-out-of-range">
                             @if(!empty($row['out_of_range']))

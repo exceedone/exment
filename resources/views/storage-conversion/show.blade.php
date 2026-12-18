@@ -26,6 +26,11 @@
     $queueInline = !empty($execution['queue_inline']);
     // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)
     $jobPending = !empty($status['job']) && empty($status['failure']);
+    // the name of a state of the history in the language of the page (the code when there is none)
+    $stateText = function ($code) {
+        $key = 'storage_conversion.state_' . $code;
+        return trans()->has('exment::exment.' . $key) ? exmtrans($key) : $code;
+    };
     $modeText = function ($mode) {
         return $mode === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($mode === 'json' ? exmtrans('custom_table.storage_mode_json') : $mode);
     };
@@ -110,8 +115,9 @@
             @php $failure = $status['failure']; @endphp
             <div class="alert alert-danger sc-job-failed">
                 <strong>{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $failure['step']), 'reason' => $sc('job_reason', $failure['reason'])]) }}</strong>
-                @if(!empty($failure['error']))<small class="text-muted">({{ $failure['error'] }})</small>@endif
                 @if(!empty($failure['at']))<div><small>{{ $failure['at'] }}</small></div>@endif
+                {{-- the internal name of the error, for the administrator who looks in the log: folded --}}
+                @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><small><code>{{ $failure['error'] }}</code></small></details>@endif
                 <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
                     <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
                     <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
@@ -135,12 +141,16 @@
                     <td>@if(!empty($status['failure']) && $run['status'] === 'running')<span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@else{{ $sc('status_text', $run['status']) }}@endif @if($run['result']) / {{ $sc('status_text', $run['result']) }}@endif</td>
                     <td>{{ $run['checkpoint_id'] }} / {{ $run['boundary_id'] }}</td>
                     <td>{{ $run['pending'] }}</td>
-                    <td><small>
+                    {{-- the counters with their names; the ones that are 0 are left out (the rows always), and the cell wraps --}}
+                    <td class="sc-run-counts" style="white-space: normal; min-width: 14em;"><small>
                         @foreach(['rows', 'written', 'unchanged', 'matched', 'deleted', 'pending_added', 'pending_resolved', 'batches'] as $c)
-                            {{ $c }}={{ $run['counts'][$c] ?? 0 }}
+                            @if($c === 'rows' || ($run['counts'][$c] ?? 0) > 0)
+                                <span style="display: inline-block; margin-right: .75em;">{{ $sc('count_text', $c) }}: {{ $run['counts'][$c] ?? 0 }}</span>
+                            @endif
                         @endforeach
                     </small></td>
-                    <td>@if($run['error'])<span class="text-danger">{{ $run['error'] }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>@endif</td>
+                    <td style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ $sc('job_reason', 'error') }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
+                        <details class="sc-run-error-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><small><code>{{ $run['error'] }}</code></small></details>@endif</td>
                 </tr>
             @endforeach
             </tbody>
@@ -442,7 +452,18 @@
         <table class="table table-sm">
             <tbody>
             @foreach($status['transitions'] as $t)
-                <tr><td>{{ $t['created_at'] }}</td><td>{{ $t['from_state'] }} &rarr; {{ $t['to_state'] }}</td><td>{{ $t['from_generation'] }} &rarr; {{ $t['to_generation'] }}</td></tr>
+                <tr><td>{{ $t['created_at'] }}</td>
+                    <td>
+                        @if(($t['operation'] ?? null) === 'job_failed')
+                            {{-- a step that failed, and "again": the state did not change --}}
+                            {{ $stateText($t['to_state']) }}: <span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
+                        @elseif(($t['operation'] ?? null) === 'job_retried')
+                            {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.action_retry') }}@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
+                        @else
+                            {{ $stateText($t['from_state']) }} &rarr; {{ $stateText($t['to_state']) }}
+                        @endif
+                    </td>
+                    <td>{{ $t['from_generation'] }} &rarr; {{ $t['to_generation'] }}</td></tr>
             @endforeach
             </tbody>
         </table>

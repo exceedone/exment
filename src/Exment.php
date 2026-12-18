@@ -1479,7 +1479,7 @@ class Exment
     public function getYesNoAllOption(): array
     {
         return [
-            '' => 'All',
+            '' => exmtrans('common.all'),
             '0' => 'NO',
             '1' => 'YES',
         ];

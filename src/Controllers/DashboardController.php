@@ -844,7 +844,7 @@ class DashboardController extends AdminControllerBase
             list($latest, $current) = \Exment::getExmentVersion();
             // admin-core 2 shows the alerts as text: the content is marked as HTML (admin_html_message()),
             // and its values are escaped here
-            $title = exmtrans("system.version_old") . '(' . $latest . ')';
+            $title = exmtrans("system.version_old") . ' (' . $latest . ')';
             if (\Exment::needsManualUpdate()) {
                 // a version that "composer update" cannot reach: the steps of the manual for it
                 $content = esc_html(\Exment::getManualUpdateNotice($latest))

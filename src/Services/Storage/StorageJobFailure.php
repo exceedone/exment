@@ -67,7 +67,41 @@ final class StorageJobFailure
         if ($row === null) {
             return null;
         }
-        $details = json_decode(strval($row->attestation ?? ''), true);
+        $failure = self::failureOf(strval($row->attestation ?? ''));
+        if ($failure === null) {
+            return null;
+        }
+        return $failure + ['at' => isset($row->created_at) ? strval($row->created_at) : null];
+    }
+
+    /**
+     * The tables whose last row of the storage history is a failure, for the list of the tables (one query;
+     * the same rule as latest()).
+     *
+     * @return array<int, array{step: string, reason: string, error: string|null}>
+     */
+    public static function latestOfTables(): array
+    {
+        if (!DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
+            return [];
+        }
+        $last = DB::table('custom_table_storage_transitions')->selectRaw('max(id)')->groupBy('custom_table_id');
+        $failures = [];
+        foreach (DB::table('custom_table_storage_transitions')->whereIn('id', $last)->get(['custom_table_id', 'attestation']) as $row) {
+            $failure = self::failureOf(strval($row->attestation ?? ''));
+            if ($failure !== null) {
+                $failures[intval($row->custom_table_id)] = $failure;
+            }
+        }
+        return $failures;
+    }
+
+    /**
+     * @return array{step: string, reason: string, error: string|null}|null the failure a row of the history tells, if it is one
+     */
+    private static function failureOf(string $attestation): ?array
+    {
+        $details = json_decode($attestation, true);
         if (!is_array($details) || ($details['operation'] ?? null) !== self::OPERATION_FAILED || !in_array($details['step'] ?? null, self::STEPS, true)) {
             return null;
         }
@@ -75,7 +109,6 @@ final class StorageJobFailure
             'step' => strval($details['step']),
             'reason' => strval($details['reason'] ?? self::REASON_ERROR),
             'error' => isset($details['error']) ? strval($details['error']) : null,
-            'at' => isset($row->created_at) ? strval($row->created_at) : null,
         ];
     }
 }
