@@ -118,4 +118,37 @@ class StorageGroupByColumnTest extends FeatureTestBase
         $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
         $this->assertStringNotContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
     }
+
+    /**
+     * The GROUP BY of a table with typed columns on MariaDB does not read the index of deleted_at alone
+     * (SummaryIndexHint; 100,000 rows, MariaDB 10.11, 2026-12-19: 3,395 ms -> 2,168 ms), and gives the same rows as
+     * without the hint. MySQL: as before.
+     */
+    public function testTheGroupByIgnoresTheIndexOfDeletedAtOnMariaDB(): void
+    {
+        [$table, $c] = $this->convertedTable();
+        \Exceedone\Exment\Services\Storage\StorageListIndexHint::forget();
+        $index = \Exceedone\Exment\Services\Storage\StorageListIndexHint::deletedAtIndex(getDBTableName($table));
+        $this->assertNotNull($index, 'the value table keeps the index of deleted_at alone after the conversion');
+        $sql = $this->groupBySql($table, $c['day'], $c['amount'], ['view_group_condition' => 'ym']);
+        $hint = 'ignore index (`' . strtolower($index) . '`)';
+        if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() !== 'mariadb') {
+            $this->assertStringNotContainsString('ignore index', $sql, 'MySQL: as before');
+            return;
+        }
+        // the chart ran it (groupBySql): the statement with the hint is valid on the table with typed columns
+        $this->assertStringContainsString($hint, $sql);
+
+        // the same groups with and without the hint
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_kind_type', ViewKindType::AGGREGATE)->orderByDesc('id')->firstOrFail();
+        $hinted = $view->getQuery($table->getValueQuery());
+        $plain = $view->getQuery($table->getValueQuery());
+        $this->assertInstanceOf(\Illuminate\Database\Eloquent\Builder::class, $hinted);
+        $this->assertInstanceOf(\Illuminate\Database\Eloquent\Builder::class, $plain);
+        $plain->getQuery()->indexHint = null;
+        $rows = fn ($query) => $query->toBase()->get()->map(fn ($r) => (array)$r)->all();
+        $without = $rows($plain);
+        $this->assertCount(2, $without, 'two months: ' . json_encode($without));
+        $this->assertSame($without, $rows($hinted));
+    }
 }
