@@ -52,8 +52,6 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
     private const JSON_NULL = 15;
     /** The input that sets no key. */
     private const NO_KEY = 14;
-    /** The input stored as a JSON number. */
-    private const NUMBER = 16;
 
     private const COLUMNS = ['ti', 'tn', 'si', 'sn'];
 
@@ -199,7 +197,11 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         return $out;
     }
 
-    /** The rows a view with this filter gives (sorted input numbers). @return array<int, int> */
+    /**
+     * The rows a view with this filter gives (sorted input numbers).
+     *
+     * @return array<int, int>
+     */
     private function viewFilter(string $state, string $side, CustomTable $table, string $column, int $condition, ?string $value): array
     {
         $view = CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => 'txt ' . substr(md5(uniqid('', true)), 0, 8),
@@ -269,7 +271,7 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             }
             // group by: the rows of each group
             $groups = [];
-            foreach ($q()->toBase()->groupBy("$db.$general")->selectRaw('GROUP_CONCAT(' . DB::getQueryGrammar()->wrap("$db.id") . ') AS ids')->pluck('ids') as $ids) {
+            foreach ($q()->toBase()->groupBy("$db.$general")->select(DB::raw('GROUP_CONCAT(' . DB::getQueryGrammar()->wrap("$db.id") . ') AS ids'))->pluck('ids') as $ids) {
                 $group = $this->set($state, $side, explode(',', strval($ids)));
                 if (!empty($group)) {
                     $groups[] = implode(',', $group);
@@ -357,10 +359,11 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         $this->assertNotFalse($id, "input $n is a row");
         foreach (self::COLUMNS as $name) {
             $c = $this->column($table, $name);
-            $row = (array)DB::table($db)->where('id', $id)->selectRaw(
-                DB::getQueryGrammar()->wrap(PhysicalNaming::stagingColumn($c)) . ' AS typed, json_unquote(json_extract(' . DB::getQueryGrammar()->wrap('value') . ', ?)) AS j',
-                ['$."' . $name . '"']
-            )->first();
+            // $name is one of COLUMNS (no quote in it)
+            $row = (array)DB::table($db)->where('id', $id)->select([
+                DB::raw(DB::getQueryGrammar()->wrap(PhysicalNaming::stagingColumn($c)) . ' AS typed'),
+                DB::raw('json_unquote(json_extract(' . DB::getQueryGrammar()->wrap('value') . ", '$.\"" . $name . "\"')) AS j"),
+            ])->first();
             if ($n === self::JSON_NULL) {
                 $this->assertNull($row['typed'], "$name: a JSON null is NULL in the typed column (D-3)");
                 continue;
@@ -515,9 +518,9 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         // without the search index the typed column is compared as binary: its own collation does not matter
         $this->assertSame(PhysicalTextSearch::binary(PhysicalNaming::stagingColumn($tn)), $tn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL));
 
-        $this->artisan('exment:storage-text-collation', ['table' => [$table->table_name], '--dry-run' => true])->assertExitCode(0);
+        $this->assertSame(0, \Artisan::call('exment:storage-text-collation', ['table' => [$table->table_name], '--dry-run' => true]));
         $this->assertNotEmpty(PhysicalTextSearch::collationChanges($this->fresh($table->table_name)), 'a dry run changes nothing');
-        $this->artisan('exment:storage-text-collation', ['table' => [$table->table_name]])->assertExitCode(0);
+        $this->assertSame(0, \Artisan::call('exment:storage-text-collation', ['table' => [$table->table_name]]), \Artisan::output());
 
         $table = $this->fresh($table->table_name);
         $this->assertSame([], PhysicalTextSearch::collationChanges($table));
