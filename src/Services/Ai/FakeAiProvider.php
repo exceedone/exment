@@ -69,13 +69,14 @@ class FakeAiProvider implements AiProvider
     }
 
     /**
-     * The service fails (AiProviderException with the reason).
+     * The service fails (AiProviderException with the reason); $sent: the request had left for the
+     * service (AiProviderException::$sent).
      *
      * @return array<string, mixed>
      */
-    public static function fail(string $reason = AiProviderException::CONNECTION): array
+    public static function fail(string $reason = AiProviderException::CONNECTION, bool $sent = false): array
     {
-        return ['type' => 'fail', 'reason' => $reason];
+        return ['type' => 'fail', 'reason' => $reason, 'sent' => $sent];
     }
 
     public function name(): string
@@ -106,7 +107,7 @@ class FakeAiProvider implements AiProvider
                 throw new AiProviderException(AiProviderException::API, 'FakeAiProvider: no step left');
             }
             if ($step['type'] === 'fail') {
-                throw new AiProviderException(strval($step['reason']), 'FakeAiProvider: ' . $step['reason']);
+                throw (new AiProviderException(strval($step['reason']), 'FakeAiProvider: ' . $step['reason']))->asSent(!empty($step['sent']));
             }
             $usage = $usage->plus($turnUsage);
             // the price of the settings, else the one entered on the screen (AiCostLimits): the cap of the cost of one request counts both

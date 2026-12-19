@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiRequest;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\AiSent;
+use Exceedone\Exment\Services\Ai\AiUsage;
 use Illuminate\Support\Str;
 
 /**
@@ -32,7 +33,8 @@ use Illuminate\Support\Str;
  *
  * Every call is counted in the data given to AI of BYO AI (AiSent) and stopped by its daily limits
  * (AiGuard), and by the monthly limits of the cost (AiCostLimits: of the site, of the person; the
- * caps of one request of the screen). Never kept: what was sent.
+ * caps of one request of the screen). A request that failed after it had left for the AI is counted
+ * too (as one request, no tokens); one never sent is not. Never kept: what was sent.
  */
 class AiFeatureCall
 {
@@ -125,7 +127,23 @@ class AiFeatureCall
             $response = $provider->run($request);
         } catch (AiProviderException $e) {
             AiSent::flush(AiSent::CHANNEL_SERVER, $userId, $client, $bytes);
-            return static::fail($row, $e->reason, $e->getMessage());
+            if ($e->sent) {
+                // the request had left for the AI (no answer in time, an error it answered): the
+                // service may count it, so the month counts the request (no tokens known)
+                $none = new AiUsage();
+                $row->usage = strval(json_encode([
+                    'provider' => $row->provider,
+                    'model' => strval($row->model),
+                    'input_tokens' => 0,
+                    'output_tokens' => 0,
+                    'cost' => AiCostLimits::costOf(AiProviders::cost(strval($row->model), $none), strval($row->model), $none),
+                ]));
+            }
+            $row = static::fail($row, $e->reason, $e->getMessage());
+            if ($e->sent) {
+                AiCostLimits::afterUse();
+            }
+            return $row;
         } catch (\Throwable $e) {
             // any other error of the provider: failed (the person sees the reason "api" only; the
             // message is kept in the send log and the log of the server, without a key), never left processing

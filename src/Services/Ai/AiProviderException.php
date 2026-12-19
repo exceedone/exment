@@ -36,8 +36,26 @@ class AiProviderException extends \RuntimeException
     /** Another error of the service (as a request it refused). */
     public const API = 'api';
 
+    /**
+     * Whether the request had left for the service when it failed (no answer in time, an error the
+     * service answered): the service may count it, so the limits of the month count it too. False
+     * when nothing was sent (no key, an address refused, not reached).
+     */
+    public bool $sent = false;
+
     public function __construct(public string $reason, string $message = '', ?\Throwable $previous = null)
     {
         parent::__construct($message === '' ? $reason : $message, 0, $previous);
+    }
+
+    /**
+     * The same error, said as one of a request that had left for the service (or not).
+     *
+     * @return $this
+     */
+    public function asSent(bool $sent = true): self
+    {
+        $this->sent = $sent;
+        return $this;
     }
 }
