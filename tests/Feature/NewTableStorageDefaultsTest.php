@@ -12,13 +12,15 @@ use Exceedone\Exment\Services\Storage\ConversionSwitch;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\StorageDefaults;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
- * From 8.0, tables created from now on are typed columns (ISS00064, StorageDefaults): a new site and a site
- * updated to 8.0 get, once, the feature on and the system setting "column" in the database, on MySQL / MariaDB
- * only, never with EXMENT_STORAGE_CONVERSION_ENABLED=false (a SaaS). .env (EXMENT_STORAGE_NEW_TABLE_MODE) wins.
+ * From 8.0, a new site creates its tables with typed columns (ISS00064, StorageDefaults): it gets, once, the feature
+ * on and the system setting "column" in the database, on MySQL / MariaDB only, never with
+ * EXMENT_STORAGE_CONVERSION_ENABLED=false (a SaaS). A site updated to 8.0 gets nothing: its new tables stay JSON until
+ * a system administrator chooses. .env (EXMENT_STORAGE_NEW_TABLE_MODE) wins.
  * No DDL here (the tables of the test data are only read): the creation of a table is in
  * StorageNewTableMixedRelationTest (isolated database).
  */
@@ -101,30 +103,61 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         $this->assertSame(NewTableStorage::MODE_COLUMN, NewTableStorage::configuredMode());
     }
 
-    public function testAnUpdatedSiteGetsTheDefaultsTheNoticeAndKeepsItsTables(): void
+    public function testAnUpdatedSiteWritesNothingAndKeepsJsonForNewTables(): void
     {
         $existing = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
         $this->assertTrue(TableStorage::fresh($existing)->isJson());
 
-        $this->assertTrue(StorageDefaults::apply(true));
-        $this->reload();
-        $this->assertTrue(Features::enabled(ConversionSwitch::FEATURE));
-        $this->assertSame(StorageMode::PHYSICAL, NewTableStorage::defaultMode());
+        // exment:update (the migration of 8.0) on a site that has its menu: nothing is written, the site stays as it was
+        $this->assertTrue(StorageDefaults::siteUpdated(), 'the test site has its menu: an update');
+        $migration = require __DIR__ . '/../../database/migrations/2027_04_04_000001_storage_new_tables_columns.php';
+        $migration->up();
+        $this->assertNothingWritten();
+        $this->assertFalse(StorageDefaults::apply(true));
+        $this->assertNothingWritten();
+        $this->assertFalse(StorageDefaults::noticePending(), 'nothing to tell');
+        // a table created afterwards is JSON (the table screen, a template, ...: no DDL here)
+        $this->assertSame(StorageMode::JSON, NewTableStorage::resolve(null));
+        $method = new \ReflectionMethod(TemplateImporter::class, 'storageModeOfImport');
+        $this->assertSame(StorageMode::JSON, strval($method->invoke(new TemplateImporter())));
         // the tables of the site do not change
         $this->assertTrue(TableStorage::fresh(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT))->isJson());
         $this->assertTrue(TableStorage::fresh(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE))->isJson());
+        // the feature is still offered: listed in Feature management (off until turned on)
+        $this->assertArrayHasKey(ConversionSwitch::FEATURE, Features::definitions());
+        $this->assertTrue(ConversionSwitch::serverEnabled());
+    }
 
-        // told once: until a system administrator closes it
-        $this->assertTrue(StorageDefaults::noticePending());
-        StorageDefaults::noticeKnown();
+    public function testAnAdministratorOfAnUpdatedSiteChoosesColumns(): void
+    {
+        $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->assertFalse(StorageDefaults::apply(true));
         $this->reload();
-        $this->assertFalse(StorageDefaults::noticePending());
+
+        // System settings: the select is there, JSON, and says the feature is off
+        $off = strval(exmtrans('system.help.storage_new_table_mode_feature_off'));
+        $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()
+            ->assertSee('name="storage_new_table_mode"', false)->assertSee($off);
+
+        // the administrator turns the feature on and chooses column
+        Features::save([ConversionSwitch::FEATURE => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
+        $this->reload();
+        $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => 'column']))
+            ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
+        $this->reload();
+        $this->assertSame(NewTableStorage::MODE_COLUMN, System::storedValue(NewTableStorage::SETTING));
+        $this->assertTrue(app(ConversionAvailability::class)->isAvailable());
+        $this->assertSame(StorageMode::PHYSICAL, NewTableStorage::defaultMode(), 'a table created now is physical');
+        $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->assertDontSee($off);
+        // the existing tables do not change
+        $this->assertTrue(TableStorage::fresh(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT))->isJson());
     }
 
     public function testTheCloseOfTheNoticeForgetsIt(): void
     {
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        StorageDefaults::apply(true);
+        // a site updated by an earlier 8.0 build (it got the notice then)
+        System::storage_new_table_notice(true);
         $this->reload();
         $this->assertTrue(StorageDefaults::noticePending());
 
@@ -138,7 +171,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
     {
         foreach (['sqlsrv', 'sqlite', 'pgsql'] as $driver) {
             StorageDefaults::$driverForTest = $driver;
-            $this->assertFalse(StorageDefaults::apply(true), $driver);
+            $this->assertFalse(StorageDefaults::apply(false), $driver);
             $this->assertNothingWritten();
             // not set: the feature is not even offered there (as before 8.0)
             $this->assertFalse(ConversionSwitch::serverEnabled(), $driver);
@@ -152,7 +185,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
             config(['exment.storage_conversion_enabled' => $value]);
             $this->assertTrue(ConversionSwitch::serverStopped(), var_export($value, true));
             $this->assertFalse(ConversionSwitch::serverEnabled());
-            $this->assertFalse(StorageDefaults::apply(true));
+            $this->assertFalse(StorageDefaults::apply(false));
             $this->assertNothingWritten();
             $this->assertArrayNotHasKey(ConversionSwitch::FEATURE, Features::definitions(), 'not listed in Feature management');
         }
@@ -160,14 +193,14 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
 
     public function testItRunsOnceAndKeepsTheChoiceOfTheAdministrator(): void
     {
-        $this->assertTrue(StorageDefaults::apply(true));
+        $this->assertTrue(StorageDefaults::apply(false));
         // a system administrator chooses JSON and turns the feature off afterwards
         System::storage_new_table_mode(NewTableStorage::MODE_JSON);
         Features::save([ConversionSwitch::FEATURE => ['enabled' => false, 'role_groups' => null]]);
         $this->reload();
 
-        // the next update
-        $this->assertFalse(StorageDefaults::apply(true));
+        // run again (the migration runs once; the marker keeps it so anyway)
+        $this->assertFalse(StorageDefaults::apply(false));
         $this->reload();
         $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
         $this->assertFalse(Features::enabled(ConversionSwitch::FEATURE));
@@ -179,7 +212,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         Features::save([ConversionSwitch::FEATURE => ['enabled' => false, 'role_groups' => null]]);
         System::storage_new_table_mode(NewTableStorage::MODE_JSON);
         $this->reload();
-        StorageDefaults::apply(true);
+        StorageDefaults::apply(false);
         $this->reload();
         $this->assertFalse(Features::enabled(ConversionSwitch::FEATURE));
         $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
@@ -187,7 +220,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
 
     public function testTheModeOfEnvWins(): void
     {
-        StorageDefaults::apply(true);
+        StorageDefaults::apply(false);
         $this->reload();
         config(['exment.storage_new_table_mode' => 'json']);
         $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::envMode());
@@ -203,7 +236,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
     public function testTheFormOfANewTableSaysTheDefaultOfTheSite(): void
     {
         $this->assertSame('JSON', strval(exmtrans('custom_table.storage_mode_json')), 'no "(standard)": it may not be the default');
-        StorageDefaults::apply(true);
+        StorageDefaults::apply(false);
         $this->reload();
         $physical = strval(exmtrans('custom_table.storage_mode_site_default', ['mode' => exmtrans('custom_table.storage_mode_physical')]));
         $this->assertStringContainsString($physical, NewTableStorage::formHelp());
@@ -243,7 +276,7 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
     public function testTheSystemSettingsPage(): void
     {
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        StorageDefaults::apply(true);
+        StorageDefaults::apply(false);
         $this->reload();
 
         // no env: a select, saved in the database

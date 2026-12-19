@@ -1487,7 +1487,7 @@ return [
     |
     | The server administrator's switch. Not set (the default): on MySQL and MariaDB the feature
     | "Typed columns (storage conversion)" is decided in Feature management (off until a system administrator
-    | turns it on; a new site, and a site updated to 8.0, get it on once: Services\Storage\StorageDefaults).
+    | turns it on; a new site gets it on once: Services\Storage\StorageDefaults; a site updated to 8.0 does not).
     | On SQL Server and the other databases it stays off unless this is true. false: the typed columns are
     | stopped on this server (not listed in Feature management, every new table JSON, nothing written by the
     | install or the update). A SaaS sets false for its tenants.
@@ -1522,8 +1522,8 @@ return [
     | json or column. With column, a table created from now on (the table screen and its copy, a template,
     | a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
     | Not set (the default): the system settings decide it (System settings > the storage of new tables;
-    | json until it is chosen there, column on a new site and a site updated to 8.0 on MySQL / MariaDB:
-    | Services\Storage\StorageDefaults). Set here, it wins and the page only shows it.
+    | json until it is chosen there, column on a new site on MySQL / MariaDB: Services\Storage\StorageDefaults;
+    | a site updated to 8.0 stays json until chosen). Set here, it wins and the page only shows it.
     | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
     | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
     | A new table that would exceed a limit of the database (columns, row size) is created as JSON,

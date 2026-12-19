@@ -19,7 +19,7 @@ use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A site updated to 8.0 keeps its JSON tables and creates new tables with typed columns (StorageDefaults): a JSON
+ * A site updated to 8.0 whose administrator chose typed columns for new tables keeps its JSON tables: a JSON
  * parent with a new typed child, 1:n and n:n, is created, listed, searched, edited and deleted as before.
  * ISOLATED test database only (DDL, not transactional), like StorageNewTableModeCreationTest.
  */

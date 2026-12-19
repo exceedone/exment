@@ -151,7 +151,7 @@ class UpdateCommand extends Command
         } catch (\Throwable $e) {
         }
 
-        // 8.0: the tables created from now on are typed columns (StorageDefaults): told at the end
+        // a site updated by an earlier 8.0 build that got the typed columns for new tables (StorageDefaults): told at the end
         try {
             if (\Exceedone\Exment\Services\Storage\StorageDefaults::noticePending()) {
                 $this->info(strval(exmtrans('system.storage_new_table_notice')));

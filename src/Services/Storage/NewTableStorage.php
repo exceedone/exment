@@ -14,8 +14,8 @@ use Exceedone\Exment\Model\CustomTable;
  *
  * One setting decides the default: json | column. EXMENT_STORAGE_NEW_TABLE_MODE (config
  * exment.storage_new_table_mode) when the server sets it, else the system setting storage_new_table_mode
- * (System settings; "json" until it is chosen, "column" on a new site and on a site updated to 8.0 on
- * MySQL / MariaDB: StorageDefaults). "column" takes effect only while the typed columns
+ * (System settings; "json" until it is chosen, "column" on a new site on MySQL / MariaDB: StorageDefaults; a site
+ * updated to 8.0 stays "json" until it is chosen). "column" takes effect only while the typed columns
  * are offered (ConversionSwitch: the server switch and the feature); otherwise every new table is JSON.
  * An existing table never changes here: only the tables a caller has just created are passed in.
  * System tables (8.0, owner 2026-12-18): the system tables a new install creates (the system template, LINE, the

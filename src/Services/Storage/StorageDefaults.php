@@ -8,20 +8,26 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * From 8.0, tables created from now on are stored in typed (physical) columns (ISS00064, 2026-12-17):
- * a new site and a site updated to 8.0 get, once, in the database (never in .env):
+ * From 8.0, a NEW site stores the tables it creates in typed (physical) columns (ISS00064, 2026-12-17): it gets,
+ * once, in the database (never in .env):
  *  - the feature "storage_conversion" (Feature management) on, when the site has not decided on it;
  *  - the system setting storage_new_table_mode = column, when it has none.
  * Existing tables never change: only the tables created afterwards follow the setting (NewTableStorage).
  *
+ * A site UPDATED to 8.0 keeps JSON for its new tables until a system administrator chooses otherwise: nothing is
+ * written on an update (the feature stays undecided and is listed in Feature management with the other new
+ * features; the system setting stays unset = json). The administrator turns the feature on and chooses
+ * "column" in System settings to have typed columns.
+ *
  * Nothing is written:
  *  - on a database where the typed columns are not verified (SQL Server, SQLite, ...: driverSupported());
  *  - when the server stops them (EXMENT_STORAGE_CONVERSION_ENABLED=false: a SaaS);
- *  - when it was done once (storage_defaults_applied): a system administrator who chose JSON afterwards keeps it.
+ *  - when it was done once (storage_defaults_applied): a system administrator who chose JSON afterwards keeps it;
+ *  - on a site updated (apply(true)).
  * EXMENT_STORAGE_NEW_TABLE_MODE of .env still wins over the system setting (NewTableStorage::configuredMode).
  *
- * A site updated (not a new one) also tells its system administrators once (storage_new_table_notice:
- * the dashboard, until one of them closes it).
+ * The notice of the dashboard (storage_new_table_notice) stays for a site that got the defaults on an update from an
+ * earlier 8.0 build: it is shown until one of the system administrators closes it; it is no longer set.
  *
  * Run by the migration 2027_04_04_000001_storage_new_tables_columns (exment:install, the web installer and
  * exment:update all run it once).
@@ -52,13 +58,16 @@ final class StorageDefaults
     }
 
     /**
-     * Give the site the defaults, once.
+     * Give a new site the defaults, once. A site updated gets nothing (it keeps JSON for new tables until chosen).
      *
-     * @param bool $updated a site updated (its system administrators are told), not a new one
+     * @param bool $updated a site updated (nothing is written), not a new one
      * @return bool whether they were written now
      */
     public static function apply(bool $updated): bool
     {
+        if ($updated) {
+            return false;
+        }
         if (!Schema::hasTable('systems')) {
             return false;
         }
@@ -80,9 +89,6 @@ final class StorageDefaults
             System::storage_new_table_mode(NewTableStorage::MODE_COLUMN);
         }
         System::storage_defaults_applied(now()->toIso8601String());
-        if ($updated) {
-            System::storage_new_table_notice(true);
-        }
         System::clearCache();
         return true;
     }
@@ -97,7 +103,7 @@ final class StorageDefaults
         return Schema::hasTable($menuTable) && DB::table($menuTable)->exists();
     }
 
-    /** The notice of the dashboard is still to be shown (a site updated, nobody closed it). */
+    /** The notice of the dashboard is still to be shown (a site updated by an earlier 8.0 build, nobody closed it). */
     public static function noticePending(): bool
     {
         try {

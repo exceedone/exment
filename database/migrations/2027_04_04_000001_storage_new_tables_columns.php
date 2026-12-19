@@ -3,11 +3,11 @@
 use Illuminate\Database\Migrations\Migration;
 
 /**
- * From 8.0, tables created from now on are stored in typed (physical) columns (ISS00064): a new site and a
- * site updated to 8.0 get the feature "storage_conversion" on and the system setting storage_new_table_mode
- * = column, once, where nothing was decided yet (Services\Storage\StorageDefaults). Existing tables do not
- * change. Nothing on SQL Server and the other databases, nor with EXMENT_STORAGE_CONVERSION_ENABLED=false
- * (a SaaS). A site updated tells its system administrators once (the dashboard).
+ * From 8.0, a new site stores the tables it creates in typed (physical) columns (ISS00064): it gets the feature
+ * "storage_conversion" on and the system setting storage_new_table_mode = column, once, where nothing was decided
+ * yet (Services\Storage\StorageDefaults). A site updated to 8.0 gets nothing: its new tables stay JSON until a
+ * system administrator chooses (Feature management and System settings). Existing tables do not change.
+ * Nothing on SQL Server and the other databases, nor with EXMENT_STORAGE_CONVERSION_ENABLED=false (a SaaS).
  *
  * down(): nothing (the settings stay as the administrators may have changed them).
  */
