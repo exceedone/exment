@@ -440,7 +440,7 @@ class StorageCleanupTest extends ApiTestBase
         $pcol = PhysicalNaming::stagingColumn($text);
         $wants = \Exceedone\Exment\Services\Storage\TextCollationCheck::serverDefault();
         $other = $wants === 'utf8mb4_unicode_ci' ? 'utf8mb4_bin' : 'utf8mb4_unicode_ci';
-        DB::statement('ALTER TABLE `' . DB::getTablePrefix() . getDBTableName($table) . "` MODIFY `{$pcol}` VARCHAR(255) CHARACTER SET utf8mb4 COLLATE {$other} NULL");
+        DB::statement('ALTER TABLE `' . DB::getTablePrefix() . getDBTableName($table) . "` MODIFY `{$pcol}` " . $this->textSqlType($text) . " CHARACTER SET utf8mb4 COLLATE {$other} NULL");
         $mismatches = \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($name));
         $this->assertContains('text', array_column($mismatches, 'column'));
 
@@ -466,10 +466,7 @@ class StorageCleanupTest extends ApiTestBase
         foreach (\Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($table) as $c) {
             $custom = \Exceedone\Exment\Model\CustomColumn::getEloquent($c['column'], $table);
             $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $custom);
-            $type = \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($custom);
-            $sql = $type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::MEDIUMTEXT ? 'MEDIUMTEXT'
-                : ($type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::VARCHAR768 ? 'VARCHAR(768)' : 'VARCHAR(255)');
-            DB::statement("ALTER TABLE `{$db}` MODIFY `{$c['staging_column']}` {$sql} CHARACTER SET utf8mb4 COLLATE {$c['wants']} NULL");
+            DB::statement("ALTER TABLE `{$db}` MODIFY `{$c['staging_column']}` " . $this->textSqlType($custom) . " CHARACTER SET utf8mb4 COLLATE {$c['wants']} NULL");
         }
         $this->assertSame([], \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($table->table_name)));
         $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--no-interaction' => true]), $this->commandOutput);
@@ -478,6 +475,16 @@ class StorageCleanupTest extends ApiTestBase
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** The SQL type of the typed text column of a column (for an ALTER ... MODIFY of its collation). */
+    private function textSqlType(\Exceedone\Exment\Model\CustomColumn $column): string
+    {
+        $type = \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column);
+        if ($type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::MEDIUMTEXT) {
+            return 'MEDIUMTEXT';
+        }
+        return $type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::VARCHAR768 ? 'VARCHAR(768)' : 'VARCHAR(255)';
+    }
 
     /**
      * @param array<string, mixed> $options
