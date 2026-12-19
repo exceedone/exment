@@ -3730,6 +3730,46 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * getValueModel($id, true), for a screen to show: the record the user cannot see through
+     * the default scopes (a deleted user, for one) is read once for the request, not once per
+     * cell of a list - getValueModel() keeps only what the scopes find.
+     *
+     * Only for showing: a write, or a check after one, asks getValueModel() itself.
+     *
+     * @param mixed $id
+     * @return CustomValue|null
+     */
+    public function getValueModelWithTrashedForDisplay($id): ?CustomValue
+    {
+        $model = $this->getValueModel($id);
+        if (isset($model)) {
+            return $model;
+        }
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id) . '.with_trashed';
+        $model = System::requestSession($key, function () use ($id) {
+            return getModelName($this->table_name)::withTrashed()->find($id) ?? false;
+        });
+        return $model instanceof CustomValue ? $model : null;
+    }
+
+    /**
+     * hasCustomValueInDB(), for a screen to show: kept for the request. A list asks it for each
+     * cell that shows a record the user may not see; the answer is the same for the same id.
+     *
+     * Only for showing: a write, or a check after one, asks hasCustomValueInDB() itself.
+     *
+     * @param mixed $custom_value_id
+     * @return bool
+     */
+    public function hasCustomValueInDBForDisplay($custom_value_id): bool
+    {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $custom_value_id) . '.in_db';
+        return boolval(System::requestSession($key, function () use ($custom_value_id) {
+            return $this->hasCustomValueInDB($custom_value_id);
+        }));
+    }
+
+    /**
      * This custom value in DB.
      * *Remove permission global scope. Only check has or not
      *
