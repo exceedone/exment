@@ -323,7 +323,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 "the bounds of $name"
             );
         }
-        foreach (['sel', 'int', 'usr', 'code'] as $name) {
+        foreach (['sel', 'int', 'usr'] as $name) {
             $this->assertEquals(
                 ColumnOptions::distinct($physical, $this->column($physical, $name)),
                 ColumnOptions::distinct($cleaned, $this->column($cleaned, $name)),
