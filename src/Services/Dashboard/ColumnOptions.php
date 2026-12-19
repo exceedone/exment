@@ -109,7 +109,7 @@ final class ColumnOptions
             $scope($query);
         }
         $row = $query
-            ->whereRaw("{$expr} IS NOT NULL AND {$expr} <> ''")
+            ->whereRaw(FilterValue::notEmpty($column, $expr))
             ->selectRaw("MIN({$compare}) as lo, MAX({$compare}) as hi")
             ->first();
         return [
@@ -228,7 +228,7 @@ final class ColumnOptions
         $multiple = FilterValue::isMultiple($column);
         $read = $multiple ? $limit * self::LISTS_PER_OPTION : $limit;
         $stored = $query
-            ->whereRaw("{$expr} IS NOT NULL AND {$expr} <> ''")
+            ->whereRaw(FilterValue::notEmpty($column, $expr))
             ->selectRaw("{$expr} as v")
             ->distinct()
             ->limit($read + 1)

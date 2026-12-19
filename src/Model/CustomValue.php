@@ -206,6 +206,14 @@ abstract class CustomValue extends ModelBase
                     );
                 }
             }
+            // A save of this instance inside its own save (a created / updated event that sets a value and saves again):
+            // the row as stored is what the outer save wrote (the JSON without the single-valued columns), not the
+            // `value` the events see as original - the check below and the save read that
+            $outer = $this->storageWriteContext;
+            if ($outer !== null && $outer->wroteShadowFree()) {
+                $this->original['value'] = $outer->storedValue();
+                $this->publicValueMemo = null;
+            }
             // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
             // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
             if ($storage !== null && $storage->isCleaned()) {
