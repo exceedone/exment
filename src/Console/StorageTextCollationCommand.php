@@ -43,6 +43,7 @@ class StorageTextCollationCommand extends Command
             return 1;
         }
         $names = array_map('strval', (array)$this->argument('table'));
+        /** @var array<int, CustomTable> $tables */
         $tables = [];
         if (empty($names)) {
             $tables = CustomTable::query()->orderBy('id')->get()->all();
@@ -61,7 +62,7 @@ class StorageTextCollationCommand extends Command
         $failed = 0;
         $changedTables = 0;
         foreach ($tables as $table) {
-            if (!($table instanceof CustomTable) || !SchemaColumns::hasTable(getDBTableName($table))) {
+            if (!SchemaColumns::hasTable(getDBTableName($table))) {
                 continue;
             }
             $changes = PhysicalTextSearch::collationChanges($table);
