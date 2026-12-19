@@ -738,6 +738,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             $model->prepareJson('options');
         });
 
+        // a new table to be made physical: inserted closed to its data until it is initialized (NewTableStorage::claimNewRows)
+        static::creating(function ($model) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::creatingRow($model);
+        });
+        static::created(function ($model) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::createdRow($model);
+        });
+
         // delete event
         static::deleting(function ($model) {
             // Delete items
