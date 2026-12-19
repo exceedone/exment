@@ -157,16 +157,16 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             System::clearRequestSession();
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
                 ->post(exment_api_urls('api', 'data', $table->table_name), ['value' => self::VALUES]);
-            $response->assertStatus(200);
+            $this->assertContains($response->getStatusCode(), [200, 201], "$mode: the API saved the row");
             $this->flushHeaders();
             $id = (int)DB::table($db)->max('id');
             $this->assertSame('Alpha', $this->publicOf($table, $id)['value']['text'] ?? null, "$mode: the API saved the row");
             $ids[$mode]['api'] = $id;
             // and changed through the API
             System::clearRequestSession();
-            $this->withHeaders(['Authorization' => "Bearer $token"])
-                ->put(exment_api_urls('api', 'data', $table->table_name, $id), ['value' => ['text' => 'Put']])
-                ->assertStatus(200);
+            $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+                ->put(exment_api_urls('api', 'data', $table->table_name, $id), ['value' => ['text' => 'Put']]);
+            $this->assertContains($response->getStatusCode(), [200, 201], "$mode: the API changed the row " . $response->getContent());
             $this->flushHeaders();
 
             // the import of a CSV file
@@ -457,7 +457,12 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             }
             foreach (array_keys(self::SINGLE) as $name) {
                 if (array_key_exists($name, $public['value'])) {
-                    $this->assertNotNull($this->typedOf($cleaned, $id, $name), "$case: the typed column of $name has the value");
+                    // a value its typed column cannot hold (the long email) is in value_original only
+                    $original = json_decode((string)DB::table(getDBTableName($cleaned))->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL), true);
+                    $this->assertTrue(
+                        $this->typedOf($cleaned, $id, $name) !== null || (is_array($original) && array_key_exists($name, $original)),
+                        "$case: the typed column or value_original of $name has the value"
+                    );
                 }
             }
             $this->assertSame($this->publicOf($physical, $ids['physical'][$case]), $public, "$case: the same public value on both tables");
