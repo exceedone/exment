@@ -20,6 +20,7 @@ use Exceedone\Exment\Model\CustomViewFilter;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * A notification of a table made from the MCP server, as a table is (TableBuilder): first the plan
@@ -212,7 +213,7 @@ class NotifyBuilder
                 $mailTemplateId = $template->id;
             } else {
                 $mailTemplateId = getModelName(SystemTableName::MAIL_TEMPLATE)::query()
-                    ->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::DATA_SAVED_NOTIFY)->value('id');
+                    ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), \Exceedone\Exment\Enums\MailKeyName::DATA_SAVED_NOTIFY)->value('id');
             }
             if (isset($plan['condition'])) {
                 $view = static::conditionView($table, $plan['name'], $plan['condition']);
@@ -224,10 +225,10 @@ class NotifyBuilder
             foreach ($plan['targets'] as $target) {
                 switch ($target['type']) {
                     case 'user':
-                        $users[] = intval(getModelName(SystemTableName::USER)::query()->where('value->user_code', $target['name'])->value('id'));
+                        $users[] = intval(getModelName(SystemTableName::USER)::query()->where(ValueKey::of(SystemTableName::USER, 'user_code'), $target['name'])->value('id'));
                         break;
                     case 'organization':
-                        $organizations[] = intval(getModelName(SystemTableName::ORGANIZATION)::query()->where('value->organization_code', $target['name'])->value('id'));
+                        $organizations[] = intval(getModelName(SystemTableName::ORGANIZATION)::query()->where(ValueKey::of(SystemTableName::ORGANIZATION, 'organization_code'), $target['name'])->value('id'));
                         break;
                     case 'column':
                         $column = CustomColumn::getEloquent($target['name'], $table);

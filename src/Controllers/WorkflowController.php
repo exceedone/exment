@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use ExmentAdminCore\Admin\Widgets\Box;
@@ -1029,7 +1030,7 @@ class WorkflowController extends AdminControllerBase
     protected function appendWorkflowNotify($workflow)
     {
         // get mail template
-        $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', MailKeyName::WORKFLOW_NOTIFY)
+        $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::WORKFLOW_NOTIFY)
             ->first();
 
         if (!isset($mail_template)) {

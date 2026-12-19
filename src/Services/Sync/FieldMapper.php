@@ -8,6 +8,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\SyncMapping;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The values of an item of the service as the values of a record (ISS00113): the fields of the
@@ -123,7 +124,7 @@ class FieldMapper
         if (!array_key_exists($key, $this->users)) {
             $id = null;
             if (filter_var($key, FILTER_VALIDATE_EMAIL)) {
-                $id = getModelName(SystemTableName::USER)::query()->where('value->email', $key)->value('id');
+                $id = getModelName(SystemTableName::USER)::query()->where(ValueKey::of(SystemTableName::USER, 'email'), $key)->value('id');
             } elseif (is_numeric($key)) {
                 $id = getModelName(SystemTableName::USER)::query()->whereKey(intval($key))->value('id');
             }

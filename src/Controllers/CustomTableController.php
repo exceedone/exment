@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Facades\Admin;
@@ -987,7 +988,7 @@ HTML;
         }
 
         // get mail template
-        $mail_template_id = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', MailKeyName::DATA_SAVED_NOTIFY)
+        $mail_template_id = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::DATA_SAVED_NOTIFY)
             ->first()
             ->id;
 

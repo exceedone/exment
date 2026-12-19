@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * Notifications in a template ("notifies"). A notify holds ids of this site
@@ -243,7 +244,7 @@ class NotifyTemplate
 
         $mailKey = array_get($item, 'mail_key_name');
         $notify->mail_template_id = $mailKey
-            ? optional(getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $mailKey)->first())->id
+            ? optional(getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mailKey)->first())->id
             : null;
 
         $notify->save();

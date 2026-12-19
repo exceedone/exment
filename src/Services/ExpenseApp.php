@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowStatus;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page of the expenses (the expenses of the request pack made an application): the claims of
@@ -59,7 +60,7 @@ class ExpenseApp
 
         // the claims of the month the viewer may read (the scope of the model), counted and added
         // up by the database (by department)
-        $ofMonth = fn () => $expenses->getValueModel()->query()->where('value->apply_date', '>=', $from->format('Y-m-d'))->where('value->apply_date', '<=', $to->format('Y-m-d'));
+        $ofMonth = fn () => $expenses->getValueModel()->query()->where(ValueKey::of($expenses, 'apply_date'), '>=', $from->format('Y-m-d'))->where(ValueKey::of($expenses, 'apply_date'), '<=', $to->format('Y-m-d'));
         $monthCount = 0;
         $monthAmount = 0.0;
         $byDepartment = [];

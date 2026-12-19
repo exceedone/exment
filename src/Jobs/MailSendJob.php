@@ -6,6 +6,7 @@ use Exceedone\Exment\Notifications\Mail\MailChannel;
 use Exceedone\Exment\Notifications\Mail\MailMessage;
 use Exceedone\Exment\Notifications\Mail\MailInfo;
 use Exceedone\Exment\Notifications\Mail\MailHistory;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
@@ -240,7 +241,7 @@ class MailSendJob extends Notification implements ShouldQueue
     {
         $mail_template = CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', MailKeyName::SENDMAIL_ERROR)
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::SENDMAIL_ERROR)
             ->first();
         // the template "sendmail_error"; without it (a deleted one) the text of Exment
         $subject = $mail_template ? $mail_template->getValue('mail_subject') : null;

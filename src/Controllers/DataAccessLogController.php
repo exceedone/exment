@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\DataAccessLog;
 use Exceedone\Exment\Model\OperationLog;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -312,7 +313,7 @@ class DataAccessLogController extends AdminControllerBase
         if (isset($filter['user'])) {
             $like = '%' . addcslashes($filter['user'], '%_\\') . '%';
             $ids = getModelName(SystemTableName::USER)::withTrashed()->where(function ($q) use ($like) {
-                $q->where('value->user_code', 'like', $like)->orWhere('value->user_name', 'like', $like);
+                $q->where(ValueKey::of(SystemTableName::USER, 'user_code'), 'like', $like)->orWhere(ValueKey::of(SystemTableName::USER, 'user_name'), 'like', $like);
             })->limit(500)->pluck('id')->all();
             $query->whereIn('base_user_id', $ids);
         }

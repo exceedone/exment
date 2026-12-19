@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Database\Seeder;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\NoMailTemplateException;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\TestDefine;
 
 trait TestDataTrait
@@ -217,7 +218,7 @@ trait TestDataTrait
             $result = getModelName(SystemTableName::MAIL_TEMPLATE)::find($mail_template);
         } else {
             /** @phpstan-ignore-next-line */
-            $result = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $mail_template)->first();
+            $result = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mail_template)->first();
         }
         // if not found, return exception
         if (is_null($result)) {
