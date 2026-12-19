@@ -151,7 +151,8 @@ class StorageShadowlessReadTest extends ApiTestBase
     /**
      * The API update of one column (PUT api/data/{table}/{id} with a part of the columns) of a row without the JSON
      * copy: the columns not sent are validated with the values the row has (taken from the typed columns) and kept.
-     * The decimal and currency columns of the decimal golden table, with small, negative and plain values.
+     * The decimal and currency columns of the decimal golden table, with small, negative and plain values (a small
+     * decimal not sent, 0.00005, was given to the validation as the float 5.0E-5 and refused, with the copy as well).
      */
     public function testAnApiUpdateOfOneColumnKeepsTheOthers(): void
     {
@@ -211,16 +212,17 @@ class StorageShadowlessReadTest extends ApiTestBase
             // with the JSON copy: as before
             $mergedWith = $mergedOf($id);
             [$statusWith, $bodyWith] = $put($id, 'with the copy');
-            fwrite(STDERR, "FACT api put $key with the copy: $statusWith $bodyWith merged=$mergedWith\n");
+            if ($statusWith !== 200) {
+                $failures[] = "$key: with the copy $statusWith $bodyWith (merged $mergedWith)";
+            }
 
             $before = $publicOf($id);
             $this->removeSingleValuedKeysOf($db, $id, array_column($columns, 0));
             $mergedWithout = $mergedOf($id);
             [$statusWithout, $bodyWithout] = $put($id, 'without the copy');
-            fwrite(STDERR, "FACT api put $key without the copy: $statusWithout $bodyWithout merged=$mergedWithout\n");
 
             if ($statusWithout !== $statusWith || $statusWithout !== 200) {
-                $failures[] = "$key: with the copy $statusWith, without $statusWithout $bodyWithout";
+                $failures[] = "$key: with the copy $statusWith, without $statusWithout $bodyWithout (merged $mergedWithout)";
                 continue;
             }
             if ($mergedWithout !== $mergedWith) {
