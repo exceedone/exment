@@ -18,6 +18,11 @@ use Exceedone\Exment\Services\Site\RoutePrefixes;
 class RouteOAuthServiceProvider extends ServiceProvider
 {
     /**
+     * The rate limit of the token URLs: 60 a minute, as Passport's own "throttle".
+     */
+    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':60,1';
+
+    /**
      * Define the routes for the application.
      *
      * @return void
@@ -86,13 +91,12 @@ class RouteOAuthServiceProvider extends ServiceProvider
         // with its "throttle"); 8.0 stops Passport's own routes (ExmentServiceProvider), and the
         // API clients of a site with a prefix that called that URL got a 404 after the update.
         // Only this one comes back, with the same middleware as "<api>/oauth/token" (the IP
-        // filter, the maintenance, the log) and v7's throttle. The other routes of Passport under
+        // filter, the maintenance, the log, the rate limit). The other routes of Passport under
         // "/oauth" (authorize, tokens, clients, ...) did not work with the login of Exment in v7
         // and are not registered.
         if (RoutePrefixes::hasLegacyOAuthTokenPath()) {
             $options = $this->getOauthAnonymousOptions();
             $options['prefix'] = 'oauth';
-            $options['middleware'] = array_merge((array)$options['middleware'], [\Illuminate\Routing\Middleware\ThrottleRequests::class . ':60,1']);
             Route::group($options, function ($router) {
                 $router->post('/token', [
                     'uses' => 'AccessTokenController@issueToken',
@@ -199,7 +203,8 @@ class RouteOAuthServiceProvider extends ServiceProvider
         return [
             'prefix' => url_join(RoutePrefixes::apiPrefix(), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
-            'middleware' => ['adminapi_anonymous'],
+            // the rate limit of v7's "/oauth/token" (Passport's "throttle"), on every token URL
+            'middleware' => ['adminapi_anonymous', static::TOKEN_THROTTLE],
         ];
     }
     /**

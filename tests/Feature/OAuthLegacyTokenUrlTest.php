@@ -92,6 +92,20 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
      */
     protected function mappedRoutes(): array
     {
+        $routes = [];
+        foreach ($this->mappedRouteObjects() as $route) {
+            foreach ($route->methods() as $method) {
+                $routes[] = $method . ' ' . trim($route->uri(), '/');
+            }
+        }
+        return $routes;
+    }
+
+    /**
+     * @return \Illuminate\Routing\Route[]
+     */
+    protected function mappedRouteObjects(): array
+    {
         $original = Route::getFacadeRoot();
         $router = new Router(app('events'), app());
         Route::swap($router);
@@ -100,13 +114,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         } finally {
             Route::swap($original);
         }
-        $routes = [];
-        foreach ($router->getRoutes()->getRoutes() as $route) {
-            foreach ($route->methods() as $method) {
-                $routes[] = $method . ' ' . trim($route->uri(), '/');
-            }
-        }
-        return $routes;
+        return $router->getRoutes()->getRoutes();
     }
 
     public function testTheTokenIsIssuedAtTheUrlOfV7(): void
@@ -153,10 +161,41 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         $this->assertSame('oauth/token', trim($legacy->uri(), '/'));
         $this->assertSame($prefixed->getActionName(), $legacy->getActionName());
         $this->assertContains('adminapi_anonymous', $prefixed->middleware());
-        $this->assertSame(
-            array_merge($prefixed->middleware(), [ThrottleRequests::class . ':60,1']),
-            $legacy->middleware()
-        );
+        $this->assertSame($prefixed->middleware(), $legacy->middleware());
+        // the rate limit (60 a minute) once on both token URLs
+        foreach ([$legacy, $prefixed] as $route) {
+            $this->assertSame(['adminapi_anonymous', ThrottleRequests::class . ':60,1'], $route->middleware(), $route->uri());
+        }
+    }
+
+    public function testSixtyRequestsAMinute(): void
+    {
+        // ApiTestBase turns the rate limit off for the other tests
+        $this->withMiddleware(ThrottleRequests::class);
+        foreach ([self::LEGACY, exment_api_urls('oauth', 'token')] as $i => $url) {
+            // an address of its own: a counter of its own
+            $server = ['REMOTE_ADDR' => '203.0.113.' . (10 + $i) . random_int(0, 9)];
+            for ($n = 0; $n < 60; $n++) {
+                $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+                    ->assertStatus(401);
+            }
+            $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+                ->assertStatus(429);
+        }
+    }
+
+    public function testTheRateLimitWithoutAPrefix(): void
+    {
+        // no prefix of the API: "oauth/token" is the route of the API itself, with the rate limit once
+        config(['exment.api_route_prefix' => '']);
+        $routes = $this->mappedRouteObjects();
+        config(['exment.api_route_prefix' => $this->configBefore['exment.api_route_prefix']]);
+        $tokens = array_values(array_filter($routes, function (\Illuminate\Routing\Route $route) {
+            return trim($route->uri(), '/') === 'oauth/token' && in_array('POST', $route->methods(), true);
+        }));
+        $this->assertCount(1, $tokens);
+        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), ThrottleRequests::class . ':60,1', true)));
+        $this->assertContains('adminapi_anonymous', $tokens[0]->middleware());
     }
 
     public function testNothingElseOfPassportIsUnderOauth(): void
