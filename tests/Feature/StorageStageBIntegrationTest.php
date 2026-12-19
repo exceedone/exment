@@ -423,7 +423,7 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $labelKey = $label->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
         if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::key($label, boolval($label->index_enabled)) !== null) {
             // D-6 with exment.storage_text_on_pcol (the default): a string reads its typed column (StorageTextOnTypedColumnTest)
-            $this->assertStringStartsWith(PhysicalNaming::stagingColumn($label), $labelKey);
+            $this->assertSame(0, strpos($labelKey, PhysicalNaming::stagingColumn($label)), $labelKey);
         } else {
             $this->assertNotSame(PhysicalNaming::stagingColumn($label), $labelKey, 'strings stay on the shadow (switch off, or a typed column made before)');
         }
