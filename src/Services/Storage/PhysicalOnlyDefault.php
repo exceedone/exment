@@ -130,6 +130,26 @@ final class PhysicalOnlyDefault
      */
     public static function forceNewValueTable(CustomTable $table): void
     {
+        if (self::$deferForce) {
+            return;
+        }
+        self::forceTable($table);
+    }
+
+    /**
+     * @var bool tests only: the value tables created now are not made physical only at once; the caller makes the
+     *           table so with forceTable() once its columns exist (the test data: a wide table over the limits of the
+     *           database then stays JSON, as a new table over them does, instead of failing on a column)
+     */
+    public static $deferForce = false;
+
+    /**
+     * Tests only (forcedForTests): make a table that is still JSON and empty physical only now. A table that cannot be
+     * (a blocker: over a limit of the database, a column type without a typed column; a failure) stays JSON and is
+     * told on the standard error ("PHYSONLY-SKIP").
+     */
+    public static function forceTable(CustomTable $table): void
+    {
         if (self::$forcing || !self::forcedForTests() || !TableStorage::installed()) {
             return;
         }
@@ -144,7 +164,7 @@ final class PhysicalOnlyDefault
                     $connection->setPdo($pdo);
                 }
             }
-            if (!TableStorage::fresh($table)->isJson()) {
+            if (!TableStorage::fresh($table)->isJson() || DB::table(getDBTableName($table))->exists()) {
                 return;
             }
             $initializer = app(PhysicalTableInitializer::class);
