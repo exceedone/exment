@@ -661,7 +661,9 @@ class SelectTable extends CustomItem
                 $indexName = ($target_custom_column->index_enabled
                     ? ColumnQueryKey::index($target_custom_column)
                     : ValueKey::of($this->target_table, $key));
-                $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)->select(['value', 'id'])
+                $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)
+                    // a table without the JSON copy of the single-valued columns: their typed columns too (ShadowlessQuery)
+                    ->select(array_merge(['value', 'id'], \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->target_table)))
                     ->get()->mapWithKeys(function ($v) use ($key) {
                         return [array_get($v, "value.$key") => $v->id];
                     });

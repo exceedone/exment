@@ -28,6 +28,44 @@ final class ShadowFreeRows
     }
 
     /**
+     * The columns to read with `value` (DB::table()->get()) so that storedValue() has every single-valued column: on a
+     * table without the JSON copy (lackCopy) value_original and the typed columns too; every other table `value` only.
+     *
+     * @return array<int, string>
+     */
+    public static function valueColumns(CustomTable $table, string $db_table_name): array
+    {
+        if (!static::lackCopy($table)) {
+            return ['value'];
+        }
+        $select = ['value', PhysicalNaming::VALUE_ORIGINAL];
+        foreach (Projection::plan($table) as [$pcol]) {
+            if (hasColumn($db_table_name, $pcol)) {
+                $select[] = $pcol;
+            }
+        }
+        return $select;
+    }
+
+    /**
+     * The stored JSON of a row read with valueColumns() (a row of DB::table()), decoded: on a table without the JSON
+     * copy completed from the typed columns and value_original of the row in their stored form (an encrypted column
+     * stays encrypted: PublicValueResolver::completeStored); else the JSON as stored.
+     *
+     * @param object|array<string, mixed> $row
+     * @return array<string, mixed>|null
+     */
+    public static function storedValue(CustomTable $table, $row): ?array
+    {
+        $row = (array)$row;
+        $json = Projection::decode($row['value'] ?? null);
+        if (!array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)) {
+            return $json;
+        }
+        return PublicValueResolver::completeStored($table, $json, $row);
+    }
+
+    /**
      * The rows with their `value` completed from the typed columns and value_original of the same rows (read in one
      * query). A row without an id, or no longer in the table, stays as it is.
      *

@@ -399,6 +399,25 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The `value` this row was loaded with (its raw original), in the stored form, for the places that compare with
+     * what is saved rather than read the `value` accessor (the text kept when a form leaves it, the comment before an
+     * edit, the login values of a demo, the label before a save): on a table whose JSON keeps no copy of a
+     * single-valued column (ShadowlessRead), completed from the typed columns the row was loaded with
+     * (PublicValueResolver::withLoadedTyped). Every other table: the raw original decoded, as before.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function loadedValue(): ?array
+    {
+        $raw = $this->getRawOriginal('value');
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($raw);
+        if (!\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $json;
+        }
+        return \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
+    }
+
+    /**
      * The "before" of the revision: on a table whose JSON keeps no copy of a single-valued column, the value the row
      * was loaded with is completed from its typed columns (ShadowlessRead), as the JSON copy would have it.
      *
@@ -522,7 +541,7 @@ abstract class CustomValue extends ModelBase
             // the same for every organization: read once in a request (cleared with the other request sessions)
             $custom_table = $this->custom_table;
             $this->parentColumn = System::requestSession(Define::SYSTEM_KEY_SESSION_ORGANIZATION_PARENT_INDEX, function () use ($custom_table) {
-                return CustomColumn::getEloquent('parent_organization', $custom_table)->getIndexColumnName();
+                return CustomColumn::getEloquent('parent_organization', $custom_table)->getIndexQueryKey();
             });
         }
 

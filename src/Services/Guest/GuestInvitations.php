@@ -65,7 +65,7 @@ class GuestInvitations
         }
         $email = mb_strtolower(trim($email));
         $found = false;
-        $users->getValueModel()->query()->withoutGlobalScopes()->select(['id', 'value'])->chunkById(500, function ($rows) use ($email, &$found) {
+        $users->getValueModel()->query()->withoutGlobalScopes()->select(array_merge(['id', 'value'], \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($users)))->chunkById(500, function ($rows) use ($email, &$found) {
             foreach ($rows as $row) {
                 $value = is_array($row->value) ? $row->value : (array) json_decode(strval($row->value), true);
                 if (mb_strtolower(trim(strval($value['email'] ?? ''))) === $email) {

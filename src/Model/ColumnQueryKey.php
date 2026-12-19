@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Model;
 
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+
 /**
  * The query expression of one column value, with the context a later storage routing needs:
  * the owning table, the column (when the key is one), the table name or alias written in front,
@@ -79,7 +81,7 @@ final class ColumnQueryKey
      */
     public static function index($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexColumnName();
+        $expression = $column->getIndexQueryKey();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -90,7 +92,7 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexColumnName(false);
+        $expression = $column->getIndexQueryKey(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
@@ -99,6 +101,10 @@ final class ColumnQueryKey
      */
     public static function indexIfPresent(CustomColumn $column, string $db_table_name, ?string $qualifier = null): self
     {
+        $shadowless = ShadowlessQuery::key($column, boolval($column->index_enabled));
+        if ($shadowless !== null) {
+            return new self(null, $column, $column->column_name, self::POLICY_INDEX_IF_PRESENT, $qualifier, $shadowless);
+        }
         $index = $column->getIndexColumnName(false);
         $expression = $column->index_enabled && hasColumn($db_table_name, $index) ? $index : CustomColumn::jsonValuePath($column->column_name);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_IF_PRESENT, $qualifier, $expression);
@@ -116,7 +122,10 @@ final class ColumnQueryKey
     {
         $column = $column_or_key instanceof CustomColumn ? $column_or_key : null;
         $key = isset($column) ? $column->column_name : $column_or_key;
-        return new self($table, $column, $key, self::POLICY_JSON, $qualifier, CustomColumn::jsonValuePath($key));
+        // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery); a key that is
+        // not a single-valued column of it (a multi-valued column, a key given by a setting) stays the JSON path
+        $shadowless = ShadowlessQuery::keyOf($table ?? (isset($column) ? $column->custom_table_cache : null), $column ?? $key);
+        return new self($table, $column, $key, self::POLICY_JSON, $qualifier, $shadowless ?? CustomColumn::jsonValuePath($key));
     }
 
     /** The expression to put into the query builder - the same string as before. */

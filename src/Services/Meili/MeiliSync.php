@@ -208,7 +208,9 @@ class MeiliSync
             self::$labelBefore ??= new \WeakMap();
             // Keep the first snapshot: Exment's nested re-save sees already-synced originals.
             if (!isset(self::$labelBefore[$model])) {
-                self::$labelBefore[$model] = self::labelSource($model, (array) json_decode((string) $model->getRawOriginal('value'), true));
+                self::$labelBefore[$model] = self::labelSource($model, (array) (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($model->custom_table)
+                    ? $model->loadedValue()
+                    : json_decode((string) $model->getRawOriginal('value'), true)));
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('[Meili] label snapshot failed: ' . $e->getMessage());

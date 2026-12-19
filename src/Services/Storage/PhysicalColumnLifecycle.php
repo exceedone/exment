@@ -344,6 +344,22 @@ final class PhysicalColumnLifecycle
         if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
             return DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->exists();
         }
-        return DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->exists();
+        if (DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->exists()) {
+            return true;
+        }
+        // a table without the JSON copy of the single-valued columns: the values of a single-valued column are in its
+        // typed column and value_original only
+        if (!ShadowFreeRows::lackCopy($table)) {
+            return false;
+        }
+        $query = DB::table($db)->whereRaw('JSON_EXTRACT(`' . PhysicalNaming::VALUE_ORIGINAL . '`, ?) IS NOT NULL', [$path]);
+        $column = CustomColumn::getEloquent($columnName, $table);
+        if ($column instanceof CustomColumn && !empty($column->suuid)) {
+            $pcol = PhysicalNaming::stagingColumn($column);
+            if (hasColumn($db, $pcol)) {
+                $query->orWhereNotNull($pcol);
+            }
+        }
+        return $query->exists();
     }
 }

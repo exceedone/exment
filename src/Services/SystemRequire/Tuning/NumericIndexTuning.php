@@ -44,7 +44,8 @@ class NumericIndexTuning extends TuningBase
                     continue;
                 }
                 $table = $column->custom_table_cache;
-                if (is_null($table) || !hasTable(getDBTableName($table)) || NumericIndexColumn::present($column)) {
+                if (is_null($table) || \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table)
+                    || !hasTable(getDBTableName($table)) || NumericIndexColumn::present($column)) {
                     continue;
                 }
                 if (NumericIndexColumn::estimatedRows($column) < static::MIN_ROWS) {

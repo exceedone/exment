@@ -38,6 +38,13 @@ class EncryptedMaskRule implements Rule
         if (!isset($table)) {
             return false;
         }
+        // a table without the JSON copy of the single-valued columns: the stored value is in the typed column
+        if (\Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table)) {
+            $row = \DB::table(getDBTableName($table))->where('id', $this->id)
+                ->first(\Exceedone\Exment\Services\Storage\ShadowFreeRows::valueColumns($table, getDBTableName($table)));
+            $stored = array_get(($row === null ? null : \Exceedone\Exment\Services\Storage\ShadowFreeRows::storedValue($table, $row)) ?? [], $this->column->column_name);
+            return $value === EncryptedColumns::currentMask($this->column, $stored);
+        }
         $json = \DB::table(getDBTableName($table))->where('id', $this->id)->value('value');
         $stored = array_get(json_decode(strval($json), true) ?: [], $this->column->column_name);
         return $value === EncryptedColumns::currentMask($this->column, $stored);

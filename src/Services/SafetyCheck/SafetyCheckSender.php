@@ -486,6 +486,16 @@ class SafetyCheckSender
                     foreach (array_keys($values) as $key) {
                         \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $dbTable, $id, (string)$key);
                     }
+                },
+                // a table without the JSON copy of the single-valued columns: each count in its typed column directly
+                function ($storageTable) use ($dbTable, $id, $values) {
+                    $affected = 0;
+                    foreach ($values as $key => $value) {
+                        $affected = max($affected, \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($storageTable, $dbTable, $id, (string)$key, $value, function () use ($dbTable, $id, $key, $value) {
+                            return \DB::table($dbTable)->where('id', $id)->update(['value->' . $key => $value]);
+                        }));
+                    }
+                    return $affected;
                 }
             );
         } catch (\Throwable $e) {
