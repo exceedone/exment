@@ -208,10 +208,14 @@ final class FilterValue
      */
     public static function notEmpty($column, string $expr): string
     {
-        if ($column instanceof \Exceedone\Exment\Model\CustomColumn
-            && \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) !== null
-            && !\Exceedone\Exment\Services\Storage\PhysicalTextSearch::isTextType(\Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column))) {
-            return "{$expr} IS NOT NULL";
+        if ($column instanceof \Exceedone\Exment\Model\CustomColumn) {
+            $type = \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column);
+            // the typed column itself is read (the key names it, whatever the table model held says): no empty text
+            $readsTyped = \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) !== null
+                || ($type !== null && !empty($column->suuid) && str_contains($expr, \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column)));
+            if ($readsTyped && !\Exceedone\Exment\Services\Storage\PhysicalTextSearch::isTextType($type)) {
+                return "{$expr} IS NOT NULL";
+            }
         }
         return "{$expr} IS NOT NULL AND {$expr} <> ''";
     }
