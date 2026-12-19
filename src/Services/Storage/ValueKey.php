@@ -104,6 +104,11 @@ final class ValueKey
         if (!PhysicalTextSearch::enabled()) {
             return null;
         }
+        // only a table reading physical looks the column up (a JSON table: no lookup, as before)
+        $custom_table = $column instanceof CustomColumn ? $column->custom_table_cache : ($table instanceof CustomTable ? $table : (is_string($table) ? CustomTable::getEloquent($table) : null));
+        if (!($custom_table instanceof CustomTable) || !TableStorage::fromModel($custom_table)->readsPhysical()) {
+            return null;
+        }
         if ($column instanceof CustomColumn) {
             $custom_column = $column;
         } elseif (is_string($column) && $table !== null) {

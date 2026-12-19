@@ -81,7 +81,9 @@ final class ColumnQueryKey
      */
     public static function index($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexQueryKey();
+        // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
+        // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexQueryKey();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -92,7 +94,7 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexQueryKey(false);
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexQueryKey(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
@@ -101,12 +103,11 @@ final class ColumnQueryKey
      */
     public static function indexIfPresent(CustomColumn $column, string $db_table_name, ?string $qualifier = null): self
     {
-        $shadowless = ShadowlessQuery::key($column, boolval($column->index_enabled));
-        if ($shadowless !== null) {
-            return new self(null, $column, $column->column_name, self::POLICY_INDEX_IF_PRESENT, $qualifier, $shadowless);
-        }
         $index = $column->getIndexColumnName(false);
-        $expression = $column->index_enabled && hasColumn($db_table_name, $index) ? $index : CustomColumn::jsonValuePath($column->column_name);
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, boolval($column->index_enabled))
+            // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery)
+            ?? ShadowlessQuery::key($column, boolval($column->index_enabled))
+            ?? ($column->index_enabled && hasColumn($db_table_name, $index) ? $index : CustomColumn::jsonValuePath($column->column_name));
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_IF_PRESENT, $qualifier, $expression);
     }
 
