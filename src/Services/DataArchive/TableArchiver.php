@@ -314,11 +314,20 @@ class TableArchiver
         $ids = [];
         $count = 0;
         $belonging = new ArchiveBelonging($work);
-        DB::table($db)->select($columns)->orderBy('id')->chunkById(DataArchiver::PART_ROWS, function ($rows) use (&$parts, &$ids, &$count, $hash, $zip, $work, $belonging, $table) {
+        // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the archive holds the whole value,
+        // completed from the typed columns (the restore makes a table that keeps its values in the JSON)
+        $lackCopy = \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table);
+        DB::table($db)->select($columns)->orderBy('id')->chunkById(DataArchiver::PART_ROWS, function ($rows) use (&$parts, &$ids, &$count, $hash, $zip, $work, $belonging, $table, $lackCopy, $db) {
             $buffer = '';
             $chunk = [];
+            $datas = [];
             foreach ($rows as $row) {
-                $data = (array)$row;
+                $datas[] = (array)$row;
+            }
+            if ($lackCopy) {
+                $datas = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($table, $db, $datas);
+            }
+            foreach ($datas as $data) {
                 $buffer .= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
                 hash_update($hash, $data['id'] . ',');
                 $chunk[] = $data['id'];

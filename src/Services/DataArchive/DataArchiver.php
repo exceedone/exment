@@ -297,10 +297,20 @@ class DataArchiver
             $inPart = 0;
         };
         $select = array_merge(static::columnsOf($source), [$date . ' as archive_date']);
-        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging) {
+        // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the archive holds the whole value,
+        // completed from the typed columns, so that it is complete and can be put back into a table stored either way
+        $copyFrom = isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table) ? $table : null;
+        $dbTable = strval(Sources::table($source));
+        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging, $copyFrom, $dbTable) {
             $chunkIds = [];
+            $datas = [];
             foreach ($rows as $row) {
-                $data = (array)$row;
+                $datas[] = (array)$row;
+            }
+            if ($copyFrom !== null) {
+                $datas = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($copyFrom, $dbTable, $datas);
+            }
+            foreach ($datas as $data) {
                 $at = isset($data['archive_date']) ? strval($data['archive_date']) : null;
                 unset($data['archive_date']);
                 $buffer .= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
@@ -600,6 +610,9 @@ class DataArchiver
                         foreach ($rows as $row) {
                             \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $table, $row['id']);
                         }
+                    }, function ($storageTable) use ($table, $rows) {
+                        // no JSON copy (CLEANED): the values of the archive go to the typed columns as they are put back
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::insertRows($storageTable, $table, $rows);
                     });
                 } else {
                     $insert();

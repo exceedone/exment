@@ -30,6 +30,8 @@ final class StorageWriteGate
 {
     public const JSON_ONLY = 'json_only';
     public const DUAL_WRITE = 'dual_write';
+    /** CLEANED: the typed columns and value_original, no JSON copy of the single-valued columns */
+    public const SHADOW_FREE = 'shadow_free';
 
     /**
      * Whether a model save of this table needs no gate at all: the conversion cannot run on this
@@ -64,8 +66,8 @@ final class StorageWriteGate
     }
 
     /**
-     * @return string self::JSON_ONLY | self::DUAL_WRITE
-     * @throws StorageConversionException write refused (physical_read, cleaning, cleaned, failed)
+     * @return string self::JSON_ONLY | self::DUAL_WRITE | self::SHADOW_FREE
+     * @throws StorageConversionException write refused (cleaning, failed, a state that does not match its mode)
      */
     public static function classify(?TableStorage $storage, CustomTable $table): string
     {
@@ -82,6 +84,10 @@ final class StorageWriteGate
         // physical reads: writes keep the typed columns, value_original AND the complete JSON shadow
         if ($state === StorageState::PHYSICAL_READ && $storage->mode() === StorageMode::PHYSICAL) {
             return self::DUAL_WRITE;
+        }
+        // no JSON copy of the single-valued columns (CLEANED; no code enters it yet)
+        if ($storage->writesWithoutShadow()) {
+            return self::SHADOW_FREE;
         }
         // being prepared (a table created as physical, for a few seconds): the user is asked to try again
         if ($state === StorageState::INITIALIZING) {

@@ -163,6 +163,15 @@ final class TableStorage
         return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::physicalReadStates(), true);
     }
 
+    /**
+     * Writes keep no JSON copy of the single-valued columns (StorageState::shadowFreeWriteStates, storage_mode
+     * physical): CLEANED.
+     */
+    public function writesWithoutShadow(): bool
+    {
+        return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::shadowFreeWriteStates(), true);
+    }
+
     /** The JSON shadow is complete and synchronized (every projecting write state; no cleanup exists). */
     public function hasCompleteShadow(): bool
     {

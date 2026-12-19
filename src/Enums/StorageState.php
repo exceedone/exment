@@ -10,6 +10,10 @@ namespace Exceedone\Exment\Enums;
  * BACKFILLING -> VERIFYING -> AWAITING_CONFIRMATION and back to PROVISIONED
  * (StorageTransitions). INITIALIZING: PhysicalTableInitializer (a table created as physical). PHYSICAL_READ via cutover
  * or initialization. CLEANING, CLEANED and FAILED are not entered by any code.
+ *
+ * CLEANED (shadow-free writes, being prepared): the JSON `value` keeps only the multi-valued columns and the keys
+ * that are not columns; every single-valued column is in its typed column and value_original only. Its writes are
+ * implemented (shadowFreeWriteStates()); no transition enters it yet.
  */
 class StorageState extends EnumBase
 {
@@ -93,13 +97,25 @@ class StorageState extends EnumBase
     }
 
     /**
-     * Writes are refused: CLEANING / CLEANED (JSON cleanup is not implemented: no write path
-     * without the shadow exists), FAILED (§11.4).
+     * Writes keep no JSON copy of the single-valued columns (storage_mode physical): a model save writes the typed
+     * columns and value_original and leaves the keys of the single-valued columns out of `value`; a set-based write
+     * writes the typed column of a single-valued column directly, without the JSON. CLEANED only (no code enters it
+     * yet); CLEANING has no write path of its own (refused).
+     *
+     * @return array<int, string>
+     */
+    public static function shadowFreeWriteStates(): array
+    {
+        return [self::CLEANED];
+    }
+
+    /**
+     * Writes are refused: CLEANING (the cleanup of the JSON is not implemented), FAILED (§11.4).
      *
      * @return array<int, string>
      */
     public static function writeRefusedStates(): array
     {
-        return [self::CLEANING, self::CLEANED, self::FAILED];
+        return [self::CLEANING, self::FAILED];
     }
 }
