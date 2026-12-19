@@ -51,12 +51,19 @@ trait ExmentTestTrait
 
         if (!static::$databaseSetup) {
             $this->dropAllTables();
-            \Artisan::call('migrate');
+            // the tests are written for JSON tables (as exment:inittest)
+            \Exceedone\Exment\Services\Storage\StorageDefaults::$skip = true;
+            try {
+                \Artisan::call('migrate');
 
-            System::clearRequestSession();
-            Morph::defineMorphMap();
+                System::clearRequestSession();
+                Morph::defineMorphMap();
 
-            \Artisan::call('exment:install');
+                \Artisan::call('exment:install');
+            } finally {
+                \Exceedone\Exment\Services\Storage\StorageDefaults::$skip = false;
+            }
+            \Exceedone\Exment\Services\Storage\StorageDefaults::forgetForTests();
 
             static::$databaseSetup = true;
 

@@ -173,7 +173,7 @@
         </table>
         </div>
         @if(!$conversionReachable)
-        <p class="text-muted" id="tuning-advice-conversion-off">{{ exmtrans('tuning.advice.conversion_off') }}</p>
+        <p class="text-muted" id="tuning-advice-conversion-off">{{ \Exceedone\Exment\Services\Storage\ConversionSwitch::unavailableMessage('tuning.advice.conversion_off') }}</p>
         @endif
         @endif
     </div>

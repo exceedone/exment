@@ -196,9 +196,12 @@ abstract class CustomValue extends ModelBase
                     );
                 }
             }
-            $this->storageWriteContext = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
+            $this->storageWriteContext = $context = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
             try {
-                return parent::save($options);
+                $saved = parent::save($options);
+                // a value its typed column cannot hold (a plugin or an import around the validation): logged with the row id
+                \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($table, $this->id, $context->reasons());
+                return $saved;
             } finally {
                 $this->storageWriteContext = null;
             }
@@ -289,14 +292,36 @@ abstract class CustomValue extends ModelBase
         if (!is_array($json) && $json !== null) {
             return $json;
         }
-        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolve($this, $json);
+        // the table and what its rows need (the typed columns, the encrypted columns ...) once per row, and those
+        // worked out once per table (PublicValueResolver::plan), not once per row and per use (ISS00064)
+        $table = $this->custom_table;
+        if (!($table instanceof CustomTable)) {
+            $this->storageReadsPhysical = false;
+            return $json;
+        }
+        $plan = \Exceedone\Exment\Services\Storage\PublicValueResolver::plan($table);
+        // the answer of storageReadsPhysical() is kept for the instance, as it was
+        if ($this->storageReadsPhysical === null) {
+            $this->storageReadsPhysical = $plan['readsPhysical'];
+        }
+        $public = \Exceedone\Exment\Services\Storage\PublicValueResolver::resolveWith($this, $json, $plan);
         // the encrypted columns are read as their plain values (ISS00148). This accessor takes the
         // place of the json cast, where castAttribute() does it, so it is done here as well: for the
         // stored json, and for a table reading physical (its typed columns hold the encrypted text).
-        if (is_array($public)
+        if (is_array($public) && count($plan['encrypted']) > 0
             && ((is_string($raw) && str_contains($raw, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX))
-                || $this->storageReadsPhysical())) {
-            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptValues($public, $this->custom_table);
+                || $this->storageReadsPhysical)) {
+            $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptNamed($public, $plan['encrypted']);
+        }
+        // a decimal stored in the exponent form by an earlier version ("5.0E-5", Decimal::saving through strval) is read
+        // as plain text ("0.00005"): the list, the record, the form, the API, the exports and the documents show the
+        // number, with no change to the stored data
+        if (is_array($public)) {
+            foreach ($plan['decimals'] as $name) {
+                if (isset($public[$name])) {
+                    $public[$name] = \Exceedone\Exment\Services\DecimalText::plainIfExponent($public[$name]);
+                }
+            }
         }
         return $public;
     }
@@ -310,7 +335,7 @@ abstract class CustomValue extends ModelBase
         if ($this->storageReadsPhysical === null) {
             $table = $this->custom_table;
             $this->storageReadsPhysical = $table instanceof CustomTable
-                && \Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->readsPhysical();
+                && \Exceedone\Exment\Services\Storage\PublicValueResolver::plan($table)['readsPhysical'];
         }
         return $this->storageReadsPhysical;
     }
@@ -2134,7 +2159,15 @@ abstract class CustomValue extends ModelBase
             $parent = CustomTable::getEloquent($this->parent_type);
             if (isset($parent)) {
                 if ($noScope) {
-                    $model = $parent->getValueModel()->withoutGlobalScopes()->find($this->parent_id);
+                    // The parent the login user can see is the same row: when it is kept for the
+                    // request already (getValueModel(), as enableEdit() reads it just before), it is
+                    // not read again - the list of a child table asked once per row. A parent the
+                    // user cannot see, or one in the trash, is read without the scopes as before.
+                    System::syncModelCacheUser();
+                    $kept = System::requestSession(sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $parent->table_name, $this->parent_id));
+                    $model = ($kept instanceof CustomValue && !$kept->trashed())
+                        ? $kept
+                        : $parent->getValueModel()->withoutGlobalScopes()->find($this->parent_id);
                 } else {
                     $model = $parent->getValueModel($this->parent_id);
                 }

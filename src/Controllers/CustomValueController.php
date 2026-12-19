@@ -106,6 +106,23 @@ class CustomValueController extends AdminControllerTableBase
     }
 
     /**
+     * Execute an action on the controller. A table being prepared (created as physical a few seconds ago) is told before
+     * the page is built: the list, the form and the detail would otherwise catch the refusal of its data inside the
+     * page and show it as an error (Exment::tableInitializing() answers instead).
+     *
+     * @param  string  $method
+     * @param  array<string, mixed>   $parameters
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function callAction($method, $parameters)
+    {
+        if ($this->custom_table && \Exceedone\Exment\Services\Storage\TableStorage::refusesDataAccessOf($this->custom_table)) {
+            throw new \Exceedone\Exment\Exceptions\TableInitializingException(strval($this->custom_table->table_name));
+        }
+        return parent::callAction($method, $parameters);
+    }
+
+    /**
      * Update the specified resource in storage.
      *
      * @param $tableKey

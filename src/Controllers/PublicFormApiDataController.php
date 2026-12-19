@@ -8,7 +8,10 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\Linkage;
+use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Enums\ErrorCode;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Validator\CustomValueRule;
 
 /**
  * Public form Api about target table's data
@@ -56,6 +59,11 @@ class PublicFormApiDataController extends AdminControllerTableBase
     {
         if (($response = $this->checkContainsCustomTableInForm($request)) !== true) {
             return $response;
+        }
+        // Only a record that the form offers: one that the view of the form's
+        // select column ("select_target_view") lists, as in dataSelect.
+        if (!$this->isOfferedByForm($id)) {
+            return abortJson(403, ErrorCode::NOT_CONTAINS_CUSTOM_FORM());
         }
         // The related records are not for an anonymous visitor
         $request->query->remove('children');
@@ -118,6 +126,14 @@ class PublicFormApiDataController extends AdminControllerTableBase
             return abortJson(403, ErrorCode::NOT_CONTAINS_CUSTOM_FORM());
         }
         $expand['target_view_id'] = $views->first();
+        // The column settings used for the search (e.g. which users are listed)
+        // are those of the form's column too.
+        if (!$column && $columns->count() == 1) {
+            $column = $columns->first();
+        }
+        $expand['column_id'] = $column ? $column->id : null;
+        $request->query->remove('column_id');
+        $request->request->remove('column_id');
         $request->merge(['expand' => $expand]);
         $request->query->set('expand', $expand);
 
@@ -168,6 +184,23 @@ class PublicFormApiDataController extends AdminControllerTableBase
         })) {
             return abortJson(403, ErrorCode::NOT_CONTAINS_CUSTOM_FORM());
         }
+        // and the column whose choices are listed is a select column of the form
+        // for that table, so that its view narrows the list
+        $child_column_id = $request->get('child_column_id');
+        if ($child_select_table && isset($child_column_id)) {
+            $on_form = false;
+            foreach ($this->eachFormColumn() as $custom_form_column) {
+                $custom_column = $custom_form_column->custom_column_cache;
+                if ($custom_column && isMatchString($custom_column->id, $child_column_id)
+                    && $custom_column->select_target_table && $custom_column->select_target_table->id == $child_select_table->id) {
+                    $on_form = true;
+                    break;
+                }
+            }
+            if (!$on_form) {
+                return abortJson(403, ErrorCode::NOT_CONTAINS_CUSTOM_FORM());
+            }
+        }
         return $this->_relatedLinkage($request);
     }
 
@@ -189,6 +222,46 @@ class PublicFormApiDataController extends AdminControllerTableBase
 
         // if not contains custom form column in this table, return 403 error
         return abortJson(403, ErrorCode::NOT_CONTAINS_CUSTOM_FORM());
+    }
+
+    /**
+     * Whether the form offers the record of this table: through a select column
+     * of the form for this table (in its view, if it has one), through a n:n
+     * block, or as the parent of the form's table.
+     *
+     * @param mixed $id
+     * @return bool
+     */
+    protected function isOfferedByForm($id): bool
+    {
+        $views = collect();
+        foreach ($this->eachFormColumn() as $custom_form_column) {
+            $custom_column = $custom_form_column->custom_column_cache;
+            if ($custom_column && $custom_column->select_target_table && $custom_column->select_target_table->id == $this->custom_table->id) {
+                $views->push($custom_column->getOption('select_target_view'));
+            }
+        }
+        foreach ($this->public_form->custom_form->custom_form_blocks as $custom_form_block) {
+            if ($custom_form_block->available && $custom_form_block->form_block_type == FormBlockType::MANY_TO_MANY
+                && $custom_form_block->target_table_cache && $custom_form_block->target_table_cache->id == $this->custom_table->id) {
+                $views->push(null);
+            }
+        }
+        $parent_relation = CustomRelation::getRelationByChild($this->public_form->custom_table_cache);
+        if ($parent_relation && $parent_relation->parent_custom_table_cache && $parent_relation->parent_custom_table_cache->id == $this->custom_table->id) {
+            $views->push(null);
+        }
+
+        foreach ($views->unique()->values() as $view_id) {
+            if (is_nullorempty($view_id)) {
+                return true;
+            }
+            // the same check as the form uses for a selected value
+            if ((new CustomValueRule($this->custom_table, $view_id))->passes('id', $id)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

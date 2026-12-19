@@ -42,6 +42,8 @@ final class DualWriter
         $json = Projection::decode($attributes['value'] ?? null);
         $projection = Projection::of($context->table(), $json);
         $original = $projection->original();
+        // logged by the save once the row has its id (CustomValue::save, UnfitCells::logWrite)
+        $context->recordReasons($projection->reasons());
 
         static::assertColumnsExist($model->getTable(), array_keys($projection->typed()));
 

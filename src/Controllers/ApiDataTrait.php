@@ -257,8 +257,9 @@ trait ApiDataTrait
                 $results->map(function ($result) use ($request) {
                     $this->modifyCustomValue($request, $result);
                 });
-                /** @phpstan-ignore-next-lineAccess to an undefined property Illuminate\Pagination\LengthAwarePaginator::$value. */
-                $target->value = $results;
+                // $results is the collection of the paginator itself (makeHidden changes the models in place
+                // and returns the same collection), so there is nothing to set back. Setting it as the
+                // property "value" made a dynamic property: a deprecation warning for every list (PHP 8.2+).
             }
 
             // set appends

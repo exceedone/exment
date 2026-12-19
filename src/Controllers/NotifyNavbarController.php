@@ -108,7 +108,7 @@ class NotifyNavbarController extends AdminControllerBase
             $filter->disableIdFilter();
 
             $options = [
-                '' => 'All',
+                '' => exmtrans('common.all'),
                 0 => exmtrans("notify_navbar.read_flg_options.0"),
                 1 => exmtrans("notify_navbar.read_flg_options.1"),
             ];

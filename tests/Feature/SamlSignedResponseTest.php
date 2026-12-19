@@ -11,9 +11,10 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use OneLogin\Saml2\Utils;
 
 /**
- * The SAML login on the onelogin/php-saml installed (4.6 with robrichards/xmlseclibs 4; Exment 8.0
- * does not install older ones, see composer.json "conflict"): the settings of a login setting are taken, and a response signed
- * by the IdP is accepted; a changed one, or one signed by another key or not signed, is not.
+ * The SAML login on the onelogin/php-saml installed (4.6 or later with robrichards/xmlseclibs 4; the
+ * composer.json of Exment does not take older ones): the settings of a login setting are taken, and a
+ * response signed by the IdP is accepted; a changed one, or one signed by another key or not signed,
+ * is not, and the same response is accepted once. From 7.3.10 (the same SamlAuth).
  */
 class SamlSignedResponseTest extends FeatureTestBase
 {

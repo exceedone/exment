@@ -7,6 +7,9 @@ use Exceedone\Exment\Enums\FilterOption;
 
 class Eq extends ViewFilter\ViewFilterBase
 {
+    /** The value is compared with the column: on a typed column, as a value of its type (ViewFilterBase::typedSearchValue). */
+    protected static $comparesSearchValue = true;
+
     public static function getFilterOption()
     {
         return FilterOption::EQ;

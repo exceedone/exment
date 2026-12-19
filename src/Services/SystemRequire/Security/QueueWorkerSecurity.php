@@ -41,6 +41,6 @@ class QueueWorkerSecurity extends SecurityBase
 
     public function getFixText(): ?string
     {
-        return QueueWorker::used() ? 'php artisan queue:work --tries=3 --max-time=3600' : null;
+        return QueueWorker::used() ? QueueWorker::command() : null;
     }
 }

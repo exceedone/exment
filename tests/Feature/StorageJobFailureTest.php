@@ -98,6 +98,15 @@ class StorageJobFailureTest extends FeatureTestBase
         ]));
         $page->assertSee(exmtrans('storage_conversion.action_retry'));
         $page->assertSee(exmtrans('storage_conversion.worker_restart_note'));
+        // the state at the top of the page says it failed too, not only the state the table is in
+        $page->assertSee('sc-state-failed', false);
+
+        // the list of the tables says it too (the state alone reads as in progress)
+        $this->assertArrayHasKey((int)$table->id, StorageJobFailure::latestOfTables());
+        $this->get(admin_url('storage_conversion'))->assertStatus(200)->assertSee(exmtrans('storage_conversion.job_failed', [
+            'step' => exmtrans('storage_conversion.job_step.provision'),
+            'reason' => exmtrans('storage_conversion.job_reason.worker_restart'),
+        ]));
 
         // still off: "again" is refused and says which switch; the failure stays
         Queue::fake();
@@ -112,7 +121,7 @@ class StorageJobFailureTest extends FeatureTestBase
             return $job->tableId === (int)$table->id && $job->operation === StorageConversionJob::OP_PROVISION;
         });
         $this->assertNull(StorageJobFailure::latest((int)$table->id), 'the failure is closed (job_retried)');
-        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee(exmtrans('storage_conversion.action_retry'));
+        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee(exmtrans('storage_conversion.action_retry'))->assertDontSee('sc-state-failed', false);
     }
 
     public function testAgainWithoutAFailureIsRefused(): void

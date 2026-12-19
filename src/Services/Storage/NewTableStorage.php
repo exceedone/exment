@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 
@@ -11,11 +12,16 @@ use Exceedone\Exment\Model\CustomTable;
  * the table screen (create and copy), the template import (the screen, the console, the install,
  * the templates of plugins), the packs of Feature management, Studio and MCP (create_table).
  *
- * One setting decides the default: EXMENT_STORAGE_NEW_TABLE_MODE = json | column (config
- * exment.storage_new_table_mode, "json" by default). "column" takes effect only while the typed columns
+ * One setting decides the default: json | column. EXMENT_STORAGE_NEW_TABLE_MODE (config
+ * exment.storage_new_table_mode) when the server sets it, else the system setting storage_new_table_mode
+ * (System settings; "json" until it is chosen, "column" on a new site and on a site updated to 8.0 on
+ * MySQL / MariaDB: StorageDefaults). "column" takes effect only while the typed columns
  * are offered (ConversionSwitch: the server switch and the feature); otherwise every new table is JSON.
  * An existing table never changes here: only the tables a caller has just created are passed in.
- * System tables always stay JSON (R6).
+ * System tables (8.0, owner 2026-12-18): the system tables a new install creates (the system template, LINE, the
+ * safety check, the system performance log) follow the default of the site too; an existing system table never
+ * changes (R6: it holds rows, or it is not JSON, and the screen of the conversion refuses it), and a system table
+ * that cannot be initialized stays JSON instead of stopping the install (systemTableStaysJson()).
  *
  * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
  * in-record size, row format) or with a single-valued column type that has no typed column - is
@@ -35,10 +41,164 @@ final class NewTableStorage
     /** @var array<string, string> the notes of this request, by table name (takeNotes()) */
     private static $notes = [];
 
-    /** The configured mode of new tables: 'json' (the default) or 'column' ('physical' is read as 'column'). */
+    /**
+     * What a plugin passes to TemplateImporter::setStorageMode() for the tables it creates to follow the default of
+     * the site. A string, so that a plugin can pass it to an Exment that does not know it (it is then "not chosen":
+     * the default).
+     */
+    public const SITE_DEFAULT = 'site_default';
+
+    /** The namespace of the plugins (PluginBootGuard). */
+    public const PLUGIN_NAMESPACE = 'App\\Plugins\\';
+
+    /**
+     * The key of the config.json of a plugin (kept in its options) by which the plugin says it is ready for the typed
+     * columns: it writes its tables only through Exment (the save of a model, Exment's set-based writes), never the JSON
+     * "value" straight into a table without its typed columns. Only then do the tables it creates follow the default of
+     * the site. Without it they are JSON (ISS00064 D-7): a plugin that cannot be checked - one of the market, one made
+     * for a customer - may write its tables straight. "storage_mode": "json" in its config.json keeps them JSON anyway.
+     */
+    public const PLUGIN_READY_KEY = 'storage_column_ready';
+
+    /** The key of the config.json of a plugin (kept in its options): "json" keeps the tables of the plugin JSON. */
+    public const PLUGIN_MODE_KEY = 'storage_mode';
+
+    /**
+     * Whether the code that runs now was called by a plugin (a class of App\Plugins\ on the stack).
+     */
+    public static function calledFromPlugin(): bool
+    {
+        return !is_null(static::callingPluginNamespace());
+    }
+
+    /**
+     * The folder of the namespace of the plugin whose class called the code that runs now (App\Plugins\<this>\...), or
+     * null when no class of a plugin is on the stack.
+     */
+    public static function callingPluginNamespace(): ?string
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 64) as $frame) {
+            $class = strval($frame['class'] ?? '');
+            if (str_starts_with($class, self::PLUGIN_NAMESPACE)) {
+                $rest = substr($class, strlen(self::PLUGIN_NAMESPACE));
+                $pos = strpos($rest, '\\');
+                return $pos === false ? $rest : substr($rest, 0, $pos);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The storage mode for the tables a plugin creates, from its config.json (or the options the installer kept of it):
+     * SITE_DEFAULT when it says "storage_column_ready": true (or, as before, "storage_mode": "column"), JSON otherwise
+     * and whenever it says "storage_mode": "json".
+     *
+     * @param array<string, mixed> $config
+     */
+    public static function forPluginConfig(array $config): string
+    {
+        $mode = strtolower(trim(strval($config[self::PLUGIN_MODE_KEY] ?? '')));
+        if ($mode === self::MODE_JSON || $mode === StorageMode::JSON) {
+            return StorageMode::JSON;
+        }
+        if (in_array($mode, [self::MODE_COLUMN, self::SITE_DEFAULT, StorageMode::PHYSICAL], true)) {
+            return self::SITE_DEFAULT;
+        }
+        $ready = $config[self::PLUGIN_READY_KEY] ?? false;
+        $ready = is_bool($ready) ? $ready : filter_var($ready, FILTER_VALIDATE_BOOLEAN);
+        return $ready ? self::SITE_DEFAULT : StorageMode::JSON;
+    }
+
+    /**
+     * The storage mode for the templates in the zip of a plugin (PluginInstaller): "storage_mode" of its config.json.
+     *
+     * The same as forPluginConfig() with "storage_mode" only (without "storage_column_ready").
+     *
+     * @param mixed $requested
+     */
+    public static function forPluginTemplates($requested): string
+    {
+        return static::forPluginConfig([self::PLUGIN_MODE_KEY => $requested]);
+    }
+
+    /**
+     * The storage mode for the tables created by the plugin whose class called the code that runs now
+     * (TemplateImporter without an explicit mode): what its config.json said (forPluginConfig), read from the
+     * options of the installed plugin. A plugin that is not installed (a class of App\Plugins\ without its row): JSON.
+     */
+    public static function forCallingPlugin(): string
+    {
+        $plugin = PluginTableStorage::callingPlugin();
+        return is_null($plugin) ? StorageMode::JSON : static::forPluginConfig((array)($plugin->options ?? []));
+    }
+
+    /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
+    public const SETTING = 'storage_new_table_mode';
+
+    /**
+     * The configured mode of new tables: 'json' (the default) or 'column' ('physical' is read as 'column').
+     * .env (EXMENT_STORAGE_NEW_TABLE_MODE) wins; else the system setting.
+     */
     public static function configuredMode(): string
     {
-        $mode = strtolower(trim(strval(config('exment.storage_new_table_mode', self::MODE_JSON))));
+        $env = static::envMode();
+        if (!is_null($env)) {
+            return $env;
+        }
+        try {
+            $stored = \Exceedone\Exment\Model\System::storage_new_table_mode();
+        } catch (\Throwable $ex) {
+            // the settings cannot be read (no database yet, an install): JSON
+            return self::MODE_JSON;
+        }
+        return static::normalize($stored) ?? self::MODE_JSON;
+    }
+
+    /**
+     * The choices of the system settings.
+     *
+     * @return array<string, string>
+     */
+    public static function options(): array
+    {
+        return [
+            self::MODE_COLUMN => strval(exmtrans('system.storage_new_table_mode_options.column')),
+            self::MODE_JSON => strval(exmtrans('system.storage_new_table_mode_options.json')),
+        ];
+    }
+
+    /**
+     * The help of the select "Storage mode" of the screens that create a table (create, copy, template import): what
+     * the select does, and the default of this site (the one preselected, NewTableStorage::defaultMode()) and where it
+     * is set, so that the words and the default shown agree.
+     */
+    public static function formHelp(): string
+    {
+        $mode = static::defaultMode() === StorageMode::PHYSICAL ? 'storage_mode_physical' : 'storage_mode_json';
+        $key = is_null(static::envMode()) ? 'custom_table.storage_mode_site_default' : 'custom_table.storage_mode_site_default_env';
+        return strval(exmtrans('custom_table.storage_mode_help')) . ' ' . strval(exmtrans($key, ['mode' => exmtrans('custom_table.' . $mode)]));
+    }
+
+    /** EXMENT_STORAGE_NEW_TABLE_MODE of .env, normalized; null when it is not set. */
+    public static function envMode(): ?string
+    {
+        return static::normalize(config('exment.storage_new_table_mode'));
+    }
+
+    /**
+     * 'column' or 'json' ('physical' is read as 'column', any other text as 'json'); null for nothing.
+     *
+     * @param mixed $value
+     */
+    public static function normalize($value): ?string
+    {
+        if (is_null($value)) {
+            return null;
+        }
+        $mode = strtolower(trim(strval($value)));
+        if ($mode === '') {
+            return null;
+        }
         return in_array($mode, [self::MODE_COLUMN, StorageMode::PHYSICAL], true) ? self::MODE_COLUMN : self::MODE_JSON;
     }
 
@@ -69,26 +229,37 @@ final class NewTableStorage
     }
 
     /**
-     * Give a table the caller has just created the mode resolved for it. JSON (or a system table):
-     * nothing to do. Physical: its value table is created when missing and the table is initialized
-     * (PhysicalTableInitializer), before any record can be written.
+     * Give a table the caller has just created the mode resolved for it. JSON: nothing to do. Physical: its value
+     * table is created when missing and the table is initialized (PhysicalTableInitializer), before any record can
+     * be written.
+     *
+     * A system table (8.0): only one that is still empty and JSON is initialized (an existing one never changes),
+     * and it never stops the install: not offered, a blocker or a failure leaves it JSON (the login of the site
+     * depends on it; a table left "initializing" would refuse every read).
      *
      * @return string|null a note for the administrator (null: nothing to tell)
      * @throws StorageConversionException physical was asked where it is not offered, or the initialization failed
      */
     public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null): ?string
     {
-        if ($mode !== StorageMode::PHYSICAL || ConversionEligibility::isSystemTable($table)) {
+        if ($mode !== StorageMode::PHYSICAL) {
             return null;
         }
+        $system = ConversionEligibility::isSystemTable($table);
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {
-            throw new StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+            if ($system) {
+                return null;
+            }
+            throw new StorageConversionException(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
+        if ($system && !static::isNewSystemTable($table)) {
+            return null;
+        }
 
         // M3: over a limit of the database (or a column type without a typed column): JSON, and say so
-        $blockers = $initializer->blockers($table);
+        $blockers = $initializer->blockers($table, $system);
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
         }, $blockers)));
@@ -96,8 +267,68 @@ final class NewTableStorage
             return static::createdAsJson($table, $blockers, $actorUserId);
         }
 
+        if ($system) {
+            if (!empty($codes)) {
+                \Log::warning('[Exment] the system table ' . $table->table_name . ' stays JSON: ' . implode(', ', $codes));
+                return null;
+            }
+            try {
+                $initializer->initialize($table, $actorUserId, true);
+            } catch (\Throwable $ex) {
+                static::systemTableStaysJson($table, $ex, $actorUserId);
+            }
+            return null;
+        }
+
         $initializer->initialize($table, $actorUserId);
         return null;
+    }
+
+    /**
+     * The default of the site for a system table the caller has just created outside a template (LINE, the safety
+     * check): physical on a new 8.0 site on MySQL / MariaDB, else JSON. Nothing for an existing table.
+     */
+    public static function applyToNewSystemTable(CustomTable $table): void
+    {
+        static::apply($table, static::defaultMode(), static::actor());
+    }
+
+    /**
+     * A system table that may still be initialized: JSON and no row at all (soft-deleted ones included). A system
+     * table of an existing site holds rows (the users, the mail templates) or was made long ago: it never changes.
+     */
+    private static function isNewSystemTable(CustomTable $table): bool
+    {
+        try {
+            if (!TableStorage::fresh($table)->isJson()) {
+                return false;
+            }
+        } catch (\InvalidArgumentException $ex) {
+            return false;
+        }
+        return !\Illuminate\Support\Facades\DB::table(getDBTableName($table))->exists();
+    }
+
+    /**
+     * The initialization of a new system table failed: it is cancelled (the empty typed columns dropped, back to
+     * JSON) and the table stays JSON, kept in its storage history and the log. When even the cancel fails, the
+     * error is thrown: the table would refuse every read.
+     */
+    private static function systemTableStaysJson(CustomTable $table, \Throwable $ex, ?int $actorUserId): void
+    {
+        $storage = TableStorage::fresh($table);
+        if ($storage->state() === StorageState::INITIALIZING) {
+            app(PhysicalTableInitializer::class)->cancel($table, $actorUserId);
+        } elseif (!$storage->isJson()) {
+            throw $ex;
+        }
+        $storage = TableStorage::fresh($table);
+        StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
+            'operation' => 'created_as_json',
+            'reasons' => ['initialize_failed'],
+            'error' => get_class($ex),
+        ], $actorUserId);
+        \Log::warning('[Exment] the system table ' . $table->table_name . ' was created as JSON: its typed columns could not be made (' . get_class($ex) . ': ' . $ex->getMessage() . ')');
     }
 
     /**

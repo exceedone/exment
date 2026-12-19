@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\Storage\StorageJobProgress;
 use Exceedone\Exment\Services\Storage\StorageConversionStatus;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\UnfitCells;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -67,7 +68,7 @@ class StorageConversionController extends AdminControllerBase
         }
         $request = request();
         $message = strval(exmtrans('feature.message_not_used'));
-        $note = ConversionSwitch::serverEnabled() ? exmtrans('storage_conversion.missing_feature_switch') : exmtrans('storage_conversion.missing_server_switch');
+        $note = ConversionSwitch::unavailableReason();
         if ($request->expectsJson() || $request->ajax()) {
             throw new HttpResponseException(response()->json(['result' => false, 'message' => $message, 'toastr' => $message], 404, [Features::DENIED_HEADER => ConversionSwitch::FEATURE]));
         }
@@ -102,6 +103,9 @@ class StorageConversionController extends AdminControllerBase
     {
         $this->authorizeSystemAdmin();
         $table = $this->table($id);
+        if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+            return $this->refuseSystemTable($table, 'info');
+        }
         $status = app(StorageConversionStatus::class);
         return $this->AdminContent($content)->body(view('exment::storage-conversion.show', [
             'execution' => $status->execution(),
@@ -110,6 +114,31 @@ class StorageConversionController extends AdminControllerBase
             'attestationCodes' => DrainAttestation::REQUIRED,
             'actionBase' => admin_url('storage_conversion/' . $table->id),
         ]));
+    }
+
+    /**
+     * Every row whose values do not fit the typed columns, as CSV: row id, column, reason, deleted. Read-only, like
+     * the page; never a value (UnfitCells).
+     *
+     * @param mixed $id
+     * @return \Symfony\Component\HttpFoundation\StreamedResponse
+     */
+    public function unfitCsv(Request $request, $id)
+    {
+        $this->authorizeSystemAdmin();
+        $table = $this->table($id);
+        $filename = 'unfit_rows_' . $table->table_name . '_' . date('YmdHis') . '.csv';
+        return response()->streamDownload(function () use ($table) {
+            $out = fopen('php://output', 'w');
+            if ($out === false) {
+                return;
+            }
+            fputcsv($out, ['id', 'column', 'reason', 'deleted'], ',', '"', '');
+            UnfitCells::each($table, function (int $rowId, string $column, string $reason, bool $deleted) use ($out) {
+                fputcsv($out, [$rowId, $column, $reason, $deleted ? '1' : '0'], ',', '"', '');
+            });
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     // ------------------------------------------------------------------ actions
@@ -121,6 +150,12 @@ class StorageConversionController extends AdminControllerBase
     public function provision(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) {
+            // the preparation is meant to run in a queue worker; the page disables the button on the sync queue
+            $this->assertQueueWorker();
+            // a step of the table already waits or runs: not twice (the page disables the button too)
+            if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
+            }
             $this->dispatchFor($table, StorageConversionJob::OP_PROVISION);
             return 'message_queued';
         });
@@ -219,7 +254,8 @@ class StorageConversionController extends AdminControllerBase
     {
         return $this->act($id, function (CustomTable $table) {
             app(StorageTransitions::class)->cancel($table, (int)\Exment::getUserId());
-            return 'message_done';
+            // not back to JSON yet: the message says the two steps that are (staging cleanup, then deprovision)
+            return 'message_cancelled';
         }, true);
     }
 
@@ -267,7 +303,7 @@ class StorageConversionController extends AdminControllerBase
             if ($step === null) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_retry_nothing'), []);
             }
-            if (in_array($step, [StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
+            if (in_array($step, [StorageConversionJob::OP_PROVISION, StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
                 $this->assertQueueWorker();
             }
             StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
@@ -361,7 +397,15 @@ class StorageConversionController extends AdminControllerBase
             if (!hash_equals((string)$table->table_name, (string)$request->get('confirm_table_name'))) {
                 throw new StorageConversionException('deprovision refused: the typed table name does not match', []);
             }
-            app(PhysicalSchemaManager::class)->deprovision($table);
+            try {
+                app(PhysicalSchemaManager::class)->deprovision($table);
+            } catch (StorageConversionException $ex) {
+                // a staging column still holds values (a cancelled conversion): say what to do first, in plain words
+                if (($ex->details()['code'] ?? null) === PhysicalSchemaManager::REFUSAL_HOLDS_VALUES) {
+                    throw new StorageConversionException(strval(exmtrans('storage_conversion.message_deprovision_holds_values')), []);
+                }
+                throw $ex;
+            }
             return 'message_done';
         }, true);
     }
@@ -420,6 +464,11 @@ class StorageConversionController extends AdminControllerBase
     {
         $this->authorizeSystemAdmin();
         $table = $this->table($id);
+        // a system table is never handled here, also by its address: an existing one stays JSON, one a new 8.0 site
+        // made with typed columns is kept so by Exment (a step back to JSON would leave its typed columns behind)
+        if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+            return $this->refuseSystemTable($table, 'error');
+        }
         $back = redirect(admin_url('storage_conversion/' . $table->id));
         // a step back to JSON (cancel, rollback, cleanup, deprovision) is allowed while the conversion is
         // unavailable: a restore is refused until every table is JSON again (ISS00064 H-08)
@@ -427,7 +476,7 @@ class StorageConversionController extends AdminControllerBase
             // which switch is off (ConversionSwitch), so the administrator knows what to turn on
             $switches = array_intersect(app(ConversionAvailability::class)->missing(), [ConversionSwitch::MISSING_SERVER, ConversionSwitch::MISSING_FEATURE]);
             $why = implode(' ', array_map(function ($code) {
-                return exmtrans('storage_conversion.missing_' . $code);
+                return ConversionSwitch::noteOf(strval($code));
             }, $switches));
             admin_toastr(trim(exmtrans('storage_conversion.message_unavailable') . ' ' . $why), 'error');
             return $back;
@@ -442,12 +491,30 @@ class StorageConversionController extends AdminControllerBase
         return $back;
     }
 
-    /** The administrator's explicit attestation from the submitted form (all boxes required). */
+    /**
+     * A system table: back to the list, with how it is stored (the list shows it without a link). Nothing changes.
+     */
+    protected function refuseSystemTable(CustomTable $table, string $level): \Illuminate\Http\RedirectResponse
+    {
+        $key = TableStorage::fresh($table)->isJson() ? 'system_table_json' : 'system_table_column';
+        admin_toastr(strval(exmtrans('storage_conversion.' . $key)), $level);
+        return redirect(admin_url('storage_conversion'));
+    }
+
+    /**
+     * The administrator's explicit attestation from the submitted form: every box and what was done are required
+     * (the page says the same sentence when the browser cannot send the form).
+     *
+     * @throws StorageConversionException
+     */
     protected function attestation(Request $request): DrainAttestation
     {
         $confirmations = [];
         foreach (DrainAttestation::REQUIRED as $code) {
             $confirmations[$code] = $request->boolean('attest_' . $code);
+        }
+        if (in_array(false, $confirmations, true) || trim((string)$request->get('attest_measures')) === '') {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.attest_incomplete')), []);
         }
         $user = \Exment::user();
         return new DrainAttestation(
@@ -459,16 +526,17 @@ class StorageConversionController extends AdminControllerBase
     }
 
     /**
-     * The backfill and the verification go on through the queue, a part at a time. On the sync driver
-     * the job runs inside this request and dispatches the next part from inside itself: one request for
-     * the whole table, which times out on a large one. Refused before anything changes (ISS00064 H-09).
+     * The preparation, the backfill and the verification go on through the queue (the backfill and the
+     * verification a part at a time). On the sync driver the job runs inside this request and dispatches
+     * the next part from inside itself: one request for the whole table, which times out on a large one.
+     * Refused before anything changes (ISS00064 H-09), with the same sentence the page shows.
      *
      * @throws StorageConversionException
      */
     protected function assertQueueWorker(): void
     {
         if (StorageConversionStatus::queueRunsInline()) {
-            throw new StorageConversionException('the queue runs jobs inside the request (QUEUE_CONNECTION=sync): set a queue driver and run a worker (php artisan queue:work) for the backfill and the verification', []);
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()])), []);
         }
     }
 

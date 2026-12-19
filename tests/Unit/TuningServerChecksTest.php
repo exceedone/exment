@@ -100,7 +100,9 @@ class TuningServerChecksTest extends UnitTestBase
         Tuning\CliPhp::$sapi = 'fpm-fcgi';
         $this->assertSame($cli, Tuning\CliPhp::path());
         $this->assertStringContainsString("nice -n 15 {$cli} artisan schedule:run", (string) (new Tuning\ScheduleTuning())->getFixText());
-        $this->assertStringContainsString("{$cli} artisan queue:work --stop-when-empty", (string) (new Tuning\QueueTuning())->getFixText());
+        // the worker reads every queue of Exment, the conversion of the storage (exment-storage) included
+        $this->assertStringContainsString("{$cli} artisan queue:work --queue=", (string) (new Tuning\QueueTuning())->getFixText());
+        $this->assertStringContainsString(',exment-storage --stop-when-empty', (string) (new Tuning\QueueTuning())->getFixText());
 
         // on the command line: the PHP running it
         Tuning\CliPhp::$sapi = 'cli';

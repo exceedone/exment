@@ -250,6 +250,11 @@ class ShareLinks
         if (!isset($node) || !isset($workspace) || $node->isTrashed()) {
             return null;
         }
+        // a share link of a file follows the approval of the file, as a new
+        // link does: it opens again once the file is approved
+        if ($link->kind === FileShareLink::KIND_SHARE && $node->isDraft()) {
+            return null;
+        }
         // the maker of the link must still be allowed to make it: a folder
         // closed later (its own permissions, or one above it), a maker taken
         // out of the workspace or removed, close the link too (ISS00410)
@@ -326,7 +331,7 @@ class ShareLinks
         return 'exment_file_share_fail_' . $link->id;
     }
 
-    public static function unlock(FileShareLink $link, string $password): bool
+    public static function unlock(FileShareLink $link, #[\SensitiveParameter] string $password): bool
     {
         if (!$link->hasPassword()) {
             return true;
@@ -394,7 +399,8 @@ class ShareLinks
     public static function nodeInLink(FileShareLink $link, ?int $nodeId): ?FileNode
     {
         $root = $link->node;
-        if (!isset($root)) {
+        // a file that waits for its approval (or was sent back) is not shown
+        if (!isset($root) || $root->isDraft()) {
             return null;
         }
         if ($nodeId === null || $nodeId === $root->id) {

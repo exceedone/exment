@@ -224,6 +224,26 @@ class SystemController extends AdminControllerBase
         $form->switchbool('data_optimistic_lock', exmtrans("system.data_optimistic_lock"))
             ->default(1)
             ->help(exmtrans("system.help.data_optimistic_lock"));
+        // the storage of new tables (ISS00064): json or column. Set by .env (EXMENT_STORAGE_NEW_TABLE_MODE): shown, not
+        // changed here. Not shown while the server stops the typed columns or the database does not have them
+        if (\Exceedone\Exment\Services\Storage\ConversionSwitch::serverEnabled()) {
+            $storageEnv = \Exceedone\Exment\Services\Storage\NewTableStorage::envMode();
+            $storageHelp = exmtrans('system.help.storage_new_table_mode');
+            if (!\Exceedone\Exment\Services\Storage\ConversionSwitch::featureEnabled()) {
+                $storageHelp .= ' ' . exmtrans('system.help.storage_new_table_mode_feature_off');
+            }
+            if (is_null($storageEnv)) {
+                $form->select('storage_new_table_mode', exmtrans('system.storage_new_table_mode'))
+                    ->options(\Exceedone\Exment\Services\Storage\NewTableStorage::options())
+                    ->disableClear()
+                    ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::MODE_JSON)
+                    ->help($storageHelp);
+            } else {
+                $form->display('storage_new_table_mode_env', exmtrans('system.storage_new_table_mode'))
+                    ->default(exmtrans('system.storage_new_table_mode_env', \Exceedone\Exment\Services\Storage\NewTableStorage::options()[$storageEnv]))
+                    ->help($storageHelp);
+            }
+        }
         // the order of a list nobody sorted (ISS02977): newest first by default
         $form->select('grid_default_order', exmtrans("system.grid_default_order"))
             ->options(\Exceedone\Exment\Services\ListOrder::options())
@@ -497,7 +517,7 @@ class SystemController extends AdminControllerBase
         $form->disableReset()->disableSubmit();
 
         $form->display('version_latest', exmtrans($version == SystemVersion::PRE_RELEASE ? 'system.version_latest_stable_label' : 'system.version_latest_label'))
-            ->default($latest);
+            ->default(is_nullorempty($latest) ? '-' : $latest);
 
         $updateButton = false;
         if ($version == SystemVersion::ERROR) {
@@ -510,7 +530,7 @@ class SystemController extends AdminControllerBase
             // the latest stable version is older than this one: not an update
             $message = exmtrans("system.version_pre_release", ['version' => $latest]);
         } else {
-            $message = exmtrans("system.version_old") . '(' . $latest . ')';
+            $message = exmtrans("system.version_old") . ' (' . $latest . ')';
             $updateButton = true;
         }
         $form->display('version_compare', exmtrans('system.version_compare_label'))

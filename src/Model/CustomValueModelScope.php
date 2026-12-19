@@ -46,7 +46,7 @@ class CustomValueModelScope implements Scope
         // From the loaded custom_tables row: asking the schema first (TableStorage::installed()) was
         // one query of information_schema in every request.
         if (\Exceedone\Exment\Services\Storage\TableStorage::refusesDataAccessOf($model->custom_table)) {
-            throw new \Exceedone\Exment\Exceptions\StorageConversionException('data access refused: table ' . $model->custom_table->table_name . ' is being initialized as physical', []);
+            throw new \Exceedone\Exment\Exceptions\TableInitializingException(strval($model->custom_table->table_name));
         }
 
         $table_name = $model->custom_table->table_name;

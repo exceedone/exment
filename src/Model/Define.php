@@ -115,6 +115,13 @@ class Define
         'datalist_pager_count' => ['type' => 'int', 'default' => '5', 'group' => 'advanced'],
         // a save stops when another one came after the page was opened (ISS02991); on at first
         'data_optimistic_lock' => ['type' => 'boolean', 'default' => '1', 'group' => 'advanced'],
+        // the storage of new tables: json or column (ISS00064, NewTableStorage); EXMENT_STORAGE_NEW_TABLE_MODE wins.
+        // Not saved: json. A new site and a site updated to 8.0 get column once (StorageDefaults)
+        'storage_new_table_mode' => ['type' => 'string', 'default' => null, 'group' => 'advanced'],
+        // when StorageDefaults gave the site its defaults (once: never again after it), and whether the
+        // system administrators are still to be told (a site updated: the notice of the dashboard)
+        'storage_defaults_applied' => ['type' => 'string', 'default' => null],
+        'storage_new_table_notice' => ['type' => 'boolean', 'default' => '0'],
         // how an item of the left menu with items under it opens: "flyout" (to the side) or "inline" (ISS02958)
         'menu_open' => ['type' => 'string', 'default' => 'flyout', 'group' => 'advanced'],
         // the order of a list of data nobody sorted: "desc" (newest first) or "asc" (ISS02977)

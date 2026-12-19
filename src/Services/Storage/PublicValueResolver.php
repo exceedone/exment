@@ -30,17 +30,33 @@ final class PublicValueResolver
      */
     public static function resolve(CustomValue $model, ?array $json): ?array
     {
+        $table = $model->custom_table;
+        if (!($table instanceof CustomTable)) {
+            return $json;
+        }
+        return static::resolveWith($model, $json, static::plan($table));
+    }
+
+    /**
+     * resolve() with the plan of the row's table (plan()) already in hand: the accessor of `value` reads the table and
+     * its plan once per row and gives them here.
+     *
+     * @param array<string, mixed>|null $json the decoded `value` attribute
+     * @param array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>} $plan
+     * @return array<string, mixed>|null
+     */
+    public static function resolveWith(CustomValue $model, ?array $json, array $plan): ?array
+    {
         if (!$model->storageReadsPhysical()) {
             return $json;
         }
-        $table = $model->custom_table;
-        $storage = TableStorage::fromModel($table);
+        $storage = $plan['storage'];
         if (!$model->exists || $model->valueChangedInMemory()) {
             return $json;
         }
 
         $attributes = $model->getAttributes();
-        $columns = static::typedColumns($table);
+        $columns = $plan['typed'];
         $loaded = array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $attributes);
         foreach ($columns as $c) {
             $loaded = $loaded && array_key_exists($c['pcol'], $attributes);
@@ -52,7 +68,12 @@ final class PublicValueResolver
             throw new \Exceedone\Exment\Exceptions\StorageConversionException('public value refused: typed columns not selected and no complete JSON shadow', []);
         }
 
-        $original = Projection::decode($attributes[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        // value_original holds only the values a typed column cannot give back as they were written; most rows have
+        // none (NULL, or an empty object once its last key was removed): nothing to decode then
+        $original = static::isEmptyJson($attributes[PhysicalNaming::VALUE_ORIGINAL])
+            ? [] : (Projection::decode($attributes[PhysicalNaming::VALUE_ORIGINAL]) ?? []);
+        // the driver is asked once per row (before the first value rendered, as render() did), not once per column
+        $driverChecked = false;
         $public = $json ?? [];
         foreach ($columns as $name => $c) {
             if (array_key_exists($name, $original)) {
@@ -64,9 +85,98 @@ final class PublicValueResolver
                 unset($public[$name]);
                 continue;
             }
-            $public[$name] = PublicValueRenderer::render($c['type'], $typed);
+            if (!$driverChecked) {
+                DriverSupport::require(DriverSupport::VERIFY);
+                $driverChecked = true;
+            }
+            $public[$name] = PublicValueRenderer::renderSupported($c['type'], $typed);
         }
         return ($json === null && empty($public)) ? null : $public;
+    }
+
+    /**
+     * Whether a stored JSON text decodes to nothing (Projection::decode gives null or an empty array): NULL, '', and
+     * the texts an empty object or array is stored as.
+     *
+     * @param mixed $stored
+     */
+    private static function isEmptyJson($stored): bool
+    {
+        return $stored === null || $stored === '' || $stored === '{}' || $stored === '[]' || $stored === 'null';
+    }
+
+    /**
+     * What every row of a table needs to read its public value, worked out once per table and not once per row
+     * (ISS00064: a full CSV export of a converted table of 500,000 rows was 18-19% slower than the same table in JSON,
+     * nearly all of it PHP): the storage metadata of the table (TableStorage::fromModel), whether it reads the typed
+     * columns, the typed columns (typedColumns) and the names of the encrypted columns (EncryptedColumns::namesOf).
+     *
+     * Kept with the table model (WeakMap) while the storage metadata the model holds (mode, state, generation) and its
+     * list of columns (the cached collection custom_columns_cache) stay the same: a table read again (the cache
+     * cleared, a transition, a column added or changed and saved) gets a new plan, so it says what fromModel(),
+     * typedColumns() and namesOf() would say of the same model.
+     *
+     * @return array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}
+     */
+    public static function plan(CustomTable $table): array
+    {
+        $attributes = $table->getAttributes();
+        $columns = $table->custom_columns_cache;
+        $key = [
+            $attributes['id'] ?? null,
+            $attributes['storage_mode'] ?? null,
+            $attributes['storage_state'] ?? null,
+            $attributes['storage_generation'] ?? null,
+        ];
+        if (static::$plans === null) {
+            static::$plans = new \WeakMap();
+        }
+        $entry = static::$plans[$table] ?? null;
+        if ($entry !== null && $entry['columns'] === $columns && $entry['key'] === $key) {
+            return $entry['plan'];
+        }
+
+        static::$planBuilds++;
+        $storage = TableStorage::fromModel($table);
+        $readsPhysical = $storage->readsPhysical();
+        $plan = [
+            'storage' => $storage,
+            'readsPhysical' => $readsPhysical,
+            'typed' => static::typedColumns($table),
+            'encrypted' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table),
+            // the decimal and currency columns: a value stored in the exponent form ("5.0E-5") is read as plain text
+            'decimals' => static::decimalColumns($table),
+        ];
+        static::$plans[$table] = ['columns' => $columns, 'key' => $key, 'plan' => $plan];
+        return $plan;
+    }
+
+    /**
+     * The names of the decimal and currency columns of a table (DecimalText::plainIfExponent).
+     *
+     * @return array<int, string>
+     */
+    private static function decimalColumns(CustomTable $table): array
+    {
+        $names = [];
+        foreach ($table->custom_columns_cache as $column) {
+            if (in_array((string)$column->column_type, [\Exceedone\Exment\Enums\ColumnType::DECIMAL, \Exceedone\Exment\Enums\ColumnType::CURRENCY], true)) {
+                $names[] = (string)$column->column_name;
+            }
+        }
+        return $names;
+    }
+
+    /** @var \WeakMap<CustomTable, array{columns: mixed, key: array<int, mixed>, plan: array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}}>|null */
+    private static $plans;
+
+    /** @var int how many times plan() worked a plan out (not taken from what it kept); read by the tests */
+    private static $planBuilds = 0;
+
+    /** How many times plan() worked a plan out since the process started (the tests: once per table, not per row). */
+    public static function planBuilds(): int
+    {
+        return static::$planBuilds;
     }
 
     /**
@@ -110,11 +220,50 @@ final class PublicValueResolver
             } else {
                 $public = null;
             }
-            if (json_encode($expected) !== json_encode($public)) {
-                $divergent[] = (string)$name;
+            if (json_encode($expected) === json_encode($public)) {
+                continue;
             }
+            if (!array_key_exists($name, $original) && static::sameValueInAnotherForm($c['type'], $expected, $raw[$c['pcol']])) {
+                continue;
+            }
+            $divergent[] = (string)$name;
         }
         return $divergent;
+    }
+
+    /**
+     * Whether a JSON value that is not the text of its typed column is still the same value, only written
+     * in another form: "1900.00", "1.9E+3" or 1900 for a decimal column holding 1900.00000000, "007" or 7
+     * for an integer 7, "2026-01-02 00:00:00" for a date 2026-01-02, true / 1 for yes, "2026-01-02 10:00"
+     * for a datetime 2026-01-02 10:00:00. Such a row was not changed outside Exment in what it says (an
+     * import tool or an SQL that wrote the same number with its zeros): saving it writes the same value
+     * and is not refused. Only for a cell whose typed column holds a value and has no value_original
+     * entry (value_original keeps the exact JSON of the cells the typed column cannot give back, and
+     * that JSON is compared as it is). Never for a value the conversion rounds or cuts: a decimal with
+     * more than 8 fractional digits, a date with a time other than midnight, a date and time with
+     * fractions of a second or a time zone.
+     *
+     * @param mixed $json the JSON value of the cell
+     * @param mixed $typed the typed column as the driver returned it
+     */
+    private static function sameValueInAnotherForm(string $type, $json, $typed): bool
+    {
+        if ($json === null || $typed === null) {
+            return false;
+        }
+        $cell = CellConverter::convertAs($type, $json);
+        if ($cell->typed() === null || !in_array($cell->reason(), [null, 'text_form', 'json_type'], true)) {
+            return false;
+        }
+        if ($type === PhysicalColumnType::DATE
+            && !(is_string($json) && preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]00:00(?::00)?)?$/', $json))) {
+            return false;
+        }
+        if ($type === PhysicalColumnType::DATETIME
+            && !(is_string($json) && preg_match('/^\d{4}-\d{2}-\d{2}(?:[ T]\d{2}:\d{2}(?::\d{2})?)?$/', $json))) {
+            return false;
+        }
+        return PublicValueRenderer::render($type, $cell->typed()) === PublicValueRenderer::render($type, $typed);
     }
 
     /**
@@ -133,6 +282,7 @@ final class PublicValueResolver
             static::$typedColumnsCache = new \WeakMap();
         }
         if (!isset(static::$typedColumnsCache[$columns])) {
+            static::$typedColumnsBuilds++;
             static::$typedColumnsCache[$columns] = static::typedColumnsOf($columns);
         }
         return static::$typedColumnsCache[$columns];
@@ -140,6 +290,15 @@ final class PublicValueResolver
 
     /** @var \WeakMap<object, array<string, array{pcol: string, type: string}>>|null */
     private static $typedColumnsCache;
+
+    /** @var int how many times typedColumns() worked the typed columns out; read by the tests */
+    private static $typedColumnsBuilds = 0;
+
+    /** How many times the typed columns were worked out since the process started (the tests: once per table, not per row). */
+    public static function typedColumnsBuilds(): int
+    {
+        return static::$typedColumnsBuilds;
+    }
 
     /**
      * @param iterable<\Exceedone\Exment\Model\CustomColumn> $columns

@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
+use Exceedone\Exment\Services\Storage\ConversionSwitch;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -17,7 +18,7 @@ use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * The storage of new tables is decided in one place (NewTableStorage, ISS00064 M1) by one setting,
- * EXMENT_STORAGE_NEW_TABLE_MODE = json | column (json by default), and only while the typed columns are
+ * json | column (EXMENT_STORAGE_NEW_TABLE_MODE, else the system setting; json by default), and only while the typed columns are
  * offered. No DDL here: the creation itself is in StorageNewTableModeCreationTest (isolated database).
  */
 class StorageNewTableModeTest extends FeatureTestBase
@@ -47,7 +48,9 @@ class StorageNewTableModeTest extends FeatureTestBase
 
     public function testFreshDefaultIsJson(): void
     {
-        $this->assertSame('json', config('exment.storage_new_table_mode'), 'the default of EXMENT_STORAGE_NEW_TABLE_MODE');
+        // EXMENT_STORAGE_NEW_TABLE_MODE is not set by default (the system settings decide), and nothing is saved there
+        $this->assertNull(config('exment.storage_new_table_mode'), 'the default of EXMENT_STORAGE_NEW_TABLE_MODE');
+        $this->assertNull(\Exceedone\Exment\Model\System::storedValue(NewTableStorage::SETTING));
         $this->offered(true);
         $this->assertSame(NewTableStorage::MODE_JSON, NewTableStorage::configuredMode());
         $this->assertSame(StorageMode::JSON, NewTableStorage::defaultMode());
@@ -109,7 +112,7 @@ class StorageNewTableModeTest extends FeatureTestBase
         $this->assertTrue(TableStorage::fresh($table)->isJson());
 
         $system = CustomTable::getEloquent(SystemTableName::USER);
-        $this->assertNull(NewTableStorage::apply($system, StorageMode::PHYSICAL), 'R6: a system table stays JSON');
+        $this->assertNull(NewTableStorage::apply($system, StorageMode::PHYSICAL), 'R6: an existing system table (it holds rows) stays JSON');
         $this->assertTrue(TableStorage::fresh($system)->isJson());
     }
 
@@ -121,7 +124,7 @@ class StorageNewTableModeTest extends FeatureTestBase
             NewTableStorage::apply($table, StorageMode::PHYSICAL);
             $this->fail('physical must be refused while the typed columns are off');
         } catch (StorageConversionException $ex) {
-            $this->assertSame(exmtrans('custom_table.storage_mode_unavailable'), $ex->getMessage());
+            $this->assertSame(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), $ex->getMessage());
         }
         $this->assertTrue(TableStorage::fresh($table)->isJson());
     }

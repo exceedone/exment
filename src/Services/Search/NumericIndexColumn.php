@@ -118,6 +118,27 @@ final class NumericIndexColumn
         return hasColumn(getDBTableName($table), $name) ? $name : null;
     }
 
+    /**
+     * The column to sort a number column by and to compare a range of it with as numbers (its name, not
+     * qualified), or null where there is none (the caller keeps the CAST, or the text of the API):
+     *  - a table reading its typed columns (hybrid storage): the typed column `pcol_<suuid>` (BIGINT /
+     *    DECIMAL(22,8)) - always there, already a number, on every database;
+     *  - a table keeping its values as JSON: the numeric index column where it is there (readableName).
+     * The one place that decides it for the API (orderby, query-column), the sort of a list and the range
+     * filters of a view (NumberTrait::getNumericIndexColumn). Before, a table reading its typed columns had
+     * neither, and the API sorted and compared the text of its search index column ('10' < '9').
+     */
+    public static function numberKey(CustomColumn $column): ?string
+    {
+        if (static::kind($column) !== null) {
+            $typed = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($column, CustomColumn::QUERY_PURPOSE_SORT);
+            if ($typed !== null) {
+                return $typed;
+            }
+        }
+        return static::readableName($column);
+    }
+
     /** Whether the database can have the column: MySQL 8.0+ or MariaDB 10.11+ (never SQL Server). */
     public static function engineSupported(): bool
     {

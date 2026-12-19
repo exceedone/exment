@@ -586,9 +586,24 @@ class DataArchiver
                 return !isset($there[strval($row['id'])]);
             }));
             if (count($rows) > 0) {
-                $connection->transaction(function () use ($connection, $table, $rows) {
-                    $connection->table($table)->insert($rows);
-                });
+                $insert = function () use ($connection, $table, $rows) {
+                    $connection->transaction(function () use ($connection, $table, $rows) {
+                        $connection->table($table)->insert($rows);
+                    });
+                    return true;
+                };
+                if ($connection->getName() === \DB::connection()->getName()) {
+                    // a table of values stored in typed columns (ISS00064): the archive holds the columns of
+                    // custom_values only, so the typed columns of the rows put back are made from their JSON,
+                    // under the storage write protocol (StorageBulkWrite); any other table: the INSERT as before
+                    \Exceedone\Exment\Services\Storage\StorageBulkWrite::run($table, $insert, null, function ($storageTable) use ($table, $rows) {
+                        foreach ($rows as $row) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $table, $row['id']);
+                        }
+                    });
+                } else {
+                    $insert();
+                }
                 $inserted += count($rows);
                 foreach ($rows as $row) {
                     $put[] = $row['id'];
@@ -813,7 +828,11 @@ class DataArchiver
             if ($text !== '') {
                 $line = strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
                 if (mb_stripos($line, $text) === false) {
-                    return;
+                    // MariaDB keeps json as text with \uXXXX (as PHP wrote it): look in it with the characters
+                    $plain = strval(json_encode(JsonText::row($row), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+                    if ($plain === $line || mb_stripos($plain, $text) === false) {
+                        return;
+                    }
                 }
             }
             $rows[] = $row;

@@ -58,6 +58,10 @@ final class StorageConversionStatus
     public function tables(): array
     {
         $rows = [];
+        $plugins = PluginTableStorage::plugins();
+        $started = microtime(true);
+        // a queued step that failed and waits for "again": the list says so (the state alone reads "in progress")
+        $failures = StorageJobFailure::latestOfTables();
         foreach (CustomTable::allRecords() as $table) {
             $storage = $this->storage($table);
             $rows[] = [
@@ -65,7 +69,13 @@ final class StorageConversionStatus
                 'table_name' => (string)$table->table_name,
                 'table_view_name' => (string)$table->table_view_name,
                 'system_table' => ConversionEligibility::isSystemTable($table),
+                // created by a plugin that has not declared it is ready for the typed columns
+                'plugin_warning' => PluginTableStorage::warning($table, $plugins),
                 'storage' => $storage ? $storage->toArray() : null,
+                'failure' => $failures[(int)$table->id] ?? null,
+                // rows with a value out of the range of its typed column (UnfitCells; kept a while for this list)
+                'out_of_range' => static::listsUnfitRows($storage)
+                    ? UnfitCells::outOfRangeRowsCached($table, microtime(true) - $started < UnfitCells::LIST_SCAN_SECONDS) : null,
             ];
         }
         return $rows;
@@ -141,6 +151,7 @@ final class StorageConversionStatus
             'auto_index' => $autoIndex,
             'index_outcomes' => $indexOutcomes,
             'storage' => $storage ? $storage->toArray() : null,
+            'plugin_warning' => PluginTableStorage::warning($table),
             'preflight' => [
                 'eligible' => $eligibility ? $eligibility->isEligible() : false,
                 'blockers' => $eligibility ? $eligibility->blockers() : [['code' => 'storage_not_installed']],
@@ -152,7 +163,72 @@ final class StorageConversionStatus
             'runs' => $runs,
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
+            'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
+            // back in provisioned by a cancel of this generation, and the staging cleanup of it not finished: the typed
+            // columns may still hold values, so the return to JSON (deprovision) waits for the cleanup
+            'cleanup_needed' => $state === \Exceedone\Exment\Enums\StorageState::PROVISIONED
+                && static::cleanupNeeded((int)$table->id, $generation, $runs[StagingCleanup::KIND] ?? null),
+            // the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells)
+            'unfit' => static::listsUnfitRows($storage) ? UnfitCells::summary($table) : null,
         ];
+    }
+
+    /**
+     * Whether the rows of the table are projected to typed columns (the states from dual-write on): only then can a
+     * value not fit its typed column.
+     */
+    private static function listsUnfitRows(?TableStorage $storage): bool
+    {
+        if ($storage === null) {
+            return false;
+        }
+        return in_array($storage->state(), [
+            \Exceedone\Exment\Enums\StorageState::DUALWRITE,
+            \Exceedone\Exment\Enums\StorageState::BACKFILLING,
+            \Exceedone\Exment\Enums\StorageState::VERIFYING,
+            \Exceedone\Exment\Enums\StorageState::AWAITING_CONFIRMATION,
+            \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ,
+        ], true);
+    }
+
+    /**
+     * Whether the table reads physical because it was created so (PhysicalTableInitializer: initializing -> physical_read),
+     * not because it was converted (awaiting_confirmation -> physical_read by the cutover). The last step into
+     * physical_read of the history says it; no history: not known, false.
+     */
+    public static function createdPhysical(int $tableId): bool
+    {
+        if (!DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
+            return false;
+        }
+        $from = DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
+            ->where('to_state', \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ)
+            ->whereColumn('from_state', '<>', 'to_state')
+            ->orderByDesc('id')->value('from_state');
+        return $from === \Exceedone\Exment\Enums\StorageState::INITIALIZING;
+    }
+
+    /**
+     * Whether the table came back to provisioned by a cancel (from a dual-write state) at this generation and the staging
+     * cleanup of the generation has not completed: the typed columns of the rows written during dual-write still hold
+     * values, and deprovision refuses until the cleanup emptied them. From the history alone (no scan of the table); a
+     * table that never dual-wrote needs no cleanup. No history: false (the server still refuses a column with values).
+     *
+     * @param array<string, mixed>|null $cleanupRun the cleanup run of the generation, as in the status
+     */
+    public static function cleanupNeeded(int $tableId, int $generation, ?array $cleanupRun): bool
+    {
+        if ($cleanupRun !== null && $cleanupRun['status'] === StorageRunRepository::STATUS_COMPLETED) {
+            return false;
+        }
+        if (!DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
+            return false;
+        }
+        return DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
+            ->where('to_state', \Exceedone\Exment\Enums\StorageState::PROVISIONED)
+            ->where('to_generation', $generation)
+            ->whereIn('from_state', \Exceedone\Exment\Enums\StorageState::dualWriteStates())
+            ->exists();
     }
 
     /**
@@ -198,9 +274,15 @@ final class StorageConversionStatus
         }
         return DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
             ->orderByDesc('id')->limit(20)
-            ->get(['from_state', 'to_state', 'from_generation', 'to_generation', 'actor_user_id', 'created_at'])
+            ->get(['from_state', 'to_state', 'from_generation', 'to_generation', 'actor_user_id', 'created_at', 'attestation'])
             ->map(function ($r) {
-                return (array)$r;
+                // of the details only the operation and its step (codes), for the rows that do not change the state
+                $details = json_decode(strval($r->attestation ?? ''), true);
+                $row = (array)$r;
+                unset($row['attestation']);
+                $row['operation'] = is_array($details) && is_string($details['operation'] ?? null) ? $details['operation'] : null;
+                $row['step'] = is_array($details) && is_string($details['step'] ?? null) ? $details['step'] : null;
+                return $row;
             })->all();
     }
 }

@@ -90,7 +90,7 @@ class Yesno extends CustomItem
     // @phpstan-ignore-next-line
     protected function setAdminFilterOptions(&$filter)
     {
-        $filter->radio(Define::YESNO_RADIO);
+        $filter->radio(['' => exmtrans('common.all')] + Define::YESNO_RADIO);
     }
 
     // @phpstan-ignore-next-line

@@ -67,6 +67,8 @@ class StorageConversionHttpTest extends FeatureTestBase
      */
     public function testAdminPagesRenderAndReportUnavailableExecution(): void
     {
+        // the server stops it (EXMENT_STORAGE_CONVERSION_ENABLED=false): not set, MySQL / MariaDB leave it to Feature management
+        config(['exment.storage_conversion_enabled' => false]);
         $this->asUser(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->neverUsed();
         $this->get(admin_url('storage_conversion'))->assertStatus(404);

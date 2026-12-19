@@ -104,7 +104,7 @@ class MailQueueController extends AdminControllerBase
             'workerState' => QueueStatus::workerState(),
             'lastHeartbeat' => ($last = QueueStatus::lastHeartbeat()) ? static::local($last) : null,
             'staleMinutes' => QueueWorker::STALE_MINUTES,
-            'workerCommand' => 'php artisan queue:work --tries=3 --max-time=3600',
+            'workerCommand' => \Exceedone\Exment\Services\QueueWorker::command(),
             'local' => function ($value): string {
                 return static::local($value);
             },

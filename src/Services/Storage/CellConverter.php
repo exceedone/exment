@@ -155,7 +155,15 @@ final class CellConverter
         } else {
             return new ConvertedCell(null, false, 'invalid');
         }
-        if (!preg_match('/^(-?)(\d+)(?:\.(\d+))?$/', (string)$text, $m)) {
+        // the exponent form PHP writes a small or a large float in ("1.0E-8", "1.0E+25"), and "1E+5", "-2.5e-3":
+        // the same number in plain digits. The numeric index column of a JSON table reads "1.0E-8" as
+        // 0.00000001 (MySqlGrammar::compileAlterNumericIndexColumn); this column held NULL for it, so a range
+        // filter and the sort of a table reading its typed columns lost the row.
+        $plain = static::expandExponent((string)$text);
+        if ($plain !== null) {
+            $text = $plain;
+        }
+        if (!preg_match('/^([-+]?)(\d+)(?:\.(\d+))?$/', (string)$text, $m)) {
             return new ConvertedCell(null, false, $value === '' ? 'empty' : 'invalid');
         }
         $negative = $m[1] === '-';
@@ -175,6 +183,42 @@ final class CellConverter
 
         $lossless = $fromString && !$rounded && static::decimalCanonical($typed) === $value;
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($rounded ? 'rounded' : ($fromString ? 'text_form' : 'json_type')));
+    }
+
+    /**
+     * A number in the exponent form ("1.0E-8", "1E+5", "-2.5e-3", ".5e1") in plain digits ("0.000000010",
+     * "100000", "-0.0025", "5"), or null when the text is not in that form. The digits are moved, never
+     * computed, so nothing is lost; the caller rounds the fraction to the scale of the column and refuses
+     * an integer part that is too long. An exponent of more than 4 digits is not a number a column holds:
+     * null (invalid), as before.
+     */
+    public static function expandExponent(string $text): ?string
+    {
+        // most values have no exponent: no regex for them (this runs for every decimal cell of a list or an export)
+        if (strpbrk($text, 'eE') === false) {
+            return null;
+        }
+        if (!preg_match('/^([-+]?)(\d*)(?:\.(\d*))?[eE]([-+]?\d{1,4})$/', $text, $m)) {
+            return null;
+        }
+        $int = $m[2];
+        // the group of the fraction is always there (empty when not written): the exponent group follows it
+        $frac = $m[3];
+        if ($int === '' && $frac === '') {
+            return null;
+        }
+        $digits = $int . $frac;
+        // where the point is in $digits once the exponent is applied
+        $point = strlen($int) + (int)$m[4];
+        if ($point <= 0) {
+            $digits = str_repeat('0', 1 - $point) . $digits;
+            $point = 1;
+        } elseif ($point > strlen($digits)) {
+            $digits .= str_repeat('0', $point - strlen($digits));
+        }
+        $whole = substr($digits, 0, $point);
+        $fraction = substr($digits, $point);
+        return ($m[1] === '-' ? '-' : '') . $whole . ($fraction === '' ? '' : '.' . $fraction);
     }
 
     /**

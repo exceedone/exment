@@ -131,6 +131,8 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
             echo "ok     $name: $summary $took"
         fi
     fi
+    # what a test measured on this database (lines "FACT ..." on its standard error), shown pass or fail
+    grep -E '^FACT ' "$LOG/$name.out" | head -40 || true
 done
 
 echo "files run: $ran, failed: $failed, $(( ($(date +%s) - all_started) / 60 )) min (logs: $LOG)"

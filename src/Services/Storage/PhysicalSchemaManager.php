@@ -40,6 +40,12 @@ class PhysicalSchemaManager
     public const SQLSRV_MAX_INDEXES = 999;
     public const SQLSRV_MAX_KEY_BYTES = 1700;
 
+    /**
+     * The code (details 'code') of the refusal of dropEmptyStagingColumns() when a staging column still holds values: after a
+     * cancelled conversion the staging cleanup comes first. The screen says so in the user's language.
+     */
+    public const REFUSAL_HOLDS_VALUES = 'staging_holds_values';
+
     /** @var ConversionAvailability */
     private $availability;
 
@@ -280,6 +286,7 @@ class PhysicalSchemaManager
             }
         } else {
             $bytes = $newRowBytes;
+            $generatedBytes = 0;
             $unknown = [];
             foreach ($schemaColumns as $name => $c) {
                 $b = static::mysqlRowBytesOf($c);
@@ -288,17 +295,27 @@ class PhysicalSchemaManager
                     $b = 8;
                 }
                 $bytes += $b;
+                if (static::isVirtualGenerated($c)) {
+                    $generatedBytes += $b;
+                }
             }
             $limits['row_bytes_after'] = $bytes;
             $limits['row_bytes_max'] = self::MYSQL_MAX_ROW_BYTES;
-            // generated (virtual) columns are counted too: whether InnoDB counts them toward the
-            // row-size limit is not verified, so the estimate is conservative [CHƯA KIỂM CHỨNG]
-            $limits['row_bytes_counts_generated'] = true;
+            // the generated (virtual) columns - the search index columns column_<suuid>, nvarchar(768) each - count
+            // toward the limit only where the database counts them: asked of the database itself, once per server
+            // (generatedColumnsCountTowardRowSize); not known: counted (conservative, as before)
+            $countsGenerated = static::generatedColumnsCountTowardRowSize();
+            $limits['row_bytes_generated'] = $generatedBytes;
+            $limits['row_bytes_counts_generated'] = $countsGenerated;
+            if (!$countsGenerated) {
+                $bytes -= $generatedBytes;
+            }
+            $limits['row_bytes_checked'] = $bytes;
             if ($bytes > self::MYSQL_MAX_ROW_BYTES) {
                 // proposed initial-release restriction (not an approved decision): such a table is
                 // not convertible; nothing is removed, retyped or reformatted to make it fit
                 $blockers[] = ['code' => 'row_size_exceeded', 'message' => "estimated row size $bytes bytes after provisioning exceeds the database limit of " . self::MYSQL_MAX_ROW_BYTES
-                    . ' bytes (existing generated index columns and character sets included); this table cannot be converted in this release'];
+                    . ' bytes (character sets included; generated index columns ' . ($countsGenerated ? 'included: this database counts them' : 'left out: this database does not count them') . '); this table cannot be converted in this release'];
             }
             if (!empty($unknown)) {
                 $warnings[] = ['code' => 'row_size_estimate_unknown_type', 'message' => 'estimated as 8 bytes: ' . implode(', ', $unknown)];
@@ -316,7 +333,7 @@ class PhysicalSchemaManager
             $inRow = $newInRowBytes;
             $stored = 0;
             foreach ($schemaColumns as $c) {
-                if (!empty($c['generation']) && strtolower((string)($c['generation']['type'] ?? '')) === 'virtual') {
+                if (static::isVirtualGenerated($c)) {
                     continue;
                 }
                 $stored++;
@@ -348,6 +365,95 @@ class PhysicalSchemaManager
         $limits['exment_index_cap'] = (int)config('exment.column_index_enabled_count', 20); // D-8 open
         $limits['key_bytes_max'] = $isSqlServer ? self::SQLSRV_MAX_KEY_BYTES : self::MYSQL_MAX_KEY_BYTES;
         return $limits;
+    }
+
+    /**
+     * Whether a column the schema reports (Schema::getColumns() entry) is a VIRTUAL generated column.
+     *
+     * @param array<string, mixed> $c
+     */
+    public static function isVirtualGenerated(array $c): bool
+    {
+        return !empty($c['generation']) && strtolower((string)($c['generation']['type'] ?? '')) === 'virtual';
+    }
+
+    /** @var array<string, bool> the answer of generatedColumnsCountTowardRowSize() by server, in this process */
+    private static $generatedCountsByServer = [];
+
+    /**
+     * Whether VIRTUAL generated columns count toward the row size limit (65,535 bytes) of this MySQL / MariaDB server:
+     * asked of the server itself, once per server and version (kept in the cache), by creating a TEMPORARY table (no
+     * implicit commit, seen by this connection only, dropped at once) whose virtual columns alone are over the limit
+     * (22 x varchar(768) utf8mb4 = 67,628 bytes) and whose stored columns are a few bytes: refused with error 1118
+     * ("Row size too large") where they count, created where they do not. Any other answer (no right to create a
+     * temporary table, another error): not known, so counted, as before (conservative), and asked again next time.
+     * SQL Server: true (its limit is checked otherwise).
+     */
+    public static function generatedColumnsCountTowardRowSize(): bool
+    {
+        if (static::driverFamily() === 'sqlsrv') {
+            return true;
+        }
+        try {
+            $version = strval(DB::connection()->getPdo()->getAttribute(\PDO::ATTR_SERVER_VERSION));
+        } catch (\Throwable $ex) {
+            return true;
+        }
+        $key = 'exment_storage_generated_row_size_' . md5(static::driverFamily() . '|' . $version);
+        if (isset(self::$generatedCountsByServer[$key])) {
+            return self::$generatedCountsByServer[$key];
+        }
+        try {
+            $cached = \Illuminate\Support\Facades\Cache::get($key);
+        } catch (\Throwable $ex) {
+            $cached = null;
+        }
+        if (is_bool($cached)) {
+            return self::$generatedCountsByServer[$key] = $cached;
+        }
+        $answer = static::probeGeneratedColumnsRowSize();
+        if ($answer === null) {
+            return true;
+        }
+        try {
+            \Illuminate\Support\Facades\Cache::forever($key, $answer);
+        } catch (\Throwable $ex) {
+            // kept in this process only
+        }
+        return self::$generatedCountsByServer[$key] = $answer;
+    }
+
+    /** Forget the answer of generatedColumnsCountTowardRowSize() kept in this process (tests). */
+    public static function forgetGeneratedColumnsAnswer(): void
+    {
+        self::$generatedCountsByServer = [];
+    }
+
+    /**
+     * The probe of generatedColumnsCountTowardRowSize(): true (refused: they count), false (created: they do not),
+     * null (another answer).
+     */
+    public static function probeGeneratedColumnsRowSize(): ?bool
+    {
+        $table = 'exm_row_size_probe_' . substr(md5(uniqid('', true)), 0, 8);
+        $columns = ['`id` int NOT NULL PRIMARY KEY', '`value` json NULL'];
+        for ($i = 1; $i <= 22; $i++) {
+            $columns[] = "`g$i` varchar(768) CHARACTER SET utf8mb4 GENERATED ALWAYS AS (json_unquote(json_extract(`value`, '$.\"g$i\"'))) VIRTUAL";
+        }
+        $connection = DB::connection();
+        try {
+            $connection->statement("CREATE TEMPORARY TABLE `$table` (" . implode(', ', $columns) . ') ENGINE=InnoDB');
+        } catch (\Illuminate\Database\QueryException $ex) {
+            return static::dbErrorCode($ex) === 'mysql:1118' ? true : null;
+        } catch (\Throwable $ex) {
+            return null;
+        }
+        try {
+            $connection->statement("DROP TEMPORARY TABLE IF EXISTS `$table`");
+        } catch (\Throwable $ex) {
+            // dropped with the session
+        }
+        return false;
     }
 
     /**
@@ -895,14 +1001,14 @@ class PhysicalSchemaManager
                 throw new StorageConversionException("$name is not a staging column of this code; nothing dropped", ['column' => $live]);
             }
             if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
-                throw new StorageConversionException("$name holds values; nothing dropped", []);
+                throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }
         if (($plan->valueOriginal()['action'] ?? null) === 'exists') {
             $name = PhysicalNaming::VALUE_ORIGINAL;
             if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
-                throw new StorageConversionException("$name holds values; nothing dropped", []);
+                throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }

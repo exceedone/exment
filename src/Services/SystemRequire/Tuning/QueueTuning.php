@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\SystemRequire\Tuning;
 
 use Exceedone\Exment\Enums\SystemRequireResult;
+use Exceedone\Exment\Services\QueueWorker;
 
 /**
  * With the "sync" queue, mails and other jobs run inside the request, and the screen waits
@@ -34,9 +35,9 @@ class QueueTuning extends TuningBase
             '# .env',
             'QUEUE_CONNECTION=database',
             '# ' . exmtrans('tuning.fix_comment.worker'),
-            'php artisan queue:work --tries=3',
+            QueueWorker::command('--tries=3'),
             '# ' . exmtrans('tuning.fix_comment.cron_instead'),
-            '* * * * * cd ' . base_path() . ' && nice -n 15 ' . CliPhp::path() . ' artisan queue:work --stop-when-empty --max-time=50 --tries=3 >> /dev/null 2>&1',
+            '* * * * * cd ' . base_path() . ' && nice -n 15 ' . QueueWorker::command('--stop-when-empty --max-time=50 --tries=3', CliPhp::path() . ' artisan') . ' >> /dev/null 2>&1',
         ]);
     }
 }

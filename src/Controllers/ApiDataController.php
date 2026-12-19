@@ -220,10 +220,11 @@ class ApiDataController extends AdminControllerTableBase
                 } elseif (!$column->index_enabled) {
                     return abortJson(400, ErrorCode::NOT_INDEX_ENABLED());
                 }
-                // gt / gte / lt / lte of a number column with its numeric index column: compared as numbers
-                // (the index column is text: '9' > '100'). eq / ne / like stay on the text.
+                // gt / gte / lt / lte of a number column with its numeric index column, or its typed column on a
+                // table reading them: compared as numbers (the index column is text: '9' > '100'). eq / ne / like
+                // stay on the text.
                 $numeric = in_array($values[1], ['gt', 'gte', 'lt', 'lte'], true) && is_numeric($values[2])
-                    ? NumericIndexColumn::readableName($column) : null;
+                    ? NumericIndexColumn::numberKey($column) : null;
                 if ($numeric !== null) {
                     $column_name = $numeric;
                     // the number as its text: the database reads it as a number against the numeric column
@@ -1757,9 +1758,9 @@ class ApiDataController extends AdminControllerTableBase
                 } elseif (!$column->index_enabled) {
                     return abortJson(400, ErrorCode::NOT_INDEX_ENABLED());
                 }
-                // a number column with its numeric index column: in the order of the numbers (9, 10, 89, 100),
-                // not of the text (10, 100, 89, 9)
-                $numeric = NumericIndexColumn::readableName($column);
+                // a number column with its numeric index column, or its typed column on a table reading them: in
+                // the order of the numbers (9, 10, 89, 100), not of the text (10, 100, 89, 9)
+                $numeric = NumericIndexColumn::numberKey($column);
                 $column_name = $numeric ?? ColumnQueryKey::index($column)->expression();
             }
             // @phpstan-ignore-next-line

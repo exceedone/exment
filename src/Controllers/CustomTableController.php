@@ -416,15 +416,19 @@ class CustomTableController extends AdminControllerBase
                     ])
                     ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
                     ->disableClear()
-                    ->help(exmtrans('custom_table.storage_mode_help'));
+                    ->help(\Exceedone\Exment\Services\Storage\NewTableStorage::formHelp());
                 $form->ignore('storage_mode_request');
             }
         } elseif (\Exment::user() && \Exment::user()->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM)
             && !\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable(CustomTable::getEloquent($id))
             && app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             // the way to the page of this table (it has no other entry): system administrators only, like the page
+            // a table asked for with typed columns and created as JSON: why, as long as it stays so (NewTableFallback)
+            $fallbackTable = CustomTable::getEloquent($id);
+            $fallback = $fallbackTable instanceof CustomTable ? \Exceedone\Exment\Services\Storage\NewTableFallback::note($fallbackTable) : null;
             $form->display('storage_mode_manage', exmtrans('custom_table.storage_mode'))
-                ->displayText('<a href="' . e(admin_url('storage_conversion/' . intval($id))) . '">' . e(exmtrans('custom_table.storage_mode_manage')) . '</a>')
+                ->displayText('<a href="' . e(admin_url('storage_conversion/' . intval($id))) . '">' . e(exmtrans('custom_table.storage_mode_manage')) . '</a>'
+                    . (is_null($fallback) ? '' : '<div class="text-warning exm-storage-fallback mt-1"><i class="fa fa-exclamation-triangle"></i> ' . e($fallback) . '</div>'))
                 ->escape(false);
         }
 
@@ -1080,7 +1084,7 @@ HTML;
                 ])
                 ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode())
                 ->disableClear()
-                ->help(exmtrans('custom_table.storage_mode_help'));
+                ->help(\Exceedone\Exment\Services\Storage\NewTableStorage::formHelp());
         }
 
         $form->setWidth(9, 2);

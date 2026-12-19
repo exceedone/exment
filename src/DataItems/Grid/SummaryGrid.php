@@ -192,6 +192,9 @@ class SummaryGrid extends GridBase
         // call join children.
         $searchSearvice->executeSummaryJoin();
 
+        // MariaDB: read the rows of the table in order, not through the index of deleted_at (SummaryIndexHint)
+        \Exceedone\Exment\Services\Search\SummaryIndexHint::apply($query, $this->custom_table);
+
         return $query;
     }
 
