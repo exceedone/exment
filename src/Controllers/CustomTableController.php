@@ -1172,7 +1172,9 @@ HTML;
      */
     protected function initializeCopy(array $response, string $table_name): array
     {
-        $new = CustomTable::getEloquent($table_name);
+        // from the database, not the cache of the tables (it may hold the list from before the copy)
+        \Exceedone\Exment\Model\System::clearCache();
+        $new = CustomTable::query()->where('table_name', $table_name)->firstOrFail();
         try {
             $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($new, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
             if (isset($note)) {

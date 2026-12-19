@@ -271,7 +271,7 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     public function testTheImportScreenAnswersWhenEveryTableIsReady(): void
     {
         $suffix = $this->suffix();
-        $names = ['hyb_pod_za_' . $suffix, 'hyb_pod_zb_' . $suffix];
+        $names = ['hyb_pod_za_' . $suffix, 'hyb_pod_zb_' . $suffix, 'hyb_pod_zc_' . $suffix, 'hyb_pod_zd_' . $suffix];
         $tables = [];
         foreach ($names as $name) {
             $tables[] = ['table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1],
@@ -290,6 +290,12 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
             'custom_tables' => $tables,
         ]));
         $zip->close();
+        // a warm cache of the tables, as on a site in use: the list is read (and kept) before the import makes its tables
+        config(['exment.use_cache' => true]);
+        System::clearCache();
+        $this->assertNotNull(CustomTable::getEloquent('user'));
+        $this->assertNull(CustomTable::getEloquent($names[0]), 'not there before the import');
+        CustomTable::allRecordsCache();
         try {
             $upload = new \Illuminate\Http\UploadedFile($zipPath, 'template.zip', 'application/zip', null, true);
             $this->post(admin_url('template/import'), ['upload_template' => $upload])->assertStatus(302);
