@@ -27,6 +27,10 @@ trait ExmentTestTrait
 
         $app->make(Kernel::class)->bootstrap();
 
+        // the tables the tests create in typed columns keep the JSON copy (as the tests were written), unless
+        // EXMENT_STORAGE_PHYSICAL_ONLY is set or EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::keepCopyInTests();
+
         return $app;
     }
 

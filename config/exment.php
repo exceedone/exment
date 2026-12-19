@@ -1550,6 +1550,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: new tables without the JSON copy (physical only)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default of 8.0): a table created in typed columns from now on (the table screen, a template,
+    | a pack, Studio, MCP, the system tables of a new site) keeps its single-valued columns in their typed
+    | columns and value_original only: no JSON copy is ever written (state cleaned). The tables a plugin
+    | creates do so only when its config.json says "storage_physical_only_ready": true (otherwise they keep
+    | the copy). MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
+    | keeps the JSON copy of every column (state physical_read), as before. Existing tables never change.
+    |
+    */
+    'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
+
+    /*
+    | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the system
+    | tables of the install, the tables of each test - is made in typed columns without the JSON copy
+    | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. Never set it on a site.
+    */
+    'test_force_physical_only' => env('EXMENT_TEST_FORCE_PHYSICAL_ONLY', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

@@ -23,6 +23,11 @@ use Exceedone\Exment\Model\CustomTable;
  * changes (R6: it holds rows, or it is not JSON, and the screen of the conversion refuses it), and a system table
  * that cannot be initialized stays JSON instead of stopping the install (systemTableStaysJson()).
  *
+ * Physical only (PhysicalOnlyDefault, 8.0): a table initialized here keeps no JSON copy of its single-valued columns
+ * from the start (CLEANED) while EXMENT_STORAGE_PHYSICAL_ONLY is on (the default) on MySQL / MariaDB; the tables of a
+ * plugin only when its config.json also says "storage_physical_only_ready": true. Off: they keep the copy
+ * (PHYSICAL_READ), as before.
+ *
  * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
  * in-record size, row format) or with a single-valued column type that has no typed column - is
  * created as JSON instead of being refused. The administrator is told (the note returned and kept
@@ -208,6 +213,10 @@ final class NewTableStorage
      */
     public static function defaultMode(): string
     {
+        // tests only: every table the tests create is physical only (PhysicalOnlyDefault::forcedForTests)
+        if (PhysicalOnlyDefault::forcedForTests()) {
+            return StorageMode::PHYSICAL;
+        }
         if (static::configuredMode() === self::MODE_COLUMN && app(PhysicalTableInitializer::class)->isOffered()) {
             return StorageMode::PHYSICAL;
         }
@@ -237,14 +246,17 @@ final class NewTableStorage
      * and it never stops the install: not offered, a blocker or a failure leaves it JSON (the login of the site
      * depends on it; a table left "initializing" would refuse every read).
      *
+     * @param bool|null $physicalOnly published without the JSON copy (CLEANED); null: as the code that creates it is
+     *                                (PhysicalOnlyDefault::forCaller: the site, or the config.json of a plugin)
      * @return string|null a note for the administrator (null: nothing to tell)
      * @throws StorageConversionException physical was asked where it is not offered, or the initialization failed
      */
-    public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null): ?string
+    public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null, ?bool $physicalOnly = null): ?string
     {
         if ($mode !== StorageMode::PHYSICAL) {
             return null;
         }
+        $physicalOnly = $physicalOnly ?? PhysicalOnlyDefault::forCaller();
         $system = ConversionEligibility::isSystemTable($table);
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {
@@ -254,6 +266,10 @@ final class NewTableStorage
             throw new StorageConversionException(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
+        // tests only: the value table was made physical only when it was created (PhysicalOnlyDefault::forceNewValueTable)
+        if (PhysicalOnlyDefault::forcedForTests() && TableStorage::installed() && !TableStorage::fresh($table)->isJson()) {
+            return null;
+        }
         if ($system && !static::isNewSystemTable($table)) {
             return null;
         }
@@ -273,14 +289,14 @@ final class NewTableStorage
                 return null;
             }
             try {
-                $initializer->initialize($table, $actorUserId, true);
+                $initializer->initialize($table, $actorUserId, true, $physicalOnly);
             } catch (\Throwable $ex) {
                 static::systemTableStaysJson($table, $ex, $actorUserId);
             }
             return null;
         }
 
-        $initializer->initialize($table, $actorUserId);
+        $initializer->initialize($table, $actorUserId, false, $physicalOnly);
         return null;
     }
 
