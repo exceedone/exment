@@ -67,6 +67,13 @@ final class ValueWriter
         // because on value edit display, if before upload file and not upload again, don't post value.
         $value = $model->value;
         $original = json_decode_ex($model->getRawOriginal('value'), true);
+        // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled()) {
+            $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
+                $model,
+                \Exceedone\Exment\Services\Storage\Projection::decode($model->getRawOriginal('value'))
+            );
+        }
 
         $update_flg = false;
         foreach ($model->custom_table->custom_columns_cache as $custom_column) {

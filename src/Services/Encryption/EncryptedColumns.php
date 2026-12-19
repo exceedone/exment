@@ -178,6 +178,13 @@ EOT);
         if ($custom_value instanceof CustomValue && $custom_value->exists) {
             $original = json_decode_ex($custom_value->getRawOriginal('value'), true);
             $original = is_array($original) ? $original : [];
+            // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
+            if (\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled()) {
+                $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
+                    $custom_value,
+                    \Exceedone\Exment\Services\Storage\Projection::decode($custom_value->getRawOriginal('value'))
+                ) ?? [];
+            }
         }
         $errors = [];
         foreach ($table->custom_columns_cache as $column) {
@@ -286,6 +293,13 @@ EOT);
         }
         $original = json_decode_ex($model->getRawOriginal('value'), true);
         $original = is_array($original) ? $original : [];
+        // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled()) {
+            $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
+                $model,
+                \Exceedone\Exment\Services\Storage\Projection::decode($model->getRawOriginal('value'))
+            ) ?? [];
+        }
 
         // the form of a record shows an encrypted value empty: left empty, it stays as it was
         $keepEmpty = $model->exists && static::isFormPost();
