@@ -108,8 +108,10 @@ final class ColumnOptions
         if ($scope !== null) {
             $scope($query);
         }
+        /** @var literal-string $notEmpty the wrapped column and fixed SQL (FilterValue::notEmpty), no value of a person */
+        $notEmpty = FilterValue::notEmpty($column, $expr);
         $row = $query
-            ->whereRaw(FilterValue::notEmpty($column, $expr))
+            ->whereRaw($notEmpty)
             ->selectRaw("MIN({$compare}) as lo, MAX({$compare}) as hi")
             ->first();
         return [
