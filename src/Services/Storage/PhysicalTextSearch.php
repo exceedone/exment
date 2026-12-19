@@ -299,17 +299,25 @@ final class PhysicalTextSearch
     }
 
     /**
-     * The rows whose JSON of a text column is null but whose typed column was written before jsonNullAsText() (NULL),
-     * by column name. Reads only.
+     * The text cells whose typed column does not hold what exment.storage_json_null_as_text asks for, by column name.
+     * Reads only. Both directions:
+     *  - the setting on: the JSON is null and the typed column NULL (written before the setting) -> to the text 'null';
+     *  - the setting off: the typed column holds 'null' BECAUSE of the setting - value_original has the column with a
+     *    JSON null, the marker Projection writes with it (a text "null" typed by a user has no value_original entry) ->
+     *    back to NULL.
      *
      * @return array<string, array<int, int>> column name => ids
      */
     public static function jsonNullRows(CustomTable $table): array
     {
-        if (!static::jsonNullAsText()) {
+        if (!in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true)) {
             return [];
         }
         $db_table_name = getDBTableName($table);
+        if (!hasColumn($db_table_name, PhysicalNaming::VALUE_ORIGINAL)) {
+            return [];
+        }
+        $asText = static::jsonNullAsText();
         $collations = SchemaColumns::collations($db_table_name);
         $out = [];
         foreach ($table->custom_columns_cache as $column) {
@@ -320,11 +328,17 @@ final class PhysicalTextSearch
             if (!isset($collations[$pcol])) {
                 continue;
             }
-            $ids = DB::table($db_table_name)->whereNull($pcol)
-                ->whereRaw("JSON_TYPE(JSON_EXTRACT(`value`, ?)) = 'NULL'", ['$."' . str_replace('"', '', strval($column->column_name)) . '"'])
-                ->pluck('id')->map(function ($id) {
-                    return intval($id);
-                })->all();
+            $path = '$."' . str_replace('"', '', strval($column->column_name)) . '"';
+            $query = DB::table($db_table_name);
+            if ($asText) {
+                $query->whereNull($pcol)->whereRaw("JSON_TYPE(JSON_EXTRACT(`value`, ?)) = 'NULL'", [$path]);
+            } else {
+                $query->where(static::binary($pcol), static::JSON_NULL_TEXT)
+                    ->whereRaw("JSON_TYPE(JSON_EXTRACT(`value_original`, ?)) = 'NULL'", [$path]);
+            }
+            $ids = $query->pluck('id')->map(function ($id) {
+                return intval($id);
+            })->all();
             if (!empty($ids)) {
                 $out[strval($column->column_name)] = $ids;
             }
@@ -333,8 +347,8 @@ final class PhysicalTextSearch
     }
 
     /**
-     * jsonNullRows() written again from their JSON (StorageBulkWrite::projectKey: the text 'null' and value_original),
-     * one row at a time. Returns the number of cells written.
+     * jsonNullRows() written again (StorageBulkWrite::projectKey, which projects as the setting says now: the text
+     * 'null' and value_original null, or NULL and no value_original entry), one row at a time. Returns the number of cells written.
      */
     public static function writeJsonNullRows(CustomTable $table): int
     {
