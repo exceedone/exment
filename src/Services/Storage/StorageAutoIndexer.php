@@ -21,7 +21,8 @@ use Illuminate\Support\Facades\Log;
  * so a sort counts only for such a column, which is a candidate through its index setting anyway; whose
  * physical type is one the current query routing reads from the
  * typed column (PhysicalQueryRouting::isRoutedType - numbers, dates, ids, yes/no; not strings,
- * which stay on the JSON shadow until D-6), and whose key fits the engine. Multi-valued columns
+ * which stay on the JSON shadow until D-6 - with exment.storage_text_on_pcol on, the text types too:
+ * PhysicalTextSearch, mediumtext by a prefix of 255 characters), and whose key fits the engine. Multi-valued columns
  * have no typed column. The views are read as they are defined, and the budget below still bounds how
  * many indexes are made. One estimate is taken from the data: a column with few values (8 statuses, a few
  * assignees) gets no index or an index on (column, id) - see applyCardinality(). After the last index the
@@ -195,11 +196,17 @@ class StorageAutoIndexer
             }
             if ($type === null) {
                 $entry['status'] = 'excluded_multivalue_or_unsupported';
-            } elseif (!PhysicalQueryRouting::isRoutedType($type)) {
+            } elseif (!PhysicalQueryRouting::isRoutedType($type) && !PhysicalTextSearch::enabled()) {
                 $entry['status'] = 'excluded_not_routed';
-            } elseif (PhysicalColumnType::keyBytes($type) === null || PhysicalColumnType::keyBytes($type) > $keyMax) {
+            } elseif (static::keyBytesOf($type) === null || static::keyBytesOf($type) > $keyMax) {
                 $entry['status'] = 'excluded_key_type';
             } else {
+                if (PhysicalTextSearch::isTextType($type)) {
+                    // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
+                    // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
+                    $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
+                    $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
+                }
                 $pcol = PhysicalNaming::stagingColumn($column);
                 $entry['staging_column'] = $pcol;
                 $entry['index_name'] = PhysicalNaming::stagingIndex($column);
@@ -342,6 +349,17 @@ class StorageAutoIndexer
                     DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
                         . ' (' . implode(', ', array_map([$grammar, 'wrap'], static::indexColumns($next))) . ') WITH (ONLINE = ON)');
                 });
+            } elseif (!empty($next['prefix'])) {
+                // a mediumtext typed column: an index on its first characters (the Blueprint has no prefix length)
+                $grammar = DB::connection()->getQueryGrammar();
+                $columns = [];
+                foreach (static::indexColumns($next) as $i => $c) {
+                    $columns[] = $grammar->wrap($c) . ($i === 0 ? '(' . intval($next['prefix']) . ')' : '');
+                }
+                DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name, $columns) {
+                    DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
+                        . ' (' . implode(', ', $columns) . ')');
+                });
             } else {
                 DdlLockTimeout::run(function () use ($db_table_name, $next) {
                     DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
@@ -366,6 +384,18 @@ class StorageAutoIndexer
         }
         $this->finish($runId, $next, 'failed', $error ?? 'not_created');
         return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+    }
+
+    /**
+     * The key bytes of the index of a typed column: PhysicalColumnType::keyBytes, and with exment.storage_text_on_pcol
+     * on the text types too (mediumtext by its first 255 characters: 1020 bytes).
+     */
+    public static function keyBytesOf(string $type): ?int
+    {
+        if (PhysicalTextSearch::enabled() && $type === PhysicalColumnType::MEDIUMTEXT) {
+            return PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX * 4;
+        }
+        return PhysicalColumnType::keyBytes($type);
     }
 
     /**
@@ -403,7 +433,8 @@ class StorageAutoIndexer
     public static function indexColumns(array $entry): array
     {
         $columns = [(string)$entry['staging_column']];
-        if (static::lowCardinalityMode() === 'off') {
+        if (static::lowCardinalityMode() === 'off' || !empty($entry['alone'])) {
+            // a varchar(768) text column fills the whole key alone
             return $columns;
         }
         if (!empty($entry['soft_delete'])) {

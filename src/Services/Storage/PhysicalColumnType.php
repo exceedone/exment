@@ -99,18 +99,23 @@ final class PhysicalColumnType
         return array_key_exists($column_type, self::MAP);
     }
 
-    /** Add the column (nullable, no default, no index) to a Blueprint. */
-    public static function addTo(Blueprint $table, string $type, string $name): void
+    /**
+     * Add the column (nullable, no default, no index) to a Blueprint.
+     *
+     * @param string|null $collation a text type only: created `CHARACTER SET utf8mb4 COLLATE <collation>`
+     *     (PhysicalTextSearch::creationCollation, R1 of D-6); null: the default of the table, as before
+     */
+    public static function addTo(Blueprint $table, string $type, string $name, ?string $collation = null): void
     {
         switch ($type) {
             case self::MEDIUMTEXT:
-                $table->mediumText($name)->nullable();
+                static::collate($table->mediumText($name)->nullable(), $collation);
                 return;
             case self::VARCHAR255:
-                $table->string($name, 255)->nullable();
+                static::collate($table->string($name, 255)->nullable(), $collation);
                 return;
             case self::VARCHAR768:
-                $table->string($name, 768)->nullable();
+                static::collate($table->string($name, 768)->nullable(), $collation);
                 return;
             case self::BIGINT:
                 $table->bigInteger($name)->nullable();
@@ -135,6 +140,14 @@ final class PhysicalColumnType
                 return;
         }
         throw new \InvalidArgumentException("unknown physical type $type");
+    }
+
+    /** The character set and collation of a text column, when one is given. */
+    private static function collate(\Illuminate\Database\Schema\ColumnDefinition $column, ?string $collation): void
+    {
+        if ($collation !== null) {
+            $column->charset('utf8mb4')->collation($collation);
+        }
     }
 
     public static function rowBytes(string $type): int
