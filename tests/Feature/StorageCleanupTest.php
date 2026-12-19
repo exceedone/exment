@@ -199,7 +199,7 @@ class StorageCleanupTest extends ApiTestBase
         $runs = DB::table(StorageRunRepository::RUNS)->where('custom_table_id', $table->id)->count();
         $transitions = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count();
 
-        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--dry-run' => true]), $this->commandOutput);
+        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--dry-run' => true, '--force' => true]), $this->commandOutput);
         $this->assertStringContainsString('nothing changed', $this->commandOutput);
         $this->assertStringContainsString('snapshot before', $this->commandOutput);
         // --rehydrate of a table that has its copy: refused
@@ -425,7 +425,66 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame('set', $values()[$ids[1]][0]['ti'] ?? null);
     }
 
+    /**
+     * The typed text columns without the collation the search needs once the copy is gone (a table converted before
+     * exment:storage-text-collation): refused with the command to run first, --dry-run says the same, --force goes on
+     * with a warning. With the collation right, no refusal and no warning.
+     */
+    public function testATextColumnWithoutTheCollationOfTheSearchIsRefused(): void
+    {
+        $table = $this->physicalTable('hyb_clc_');
+        $this->seedRows($table);
+        $name = $table->table_name;
+        $text = \Exceedone\Exment\Model\CustomColumn::getEloquent('text', $table);
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $text);
+        $pcol = PhysicalNaming::stagingColumn($text);
+        $wants = \Exceedone\Exment\Services\Storage\TextCollationCheck::serverDefault();
+        $other = $wants === 'utf8mb4_unicode_ci' ? 'utf8mb4_bin' : 'utf8mb4_unicode_ci';
+        DB::statement('ALTER TABLE `' . DB::getTablePrefix() . getDBTableName($table) . "` MODIFY `{$pcol}` " . $this->textSqlType($text) . " CHARACTER SET utf8mb4 COLLATE {$other} NULL");
+        $mismatches = \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($name));
+        $this->assertContains('text', array_column($mismatches, 'column'));
+
+        $this->assertSame(1, $this->artisanCall(['table' => $name, '--no-interaction' => true]));
+        $this->assertStringContainsString("run php artisan exment:storage-text-collation {$name} first", $this->commandOutput);
+        $this->assertStringContainsString("text ({$pcol}: {$other}, needs {$wants})", $this->commandOutput);
+        $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $this->assertSame(1, $this->artisanCall(['table' => $name, '--dry-run' => true]));
+        $this->assertStringContainsString("run php artisan exment:storage-text-collation {$name} first", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+
+        // --force: a warning, and the cleanup
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
+        $this->assertStringContainsString('warning (--force)', $this->commandOutput);
+        $this->assertStringContainsString('search answers may change', $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+
+        // the collation as the search needs it (what exment:storage-text-collation makes): no refusal, no warning
+        $table = $this->physicalTable('hyb_clk_');
+        $this->seedRows($table);
+        $db = DB::getTablePrefix() . getDBTableName($table);
+        foreach (\Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($table) as $c) {
+            $custom = \Exceedone\Exment\Model\CustomColumn::getEloquent($c['column'], $table);
+            $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $custom);
+            DB::statement("ALTER TABLE `{$db}` MODIFY `{$c['staging_column']}` " . $this->textSqlType($custom) . " CHARACTER SET utf8mb4 COLLATE {$c['wants']} NULL");
+        }
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($table->table_name)));
+        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--no-interaction' => true]), $this->commandOutput);
+        $this->assertStringNotContainsString('warning (--force)', $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+    }
+
     // ------------------------------------------------------------------ helpers
+
+    /** The SQL type of the typed text column of a column (for an ALTER ... MODIFY of its collation). */
+    private function textSqlType(\Exceedone\Exment\Model\CustomColumn $column): string
+    {
+        $type = \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column);
+        if ($type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::MEDIUMTEXT) {
+            return 'MEDIUMTEXT';
+        }
+        return $type === \Exceedone\Exment\Services\Storage\PhysicalColumnType::VARCHAR768 ? 'VARCHAR(768)' : 'VARCHAR(255)';
+    }
 
     /**
      * @param array<string, mixed> $options

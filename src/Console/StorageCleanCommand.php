@@ -19,6 +19,7 @@ use Exceedone\Exment\Services\Storage\StorageRunRepository;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
 use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\Storage\TextCollationCheck;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,7 +32,9 @@ use Illuminate\Support\Facades\Log;
  * For each table:
  *  1. refused unless the state fits (physical_read, or cleaning to go on; with --rehydrate cleaned, cleaning or
  *     rehydrating), the database is MySQL or MariaDB, and (cleanup) no active plugin that uses the table lacks
- *     "storage_physical_only_ready" in its config.json;
+ *     "storage_physical_only_ready" in its config.json, and the typed text columns have the collation the search
+ *     needs without the copy (TextCollationCheck; else: run exment:storage-text-collation first; --force goes on with a
+ *     warning). --dry-run says the same;
  *  2. a snapshot before: the number of rows (deleted ones included), a checksum of the public value of every row (in
  *     the order of the ids: the value the screens, the API and the CSV show) and a checksum of the values of the first
  *     1,000 rows read through the model (what the API and the export read);
@@ -61,7 +64,7 @@ class StorageCleanCommand extends Command
         {--dry-run : only take the snapshot and show what would be done}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
-        {--force : run in production; no question}';
+        {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
 
     /**
      * @var string
@@ -181,6 +184,19 @@ class StorageCleanCommand extends Command
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
                 return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
+            }
+            // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
+            $collations = TextCollationCheck::mismatches($table);
+            if (count($collations) > 0) {
+                $list = implode(', ', array_map(function ($c) {
+                    return "{$c['column']} ({$c['staging_column']}: {$c['has']}, needs {$c['wants']})";
+                }, $collations));
+                if (!boolval($this->option('force'))) {
+                    return "refused: the text columns do not have the collation the search needs without the JSON copy: {$list}; "
+                        . "run php artisan exment:storage-text-collation {$table->table_name} first (or --force to go on: search answers may change)";
+                }
+                $this->warn("  warning (--force): the text columns do not have the collation the search needs without the JSON copy: {$list}; "
+                    . "search answers may change (full and half width, kana, voiced marks); run php artisan exment:storage-text-collation {$table->table_name}");
             }
         }
 
