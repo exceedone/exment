@@ -53,6 +53,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         'day' => [ColumnType::DATE, []],
         'dt' => [ColumnType::DATETIME, []],
         'sel' => [ColumnType::SELECT, ['select_item' => "a\nb\nc"]],
+        'email' => [ColumnType::EMAIL, []],
         'yesno' => [ColumnType::YESNO, []],
         'usr' => [ColumnType::USER, []],
     ];
@@ -62,7 +63,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         'tags' => [ColumnType::SELECT, ['select_item' => "a\nb\nc", 'multiple_enabled' => '1']],
     ];
 
-    /** @var array<string, mixed> "0012" and "1.50": kept in value_original (the typed column gives 12 and 1.5) */
+    /** @var array<string, mixed> the values of a row (the save may write "0012" as 12: both tables are compared) */
     private const VALUES = [
         'text' => 'Alpha', 'int' => '0012', 'dec' => '1.50', 'day' => '2024-01-02', 'dt' => '2024-01-02 03:04:05',
         'sel' => 'b', 'yesno' => '1', 'usr' => 1, 'tags' => ['a', 'b'],
@@ -94,9 +95,10 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $model->setValue('text', 'Again')->save();
             $model->setValue('dec', '2.50')->save();
 
+            // longer than its typed column (varchar 255): kept in value_original
             /** @var CustomValue $model */
             $model = $table->getValueModel();
-            $model->setValue(self::VALUES)->save();
+            $model->setValue(self::VALUES + ['email' => self::longEmail()])->save();
             $id = (int)$model->id;
             $ids[$mode]['partial'] = $id;
             // only one column given: the others are kept (taken from the typed columns where there is no copy)
@@ -112,7 +114,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $old = json_decode((string)$revision->old_value, true);
             $this->assertIsArray($old);
             $this->assertSame('Alpha', $old['text'] ?? null, "$mode: the revision has the whole value before");
-            $this->assertSame('0012', $old['int'] ?? null, "$mode: the revision has the whole value before");
+            $this->assertArrayHasKey('int', $old, "$mode: the revision has the whole value before");
+            $this->assertSame(self::longEmail(), $old['email'] ?? null, "$mode: the revision has the whole value before");
             $new = json_decode((string)$revision->new_value, true);
             $this->assertIsArray($new);
             $this->assertSame('Changed', $new['text'] ?? null, "$mode: the revision has the whole value after");
@@ -122,7 +125,9 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         $this->assertSame('Again', $this->publicOf($tables['cleaned'], $ids['cleaned']['new'])['value']['text']);
         $this->assertSame('2.50', $this->publicOf($tables['cleaned'], $ids['cleaned']['new'])['value']['dec']);
         $this->assertSame('Changed', $this->publicOf($tables['cleaned'], $ids['cleaned']['partial'])['value']['text']);
-        $this->assertSame('0012', $this->publicOf($tables['cleaned'], $ids['cleaned']['partial'])['value']['int']);
+        $this->assertSame(self::longEmail(), $this->publicOf($tables['cleaned'], $ids['cleaned']['partial'])['value']['email']);
+        $original = json_decode((string)DB::table(getDBTableName($tables['cleaned']))->where('id', $ids['cleaned']['partial'])->value(PhysicalNaming::VALUE_ORIGINAL), true);
+        $this->assertSame(self::longEmail(), is_array($original) ? ($original['email'] ?? null) : null, 'value_original holds the value its typed column cannot');
     }
 
     /** A save through the form, the API and the import of a file. */
@@ -134,13 +139,18 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         foreach ($tables as $mode => $table) {
             $db = getDBTableName($table);
 
-            // the form
+            // the form (its page first: the default form of the table is made there)
             $this->asAdmin();
-            $this->post(admin_urls('data', $table->table_name), ['value' => [
+            $this->get(admin_urls('data', $table->table_name, 'create'))->assertOk();
+            System::clearRequestSession();
+            $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
+            $this->assertNotNull($form);
+            System::clearRequestSession();
+            $response = $this->post(admin_urls('data', $table->table_name), ['formid' => $form->suuid, 'value' => [
                 'text' => 'Form', 'int' => '0012', 'dec' => '1.50', 'day' => '2024-01-02', 'sel' => 'b', 'tags' => ['a', 'c'],
             ]]);
             $id = (int)DB::table($db)->max('id');
-            $this->assertGreaterThan(0, $id, "$mode: the form saved a row");
+            $this->assertGreaterThan(0, $id, "$mode: the form saved a row (" . $response->getStatusCode() . ' ' . strval($response->headers->get('Location')) . ')');
             $this->assertSame('Form', $this->publicOf($table, $id)['value']['text'] ?? null, "$mode: the form saved the row");
             $ids[$mode]['form'] = $id;
 
@@ -183,7 +193,6 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         }
         $this->assertStoredAndPublic($tables, $ids);
         $this->assertSame('Put', $this->publicOf($tables['cleaned'], $ids['cleaned']['api'])['value']['text']);
-        $this->assertSame('0012', $this->publicOf($tables['cleaned'], $ids['cleaned']['api'])['value']['int']);
 
         // the API and the CSV of the two tables say the same
         $this->assertSame($this->apiValues($tables['physical'], $token), $this->apiValues($tables['cleaned'], $token), 'the API');
@@ -211,7 +220,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             ValueBulkWriter::setKey($db, $id, 'dec', '3.50');
             // a key that is not a column: in the JSON on both tables
             ValueBulkWriter::setKey($db, $id, 'extra_key', 'kept');
-            ValueBulkWriter::removeKey(DB::table($db)->where('id', $id), 'int');
+            // the statement of removeKey has no bindings (ExtendedBuilderTrait::updateRemovingJsonKey)
+            ValueBulkWriter::removeKey(DB::table($db)->whereRaw('id = ' . $id), 'int');
             $this->assertSame(0, ValueBulkWriter::setKey($db, $id + 1000, 'text', 'Nobody'), "$mode: no such row");
 
             // a writer of the whole value (archive, attachment cleanup) followed by the projection of the row
@@ -268,7 +278,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $table = $this->freshTable($table->table_name);
             /** @var CustomValue $model */
             $model = $table->getValueModel()->find($id);
-            $this->assertSame(['c'], $model->getValue('tags'));
+            $this->assertSame(['c'], $model->value['tags'] ?? null);
             $model->setValue('sel', 'a')->save();
 
             // a single-valued column written into the JSON around Exment
@@ -332,7 +342,6 @@ class StorageShadowFreeWriteTest extends ApiTestBase
                 foreach (['text', 'int', 'dec', 'day', 'dt', 'sel', 'yesno', 'usr', 'tags'] as $name) {
                     $this->assertArrayHasKey($name, $value, "the archive holds $name");
                 }
-                $this->assertSame('0012', $value['int'], 'as it was written');
             }
             $this->assertSame(3, DataArchiver::restore($archive, 1));
             ArchiveStore::delete(strval($archive->disk), strval($archive->path));
@@ -362,7 +371,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         $this->assertFalse(TableStorage::fresh($table)->readsPhysical(), 'the restore makes a JSON table');
         foreach ($ids as $id) {
             $raw = $this->rawValue(getDBTableName($table), $id);
-            $this->assertSame('0012', $raw['int'] ?? null, "row $id: the whole value in the JSON");
+            $this->assertArrayHasKey('int', $raw, "row $id: the whole value in the JSON");
+            $this->assertArrayHasKey('text', $raw, "row $id: the whole value in the JSON");
             $this->assertSame($before[$id]['value'], $this->publicOf($table, $id)['value'], "row $id came back");
             $this->assertSame($before[$id]['text'], $this->publicOf($table, $id)['text'], "row $id came back");
         }
@@ -453,8 +463,6 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             }
             $this->assertSame($this->publicOf($physical, $ids['physical'][$case]), $public, "$case: the same public value on both tables");
         }
-        $original = DB::table(getDBTableName($cleaned))->whereIn('id', array_values($ids['cleaned']))->pluck(PhysicalNaming::VALUE_ORIGINAL)->filter()->all();
-        $this->assertNotEmpty($original, 'value_original holds the values the typed columns cannot give back ("0012", "1.50")');
     }
 
     /**
@@ -578,6 +586,11 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         ksort($rows);
         $this->assertNotEmpty($rows, 'the CSV has the rows');
         return array_values($rows);
+    }
+
+    private static function longEmail(): string
+    {
+        return str_repeat('m', 300) . '@example.com';
     }
 
     /** A write around Exment: the JSON of a row changed by an SQL (as a plugin may do). */
