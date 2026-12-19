@@ -1943,6 +1943,8 @@ return [
     | prices: US dollars per million tokens, to count the cost of a run (change them when the prices
     |   change; a model not here: its cost is not counted). cache_read / cache_write: the prompt
     |   read from its cache or written to it (not given: a tenth of the input, 1.25 times the input).
+    |   The prices of OpenAI and Gemini are those of their price pages on the day written there: an
+    |   estimate (the standard price of a short request), not the bill of the provider.
     | vision_models: the models that read images and PDFs (AI-OCR, ISS03119): only these can be
     |   chosen for AI-OCR, and a model not here is never given a document. Names with commas in
     |   EXMENT_AI_VISION_MODELS replace the list. The features of AI (AI-OCR, the chatbot) call the AI
@@ -2008,6 +2010,22 @@ return [
             'claude-opus-5' => ['input' => 5.00, 'output' => 25.00],
             'claude-opus-4-8' => ['input' => 5.00, 'output' => 25.00],
             'claude-sonnet-5' => ['input' => 2.00, 'output' => 10.00],
+            // OpenAI: the standard prices of https://developers.openai.com/api/docs/pricing, read on
+            // 2026-12-15 (requests up to 272K input tokens; longer ones cost more there). cache_read:
+            // the cached input. Check the page and change them when the prices change.
+            'gpt-6.3-astra' => ['input' => 8.00, 'output' => 40.00, 'cache_read' => 0.40],
+            'gpt-6.2-sol' => ['input' => 2.00, 'output' => 10.00, 'cache_read' => 0.10],
+            'gpt-6.1-terra' => ['input' => 1.00, 'output' => 5.00, 'cache_read' => 0.05],
+            'gpt-6-luna' => ['input' => 0.10, 'output' => 0.50, 'cache_read' => 0.01],
+            // Gemini: the standard prices of the paid tier of https://ai.google.dev/gemini-api/docs/pricing,
+            // read on 2026-12-15 (the output with the thinking tokens; cache_read: context caching,
+            // its storage per hour is not counted). gemini-3.8-flash and gemini-3.6-flash: the prices
+            // from 2027-01-01 (until 2026-12-31 the page says half of them: 0.75, 3.75, 0.075).
+            // gemini-3.1-pro-preview: prompts up to 200k tokens (longer ones: 4.00, 18.00, 0.40).
+            'gemini-3.8-flash' => ['input' => 1.50, 'output' => 7.50, 'cache_read' => 0.15],
+            'gemini-3.6-flash' => ['input' => 1.50, 'output' => 7.50, 'cache_read' => 0.15],
+            'gemini-3.5-flash-lite' => ['input' => 0.30, 'output' => 2.50, 'cache_read' => 0.03],
+            'gemini-3.1-pro-preview' => ['input' => 2.00, 'output' => 12.00, 'cache_read' => 0.20],
         ],
         // the models that read images and PDFs (the Messages API of Anthropic: every Claude model here does)
         'vision_models' => env('EXMENT_AI_VISION_MODELS')
