@@ -11,6 +11,11 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\ValueBulkWriter;
+use Exceedone\Exment\Services\Encryption\ColumnConverter;
+use Exceedone\Exment\Services\Encryption\DataKeyCheck;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\ShadowFreeRows;
@@ -19,6 +24,7 @@ use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Exceedone\Exment\Tests\TestDefine;
+use Exceedone\Exment\Validator\EncryptedMaskRule;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -264,6 +270,62 @@ class StorageShadowlessReadersTest extends ApiTestBase
         $this->assertArrayNotHasKey('int', is_array($raw) ? $raw : [], 'no JSON copy after the write');
     }
 
+    /**
+     * An encrypted column of a table without the copy: the encrypted value is in its typed column, and the masked
+     * value the form shows is accepted as "not changed" (EncryptedMaskRule); the ids of the keys used by the stored
+     * values are found there (DataKeyCheck::usedIds), the row read without the model is encrypted as on the other
+     * table (ShadowFreeRows).
+     */
+    public function testAnEncryptedColumnIsReadFromTheTypedColumn(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        try {
+            $columns = [['secret', ColumnType::TEXT, ['encrypted' => '1']], ['plain', ColumnType::TEXT, []]];
+            // the table without the copy first, alone: the ids of the keys are found in it, not in the other table
+            $cleaned = $this->cleanedTable('hyb_sre_c', $columns);
+            /** @var CustomValue $model */
+            $model = $cleaned->getValueModel();
+            $model->setValue(['secret' => 'Yamada Taro', 'plain' => 'x'])->save();
+            $cleanedId = (int)$model->id;
+            // the revisions hold the encrypted value too: without them, only the typed column has it
+            DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($cleaned))->delete();
+            $this->assertSame(['k1'], DataKeyCheck::usedIds(), 'the id of the key in the typed column');
+
+            $physical = $this->physicalTable('hyb_sre_p', $columns);
+            /** @var CustomValue $model */
+            $model = $physical->getValueModel();
+            $model->setValue(['secret' => 'Yamada Taro', 'plain' => 'x'])->save();
+            $physicalId = (int)$model->id;
+
+            $physical = $this->freshTable($physical->table_name);
+            $cleaned = $this->freshTable($cleaned->table_name);
+            $rawPhysical = json_decode((string)DB::table(getDBTableName($physical))->where('id', $physicalId)->value('value'), true);
+            $this->assertIsArray($rawPhysical);
+            $this->assertStringStartsWith(EncryptedValue::PREFIX, strval($rawPhysical['secret'] ?? ''), 'encrypted in the JSON of the table with the copy');
+            $rawCleaned = json_decode((string)DB::table(getDBTableName($cleaned))->where('id', $cleanedId)->value('value'), true);
+            $this->assertArrayNotHasKey('secret', is_array($rawCleaned) ? $rawCleaned : [], 'no JSON copy');
+
+            $db = getDBTableName($cleaned);
+            $row = DB::table($db)->where('id', $cleanedId)->first(ShadowFreeRows::valueColumns($cleaned, $db));
+            $this->assertNotNull($row);
+            $stored = ShadowFreeRows::storedValue($cleaned, $row) ?? [];
+            $this->assertStringStartsWith(EncryptedValue::PREFIX, strval($stored['secret'] ?? ''), 'encrypted as the JSON copy holds it');
+
+            $mask = EncryptedColumns::currentMask($this->column($physical, 'secret'), $rawPhysical['secret']);
+            $this->assertNotSame('', $mask);
+            $this->assertTrue((new EncryptedMaskRule($this->column($physical, 'secret'), $physicalId))->passes('secret', $mask));
+            $this->assertTrue((new EncryptedMaskRule($this->column($cleaned, 'secret'), $cleanedId))->passes('secret', $mask), 'the mask of the typed column');
+            $this->assertFalse((new EncryptedMaskRule($this->column($cleaned, 'secret'), $cleanedId))->passes('secret', EncryptedValue::MASK . 'zzzz'));
+            $read = $this->freshTable($cleaned->table_name)->getValueModel($cleanedId);
+            $this->assertInstanceOf(CustomValue::class, $read);
+            $this->assertSame('Yamada Taro', $read->getValue('secret'));
+        } finally {
+            config(['exment.data_encryption_keys' => '']);
+            DataKeys::reset();
+        }
+    }
+
     // ------------------------------------------------------------------ helpers
 
     /**
@@ -290,12 +352,17 @@ class StorageShadowlessReadersTest extends ApiTestBase
         return $tables;
     }
 
-    private function physicalTable(string $prefix): CustomTable
+    /**
+     * @param array<int, array{0: string, 1: string, 2: array<string, mixed>}>|null $columns default SINGLE and MULTI
+     */
+    private function physicalTable(string $prefix, ?array $columns = null): CustomTable
     {
         $name = $prefix . substr(md5((string)microtime(true)), 0, 6);
-        $columns = [];
-        foreach (array_merge(self::SINGLE, self::MULTI) as $column => [$type, $options]) {
-            $columns[] = [$column, $type, $options];
+        if ($columns === null) {
+            $columns = [];
+            foreach (array_merge(self::SINGLE, self::MULTI) as $column => [$type, $options]) {
+                $columns[] = [$column, $type, $options];
+            }
         }
         $table = $this->newTable($name, $columns);
         $this->toPhysicalRead($table);
@@ -303,9 +370,12 @@ class StorageShadowlessReadersTest extends ApiTestBase
         return $this->freshTable($name);
     }
 
-    private function cleanedTable(string $prefix): CustomTable
+    /**
+     * @param array<int, array{0: string, 1: string, 2: array<string, mixed>}>|null $columns default SINGLE and MULTI
+     */
+    private function cleanedTable(string $prefix, ?array $columns = null): CustomTable
     {
-        $table = $this->physicalTable($prefix);
+        $table = $this->physicalTable($prefix, $columns);
         $this->assertSame(0, DB::table(getDBTableName($table))->count(), 'an empty table');
         DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::CLEANED]);
         $table = $this->freshTable($table->table_name);
