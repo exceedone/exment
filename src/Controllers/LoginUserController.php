@@ -125,7 +125,9 @@ class LoginUserController extends AdminControllerBase
             if (!$column) {
                 continue;
             }
-            $grid->column($column->getQueryKey(), exmtrans('user.' . $key));
+            // a user table without the JSON copy of the single-valued columns: the typed column, by its plain name (an
+            // attribute of the row) - ShadowlessQuery
+            $grid->column(\Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) ?? $column->getQueryKey(), exmtrans('user.' . $key));
         }
 
         $controller = $this;
@@ -150,7 +152,7 @@ class LoginUserController extends AdminControllerBase
                 if (!$column) {
                     continue;
                 }
-                $filter->like($column->getQueryKey(), exmtrans('user.' . $key));
+                $filter->like(\Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) ?? $column->getQueryKey(), exmtrans('user.' . $key));
             }
         });
 
