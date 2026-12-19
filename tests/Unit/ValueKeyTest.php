@@ -51,7 +51,7 @@ class ValueKeyTest extends UnitTestBase
      * A column of an in-memory table in the given storage, with the index-column DDL counted
      * instead of run.
      */
-    protected function columnOf(CustomTable $table, string $name, string $type, bool $indexed = false, bool $multiple = false)
+    protected function columnOf(CustomTable $table, string $name, string $type, bool $indexed = false, bool $multiple = false): CustomColumn
     {
         $column = new class () extends CustomColumn {
             public int $alterCount = 0;
@@ -63,7 +63,7 @@ class ValueKeyTest extends UnitTestBase
                 $this->alterCount++;
             }
 
-            public function getCustomTableCacheAttribute()
+            public function getCustomTableCacheAttribute(): ?CustomTable
             {
                 return $this->fakeTable;
             }
