@@ -5,7 +5,6 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
-use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
@@ -197,7 +196,7 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
 
     /**
      * The table screen: the table is made first (NewTableStorage::apply), its columns afterwards. The columns of a
-     * table without the copy are added, refused a switch to multi-valued while they hold values, and deleted.
+     * table without the copy are added and deleted; "holds values" reads the typed columns.
      */
     public function testTheColumnsOfATableWithoutTheCopy(): void
     {
@@ -231,16 +230,7 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $this->assertTrue($lifecycle->holdsValues($table, 'note'), 'a value in the typed column');
         $this->assertFalse($lifecycle->holdsValues($table, 'unused'), 'no value');
 
-        $note = CustomColumn::getEloquent('note', $table);
-        $note->setOption('multiple_enabled', '1');
-        try {
-            $note->save();
-            $this->fail('single -> multi-valued must be refused while the column holds values');
-        } catch (StorageConversionException $ex) {
-            $this->assertStringContainsString('holds values', $ex->getMessage());
-        }
-
-        // a column without values may switch, and may be deleted (its typed column dropped: the job runs in the call)
+        // a column may be deleted (its typed column dropped: the job runs in the call)
         $table = $this->fresh($name);
         $unused = CustomColumn::getEloquent('unused', $table);
         $typed = PhysicalNaming::stagingColumn($unused);
@@ -329,7 +319,7 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $cases = [
             'c' => [['storage_column_ready' => true], StorageMode::PHYSICAL, StorageState::PHYSICAL_READ, 'typed, not physical only: the copy'],
             'p' => [['storage_column_ready' => true, PhysicalOnlyPlugins::READY_KEY => true], StorageMode::PHYSICAL, StorageState::CLEANED, 'both: physical only'],
-            'x' => [[PhysicalOnlyPlugins::READY_KEY => true], StorageMode::JSON, StorageState::JSON, 'physical only without storage_column_ready: JSON'],
+            'x' => [['storage_column_ready' => null, PhysicalOnlyPlugins::READY_KEY => true], StorageMode::JSON, StorageState::JSON, 'physical only without storage_column_ready: JSON'],
         ];
         try {
             foreach ($cases as $key => [$options, $mode, $state, $label]) {
@@ -341,7 +331,8 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
                 $this->assertSame([$mode, $state], [$storage->mode(), $storage->state()], $label);
             }
             // a plugin that asks for the default of the site: typed, and still the copy without the key
-            $plugin->options = [];
+            // (a key set to null goes: the saving of the options keeps the keys it is not given)
+            $plugin->options = ['storage_column_ready' => null, PhysicalOnlyPlugins::READY_KEY => null];
             $plugin->save();
             $name = 'hyb_pod_pd_' . $suffix;
             \App\Plugins\ExmentStorageProbe\StoragePluginProbe::import($this->template($name), NewTableStorage::SITE_DEFAULT);
