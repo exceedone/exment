@@ -12,6 +12,8 @@ use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -175,6 +177,15 @@ class DataArchiveTableTest extends FeatureTestBase
         $this->assertCount(3, $idsOf(''));
 
         $this->assertSame(3, DataArchiver::restore($archive, 1));
+        if (ShadowlessQuery::appliesTo($table)) {
+            // a table without the JSON copy of the single-valued columns (physical only): the archive kept the texts
+            // written into the JSON, and they come back in the typed column (the JSON keeps no single value)
+            $texts = DB::table($db)->whereIn('id', $ids)->orderBy('id')->get()->map(function ($row) use ($table) {
+                return (PublicValueResolver::publicOfStored($table, (array)$row) ?? [])['text'] ?? null;
+            })->all();
+            $this->assertSame(['りんごとみかん', 'あおりんご', 'ばなな'], $texts);
+            return;
+        }
         $back = DB::table($db)->whereIn('id', $ids)->orderBy('id')->pluck('value', 'id')->all();
         $this->assertSame($original, $back);
         $this->assertSame(['text' => 'りんごとみかん'], json_decode(strval($back[$ids[0]]), true));

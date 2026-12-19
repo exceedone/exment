@@ -13,6 +13,8 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -44,6 +46,15 @@ class NotifyWorkerFreshParentTest extends FeatureTestBase
     /** @var CustomValue|null */
     protected $parent;
 
+    /**
+     * @var string|null the typed column of the person in charge on a table without the JSON copy of the
+     *     single-valued columns (physical only): the write of another process goes there, not to the JSON
+     */
+    protected $userColumn;
+
+    /** @var mixed the typed column of the person in charge as it was */
+    protected $userTyped;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -73,7 +84,9 @@ class NotifyWorkerFreshParentTest extends FeatureTestBase
         foreach ($this->children as $child) {
             $child->forceDelete();
         }
-        if (isset($this->parent, $this->parentValue)) {
+        if (isset($this->parent, $this->userColumn)) {
+            \DB::table(getDBTableName($this->parent->custom_table))->where('id', $this->parent->id)->update([$this->userColumn => $this->userTyped]);
+        } elseif (isset($this->parent, $this->parentValue)) {
             \DB::table(getDBTableName($this->parent->custom_table))->where('id', $this->parent->id)->update(['value' => json_encode($this->parentValue)]);
         }
         if ($this->madeJobsTable) {
@@ -93,6 +106,10 @@ class NotifyWorkerFreshParentTest extends FeatureTestBase
 
         $this->parent = $parent->getValueModel()->query()->firstOrFail();
         $this->parentValue = (array) $this->parent->getAttribute('value');
+        if (ShadowlessQuery::appliesTo($parent) && $parentUser instanceof CustomColumn) {
+            $this->userColumn = PhysicalNaming::stagingColumn($parentUser);
+            $this->userTyped = \DB::table(getDBTableName($parent))->where('id', $this->parent->id)->value($this->userColumn);
+        }
         // two records under the parent, made before the notification (nothing told on their save)
         foreach (['first', 'second'] as $text) {
             $value = $child->getValueModel();
@@ -135,6 +152,10 @@ class NotifyWorkerFreshParentTest extends FeatureTestBase
      */
     protected function setPersonInCharge(string $userId): void
     {
+        if (isset($this->userColumn)) {
+            \DB::table(getDBTableName($this->parent->custom_table))->where('id', $this->parent->id)->update([$this->userColumn => intval($userId)]);
+            return;
+        }
         $value = (array) $this->parentValue;
         $value['user'] = $userId;
         \DB::table(getDBTableName($this->parent->custom_table))->where('id', $this->parent->id)->update(['value' => json_encode($value)]);

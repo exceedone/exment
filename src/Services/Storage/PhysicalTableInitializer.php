@@ -153,7 +153,7 @@ final class PhysicalTableInitializer
         }
 
         $target = $physicalOnly ? StorageState::CLEANED : StorageState::PHYSICAL_READ;
-        return DB::transaction(function () use ($table, $db, $actorUserId, $target, $physicalOnly) {
+        $published = DB::transaction(function () use ($table, $db, $actorUserId, $target, $physicalOnly) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
             if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
                 throw new StorageConversionException("publication refused: storage is {$locked->mode()}/{$locked->state()}", []);
@@ -169,6 +169,14 @@ final class PhysicalTableInitializer
                 array_merge(['operation' => 'initialize_published'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
             return $next;
         });
+        // the model of the caller (often the one the request cache of the tables holds) reads the published state at
+        // once: the keys of its columns (ValueKey, ShadowlessQuery) follow it before the cache is cleared after the commit
+        $table->forceFill([
+            'storage_mode' => $published->mode(),
+            'storage_state' => $published->state(),
+            'storage_generation' => $published->generation(),
+        ])->syncOriginalAttributes(['storage_mode', 'storage_state', 'storage_generation']);
+        return $published;
     }
 
     /**

@@ -455,7 +455,19 @@ class TableArchiver
             $put = [];
             $flush = function () use (&$chunk, &$inserted, &$put, $db) {
                 if (count($chunk) > 0) {
-                    DB::table($db)->insert($chunk);
+                    $rows = $chunk;
+                    // the table is made JSON above; one made in typed columns all the same (the tests that make every
+                    // new table physical only) gets its typed columns from the values of the archive, as the rows put
+                    // back into a table are (DataArchiver::restore)
+                    \Exceedone\Exment\Services\Storage\StorageBulkWrite::run($db, function () use ($db, $rows) {
+                        return DB::table($db)->insert($rows);
+                    }, null, function ($storageTable) use ($db, $rows) {
+                        foreach ($rows as $row) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $db, $row['id']);
+                        }
+                    }, function ($storageTable) use ($db, $rows) {
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::insertRows($storageTable, $db, $rows);
+                    });
                     $inserted += count($chunk);
                     foreach ($chunk as $row) {
                         $put[] = $row['id'];

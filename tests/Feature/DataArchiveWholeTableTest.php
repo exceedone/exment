@@ -27,6 +27,10 @@ use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\StorageBulkWrite;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -181,9 +185,17 @@ class DataArchiveWholeTableTest extends FeatureTestBase
     {
         // without the generated columns of the indexes (column_<hash>): their names change with the
         // ids of the columns made again, their values come from "value"
-        return DB::table($db)->orderBy('id')->get()->map(function ($row) {
-            return array_filter((array)$row, function ($key) {
-                return strpos(strval($key), 'column_') !== 0;
+        // a table without the JSON copy of the single-valued columns (physical only): "value" as Exment reads it
+        // (publicOfStored), without the typed columns (pcol_<hash>), whose names change as those of the indexes
+        $table = StorageBulkWrite::tableOf($db);
+        $shadowless = isset($table) && ShadowlessQuery::appliesTo($table);
+        return DB::table($db)->orderBy('id')->get()->map(function ($row) use ($table, $shadowless) {
+            $data = (array)$row;
+            if ($shadowless && isset($table)) {
+                $data['value'] = PublicValueResolver::publicOfStored($table, $data);
+            }
+            return array_filter($data, function ($key) {
+                return strpos(strval($key), 'column_') !== 0 && strpos(strval($key), PhysicalNaming::STAGING_PREFIX) !== 0;
             }, ARRAY_FILTER_USE_KEY);
         })->all();
     }

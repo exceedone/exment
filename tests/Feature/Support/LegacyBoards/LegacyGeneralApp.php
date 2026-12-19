@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
@@ -62,7 +63,7 @@ class LegacyGeneralApp
             $until = $today->copy()->addDays(static::BOOKING_DAYS + 1);
             $rows = [];
             // the bookings that end after the start of today and start before the end of the days shown
-            foreach ($bookings->getValueModel()->query()->where('value->start_at', '<', $until->format('Y-m-d H:i:s'))->where('value->end_at', '>', $today->format('Y-m-d H:i:s'))->get() as $booking) {
+            foreach ($bookings->getValueModel()->query()->where(ValueKey::of($bookings, 'start_at'), '<', $until->format('Y-m-d H:i:s'))->where(ValueKey::of($bookings, 'end_at'), '>', $today->format('Y-m-d H:i:s'))->get() as $booking) {
                 /** @var CustomValue $booking */
                 $start = static::time($booking->getValue('start_at'));
                 $end = static::time($booking->getValue('end_at'));
