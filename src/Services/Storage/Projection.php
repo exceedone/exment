@@ -94,6 +94,25 @@ final class Projection
         return $projection;
     }
 
+    /**
+     * The JSON without the keys of the single-valued columns that have a typed column (the JSON a table that keeps no
+     * JSON copy stores, TableStorage::writesWithoutShadow): the multi-valued columns and the keys that are not columns
+     * of the table stay, in their order. null stays null.
+     *
+     * @param array<string, mixed>|null $json
+     * @return array<string, mixed>|null
+     */
+    public static function withoutTyped(CustomTable $table, ?array $json): ?array
+    {
+        if ($json === null) {
+            return null;
+        }
+        foreach (static::plan($table) as [, $name]) {
+            unset($json[$name]);
+        }
+        return $json;
+    }
+
     /** @param array<string, mixed> $json */
     private function put(string $pcol, string $name, string $type, array $json): void
     {
@@ -126,6 +145,24 @@ final class Projection
     public function reasons(): array
     {
         return $this->reasons;
+    }
+
+    /**
+     * A JSON `value` as the writes without the copy store it: an object, also when no key is left (`{}`, never `[]`:
+     * a plugin or a script that decodes `value` to an object, or reads `value->'$.x'`, expects an object), letters as
+     * they are (MariaDB keeps the text it is given). null stays null.
+     *
+     * @param array<mixed>|null $json
+     */
+    public static function encodeObject(?array $json): ?string
+    {
+        if ($json === null) {
+            return null;
+        }
+        if (count($json) === 0) {
+            return '{}';
+        }
+        return (string)json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**

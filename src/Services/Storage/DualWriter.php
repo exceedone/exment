@@ -22,6 +22,12 @@ use Exceedone\Exment\Model\CustomValue;
  *   which are recomputed from the same JSON the statement writes, so no key is ever taken from a
  *   stale model snapshot.
  *
+ * - CLEANED (shadow-free, TableStorage::writesWithoutShadow): the same projection, and then the keys
+ *   of the single-valued columns are left out of the `value` the statement writes (the multi-valued
+ *   columns and the keys that are not columns stay). The model in memory keeps its whole `value`
+ *   (what the save's listeners and the caller read afterwards); the row as it was stored is what the
+ *   model holds as loaded after the save (CustomValue::save).
+ *
  * Intent: Exment writes the whole `value` (last writer wins - unchanged); omitted keys are taken
  * back from the model's original (V-3, possibly stale) and explicit nulls removed (V-2) by
  * prepare(). The projection does not reinterpret intent; it mirrors what is persisted.
@@ -54,6 +60,15 @@ final class DualWriter
         $encoded = empty($original) ? null : $model->encodeStorageJson($original);
         $attributes[PhysicalNaming::VALUE_ORIGINAL] = $encoded;
         $model->setStorageAttribute(PhysicalNaming::VALUE_ORIGINAL, $encoded);
+
+        // no JSON copy: the statement writes the JSON without the single-valued columns
+        if ($context->shadowFree() && array_key_exists('value', $attributes)) {
+            $stripped = Projection::withoutTyped($context->table(), $json);
+            // no key left: an object ({}), as a JSON value is (never [])
+            $stored = $stripped === null ? null : (count($stripped) === 0 ? '{}' : $model->encodeStorageJson($stripped));
+            $attributes['value'] = $stored;
+            $context->recordStoredValue($stored);
+        }
 
         $context->markProjected();
         return $attributes;

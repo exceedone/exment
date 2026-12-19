@@ -132,6 +132,16 @@ trait RevisionableTrait
     }
 
     /**
+     * The attributes of the model as it was loaded, the "before" of the revision.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        return $this->original;
+    }
+
+    /**
     * Invoked before a model is saved. Return false to abort the operation.
     */
     // @phpstan-ignore-next-line
@@ -140,7 +150,7 @@ trait RevisionableTrait
         if (!isset($this->revisionEnabled) || $this->revisionEnabled) {
             // if there's no revisionEnabled. Or if there is, if it's true
 
-            $this->originalData = $this->original;
+            $this->originalData = $this->revisionOriginalData();
             $this->updatedData = $this->attributes;
 
             // we can only safely compare basic items,
