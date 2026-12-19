@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\ValueBulkWriter;
+use Exceedone\Exment\Services\Dashboard\ColumnOptions;
 use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeyCheck;
 use Exceedone\Exment\Services\Encryption\DataKeys;
@@ -279,6 +280,57 @@ class StorageShadowlessReadersTest extends ApiTestBase
         $this->assertSame($found['physical'], $found['cleaned']);
         $raw = json_decode((string)DB::table(getDBTableName($tables['cleaned']))->orderBy('id')->value('value'), true);
         $this->assertArrayNotHasKey('int', is_array($raw) ? $raw : [], 'no JSON copy after the write');
+    }
+
+    /**
+     * The keys used as names on a table without the copy: getQueryKey / getQueryKeyWithoutAlter / ColumnQueryKey::index
+     * and indexWithoutDdl give the plain name of the typed column, which is also the attribute of a loaded row (the
+     * safety check list shows the row by it, the calendar of the API reads its dates back by it); the options and
+     * bounds of a dashboard filter (ColumnOptions) are the same on both tables.
+     */
+    public function testTheKeysUsedAsNamesAndTheDashboardOptions(): void
+    {
+        $tables = $this->filledTables('hyb_srn_');
+        $cleaned = $this->freshTable($tables['cleaned']->table_name);
+        $physical = $this->freshTable($tables['physical']->table_name);
+        $first = $cleaned->getValueModel()->query()->orderBy('id')->first();
+        $this->assertInstanceOf(CustomValue::class, $first);
+        foreach (['text' => 'Alpha', 'code' => 'C-1', 'int' => '3', 'num' => '30', 'day' => '2024-01-02', 'sel' => 'a', 'usr' => '1'] as $name => $expected) {
+            $column = $this->column($cleaned, $name);
+            $pcol = PhysicalNaming::stagingColumn($column);
+            foreach ([
+                'getQueryKey' => $column->getQueryKey(),
+                'getQueryKeyWithoutAlter' => $column->getQueryKeyWithoutAlter(),
+                'ColumnQueryKey::indexWithoutDdl' => ColumnQueryKey::indexWithoutDdl($column)->expression(),
+            ] as $label => $key) {
+                $this->assertSame($pcol, $key, "$label of $name: the plain name of the typed column");
+                $this->assertSame($expected, substr(strval($first->{$key}), 0, strlen($expected)), "$label of $name: the attribute of the row");
+            }
+            if ($name === 'day') {
+                // the calendar of the API: the query column and the attribute read back
+                $key = ColumnQueryKey::index($column)->expression();
+                $this->assertSame($pcol, $key);
+                $this->assertSame('2024-01-02', substr(strval($first->{$key}), 0, 10));
+            }
+        }
+
+        // (a text column without the search index compares here with the collation of its typed column, not as binary:
+        // its case-only variants are not in these checks)
+        foreach (['int', 'num', 'day'] as $name) {
+            $this->assertEquals(
+                ColumnOptions::bounds($physical, $this->column($physical, $name)),
+                ColumnOptions::bounds($cleaned, $this->column($cleaned, $name)),
+                "the bounds of $name"
+            );
+        }
+        foreach (['sel', 'int', 'usr', 'code'] as $name) {
+            $this->assertEquals(
+                ColumnOptions::distinct($physical, $this->column($physical, $name)),
+                ColumnOptions::distinct($cleaned, $this->column($cleaned, $name)),
+                "the options of $name"
+            );
+        }
+        $this->assertNotEmpty(ColumnOptions::distinct($cleaned, $this->column($cleaned, 'sel'))['options']);
     }
 
     /**
