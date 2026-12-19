@@ -220,7 +220,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             // a key that is not a column: in the JSON on both tables
             ValueBulkWriter::setKey($db, $id, 'extra_key', 'kept');
             // the statement of removeKey has no bindings (ExtendedBuilderTrait::updateRemovingJsonKey)
-            ValueBulkWriter::removeKey(DB::table($db)->where('id', DB::raw((string)$id)), 'int');
+            ValueBulkWriter::removeKey(DB::table($db)->where('id', DB::raw($id)), 'int');
             $this->assertSame(0, ValueBulkWriter::setKey($db, $id + 1000, 'text', 'Nobody'), "$mode: no such row");
 
             // a writer of the whole value (archive, attachment cleanup) followed by the projection of the row
