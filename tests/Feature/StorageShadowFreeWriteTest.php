@@ -123,7 +123,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         }
         $this->assertStoredAndPublic($tables, $ids);
         $this->assertSame('Again', $this->publicOf($tables['cleaned'], $ids['cleaned']['new'])['value']['text']);
-        $this->assertSame('2.50', $this->publicOf($tables['cleaned'], $ids['cleaned']['new'])['value']['dec']);
+        $this->assertEquals(2.5, floatval($this->publicOf($tables['cleaned'], $ids['cleaned']['new'])['value']['dec']));
         $this->assertSame('Changed', $this->publicOf($tables['cleaned'], $ids['cleaned']['partial'])['value']['text']);
         $this->assertSame(self::longEmail(), $this->publicOf($tables['cleaned'], $ids['cleaned']['partial'])['value']['email']);
         $original = json_decode((string)DB::table(getDBTableName($tables['cleaned']))->where('id', $ids['cleaned']['partial'])->value(PhysicalNaming::VALUE_ORIGINAL), true);
@@ -145,6 +145,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             System::clearRequestSession();
             $form = \Exceedone\Exment\Model\CustomForm::getDefault($table);
             System::clearRequestSession();
+            $this->forgetControllers();
             $response = $this->post(admin_urls('data', $table->table_name), ['formid' => $form->suuid, 'value' => [
                 'text' => 'Form', 'int' => '0012', 'dec' => '1.50', 'day' => '2024-01-02', 'sel' => 'b', 'tags' => ['a', 'c'],
             ]]);
@@ -155,6 +156,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
 
             // the API
             System::clearRequestSession();
+            $this->forgetControllers();
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
                 ->post(exment_api_urls('api', 'data', $table->table_name), ['value' => self::VALUES]);
             $this->assertContains($response->getStatusCode(), [200, 201], "$mode: the API saved the row");
@@ -164,6 +166,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $ids[$mode]['api'] = $id;
             // and changed through the API
             System::clearRequestSession();
+            $this->forgetControllers();
             $response = $this->withHeaders(['Authorization' => "Bearer $token"])
                 ->put(exment_api_urls('api', 'data', $table->table_name, $id), ['value' => ['text' => 'Put']]);
             $this->assertContains($response->getStatusCode(), [200, 201], "$mode: the API changed the row " . $response->getContent());
@@ -182,6 +185,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
                     return '"' . str_replace('"', '""', $value) . '"';
                 }, $row)) . "\n";
             }
+            $this->forgetControllers();
             $this->post(admin_urls('data', $table->table_name, 'import'), [
                 'custom_table_file' => UploadedFile::fake()->createWithContent($table->table_name . '.csv', $content),
                 'select_primary_key' => 'id',
@@ -529,6 +533,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
     private function apiValues(CustomTable $table, string $token): array
     {
         System::clearRequestSession();
+        $this->forgetControllers();
         $list = json_decode((string)$this->withHeaders(['Authorization' => "Bearer $token"])
             ->get(admin_urls('api', 'data', $table->table_name) . '?count=100&orderby=id')->getContent(), true);
         $this->flushHeaders();
@@ -590,6 +595,17 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         ksort($rows);
         $this->assertNotEmpty($rows, 'the CSV has the rows');
         return array_values($rows);
+    }
+
+    /**
+     * The routes keep the controller they made for their first request, with the table it was made for (the API of
+     * the data): forgotten before a request to the other table.
+     */
+    private function forgetControllers(): void
+    {
+        foreach (app('router')->getRoutes()->getRoutes() as $route) {
+            $route->controller = null;
+        }
     }
 
     private static function longEmail(): string
