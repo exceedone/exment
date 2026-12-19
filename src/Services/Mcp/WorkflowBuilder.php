@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowTable;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * A workflow of one table made from the MCP server, as a table is (TableBuilder): first the plan
@@ -143,7 +144,7 @@ class WorkflowBuilder
         $name = trim(strval(is_scalar($value) ? $value : ''));
         $user = $name === '' ? null : getModelName(SystemTableName::USER)::query()
             ->where(function ($query) use ($name) {
-                $query->where('value->user_code', $name)->orWhere('value->email', $name);
+                $query->where(ValueKey::of(SystemTableName::USER, 'user_code'), $name)->orWhere(ValueKey::of(SystemTableName::USER, 'email'), $name);
             })->first();
         if (!isset($user)) {
             throw new ToolError("$key: no user \"$name\" (a user_code or an email of a user).");
@@ -161,7 +162,7 @@ class WorkflowBuilder
         $name = trim(strval(is_scalar($value) ? $value : ''));
         $organization = $name === '' ? null : getModelName(SystemTableName::ORGANIZATION)::query()
             ->where(function ($query) use ($name) {
-                $query->where('value->organization_code', $name)->orWhere('value->organization_name', $name);
+                $query->where(ValueKey::of(SystemTableName::ORGANIZATION, 'organization_code'), $name)->orWhere(ValueKey::of(SystemTableName::ORGANIZATION, 'organization_name'), $name);
             })->first();
         if (!isset($organization)) {
             throw new ToolError("$key: no organization \"$name\" (an organization_code or a name of an organization).");

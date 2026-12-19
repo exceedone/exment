@@ -39,6 +39,7 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\RoleGroupUserOrganization;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Services\Plugin\PluginInstaller;
 use Exceedone\Exment\Storage\Disk\TestPluginDiskService;
@@ -277,7 +278,7 @@ class TestDataSeeder extends Seeder
 
                     /** @var Model\CustomValue|null $parent_custom_value */
                     $parent_custom_value = $parent_table->getValueQuery()
-                        ->where('value->text', "test_$i")
+                        ->where(ValueKey::of($parent_table, 'text'), "test_$i")
                         ->first();
                     if (!isset($parent_custom_value)) {
                         return;
@@ -298,7 +299,7 @@ class TestDataSeeder extends Seeder
                     }
 
                     $parent_custom_value_ids = $parent_table->getValueQuery()
-                        ->where('value->text', "test_$i")
+                        ->where(ValueKey::of($parent_table, 'text'), "test_$i")
                         ->get()
                         ->pluck('id');
                     if (count($parent_custom_value_ids) === 0) {

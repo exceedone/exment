@@ -19,6 +19,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
 use Exceedone\Exment\Services\Guest\GuestDaily;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -517,7 +518,7 @@ class AccessReviews
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
         foreach ([MailKeyName::ACCESS_REVIEW => 'mail', MailKeyName::ACCESS_REVIEW_REMIND => 'mail_remind'] as $key => $words) {
-            if ($model::withoutGlobalScopes()->where('value->mail_key_name', $key)->exists()) {
+            if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $key)->exists()) {
                 continue;
             }
             CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

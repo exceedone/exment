@@ -3,8 +3,8 @@
 namespace Exceedone\Exment\Services\DataImportExport\Providers\Import;
 
 use Exceedone\Exment\ColumnItems\ParentItem;
-use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * Batched replacement of the per-row parent lookup of ParentItem::getImportValue()
@@ -169,7 +169,7 @@ class ImportParentLookup
         }
 
         $builder = $parentTable->getValueModel()->newQuery();
-        $jsonKey = ColumnQueryKey::json($column, $parentTable)->expression();
+        $jsonKey = ValueKey::of($parentTable, $column);
         $expression = $builder->getQuery()->getGrammar()->wrap($jsonKey);
         $builder->select(getDBTableName($parentTable) . '.id');
         foreach ($batch as $i => $batchValue) {

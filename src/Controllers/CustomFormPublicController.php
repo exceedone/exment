@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use Exceedone\Exment\Services\DemoMode;
 use ExmentAdminCore\Admin\Form\Field;
@@ -629,7 +630,7 @@ class CustomFormPublicController extends AdminControllerTableBase
         }
 
         // get notify mail template
-        $notify_mail = $notify_mail_template ? getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $notify_mail_template)->first() : null;
+        $notify_mail = $notify_mail_template ? getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $notify_mail_template)->first() : null;
         $form->select($field_name, exmtrans("notify.mail_template_id"))
             ->options($this->mailTemplates)
             ->help(exmtrans("notify.help.mail_template_id"))

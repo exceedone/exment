@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\DatabaseDataType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The counts and the sums of the pages of the applications of the packs (SalesApp, AssetApp,
@@ -45,8 +46,7 @@ class BoardQuery
      */
     public static function column(CustomTable $table, string $name): string
     {
-        $column = CustomColumn::getEloquent($name, $table);
-        $key = $column instanceof CustomColumn ? $column->getQueryKey() : 'value->' . $name;
+        $key = ValueKey::of($table, $name, ValueKey::INDEX_OR_VALUE);
         return \DB::getQueryGrammar()->wrap(getDBTableName($table) . '.' . $key);
     }
 

@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The updates that add tables and columns from a template (ISS03036): the packs of Feature
@@ -257,7 +258,7 @@ class SchemaUpdates
                 continue;
             }
             // a value in any row (also in the trash): kept
-            if (\DB::table(getDBTableName($table))->whereNotNull('value->' . $columnName)->exists()) {
+            if (\DB::table(getDBTableName($table))->whereNotNull(ValueKey::of($table, $columnName))->exists()) {
                 $out['kept'][] = strval($item);
                 continue;
             }
