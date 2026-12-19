@@ -18,6 +18,7 @@ use Exceedone\Exment\Services\DataImportExport\Actions\Export\CustomTableAction;
 use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
+use Exceedone\Exment\Services\Storage\StorageBulkWrite;
 use Exceedone\Exment\Services\Storage\StorageCleanup;
 use Exceedone\Exment\Services\Storage\StorageRehydrate;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
@@ -292,6 +293,88 @@ class StorageCleanupTest extends ApiTestBase
         Restore::refuseNewerStorageFormat(null);
         $this->expectException(RestoreFailedException::class);
         Restore::refuseNewerStorageFormat((string)json_encode(['exment' => '9.0.0', 'storage_format' => Backup::STORAGE_FORMAT + 1, 'storage_physical_only' => ['x']]));
+    }
+
+    /**
+     * A row whose JSON holds null for a text column (written by a writer of the whole value, as an SQL would), a text
+     * column without a search index next to one with it, a row without the key: cleaned and written back with the same
+     * public values (a JSON null is the same cell as no key, V-2: it may come back as no key). A table the command does
+     * not clean says why, in its lines and in the summary.
+     */
+    public function testAJsonNullAndATextColumnWithoutAnIndex(): void
+    {
+        $name = 'hyb_cln_n' . substr(md5((string)microtime(true)), 0, 6);
+        $table = $this->newTable($name, [
+            ['tn', ColumnType::TEXT, []],
+            ['ti', ColumnType::TEXT, ['index_enabled' => '1']],
+            ['num', ColumnType::INTEGER, []],
+        ]);
+        $this->toPhysicalRead($table);
+        $this->asAdmin();
+        $table = $this->freshTable($name);
+        $db = getDBTableName($table);
+        $ids = [];
+        foreach ([['tn' => 'a', 'ti' => 'b', 'num' => 1], ['tn' => 'x', 'ti' => 'y', 'num' => 2], ['num' => 3]] as $values) {
+            /** @var CustomValue $model */
+            $model = $table->getValueModel();
+            $model->setValue($values)->save();
+            $ids[] = (int)$model->id;
+        }
+        // the JSON null of a text cell, written with its projection (a participating writer of the whole value)
+        $row = $ids[1];
+        StorageBulkWrite::run($db, function () use ($db, $row) {
+            return DB::table($db)->where('id', $row)->update(['value' => json_encode(['tn' => null, 'ti' => 'y', 'num' => 2])]);
+        }, null, function ($storageTable) use ($db, $row) {
+            StorageBulkWrite::projectRow($storageTable, $db, $row);
+        });
+        $this->assertArrayHasKey('tn', $this->rawRows($db)[$row], 'the JSON has the key');
+        $this->assertNull($this->rawRows($db)[$row]['tn'], 'its value is null');
+
+        $values = function () use ($name, $ids) {
+            $table = $this->freshTable($name);
+            $out = [];
+            foreach ($ids as $id) {
+                $model = $table->getValueModel()->find($id);
+                $this->assertInstanceOf(CustomValue::class, $model);
+                $value = is_array($model->value) ? $model->value : [];
+                ksort($value);
+                $out[$id] = [$value, $model->getValue('tn', true), $model->getValue('ti', true), $model->getValue('num', true)];
+            }
+            return $out;
+        };
+        $withoutNull = function (array $rows) {
+            return array_map(function ($row) {
+                return array_filter($row, function ($v) {
+                    return $v !== null;
+                });
+            }, $rows);
+        };
+        $raw = $this->rawRows($db);
+        $before = $values();
+
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
+        $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        foreach ($ids as $id) {
+            $this->assertSame([], array_intersect_key($this->rawRows($db)[$id], ['tn' => 1, 'ti' => 1, 'num' => 1]), "row $id: no copy");
+        }
+        $this->assertSame($before, $values(), 'the public values');
+
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $this->assertEquals($withoutNull($raw), $withoutNull($this->rawRows($db)), 'the JSON written back');
+        $this->assertSame($before, $values(), 'the public values');
+
+        // not cleaned: the verification finds a row changed outside Exment; the command says so and changes nothing
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', \'Outside\') where `id` = ?', [$ids[0]]);
+        $generation = TableStorage::fresh($table)->generation();
+        $this->assertSame(1, $this->clean($name));
+        $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
+        $this->assertStringContainsString('verification did not pass', $this->commandOutput);
+        $this->assertStringContainsString("row {$ids[0]}: mismatch", $this->commandOutput);
+        $this->assertStringContainsString('tn: JSON has a value, typed column has a value, value_original no entry', $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $this->assertSame($generation, TableStorage::fresh($table)->generation());
     }
 
     // ------------------------------------------------------------------ helpers

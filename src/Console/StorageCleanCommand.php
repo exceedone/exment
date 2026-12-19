@@ -35,12 +35,14 @@ use Illuminate\Support\Facades\Log;
  *     the order of the ids: the value the screens, the API and the CSV show) and a checksum of the values of the first
  *     1,000 rows read through the model (what the API and the export read);
  *  3. --dry-run stops here: nothing is changed;
- *  4. cleanup: the verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
+ *  4. cleanup: a new verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
  *     command is run again and goes on), finishCleanup. --rehydrate: startRehydrate, the rehydrate run,
  *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it);
  *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1).
  * A run that finds rows whose JSON says something else than their typed columns (written around Exment) leaves them
- * as they are and stops with their ids and columns; the table stays in its state. In production --force is required.
+ * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
+ * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason. In production
+ * --force is required.
  */
 class StorageCleanCommand extends Command
 {
@@ -90,17 +92,36 @@ class StorageCleanCommand extends Command
             return 1;
         }
 
-        $failed = 0;
+        $action = $dryRun ? 'dry run' : ($rehydrate ? 'rehydrated' : 'cleaned');
+        $results = [];
         foreach ($tables as $table) {
             try {
-                $ok = $this->runTable($table, $rehydrate, $dryRun);
+                $reason = $this->runTable($table, $rehydrate, $dryRun);
             } catch (StorageConversionException $ex) {
-                $this->error("  refused: {$ex->getMessage()}");
-                $ok = false;
+                $reason = 'refused: ' . $ex->getMessage();
+            } catch (\Throwable $ex) {
+                // any other error stops this table only, and says why
+                Log::error('storage: exment:storage-clean failed', ['table_id' => $table->id, 'exception' => $ex]);
+                $reason = 'error: ' . get_class($ex) . ': ' . $ex->getMessage();
             }
-            if (!$ok) {
-                $failed++;
+            if ($reason !== null) {
+                $this->error("  NOT {$action}: {$reason}");
             }
+            $storage = TableStorage::fresh($table);
+            $results[] = [$table->table_name, $reason, $storage->state() . '/gen' . $storage->generation()];
+        }
+
+        // every table, with what happened to it and why not
+        $this->line('');
+        $this->info('summary:');
+        $failed = 0;
+        foreach ($results as [$name, $reason, $state]) {
+            if ($reason === null) {
+                $this->line("  {$name}: {$action} (now {$state})");
+                continue;
+            }
+            $failed++;
+            $this->error("  {$name}: NOT {$action} (now {$state}): {$reason}");
         }
         return $failed > 0 ? 1 : 0;
     }
@@ -136,22 +157,23 @@ class StorageCleanCommand extends Command
         return $tables;
     }
 
-    private function runTable(CustomTable $table, bool $rehydrate, bool $dryRun): bool
+    /**
+     * @return string|null why the table was not cleaned (rehydrated), null when it was
+     */
+    private function runTable(CustomTable $table, bool $rehydrate, bool $dryRun): ?string
     {
         $table = self::fresh($table);
         $storage = TableStorage::fresh($table);
         $this->info("table {$table->table_name} (id {$table->id}): {$storage->mode()}/{$storage->state()}");
         $allowed = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
         if (!$storage->readsPhysical() || !in_array($storage->state(), $allowed, true)) {
-            $this->error('  refused: the state must be ' . implode(' or ', $allowed));
-            return false;
+            return "refused: the state is {$storage->mode()}/{$storage->state()}, it must be " . implode(' or ', $allowed);
         }
         StorageTransitions::assertCleanupDriver();
         if (!$rehydrate) {
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
-                $this->error('  refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady));
-                return false;
+                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
             }
         }
 
@@ -162,7 +184,7 @@ class StorageCleanCommand extends Command
                 ? ($storage->state() === StorageState::REHYDRATING ? 'go on writing the JSON copy back' : 'start writing the JSON copy back') . ', then return to physical_read and verify'
                 : ($storage->state() === StorageState::CLEANING ? 'go on taking the JSON copy out' : 'verify, then take the JSON copy out') . ', then mark the table cleaned'));
             $this->info('  dry run: nothing changed');
-            return true;
+            return null;
         }
 
         $transitions = app(StorageTransitions::class);
@@ -173,25 +195,24 @@ class StorageCleanCommand extends Command
                 $transitions->startRehydrate($table, $actor);
                 $this->line('  state: rehydrating');
             }
-            if (!$this->runToEnd(app(StorageRehydrate::class), self::fresh($table), 'rehydrate')) {
-                return false;
+            if (($reason = $this->runToEnd(app(StorageRehydrate::class), self::fresh($table), 'rehydrate')) !== null) {
+                return $reason . '; the table stays in rehydrating (reads are right): repair the rows and run the command again';
             }
             $transitions->finishRehydrate(self::fresh($table), $actor);
             $this->line('  state: physical_read');
-            if (!$this->runToEnd(app(StorageVerifier::class), self::fresh($table), 'verification')) {
-                return false;
+            if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), self::fresh($table), 'verification')) !== null) {
+                return $reason . ' (the copy is written back and the table reads physical_read; the rollback to JSON needs a passed verification)';
             }
         } else {
             if ($storage->state() === StorageState::PHYSICAL_READ) {
-                if (!$this->runToEnd(app(StorageVerifier::class), $table, 'verification')) {
-                    return false;
+                if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification')) !== null) {
+                    return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)';
                 }
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
             }
-            if (!$this->runToEnd(app(StorageCleanup::class), self::fresh($table), 'cleanup')) {
-                $this->line('  the table stays in cleaning: repair the rows and run the command again, or write the copy back with --rehydrate');
-                return false;
+            if (($reason = $this->runToEnd(app(StorageCleanup::class), self::fresh($table), 'cleanup')) !== null) {
+                return $reason . '; the table stays in cleaning: repair the rows and run the command again, or write the copy back with --rehydrate';
             }
             $transitions->finishCleanup(self::fresh($table), $actor);
             $this->line('  state: cleaned');
@@ -202,15 +223,18 @@ class StorageCleanCommand extends Command
         $differences = static::compare($before, $after);
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after, 'differences' => $differences]);
         if (count($differences) > 0) {
-            $this->error('  the snapshots differ: ' . implode(', ', $differences) . ($rehydrate ? '' : ' (write the copy back with --rehydrate, or restore the backup)'));
-            return false;
+            return 'the snapshots differ: ' . implode(', ', $differences) . ($rehydrate ? '' : ' (write the copy back with --rehydrate, or restore the backup)');
         }
         $this->info('  the snapshots are the same: done');
-        return true;
+        return null;
     }
 
-    /** Run a run to its end; false (printed) when it did not pass. */
-    private function runToEnd(StorageRunner $runner, CustomTable $table, string $what): bool
+    /**
+     * Run a run to its end.
+     *
+     * @return string|null why it did not pass (its rows are printed), null when it passed
+     */
+    private function runToEnd(StorageRunner $runner, CustomTable $table, string $what): ?string
     {
         $started = microtime(true);
         $status = $runner->run($table, StorageRunner::DEFAULT_BATCH);
@@ -219,16 +243,72 @@ class StorageCleanCommand extends Command
             . ', rows ' . intval($counts['rows'] ?? 0) . ', written ' . intval($counts['written'] ?? 0) . ', pending ' . intval($status['pending'] ?? 0)
             . ' (' . number_format(microtime(true) - $started, 1) . ' s)');
         if (($status['status'] ?? null) === StorageRunRepository::STATUS_COMPLETED && ($status['result'] ?? null) === StorageRunRepository::RESULT_PASSED) {
-            return true;
+            return null;
         }
         if (!empty($status['error'])) {
             $this->error("  {$what}: " . strval($status['error']));
         }
+        $examples = [];
         foreach (StorageRunRepository::pending(intval($status['run_id'] ?? 0), 50) as $pending) {
-            $this->error("  row {$pending->row_id}: {$pending->reason} " . strval($pending->columns ?? ''));
+            $line = "row {$pending->row_id}: {$pending->reason} " . strval($pending->columns ?? '');
+            $this->error("  {$line}");
+            if (count($examples) < 3) {
+                foreach (self::describeCells($table, intval($pending->row_id), json_decode(strval($pending->columns ?? '[]'), true)) as $cell) {
+                    $this->error("    {$cell}");
+                }
+            }
+            if (count($examples) < 3) {
+                $examples[] = $line;
+            }
         }
-        $this->error("  {$what} did not pass");
-        return false;
+        $reason = "{$what} did not pass (" . strval($status['status'] ?? '-') . '/' . strval($status['result'] ?? '-') . ', '
+            . intval($status['pending'] ?? 0) . ' row(s) differ between the JSON and the typed columns';
+        if (!empty($status['error'])) {
+            $reason .= ', ' . strval($status['error']);
+        }
+        return $reason . (count($examples) > 0 ? ': ' . implode('; ', $examples) : '') . ')';
+    }
+
+    /**
+     * How the cells of a row that differ are stored, without their values: whether the JSON has the key and whether it
+     * is a JSON null, whether the typed column is NULL, whether value_original has an entry (and whether it is null).
+     *
+     * @param mixed $columns the column names of the pending row
+     * @return array<int, string>
+     */
+    public static function describeCells(CustomTable $table, int $rowId, $columns): array
+    {
+        if (!is_array($columns)) {
+            return [];
+        }
+        $db = getDBTableName($table);
+        $pcols = [];
+        foreach (Projection::plan($table) as [$pcol, $name]) {
+            $pcols[$name] = $pcol;
+        }
+        $select = ['value', PhysicalNaming::VALUE_ORIGINAL];
+        foreach ($columns as $name) {
+            if (isset($pcols[$name])) {
+                $select[] = $pcols[$name];
+            }
+        }
+        $row = DB::table($db)->where('id', $rowId)->first(array_values(array_unique($select)));
+        if ($row === null) {
+            return ['the row is gone'];
+        }
+        $raw = (array)$row;
+        $json = Projection::decode($raw['value']) ?? [];
+        $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        $out = [];
+        foreach ($columns as $name) {
+            $name = strval($name);
+            $inJson = array_key_exists($name, $json);
+            $typed = isset($pcols[$name]) ? ($raw[$pcols[$name]] ?? null) : null;
+            $out[] = $name . ': JSON ' . (!$inJson ? 'has no key' : ($json[$name] === null ? 'null' : 'has a value'))
+                . ', typed column ' . (!isset($pcols[$name]) ? 'none' : ($typed === null ? 'NULL' : 'has a value'))
+                . ', value_original ' . (!array_key_exists($name, $original) ? 'no entry' : ($original[$name] === null ? 'entry null' : 'has an entry'));
+        }
+        return $out;
     }
 
     private function attestation(): DrainAttestation

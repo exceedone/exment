@@ -94,6 +94,23 @@ abstract class StorageRunner
         return $run->status === StorageRunRepository::STATUS_COMPLETED && StorageRunRepository::pendingCount((int)$run->id) === 0;
     }
 
+    /** @var bool start() makes a new run even when a settled one of the generation exists (again()) */
+    private $again = false;
+
+    /**
+     * The same runner, whose start() makes a new run even when a settled run of the current generation exists (a
+     * running one is still resumed): a verification that checks the rows as they are now, not the result of an earlier
+     * one (exment:storage-clean before it takes the copy out).
+     *
+     * @return static
+     */
+    public function again(): self
+    {
+        $runner = clone $this;
+        $runner->again = true;
+        return $runner;
+    }
+
     /**
      * Start a run, or return the running one of the current generation (resume).
      *
@@ -113,7 +130,7 @@ abstract class StorageRunner
             // a late or duplicate delivery after the work is done must not start the work again:
             // the settled run of this generation is returned (its step() is a no-op)
             $latest = StorageRunRepository::latest((int)$table->id, $this->kind(), $storage->generation());
-            if ($latest && $this->isSettled($latest)) {
+            if ($latest && !$this->again && $this->isSettled($latest)) {
                 return (int)$latest->id;
             }
             $boundary = DB::table(getDBTableName($table))->max('id');
