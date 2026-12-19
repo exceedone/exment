@@ -55,6 +55,30 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
 
     private const COLUMNS = ['ti', 'tn', 'si', 'sn'];
 
+    /** Whether labels() keeps the JSON null (only testTheJsonNullIsTheOnlyExpectedDifference). */
+    private bool $keepJsonNull = false;
+
+    /**
+     * D-3 (not decided): the operations whose result differs ONLY because of the JSON null of input 15 - the text
+     * 'null' on the JSON side, NULL in the typed column. Any other difference fails the test.
+     */
+    private const JSON_NULL_DIFFERS = [
+        "/^t[in] view = 'null'$/",           // the JSON side finds the text 'null'
+        "/^t[in] view != '/",                // the JSON side: 'null' <> x is true; NULL <> x is not
+        "/^t[in] view not like\\(/",       // 'null' NOT LIKE x is true; NULL is not
+        '/^t[in] view empty$/',              // the typed column: NULL is empty
+        '/^t[in] view not empty$/',          // the JSON side: 'null' is a value
+        '/^t[in] sort (asc|desc)$/',         // NULL first, 'null' among the n
+        '/^t[in] group by$/',                // NULL with the row without the key; 'null' alone
+        "/^s[in] view = 'null'$/",
+        "/^s[in] view != '/",
+        "/^s[in] view not like\\(/",
+        '/^s[in] view empty$/',
+        '/^s[in] view not empty$/',
+        '/^s[in] sort (asc|desc)$/',
+        '/^s[in] group by$/',
+    ];
+
     /** @var array<string, array<string, string>> switch state => side => table name (made once per process) */
     private static array $names = [];
     /** @var array<string, array<string, array<int, int>>> switch state => side => id => input number */
@@ -179,7 +203,7 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         foreach ($ids as $id) {
             $n = self::$labelOf[$state][$side][intval($id)] ?? null;
             $this->assertNotNull($n, "id $id is a row of the test");
-            if ($n !== self::JSON_NULL) {
+            if ($n !== self::JSON_NULL || $this->keepJsonNull) {
                 $out[] = $n;
             }
         }
@@ -385,6 +409,59 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             $this->assertStringNotContainsString('pcol_', $jsonColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL));
         }
         $this->assertSameResults($this->results('on', 'json', $tables['json']), $this->results('on', 'physical', $tables['physical']));
+    }
+
+    /**
+     * The JSON null (input 15, a value cleared on a save) kept in: the typed table differs from the JSON table only in
+     * the operations of JSON_NULL_DIFFERS (D-3, documented, not decided), and only by input 15.
+     */
+    public function testTheJsonNullIsTheOnlyExpectedDifference(): void
+    {
+        $tables = $this->tables('on', true);
+        $this->keepJsonNull = true;
+        try {
+            $json = $this->results('on', 'json', $tables['json']);
+            $physical = $this->results('on', 'physical', $tables['physical']);
+        } finally {
+            $this->keepJsonNull = false;
+        }
+        $without = function ($value) {
+            if (!is_array($value)) {
+                return $value;
+            }
+            $out = [];
+            foreach ($value as $v) {
+                if (is_string($v)) { // a group "1,4" of group by
+                    $v = implode(',', array_values(array_diff(explode(',', $v), [strval(self::JSON_NULL)])));
+                    if ($v !== '') {
+                        $out[] = $v;
+                    }
+                } elseif ($v !== self::JSON_NULL) {
+                    $out[] = $v;
+                }
+            }
+            if (count($out) > 0 && is_string($out[0])) {
+                sort($out);
+            }
+            return $out;
+        };
+        $differs = [];
+        $wrong = [];
+        foreach ($json as $op => $expected) {
+            if (($physical[$op] ?? null) === $expected) {
+                continue;
+            }
+            $differs[] = $op;
+            $documented = false;
+            foreach (self::JSON_NULL_DIFFERS as $pattern) {
+                $documented = $documented || preg_match($pattern, $op) === 1;
+            }
+            if (!$documented || $without($physical[$op] ?? null) !== $without($expected)) {
+                $wrong[] = "$op: the typed table " . json_encode($physical[$op] ?? null, JSON_UNESCAPED_UNICODE) . ', the JSON table ' . json_encode($expected, JSON_UNESCAPED_UNICODE);
+            }
+        }
+        $this->assertSame([], $wrong, "not only the JSON null (D-3):\n" . implode("\n", $wrong));
+        $this->assertNotEmpty($differs, 'the JSON null makes a difference somewhere (else this test proves nothing)');
     }
 
     /** The data API: the search by words and the search by a column (the columns with the search index). */
