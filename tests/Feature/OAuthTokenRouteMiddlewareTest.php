@@ -1,0 +1,193 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Middleware\LogOperation;
+use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Providers\RouteOAuthServiceProvider;
+use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\LogManagement\LogWriter;
+use Exceedone\Exment\Services\MaintenanceMode;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+
+/**
+ * POST /oauth/token (Passport's own token route) has the middleware of admin/oauth/token too:
+ * the IP and country filters of the API, the maintenance and the operation log. The controller,
+ * the throttle and the other routes of Passport stay as they are.
+ */
+class OAuthTokenRouteMiddlewareTest extends ApiTestBase
+{
+    use DatabaseTransactions;
+
+    protected const TOKEN = '/oauth/token';
+
+    /** @var array<string, mixed> */
+    protected array $configBefore = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        $this->configBefore = [
+            'exment.features_locked' => config('exment.features_locked'),
+            'exment.maintenance_operator_file' => config('exment.maintenance_operator_file'),
+        ];
+        if (trim(strval(config('admin.route.prefix')), '/') === '' || !System::api_available()) {
+            $this->markTestSkipped('the test site has no prefix, or no API');
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        config($this->configBefore);
+        LogPrivacy::$storeInput = null;
+        System::api_ip_filters('');
+        System::clearCache();
+        System::clearRequestSession();
+        MaintenanceMode::reset();
+        Features::reset();
+        parent::tearDown();
+    }
+
+    /**
+     * @param array<string, mixed> $server
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
+    protected function passwordToken(string $url, array $server = [])
+    {
+        [$client_id, $client_secret] = $this->getClientIdAndSecret();
+        return $this->withServerVariables($server)->post($url, [
+            'grant_type' => 'password',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'username' => 'admin',
+            'password' => 'adminadmin',
+            'scope' => implode(' ', ApiScope::arrays()),
+        ]);
+    }
+
+    protected function routeOf(string $method, string $path): \Illuminate\Routing\Route
+    {
+        return Route::getRoutes()->match(Request::create($path, $method));
+    }
+
+    public function testTheRouteHasTheMiddlewareOfTheTokenRouteOfExment(): void
+    {
+        $route = $this->routeOf('POST', self::TOKEN);
+        $this->assertSame('oauth/token', trim($route->uri(), '/'));
+        $this->assertSame('passport.token', $route->getName());
+        $this->assertSame(['throttle', RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE], $route->middleware());
+
+        $prefixed = $this->routeOf('POST', admin_base_path('oauth/token'));
+        $this->assertSame($prefixed->getActionName(), $route->getActionName());
+        $this->assertContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $prefixed->middleware());
+
+        // once, also when it is called again
+        RouteOAuthServiceProvider::addMiddlewareToPassportTokenRoute();
+        $this->assertSame(['throttle', RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE], $this->routeOf('POST', self::TOKEN)->middleware());
+    }
+
+    public function testTheOtherRoutesOfPassportAreAsBefore(): void
+    {
+        foreach ([['GET', '/oauth/authorize', ['web']], ['GET', '/oauth/clients', ['web', 'auth']]] as [$method, $path, $middleware]) {
+            $route = $this->routeOf($method, $path);
+            $this->assertNotContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $route->middleware(), $path);
+            foreach ($middleware as $name) {
+                $this->assertContains($name, $route->middleware(), $path);
+            }
+        }
+    }
+
+    public function testTokensAreIssued(): void
+    {
+        $tokens = $this->passwordToken(self::TOKEN)->assertOk()->json();
+        $this->assertNotEmpty($tokens['access_token']);
+        $this->assertNotEmpty($tokens['refresh_token']);
+        $this->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
+            ->get(admin_url('api/me'))
+            ->assertOk();
+
+        [$client_id, $client_secret] = $this->getClientIdAndSecret();
+        $refreshed = $this->post(self::TOKEN, [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'refresh_token' => $tokens['refresh_token'],
+        ])->assertOk()->json();
+        $this->assertNotSame($tokens['access_token'], $refreshed['access_token']);
+    }
+
+    public function testTheIpFilterOfTheApi(): void
+    {
+        System::api_ip_filters('192.0.2.0/24');
+        System::clearCache();
+
+        $statuses = [];
+        foreach ([self::TOKEN, admin_url('oauth/token')] as $url) {
+            System::clearRequestSession();
+            $statuses[] = $this->passwordToken($url, ['REMOTE_ADDR' => '198.51.100.7'])->assertStatus(400)->getStatusCode();
+            System::clearRequestSession();
+            $this->passwordToken($url, ['REMOTE_ADDR' => '192.0.2.5'])->assertOk();
+        }
+        $this->assertSame($statuses[1], $statuses[0], 'the same answer as admin/oauth/token');
+    }
+
+    public function testTheMaintenance(): void
+    {
+        config(['exment.features_locked' => '']);
+        config(['exment.maintenance_operator_file' => storage_path('framework/exment-maintenance-token-route-' . getmypid() . '.json')]);
+        $settings = Features::settings();
+        $settings[MaintenanceMode::FEATURE] = ['enabled' => true, 'role_groups' => null, 'menu' => true];
+        System::features($settings);
+        System::maintenance([]);
+        System::clearRequestSession();
+        Features::reset();
+        MaintenanceMode::reset();
+
+        MaintenanceMode::start();
+        MaintenanceMode::save(['api' => MaintenanceMode::API_STOP]);
+        MaintenanceMode::reset();
+        foreach ([self::TOKEN, admin_url('oauth/token')] as $url) {
+            System::clearRequestSession();
+            $this->passwordToken($url)->assertStatus(503);
+        }
+
+        System::maintenance([]);
+        MaintenanceMode::reset();
+    }
+
+    public function testTheOperationLogHidesTheCredentials(): void
+    {
+        foreach (['client_secret', 'client_id', 'api_key', 'password', 'refresh_token'] as $key) {
+            $this->assertContains($key, LogOperation::getHideColumnsByPath('oauth/token'), $key);
+        }
+
+        LogPrivacy::$storeInput = true;
+        [$client_id, $client_secret] = $this->getClientIdAndSecret();
+        $tokens = $this->passwordToken(self::TOKEN)->assertOk()->json();
+        $this->post(self::TOKEN, [
+            'grant_type' => 'refresh_token',
+            'client_id' => $client_id,
+            'client_secret' => $client_secret,
+            'refresh_token' => $tokens['refresh_token'],
+        ]);
+        LogWriter::flush();
+
+        $rows = OperationLog::query()->where('path', 'oauth/token')->get();
+        $this->assertGreaterThanOrEqual(2, $rows->count(), 'the requests are in the log');
+        foreach ([strval($client_secret), 'adminadmin', strval($tokens['refresh_token'])] as $value) {
+            $this->assertSame(0, OperationLog::query()->where('input', 'like', '%' . $value . '%')->count());
+        }
+        /** @var OperationLog|null $first */
+        $first = $rows->first();
+        $this->assertNotNull($first);
+        $input = json_decode(strval($first->input), true);
+        $this->assertIsArray($input);
+        $this->assertSame('password', $input['grant_type'] ?? null, 'the input is kept');
+    }
+}

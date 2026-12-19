@@ -17,6 +17,12 @@ use Laravel\Passport\Passport;
 class RouteOAuthServiceProvider extends ServiceProvider
 {
     /**
+     * The middleware added to Passport's own token route: the same as Exment's token route
+     * (admin/oauth/token): the IP and country filters of the API, the maintenance, the log.
+     */
+    public const PASSPORT_TOKEN_MIDDLEWARE = 'adminapi_anonymous';
+
+    /**
      * Define the routes for the application.
      *
      * @return void
@@ -195,6 +201,48 @@ class RouteOAuthServiceProvider extends ServiceProvider
         if ($this->app->resolved(AuthorizationServer::class)) {
             $this->enableExmentGrants($this->app->make(AuthorizationServer::class));
         }
+
+        // Passport's own token route (POST oauth/token): the middleware of Exment's token route too
+        $this->app->booted(function () {
+            static::addMiddlewareToPassportTokenRoute();
+        });
+    }
+
+    /**
+     * The path of Passport's own token route ("oauth/token").
+     */
+    public static function passportTokenPath(): string
+    {
+        return trim(strval(config('passport.path', 'oauth')), '/') . '/token';
+    }
+
+    /**
+     * Add the middleware of Exment's token route to Passport's own one (registered by Passport
+     * with "throttle" only). Nothing else of the route changes. Not when the routes are cached
+     * (they were cached with it) or when Exment's route is at the same URL (no prefix).
+     *
+     * @return \Illuminate\Routing\Route|null the route of Passport, when it is there
+     */
+    public static function addMiddlewareToPassportTokenRoute()
+    {
+        $routes = app('router')->getRoutes();
+        if (!$routes instanceof \Illuminate\Routing\RouteCollection) {
+            return null;
+        }
+        $path = static::passportTokenPath();
+        foreach ($routes->getRoutes() as $route) {
+            if (trim($route->uri(), '/') !== $path || !in_array('POST', $route->methods(), true)) {
+                continue;
+            }
+            if (ltrim($route->getActionName(), '\\') !== \Laravel\Passport\Http\Controllers\AccessTokenController::class . '@issueToken') {
+                continue;
+            }
+            if (!in_array(static::PASSPORT_TOKEN_MIDDLEWARE, $route->middleware(), true)) {
+                $route->middleware(static::PASSPORT_TOKEN_MIDDLEWARE);
+            }
+            return $route;
+        }
+        return null;
     }
 
     /**

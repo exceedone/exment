@@ -297,6 +297,10 @@ class LogOperation extends BaseLogOperation
     public static function getHideColumnsByPath(string $path): array
     {
         $columns = static::getHideColumns();
+        // Passport's own token route ("oauth/token") is masked as Exment's (admin/oauth/token)
+        if (strtolower(trim($path, '/')) === \Exceedone\Exment\Providers\RouteOAuthServiceProvider::passportTokenPath()) {
+            $path = ltrim(admin_base_path('oauth/token'), '/');
+        }
         foreach (static::getHideColumnsByUri() as $pattern => $keys) {
             if (Str::is(ltrim(admin_base_path($pattern), '/'), trim($path, '/'))) {
                 $columns = array_merge($columns, (array)$keys);
