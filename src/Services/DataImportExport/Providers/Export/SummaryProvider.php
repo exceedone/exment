@@ -12,6 +12,16 @@ class SummaryProvider extends ViewProvider
         return null;
     }
 
+    /**
+     * The values of a summary are its groups and their counts and sums, whatever the type of their column: as before.
+     *
+     * @return array<int, int>
+     */
+    public function textColumnIndexes(): array
+    {
+        return [];
+    }
+
     // @phpstan-ignore-next-line
     protected function appendBodyItemOptions(array $options, $index)
     {

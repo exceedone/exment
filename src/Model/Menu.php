@@ -332,7 +332,15 @@ class Menu extends AdminMenu implements Interfaces\TemplateImporterInterface
         // the titles of the menus Exment made, in the language of the user (the rows are the same
         // for every user, and may come from the cache). Not for the export of a template and the
         // import, which need the stored texts.
-        return $this->withHidden ? $nodes : MenuTitle::localizeRows($nodes);
+        // Also on the pages where the names are as stored (NameLocales::OFF_PATHS: the menu
+        // settings, the table settings...): the left menu is only shown there, never saved, and
+        // showed the stored title of a group while the other pages showed its name in the language.
+        if ($this->withHidden) {
+            return $nodes;
+        }
+        return \Exceedone\Exment\Services\NameLocales::shown(function () use ($nodes) {
+            return MenuTitle::localizeRows($nodes);
+        });
     }
 
     /**

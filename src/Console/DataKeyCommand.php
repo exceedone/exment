@@ -10,6 +10,7 @@ use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviderException;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviders;
+use Exceedone\Exment\Services\Encryption\UsedDataKeys;
 use Illuminate\Console\Command;
 
 /**
@@ -69,11 +70,25 @@ class DataKeyCommand extends Command
             $this->error('The keys cannot be read now: ' . DataKeys::unavailable());
             return 1;
         }
+        // never the id of a key that stored values use (a lost key too)
         try {
-            $key = KeyProviders::make()->generate(DataKeys::nextId());
+            $used = UsedDataKeys::ids();
+        } catch (\Throwable $e) {
+            // not installed yet (no database): no stored value
+            $used = [];
+            $this->warn('The stored values could not be looked at (' . class_basename($e) . '): if values were encrypted before, check that the new id is not one of their keys (exment:data-key status).');
+        }
+        $id = DataKeys::nextId($used);
+        try {
+            $key = KeyProviders::make()->generate($id);
         } catch (KeyProviderException $e) {
             $this->error($e->getMessage());
             return 1;
+        }
+        $missing = array_values(array_diff($used, array_keys($before)));
+        if (count($missing) > 0) {
+            $this->warn('The new key is ' . $id . ': ' . implode(', ', $missing) . ' are not given again, because stored encrypted values use them.');
+            $this->warn('Those keys are not in the keys of now: the values cannot be read without them. Put them back from your copy of the keys (see exment:data-key status).');
         }
         $this->line(KeyProviders::isEnv()
             ? 'Put this first in DATA_ENCRYPTION_KEYS of .env (the keys there now after it):'

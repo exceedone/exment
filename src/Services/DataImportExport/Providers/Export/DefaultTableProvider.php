@@ -133,6 +133,25 @@ class DefaultTableProvider extends ProviderBase
     }
 
     /**
+     * The custom columns of a text type (ProviderBase::isTextColumnType), placed after the first columns.
+     *
+     * @return array<int, int>
+     */
+    public function textColumnIndexes(): array
+    {
+        list($firstColumns, $custom_columns) = $this->getColumnDefines();
+        $indexes = [];
+        $index = count($firstColumns);
+        foreach ($custom_columns as $column) {
+            if (static::isTextColumnType(array_get($column, 'column_type'))) {
+                $indexes[] = $index;
+            }
+            $index++;
+        }
+        return $indexes;
+    }
+
+    /**
      * get export headers
      * contains custom column name, column view name
      */
@@ -319,6 +338,11 @@ class DefaultTableProvider extends ProviderBase
                 // if select table and has select_export_column_id, change value
                 elseif (ColumnType::isSelectTable(array_get($column, 'column_type'))) {
                     return $this->getSelectTableExportValue($column, $value);
+                }
+
+                // a decimal stored by an earlier version in the exponent form ("5.0E-5"): its plain digits
+                elseif (in_array(array_get($column, 'column_type'), [ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+                    return \Exceedone\Exment\Services\DecimalText::plainIfExponent($value);
                 }
             }
 

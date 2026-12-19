@@ -553,3 +553,64 @@ test('the fixture is the build that reads widths as described (so the counts mea
     assert.match(switchSource, /prototype\._width=function\(\)\{[^}]*this\.\$on\.width\(\),this\.\$off\.width\(\)/);
     assert.match(switchSource, /this\.\$wrapper\.is\(":visible"\)\?t\(\):e=i\.setInterval\(/);
 });
+
+test('a read-only switch: Space and a click on its checkbox (or on the label of the field) do not change it', async () => {
+    const html = '<form><label for="ro">read-only</label>'
+        + '<table class="table has-many-table"><tbody><tr>'
+        + cell('col0', 0, 'checked readonly id="ro"')
+        + cell('col1', 0, 'checked')
+        + '</tr></tbody></table>'
+        // a switch that is not made (a script stopped before it): the plain checkbox
+        + '<input type="checkbox" class="plain la_checkbox" data-onvalue="1" data-offvalue="0" checked readonly/><input type="hidden" class="plain" name="plain" value="1"/>'
+        + '</form>';
+    const run = (p) => { p.init('.col0.la_checkbox'); p.init('.col1.la_checkbox'); };
+    // Space on a checkbox: the browser checks it with a click when the key is not stopped
+    const space = (p, el) => {
+        const down = new p.window.KeyboardEvent('keydown', { key: ' ', keyCode: 32, bubbles: true, cancelable: true });
+        el.dispatchEvent(down);
+        const up = new p.window.KeyboardEvent('keyup', { key: ' ', keyCode: 32, bubbles: true, cancelable: true });
+        el.dispatchEvent(up);
+        if (!down.defaultPrevented && !up.defaultPrevented) {
+            el.click();
+        }
+        return down.defaultPrevented;
+    };
+    const state = (p, selector) => {
+        const $input = p.$(selector);
+        const sw = $input.closest('.bootstrap-switch');
+        return [$input.prop('checked'), (sw.length ? sw : $input).next().val(), sw.length ? $input.bootstrapSwitch('state') : null];
+    };
+
+    // the library alone: the read-only switch is turned off and NO is posted (what was seen)
+    const before = build(false, html, run);
+    await before.tick(60);
+    before.$('#ro')[0].focus();
+    space(before, before.$('#ro')[0]);
+    assert.deepEqual(state(before, '#ro'), [false, '0', false]);
+
+    // with switch_init.js
+    const after = build(true, html, run);
+    await after.tick(60);
+    const ro = after.$('#ro')[0];
+    ro.focus();
+    assert.equal(space(after, ro), true, 'Space is stopped');
+    assert.deepEqual(state(after, '#ro'), [true, '1', true]);
+    ro.click();
+    after.$('label[for="ro"]')[0].click();
+    assert.deepEqual(state(after, '#ro'), [true, '1', true]);
+    assert.equal(after.events.switchChange, 0);
+    assert.equal(after.events.hiddenChange, 0);
+    // the plain checkbox (no switch) that is read-only
+    after.$('input.plain.la_checkbox')[0].click();
+    assert.deepEqual(state(after, 'input.plain.la_checkbox'), [true, '1', null]);
+
+    // a switch that is not read-only still turns with Space (a click on its checkbox)
+    const rw = after.$('input.col1.la_checkbox')[0];
+    assert.equal(space(after, rw), false);
+    assert.deepEqual(state(after, 'input.col1.la_checkbox'), [false, '0', false]);
+
+    // the data linkage still sets the value of a read-only switch
+    after.$('#ro').bootstrapSwitch('toggleReadonly').bootstrapSwitch('state', false).bootstrapSwitch('toggleReadonly');
+    assert.deepEqual(state(after, '#ro'), [false, '0', false]);
+    assert.equal(after.$('#ro').attr('readonly') !== undefined, true);
+});

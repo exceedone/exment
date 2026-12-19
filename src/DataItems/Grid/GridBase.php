@@ -394,7 +394,7 @@ SCRIPT);
      */
     public static function setFilterFields(&$form, $custom_table, $is_aggregate = false, $custom_view = null)
     {
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
         $targetOptions = static::appendStoredTargetOptions($custom_table->getColumnsSelectOptions(
             [
                 'append_table' => true,
@@ -552,7 +552,7 @@ SCRIPT);
      */
     public static function setSortFields(&$form, $custom_table, $include_parent = false, $custom_view = null)
     {
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
 
         // sort setting
         $form->hasManyTable('custom_view_sorts', exmtrans("custom_view.custom_view_sorts"), function ($form) use ($custom_table, $include_parent, $custom_view) {

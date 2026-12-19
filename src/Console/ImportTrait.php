@@ -38,7 +38,8 @@ trait ImportTrait
 
             return false;
         });
-        return $files;
+        // keys from 0 without holes: the commands number the files with them
+        return array_values($files);
     }
 
 

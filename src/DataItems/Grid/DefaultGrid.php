@@ -489,6 +489,12 @@ class DefaultGrid extends GridBase
                 $eloquent->setSearchQueryOrWhere($model, $input, ['searchDocument' => true,]);
             }
         }, 'left');
+        // a word searched on a table with nothing to search: say so next to the box
+        if (!$ajax) {
+            $grid->tools(function (Grid\Tools $tools) {
+                $tools->append(new GridTools\GridSearchNoTarget($this->custom_table, !$this->modal), 'left');
+            });
+        }
 
         $grid->filter(function ($filter) use ($ajax) {
             $filter->disableIdFilter();
@@ -1134,7 +1140,7 @@ class DefaultGrid extends GridBase
             'ignore_multiple_refer' => true,
         ], $column_options);
 
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
 
         $form->hasManyTable('custom_view_grid_filters', exmtrans("custom_view.custom_view_grid_filters"), function ($form) use ($custom_table, $column_options, $custom_view) {
             $targetOptions = static::appendStoredTargetOptions(
