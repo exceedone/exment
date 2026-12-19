@@ -383,10 +383,42 @@ abstract class CustomValue extends ModelBase
         return $this->storageReadsPhysical;
     }
 
-    /** Whether `value` was assigned in memory since the row was loaded (raw text compare). */
+    /**
+     * Whether `value` was assigned in memory since the row was loaded. The same text: no (the usual case, no decoding).
+     * A different text is compared decoded: the same JSON written another way (MySQL gives a JSON column back with
+     * spaces, `{"a": 1}`, while Exment encodes `{"a":1}`) is no change.
+     */
     public function valueChangedInMemory(): bool
     {
-        return ($this->attributes['value'] ?? null) !== ($this->original['value'] ?? null);
+        $current = $this->attributes['value'] ?? null;
+        $original = $this->original['value'] ?? null;
+        if ($current === $original) {
+            return false;
+        }
+        if (!is_string($current) || !is_string($original)) {
+            return true;
+        }
+        // MySQL also gives the keys of a JSON object back in its own order: compared without the order of the keys
+        return static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($current))
+            !== static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($original));
+    }
+
+    /**
+     * A decoded JSON value with the keys of its objects sorted (a list keeps its order).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected static function sortedJson($value)
+    {
+        if (!is_array($value)) {
+            return $value;
+        }
+        $sorted = array_map(fn ($v) => static::sortedJson($v), $value);
+        if (!array_is_list($sorted)) {
+            ksort($sorted);
+        }
+        return $sorted;
     }
 
     /** @return \Exceedone\Exment\Services\Storage\DualWriteContext|null */
