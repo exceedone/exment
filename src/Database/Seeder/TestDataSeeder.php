@@ -1067,6 +1067,9 @@ class TestDataSeeder extends Seeder
             }
             System::clearCache();
             System::clearRequestSession();
+            // the model returned (and kept by the callbacks of the tables made after it, e.g. the parent of a child
+            // table) reads its storage state again: the keys of its columns (ValueKey, ShadowlessQuery) follow it
+            $custom_table->refresh();
         }
 
 

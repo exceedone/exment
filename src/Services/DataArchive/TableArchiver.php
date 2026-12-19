@@ -435,9 +435,9 @@ class TableArchiver
                 // the names in the language it was written in, also for the language of now
                 file_put_contents($dir . '/lang/' . \App::getLocale() . '/lang.json', strval($zip->getFromName('definition/lang/' . $locale . '/lang.json')));
             });
-            // JSON whatever EXMENT_STORAGE_NEW_TABLE_MODE says: the rows below are written straight into the
-            // value table (no typed columns are filled)
-            $importer = (new TemplateImporter())->setStorageMode(\Exceedone\Exment\Enums\StorageMode::JSON);
+            // as a new table of the site is made (EXMENT_STORAGE_NEW_TABLE_MODE; in typed columns, physical only by
+            // default in 8.0): the rows below are put in with their typed columns (StorageBulkWrite)
+            $importer = (new TemplateImporter())->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT);
             $json = $importer->getMergeJson(strval(file_get_contents($work . '/definition/config.json')), ['basePath' => $work . '/definition']);
             $importer->import($json);
             \Exceedone\Exment\Model\System::clearRequestSession();
@@ -455,7 +455,18 @@ class TableArchiver
             $put = [];
             $flush = function () use (&$chunk, &$inserted, &$put, $db) {
                 if (count($chunk) > 0) {
-                    DB::table($db)->insert($chunk);
+                    $rows = $chunk;
+                    // a table made in typed columns gets them from the values of the archive, as the rows put back
+                    // into a table are (DataArchiver::restore); a JSON table: the INSERT as before
+                    \Exceedone\Exment\Services\Storage\StorageBulkWrite::run($db, function () use ($db, $rows) {
+                        return DB::table($db)->insert($rows);
+                    }, null, function ($storageTable) use ($db, $rows) {
+                        foreach ($rows as $row) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $db, $row['id']);
+                        }
+                    }, function ($storageTable) use ($db, $rows) {
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::insertRows($storageTable, $db, $rows);
+                    });
                     $inserted += count($chunk);
                     foreach ($chunk as $row) {
                         $put[] = $row['id'];

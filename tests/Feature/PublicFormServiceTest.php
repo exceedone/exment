@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\PublicFormService;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
@@ -173,8 +174,9 @@ class PublicFormServiceTest extends FeatureTestBase
 
         $this->post($form->getUrl('create'), $this->formData($form, ['text' => 'sent from a web site', 'odd_even' => 'typed by the visitor']))->assertStatus(200);
         $this->assertSame($before + 1, $model->query()->count());
-        $row = $model->query()->where('value->text', 'sent from a web site')->first();
-        $this->assertNotNull($row, strval(json_encode($model->query()->orderByDesc('id')->limit(2)->get())));
+        // the key of the column (its typed column on a table without the JSON copy: physical only)
+        $row = $model->query()->where(ValueKey::of($this->table(), 'text'), 'sent from a web site')->first();
+        $this->assertNotNull($row, strval(json_encode($model->query()->orderByDesc('id')->limit(2)->get()->toArray())));
         $this->assertSame('from the web', $row->getValue('odd_even'));
         $this->assertSame('from the web', $saw);
 
