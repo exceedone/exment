@@ -69,6 +69,9 @@ class StorageAutoIndexViewsTest extends FeatureTestBase
 
     public function testViewsDecideTheCandidatesAndTheBudgetStillBoundsThem(): void
     {
+        // the text columns as before 8.0 GA: on the JSON shadow (with exment.storage_text_on_pcol on they are indexed
+        // too: StorageTextOnTypedColumnTest)
+        config(['exment.storage_text_on_pcol' => false]);
         config(['exment.storage_auto_index_budget' => 40]);
         $table = $this->newTable('hyb_idx_' . substr(md5((string)microtime(true)), 0, 8), [
             ['sorted', ColumnType::INTEGER, []],        // a view sorts by it, but it is not sortable: never applied

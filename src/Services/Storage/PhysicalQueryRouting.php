@@ -18,7 +18,8 @@ use Exceedone\Exment\Model\CustomTable;
  * shadow, which is complete and synchronized in physical_read - an explicit choice, not a guess:
  *   - multi-valued columns (always JSON, R2);
  *   - string types (text/textarea/editor/url, email/select/valtext/auto_number/boolean,
- *     file/image): collation of typed strings is open (D-6);
+ *     file/image): collation of typed strings is open (D-6) - with exment.storage_text_on_pcol on they are read
+ *     from the typed column for every purpose, as recommended for D-6 (PhysicalTextSearch);
  *   - NULL_CHECK: empty semantics of a cell held only in value_original is open (D-3);
  *   - LOOKUP: coercion of a typed input to a typed column is not designed (§15.11.2);
  *   - UNIQUE: duplicate normalization on typed values is open (§15.11.11);
@@ -44,11 +45,30 @@ final class PhysicalQueryRouting
     ];
 
     /**
+     * The purposes a text column is read from its typed column for, with exment.storage_text_on_pcol on
+     * (PhysicalTextSearch, D-6 as recommended): every purpose. NULL_CHECK keeps `IS NULL` (the same on both sides but
+     * for a JSON null, see PhysicalTextSearch); LOOKUP and UNIQUE compare text with text; CONTAINS of a single value
+     * matches the same text (whereInArrayString).
+     */
+    private const TEXT_PURPOSES = [
+        CustomColumn::QUERY_PURPOSE_GENERAL,
+        CustomColumn::QUERY_PURPOSE_SORT,
+        CustomColumn::QUERY_PURPOSE_CAST,
+        CustomColumn::QUERY_PURPOSE_NULL_CHECK,
+        CustomColumn::QUERY_PURPOSE_LOOKUP,
+        CustomColumn::QUERY_PURPOSE_CONTAINS,
+        CustomColumn::QUERY_PURPOSE_UNIQUE,
+    ];
+
+    /**
      * The typed column of $column for $purpose, or null to keep the existing key.
+     * A text column (exment.storage_text_on_pcol on, PhysicalTextSearch::key): the typed column for a column with the
+     * search index, `pcol_<suuid> COLLATE utf8mb4_bin` for one without (the same result as the JSON side).
      */
     public static function keyFor(CustomColumn $column, string $purpose): ?string
     {
-        if (!in_array($purpose, self::ROUTED_PURPOSES, true)) {
+        $typedPurpose = in_array($purpose, self::ROUTED_PURPOSES, true);
+        if (!$typedPurpose && !(in_array($purpose, self::TEXT_PURPOSES, true) && PhysicalTextSearch::enabled())) {
             return null;
         }
         $table = $column->custom_table_cache;
@@ -56,10 +76,37 @@ final class PhysicalQueryRouting
             return null;
         }
         $type = PhysicalColumnType::of($column);
+        if ($type === null) {
+            return null;
+        }
+        if (!static::isRoutedType($type)) {
+            return static::textKey($column, boolval($column->index_enabled));
+        }
+        return $typedPurpose ? PhysicalNaming::stagingColumn($column) : null;
+    }
+
+    /**
+     * The key of a text column on its typed column (PhysicalTextSearch::key), or null (the switch off, not a text
+     * column, not a table reading physical, or the typed column not ready). $indexed: compared as the column with the
+     * search index compares (its generated column's collation); false: as `value->column` compares (binary).
+     */
+    public static function textKey(CustomColumn $column, bool $indexed): ?string
+    {
+        return PhysicalTextSearch::key($column, $indexed);
+    }
+
+    /**
+     * keyFor() for the callers that handle a typed value (a number, a date, an id, yes/no): null for a text column,
+     * which is compared with its text as on the JSON side (an empty text '' is a value there, a search value is not
+     * converted).
+     */
+    public static function typedKeyFor(CustomColumn $column, string $purpose): ?string
+    {
+        $type = PhysicalColumnType::of($column);
         if ($type === null || !static::isRoutedType($type)) {
             return null;
         }
-        return PhysicalNaming::stagingColumn($column);
+        return static::keyFor($column, $purpose);
     }
 
     /**

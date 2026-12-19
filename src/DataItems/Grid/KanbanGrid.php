@@ -2099,7 +2099,7 @@ class KanbanGrid extends GridBase
      */
     protected function readsTypedColumn($custom_column): bool
     {
-        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
+        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::typedKeyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
     }
 
     /**
