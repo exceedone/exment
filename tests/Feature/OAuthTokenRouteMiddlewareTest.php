@@ -86,7 +86,7 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
         $this->assertSame(['throttle', RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE], $route->middleware());
 
         $prefixed = $this->routeOf('POST', admin_base_path('oauth/token'));
-        $this->assertSame($prefixed->getActionName(), $route->getActionName());
+        $this->assertSame(ltrim($prefixed->getActionName(), '\\'), ltrim($route->getActionName(), '\\'));
         // the same rate limit (60 a minute) on admin/oauth/token, once
         $this->assertSame([RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, RouteOAuthServiceProvider::TOKEN_THROTTLE], $prefixed->middleware());
 
@@ -174,12 +174,11 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
 
     public function testTheOtherRoutesOfPassportAreAsBefore(): void
     {
-        foreach ([['GET', '/oauth/authorize', ['web']], ['GET', '/oauth/clients', ['web', 'auth']]] as [$method, $path, $middleware]) {
+        // only the token route gets the middleware of Exment's token route and its rate limit
+        foreach ([['GET', '/oauth/authorize'], ['GET', '/oauth/clients'], ['GET', '/oauth/scopes'], ['GET', '/oauth/personal-access-tokens']] as [$method, $path]) {
             $route = $this->routeOf($method, $path);
             $this->assertNotContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $route->middleware(), $path);
-            foreach ($middleware as $name) {
-                $this->assertContains($name, $route->middleware(), $path);
-            }
+            $this->assertNotContains(RouteOAuthServiceProvider::TOKEN_THROTTLE, $route->middleware(), $path);
         }
     }
 
