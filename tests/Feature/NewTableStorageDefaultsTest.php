@@ -251,8 +251,9 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         $page->assertSee('name="storage_new_table_mode"', false);
         // only the two choices: no empty one (it was offered, and choosing it kept the saved value)
         $this->assertSame(1, preg_match('/<select[^>]*name="storage_new_table_mode"[^>]*>(.*?)<\/select>/su', strval($page->getContent()), $m));
-        $this->assertSame(2, preg_match_all('/<option /u', $m[1]));
-        $this->assertStringNotContainsString('value=""', $m[1]);
+        $select = $m[1] ?? '';
+        $this->assertSame(2, preg_match_all('/<option /u', $select));
+        $this->assertStringNotContainsString('value=""', $select);
         $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => 'json']))
             ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
         $this->reload();
