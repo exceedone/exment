@@ -98,6 +98,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 if ($column->index_enabled) {
                     $keys['getIndexQueryKey'] = $column->getIndexQueryKey(false);
                     $keys['ColumnQueryKey::indexWithoutDdl'] = ColumnQueryKey::indexWithoutDdl($column)->expression();
+                    $keys['ColumnQueryKey::index'] = ColumnQueryKey::index($column)->expression();
                 }
                 foreach ($keys as $label => $key) {
                     if ($mode === 'cleaned') {
@@ -152,6 +153,16 @@ class StorageShadowlessReadersTest extends ApiTestBase
         $this->assertCount(count(self::ROWS), $this->idsOf($cleaned, $cleaned->getValueModel()->query()->whereNull($this->column($cleaned, 'empty')->getQueryKey())));
         $this->assertSame([1], $this->rowsWhere($cleaned, fn ($t) => ValueKey::of($t, 'text'), 'Alpha'), 'the text compares as the JSON path (binary)');
         $this->assertSame([], $this->rowsWhere($cleaned, fn ($t) => ValueKey::of($t, 'text'), 'Gamma'));
+
+        // the index column of a read (the API query-column, the calendar, the mail logs, ...): the indexed columns
+        foreach ([['code', 'C-2'], ['num', 10]] as [$name, $search]) {
+            $this->assertSame(
+                $this->rowsWhere($physical, fn ($t) => ColumnQueryKey::index($this->column($t, $name))->expression(), $search),
+                $this->rowsWhere($cleaned, fn ($t) => ColumnQueryKey::index($this->column($t, $name))->expression(), $search),
+                "ColumnQueryKey::index $name = $search"
+            );
+            $this->assertSame([2], $this->rowsWhere($cleaned, fn ($t) => $this->column($t, $name)->getIndexQueryKey(), $search), "getIndexQueryKey $name");
+        }
 
         // a sum of a number
         $this->assertEquals(11, $physical->getValueModel()->query()->sum($this->column($physical, 'int')->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_CAST)));
