@@ -423,6 +423,33 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * A copy of the row not saved yet (the form of a new row made from another: create?copy_id=). The `value` of a new
+     * row is the JSON being written; on a table whose JSON keeps no copy of the single-valued columns, the copy gets
+     * them from the typed columns the row was loaded with (loadedValue, as the JSON copy would hold them), and not the
+     * typed columns themselves: the save of the copy writes them from its JSON. Every other table: as before.
+     *
+     * @param array<int, string>|null $except
+     * @return static
+     */
+    public function replicate(?array $except = null)
+    {
+        $copy = parent::replicate($except);
+        if (!$this->exists || !\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $copy;
+        }
+        $value = $this->loadedValue();
+        foreach (\Exceedone\Exment\Services\Storage\PublicValueResolver::plan($this->custom_table)['typed'] as $c) {
+            unset($copy->attributes[$c['pcol']]);
+        }
+        unset($copy->attributes[\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL]);
+        if (array_key_exists('value', $copy->attributes)) {
+            $copy->attributes['value'] = $value === null ? null : $this->encodeStorageJson($value);
+        }
+        $copy->publicValueMemo = null;
+        return $copy;
+    }
+
+    /**
      * The "before" of the revision: on a table whose JSON keeps no copy of a single-valued column, the value the row
      * was loaded with is completed from its typed columns (ShadowlessRead), as the JSON copy would have it.
      *
