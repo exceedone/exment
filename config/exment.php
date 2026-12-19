@@ -1553,18 +1553,33 @@ return [
     | Hybrid storage: text columns on the typed columns (D-6, not decided yet)
     |--------------------------------------------------------------------------
     |
-    | Off (the default): nothing changes. A table with typed columns filters, sorts and groups its text
-    | columns (text, select, email, file...) by the JSON side, and a typed text column is created with the
-    | default collation of the table.
-    | On (MySQL / MariaDB only): those are read from the typed column, with the result of the JSON side
+    | On (the default; MySQL / MariaDB only): a table with typed columns reads its text columns (text,
+    | select, email, file...) from the typed column, with the result of the JSON side
     | (Services\Storage\PhysicalTextSearch): a column with the search index compares with the collation of
     | its index column, one without it as binary (COLLATE utf8mb4_bin); a new typed text column is created
     | with that collation, and gets an index (mediumtext: its first 255 characters). A table converted
     | before keeps the JSON side for its indexed text columns until `php artisan
     | exment:storage-text-collation` changes the collation of its typed text columns.
+    | Off (EXMENT_STORAGE_TEXT_ON_PCOL=false): as before 8.0 GA - the text columns are read from the JSON
+    | side, and a typed text column is created with the default collation of the table.
     |
     */
-    'storage_text_on_pcol' => env('EXMENT_STORAGE_TEXT_ON_PCOL', false),
+    'storage_text_on_pcol' => env('EXMENT_STORAGE_TEXT_ON_PCOL', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: a text cell whose JSON is null (D-3)
+    |--------------------------------------------------------------------------
+    |
+    | Only with storage_text_on_pcol on. Off (the default): a text cell whose JSON value is null (only a
+    | row written from outside Exment has one: every screen, the API and the import remove the key) is
+    | NULL in its typed column - "empty", not in "not equal", sorted first. The JSON side reads it as the
+    | text 'null'. On: the typed column holds the text 'null' (and value_original keeps the null), so the
+    | results are those of the JSON side; `php artisan exment:storage-text-collation` writes the rows
+    | written before.
+    |
+    */
+    'storage_json_null_as_text' => env('EXMENT_STORAGE_JSON_NULL_AS_TEXT', false),
 
     /*
     |--------------------------------------------------------------------------

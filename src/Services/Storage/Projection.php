@@ -10,7 +10,8 @@ use Exceedone\Exment\Model\CustomTable;
  * value_original object of the cells typed storage cannot reconstruct. A pure function of the
  * JSON - the same for the model dual-write, the set-based writes and the backfill.
  *
- * null and absent are the same cell (V-2 / V-6): typed NULL, no value_original entry.
+ * null and absent are the same cell (V-2 / V-6): typed NULL, no value_original entry - except a text cell
+ * whose JSON is null with PhysicalTextSearch::jsonNullAsText() (D-3): the text 'null', value_original null.
  * Multi-valued columns and keys that are not columns of the table are not projected (JSON only).
  */
 final class Projection
@@ -118,6 +119,13 @@ final class Projection
     {
         $value = array_key_exists($name, $json) ? $json[$name] : null;
         if ($value === null) {
+            if (array_key_exists($name, $json) && PhysicalTextSearch::isTextType($type) && PhysicalTextSearch::jsonNullAsText()) {
+                // D-3, switchable: a text cell whose JSON is null holds the text the JSON side reads ('null'); the
+                // public value stays null through value_original
+                $this->typed[$pcol] = PhysicalTextSearch::JSON_NULL_TEXT;
+                $this->original[$name] = null;
+                return;
+            }
             $this->typed[$pcol] = null;
             return;
         }
