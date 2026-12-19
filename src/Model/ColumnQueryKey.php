@@ -81,7 +81,8 @@ final class ColumnQueryKey
     {
         // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
         // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexColumnName();
+        $expression = ($column instanceof CustomColumn ? \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) : null)
+            ?? $column->getIndexColumnName();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -92,7 +93,8 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexColumnName(false);
+        // the name of the index column itself (Dashboard\ColumnOptions builds the name of its index from it)
+        $expression = $column->getIndexColumnName(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
