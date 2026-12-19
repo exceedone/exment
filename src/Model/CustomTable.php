@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportValidationDescriptors;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator\EmptyRule;
 use Exceedone\Exment\Validator\CustomValueRule;
 use Exceedone\Exment\ColumnItems\WorkflowItem;
@@ -2449,7 +2450,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 if ($custom_column->index_enabled) {
                     $databaseKeyName = ColumnQueryKey::index($custom_column)->expression();
                 } else {
-                    $databaseKeyName = ColumnQueryKey::json($matches[1], $this)->expression();
+                    $databaseKeyName = ValueKey::of($this, $matches[1]);
                 }
             } else {
                 $databaseKeyName = $keyName;
@@ -4617,18 +4618,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 $item->custom_table->table_name == SystemTableName::MAIL_SEND_LOG) {
                 continue;
             }
-            // $item is the referencing CustomColumn; its table is only resolved on demand
-            $key = $item instanceof CustomColumn ? ColumnQueryKey::json($item) : ColumnQueryKey::json($column_name);
+            // $item is the referencing CustomColumn; its table is not looked up here
+            $key = ValueKey::of(null, $item instanceof CustomColumn ? $item : $column_name);
             // a multi-value column holds a list: match each element, not the list text
             // referencing rows count whoever may view them: the answer is only a yes/no, no row detail is returned
             $query = $model::withoutGlobalScope(CustomValueModelScope::class);
             if ($item instanceof CustomColumn && boolval($item->getOption('multiple_enabled'))) {
-                if ($query->whereInArrayString($key->expression(), array_map('strval', toArray($list)))->exists()) {
+                if ($query->whereInArrayString($key, array_map('strval', toArray($list)))->exists()) {
                     return true;
                 }
                 continue;
             }
-            if ($query->whereIn($key->expression(), $list)->exists()) {
+            if ($query->whereIn($key, $list)->exists()) {
                 return true;
             }
         }
