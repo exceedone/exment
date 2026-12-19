@@ -400,8 +400,57 @@ final class NewTableStorage
             return null;
         }
 
-        $initializer->initialize($table, $actorUserId, false, $physicalOnly);
+        try {
+            $initializer->initialize($table, $actorUserId, false, $physicalOnly);
+        } catch (\Throwable $ex) {
+            // the table is not left closed to its data: back to a JSON table that takes rows (the reason goes on)
+            static::release([(string)$table->table_name]);
+            throw $ex;
+        }
         return null;
+    }
+
+    /**
+     * Release new tables left closed to their data (initializing, storage_mode json) by a creation that failed: back to
+     * JSON tables that take rows, with their empty typed columns dropped (PhysicalTableInitializer::cancel); when the
+     * cancel is refused (a row was written around Exment), the state alone goes back to JSON (the typed columns stay
+     * as orphans, never read). Kept in the storage history. Other tables are not touched.
+     *
+     * @param array<int, string> $tableNames
+     */
+    public static function release(array $tableNames): void
+    {
+        foreach ($tableNames as $name) {
+            try {
+                \Exceedone\Exment\Model\System::clearCache();
+                $table = CustomTable::getEloquent($name);
+                if (!($table instanceof CustomTable)) {
+                    continue;
+                }
+                $storage = TableStorage::fresh($table);
+                if ($storage->state() !== StorageState::INITIALIZING || $storage->mode() !== StorageMode::JSON) {
+                    continue;
+                }
+                try {
+                    app(PhysicalTableInitializer::class)->cancel($table, static::actor());
+                } catch (\Throwable $cancel) {
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($table) {
+                        $locked = TableStorage::lockedForTransition((int)$table->id);
+                        if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
+                            return;
+                        }
+                        $next = $locked->transitionTo(StorageState::JSON, StorageMode::JSON, true);
+                        if ($next !== null) {
+                            StorageAudit::record((int)$table->id, StorageState::INITIALIZING, StorageState::JSON, $locked->generation(), $next->generation(),
+                                ['operation' => 'initialize_released'], static::actor());
+                        }
+                    });
+                }
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] the new table ' . $name . ' could not be released after a failed creation: ' . get_class($ex));
+            }
+        }
+        \Exceedone\Exment\Model\System::clearCache();
     }
 
     /**

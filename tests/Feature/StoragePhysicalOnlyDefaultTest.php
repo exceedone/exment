@@ -337,6 +337,33 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     }
 
     /**
+     * An import that fails after it made its tables (they are claimed for their initialization) leaves no table closed
+     * to its data: they go back to JSON tables that take rows, and the error goes on (the screen shows it).
+     */
+    public function testAFailedImportLeavesNoInitializingTable(): void
+    {
+        $this->skipWhenForced();
+        $name = 'hyb_pod_x_' . $this->suffix();
+        $importer = new class () extends TemplateImporter {
+            protected function initializeCreatedAsPhysical(array $table_names, bool $byExment = false): void
+            {
+                throw new \Exceedone\Exment\Exceptions\StorageConversionException('the initialization failed (test)', []);
+            }
+        };
+        try {
+            $importer->setStorageMode(StorageMode::PHYSICAL)->import($this->template($name));
+            $this->fail('the import fails');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString('the initialization failed (test)', $ex->getMessage(), 'the reason goes on');
+        }
+        $table = $this->fresh($name);
+        $this->assertTrue(TableStorage::fresh($table)->isJson(), 'released: a JSON table');
+        $this->assertSame(0, DB::table('custom_tables')->where('table_name', $name)->where('storage_state', StorageState::INITIALIZING)->count(), 'not left initializing');
+        $id = $this->saveRow($table, ['title' => 'Alpha', 'amount' => 1]);
+        $this->assertSame('Alpha', $this->rawJson($table, $id)['title'] ?? null, 'it takes rows');
+    }
+
+    /**
      * A new table claimed for its initialization (right after the import made it, before its columns are finished)
      * refuses its data until it is published, then takes it: a row written meanwhile cannot leave it JSON.
      */
