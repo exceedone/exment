@@ -161,13 +161,24 @@ final class NewTableStorage
     public static function claimNewRows(bool $physicalOnly, \Closure $create)
     {
         $before = static::$pendingClaim;
+        $beforeNames = static::$claimedNames;
+        static::$claimedNames = [];
         static::$pendingClaim = static::claimOffered() ? ['physical_only' => $physicalOnly, 'once' => false] : null;
         try {
             return $create();
+        } catch (\Throwable $ex) {
+            // any failure after an INSERT (a transaction that MySQL / MariaDB committed with the DDL of a column is not
+            // rolled back): the tables it claimed are released, never left closed to their data
+            static::release(static::$claimedNames);
+            throw $ex;
         } finally {
             static::$pendingClaim = $before;
+            static::$claimedNames = $beforeNames;
         }
     }
+
+    /** @var array<int, string> the names of the rows claimed in the claimNewRows() that runs now */
+    private static $claimedNames = [];
 
     /**
      * The next custom_tables row inserted (only that one) is claimed as claimNewRows() does: for a screen whose INSERT
@@ -212,6 +223,7 @@ final class NewTableStorage
         $table->setAttribute('storage_mode', StorageMode::JSON);
         $table->setAttribute('storage_generation', 1);
         static::$claimedRows[spl_object_id($table)] = ['physical_only' => $claim['physical_only'] && StorageDefaults::driverSupported(), 'actor' => static::actor()];
+        static::$claimedNames[] = (string)$table->table_name;
     }
 
     /** CustomTable "created": the storage history of a row inserted initializing (what initialize() resumes from). */

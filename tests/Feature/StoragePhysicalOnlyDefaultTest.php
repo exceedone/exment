@@ -370,6 +370,54 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     }
 
     /**
+     * A template with a column type Exment does not know: refused with the reason, and no table is left closed to its
+     * data - the import stops before it makes anything; and a failure after an INSERT (a column that cannot be made)
+     * releases the tables the import claimed (absent, or JSON tables that take rows).
+     */
+    public function testAnUnknownColumnTypeLeavesNoInitializingTable(): void
+    {
+        $this->skipWhenForced();
+        $suffix = $this->suffix();
+        $tgt = 'hyb_pod_bt_' . $suffix;
+        $new = 'hyb_pod_bn_' . $suffix;
+        $json = ['custom_tables' => [
+            ['table_name' => $tgt, 'table_view_name' => $tgt, 'description' => '', 'options' => [],
+                'custom_columns' => [['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []]]],
+            ['table_name' => $new, 'table_view_name' => $new, 'description' => '', 'options' => [],
+                'custom_columns' => [
+                    ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []],
+                    ['column_name' => 'odd', 'column_view_name' => 'odd', 'column_type' => 'no_such_type', 'options' => []],
+                ]],
+        ]];
+        try {
+            (new TemplateImporter())->setStorageMode(StorageMode::PHYSICAL)->import($json);
+            $this->fail('an unknown column type is refused');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString('no_such_type', $ex->getMessage(), 'the reason is told');
+        }
+        $this->assertSame(0, DB::table('custom_tables')->whereIn('table_name', [$tgt, $new])->count(), 'nothing was made');
+
+        // a failure after the INSERT of claimed rows (inside claimNewRows): they are released
+        $name = 'hyb_pod_bf_' . $suffix;
+        try {
+            NewTableStorage::claimNewRows(true, function () use ($name) {
+                CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => []]);
+                throw new \RuntimeException('a failure after the INSERT (test)');
+            });
+            $this->fail('the failure goes on');
+        } catch (\RuntimeException $ex) {
+            $this->assertSame('a failure after the INSERT (test)', $ex->getMessage());
+        }
+        $this->assertSame(0, DB::table('custom_tables')->where('table_name', $name)->where('storage_state', StorageState::INITIALIZING)->count(), 'not left initializing');
+        $table = $this->fresh($name);
+        $this->assertTrue(TableStorage::fresh($table)->isJson(), 'released: a JSON table');
+        $table->createTable();
+        $this->addColumn($table, 'title', ColumnType::TEXT);
+        $id = $this->saveRow($this->fresh($name), ['title' => 'Alpha']);
+        $this->assertSame('Alpha', $this->rawJson($this->fresh($name), $id)['title'] ?? null, 'it takes rows');
+    }
+
+    /**
      * A new table claimed for its initialization (right after the import made it, before its columns are finished)
      * refuses its data until it is published, then takes it: a row written meanwhile cannot leave it JSON.
      */

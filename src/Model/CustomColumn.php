@@ -616,6 +616,11 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         // Create index --------------------------------------------------
         $table = $this->custom_table_cache;
         $column_name = $this->column_name;
+        // a column type Exment does not know (a template made for another version or a plugin not installed): refused
+        // with what it is, not a call on nothing
+        if (is_null($this->column_item)) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException('Field type [' . strval($this->column_type) . '] does not exist (column ' . strval($column_name) . ').', ['column' => $column_name, 'column_type' => $this->column_type]);
+        }
         $column_type = $this->column_item->getVirtualColumnTypeName();
 
         //DB table name
