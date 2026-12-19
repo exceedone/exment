@@ -295,7 +295,7 @@ class SafetyCheckTargetTest extends FeatureTestBase
 
         \Artisan::call('exment:safetywatch');
 
-        $event = CustomTable::getEloquent('safety_check_event')->getValueQuery()->where('value->jma_event_id', 'quake-target')->first();
+        $event = CustomTable::getEloquent('safety_check_event')->getValueQuery()->where(\Exceedone\Exment\Services\Storage\ValueKey::of('safety_check_event', 'jma_event_id'), 'quake-target')->first();
         $this->assertNotNull($event);
         $this->assertSame(array_values(array_diff($this->allUserIds(), [$excluded])), $this->answeredUserIds($event->id));
     }
