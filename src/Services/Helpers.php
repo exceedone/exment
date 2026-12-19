@@ -1566,6 +1566,15 @@ if (!function_exists('canConnection')) {
      */
     function canConnection()
     {
+        // a command (artisan): a database host that does not answer fails within
+        // exment.db_connect_timeout seconds, not after the timeout of the OS; checked once in the
+        // command (a failure is kept by ConnectTimeout, also when the request session is cleared)
+        if (app()->runningInConsole() && !System::hasRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE)
+            && \Exceedone\Exment\Database\ConnectTimeout::probeOnce() !== null) {
+            System::setRequestSession(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE, false);
+            return false;
+        }
+
         // Use session. Not request session
         return System::cache(Define::SYSTEM_KEY_SESSION_CAN_CONNECTION_DATABASE, function () {
             // get all table names
@@ -1583,6 +1592,13 @@ if (!function_exists('hasTable')) {
      */
     function hasTable(string $table_name): bool
     {
+        // a command (artisan) whose check of the database failed (canConnection()): no table, at
+        // once. Asked, each connection waited for the timeout of the OS (the schedule of the
+        // plugins asks while the command boots)
+        if (app()->runningInConsole() && \Exceedone\Exment\Database\ConnectTimeout::failed() !== null) {
+            return false;
+        }
+
         // kept from one request to the next under the version of the schema (SchemaColumns).
         // Through the connection's own schema builder, so it follows whichever driver is configured
         // (MySQL, MariaDB, SQL Server) and its socket / SSL / read-write settings (e.g. the TLS CA AWS

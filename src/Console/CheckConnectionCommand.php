@@ -43,7 +43,8 @@ class CheckConnectionCommand extends AdminInstallCommand
      */
     public function handle()
     {
-        if (\ExmentDB::canConnection()) {
+        // a database host that does not answer: "Not Connected" within exment.db_connect_timeout seconds
+        if (\Exceedone\Exment\Database\ConnectTimeout::probeOnce() === null && \ExmentDB::canConnection()) {
             $this->line('Connected');
             return self::SUCCESS;
         }

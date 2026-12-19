@@ -103,6 +103,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Connect timeout of the database check
+    |--------------------------------------------------------------------------
+    |
+    | Seconds that the commands (exment:install, exment:update, exment:check-connection)
+    | and the database step of the web installer wait for the database to answer,
+    | before the message to check DB_* in .env. Only for this check (MySQL and
+    | MariaDB): the connection the site works with keeps its own settings.
+    | 0 or empty: no such check (the timeout of the OS, as before).
+    |
+    */
+    'db_connect_timeout' => env('EXMENT_DB_CONNECT_TIMEOUT', 5),
+
+    /*
+    |--------------------------------------------------------------------------
     | Tuning: server-wide buttons
     |--------------------------------------------------------------------------
     |
