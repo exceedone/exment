@@ -137,6 +137,96 @@ final class NewTableStorage
         return is_null($plugin) ? StorageMode::JSON : static::forPluginConfig((array)($plugin->options ?? []));
     }
 
+    /**
+     * @var array{physical_only: bool, once: bool}|null the custom_tables rows inserted now are inserted already closed
+     *      to their data (initializing), for NewTableStorage::apply() to initialize them (claimNewRows)
+     */
+    private static $pendingClaim = null;
+
+    /** @var array<int, array{physical_only: bool, actor: int|null}> the rows claimed by their INSERT, by spl_object_id */
+    private static $claimedRows = [];
+
+    /**
+     * Insert the custom_tables rows made by $create already in the state "initializing" (storage_mode json, generation
+     * 1), in the same INSERT, so that there is no time at which the new table is visible as a JSON table that takes
+     * rows: every read and write of its data before apply() publishes it answers 503 with Retry-After
+     * (TableInitializingException). A row written then would make the initialization refuse the table (it would stay
+     * JSON). System tables are not claimed (apply() decides them). Nothing is claimed where the typed columns are not
+     * offered.
+     *
+     * @template T
+     * @param \Closure(): T $create
+     * @return T
+     */
+    public static function claimNewRows(bool $physicalOnly, \Closure $create)
+    {
+        $before = static::$pendingClaim;
+        static::$pendingClaim = static::claimOffered() ? ['physical_only' => $physicalOnly, 'once' => false] : null;
+        try {
+            return $create();
+        } finally {
+            static::$pendingClaim = $before;
+        }
+    }
+
+    /**
+     * The next custom_tables row inserted (only that one) is claimed as claimNewRows() does: for a screen whose INSERT
+     * happens inside a form (CustomTableController).
+     */
+    public static function claimNextRow(bool $physicalOnly): void
+    {
+        static::$pendingClaim = static::claimOffered() ? ['physical_only' => $physicalOnly, 'once' => true] : null;
+    }
+
+    /** Forget a claimNextRow() that no INSERT used (the form was not saved). */
+    public static function forgetNextRow(): void
+    {
+        if (is_array(static::$pendingClaim) && static::$pendingClaim['once']) {
+            static::$pendingClaim = null;
+        }
+    }
+
+    private static function claimOffered(): bool
+    {
+        try {
+            return TableStorage::installed() && app(PhysicalTableInitializer::class)->isOffered();
+        } catch (\Throwable $ex) {
+            return false;
+        }
+    }
+
+    /** CustomTable "creating": a row inserted while a claim is pending is inserted initializing (claimNewRows). */
+    public static function creatingRow(CustomTable $table): void
+    {
+        $claim = static::$pendingClaim;
+        if (!is_array($claim)) {
+            return;
+        }
+        if ($claim['once']) {
+            static::$pendingClaim = null;
+        }
+        if (boolval($table->system_flg) || in_array((string)$table->table_name, array_values(\Exceedone\Exment\Enums\SystemTableName::toArray()), true)) {
+            return;
+        }
+        $table->setAttribute('storage_state', StorageState::INITIALIZING);
+        $table->setAttribute('storage_mode', StorageMode::JSON);
+        $table->setAttribute('storage_generation', 1);
+        static::$claimedRows[spl_object_id($table)] = ['physical_only' => $claim['physical_only'] && StorageDefaults::driverSupported(), 'actor' => static::actor()];
+    }
+
+    /** CustomTable "created": the storage history of a row inserted initializing (what initialize() resumes from). */
+    public static function createdRow(CustomTable $table): void
+    {
+        $key = spl_object_id($table);
+        if (!isset(static::$claimedRows[$key])) {
+            return;
+        }
+        $claim = static::$claimedRows[$key];
+        unset(static::$claimedRows[$key]);
+        StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, 0, 1,
+            array_merge(['operation' => 'initialize_physical', 'claimed_at_insert' => true], $claim['physical_only'] ? ['physical_only' => true] : []), $claim['actor']);
+    }
+
     /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
     public const SETTING = 'storage_new_table_mode';
 

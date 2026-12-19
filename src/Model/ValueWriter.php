@@ -66,6 +66,10 @@ final class ValueWriter
     {
         // because on value edit display, if before upload file and not upload again, don't post value.
         $value = $model->value;
+        // nothing given (a table without columns yet): an empty value, not an error
+        if (is_null($value)) {
+            $value = [];
+        }
         $original = json_decode_ex($model->getRawOriginal('value'), true);
         // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
         if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($model->custom_table)) {

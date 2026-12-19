@@ -443,7 +443,14 @@ class BlankFormBuilder
                 'all_user_viewable_flg' => '0',
                 'all_user_accessable_flg' => '0',
             ]);
-            $table->save();
+            // a new table to be made physical: its row is inserted closed to its data until it is initialized below
+            if (\Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode() === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+                \Exceedone\Exment\Services\Storage\NewTableStorage::claimNewRows(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller(), function () use ($table) {
+                    $table->save();
+                });
+            } else {
+                $table->save();
+            }
 
             // makes the table of the data (the columns alter it when they are saved)
             $table->createTable();

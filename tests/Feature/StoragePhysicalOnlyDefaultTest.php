@@ -264,6 +264,79 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     }
 
     /**
+     * The screen of the templates (POST template/import with a zip, as the browser sends it): when it answers, every
+     * table of the template exists with its columns, is cleaned and takes a POST of the API at once. The import runs
+     * inside that request.
+     */
+    public function testTheImportScreenAnswersWhenEveryTableIsReady(): void
+    {
+        $suffix = $this->suffix();
+        $names = ['hyb_pod_za_' . $suffix, 'hyb_pod_zb_' . $suffix];
+        $tables = [];
+        foreach ($names as $name) {
+            $tables[] = ['table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1],
+                'custom_columns' => [
+                    ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []],
+                    ['column_name' => 'amount', 'column_view_name' => 'amount', 'column_type' => ColumnType::INTEGER, 'options' => []],
+                ]];
+        }
+        $dir = storage_path('app/tmp/hyb_pod_zip_' . $suffix);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir);
+        $zipPath = $dir . '/template.zip';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true);
+        $zip->addFromString('config.json', (string)json_encode([
+            'template_name' => 'hyb_pod_zip_' . $suffix, 'template_view_name' => 'hyb_pod_zip_' . $suffix, 'description' => '',
+            'custom_tables' => $tables,
+        ]));
+        $zip->close();
+        try {
+            $upload = new \Illuminate\Http\UploadedFile($zipPath, 'template.zip', 'application/zip', null, true);
+            $this->post(admin_url('template/import'), ['upload_template' => $upload])->assertStatus(302);
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
+
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        foreach ($names as $name) {
+            $table = $this->fresh($name);
+            $this->assertNotNull(CustomColumn::getEloquent('amount', $table), "$name has its columns when the screen answers");
+            $this->assertStorage(StorageState::CLEANED, $table, "$name is ready when the screen answers");
+            $this->withHeaders(['Authorization' => "Bearer $token"])
+                ->post(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'Alpha', 'amount' => 3]])
+                ->assertStatus(201);
+        }
+    }
+
+    /**
+     * A new table to be made physical is inserted already closed to its data (initializing, in the same INSERT): a
+     * request before its initialization gets 503 with Retry-After from the API, never a table that takes rows.
+     */
+    public function testANewTableIsInsertedClosedToItsData(): void
+    {
+        $this->skipWhenForced();
+        $name = 'hyb_pod_n_' . $this->suffix();
+        NewTableStorage::claimNewRows(true, function () use ($name) {
+            CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => ['search_enabled' => 1]]);
+        });
+        $table = $this->fresh($name);
+        $this->assertSame([StorageMode::JSON, StorageState::INITIALIZING], [TableStorage::fresh($table)->mode(), TableStorage::fresh($table)->state()], 'inserted initializing');
+        $table->createTable();
+        $this->addColumn($table, 'title', ColumnType::TEXT);
+
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'Too early']])
+            ->assertStatus(503)->assertHeader('Retry-After');
+
+        $this->assertNull(NewTableStorage::apply($this->fresh($name), StorageMode::PHYSICAL, 1));
+        $this->assertStorage(StorageState::CLEANED, $this->fresh($name), 'published physical only, as the claim asked');
+        $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'Alpha']])
+            ->assertStatus(201);
+    }
+
+    /**
      * A new table claimed for its initialization (right after the import made it, before its columns are finished)
      * refuses its data until it is published, then takes it: a row written meanwhile cannot leave it JSON.
      */

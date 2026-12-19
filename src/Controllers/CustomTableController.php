@@ -453,6 +453,10 @@ class CustomTableController extends AdminControllerBase
 
         $form->saving(function (Form $form) {
             $this->exists = $form->model()->exists;
+            // a new table to be made physical: its row is inserted closed to its data until it is initialized below
+            if (!$this->exists && \Exceedone\Exment\Services\Storage\NewTableStorage::resolve(request()->get('storage_mode_request')) === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+                \Exceedone\Exment\Services\Storage\NewTableStorage::claimNextRow(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller());
+            }
         });
 
         $form->savedInTransaction(function (Form $form) {
@@ -469,6 +473,7 @@ class CustomTableController extends AdminControllerBase
             $form->disableEditingCheck(false);
         }
         $form->saved(function (Form $form) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::forgetNextRow();
             // create or drop index --------------------------------------------------
             $model = $form->model();
             // @phpstan-ignore-next-line

@@ -1024,7 +1024,11 @@ class TemplateImporter
         }
 
         $createdTableNames = [];
-        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
+        // the tables to be made physical are inserted closed to their data until they are initialized at the end
+        // (NewTableStorage::claimNewRows): no request ever sees them as JSON tables that take rows
+        $claim = $this->storageModeOfImport() === \Exceedone\Exment\Enums\StorageMode::PHYSICAL;
+        $physicalOnly = $claim ? boolval($this->physicalOnlyOf(boolval($system_flg))) : false;
+        $transaction = function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
             // tables for default form and views
             $createDefaultTables = [];
 
@@ -1188,7 +1192,14 @@ class TemplateImporter
                 CustomForm::getDefault($createDefaultTable);
                 CustomView::getAllData($createDefaultTable);
             }
-        });
+        };
+        if ($claim) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::claimNewRows($physicalOnly, function () use ($transaction) {
+                \ExmentDB::transaction($transaction);
+            });
+        } else {
+            \ExmentDB::transaction($transaction);
+        }
 
         // the new tables to be made physical are closed to their data from now on, until they are initialized below
         // (a row written meanwhile by a request would make the initialization refuse the table: it would stay JSON)
