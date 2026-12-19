@@ -174,7 +174,7 @@ class PublicFormServiceTest extends FeatureTestBase
         $this->post($form->getUrl('create'), $this->formData($form, ['text' => 'sent from a web site', 'odd_even' => 'typed by the visitor']))->assertStatus(200);
         $this->assertSame($before + 1, $model->query()->count());
         $row = $model->query()->where('value->text', 'sent from a web site')->first();
-        $this->assertNotNull($row, strval(json_encode($model->query()->orderByDesc('id')->limit(2)->get(['id', 'value']))));
+        $this->assertNotNull($row, strval(json_encode($model->query()->orderByDesc('id')->limit(2)->get())));
         $this->assertSame('from the web', $row->getValue('odd_even'));
         $this->assertSame('from the web', $saw);
 
