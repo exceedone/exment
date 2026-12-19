@@ -59,7 +59,11 @@ trait DashboardBoxFixtures
         System::clearRequestSession();
         $queries = [];
         DB::listen(function ($query) use (&$queries) {
-            $queries[] = $query->sql;
+            // not the lookup of the indexes of a table (information_schema): it runs once per process, so whether a
+            // render has it depends on the tests that ran before (SummaryIndexHint on MariaDB)
+            if (!str_contains(strtolower($query->sql), 'information_schema')) {
+                $queries[] = $query->sql;
+            }
         });
         try {
             $html = (string) $item->body() . (string) $item->footer();
