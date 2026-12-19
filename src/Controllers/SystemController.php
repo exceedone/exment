@@ -225,7 +225,9 @@ class SystemController extends AdminControllerBase
             ->default(1)
             ->help(exmtrans("system.help.data_optimistic_lock"));
         // the storage of new tables (ISS00064): json or column. Set by .env (EXMENT_STORAGE_NEW_TABLE_MODE): shown, not
-        // changed here. Not shown while the server stops the typed columns or the database does not have them
+        // changed here. Not shown while the server stops the typed columns or the database does not have them.
+        // No empty choice: "not decided" is only the state before the install/update writes the default
+        // (StorageDefaults), and nothing saved reads as JSON; an empty post keeps what is saved (InitializeFormTrait)
         if (\Exceedone\Exment\Services\Storage\ConversionSwitch::serverEnabled()) {
             $storageEnv = \Exceedone\Exment\Services\Storage\NewTableStorage::envMode();
             $storageHelp = exmtrans('system.help.storage_new_table_mode');
@@ -235,6 +237,7 @@ class SystemController extends AdminControllerBase
             if (is_null($storageEnv)) {
                 $form->select('storage_new_table_mode', exmtrans('system.storage_new_table_mode'))
                     ->options(\Exceedone\Exment\Services\Storage\NewTableStorage::options())
+                    ->addEmpty(false)
                     ->disableClear()
                     ->default(\Exceedone\Exment\Services\Storage\NewTableStorage::MODE_JSON)
                     ->help($storageHelp);

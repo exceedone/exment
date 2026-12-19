@@ -249,6 +249,23 @@ class NewTableStorageDefaultsTest extends FeatureTestBase
         // no env: a select, saved in the database
         $page = $this->get(admin_url('system') . '?advanced=1', ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
         $page->assertSee('name="storage_new_table_mode"', false);
+        // only the two choices: no empty one (it was offered, and choosing it kept the saved value)
+        $this->assertSame(1, preg_match('/<select[^>]*name="storage_new_table_mode"[^>]*>(.*?)<\/select>/su', strval($page->getContent()), $m));
+        $this->assertSame(2, preg_match_all('/<option /u', $m[1]));
+        $this->assertStringNotContainsString('value=""', $m[1]);
+        $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => 'json']))
+            ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
+        $this->reload();
+        $this->assertSame(NewTableStorage::MODE_JSON, System::storedValue(NewTableStorage::SETTING));
+        $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => 'column']))
+            ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
+        $this->reload();
+        $this->assertSame(NewTableStorage::MODE_COLUMN, System::storedValue(NewTableStorage::SETTING));
+        // an empty post (an old page, a script) keeps what is saved
+        $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => '']))
+            ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
+        $this->reload();
+        $this->assertSame(NewTableStorage::MODE_COLUMN, System::storedValue(NewTableStorage::SETTING));
         $this->post(admin_url('system'), $this->advancedSystemInput(['storage_new_table_mode' => 'json']))
             ->assertRedirect(admin_url('system') . '?advanced=1')->assertSessionHasNoErrors();
         $this->reload();
