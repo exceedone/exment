@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\ScheduledJobRun;
 use Exceedone\Exment\Model\UserApiKey;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\LogManagement\DataAccessLogs;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Services\SystemRequire\Tuning\DataStats;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog;
 
@@ -519,7 +520,7 @@ class Insights
             return [];
         }
         $failed = $model::query()->where('created_at', '>=', $from)->where('created_at', '<', $to)
-            ->where('value->send_result', \Exceedone\Exment\Notifications\Mail\MailChannel::RESULT_FAILED)->count();
+            ->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'send_result'), \Exceedone\Exment\Notifications\Mail\MailChannel::RESULT_FAILED)->count();
         return ['sent' => $all - $failed, 'failed' => $failed];
     }
 
