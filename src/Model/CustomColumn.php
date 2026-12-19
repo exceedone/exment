@@ -735,10 +735,9 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKey()
     {
-        // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column (PhysicalTextSearch)
-        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($this, boolval($this->index_enabled))
-            // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery), no DDL
-            ?? \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, boolval($this->index_enabled))
+        // a table without the JSON copy of the single-valued columns: the typed column by its plain name, which is
+        // also the attribute of the row (callers use this key as a name: the safety check list), no DDL
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
             ?? ($this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey());
     }
 
@@ -817,9 +816,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKeyWithoutAlter(): string
     {
-        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($this, boolval($this->index_enabled))
-            // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery), no DDL
-            ?? \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, boolval($this->index_enabled))
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
             ?? ($this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey());
     }
 

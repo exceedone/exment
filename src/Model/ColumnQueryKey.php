@@ -83,7 +83,11 @@ final class ColumnQueryKey
     {
         // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
         // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? static::shadowlessIndex($column) ?? $column->getIndexColumnName();
+        // a missing column (null, untyped callers) fails below as before, with the same Error
+        // @phpstan-ignore-next-line instanceof.alwaysTrue
+        $expression = ($column instanceof CustomColumn ? \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) : null)
+            ?? static::shadowlessIndex($column)
+            ?? $column->getIndexColumnName();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -94,7 +98,10 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? static::shadowlessIndex($column) ?? $column->getIndexColumnName(false);
+        // the name of the index column itself (Dashboard\ColumnOptions builds the name of its index from it)
+        // a table without the JSON copy of the single-valued columns: the typed column by its plain name (no index
+        // column there; the caller's index hint is refused and it probes without)
+        $expression = static::shadowlessIndex($column) ?? $column->getIndexColumnName(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
