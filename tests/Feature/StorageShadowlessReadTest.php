@@ -148,6 +148,107 @@ class StorageShadowlessReadTest extends ApiTestBase
         $this->assertSame($before, $after);
     }
 
+    /**
+     * The API update of one column (PUT api/data/{table}/{id} with a part of the columns) of a row without the JSON
+     * copy: the columns not sent are validated with the values the row has (taken from the typed columns) and kept.
+     * The decimal and currency columns of the decimal golden table, with small, negative and plain values.
+     */
+    public function testAnApiUpdateOfOneColumnKeepsTheOthers(): void
+    {
+        $columns = [
+            ['dn', ColumnType::DECIMAL, []],
+            ['dnull', ColumnType::DECIMAL, ['decimal_digit' => null]],
+            ['d2', ColumnType::DECIMAL, ['decimal_digit' => '2']],
+            ['d5', ColumnType::DECIMAL, ['decimal_digit' => '5']],
+            ['d8', ColumnType::DECIMAL, ['decimal_digit' => '8']],
+            ['cur', ColumnType::CURRENCY, ['decimal_digit' => '5', 'currency_symbol' => 'JPY1']],
+            ['curn', ColumnType::CURRENCY, ['currency_symbol' => 'JPY1']],
+            ['num', ColumnType::INTEGER, []],
+            ['tx', ColumnType::TEXT, []],
+            ['ta', ColumnType::TEXTAREA, []],
+        ];
+        $name = 'hyb_shp_' . substr(md5((string)microtime(true)), 0, 6);
+        $table = $this->newTable($name, $columns);
+        $this->toPhysicalRead($table);
+        $this->asAdmin();
+        $table = $this->freshTable($name);
+        $db = getDBTableName($table);
+        $numbers = ['zero' => '0', 'small' => '0.00005', 'tiny' => '0.00000001', 'negative' => '-0.00012', 'plain' => '1.5'];
+        $ids = [];
+        foreach ($numbers as $key => $number) {
+            $values = ['num' => '12', 'tx' => 'text ' . $key, 'ta' => 'before'];
+            foreach (['dn', 'dnull', 'd2', 'd5', 'd8', 'cur', 'curn'] as $column) {
+                $values[$column] = $number;
+            }
+            $model = $table->getValueModel();
+            $model->setValue($values)->save();
+            $ids[$key] = (int)$model->id;
+        }
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $put = function (int $id, string $text) use ($table, $token) {
+            System::clearCache();
+            System::clearRequestSession();
+            $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+                ->putJson(admin_urls('api', 'data', $table->table_name, $id), ['value' => ['ta' => $text]]);
+            $this->flushHeaders();
+            return [$response->getStatusCode(), (string)$response->getContent()];
+        };
+        $publicOf = function (int $id) use ($name): array {
+            $model = $this->freshTable($name)->getValueModel()->find($id);
+            $value = $model instanceof CustomValue ? $model->value : null;
+            $value = is_array($value) ? $value : [];
+            unset($value['ta']);
+            ksort($value);
+            return $value;
+        };
+        $mergedOf = function (int $id) use ($name): string {
+            $model = $this->freshTable($name)->getValueModel()->find($id);
+            return $model instanceof CustomValue ? (string)json_encode($model->mergeValue(['ta' => 'x'])) : '';
+        };
+
+        $failures = [];
+        foreach ($ids as $key => $id) {
+            // with the JSON copy: as before
+            $mergedWith = $mergedOf($id);
+            [$statusWith, $bodyWith] = $put($id, 'with the copy');
+            fwrite(STDERR, "FACT api put $key with the copy: $statusWith $bodyWith merged=$mergedWith\n");
+
+            $before = $publicOf($id);
+            $this->removeSingleValuedKeysOf($db, $id, array_column($columns, 0));
+            $mergedWithout = $mergedOf($id);
+            [$statusWithout, $bodyWithout] = $put($id, 'without the copy');
+            fwrite(STDERR, "FACT api put $key without the copy: $statusWithout $bodyWithout merged=$mergedWithout\n");
+
+            if ($statusWithout !== $statusWith || $statusWithout !== 200) {
+                $failures[] = "$key: with the copy $statusWith, without $statusWithout $bodyWithout";
+                continue;
+            }
+            if ($mergedWithout !== $mergedWith) {
+                $failures[] = "$key: the values validated differ: $mergedWith / $mergedWithout";
+            }
+            $after = $publicOf($id);
+            if ($after !== $before) {
+                $failures[] = "$key: the columns not sent changed: " . json_encode($before) . ' / ' . json_encode($after);
+            }
+            $model = $this->freshTable($name)->getValueModel()->find($id);
+            $this->assertInstanceOf(CustomValue::class, $model);
+            $this->assertSame('without the copy', $model->getValue('ta'), "$key: the column sent is saved");
+        }
+        $this->assertSame([], $failures, implode("\n", $failures));
+    }
+
+    /**
+     * @param array<int, string> $names the columns whose keys are removed
+     */
+    private function removeSingleValuedKeysOf(string $db, int $id, array $names): void
+    {
+        $value = json_decode((string)DB::table($db)->where('id', $id)->value('value'), true);
+        $value = is_array($value) ? array_diff_key($value, array_flip($names)) : [];
+        DB::table($db)->where('id', $id)->update(['value' => count($value) === 0 ? '{}' : json_encode($value)]);
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
     /** The switch off: nothing changes (a row whose JSON has no copy is refused on save, as before). */
     public function testWithTheSwitchOffASaveIsRefusedAsBefore(): void
     {
