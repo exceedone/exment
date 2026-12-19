@@ -1534,6 +1534,79 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: rows whose JSON has no copy of a single-valued column
+    |--------------------------------------------------------------------------
+    |
+    | Off (the default): nothing changes. On: on a table that reads its typed columns, a single-valued
+    | column whose key is missing from the JSON `value` of a row is read from its typed column (and
+    | value_original) also where the row as it was loaded is used: the values a save keeps when a form
+    | does not send them, the encrypted values a form leaves empty, the old value of a revision, and the
+    | check of a row changed outside Exment (a missing key is no copy, not a change). The writes are not
+    | changed: the JSON copy is still written. For the tables whose JSON keeps only the multi-valued
+    | columns (being prepared); a row that has its JSON copy reads the same either way.
+    |
+    */
+    'storage_shadowless_read' => env('EXMENT_STORAGE_SHADOWLESS_READ', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: text columns on the typed columns (D-6, not decided yet)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default; MySQL / MariaDB only): a table with typed columns reads its text columns (text,
+    | select, email, file...) from the typed column, with the result of the JSON side
+    | (Services\Storage\PhysicalTextSearch): a column with the search index compares with the collation of
+    | its index column, one without it as binary (COLLATE utf8mb4_bin); a new typed text column is created
+    | with that collation, and gets an index (mediumtext: its first 255 characters). A table converted
+    | before keeps the JSON side for its indexed text columns until `php artisan
+    | exment:storage-text-collation` changes the collation of its typed text columns.
+    | Off (EXMENT_STORAGE_TEXT_ON_PCOL=false): as before 8.0 GA - the text columns are read from the JSON
+    | side, and a typed text column is created with the default collation of the table.
+    |
+    */
+    'storage_text_on_pcol' => env('EXMENT_STORAGE_TEXT_ON_PCOL', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: a text cell whose JSON is null (D-3)
+    |--------------------------------------------------------------------------
+    |
+    | Only with storage_text_on_pcol on. Off (the default): a text cell whose JSON value is null (only a
+    | row written from outside Exment has one: every screen, the API and the import remove the key) is
+    | NULL in its typed column - "empty", not in "not equal", sorted first. The JSON side reads it as the
+    | text 'null'. On: the typed column holds the text 'null' (and value_original keeps the null), so the
+    | results are those of the JSON side; `php artisan exment:storage-text-collation` writes the rows
+    | written before.
+    |
+    */
+    'storage_json_null_as_text' => env('EXMENT_STORAGE_JSON_NULL_AS_TEXT', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: new tables without the JSON copy (physical only)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default of 8.0): a table created in typed columns from now on (the table screen, a template,
+    | a pack, Studio, MCP) keeps its single-valued columns in their typed
+    | columns and value_original only: no JSON copy is ever written (state cleaned). The tables a plugin
+    | creates do so only when its config.json says "storage_physical_only_ready": true (otherwise they keep
+    | the copy). The system tables (users, organizations, mail templates, ...) always keep the copy.
+    | MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
+    | keeps the JSON copy of every column (state physical_read), as before. Existing tables never change.
+    |
+    */
+    'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
+
+    /*
+    | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
+    | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
+    | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system
+    | tables; all: the system tables too. Never set it on a site.
+    */
+    'test_force_physical_only' => env('EXMENT_TEST_FORCE_PHYSICAL_ONLY', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

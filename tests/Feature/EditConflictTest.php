@@ -8,6 +8,9 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\EditConflict;
@@ -87,7 +90,10 @@ class EditConflictTest extends ApiTestBase
     protected function textOf(CustomTable $table, int $id): string
     {
         System::clearRequestSession();
-        $value = json_decode(strval(DB::table(getDBTableName($table))->where('id', $id)->value('value')), true);
+        $row = (array)DB::table(getDBTableName($table))->where('id', $id)->first();
+        // a table without the JSON copy of the single-valued columns (physical only): as Exment reads the row
+        $value = ShadowlessQuery::appliesTo($table) ? PublicValueResolver::publicOfStored($table, $row)
+            : json_decode(strval($row['value'] ?? ''), true);
         return strval($value['text'] ?? '');
     }
 
@@ -96,10 +102,26 @@ class EditConflictTest extends ApiTestBase
      */
     protected function saveInTheDatabase(CustomTable $table, int $id, string $text): void
     {
+        $this->writeTextInTheDatabase($table, $id, $text, ['updated_at' => now()->addMinute()]);
+        System::clearRequestSession();
+    }
+
+    /**
+     * The text of a row written in the database, not by Exment: in the JSON, or in its typed column on a table without
+     * the JSON copy of the single-valued columns (physical only), where a value in the JSON would be refused.
+     *
+     * @param array<string, mixed> $more other columns written with it
+     */
+    protected function writeTextInTheDatabase(CustomTable $table, int $id, string $text, array $more = []): void
+    {
+        $column = CustomColumn::getEloquent('text', $table);
+        if (ShadowlessQuery::appliesTo($table) && $column instanceof CustomColumn) {
+            DB::table(getDBTableName($table))->where('id', $id)->update([PhysicalNaming::stagingColumn($column) => $text] + $more);
+            return;
+        }
         $value = json_decode(strval(DB::table(getDBTableName($table))->where('id', $id)->value('value')), true);
         $value['text'] = $text;
-        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value), 'updated_at' => now()->addMinute()]);
-        System::clearRequestSession();
+        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value)] + $more);
     }
 
     protected function table(): CustomTable
@@ -145,9 +167,7 @@ class EditConflictTest extends ApiTestBase
         $version = $this->openedVersion($table, $id);
         // another save in the same second: updated_at is the same, the values are not
         $row = $table->getValueModel($id);
-        $value = (array)$row->getAttribute('value');
-        $value['text'] = 'same second';
-        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value)]);
+        $this->writeTextInTheDatabase($table, $id, 'same second');
         System::clearRequestSession();
 
         $this->loginAdmin();

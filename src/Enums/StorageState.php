@@ -9,7 +9,17 @@ namespace Exceedone\Exment\Enums;
  * in production): JSON -> PROVISIONING -> PROVISIONED and back to JSON (PhysicalSchemaManager), PROVISIONED -> DUALWRITE ->
  * BACKFILLING -> VERIFYING -> AWAITING_CONFIRMATION and back to PROVISIONED
  * (StorageTransitions). INITIALIZING: PhysicalTableInitializer (a table created as physical). PHYSICAL_READ via cutover
- * or initialization. CLEANING, CLEANED and FAILED are not entered by any code.
+ * or initialization. FAILED is not entered by any code.
+ *
+ * The JSON copy of the single-valued columns (physical-only): only an explicit administrative action
+ * (exment:storage-clean, StorageTransitions) enters these states, never a job or a page on its own:
+ *   physical_read --startCleanup--> CLEANING --finishCleanup (the cleanup run passed)--> CLEANED
+ *   cleaning | cleaned --startRehydrate--> REHYDRATING --finishRehydrate (the rehydrate run passed)--> physical_read
+ *   rehydrating --resumeCleanup--> cleaning
+ * CLEANING: the cleanup run takes the keys of the single-valued columns out of `value`, row by row; writes keep no copy.
+ * CLEANED (shadow-free): the JSON `value` keeps only the multi-valued columns and the keys that are not columns; every
+ * single-valued column is in its typed column and value_original only.
+ * REHYDRATING: the rehydrate run writes the copy back into `value`, row by row; writes keep the whole copy again.
  */
 class StorageState extends EnumBase
 {
@@ -29,6 +39,8 @@ class StorageState extends EnumBase
     public const PHYSICAL_READ = 'physical_read';
     public const CLEANING = 'cleaning';
     public const CLEANED = 'cleaned';
+    /** The JSON copy of the single-valued columns is being written back (StorageRehydrate); writes keep the whole copy. */
+    public const REHYDRATING = 'rehydrating';
     public const FAILED = 'failed';
     /**
      * A table created directly as physical, while its schema is being prepared (02 §16): application
@@ -45,7 +57,19 @@ class StorageState extends EnumBase
      */
     public static function physicalReadStates(): array
     {
-        return [self::PHYSICAL_READ, self::CLEANING, self::CLEANED];
+        return [self::PHYSICAL_READ, self::CLEANING, self::CLEANED, self::REHYDRATING];
+    }
+
+    /**
+     * States in which a row of the table may have no JSON copy of its single-valued columns (storage_mode physical): the
+     * copy is being taken out (CLEANING), is out (CLEANED), or is being written back (REHYDRATING). The rows are read
+     * from their typed columns, and a key missing from `value` is no copy, not a change made outside Exment.
+     *
+     * @return array<int, string>
+     */
+    public static function rowsWithoutCopyStates(): array
+    {
+        return [self::CLEANING, self::CLEANED, self::REHYDRATING];
     }
 
     /**
@@ -73,7 +97,8 @@ class StorageState extends EnumBase
     /**
      * Writes carry the projection (typed columns + value_original) AND the complete JSON value
      * (the shadow in PHYSICAL_READ): the dual-write states (storage_mode json) and PHYSICAL_READ
-     * (storage_mode physical).
+     * (storage_mode physical). REHYDRATING writes the same way, but its rows are not all complete yet
+     * (rowsWithoutCopyStates), so it is not one of these.
      *
      * @return array<int, string>
      */
@@ -93,13 +118,25 @@ class StorageState extends EnumBase
     }
 
     /**
-     * Writes are refused: CLEANING / CLEANED (JSON cleanup is not implemented: no write path
-     * without the shadow exists), FAILED (§11.4).
+     * Writes keep no JSON copy of the single-valued columns (storage_mode physical): a model save writes the typed
+     * columns and value_original and leaves the keys of the single-valued columns out of `value`; a set-based write
+     * writes the typed column of a single-valued column directly, without the JSON. CLEANING (a row the cleanup run has
+     * not reached yet loses its copy when it is saved) and CLEANED.
+     *
+     * @return array<int, string>
+     */
+    public static function shadowFreeWriteStates(): array
+    {
+        return [self::CLEANING, self::CLEANED];
+    }
+
+    /**
+     * Writes are refused: FAILED (§11.4).
      *
      * @return array<int, string>
      */
     public static function writeRefusedStates(): array
     {
-        return [self::CLEANING, self::CLEANED, self::FAILED];
+        return [self::FAILED];
     }
 }

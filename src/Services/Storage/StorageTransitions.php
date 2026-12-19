@@ -20,6 +20,10 @@ use Illuminate\Support\Facades\DB;
  *   verifying   --awaitConfirmation (verification passed)--> awaiting_confirmation
  *   dualwrite | backfilling | verifying | awaiting_confirmation --cancel (gen+1)--> provisioned
  *   awaiting_confirmation --cutover (gen+1)--> physical_read;  physical_read --rollback (gen+1)--> dualwrite
+ * The JSON copy of the single-valued columns (physical-only storage; explicit actions only, exment:storage-clean):
+ *   physical_read --startCleanup (gen+1)--> cleaning --finishCleanup (the cleanup run passed)--> cleaned
+ *   cleaning | cleaned --startRehydrate (gen+1)--> rehydrating --finishRehydrate (the rehydrate run passed)--> physical_read
+ *   rehydrating --resumeCleanup (gen+1)--> cleaning
  * Not here: the staging cleanup (StagingCleanup), the return to json (PhysicalSchemaManager::deprovision), the
  * indexes (StorageAutoIndexer).
  *
@@ -212,6 +216,114 @@ class StorageTransitions
                     throw new StorageConversionException('rollback refused: physical schema changed', ['blockers' => $plan->blockers()]);
                 }
             });
+    }
+
+    /**
+     * physical_read -> cleaning (gen+1): from now on writes keep no JSON copy of the single-valued columns, and the
+     * cleanup run (StorageCleanup) takes the copy out of the rows written before. Under the exclusive lock:
+     *  - MySQL or MariaDB (the copy is not taken out on SQL Server: not verified there);
+     *  - a passed verification (StorageVerifier) of the current generation, nothing pending, made in physical_read
+     *    (every row's JSON copy equals its typed columns; value_original holds what they cannot give back);
+     *  - the physical schema complete (no column to add, value_original present);
+     *  - no active plugin that uses the table without "storage_physical_only_ready" (PhysicalOnlyPlugins);
+     *  - the operator's attestation that no writer outside Exment writes `value->` of the table.
+     */
+    public function startCleanup(CustomTable $table, DrainAttestation $rawWriterExclusion, ?int $actorUserId = null): TableStorage
+    {
+        $this->assertAvailable();
+        static::assertCleanupDriver();
+        $rawWriterExclusion->assertComplete();
+        $notReady = PhysicalOnlyPlugins::notReady($table);
+        if (count($notReady) > 0) {
+            throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
+        }
+        return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
+            ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_start'],
+            function (TableStorage $locked) use ($table) {
+                $verify = StorageRunRepository::latest($locked->tableId(), StorageRunRepository::KIND_VERIFY, $locked->generation());
+                if (!$verify || $verify->status !== StorageRunRepository::STATUS_COMPLETED || $verify->result !== StorageRunRepository::RESULT_PASSED
+                    || StorageRunRepository::pendingCount((int)$verify->id) > 0) {
+                    throw new StorageConversionException('cleanup refused: no passed verification of the current generation (run the verification in physical_read first)', []);
+                }
+                $this->assertSchemaComplete($table, 'cleanup');
+            });
+    }
+
+    /** cleaning -> cleaned: the cleanup run of this generation passed (every row without the copy, nothing pending). */
+    public function finishCleanup(CustomTable $table, ?int $actorUserId = null): TableStorage
+    {
+        return $this->transition($table, [StorageState::CLEANING], StorageMode::PHYSICAL, StorageState::CLEANED, StorageMode::PHYSICAL, false, $actorUserId,
+            ['operation' => 'cleanup_finish'], function (TableStorage $locked) {
+                $this->assertRunPassed($locked, StorageCleanup::KIND, 'cleanup');
+            });
+    }
+
+    /**
+     * cleaning | cleaned -> rehydrating (gen+1): from now on writes keep the whole JSON copy again, and the rehydrate run
+     * (StorageRehydrate) writes it back into the rows without it. A step back to JSON: allowed while the conversion is
+     * unavailable too (ISS00064 H-08). From cleaning it abandons the cleanup (the rows it reached get the copy back).
+     */
+    public function startRehydrate(CustomTable $table, ?int $actorUserId = null): TableStorage
+    {
+        return $this->transition($table, [StorageState::CLEANING, StorageState::CLEANED], StorageMode::PHYSICAL, StorageState::REHYDRATING, StorageMode::PHYSICAL, true, $actorUserId,
+            ['operation' => 'rehydrate_start'], function (TableStorage $locked) use ($table) {
+                $this->assertSchemaComplete($table, 'rehydrate');
+            });
+    }
+
+    /**
+     * rehydrating -> physical_read: the rehydrate run of this generation passed (every row has its whole JSON copy
+     * again, equal to its typed columns). From there the rollback to JSON works as before (it asks for a verification
+     * of the physical_read generation, or for the JSON to be accepted as the source).
+     */
+    public function finishRehydrate(CustomTable $table, ?int $actorUserId = null): TableStorage
+    {
+        return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::PHYSICAL_READ, StorageMode::PHYSICAL, false, $actorUserId,
+            ['operation' => 'rehydrate_finish'], function (TableStorage $locked) {
+                $this->assertRunPassed($locked, StorageRehydrate::KIND, 'rehydrate');
+            });
+    }
+
+    /** rehydrating -> cleaning (gen+1): the rehydrate is abandoned; the cleanup run takes the copy out again. */
+    public function resumeCleanup(CustomTable $table, DrainAttestation $rawWriterExclusion, ?int $actorUserId = null): TableStorage
+    {
+        $this->assertAvailable();
+        static::assertCleanupDriver();
+        $rawWriterExclusion->assertComplete();
+        $notReady = PhysicalOnlyPlugins::notReady($table);
+        if (count($notReady) > 0) {
+            throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
+        }
+        return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
+            ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_resume'], function (TableStorage $locked) use ($table) {
+                $this->assertSchemaComplete($table, 'cleanup');
+            });
+    }
+
+    /** The copy is taken out on MySQL and MariaDB only. */
+    public static function assertCleanupDriver(): void
+    {
+        $family = PhysicalSchemaManager::driverFamily();
+        if (!in_array($family, ['mysql', 'mariadb'], true)) {
+            throw new StorageConversionException("cleanup refused: driver $family is not supported (MySQL and MariaDB only)", []);
+        }
+    }
+
+    private function assertSchemaComplete(CustomTable $table, string $what): void
+    {
+        $plan = $this->schema->plan($table);
+        if (!$plan->isProvisionable() || !empty($plan->toAdd()) || ($plan->valueOriginal()['action'] ?? null) !== 'exists') {
+            throw new StorageConversionException("$what refused: physical schema incomplete or blocked", ['blockers' => $plan->blockers()]);
+        }
+    }
+
+    private function assertRunPassed(TableStorage $locked, string $kind, string $what): void
+    {
+        $run = StorageRunRepository::latest($locked->tableId(), $kind, $locked->generation());
+        if (!$run || $run->status !== StorageRunRepository::STATUS_COMPLETED || $run->result !== StorageRunRepository::RESULT_PASSED
+            || StorageRunRepository::pendingCount((int)$run->id) > 0) {
+            throw new StorageConversionException("$what of the current generation has not passed", ['run' => $run ? (int)$run->id : null]);
+        }
     }
 
     /**

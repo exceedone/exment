@@ -5,6 +5,9 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
@@ -115,9 +118,12 @@ class ImportTextLikeNumberTest extends FeatureTestBase
     protected function imported(string $key): array
     {
         $table = CustomTable::getEloquent(static::TABLE);
-        $rows = \DB::table(getDBTableName($table))->where('value->index_text', $key)->orderBy('id')->pluck('value')->all();
-        return array_map(function ($value) {
-            $decoded = json_decode(strval($value), true);
+        $rows = \DB::table(getDBTableName($table))->where(ValueKey::of($table, 'index_text'), $key)->orderBy('id')->get()->all();
+        // a table without the JSON copy of the single-valued columns (physical only): its typed columns and
+        // value_original (publicOfStored)
+        $shadowless = ShadowlessQuery::appliesTo($table);
+        return array_map(function ($row) use ($table, $shadowless) {
+            $decoded = $shadowless ? PublicValueResolver::publicOfStored($table, (array) $row) : json_decode(strval($row->value), true);
             return is_array($decoded) ? $decoded : [];
         }, $rows);
     }

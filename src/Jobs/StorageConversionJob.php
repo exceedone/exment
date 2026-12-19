@@ -36,7 +36,9 @@ use Illuminate\Contracts\Queue\ShouldQueue;
  *   run row lock and every batch is one transaction (an interrupted batch is redone from the
  *   unchanged checkpoint). Provisioning is idempotent. No job performs a state transition
  *   other than provisioning's json -> provisioned (itself idempotent); every other transition
- *   is an explicit administrative action.
+ *   is an explicit administrative action - except the end of the two physical-only runs the administrator started
+ *   (shadow_cleanup: cleaning -> cleaned, rehydrate: rehydrating -> physical_read), taken when the run passed; a run
+ *   that failed leaves the table in its state, with the reason on the run.
  * - Failures: recorded on the run as an error class/code only (a database message can carry
  *   values, so it is never stored); an unavailable conversion or a refused precondition fails
  *   the job without retry. Every failed step is also kept in the storage history of the table
@@ -68,6 +70,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     public const OP_VERIFY = 'verify';
     public const OP_CLEANUP = 'cleanup';
     public const OP_INDEX = 'index';
+    /** physical-only: take the JSON copy of the single-valued columns out of the rows (state cleaning, StorageCleanup) */
+    public const OP_SHADOW_CLEANUP = 'shadow_cleanup';
+    /** physical-only: write the JSON copy back into the rows (state rehydrating, StorageRehydrate) */
+    public const OP_REHYDRATE = 'rehydrate';
 
     public const BATCH_SIZE = 1000;
     public const BATCHES_PER_JOB = 20;
@@ -128,8 +134,8 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         }
         StorageJobProgress::started($this->tableId, $this->operation, $this->delivery);
         try {
-            // the cleanup goes back to JSON: it runs while the conversion is unavailable too (ISS00064 H-08)
-            if ($this->operation !== self::OP_CLEANUP && !app(ConversionAvailability::class)->isAvailable()) {
+            // the cleanup and the rehydrate go back to JSON: they run while the conversion is unavailable too (ISS00064 H-08)
+            if (!in_array($this->operation, [self::OP_CLEANUP, self::OP_REHYDRATE], true) && !app(ConversionAvailability::class)->isAvailable()) {
                 // the page saw the server switch on, this worker has it off: it was started before .env changed
                 $reason = ($this->serverSwitch === true && !ConversionSwitch::serverEnabled())
                     ? StorageJobFailure::REASON_WORKER_RESTART : StorageJobFailure::REASON_UNAVAILABLE;
@@ -174,6 +180,14 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             });
             if (($status['status'] ?? null) === StorageRunRepository::STATUS_RUNNING && !$this->superseded()) {
                 static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, ($status['idle'] ?? false) ? self::IDLE_DELAY_SECONDS : 0);
+            }
+            // the physical-only runs end their step when they passed (a failed run leaves the state as it is)
+            if (($status['status'] ?? null) === StorageRunRepository::STATUS_COMPLETED && ($status['result'] ?? null) === StorageRunRepository::RESULT_PASSED) {
+                if ($this->operation === self::OP_SHADOW_CLEANUP) {
+                    app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishCleanup($table);
+                } elseif ($this->operation === self::OP_REHYDRATE) {
+                    app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishRehydrate($table);
+                }
             }
         } catch (StorageConversionException $ex) {
             $this->recordError($ex);
@@ -224,6 +238,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 return app(StorageVerifier::class);
             case self::OP_CLEANUP:
                 return app(StagingCleanup::class);
+            case self::OP_SHADOW_CLEANUP:
+                return app(\Exceedone\Exment\Services\Storage\StorageCleanup::class);
+            case self::OP_REHYDRATE:
+                return app(\Exceedone\Exment\Services\Storage\StorageRehydrate::class);
         }
         throw new StorageConversionException("unknown storage operation {$this->operation}", []);
     }
@@ -238,6 +256,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 return [StorageState::VERIFYING, StorageState::PHYSICAL_READ];
             case self::OP_CLEANUP:
                 return [StorageState::PROVISIONED];
+            case self::OP_SHADOW_CLEANUP:
+                return [StorageState::CLEANING];
+            case self::OP_REHYDRATE:
+                return [StorageState::REHYDRATING];
         }
         return [];
     }
@@ -246,7 +268,8 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     private function recordError(\Throwable $ex): void
     {
         $kind = [self::OP_BACKFILL => StorageRunRepository::KIND_BACKFILL, self::OP_VERIFY => StorageRunRepository::KIND_VERIFY, self::OP_CLEANUP => StagingCleanup::KIND,
-            self::OP_INDEX => StorageAutoIndexer::KIND][$this->operation] ?? null;
+            self::OP_INDEX => StorageAutoIndexer::KIND, self::OP_SHADOW_CLEANUP => \Exceedone\Exment\Services\Storage\StorageCleanup::KIND,
+            self::OP_REHYDRATE => \Exceedone\Exment\Services\Storage\StorageRehydrate::KIND][$this->operation] ?? null;
         if ($kind === null) {
             return;
         }

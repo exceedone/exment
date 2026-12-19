@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * Public forms made by code (ISS02942): a plugin (the support desk, ISS02941) or the easy setup of the
@@ -254,7 +255,7 @@ class PublicFormService
 
     protected static function mailTemplateId(string $keyName): ?int
     {
-        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $keyName)->first();
+        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $keyName)->first();
         return isset($template) ? intval($template->id) : null;
     }
 

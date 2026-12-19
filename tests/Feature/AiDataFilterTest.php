@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\Mcp\RowBuilder;
 use Exceedone\Exment\Services\Mcp\ToolError;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -128,7 +129,7 @@ class AiDataFilterTest extends ApiTestBase
         System::clearRequestSession();
         /** @var CustomValue $row */
         $row = CustomTable::getEloquent(static::TABLE)->getValueModel()->query()
-            ->whereNotNull('value->' . static::COLUMN)->orderBy('id')->firstOrFail();
+            ->whereNotNull(ValueKey::of(static::TABLE, static::COLUMN))->orderBy('id')->firstOrFail();
         return $row;
     }
 

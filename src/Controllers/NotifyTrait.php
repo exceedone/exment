@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Auth\Permission as Checker;
@@ -429,7 +430,7 @@ trait NotifyTrait
         // get mail template
         $mail_template = CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', $mailKeyName)
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mailKeyName)
             /** @phpstan-ignore-next-line */
             ->first();
 

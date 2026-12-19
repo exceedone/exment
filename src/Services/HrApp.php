@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page of the people (the HR pack made an application): the headcount by state, type and
@@ -128,7 +129,7 @@ class HrApp
         if (isset($procedures)) {
             $plans = [];
             // only the plans whose date comes within the days (or is past)
-            $query = BoardQuery::before($procedures->getValueModel()->query()->whereIn('value->procedure_type', static::PLAN_TYPES), $procedures, 'scheduled_date', $today->copy()->addDays(static::PLAN_DAYS + 1));
+            $query = BoardQuery::before($procedures->getValueModel()->query()->whereIn(ValueKey::of($procedures, 'procedure_type'), static::PLAN_TYPES), $procedures, 'scheduled_date', $today->copy()->addDays(static::PLAN_DAYS + 1));
             foreach ($query->get() as $procedure) {
                 /** @var CustomValue $procedure */
                 if (strval($procedure->getValue('status')) === 'done') {

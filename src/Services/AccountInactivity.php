@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Guest\GuestDaily;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
 use Exceedone\Exment\Notifications\MailSender;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -109,7 +110,7 @@ class AccountInactivity
         $today = ($now ?? Carbon::now())->toDateString();
         $stopped = LoginUser::query()->whereNotNull('suspended_at')->pluck('base_user_id')->map(fn ($id) => intval($id))->all();
         $out = [];
-        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereNotNull("value->{$column}")->get();
+        $users = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->whereNotNull(ValueKey::of(SystemTableName::USER, (string)$column))->get();
         foreach ($users as $user) {
             // a date, whatever its form (2026-11-30, 2026/11/30...); the leaving day itself is not
             // past (the last day of work: not stopped in its morning)
@@ -446,7 +447,7 @@ class AccountInactivity
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
         foreach ([MailKeyName::ACCOUNT_INACTIVE => 'mail', MailKeyName::ACCOUNT_INACTIVE_ADMIN => 'mail_admin', MailKeyName::ACCOUNT_LEAVE_HELD => 'mail_held'] as $key => $words) {
-            if ($model::withoutGlobalScopes()->where('value->mail_key_name', $key)->exists()) {
+            if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $key)->exists()) {
                 continue;
             }
             CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

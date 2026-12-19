@@ -284,6 +284,10 @@ class TableRows
             foreach ($rows as $row) {
                 $related[$name][] = (array)$row;
             }
+            // a system table whose JSON keeps no copy of the single-valued columns (CLEANED): the whole value
+            if (count($related[$name]) > 0 && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($system)) {
+                $related[$name] = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($system, getDBTableName($system), $related[$name]);
+            }
         }
         $files = [];
         foreach (\DB::table('files')->where('parent_type', $table->table_name)->whereIn('parent_id', $ids)->get() as $row) {

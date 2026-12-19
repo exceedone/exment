@@ -312,7 +312,8 @@ class File extends ModelBase
             return;
         }
 
-        $column_name = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getIndexColumnName('file_uuid');
+        // the index column, or the typed column of a table without the JSON copy (getIndexQueryKey)
+        $column_name = CustomColumn::getEloquent('file_uuid', SystemTableName::DOCUMENT)->getIndexQueryKey();
         $query = getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid);
 
         // the older versions of the attachment (replaced files) go with it

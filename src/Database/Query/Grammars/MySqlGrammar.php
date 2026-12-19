@@ -45,6 +45,29 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
+     * A typed text column compared as binary (PhysicalTextSearch::binary(): `pcol_<suuid> COLLATE utf8mb4_bin`, the
+     * key of a text column without the search index with exment.storage_text_on_pcol on) is wrapped as the column
+     * name followed by the COLLATE clause: `t`.`pcol_x` COLLATE utf8mb4_bin, in a where, an order by, a group by and
+     * a select alike. Every other name is wrapped as before.
+     *
+     * @param list<string> $segments
+     * @return string
+     */
+    protected function wrapSegments($segments)
+    {
+        $last = array_pop($segments);
+        if ($last !== null) {
+            $split = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::splitBinary(strval($last));
+            if ($split !== null) {
+                $segments[] = $split[0];
+                return parent::wrapSegments($segments) . ' COLLATE ' . $split[1];
+            }
+            $segments[] = $last;
+        }
+        return parent::wrapSegments($segments);
+    }
+
+    /**
      * Whether support wherein multiple column.
      *
      * @return bool

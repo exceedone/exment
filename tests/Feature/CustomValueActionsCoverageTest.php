@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomCopy;
 use Exceedone\Exment\Model\CustomOperation;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
@@ -229,7 +230,7 @@ class CustomValueActionsCoverageTest extends FeatureTestBase
         ])->assertOk()->assertJson(['result' => true, 'toastr' => exmtrans('common.message.import_success')]);
 
         $texts = CustomTable::getEloquent(static::TABLE)->getValueModel()->query()
-            ->where('value->index_text', 'cov import key')
+            ->where(ValueKey::of(static::TABLE, 'index_text'), 'cov import key')
             ->get()
             ->map(fn ($custom_value) => $custom_value->getValue('text'))
             ->sort()

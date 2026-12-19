@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\McpLog;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\LogManagement\LogCatalog;
 use Exceedone\Exment\Services\LogManagement\McpLogs;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -148,7 +149,7 @@ class McpLogController extends AdminControllerBase
         if (isset($filter['user'])) {
             $like = '%' . addcslashes($filter['user'], '%_\\') . '%';
             $ids = getModelName(SystemTableName::USER)::withTrashed()->where(function ($q) use ($like) {
-                $q->where('value->user_code', 'like', $like)->orWhere('value->user_name', 'like', $like);
+                $q->where(ValueKey::of(SystemTableName::USER, 'user_code'), 'like', $like)->orWhere(ValueKey::of(SystemTableName::USER, 'user_name'), 'like', $like);
             })->limit(500)->pluck('id')->all();
             $query->whereIn('base_user_id', $ids);
         }

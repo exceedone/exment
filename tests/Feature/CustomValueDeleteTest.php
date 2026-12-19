@@ -7,6 +7,7 @@ use Exceedone\Exment\Model;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomValue;
@@ -323,7 +324,8 @@ class CustomValueDeleteTest extends FeatureTestBase
             ->query()
             ->where('parent_type', $custom_table->table_name)
             ->where('parent_id', $custom_value_id)
-            ->select(['id', 'value'])
+            // with the typed columns of a table without the JSON copy (physical only), which `value` is read from
+            ->select(array_merge(['id', 'value'], ShadowlessQuery::valueSelectColumns(CustomTable::getEloquent(SystemTableName::DOCUMENT))))
             ->get()
             ->toArray();
 

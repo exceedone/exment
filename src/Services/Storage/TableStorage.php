@@ -163,10 +163,40 @@ final class TableStorage
         return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::physicalReadStates(), true);
     }
 
-    /** The JSON shadow is complete and synchronized (every projecting write state; no cleanup exists). */
+    /**
+     * Writes keep no JSON copy of the single-valued columns (StorageState::shadowFreeWriteStates, storage_mode
+     * physical): CLEANING and CLEANED.
+     */
+    public function writesWithoutShadow(): bool
+    {
+        return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::shadowFreeWriteStates(), true);
+    }
+
+    /**
+     * The JSON shadow is complete and synchronized (every projecting write state). Not in CLEANING, CLEANED and
+     * REHYDRATING (rowsMayLackCopy).
+     */
     public function hasCompleteShadow(): bool
     {
+        if ($this->rowsMayLackCopy()) {
+            return false;
+        }
         return in_array($this->state, array_merge(StorageState::jsonOnlyWriteStates(), StorageState::projectingWriteStates()), true);
+    }
+
+    /**
+     * A row of the table may have no JSON copy of its single-valued columns (StorageState::rowsWithoutCopyStates,
+     * storage_mode physical): CLEANING, CLEANED, REHYDRATING.
+     */
+    public function rowsMayLackCopy(): bool
+    {
+        return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::rowsWithoutCopyStates(), true);
+    }
+
+    /** The table keeps no JSON copy of its single-valued columns at all: CLEANED (storage_mode physical). */
+    public function isCleaned(): bool
+    {
+        return $this->mode === StorageMode::PHYSICAL && $this->state === StorageState::CLEANED;
     }
 
     /**
@@ -191,8 +221,8 @@ final class TableStorage
 
     /**
      * Ids of the tables that are neither plain JSON nor settled on physical reading (storage_mode physical, state
-     * physical_read): the tables in the middle of a conversion (initializing, provisioned, dual-write ... awaiting
-     * confirmation, cleaning, failed). Their schema and their data are about to change, so a load that replaces the
+     * physical_read or cleaned): the tables in the middle of a conversion (initializing, provisioned, dual-write ...
+     * awaiting confirmation, cleaning, rehydrating, failed). Their schema and their data are about to change, so a load that replaces the
      * whole database waits for them (fresh). Empty before the migration.
      *
      * @return array<int, int>
@@ -208,7 +238,7 @@ final class TableStorage
                     ->orWhere('storage_mode', '<>', StorageMode::JSON);
             })
             ->where(function ($query) {
-                $query->where('storage_state', '<>', StorageState::PHYSICAL_READ)
+                $query->whereNotIn('storage_state', [StorageState::PHYSICAL_READ, StorageState::CLEANED])
                     ->orWhere('storage_mode', '<>', StorageMode::PHYSICAL);
             })
             ->pluck('id')->map(function ($id) {
@@ -217,8 +247,8 @@ final class TableStorage
     }
 
     /**
-     * Ids of the tables settled on physical reading (storage_mode physical, state physical_read; fresh). Empty before
-     * the migration.
+     * Ids of the tables settled on physical reading (storage_mode physical, state physical_read or cleaned; fresh).
+     * Empty before the migration.
      *
      * @return array<int, int>
      */
@@ -228,7 +258,27 @@ final class TableStorage
             return [];
         }
         return DB::table('custom_tables')
-            ->where('storage_state', StorageState::PHYSICAL_READ)
+            ->whereIn('storage_state', [StorageState::PHYSICAL_READ, StorageState::CLEANED])
+            ->where('storage_mode', StorageMode::PHYSICAL)
+            ->pluck('id')->map(function ($id) {
+                return (int)$id;
+            })->all();
+    }
+
+    /**
+     * Ids of the tables whose rows may have no JSON copy of their single-valued columns (storage_mode physical, state
+     * cleaning, cleaned or rehydrating; fresh): what a backup marks (Backup::writeVersionFile). Empty before the
+     * migration.
+     *
+     * @return array<int, int>
+     */
+    public static function withoutCopyTableIds(): array
+    {
+        if (!static::installed()) {
+            return [];
+        }
+        return DB::table('custom_tables')
+            ->whereIn('storage_state', StorageState::rowsWithoutCopyStates())
             ->where('storage_mode', StorageMode::PHYSICAL)
             ->pluck('id')->map(function ($id) {
                 return (int)$id;

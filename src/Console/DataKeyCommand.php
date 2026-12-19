@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviderException;
 use Exceedone\Exment\Services\Encryption\KeyProviders\KeyProviders;
+use Exceedone\Exment\Services\Storage\ShadowFreeRows;
 use Illuminate\Console\Command;
 
 /**
@@ -315,9 +316,15 @@ class DataKeyCommand extends Command
         }
         $counts = [];
         foreach (static::encryptedColumns() as [$table, $column]) {
-            $rows = \DB::table(getDBTableName($table))->pluck('value');
+            // a table without the JSON copy of the single-valued columns: the value is in the typed column (ShadowFreeRows)
+            $lackCopy = ShadowFreeRows::lackCopy($table);
+            $rows = $lackCopy
+                ? \DB::table(getDBTableName($table))->get(ShadowFreeRows::valueColumns($table, getDBTableName($table)))
+                : \DB::table(getDBTableName($table))->pluck('value');
             foreach ($rows as $json) {
-                $value = array_get(json_decode(strval($json), true) ?: [], $column->column_name);
+                $value = $lackCopy
+                    ? array_get(ShadowFreeRows::storedValue($table, $json) ?? [], $column->column_name)
+                    : array_get(json_decode(strval($json), true) ?: [], $column->column_name);
                 $id = EncryptedValue::keyId($value);
                 if (isset($id)) {
                     $counts[$id] = ($counts[$id] ?? 0) + 1;

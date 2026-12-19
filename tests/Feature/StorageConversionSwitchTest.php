@@ -29,6 +29,11 @@ class StorageConversionSwitchTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only and the conversion available: this file tests
+        // the switches of the conversion (off by default)
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $this->initAllTest();
         // a test host may bind execution (IsolatedConversionExecutionProvider): these tests are about the real binding
         $this->app->forgetInstance(ConversionAvailability::class);
