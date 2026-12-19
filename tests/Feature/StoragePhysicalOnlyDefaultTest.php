@@ -15,9 +15,11 @@ use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
+use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
+use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\StorageDefaults;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -160,6 +162,29 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $config = require __DIR__ . '/../../config/exment.php';
         $config = is_array($config) ? $config : [];
         $this->assertTrue($config['storage_physical_only'] ?? null, 'on by default');
+    }
+
+    /**
+     * A table made again from a definition (a template, the restore of a whole-table archive) with a column type of a
+     * plugin: physical only all the same, the plugin column keeping its value in the JSON (no typed column, no blocker),
+     * as when the column is added on the screen.
+     */
+    public function testATemplateTableWithAPluginColumnTypeStartsWithoutTheCopy(): void
+    {
+        $name = 'hyb_pod_p_' . $this->suffix();
+        $template = $this->template($name);
+        $template['custom_tables'][0]['custom_columns'][] = ['column_name' => 'color', 'column_view_name' => 'color', 'column_type' => 'plugin_test_plugin_column', 'options' => []];
+        (new TemplateImporter())->import($template);
+        $table = $this->fresh($name);
+        $color = CustomColumn::getEloquent('color', $table);
+        $this->assertInstanceOf(CustomColumn::class, $color, 'the plugin column is made');
+        $this->assertTrue(PhysicalColumnType::keptInJson($color), 'kept in the JSON');
+        $this->assertSame([], array_values(array_filter(app(PhysicalTableInitializer::class)->blockers($table, true), function ($b) {
+            return ($b['code'] ?? null) === 'unsupported_column_type';
+        })), 'no blocker for the column type of a plugin');
+        $this->assertStorage(StorageState::CLEANED, $table, 'physical only, as a table without the plugin column');
+        $this->assertFalse(Schema::hasColumn(getDBTableName($table), PhysicalNaming::stagingColumn($color)), 'no typed column for it');
+        $this->assertTrue(Schema::hasColumn(getDBTableName($table), PhysicalNaming::stagingColumn(CustomColumn::getEloquent('title', $table))), 'the other columns typed');
     }
 
     /**
