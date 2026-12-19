@@ -4619,7 +4619,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 continue;
             }
             // $item is the referencing CustomColumn; its table is not looked up here
-            $key = ValueKey::of(null, $item instanceof CustomColumn ? $item : $column_name);
+            $key = ValueKey::of(null, $item instanceof CustomColumn ? $item : (string)$column_name);
             // a multi-value column holds a list: match each element, not the list text
             // referencing rows count whoever may view them: the answer is only a yes/no, no row detail is returned
             $query = $model::withoutGlobalScope(CustomValueModelScope::class);

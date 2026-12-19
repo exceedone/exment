@@ -203,9 +203,13 @@ class ValueKeyTest extends UnitTestBase
             $this->assertSame('value->vk_text', ValueKey::of($table, $text, $purpose), $purpose);
         }
 
-        // a multi-valued number stays JSON
-        $multi = $this->columnOf($table, 'vk_multi', ColumnType::INTEGER, false, true);
+        // a multi-valued select-table column stays JSON (its single-valued form is routed)
+        $single = $this->columnOf($table, 'vk_single', ColumnType::SELECT_TABLE);
+        $this->assertSame(PhysicalNaming::stagingColumn($single), ValueKey::of($table, $single, CustomColumn::QUERY_PURPOSE_GENERAL));
+        $multi = $this->columnOf($table, 'vk_multi', ColumnType::SELECT_TABLE, false, true);
+        $this->assertTrue($multi->isMultipleEnabled());
         $this->assertSame('value->vk_multi', ValueKey::of($table, $multi, CustomColumn::QUERY_PURPOSE_GENERAL));
-        $this->assertSame(0, $integer->alterCount + $text->alterCount + $multi->alterCount);
+        $this->assertSame($multi->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL), ValueKey::of($table, $multi, CustomColumn::QUERY_PURPOSE_GENERAL));
+        $this->assertSame(0, $integer->alterCount + $text->alterCount + $single->alterCount + $multi->alterCount);
     }
 }
