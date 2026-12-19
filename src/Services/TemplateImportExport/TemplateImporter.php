@@ -1036,6 +1036,19 @@ class TemplateImporter
             static::assertNoTypeChangeOnTypedTables($json);
         }
 
+        // a column type Exment does not know: refused before anything is made (a table half made by it would stay).
+        // Not for a template that carries plugins: their column types are known once they are installed, after the tables
+        $knownTypesOnly = is_nullorempty(array_get($json, TemplatePlugins::CONFIG_KEY));
+        foreach ($knownTypesOnly ? (array)array_get($json, 'custom_tables', []) : [] as $tableJson) {
+            foreach ((array)array_get((array)$tableJson, 'custom_columns', []) as $columnJson) {
+                $columnType = array_get((array)$columnJson, 'column_type');
+                if (!is_nullorempty($columnType) && \Exceedone\Exment\ColumnItems\CustomItem::findItemClass(strval($columnType)) === false) {
+                    throw new \Exceedone\Exment\Exceptions\StorageConversionException('Field type [' . strval($columnType) . '] does not exist (column '
+                        . strval(array_get((array)$columnJson, 'column_name')) . ' of the table ' . strval(array_get((array)$tableJson, 'table_name')) . ').', []);
+                }
+            }
+        }
+
         $createdTableNames = [];
         // the tables to be made physical are inserted closed to their data until they are initialized at the end
         // (NewTableStorage::claimNewRows): no request ever sees them as JSON tables that take rows
