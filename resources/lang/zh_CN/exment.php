@@ -5127,6 +5127,7 @@ IP 地址: :ip
         'header_import' => '模板 - 导入',
         'submit_export' => '导出',
         'submit_import' => '导入',
+        'unknown_column_type' => '模板未导入（未创建任何内容）：表 :table 的列 :column 的类型 :type 在此 Exment 中不存在。请安装提供该类型的插件，或从模板中删除此列。',
         'description' => '导入或导出 Exment 的表、列和表单信息。',
         'description_export' => '导出系统中登记的表、列和表单信息。此模板文件可以导入到其他系统中。',
         'description_import' => '将导出的 Exment 模板信息导入到本系统，并安装表、列和表单信息。<br />请从已安装的模板中选择，或上传新的模板文件。',
