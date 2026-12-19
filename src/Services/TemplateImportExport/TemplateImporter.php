@@ -76,6 +76,22 @@ class TemplateImporter
         return $this;
     }
 
+    /**
+     * @var bool|null whether the tables this import creates in typed columns keep no JSON copy (CLEANED); null: as the
+     *                code that imports is (PhysicalOnlyDefault::forCaller: the site, or the config.json of a plugin)
+     */
+    protected $physicalOnly = null;
+
+    /**
+     * Whether the tables this import creates in typed columns keep no JSON copy of their single-valued columns (the
+     * templates in the zip of a plugin: PhysicalOnlyDefault::forPluginConfig of its config.json). Null: the default.
+     */
+    public function setPhysicalOnly(?bool $physicalOnly): self
+    {
+        $this->physicalOnly = $physicalOnly;
+        return $this;
+    }
+
     /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
     protected $storageNotes = [];
 
@@ -181,7 +197,7 @@ class TemplateImporter
                 continue;
             }
             // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
-            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnly);
             if (isset($note)) {
                 $this->storageNotes[$table_name] = $note;
             }

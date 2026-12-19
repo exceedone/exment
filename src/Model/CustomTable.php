@@ -2539,6 +2539,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         \Schema::createValueTable($table_name);
 
         System::clearCache();
+
+        // tests only (EXMENT_TEST_FORCE_PHYSICAL_ONLY): every table the tests create is physical only
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forceNewValueTable($this);
     }
 
 

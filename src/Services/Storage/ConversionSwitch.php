@@ -158,6 +158,10 @@ final class ConversionSwitch
     /** The ConversionAvailability of this request (ExmentServiceProvider binds it). */
     public static function availability(): ConversionAvailability
     {
+        // tests only: every table the tests create is physical only, whatever the switches (PhysicalOnlyDefault)
+        if (PhysicalOnlyDefault::forcedForTests()) {
+            return new EnabledConversion();
+        }
         $missing = static::missing();
         return empty($missing) ? new EnabledConversion() : new UnavailableConversion($missing);
     }

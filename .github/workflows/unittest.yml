@@ -40,6 +40,15 @@ on:
   schedule:
     - cron: '0 17 * * *'   # every day 02:00 JST
   workflow_dispatch:
+    inputs:
+      scope:
+        description: 'full: the whole matrix; pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only'
+        type: choice
+        default: full
+        options:
+          - full
+          - pr-physonly
+          - physonly
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -84,6 +93,8 @@ jobs:
           # 8.5; 8.5 does not block until the dependencies of 8.0 (Laravel 13) are in
           MORE_PHP: '8.4'
           OPTIONAL_PHP: '8.5'
+          # workflow_dispatch: which jobs (full, pr-physonly, physonly); empty otherwise (full)
+          SCOPE: ${{ github.event.inputs.scope || '' }}
         run: |
           default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
           python3 - "$default" <<'EOF'
@@ -92,6 +103,9 @@ jobs:
           parts = int(os.environ['FEATURE_PARTS'])
           storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
+          scope = os.environ.get('SCOPE') or ('full' if full else 'pr')
+          if scope in ('pr-physonly', 'physonly'):
+              full = False
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
           def add(php, phpv, db, test, optional=False):
@@ -110,6 +124,17 @@ jobs:
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               add('default', default, db, 'systables')
           add('default', default, 'mysql', 'skeleton')
+          if scope == 'physonly':
+              jobs = []
+          # physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1): every custom table the tests create keeps no JSON copy of
+          # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts and the
+          # storage shards, on MySQL and MariaDB; they do not block (optional) until every reader is moved
+          if scope in ('full', 'pr-physonly', 'physonly'):
+              for db in ['mysql', 'mariadb']:
+                  for i in range(1, parts + 1):
+                      add('default', default, db, f'physonly-feature-{i}', True)
+                  for i in range(1, storage_parts + 1):
+                      add('default', default, db, f'physonly-storage-{i}', True)
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
               optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
@@ -320,7 +345,7 @@ jobs:
       # other jobs' data. The root account and the app user come from the environment of the database
       # container, so no password is written here.
       - name: Create the database of the conversion tests
-        if: startsWith(matrix.test, 'storage-')
+        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -328,7 +353,7 @@ jobs:
       # MariaDB: the app user may read the histograms (mysql.column_stats), so the tests of the statistics check
       # the histogram itself, not only what ANALYZE reported (ISS00064). Read only; nothing else of mysql.
       - name: Let the conversion tests read the histograms (MariaDB)
-        if: startsWith(matrix.test, 'storage-') && matrix.db == 'mariadb'
+        if: (startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')) && matrix.db == 'mariadb'
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.mariadb.yml exec -T mariadb sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -e "GRANT SELECT ON mysql.column_stats TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -338,15 +363,17 @@ jobs:
       # host is the docker service (mysql, mariadb), which the guard accepts when it is named. Each job runs
       # one shard of STORAGE_PARTS (the script deals the files out in turn).
       - name: PHPUnit Test (the conversion of the hybrid storage)
-        if: startsWith(matrix.test, 'storage-')
+        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
         # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
         # (2026-12-11); in 2 shards a shard took 37-39 min on MySQL (about 120 s a file), so 3 shards: about 26 min
         timeout-minutes: 60
         working-directory: docker-exment
         run: |
           set -o pipefail
-          part="${{ matrix.test }}"; part="${part#storage-}"
+          part="${{ matrix.test }}"; part="${part##*storage-}"
+          # physonly-storage-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)
           docker compose -f docker-compose.yml exec -T \
+            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=${{ startsWith(matrix.test, 'physonly-') && '1' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
@@ -374,11 +401,14 @@ jobs:
       # a part of the feature tests: the files of tests/Feature in their order (as PHPUnit runs the
       # folder), cut into FEATURE_PARTS slices of about the same size, each on a database of its own
       - name: PHPUnit Test (a part of the feature tests)
-        if: startsWith(matrix.test, 'feature-')
+        if: startsWith(matrix.test, 'feature-') || startsWith(matrix.test, 'physonly-feature-')
         working-directory: docker-exment
         run: |
           set -o pipefail
-          part="${{ matrix.test }}"; part="${part#feature-}"
+          part="${{ matrix.test }}"; part="${part##*feature-}"
+          # physonly-feature-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY), the test
+          # data of exment:inittest too
+          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
           # written by the runner to its temp folder, then into the container (exment-boilerplate
           # belongs to the container's user after composer install)
           cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'
@@ -414,9 +444,9 @@ jobs:
           fwrite(STDERR, "feature part $part/$parts: " . count($mine) . ' of ' . count($files) . " files\n");
           EOF
           docker compose -f docker-compose.yml exec -T php sh -c 'cat > ci-feature-part.php' < "$RUNNER_TEMP/ci-feature-part.php"
-          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly php composer run exment:test:init
           docker compose -f docker-compose.yml exec -T php php ci-feature-part.php "$part" "$FEATURE_PARTS"
-          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
