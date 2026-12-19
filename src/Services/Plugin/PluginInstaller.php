@@ -205,9 +205,11 @@ class PluginInstaller
         $tmpDiskItem = $diskService->tmpDiskItem();
         $directories = static::getTemplateDirectories($pluginFileBasePath, $diskService, $tmpDiskItem);
 
-        // the tables of a plugin are JSON unless its config.json says "storage_column_ready": true (ISS00064 D-7)
+        // the tables of a plugin are JSON unless its config.json says "storage_column_ready": true (ISS00064 D-7), and
+        // keep the JSON copy unless it also says "storage_physical_only_ready": true (PhysicalOnlyDefault)
         $importer = (new TemplateImportExport\TemplateImporter())
             ->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::forPluginConfig($json))
+            ->setPhysicalOnly(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forPluginConfig($json))
             ->setCreatorPlugin(is_nullorempty(array_get($json, 'uuid')) ? null : strval(array_get($json, 'uuid')));
 
         foreach ($directories as $directory) {

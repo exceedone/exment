@@ -70,7 +70,7 @@ class SafetyCheckAction
 
         try {
             return LineActingUser::runAs($loginUser, function () use ($eventTable, $answerTable, $userId, $text) {
-                $indexStatus = CustomColumn::getEloquent('event_status', $eventTable)->getIndexColumnName();
+                $indexStatus = CustomColumn::getEloquent('event_status', $eventTable)->getIndexQueryKey();
                 $eventIds = $eventTable->getValueModel()
                     ->withoutGlobalScope(CustomValueModelScope::class)
                     ->where($indexStatus, SafetyCheckDefine::EVENT_OPEN)
@@ -111,8 +111,8 @@ class SafetyCheckAction
      */
     private static function findAnswerRow($answerTable, $eventId, $userId, bool $lock = true)
     {
-        $indexEvent = CustomColumn::getEloquent('event', $answerTable)->getIndexColumnName();
-        $indexUser  = CustomColumn::getEloquent('user', $answerTable)->getIndexColumnName();
+        $indexEvent = CustomColumn::getEloquent('event', $answerTable)->getIndexQueryKey();
+        $indexUser  = CustomColumn::getEloquent('user', $answerTable)->getIndexQueryKey();
 
         $query = $answerTable->getValueModel()
             ->withoutGlobalScope(CustomValueModelScope::class)

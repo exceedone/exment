@@ -345,6 +345,26 @@ EOT;
                     null,
                     function ($storageTable) use ($eventDbTable, $event) {
                         \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $eventDbTable, $event->id, 'resent_at');
+                    },
+                    // a table without the JSON copy of the single-valued columns: resent_at is read and written in its
+                    // typed column (the JSON has no resent_at there)
+                    function ($storageTable) use ($eventDbTable, $event, $cutoff) {
+                        $key = \Exceedone\Exment\Services\Storage\ValueKey::of($storageTable, 'resent_at');
+                        $due = \DB::table($eventDbTable)
+                            ->where('id', $event->id)
+                            ->where(function ($query) use ($key, $cutoff) {
+                                $query->whereNull($key)
+                                    ->orWhere($key, '<=', $cutoff);
+                            })
+                            ->lockForUpdate()
+                            ->exists();
+                        if (!$due) {
+                            return 0;
+                        }
+                        $now = now()->format('Y-m-d H:i:s');
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($storageTable, $eventDbTable, $event->id, 'resent_at', $now, function () use ($eventDbTable, $event, $now) {
+                            return \DB::table($eventDbTable)->where('id', $event->id)->update(['value->resent_at' => $now]);
+                        });
                     }
                 );
                 if (!$reserved) {
@@ -406,8 +426,8 @@ EOT;
      */
     protected function answeredCounts(CustomTable $answerTable, $events): array
     {
-        $indexEvent  = CustomColumn::getEloquent('event', $answerTable)->getIndexColumnName();
-        $indexStatus = CustomColumn::getEloquent('answer_status', $answerTable)->getIndexColumnName();
+        $indexEvent  = CustomColumn::getEloquent('event', $answerTable)->getIndexQueryKey();
+        $indexStatus = CustomColumn::getEloquent('answer_status', $answerTable)->getIndexQueryKey();
 
         $counts = $answerTable->getValueQuery()
             ->whereIn($indexEvent, $events->pluck('id')->map('strval')->all())

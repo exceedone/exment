@@ -2,8 +2,6 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
-use Exceedone\Exment\Enums\StorageMode;
-use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
 
@@ -31,7 +29,8 @@ final class StorageGuard
         if ($storage->isJson()) {
             return;
         }
-        if ($storage->state() === StorageState::PHYSICAL_READ && $storage->mode() === StorageMode::PHYSICAL) {
+        // with the JSON copy (physical_read) or without it (cleaned: a new table physical only, PhysicalOnlyDefault)
+        if (PhysicalOnlyDefault::isSettled($storage)) {
             app(PhysicalColumnLifecycle::class)->beforeChange($column, $operation);
             return;
         }

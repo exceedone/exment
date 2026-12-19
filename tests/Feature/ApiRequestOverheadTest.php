@@ -152,7 +152,10 @@ class ApiRequestOverheadTest extends ApiTestBase
         // after the migration
         TableStorage::forgetInstalled();
         $this->assertTrue(TableStorage::installed());
-        $this->assertTrue(TableStorage::refusesDataAccessOf($refusing));
+        // a row in a refused state is read again from the database (it may be a model cached while the table was being
+        // initialized): this table is not initializing there, so the access is not refused and the row follows it
+        $this->assertFalse(TableStorage::refusesDataAccessOf($refusing), 'the database says the table is ready');
+        $this->assertSame(TableStorage::fresh($table)->state(), $refusing->getAttribute('storage_state'), 'the loaded row follows the database');
         // the row of a table the schema has columns for, as the data requests read it
         $this->assertTrue(array_key_exists('storage_state', $table->getAttributes()), 'custom_tables rows carry the storage columns after the migration');
 

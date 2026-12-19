@@ -33,6 +33,9 @@ use Exceedone\Exment\Model\CustomTable;
  * (SystemTableName::X) is accepted as well as the model.
  *
  * Not for writes (`update(['value->x' => ...])`): writes go through the storage writers.
+ *
+ * A table whose JSON keeps no copy of the single-valued columns (CLEANED): every purpose gives the typed column of a
+ * single-valued column (ShadowlessQuery), the JSON path having no value there.
  */
 final class ValueKey
 {
@@ -127,6 +130,14 @@ final class ValueKey
      */
     private static function json(CustomTable|string|null $table, CustomColumn|string|int $column, ?string $qualifier): string
     {
+        // a table without the JSON copy of the single-valued columns (also given by its name): the typed column
+        // (ShadowlessQuery); every other table the JSON path, as before
+        if ($column instanceof CustomColumn || is_string($table)) {
+            $shadowless = ShadowlessQuery::keyOf($table, $column);
+            if ($shadowless !== null) {
+                return isset($qualifier) ? $qualifier . '.' . $shadowless : $shadowless;
+            }
+        }
         return ColumnQueryKey::json($column, $table instanceof CustomTable ? $table : null, $qualifier)->expression();
     }
 }

@@ -991,6 +991,10 @@ class TestDataSeeder extends Seeder
             'search_enabled' => 1,
         ], $customTableOptions);
 
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY: the table is made physical only once its columns exist (PhysicalOnlyDefault)
+        $forcePhysicalOnly = \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests();
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::$deferForce = $forcePhysicalOnly;
+
         // create table
         $custom_table = CustomTable::create([
             'table_name' => $keyName,
@@ -1051,6 +1055,18 @@ class TestDataSeeder extends Seeder
 
         if (isset($createRelationCallback)) {
             $createRelationCallback($custom_table);
+        }
+
+        if ($forcePhysicalOnly) {
+            \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::$deferForce = false;
+            System::clearCache();
+            $forced = CustomTable::getEloquent($custom_table->id);
+            if ($forced instanceof CustomTable) {
+                $forced->createTable();
+                \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forceTable($forced);
+            }
+            System::clearCache();
+            System::clearRequestSession();
         }
 
 

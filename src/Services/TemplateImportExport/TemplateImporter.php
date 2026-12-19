@@ -76,6 +76,22 @@ class TemplateImporter
         return $this;
     }
 
+    /**
+     * @var bool|null whether the tables this import creates in typed columns keep no JSON copy (CLEANED); null: as the
+     *                code that imports is (PhysicalOnlyDefault::forCaller: the site, or the config.json of a plugin)
+     */
+    protected $physicalOnly = null;
+
+    /**
+     * Whether the tables this import creates in typed columns keep no JSON copy of their single-valued columns (the
+     * templates in the zip of a plugin: PhysicalOnlyDefault::forPluginConfig of its config.json). Null: the default.
+     */
+    public function setPhysicalOnly(?bool $physicalOnly): self
+    {
+        $this->physicalOnly = $physicalOnly;
+        return $this;
+    }
+
     /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
     protected $storageNotes = [];
 
@@ -166,8 +182,10 @@ class TemplateImporter
      * into a table whose schema is not ready; the table stays initializing and is resumed on the conversion screen.
      *
      * @param array<int, string> $table_names
+     * @param bool $byExment the tables of a template of Exment itself (the system template at the install and the
+     *                       update, the system performance log): they keep the JSON copy in 8.0.0, as the system tables
      */
-    protected function initializeCreatedAsPhysical(array $table_names): void
+    protected function initializeCreatedAsPhysical(array $table_names, bool $byExment = false): void
     {
         if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
             return;
@@ -181,7 +199,10 @@ class TemplateImporter
                 continue;
             }
             // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
-            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
+            // the tables Exment itself makes (its system template: information, ...) keep the copy in 8.0.0; only the tables
+            // the users make (the screen, the templates and packs they import, Studio, MCP, plugins that say so) do not
+            $physicalOnly = $byExment ? \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForSystemTables() : $this->physicalOnly;
+            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $physicalOnly);
             if (isset($note)) {
                 $this->storageNotes[$table_name] = $note;
             }
@@ -1147,7 +1168,7 @@ class TemplateImporter
         \Exceedone\Exment\Services\Storage\PluginTableStorage::recordCreator($createdTableNames, $creator);
 
         // tables created as physical: the schema is complete here, before any data of the template is loaded
-        $this->initializeCreatedAsPhysical($createdTableNames);
+        $this->initializeCreatedAsPhysical($createdTableNames, boolval($system_flg));
     }
 
     // @phpstan-ignore-next-line

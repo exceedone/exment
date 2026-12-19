@@ -1476,6 +1476,9 @@ class KanbanGrid extends GridBase
         if (empty($stored) || !in_array('id', $stored, true) || !in_array('value', $stored, true)) {
             return;
         }
+        // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the value of a card is read from the
+        // typed columns and value_original, which are selected then (ShadowlessQuery); the index columns stay out
+        $stored = array_merge($stored, \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->custom_table));
         $qualified = array_map(function ($column) use ($table) {
             return $table . '.' . $column;
         }, $stored);
