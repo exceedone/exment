@@ -299,16 +299,16 @@ class DataArchiver
         $select = array_merge(static::columnsOf($source), [$date . ' as archive_date']);
         // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the archive holds the whole value,
         // completed from the typed columns, so that it is complete and can be put back into a table stored either way
-        $lackCopy = isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table);
+        $copyFrom = isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table) ? $table : null;
         $dbTable = strval(Sources::table($source));
-        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging, $lackCopy, $dbTable) {
+        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging, $copyFrom, $dbTable) {
             $chunkIds = [];
             $datas = [];
             foreach ($rows as $row) {
                 $datas[] = (array)$row;
             }
-            if ($lackCopy && isset($table)) {
-                $datas = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($table, $dbTable, $datas);
+            if ($copyFrom !== null) {
+                $datas = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($copyFrom, $dbTable, $datas);
             }
             foreach ($datas as $data) {
                 $at = isset($data['archive_date']) ? strval($data['archive_date']) : null;

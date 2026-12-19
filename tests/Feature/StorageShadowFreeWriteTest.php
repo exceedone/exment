@@ -567,7 +567,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
                     $named[(string)$name] = (string)($row[$index] ?? '');
                 }
             }
-            $id = is_int($idIndex) ? intval($row[$idIndex] ?? 0) : 0;
+            $id = intval($row[$idIndex] ?? 0);
             if ($id > 0) {
                 $rows[$id] = $named;
             }
