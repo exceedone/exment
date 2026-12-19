@@ -389,7 +389,10 @@ class StorageShadowlessReadTest extends ApiTestBase
             return $out;
         }
         foreach ($nodes as $node) {
-            $out[] = (string)$doc->saveHTML($node);
+            if ($node instanceof \DOMNode) {
+                // the class each field gets is made at random for every page (class_<20 letters>)
+                $out[] = (string)preg_replace('/\bclass_[a-z]{20}\b/', 'class_*', (string)$doc->saveHTML($node));
+            }
         }
         $this->assertNotEmpty($out, 'the edit form has the fields of the columns');
         return $out;
