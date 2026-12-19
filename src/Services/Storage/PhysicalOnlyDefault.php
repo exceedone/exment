@@ -84,8 +84,8 @@ final class PhysicalOnlyDefault
     }
 
     /**
-     * Tests only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1, APP_ENV testing or local, MySQL / MariaDB): every custom table
-     * the tests create is made physical only.
+     * Tests only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 or all, APP_ENV testing or local, MySQL / MariaDB): every custom
+     * table the tests create is made physical only (the system tables with "all" only: forcedForSystemTables).
      */
     public static function forcedForTests(): bool
     {
@@ -95,10 +95,22 @@ final class PhysicalOnlyDefault
             return false;
         }
         try {
-            return app()->environment('testing', 'local') && StorageDefaults::driverSupported();
+            // the driver from the config, not the connection: this is read while the providers boot, before the
+            // connection of Exment is made
+            $driver = StorageDefaults::$driverForTest ?? config('database.connections.' . strval(config('database.default')) . '.driver');
+            return app()->environment('testing', 'local') && in_array($driver, ['mysql', 'mariadb'], true);
         } catch (\Throwable $ex) {
             return false;
         }
+    }
+
+    /**
+     * Tests only: EXMENT_TEST_FORCE_PHYSICAL_ONLY=all makes the system tables (users, organizations, mails, ...)
+     * physical only as well; 1 the other tables only.
+     */
+    public static function forcedForSystemTables(): bool
+    {
+        return self::forcedForTests() && strtolower(trim(strval(config('exment.test_force_physical_only')))) === 'all';
     }
 
     /** Whether EXMENT_STORAGE_PHYSICAL_ONLY is set in the environment (not the default of the config). */
@@ -151,6 +163,9 @@ final class PhysicalOnlyDefault
     public static function forceTable(CustomTable $table): void
     {
         if (self::$forcing || !self::forcedForTests() || !TableStorage::installed()) {
+            return;
+        }
+        if (!self::forcedForSystemTables() && ConversionEligibility::isSystemTable($table)) {
             return;
         }
         self::$forcing = true;

@@ -1564,9 +1564,10 @@ return [
     'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
 
     /*
-    | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the system
-    | tables of the install, the tables of each test - is made in typed columns without the JSON copy
-    | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. Never set it on a site.
+    | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
+    | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
+    | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system
+    | tables; all: the system tables too. Never set it on a site.
     */
     'test_force_physical_only' => env('EXMENT_TEST_FORCE_PHYSICAL_ONLY', false),
 

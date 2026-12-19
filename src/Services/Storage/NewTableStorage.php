@@ -258,6 +258,10 @@ final class NewTableStorage
         }
         $physicalOnly = $physicalOnly ?? PhysicalOnlyDefault::forCaller();
         $system = ConversionEligibility::isSystemTable($table);
+        // tests only: EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 leaves the system tables as the tests have them (JSON)
+        if ($system && PhysicalOnlyDefault::forcedForTests() && !PhysicalOnlyDefault::forcedForSystemTables()) {
+            return null;
+        }
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {
             if ($system) {
