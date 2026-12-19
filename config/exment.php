@@ -1534,6 +1534,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: text columns on the typed columns (D-6, not decided yet)
+    |--------------------------------------------------------------------------
+    |
+    | Off (the default): nothing changes. A table with typed columns filters, sorts and groups its text
+    | columns (text, select, email, file...) by the JSON side, and a typed text column is created with the
+    | default collation of the table.
+    | On (MySQL / MariaDB only): those are read from the typed column, with the result of the JSON side
+    | (Services\Storage\PhysicalTextSearch): a column with the search index compares with the collation of
+    | its index column, one without it as binary (COLLATE utf8mb4_bin); a new typed text column is created
+    | with that collation, and gets an index (mediumtext: its first 255 characters). A table converted
+    | before keeps the JSON side for its indexed text columns until `php artisan
+    | exment:storage-text-collation` changes the collation of its typed text columns.
+    |
+    */
+    'storage_text_on_pcol' => env('EXMENT_STORAGE_TEXT_ON_PCOL', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

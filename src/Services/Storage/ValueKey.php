@@ -26,7 +26,10 @@ use Exceedone\Exment\Model\CustomTable;
  *    indexPreferring). A column name that is not a column of the table gives the JSON path.
  *
  * The table is passed so that a later change can return the typed column (pcol_*) of a table that
- * keeps no JSON copy of single values; it is not looked up for VALUE today. A table name
+ * keeps no JSON copy of single values; it is not looked up for VALUE today, unless
+ * exment.storage_text_on_pcol is on: then a text column of a table reading physical gives its typed
+ * column (VALUE: compared as binary, as the JSON path; INDEX_OR_VALUE: as the search index compares
+ * when it is on) - PhysicalTextSearch. A table name
  * (SystemTableName::X) is accepted as well as the model.
  *
  * Not for writes (`update(['value->x' => ...])`): writes go through the storage writers.
@@ -60,6 +63,12 @@ final class ValueKey
     public static function of(CustomTable|string|null $table, CustomColumn|string|int $column, string $purpose = self::VALUE, ?string $qualifier = null): string
     {
         if ($purpose === self::VALUE) {
+            // a text column of a table reading physical, with exment.storage_text_on_pcol on: its typed column,
+            // compared as binary as the JSON path is (PhysicalTextSearch)
+            $text = static::textKey($table, $column, false);
+            if ($text !== null) {
+                return isset($qualifier) ? $qualifier . '.' . $text : $text;
+            }
             return static::json($table, $column, $qualifier);
         }
         if ($purpose !== self::INDEX_OR_VALUE && !in_array($purpose, self::QUERY_PURPOSES, true)) {
@@ -72,10 +81,35 @@ final class ValueKey
             return static::json($table, $column, $qualifier);
         }
         if ($purpose === self::INDEX_OR_VALUE) {
-            $key = $custom_column->getQueryKey();
+            $key = PhysicalQueryRouting::textKey($custom_column, boolval($custom_column->index_enabled)) ?? $custom_column->getQueryKey();
             return isset($qualifier) ? $qualifier . '.' . $key : $key;
         }
         return ColumnQueryKey::indexPreferring($custom_column, $purpose, $qualifier)->expression();
+    }
+
+    /**
+     * The typed column of a text column (PhysicalQueryRouting::textKey), looked up only with
+     * exment.storage_text_on_pcol on; null otherwise, or for a key that is not a column of the table.
+     *
+     * @param CustomTable|string|null $table
+     * @param CustomColumn|string|int $column
+     */
+    private static function textKey(CustomTable|string|null $table, CustomColumn|string|int $column, bool $indexed): ?string
+    {
+        if (!PhysicalTextSearch::enabled()) {
+            return null;
+        }
+        if ($column instanceof CustomColumn) {
+            $custom_column = $column;
+        } elseif (is_string($column) && $table !== null) {
+            $custom_column = CustomColumn::getEloquent($column, $table);
+        } else {
+            return null; // a key given by a setting without a table, or an id
+        }
+        if (!($custom_column instanceof CustomColumn)) {
+            return null;
+        }
+        return PhysicalQueryRouting::textKey($custom_column, $indexed);
     }
 
     /**
