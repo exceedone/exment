@@ -2136,7 +2136,14 @@ abstract class CustomValue extends ModelBase
             $column_name = $custom_column->column_name;
             // if not key in value, set default value
             if (!array_has($value, $column_name)) {
-                $value[$column_name] = $this->getValue($column_name, ValueType::PURE_VALUE);
+                $pure = $this->getValue($column_name, ValueType::PURE_VALUE);
+                // a decimal is read as a float (Decimal::_format), which PHP writes in the exponent form when it is small
+                // or large (0.00005 is 5.0E-5): its own validation refused it, so an update that did not send the column
+                // failed. Its plain digits instead, as it is stored.
+                if (is_float($pure) && is_finite($pure) && strpbrk(strval($pure), 'eE') !== false) {
+                    $pure = \Exceedone\Exment\Services\DecimalText::plain($pure);
+                }
+                $value[$column_name] = $pure;
             }
         }
 
