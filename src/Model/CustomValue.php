@@ -438,6 +438,32 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The row as loaded becomes the row as it is now. On a table whose JSON keeps no copy of the single-valued columns
+     * the row as stored is the JSON without them (Exment never writes them there), not the whole `value` in memory: a
+     * "saved" event that syncs it (savedValue) and a save made again from the events of the row (a plugin, a notify,
+     * on this or another instance of the row) would otherwise take those keys for a change made outside Exment and be
+     * refused. Every other table: as before.
+     *
+     * @return $this
+     */
+    public function syncOriginal()
+    {
+        parent::syncOriginal();
+        if ($this->exists && array_key_exists('value', $this->original)
+            && \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($this->custom_table)) {
+            /** @var CustomTable $table */
+            $table = $this->custom_table;
+            $json = \Exceedone\Exment\Services\Storage\Projection::decode($this->original['value']);
+            if (is_array($json)) {
+                $stripped = \Exceedone\Exment\Services\Storage\Projection::withoutTyped($table, $json) ?? [];
+                $this->original['value'] = count($stripped) === 0 ? '{}' : $this->encodeStorageJson($stripped);
+                $this->publicValueMemo = null;
+            }
+        }
+        return $this;
+    }
+
+    /**
      * Whether an attribute is as the row was loaded. `value` of a table whose JSON keeps no copy of the single-valued
      * columns: the row as stored is its JSON without them (and, after a save of this instance, the JSON that save
      * wrote), while `value` in memory is whole; it is unchanged when it equals the row as loaded completed from its
