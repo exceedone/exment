@@ -15,6 +15,7 @@ use Exceedone\Exment\Services\Site\RoutePrefixes;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -36,6 +37,9 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
     /** @var array<string, mixed> */
     protected array $configBefore = [];
 
+    /** The URL of api/me of the site of the tests. */
+    protected string $apiMeUrl = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -46,9 +50,23 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
             'exment.features_locked' => config('exment.features_locked'),
             'exment.maintenance_operator_file' => config('exment.maintenance_operator_file'),
         ];
-        if (!RoutePrefixes::hasLegacyOAuthTokenPath() || !System::api_available()) {
-            $this->markTestSkipped('the test site has no prefix of the API, or no API');
+        // the API of the site where the tests run (its routes were registered at the boot)
+        $this->apiMeUrl = exment_api_urls('api', 'me');
+
+        // a site with the prefix "admin" (as one of v7), whatever the prefixes of the site of the
+        // tests are: the prefixes, the API on, and the routes of OAuth for them
+        config(['admin.route.prefix' => 'admin', 'exment.api_route_prefix' => 'admin']);
+        if (!System::api_available()) {
+            System::api_available(true);
+            System::clearCache();
         }
+        (new RouteOAuthServiceProvider(app()))->map();
+        $routes = Route::getRoutes();
+        if ($routes instanceof RouteCollection) {
+            $routes->refreshNameLookups();
+            $routes->refreshActionLookups();
+        }
+        $this->assertTrue(RoutePrefixes::hasLegacyOAuthTokenPath());
     }
 
     protected function tearDown(): void
@@ -126,7 +144,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
 
         // the token calls the API (under the prefix, as in v7)
         $this->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
-            ->get(exment_api_urls('api', 'me'))
+            ->get($this->apiMeUrl)
             ->assertOk();
 
         // the refresh token at the same URL
@@ -192,7 +210,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         $this->withServerVariables($server)->post(self::LEGACY, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
             ->assertStatus(429);
         $this->withServerVariables($server)->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
-            ->get(exment_api_urls('api', 'me'))
+            ->get($this->apiMeUrl)
             ->assertOk();
         $this->assertNotNull(\Illuminate\Support\Facades\RateLimiter::limiter(RouteOAuthServiceProvider::TOKEN_LIMITER));
     }
@@ -248,7 +266,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         // no prefix of the API: "oauth/token" is the route of the API itself, with the rate limit once
         config(['exment.api_route_prefix' => '']);
         $routes = $this->mappedRouteObjects();
-        config(['exment.api_route_prefix' => $this->configBefore['exment.api_route_prefix']]);
+        config(['exment.api_route_prefix' => 'admin']);
         $tokens = array_values(array_filter($routes, function (\Illuminate\Routing\Route $route) {
             return trim($route->uri(), '/') === 'oauth/token' && in_array('POST', $route->methods(), true);
         }));
@@ -313,7 +331,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         $routes = $this->mappedRoutes();
         $this->assertSame(1, count(array_keys($routes, 'POST oauth/token', true)));
         $this->assertNotContains('GET oauth/token', $routes);
-        config(['exment.api_route_prefix' => $this->configBefore['exment.api_route_prefix']]);
+        config(['exment.api_route_prefix' => 'admin']);
 
         // the API not used: no route of OAuth at all
         System::api_available(false);
