@@ -111,6 +111,22 @@ final class PhysicalTextSearch
     }
 
     /**
+     * Whether `value-><column>` (ValueKey::VALUE) compares as the search index on the JSON side: on MySQL (not
+     * MariaDB) a comparison `json_unquote(json_extract(value, ...)) = ?` (also IN, <, >) of a column whose generated
+     * index column is there is replaced by the generated column, so it compares with its collation, not as binary
+     * [measured, CI MySQL 8.4 2026-12-19]. LIKE and ORDER BY are not replaced (binary); VALUE is used for lookups by
+     * equality, so the typed column follows the equality.
+     */
+    public static function jsonPathComparesAsIndex(CustomColumn $column): bool
+    {
+        if (!boolval($column->index_enabled) || PhysicalSchemaManager::driverFamily() !== 'mysql') {
+            return false;
+        }
+        $table = $column->custom_table_cache;
+        return $table instanceof CustomTable && hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column));
+    }
+
+    /**
      * Whether the typed column can give the result of the JSON side: it is there, in utf8mb4, and for a column with
      * the search index it has the collation R1 asks for (collationFor()).
      */

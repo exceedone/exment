@@ -64,8 +64,9 @@ final class ValueKey
     {
         if ($purpose === self::VALUE) {
             // a text column of a table reading physical, with exment.storage_text_on_pcol on: its typed column,
-            // compared as binary as the JSON path is (PhysicalTextSearch)
-            $text = static::textKey($table, $column, false);
+            // compared as the JSON path compares (binary; on MySQL an equality of a column with its generated index
+            // column as that column: PhysicalTextSearch::jsonPathComparesAsIndex)
+            $text = static::textKey($table, $column, null);
             if ($text !== null) {
                 return isset($qualifier) ? $qualifier . '.' . $text : $text;
             }
@@ -90,11 +91,12 @@ final class ValueKey
     /**
      * The typed column of a text column (PhysicalQueryRouting::textKey), looked up only with
      * exment.storage_text_on_pcol on; null otherwise, or for a key that is not a column of the table.
+     * $indexed null: as the JSON path compares (PhysicalTextSearch::jsonPathComparesAsIndex).
      *
      * @param CustomTable|string|null $table
      * @param CustomColumn|string|int $column
      */
-    private static function textKey(CustomTable|string|null $table, CustomColumn|string|int $column, bool $indexed): ?string
+    private static function textKey(CustomTable|string|null $table, CustomColumn|string|int $column, ?bool $indexed): ?string
     {
         if (!PhysicalTextSearch::enabled()) {
             return null;
@@ -109,7 +111,7 @@ final class ValueKey
         if (!($custom_column instanceof CustomColumn)) {
             return null;
         }
-        return PhysicalQueryRouting::textKey($custom_column, $indexed);
+        return PhysicalQueryRouting::textKey($custom_column, $indexed ?? PhysicalTextSearch::jsonPathComparesAsIndex($custom_column));
     }
 
     /**

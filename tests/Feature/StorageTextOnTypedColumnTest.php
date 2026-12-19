@@ -379,7 +379,8 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             $key = $c->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
             $pcol = PhysicalNaming::stagingColumn($c);
             $this->assertSame($c->index_enabled ? $pcol : PhysicalTextSearch::binary($pcol), $key, "$name reads its typed column");
-            $this->assertSame(PhysicalTextSearch::binary($pcol), ValueKey::of($tables['physical'], $name), "$name: the JSON path compares as binary");
+            // the JSON path compares as binary; on MySQL an equality of an indexed column as its generated column
+            $this->assertSame(PhysicalTextSearch::jsonPathComparesAsIndex($c) ? $pcol : PhysicalTextSearch::binary($pcol), ValueKey::of($tables['physical'], $name), "$name: the JSON path");
             $jsonColumn = $this->column($tables['json'], $name);
             $this->assertStringNotContainsString('pcol_', $jsonColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL));
         }
