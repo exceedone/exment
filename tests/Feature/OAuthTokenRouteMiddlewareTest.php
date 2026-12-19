@@ -124,29 +124,50 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
         $this->assertNotNull(\Illuminate\Support\Facades\RateLimiter::limiter(RouteOAuthServiceProvider::TOKEN_LIMITER));
     }
 
-    public function testTheRateLimitIsCountedForEachSite(): void
+    public function testTheHostOfTheRequestIsNotTheSiteOfTheRateLimit(): void
     {
         $this->withMiddleware(ThrottleRequests::class);
         $server = ['REMOTE_ADDR' => '203.0.113.' . (50 + random_int(0, 9))];
         $suffix = random_int(1000, 9999);
-        $hostA = 'http://site-a-' . $suffix . '.example.test';
-        $hostB = 'http://site-b-' . $suffix . '.example.test';
         $input = ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'];
+        // another Host on every request: still one count
         for ($n = 0; $n < 60; $n++) {
-            $this->withServerVariables($server)->post($hostA . admin_base_path('oauth/token'), $input)->assertStatus(401);
+            $this->withServerVariables($server)->post('http://host-' . $suffix . '-' . $n . '.example.test' . admin_base_path('oauth/token'), $input)->assertStatus(401);
         }
-        $this->withServerVariables($server)->post($hostA . admin_base_path('oauth/token'), $input)->assertStatus(429);
-        // the same address on another site: a count of its own
-        $this->withServerVariables($server)->post($hostB . admin_base_path('oauth/token'), $input)->assertStatus(401);
+        $this->withServerVariables($server)->post('http://host-' . $suffix . '-last.example.test' . admin_base_path('oauth/token'), $input)->assertStatus(429);
 
-        $this->assertNotSame(
-            RouteOAuthServiceProvider::tokenLimiterKey(Request::create($hostA . '/x', 'POST', [], [], [], $server)),
-            RouteOAuthServiceProvider::tokenLimiterKey(Request::create($hostB . '/x', 'POST', [], [], [], $server))
-        );
         $this->assertSame(
-            RouteOAuthServiceProvider::tokenLimiterKey(Request::create('http://Site.Example.test/x', 'POST', [], [], [], $server)),
-            RouteOAuthServiceProvider::tokenLimiterKey(Request::create('http://site.example.test/y', 'POST', [], [], [], $server))
+            RouteOAuthServiceProvider::tokenLimiterKey(Request::create('http://a.example.test/x', 'POST', [], [], [], $server)),
+            RouteOAuthServiceProvider::tokenLimiterKey(Request::create('http://b.example.test/x', 'POST', [], [], [], $server))
         );
+    }
+
+    public function testTheRateLimitIsCountedForEachSite(): void
+    {
+        $this->withMiddleware(ThrottleRequests::class);
+        $before = config('app.url');
+        $server = ['REMOTE_ADDR' => '203.0.113.' . (60 + random_int(0, 9))];
+        $suffix = random_int(1000, 9999);
+        $input = ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'];
+        try {
+            // site A (its APP_URL): 60, then 429
+            config(['app.url' => 'https://Site-A-' . $suffix . '.example.test/exment']);
+            $this->assertSame('site-a-' . $suffix . '.example.test', RouteOAuthServiceProvider::tokenLimiterSite());
+            for ($n = 0; $n < 60; $n++) {
+                $this->withServerVariables($server)->post(admin_base_path('oauth/token'), $input)->assertStatus(401);
+            }
+            $this->withServerVariables($server)->post(admin_base_path('oauth/token'), $input)->assertStatus(429);
+
+            // site B, the same address: a count of its own
+            config(['app.url' => 'https://site-b-' . $suffix . '.example.test']);
+            $this->withServerVariables($server)->post(admin_base_path('oauth/token'), $input)->assertStatus(401);
+
+            // no URL: one fixed site
+            config(['app.url' => '']);
+            $this->assertSame('site', RouteOAuthServiceProvider::tokenLimiterSite());
+        } finally {
+            config(['app.url' => $before]);
+        }
     }
 
     public function testTheRateLimitWithoutAPrefix(): void

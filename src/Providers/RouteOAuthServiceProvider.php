@@ -203,9 +203,7 @@ class RouteOAuthServiceProvider extends ServiceProvider
         parent::boot();
 
         // the token URLs: a count of their own for a site and an address (an IPv6 address as its /64).
-        // The host of the request is the site: sites that share a cache are counted apart. (The
-        // route's own domain, the first part of the key of a "throttle" without a name, is empty
-        // for these routes.)
+        // The site is the host of its URL (APP_URL): sites that share a cache are counted apart.
         \Illuminate\Support\Facades\RateLimiter::for(static::TOKEN_LIMITER, function (\Illuminate\Http\Request $request) {
             return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(static::tokenLimiterKey($request));
         });
@@ -266,11 +264,22 @@ class RouteOAuthServiceProvider extends ServiceProvider
     }
 
     /**
-     * The key of the rate limit of the token URLs: the host of the request and the address.
+     * The key of the rate limit of the token URLs: the site (the host of APP_URL, not of the
+     * request) and the address.
      */
     public static function tokenLimiterKey(\Illuminate\Http\Request $request): string
     {
-        return strtolower($request->getHost()) . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
+        return static::tokenLimiterSite() . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
+    }
+
+    /**
+     * The site in the key of the rate limit of the token URLs: the host of APP_URL in lower case,
+     * "site" when it has none.
+     */
+    public static function tokenLimiterSite(): string
+    {
+        $host = parse_url(strval(config('app.url')), PHP_URL_HOST);
+        return is_string($host) && $host !== '' ? strtolower($host) : 'site';
     }
 
     /**
