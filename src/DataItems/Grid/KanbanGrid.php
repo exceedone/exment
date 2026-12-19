@@ -1455,8 +1455,14 @@ class KanbanGrid extends GridBase
         $base = $query->getQuery();
         $table = getDBTableName($this->custom_table);
         $all = $table . '.*';
-        // something else chose the columns: leave it alone
+        // something else chose the columns: leave it alone, but for the typed columns and value_original a card of a
+        // table without the JSON copy reads its value from (ShadowlessQuery)
         if (!is_null($base->columns) && !in_array($all, $base->columns, true)) {
+            foreach (\Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->custom_table, $table) as $column) {
+                if (!in_array($column, $base->columns, true)) {
+                    $base->columns[] = $column;
+                }
+            }
             return;
         }
         if (!array_key_exists($table, static::$stored_columns)) {
