@@ -64,7 +64,7 @@ final class ConversionEligibility
         }
 
         foreach ($table->custom_columns_cache as $column) {
-            if (!$column->isMultipleEnabled() && !PhysicalColumnType::isKnownColumnType((string)$column->column_type)) {
+            if (!$column->isMultipleEnabled() && !PhysicalColumnType::isKnownColumnType((string)$column->column_type) && !PhysicalColumnType::keptInJson($column)) {
                 $blockers[] = ['code' => 'unsupported_column_type', 'column' => $column->column_name,
                     'message' => "single-valued column type {$column->column_type} has no physical type"];
             }
