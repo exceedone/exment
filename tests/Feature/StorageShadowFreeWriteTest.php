@@ -191,8 +191,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
     }
 
     /**
-     * The set-based writes: setKey of a single-valued column goes to its typed column (and value_original), of the
-     * multi-valued column to the JSON; removeKey empties the typed column; a writer that writes the whole value and
+     * The set-based writes: setKey of a single-valued column goes to its typed column (and value_original), of a key
+     * that is not a column to the JSON; removeKey empties the typed column; a writer that writes the whole value and
      * then projects it (projectRow) leaves no copy; and a projectKey after a JSON_SET (SafetyCheck) neither.
      */
     public function testTheSetBasedWritesWriteTheTypedColumnsOnly(): void
@@ -209,7 +209,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
 
             $this->assertSame(1, ValueBulkWriter::setKey($db, $id, 'text', 'Bulk'), "$mode: setKey writes the row");
             ValueBulkWriter::setKey($db, $id, 'dec', '3.50');
-            ValueBulkWriter::setKey($db, $id, 'tags', ['c']);
+            // a key that is not a column: in the JSON on both tables
+            ValueBulkWriter::setKey($db, $id, 'extra_key', 'kept');
             ValueBulkWriter::removeKey(DB::table($db)->where('id', $id), 'int');
             $this->assertSame(0, ValueBulkWriter::setKey($db, $id + 1000, 'text', 'Nobody'), "$mode: no such row");
 
@@ -236,7 +237,8 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         $bulk = $this->publicOf($tables['cleaned'], $ids['cleaned']['bulk'])['value'];
         $this->assertSame('Bulk', $bulk['text']);
         $this->assertSame('3.50', $bulk['dec']);
-        $this->assertSame(['c'], $bulk['tags']);
+        $this->assertSame('kept', $bulk['extra_key'] ?? null);
+        $this->assertSame('kept', $this->rawValue(getDBTableName($tables['cleaned']), $ids['cleaned']['bulk'])['extra_key'] ?? null);
         $this->assertArrayNotHasKey('int', $bulk, 'removeKey emptied the column');
         $this->assertNull($this->typedOf($tables['cleaned'], $ids['cleaned']['bulk'], 'int'));
         $row = $this->publicOf($tables['cleaned'], $ids['cleaned']['row'])['value'];
