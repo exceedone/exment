@@ -423,26 +423,6 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
-     * The row as loaded becomes the row as it is now. During a save of a table that keeps no JSON copy of the
-     * single-valued columns (a "saved" event of the row syncs it, then saves the row again: savedValue, plugins), the
-     * row as stored is the JSON written without those columns, not the whole `value` in memory, or the next save of
-     * this instance would take its own keys for a change made outside Exment (shadowCopies) and be refused. Every
-     * other save, and outside a save: as before.
-     *
-     * @return $this
-     */
-    public function syncOriginal()
-    {
-        parent::syncOriginal();
-        $context = $this->storageWriteContext;
-        if ($context !== null && $context->wroteShadowFree()) {
-            $this->original['value'] = $context->storedValue();
-            $this->publicValueMemo = null;
-        }
-        return $this;
-    }
-
-    /**
      * A copy of the row not saved yet (the form of a new row made from another: create?copy_id=). The `value` of a new
      * row is the JSON being written; on a table whose JSON keeps no copy of the single-valued columns, the copy gets
      * them from the typed columns the row was loaded with (loadedValue, as the JSON copy would hold them), and not the
