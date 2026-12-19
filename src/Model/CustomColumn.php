@@ -735,7 +735,9 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKey()
     {
-        return $this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey();
+        // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column (PhysicalTextSearch)
+        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($this, boolval($this->index_enabled))
+            ?? ($this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey());
     }
 
     /**
@@ -799,7 +801,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKeyWithoutAlter(): string
     {
-        return $this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey();
+        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($this, boolval($this->index_enabled))
+            ?? ($this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey());
     }
 
     /**

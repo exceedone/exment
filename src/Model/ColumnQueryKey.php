@@ -79,7 +79,9 @@ final class ColumnQueryKey
      */
     public static function index($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexColumnName();
+        // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
+        // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexColumnName();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -90,7 +92,7 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = $column->getIndexColumnName(false);
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexColumnName(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
@@ -100,7 +102,8 @@ final class ColumnQueryKey
     public static function indexIfPresent(CustomColumn $column, string $db_table_name, ?string $qualifier = null): self
     {
         $index = $column->getIndexColumnName(false);
-        $expression = $column->index_enabled && hasColumn($db_table_name, $index) ? $index : CustomColumn::jsonValuePath($column->column_name);
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, boolval($column->index_enabled))
+            ?? ($column->index_enabled && hasColumn($db_table_name, $index) ? $index : CustomColumn::jsonValuePath($column->column_name));
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_IF_PRESENT, $qualifier, $expression);
     }
 

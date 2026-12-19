@@ -184,6 +184,9 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
                     }
                 }
                 $model->save();
+                if ($n === self::JSON_NULL) {
+                    $this->writeJsonNull($table, intval($model->id));
+                }
                 self::$labelOf[$state][$side][intval($model->id)] = $n;
             }
             self::$names[$state][$side] = $name;
@@ -191,6 +194,29 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         }
         config(['exment.storage_text_on_pcol' => true, 'exment.storage_json_null_as_text' => false]);
         return $tables;
+    }
+
+    /**
+     * Input 15: the keys of the row set to a JSON null, written from outside Exment (Exment removes the key when a value
+     * is emptied, on every screen, the API and the imports: 207, rc18), then projected as the storage projects a
+     * statement that wrote the whole value (StorageBulkWrite::projectRow) on the typed table.
+     */
+    private function writeJsonNull(CustomTable $table, int $id): void
+    {
+        $db = getDBTableName($table);
+        $value = json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true);
+        $value = is_array($value) ? $value : [];
+        foreach (self::COLUMNS as $column) {
+            $value[$column] = null;
+        }
+        DB::table($db)->where('id', $id)->update(['value' => json_encode($value)]);
+        if (TableStorage::fromModel($table)->readsPhysical()) {
+            DB::transaction(function () use ($table, $db, $id) {
+                \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($table, $db, $id);
+            });
+        }
+        $json = DB::table($db)->where('id', $id)->selectRaw("JSON_TYPE(JSON_EXTRACT(`value`, '$.\"ti\"')) AS t")->value('t');
+        $this->assertSame('NULL', $json, 'input 15 holds a JSON null');
     }
 
     /**
@@ -502,6 +528,13 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
     public function testTheApiGivesWhatTheJsonTableGives(): void
     {
         $tables = $this->tables('on', true);
+        // the free word search and the API query-column read the typed column (ColumnQueryKey::index), not the
+        // generated index column of the JSON copy (which a table without the JSON copy no longer fills)
+        foreach (['ti', 'si'] as $name) {
+            $c = $this->column($tables['physical'], $name);
+            $this->assertSame(PhysicalNaming::stagingColumn($c), \Exceedone\Exment\Model\ColumnQueryKey::index($c)->expression(), $name);
+            $this->assertSame(PhysicalNaming::stagingColumn($c), $c->getQueryKey(), $name);
+        }
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
         $wrong = [];
         foreach (['abc', 'ＡＢＣ', 'は', 'b'] as $word) {
