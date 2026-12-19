@@ -2673,7 +2673,10 @@ return [
     // true: search in Meilisearch (the host of config/meilisearch.php); the database when it cannot be reached.
     // After it is turned on: php artisan exment:file-server-index
     'file_server_meili' => env('EXMENT_FILE_SERVER_MEILI', false),
-    'file_server_meili_index' => env('EXMENT_FILE_SERVER_MEILI_INDEX', 'exment_files'),
+    // the name of its index. Not set: a name of this site only ("exment_" + 12 characters + "_files"); a site that
+    // already has its folders and files in "exment_files" keeps that name (Services\FileServer\FileSearchIndex).
+    // To move such a site to its own name: php artisan exment:file-server-index --site-index
+    'file_server_meili_index' => env('EXMENT_FILE_SERVER_MEILI_INDEX'),
 
     /*
     |--------------------------------------------------------------------------

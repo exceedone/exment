@@ -251,6 +251,8 @@ class Define
         'queue_by_cron' => ['type' => 'boolean', 'default' => false, 'group' => 'meili'],
         'meili_filter_mode' => ['config' => 'meilisearch.filter.mode', 'group' => 'meili'],
         'meili_indexed_at' => ['type' => 'json', 'group' => 'meili_state'],
+        // the name of the index of the file server this site decided (Services\FileServer\FileSearchIndex)
+        'file_server_meili_index' => ['group' => 'meili_state'],
 
 
         // notify
