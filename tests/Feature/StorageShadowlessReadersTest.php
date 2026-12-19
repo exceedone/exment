@@ -96,7 +96,9 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 foreach ($keys as $label => $key) {
                     if ($mode === 'cleaned') {
                         $this->assertStringStartsWith($pcol, $key, "$label of $name: the typed column");
-                    } else {
+                    } elseif (in_array($name, ['int', 'num', 'day', 'usr'], true)) {
+                        // a text column of a table that reads physical may be on its typed column too (PhysicalTextSearch,
+                        // exment.storage_text_on_pcol): only the other types are sure to keep the key of before here
                         $this->assertStringNotContainsString(PhysicalNaming::STAGING_PREFIX, $key, "$label of $name: the key of before");
                     }
                 }
