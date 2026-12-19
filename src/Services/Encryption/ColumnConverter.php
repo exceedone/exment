@@ -31,9 +31,9 @@ class ColumnConverter
         $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0];
         if ($phase === static::PHASE_ROWS) {
             $dbTable = getDBTableName($table);
-            // a table that keeps no JSON copy of the single-valued columns (CLEANED): the value of a single-valued column
-            // is in its typed column (as stored: encrypted stays encrypted), read with the row
-            $typed = \Exceedone\Exment\Services\Storage\StorageBulkWrite::writesWithoutShadow($table)
+            // a table whose rows may keep no JSON copy of the single-valued columns (CLEANING, CLEANED, REHYDRATING): the
+            // value of a single-valued column is in its typed column (as stored: encrypted stays encrypted), read with the row
+            $typed = \Exceedone\Exment\Services\Storage\StorageBulkWrite::rowsMayLackCopy($table)
                 ? \Exceedone\Exment\Services\Storage\StorageBulkWrite::typedColumn($table, $column) : null;
             $select = ['id', 'value'];
             if ($typed !== null) {

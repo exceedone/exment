@@ -160,10 +160,11 @@ abstract class CustomValue extends ModelBase
      *    columns and value_original, projected from the JSON it writes (getAttributesForInsert /
      *    getDirtyForUpdate) - including disable_saving_event, restore_revision and saveQuietly
      *    saves, whose own normalization (none) and lack of events are unchanged;
-     *  - cleaned (no JSON copy): the same statement, with the keys of the single-valued columns left
-     *    out of the `value` it writes (DualWriter); a row whose JSON has such a key (written around
-     *    Exment) is refused;
-     *  - cleaning / failed: the write is refused.
+     *  - cleaning / cleaned (no JSON copy): the same statement, with the keys of the single-valued
+     *    columns left out of the `value` it writes (DualWriter); in cleaned a row whose JSON has such a
+     *    key (written around Exment) is refused, in cleaning such a key must equal the typed column;
+     *  - rehydrating: as physical_read (the whole JSON copy is written);
+     *  - failed: the write is refused.
      *
      * @param array<string, mixed> $options
      * @return bool
@@ -190,9 +191,13 @@ abstract class CustomValue extends ModelBase
             // and of prepare() and is still projected from the JSON it writes
             // A table that reads physical shows the typed columns. A row whose JSON was changed around
             // Exment (a plugin, an SQL) would be saved with the old typed values over that change: refused
-            // and logged instead (ISS00064 H-07). The other states read the JSON, which this save writes.
-            if ($storage !== null && $storage->state() === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ) {
-                $divergent = \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($this);
+            // and logged instead (ISS00064 H-07). The other states read the JSON, which this save writes. While the copy
+            // is taken out or written back (cleaning, rehydrating) a key of the JSON is checked the same way, and a key
+            // missing from it is no copy (not a change).
+            if ($storage !== null && in_array($storage->state(), [
+                \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ, \Exceedone\Exment\Enums\StorageState::CLEANING, \Exceedone\Exment\Enums\StorageState::REHYDRATING,
+            ], true)) {
+                $divergent = \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($this, $storage);
                 if (count($divergent) > 0) {
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $divergent) . ')');
                     throw new \Exceedone\Exment\Exceptions\StorageConversionException(
@@ -203,8 +208,8 @@ abstract class CustomValue extends ModelBase
             }
             // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
             // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
-            if ($storage !== null && $storage->writesWithoutShadow()) {
-                $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this);
+            if ($storage !== null && $storage->isCleaned()) {
+                $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this, $storage);
                 if (count($copies) > 0) {
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
                     throw new \Exceedone\Exment\Exceptions\StorageConversionException(
