@@ -152,7 +152,7 @@ final class Projection
      * a plugin or a script that decodes `value` to an object, or reads `value->'$.x'`, expects an object), letters as
      * they are (MariaDB keeps the text it is given). null stays null.
      *
-     * @param array<string, mixed>|null $json
+     * @param array<mixed>|null $json
      */
     public static function encodeObject(?array $json): ?string
     {
