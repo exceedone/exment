@@ -202,9 +202,12 @@ class RouteOAuthServiceProvider extends ServiceProvider
     {
         parent::boot();
 
-        // the token URLs: a count of their own for an address (an IPv6 address as its /64)
+        // the token URLs: a count of their own for a site and an address (an IPv6 address as its /64).
+        // The host of the request is the site: sites that share a cache are counted apart. (The
+        // route's own domain, the first part of the key of a "throttle" without a name, is empty
+        // for these routes.)
         \Illuminate\Support\Facades\RateLimiter::for(static::TOKEN_LIMITER, function (\Illuminate\Http\Request $request) {
-            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(\Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(static::tokenLimiterKey($request));
         });
 
         // The grants of Exment are added when the authorization server is made (a request for a
@@ -260,6 +263,14 @@ class RouteOAuthServiceProvider extends ServiceProvider
             return $route;
         }
         return null;
+    }
+
+    /**
+     * The key of the rate limit of the token URLs: the host of the request and the address.
+     */
+    public static function tokenLimiterKey(\Illuminate\Http\Request $request): string
+    {
+        return strtolower($request->getHost()) . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
     }
 
     /**
