@@ -440,8 +440,8 @@ abstract class CustomValue extends ModelBase
     /**
      * The row as loaded becomes the row as it is now. On a table whose JSON keeps no copy of the single-valued columns
      * the row as stored is the JSON without them (Exment never writes them there), not the whole `value` in memory: a
-     * "saved" event that syncs it (savedValue) and a save made again from the events of the row (a plugin, a notify,
-     * on this or another instance of the row) would otherwise take those keys for a change made outside Exment and be
+     * "saved" event that syncs it (savedValue) and a save made again from the events of the row (a plugin, a notify)
+     * would otherwise take those keys for a change made outside Exment and be
      * refused. Every other table: as before.
      *
      * @return $this
@@ -449,13 +449,14 @@ abstract class CustomValue extends ModelBase
     public function syncOriginal()
     {
         parent::syncOriginal();
-        if ($this->exists && array_key_exists('value', $this->original)
-            && \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($this->custom_table)) {
-            /** @var CustomTable $table */
-            $table = $this->custom_table;
+        // only during a save without the JSON copy (its own events): a row read from the database (newFromBuilder syncs
+        // it too) keeps its stored text as it is, so a key written around Exment is still found by the next save
+        $context = $this->storageWriteContext;
+        if ($context !== null && $context->shadowFree() && $this->exists && array_key_exists('value', $this->original)) {
+            $table = $context->table();
             $json = \Exceedone\Exment\Services\Storage\Projection::decode($this->original['value']);
-            if (is_array($json)) {
-                $stripped = \Exceedone\Exment\Services\Storage\Projection::withoutTyped($table, $json) ?? [];
+            $stripped = is_array($json) ? (\Exceedone\Exment\Services\Storage\Projection::withoutTyped($table, $json) ?? []) : null;
+            if ($stripped !== null && count($stripped) !== count((array)$json)) {
                 $this->original['value'] = count($stripped) === 0 ? '{}' : $this->encodeStorageJson($stripped);
                 $this->publicValueMemo = null;
             }
