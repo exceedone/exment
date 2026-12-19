@@ -177,13 +177,53 @@ class TemplateImporter
     }
 
     /**
+     * Claim the tables this import CREATED to be made physical, right after the transaction that made them (their
+     * columns are finished afterwards): their data is closed until initializeCreatedAsPhysical() publishes them, so a
+     * request that writes a row meanwhile waits (503 with Retry-After) instead of leaving the table JSON. System tables
+     * are not claimed (NewTableStorage::apply decides them).
+     *
+     * @param array<int, string> $table_names
+     * @param bool $byExment the tables of a template of Exment itself (the system template at the install and the
+     *                       update, the system performance log): they keep the JSON copy in 8.0.0, as the system tables
+     */
+    protected function claimCreatedAsPhysical(array $table_names, bool $byExment = false): void
+    {
+        if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+            return;
+        }
+        $initializer = app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class);
+        if (!$initializer->isOffered()) {
+            return;
+        }
+        foreach ($table_names as $table_name) {
+            $table = CustomTable::getEloquent($table_name);
+            // a system table: only while it is new, decided by NewTableStorage::apply
+            if (!($table instanceof CustomTable) || \Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+                continue;
+            }
+            $initializer->claimNew($table, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
+        }
+        System::clearCache();
+    }
+
+    /** Whether the tables this import creates in typed columns keep no JSON copy (null: as the caller is). */
+    protected function physicalOnlyOf(bool $byExment): ?bool
+    {
+        // the tables Exment itself makes (its system template: information, ...) keep the copy in 8.0.0; only the tables
+        // the users make (the screen, the templates and packs they import, Studio, MCP, plugins that say so) do not
+        if ($byExment) {
+            return \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForSystemTables();
+        }
+        return $this->physicalOnly ?? \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller();
+    }
+
+    /**
      * Initialize the tables this import CREATED as physical, once their columns exist (schema only; the
      * data of a template is loaded afterwards by the caller). A failure throws so that no data is loaded
      * into a table whose schema is not ready; the table stays initializing and is resumed on the conversion screen.
      *
      * @param array<int, string> $table_names
-     * @param bool $byExment the tables of a template of Exment itself (the system template at the install and the
-     *                       update, the system performance log): they keep the JSON copy in 8.0.0, as the system tables
+     * @param bool $byExment the tables of a template of Exment itself
      */
     protected function initializeCreatedAsPhysical(array $table_names, bool $byExment = false): void
     {
@@ -193,19 +233,28 @@ class TemplateImporter
         if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             throw new \Exceedone\Exment\Exceptions\StorageConversionException(\Exceedone\Exment\Services\Storage\ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
+        // every table is initialized even when one fails (a claimed table left behind would stay closed); the first
+        // failure is thrown at the end, the failed table stays initializing (resumed on the page of the conversion)
+        $failure = null;
         foreach ($table_names as $table_name) {
             $table = CustomTable::getEloquent($table_name);
             if (!($table instanceof CustomTable)) {
                 continue;
             }
             // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
-            // the tables Exment itself makes (its system template: information, ...) keep the copy in 8.0.0; only the tables
-            // the users make (the screen, the templates and packs they import, Studio, MCP, plugins that say so) do not
-            $physicalOnly = $byExment ? \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForSystemTables() : $this->physicalOnly;
-            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $physicalOnly);
+            try {
+                $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
+            } catch (\Throwable $ex) {
+                $failure = $failure ?? $ex;
+                continue;
+            }
             if (isset($note)) {
                 $this->storageNotes[$table_name] = $note;
             }
+        }
+        System::clearCache();
+        if (!is_null($failure)) {
+            throw $failure;
         }
     }
     /**
@@ -1140,6 +1189,10 @@ class TemplateImporter
                 CustomView::getAllData($createDefaultTable);
             }
         });
+
+        // the new tables to be made physical are closed to their data from now on, until they are initialized below
+        // (a row written meanwhile by a request would make the initialization refuse the table: it would stay JSON)
+        $this->claimCreatedAsPhysical($createdTableNames, boolval($system_flg));
 
         // after transaction, execute create table etc
         foreach (array_get($json, "custom_tables", []) as $table) {

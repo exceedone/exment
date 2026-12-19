@@ -276,7 +276,7 @@ final class NewTableStorage
         }
         $table->createTable();
         // tests only: the value table was made physical only when it was created (PhysicalOnlyDefault::forceNewValueTable)
-        if (PhysicalOnlyDefault::forcedForTests() && TableStorage::installed() && !TableStorage::fresh($table)->isJson()) {
+        if (PhysicalOnlyDefault::forcedForTests() && TableStorage::installed() && PhysicalOnlyDefault::isSettled(TableStorage::fresh($table))) {
             return null;
         }
         if ($system && !static::isNewSystemTable($table)) {
@@ -288,6 +288,11 @@ final class NewTableStorage
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
         }, $blockers)));
+        // a table claimed before its columns were finished (TemplateImporter::claimCreatedAsPhysical) that cannot be
+        // initialized goes back to JSON (still empty: its data was refused meanwhile) rather than stay closed
+        if (!empty($codes) && TableStorage::fresh($table)->state() === StorageState::INITIALIZING) {
+            $initializer->cancel($table, $actorUserId);
+        }
         if (!empty($codes) && empty(array_diff($codes, self::FALLBACK_CODES))) {
             return static::createdAsJson($table, $blockers, $actorUserId);
         }

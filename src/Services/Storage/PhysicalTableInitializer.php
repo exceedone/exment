@@ -180,6 +180,40 @@ final class PhysicalTableInitializer
     }
 
     /**
+     * Claim a table just created for its initialization (json -> initializing), before its columns are finished and
+     * before initialize() makes its typed columns: from then on every application read and write of its data waits
+     * for the publication (TableInitializingException, 503 with Retry-After) instead of reaching a table that is still
+     * JSON (a row written then would make the initialization refuse the table, which would stay JSON). Only an empty
+     * JSON table is claimed; anything else is left to initialize(), which resumes a claimed table.
+     *
+     * @return bool whether the table is claimed now
+     */
+    public function claimNew(CustomTable $table, ?int $actorUserId = null, bool $physicalOnly = false): bool
+    {
+        if (!$this->availability->isAvailable() || !TableStorage::installed()) {
+            return false;
+        }
+        $physicalOnly = $physicalOnly && StorageDefaults::driverSupported();
+        $db = getDBTableName($table);
+        return DB::transaction(function () use ($table, $db, $actorUserId, $physicalOnly) {
+            $locked = TableStorage::lockedForTransition((int)$table->id);
+            if ($locked->state() !== StorageState::JSON || $locked->mode() !== StorageMode::JSON) {
+                return false;
+            }
+            if (DB::connection()->getSchemaBuilder()->hasTable($db) && DB::table($db)->exists()) {
+                return false;
+            }
+            $next = $locked->transitionTo(StorageState::INITIALIZING, StorageMode::JSON, true);
+            if ($next === null) {
+                return false;
+            }
+            StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(),
+                array_merge(['operation' => 'initialize_physical'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
+            return true;
+        });
+    }
+
+    /**
      * Whether the claim of the initialization in progress (the audit row json -> initializing of this generation) asked
      * for physical only.
      */

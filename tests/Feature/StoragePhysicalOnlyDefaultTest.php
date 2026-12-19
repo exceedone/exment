@@ -224,6 +224,77 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     }
 
     /**
+     * A template of several tables (one refers to another) imported by a user: every table is cleaned when the import
+     * returns and takes a POST at once.
+     */
+    public function testEveryTableOfAnImportedTemplateIsReadyAtOnce(): void
+    {
+        $suffix = $this->suffix();
+        $names = ['hyb_pod_ma_' . $suffix, 'hyb_pod_mb_' . $suffix, 'hyb_pod_mc_' . $suffix];
+        $tables = [];
+        foreach ($names as $i => $name) {
+            $columns = [
+                ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => ['index_enabled' => 1]],
+                ['column_name' => 'amount', 'column_view_name' => 'amount', 'column_type' => ColumnType::INTEGER, 'options' => []],
+            ];
+            if ($i === 2) {
+                // the last table refers to the first one
+                $columns[] = ['column_name' => 'ref', 'column_view_name' => 'ref', 'column_type' => ColumnType::SELECT_TABLE,
+                    'options' => ['select_target_table_name' => $names[0]]];
+            }
+            $tables[] = ['table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1],
+                'custom_columns' => $columns];
+        }
+        (new TemplateImporter())->import(['custom_tables' => $tables]);
+
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $first = null;
+        foreach ($names as $name) {
+            $this->assertStorage(StorageState::CLEANED, $this->fresh($name), "$name is ready when the import returns");
+            $value = ['title' => 'Alpha', 'amount' => 3];
+            if ($name === $names[2] && isset($first)) {
+                $value['ref'] = $first;
+            }
+            $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+                ->post(exment_api_urls('api', 'data', $name), ['value' => $value]);
+            $response->assertStatus(201);
+            $answer = json_decode((string)$response->getContent(), true);
+            $first = $first ?? intval(is_array($answer) ? ($answer['id'] ?? 0) : 0);
+        }
+    }
+
+    /**
+     * A new table claimed for its initialization (right after the import made it, before its columns are finished)
+     * refuses its data until it is published, then takes it: a row written meanwhile cannot leave it JSON.
+     */
+    public function testAClaimedTableWaitsForItsInitialization(): void
+    {
+        $this->skipWhenForced();
+        $name = 'hyb_pod_w_' . $this->suffix();
+        (new TemplateImporter())->setStorageMode(StorageMode::JSON)->import($this->template($name));
+        $table = $this->fresh($name);
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+
+        $this->assertTrue(app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->claimNew($table, 1, true));
+        $table = $this->fresh($name);
+        $this->assertSame(StorageState::INITIALIZING, TableStorage::fresh($table)->state());
+        try {
+            $this->saveRow($table, ['title' => 'Too early']);
+            $this->fail('the data of a claimed table is refused');
+        } catch (\Exceedone\Exment\Exceptions\TableInitializingException $ex) {
+            $this->assertSame($name, $ex->tableName());
+        }
+        // a column added meanwhile (the import finishes its columns after the claim)
+        $this->addColumn($table, 'late', ColumnType::TEXT);
+
+        $this->assertNull(NewTableStorage::apply($this->fresh($name), StorageMode::PHYSICAL, 1));
+        $table = $this->fresh($name);
+        $this->assertStorage(StorageState::CLEANED, $table, 'published as asked by the claim');
+        $id = $this->saveRow($table, ['title' => 'Alpha', 'late' => 'kept']);
+        $this->assertSame('kept', $this->typed($table, $id, 'late'));
+    }
+
+    /**
      * The table screen: the table is made first (NewTableStorage::apply), its columns afterwards. The columns of a
      * table without the copy are added and deleted; "holds values" reads the typed columns.
      */

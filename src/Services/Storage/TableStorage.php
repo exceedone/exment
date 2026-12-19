@@ -170,6 +170,8 @@ final class TableStorage
             'storage_generation' => $fresh->generation(),
         ]);
         $table->syncOriginalAttributes(['storage_state', 'storage_mode', 'storage_generation']);
+        // its columns and the rest were loaded with it: read again
+        $table->setRelations([]);
         \Exceedone\Exment\Model\System::clearCache();
         return false;
     }
