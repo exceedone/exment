@@ -406,8 +406,9 @@ jobs:
           set -o pipefail
           part="${{ matrix.test }}"; part="${part##*feature-}"
           # physonly-feature-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY), the test
-          # data of exment:inittest too, and the system tables of the install (all: the users table without the copy too)
-          physonly="${{ startsWith(matrix.test, 'physonly-') && 'all' || '' }}"
+          # data of exment:inittest too; the system tables keep the copy in 8.0.0 (1: the gate; all, by hand: the system
+          # tables too, to find their readers for 8.0.x)
+          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
           # written by the runner to its temp folder, then into the container (exment-boilerplate
           # belongs to the container's user after composer install)
           cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'

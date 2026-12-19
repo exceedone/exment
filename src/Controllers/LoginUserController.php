@@ -125,9 +125,15 @@ class LoginUserController extends AdminControllerBase
             if (!$column) {
                 continue;
             }
-            // a user table without the JSON copy of the single-valued columns: the typed column, by its plain name (an
-            // attribute of the row) - ShadowlessQuery
-            $grid->column(\Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) ?? $column->getQueryKey(), exmtrans('user.' . $key));
+            // a user table without the JSON copy of the single-valued columns: the typed column by its plain name, and
+            // the cell reads the value of the row (the typed column is an internal attribute) - ShadowlessQuery
+            $shadowless = \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true);
+            $gridColumn = $grid->column($shadowless ?? $column->getQueryKey(), exmtrans('user.' . $key));
+            if ($shadowless !== null) {
+                $gridColumn->display(function ($value, $cell, CustomValue $row) use ($key) {
+                    return esc_html(strval($row->getValue($key)));
+                })->escape(false);
+            }
         }
 
         $controller = $this;

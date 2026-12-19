@@ -46,7 +46,7 @@ class PluginTest extends FeatureTestBase
     public function testButton()
     {
         $custom_table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
-        $custom_value = $custom_table->getValueModel()->where('value->multiples_of_3', '1')->first();
+        $custom_value = $custom_table->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of($custom_table, 'multiples_of_3'), '1')->first();
 
         list($plugin, $pluginClass) = $this->getPluginInfo('TestPluginButton', PluginType::BUTTON, [
             'custom_table' => $custom_table,
@@ -188,7 +188,7 @@ class PluginTest extends FeatureTestBase
      */
     public function testImport()
     {
-        $pre_cnt = getModelName('parent_table')::where('value->init_text', 'plugin_unit_test')->count();
+        $pre_cnt = getModelName('parent_table')::where(\Exceedone\Exment\Services\Storage\ValueKey::of('parent_table', 'init_text'), 'plugin_unit_test')->count();
 
         $import_path = storage_path(path_join_os('app', 'import', 'unittest'));
         if (\File::exists($import_path)) {
@@ -207,7 +207,7 @@ class PluginTest extends FeatureTestBase
 
         $this->assertTrue(array_get($res, 'result'));
 
-        $parent = getModelName('parent_table')::where('value->init_text', 'plugin_unit_test')->get();
+        $parent = getModelName('parent_table')::where(\Exceedone\Exment\Services\Storage\ValueKey::of('parent_table', 'init_text'), 'plugin_unit_test')->get();
         $this->assertEquals($pre_cnt+1, count($parent));
 
         $parent = $parent->last();
