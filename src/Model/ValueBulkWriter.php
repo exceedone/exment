@@ -94,22 +94,32 @@ final class ValueBulkWriter
      */
     public static function setKey(string $db_table_name, $id, string $column_name, $value): int
     {
+        $jsonStatement = function () use ($db_table_name, $id, $column_name, $value) {
+            if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+                return static::sqlServerSetKey($db_table_name, $id, $column_name, $value);
+            }
+            return \DB::table($db_table_name)->where('id', $id)->update([CustomColumn::jsonValuePath($column_name) => $value]);
+        };
+        $observe = function () use ($db_table_name, $id, $column_name) {
+            // W6: observation only, before the statement (no value)
+            ValueWriteObservation::emit(ValueWriteObservation::bulk(ValueWriteObservation::KIND_BULK_SET_KEY, $db_table_name, $column_name, $id));
+        };
         // hybrid storage: participates in the storage write protocol; in dual-write the row's
-        // typed column and value_original entry follow from the persisted JSON (StorageBulkWrite)
+        // typed column and value_original entry follow from the persisted JSON (StorageBulkWrite);
+        // without the JSON copy (CLEANED) a single-valued column goes to its typed column directly
         return (int)\Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
             $db_table_name,
-            function () use ($db_table_name, $id, $column_name, $value) {
-                // W6: observation only, before the statement (no value)
-                ValueWriteObservation::emit(ValueWriteObservation::bulk(ValueWriteObservation::KIND_BULK_SET_KEY, $db_table_name, $column_name, $id));
-
-                if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
-                    return static::sqlServerSetKey($db_table_name, $id, $column_name, $value);
-                }
-                return \DB::table($db_table_name)->where('id', $id)->update([CustomColumn::jsonValuePath($column_name) => $value]);
+            function () use ($jsonStatement, $observe) {
+                $observe();
+                return $jsonStatement();
             },
             null,
             function ($table) use ($db_table_name, $id, $column_name) {
                 \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($table, $db_table_name, $id, $column_name);
+            },
+            function ($table) use ($db_table_name, $id, $column_name, $value, $jsonStatement, $observe) {
+                $observe();
+                return \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($table, $db_table_name, $id, $column_name, $value, $jsonStatement);
             }
         );
     }

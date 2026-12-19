@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -243,7 +244,7 @@ class DocumentDeliveries
     public static function ensureMailTemplate(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::DOCUMENT_DELIVERY)->exists()) {
+        if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::DOCUMENT_DELIVERY)->exists()) {
             return;
         }
         CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

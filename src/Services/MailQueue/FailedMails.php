@@ -14,6 +14,7 @@ use Exceedone\Exment\Notifications\Mail\MailInfo;
 use Exceedone\Exment\Notifications\Mail\MailMessage;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
 
@@ -149,19 +150,19 @@ class FailedMails
     public static function query(array $filters = [])
     {
         $query = getModelName(SystemTableName::MAIL_SEND_LOG)::query()
-            ->where('value->send_result', MailChannel::RESULT_FAILED);
+            ->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'send_result'), MailChannel::RESULT_FAILED);
 
         $from = static::date($filters['from'] ?? null);
         if (isset($from)) {
-            $query->where('value->send_datetime', '>=', $from . ' 00:00:00');
+            $query->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'send_datetime'), '>=', $from . ' 00:00:00');
         }
         $to = static::date($filters['to'] ?? null);
         if (isset($to)) {
-            $query->where('value->send_datetime', '<=', $to . ' 23:59:59');
+            $query->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'send_datetime'), '<=', $to . ' 23:59:59');
         }
         $template = $filters['template'] ?? null;
         if (!is_nullorempty($template) && is_numeric($template)) {
-            $query->where('value->mail_template', strval(intval($template)));
+            $query->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'mail_template'), strval(intval($template)));
         }
 
         return $query->orderByDesc('id');
@@ -317,7 +318,7 @@ class FailedMails
         // only the rows "failed"
         $failedIds = getModelName(SystemTableName::MAIL_SEND_LOG)::query()
             ->whereIn('id', $ids)
-            ->where('value->send_result', MailChannel::RESULT_FAILED)
+            ->where(ValueKey::of(SystemTableName::MAIL_SEND_LOG, 'send_result'), MailChannel::RESULT_FAILED)
             ->pluck('id')
             ->map(function ($id) {
                 return intval($id);

@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Services\Guest\GuestPolicy;
 use Exceedone\Exment\Services\Guest\GuestSwitches;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -41,7 +42,7 @@ class GuestSwitchController extends AdminControllerBase
         }
         $model = getModelName(SystemTableName::USER);
         $user = $model::query()->withoutGlobalScopes()->where(function ($query) use ($text) {
-            $query->where('value->email', $text)->orWhere('value->user_code', $text);
+            $query->where(ValueKey::of(SystemTableName::USER, 'email'), $text)->orWhere(ValueKey::of(SystemTableName::USER, 'user_code'), $text);
         })->first();
         if (!isset($user)) {
             return null;

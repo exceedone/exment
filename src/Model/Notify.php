@@ -887,8 +887,8 @@ class Notify extends ModelBase
                 // read for all the users at once (preloadSentHistories)
                 $mail_send_histories = $this->sentHistories[$preloadKey][strval($user->id())] ?? [];
             } else {
-                $index_user = CustomColumn::getEloquent('user', $mail_send_log_table)->getIndexColumnName();
-                $index_mail_template = CustomColumn::getEloquent('mail_template', $mail_send_log_table)->getIndexColumnName();
+                $index_user = CustomColumn::getEloquent('user', $mail_send_log_table)->getIndexQueryKey();
+                $index_mail_template = CustomColumn::getEloquent('mail_template', $mail_send_log_table)->getIndexQueryKey();
                 $mail_send_histories = getModelName(SystemTableName::MAIL_SEND_LOG)::where($index_user, $user->id())
                     ->where($index_mail_template, $mail_template->id)
                     ->where('parent_id', $custom_value->id)
@@ -946,8 +946,8 @@ class Notify extends ModelBase
         }
 
         $mail_send_log_table = CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG);
-        $index_user = CustomColumn::getEloquent('user', $mail_send_log_table)->getIndexColumnName();
-        $index_mail_template = CustomColumn::getEloquent('mail_template', $mail_send_log_table)->getIndexColumnName();
+        $index_user = CustomColumn::getEloquent('user', $mail_send_log_table)->getIndexQueryKey();
+        $index_mail_template = CustomColumn::getEloquent('mail_template', $mail_send_log_table)->getIndexQueryKey();
 
         $byUser = [];
         foreach (array_chunk(array_values(array_unique($ids)), 1000) as $chunk) {

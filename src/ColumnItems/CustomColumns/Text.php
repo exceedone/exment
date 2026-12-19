@@ -85,6 +85,10 @@ class Text extends CustomItem
         if (is_string($saved)) {
             $saved = json_decode($saved, true);
         }
+        // a table without the JSON copy of the single-valued columns: the saved value is in the typed column
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($custom_value->custom_table)) {
+            $saved = $custom_value->loadedValue();
+        }
         return is_array($saved) ? array_get($saved, $this->custom_column->column_name) : null;
     }
 

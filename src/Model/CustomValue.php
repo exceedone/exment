@@ -112,7 +112,9 @@ abstract class CustomValue extends ModelBase
     public function decodedValue()
     {
         $json = $this->attributes['value'] ?? null;
-        if (is_string($json) && $json === $this->valueJson) {
+        // a table whose JSON keeps no copy of a single-valued column (ShadowlessRead): the decoded JSON is not the value
+        if (is_string($json) && $json === $this->valueJson
+            && !($this->storageReadsPhysical() && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table))) {
             return $this->valueDecoded;
         }
         return $this->value;
@@ -158,7 +160,10 @@ abstract class CustomValue extends ModelBase
      *    columns and value_original, projected from the JSON it writes (getAttributesForInsert /
      *    getDirtyForUpdate) - including disable_saving_event, restore_revision and saveQuietly
      *    saves, whose own normalization (none) and lack of events are unchanged;
-     *  - cleaning / cleaned / failed: the write is refused.
+     *  - cleaned (no JSON copy): the same statement, with the keys of the single-valued columns left
+     *    out of the `value` it writes (DualWriter); a row whose JSON has such a key (written around
+     *    Exment) is refused;
+     *  - cleaning / failed: the write is refused.
      *
      * @param array<string, mixed> $options
      * @return bool
@@ -196,9 +201,35 @@ abstract class CustomValue extends ModelBase
                     );
                 }
             }
+            // A save of this instance inside its own save (a created / updated event that sets a value and saves again):
+            // the row as stored is what the outer save wrote (the JSON without the single-valued columns), not the
+            // `value` the events see as original - the check below and the save read that
+            $outer = $this->storageWriteContext;
+            if ($outer !== null && $outer->wroteShadowFree()) {
+                $this->original['value'] = $outer->storedValue();
+                $this->publicValueMemo = null;
+            }
+            // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
+            // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
+            if ($storage !== null && $storage->writesWithoutShadow()) {
+                $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this);
+                if (count($copies) > 0) {
+                    \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
+                    throw new \Exceedone\Exment\Exceptions\StorageConversionException(
+                        "write refused: row {$this->id} of table {$table->table_name} has a value of a single-valued column in its JSON, which this table does not keep there (" . implode(', ', $copies) . '); it was changed outside Exment',
+                        ['table' => $table->table_name, 'id' => $this->id, 'columns' => $copies]
+                    );
+                }
+            }
             $this->storageWriteContext = $context = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
             try {
                 $saved = parent::save($options);
+                // no JSON copy: the row as loaded is the row as stored (the JSON without the single-valued columns), so
+                // that the next save of this instance checks and completes what is stored; `value` in memory stays whole
+                if ($context->wroteShadowFree()) {
+                    $this->original['value'] = $context->storedValue();
+                    $this->publicValueMemo = null;
+                }
                 // a value its typed column cannot hold (a plugin or an import around the validation): logged with the row id
                 \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($table, $this->id, $context->reasons());
                 return $saved;
@@ -375,6 +406,45 @@ abstract class CustomValue extends ModelBase
         return $this->asJson($value);
     }
 
+    /**
+     * The `value` this row was loaded with (its raw original), in the stored form, for the places that compare with
+     * what is saved rather than read the `value` accessor (the text kept when a form leaves it, the comment before an
+     * edit, the login values of a demo, the label before a save): on a table whose JSON keeps no copy of a
+     * single-valued column (ShadowlessRead), completed from the typed columns the row was loaded with
+     * (PublicValueResolver::withLoadedTyped). Every other table: the raw original decoded, as before.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function loadedValue(): ?array
+    {
+        $raw = $this->getRawOriginal('value');
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($raw);
+        if (!\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $json;
+        }
+        return \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
+    }
+
+    /**
+     * The "before" of the revision: on a table whose JSON keeps no copy of a single-valued column, the value the row
+     * was loaded with is completed from its typed columns (ShadowlessRead), as the JSON copy would have it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        $original = $this->original;
+        if (!array_key_exists('value', $original) || !\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $original;
+        }
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($original['value']);
+        $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
+        if (is_array($completed) && $completed !== $json) {
+            $original['value'] = $this->encodeStorageJson($completed);
+        }
+        return $original;
+    }
+
     // @phpstan-ignore-next-line
     protected $keepRevisionOf = ['value'];
 
@@ -479,7 +549,7 @@ abstract class CustomValue extends ModelBase
             // the same for every organization: read once in a request (cleared with the other request sessions)
             $custom_table = $this->custom_table;
             $this->parentColumn = System::requestSession(Define::SYSTEM_KEY_SESSION_ORGANIZATION_PARENT_INDEX, function () use ($custom_table) {
-                return CustomColumn::getEloquent('parent_organization', $custom_table)->getIndexColumnName();
+                return CustomColumn::getEloquent('parent_organization', $custom_table)->getIndexQueryKey();
             });
         }
 

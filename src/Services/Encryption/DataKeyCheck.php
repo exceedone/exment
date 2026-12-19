@@ -73,11 +73,18 @@ class DataKeyCheck
             $result['columns']++;
             $name = $column->column_name;
             $after = 0;
+            // a table without the JSON copy of the single-valued columns: the value is in the typed column (ShadowFreeRows)
+            $lackCopy = \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table);
+            $select = $lackCopy
+                ? array_merge(['id'], \Exceedone\Exment\Services\Storage\ShadowFreeRows::valueColumns($table, getDBTableName($table)))
+                : ['id', 'value'];
             do {
-                $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->orderBy('id')->limit(static::CHUNK)->get(['id', 'value']);
+                $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->orderBy('id')->limit(static::CHUNK)->get($select);
                 foreach ($rows as $row) {
                     $after = intval($row->id);
-                    $values = json_decode(strval($row->value), true);
+                    $values = $lackCopy
+                        ? \Exceedone\Exment\Services\Storage\ShadowFreeRows::storedValue($table, $row)
+                        : json_decode(strval($row->value), true);
                     if (is_array($values) && array_key_exists($name, $values)) {
                         $look($values[$name]);
                     }
@@ -124,12 +131,24 @@ class DataKeyCheck
         }
         foreach ($tables as $table) {
             $after = 0;
+            // a table without the JSON copy of the single-valued columns: the encrypted values are in the typed columns
+            // and value_original (ShadowFreeRows), looked at as the JSON is
+            $texts = \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table)
+                ? \Exceedone\Exment\Services\Storage\ShadowFreeRows::valueColumns($table, getDBTableName($table))
+                : ['value'];
             do {
-                $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->where('value', 'like', $like)
-                    ->orderBy('id')->limit(static::CHUNK)->get(['id', 'value']);
+                $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)
+                    ->where(function ($query) use ($texts, $like) {
+                        foreach ($texts as $text) {
+                            $query->orWhere($text, 'like', $like);
+                        }
+                    })
+                    ->orderBy('id')->limit(static::CHUNK)->get(array_merge(['id'], $texts));
                 foreach ($rows as $row) {
                     $after = intval($row->id);
-                    $collect($row->value);
+                    foreach ($texts as $text) {
+                        $collect($row->{$text});
+                    }
                 }
             } while (count($rows) === static::CHUNK);
 

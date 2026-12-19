@@ -113,7 +113,9 @@ class StorageVerifier extends StorageRunner
 
                 // the typed value and the need for an original entry
                 if ($expected === null) {
-                    if ($typedDb !== null || $hasOriginal) {
+                    // a text cell whose JSON is null holds 'null' and value_original null (D-3, Projection::put)
+                    $asText = array_key_exists($name, $json) && PhysicalTextSearch::isTextType($c['type']) && PhysicalTextSearch::jsonNullAsText();
+                    if ($asText ? ($typedDb !== PhysicalTextSearch::JSON_NULL_TEXT || !$hasOriginal) : ($typedDb !== null || $hasOriginal)) {
                         $mismatch[$name] = 'typed_value';
                     }
                     continue;

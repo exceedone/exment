@@ -75,7 +75,7 @@ trait OrganizationTrait
 
     public static function getParentOrgIndexName()
     {
-        return CustomColumn::getEloquent('parent_organization', new static())->getIndexColumnName();
+        return CustomColumn::getEloquent('parent_organization', new static())->getIndexQueryKey();
     }
 
     /**

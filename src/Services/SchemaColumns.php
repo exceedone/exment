@@ -46,6 +46,34 @@ final class SchemaColumns
     }
 
     /**
+     * The collation of each column of a table that has one (the text columns), kept as listing() is: a change of the
+     * schema through Exment (an ALTER ... COLLATE) is seen at once. Default connection only.
+     *
+     * @return array<string, string> column name => collation
+     */
+    public static function collations(string $table): array
+    {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'collations:' . $table);
+        $pairs = static::kept($key, 'collations:' . $table, null, function () use ($table) {
+            $out = [];
+            foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
+                if (!empty($c['collation'])) {
+                    $out[] = strval($c['name']) . '=' . strval($c['collation']);
+                }
+            }
+            return $out;
+        });
+        $map = [];
+        foreach ($pairs as $pair) {
+            $parts = explode('=', $pair, 2);
+            if (count($parts) === 2) {
+                $map[$parts[0]] = $parts[1];
+            }
+        }
+        return $map;
+    }
+
+    /**
      * Whether a table has a column (the name compared as Schema::hasColumn() does, case aside).
      *
      * @param string|null $connection a connection of config/database.php, null: the default

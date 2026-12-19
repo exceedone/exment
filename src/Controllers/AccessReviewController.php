@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\AccessReviewItem;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\AccessReviews;
 use Exceedone\Exment\Services\AccountSuspensions;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 
@@ -226,7 +227,7 @@ class AccessReviewController extends AdminControllerBase
             return null;
         }
         $user = getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->where(function ($query) use ($text) {
-            $query->where('value->email', $text)->orWhere('value->user_code', $text);
+            $query->where(ValueKey::of(SystemTableName::USER, 'email'), $text)->orWhere(ValueKey::of(SystemTableName::USER, 'user_code'), $text);
         })->first();
         if (!isset($user)) {
             return null;

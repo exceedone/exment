@@ -470,6 +470,10 @@ class DemoMode
 
         // compare with the saved values, the model can already hold the new ones
         $original = json_decode(strval($custom_value->getRawOriginal('value')), true);
+        // a table without the JSON copy of the single-valued columns: the saved values are in the typed columns
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($custom_table)) {
+            $original = $custom_value->loadedValue();
+        }
         if (!is_array($original)) {
             $original = [];
         }

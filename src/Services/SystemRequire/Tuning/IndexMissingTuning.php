@@ -39,7 +39,9 @@ class IndexMissingTuning extends TuningBase
         try {
             foreach (CustomColumn::indexEnabled()->get() as $column) {
                 $table = $column->custom_table_cache;
-                if (is_null($table)) {
+                // a table without the JSON copy of the single-valued columns searches its typed columns, not the
+                // index columns (generated from the JSON)
+                if (is_null($table) || \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table)) {
                     continue;
                 }
                 $dbTable = getDBTableName($table);
