@@ -83,7 +83,7 @@ final class ColumnQueryKey
     {
         // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
         // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexQueryKey();
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? static::shadowlessIndex($column) ?? $column->getIndexColumnName();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
     }
 
@@ -94,7 +94,7 @@ final class ColumnQueryKey
      */
     public static function indexWithoutDdl($column, ?string $qualifier = null): self
     {
-        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? $column->getIndexQueryKey(false);
+        $expression = \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) ?? static::shadowlessIndex($column) ?? $column->getIndexColumnName(false);
         return new self(null, $column, $column->column_name, self::POLICY_INDEX_WITHOUT_DDL, $qualifier, $expression);
     }
 
@@ -124,9 +124,23 @@ final class ColumnQueryKey
         $column = $column_or_key instanceof CustomColumn ? $column_or_key : null;
         $key = isset($column) ? $column->column_name : $column_or_key;
         // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery); a key that is
-        // not a single-valued column of it (a multi-valued column, a key given by a setting) stays the JSON path
-        $shadowless = ShadowlessQuery::keyOf($table ?? (isset($column) ? $column->custom_table_cache : null), $column ?? $key);
+        // not a single-valued column of it (a multi-valued column, a key given by a setting) stays the JSON path. Only
+        // with the table given: creating a key looks no metadata up (a column alone gives its JSON path; the callers
+        // of a column route it themselves: CustomColumn::getJsonQueryKey, ValueKey)
+        $shadowless = isset($table) ? ShadowlessQuery::keyOf($table, $column ?? $key) : null;
         return new self($table, $column, $key, self::POLICY_JSON, $qualifier, $shadowless ?? CustomColumn::jsonValuePath($key));
+    }
+
+    /**
+     * The typed column of a table without the JSON copy of the single-valued columns (ShadowlessQuery), read as the
+     * index column; null for every other table. Anything that is not a column (a missing one): null, and the caller
+     * fails on it as before.
+     *
+     * @param mixed $column
+     */
+    private static function shadowlessIndex($column): ?string
+    {
+        return $column instanceof CustomColumn ? ShadowlessQuery::key($column, true) : null;
     }
 
     /** The expression to put into the query builder - the same string as before. */

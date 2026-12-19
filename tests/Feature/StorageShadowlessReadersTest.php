@@ -90,7 +90,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 $keys = [
                     'ValueKey' => ValueKey::of($table, $name),
                     'ValueKey by name' => ValueKey::of($table->table_name, $name),
-                    'ColumnQueryKey::json' => ColumnQueryKey::json($column)->expression(),
+                    'ColumnQueryKey::json' => ColumnQueryKey::json($column, $table)->expression(),
                     'getQueryKey' => $column->getQueryKey(),
                     'getQueryKeyWithoutAlter' => $column->getQueryKeyWithoutAlter(),
                     'indexIfPresent' => ColumnQueryKey::indexIfPresent($column, getDBTableName($table))->expression(),
