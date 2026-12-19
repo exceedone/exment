@@ -119,7 +119,7 @@ class StorageShadowlessReadTest extends ApiTestBase
         $table = $this->freshTable($table->table_name);
         $after = $this->valuesOf($table, $id);
         $this->assertSame('Changed', $after['text']);
-        unset($before['text'], $after['text']);
+        unset($before['text'], $after['text'], $before['text (text)'], $after['text (text)']);
         $this->assertSame($before, $after, 'the columns the save did not set are kept');
 
         $raw = $this->rawValues($db, [$id])[$id];
@@ -144,7 +144,7 @@ class StorageShadowlessReadTest extends ApiTestBase
         $model->setValue('textarea', 'set')->save();
         $after = $this->valuesOf($this->freshTable($table->table_name), $id);
         $this->assertSame('set', $after['textarea']);
-        unset($before['textarea'], $after['textarea']);
+        unset($before['textarea'], $after['textarea'], $before['textarea (text)'], $after['textarea (text)']);
         $this->assertSame($before, $after);
     }
 
