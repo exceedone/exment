@@ -82,7 +82,7 @@ class StorageCleanupTest extends ApiTestBase
     public function testCleanThenRehydrateKeepsEveryValue(): void
     {
         $table = $this->physicalTable('hyb_cln_');
-        $ids = $this->seed($table);
+        $ids = $this->seedRows($table);
         $live = array_slice($ids, 0, 4);
         $db = getDBTableName($table);
         $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
@@ -132,7 +132,7 @@ class StorageCleanupTest extends ApiTestBase
     public function testAStoppedRunGoesOnFromItsCheckpoint(): void
     {
         $table = $this->physicalTable('hyb_clr_');
-        $ids = $this->seed($table);
+        $ids = $this->seedRows($table);
         $live = array_slice($ids, 0, 4);
         $db = getDBTableName($table);
         $public = $this->publics($table, $live);
@@ -189,7 +189,7 @@ class StorageCleanupTest extends ApiTestBase
     public function testADryRunChangesNothing(): void
     {
         $table = $this->physicalTable('hyb_cld_');
-        $this->seed($table);
+        $this->seedRows($table);
         $db = getDBTableName($table);
         $rows = DB::table($db)->orderBy('id')->get()->map(function ($row) {
             return (array)$row;
@@ -219,7 +219,7 @@ class StorageCleanupTest extends ApiTestBase
     public function testARowChangedOutsideExmentStopsTheCleanup(): void
     {
         $table = $this->physicalTable('hyb_clm_');
-        $ids = $this->seed($table);
+        $ids = $this->seedRows($table);
         $db = getDBTableName($table);
         $transitions = app(StorageTransitions::class);
         app(StorageVerifier::class)->run($table, 500);
@@ -274,7 +274,7 @@ class StorageCleanupTest extends ApiTestBase
     public function testABackupMarksTheTablesWithoutTheCopy(): void
     {
         $table = $this->physicalTable('hyb_clb_');
-        $this->seed($table);
+        $this->seedRows($table);
         $this->assertNotContains($table->table_name, Backup::storageFormatInfo()['storage_physical_only'] ?? [], 'the table keeps its copy');
 
         app(StorageVerifier::class)->run($table, 500);
@@ -312,7 +312,7 @@ class StorageCleanupTest extends ApiTestBase
      *
      * @return array<int, int>
      */
-    private function seed(CustomTable $table): array
+    private function seedRows(CustomTable $table): array
     {
         $ids = [];
         foreach ([1, 2, 3, 4, 5] as $i) {

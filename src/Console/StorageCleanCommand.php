@@ -138,7 +138,7 @@ class StorageCleanCommand extends Command
 
     private function runTable(CustomTable $table, bool $rehydrate, bool $dryRun): bool
     {
-        $table = static::fresh($table);
+        $table = self::fresh($table);
         $storage = TableStorage::fresh($table);
         $this->info("table {$table->table_name} (id {$table->id}): {$storage->mode()}/{$storage->state()}");
         $allowed = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
@@ -173,12 +173,12 @@ class StorageCleanCommand extends Command
                 $transitions->startRehydrate($table, $actor);
                 $this->line('  state: rehydrating');
             }
-            if (!$this->runToEnd(app(StorageRehydrate::class), static::fresh($table), 'rehydrate')) {
+            if (!$this->runToEnd(app(StorageRehydrate::class), self::fresh($table), 'rehydrate')) {
                 return false;
             }
-            $transitions->finishRehydrate(static::fresh($table), $actor);
+            $transitions->finishRehydrate(self::fresh($table), $actor);
             $this->line('  state: physical_read');
-            if (!$this->runToEnd(app(StorageVerifier::class), static::fresh($table), 'verification')) {
+            if (!$this->runToEnd(app(StorageVerifier::class), self::fresh($table), 'verification')) {
                 return false;
             }
         } else {
@@ -186,18 +186,18 @@ class StorageCleanCommand extends Command
                 if (!$this->runToEnd(app(StorageVerifier::class), $table, 'verification')) {
                     return false;
                 }
-                $transitions->startCleanup(static::fresh($table), $this->attestation(), $actor);
+                $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
             }
-            if (!$this->runToEnd(app(StorageCleanup::class), static::fresh($table), 'cleanup')) {
+            if (!$this->runToEnd(app(StorageCleanup::class), self::fresh($table), 'cleanup')) {
                 $this->line('  the table stays in cleaning: repair the rows and run the command again, or write the copy back with --rehydrate');
                 return false;
             }
-            $transitions->finishCleanup(static::fresh($table), $actor);
+            $transitions->finishCleanup(self::fresh($table), $actor);
             $this->line('  state: cleaned');
         }
 
-        $after = static::snapshot(static::fresh($table));
+        $after = static::snapshot(self::fresh($table));
         $this->printSnapshot('after', $after);
         $differences = static::compare($before, $after);
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after, 'differences' => $differences]);
