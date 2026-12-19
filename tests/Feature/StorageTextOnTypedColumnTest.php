@@ -271,7 +271,7 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             }
             // group by: the rows of each group
             $groups = [];
-            foreach ($q()->toBase()->groupBy("$db.$general")->select(new \Illuminate\Database\Query\Expression('GROUP_CONCAT(' . DB::getQueryGrammar()->wrap("$db.id") . ') AS ids'))->pluck('ids') as $ids) {
+            foreach ($q()->toBase()->groupBy("$db.$general")->selectRaw('GROUP_CONCAT(id) AS ids')->pluck('ids') as $ids) {
                 $group = $this->set($state, $side, explode(',', strval($ids)));
                 if (!empty($group)) {
                     $groups[] = implode(',', $group);
@@ -359,11 +359,8 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         $this->assertNotFalse($id, "input $n is a row");
         foreach (self::COLUMNS as $name) {
             $c = $this->column($table, $name);
-            // $name is one of COLUMNS (no quote in it)
-            $row = (array)DB::table($db)->where('id', $id)->select([
-                new \Illuminate\Database\Query\Expression(DB::getQueryGrammar()->wrap(PhysicalNaming::stagingColumn($c)) . ' AS typed'),
-                new \Illuminate\Database\Query\Expression('json_unquote(json_extract(' . DB::getQueryGrammar()->wrap('value') . ", '$.\"" . $name . "\"')) AS j"),
-            ])->first();
+            // the typed column, and the JSON key as the JSON side reads it (json_unquote(json_extract(...)))
+            $row = (array)DB::table($db)->where('id', $id)->select([PhysicalNaming::stagingColumn($c) . ' as typed', "value->$name as j"])->first();
             if ($n === self::JSON_NULL) {
                 $this->assertNull($row['typed'], "$name: a JSON null is NULL in the typed column (D-3)");
                 continue;
