@@ -148,8 +148,8 @@ abstract class ShadowCopyRunner extends StorageRunner
                 continue;
             }
             $before[$id] = PublicValueResolver::publicOfStored($table, $raw);
-            // as MySQL keeps a JSON text: Japanese and other letters as they are, not \uXXXX (MariaDB keeps the text given)
-            DB::table($db)->where('id', $id)->update(['value' => is_array($result) ? json_encode($result, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null]);
+            // an object also when no key is left ({}), letters as they are, not \uXXXX (MariaDB keeps the text given)
+            DB::table($db)->where('id', $id)->update(['value' => is_array($result) ? Projection::encodeObject($result) : null]);
             $counts['written']++;
         }
 

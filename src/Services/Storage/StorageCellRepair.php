@@ -129,7 +129,7 @@ final class StorageCellRepair
                             unset($json[$name]);
                         }
                     }
-                    return DB::table($db)->where('id', $id)->update(['value' => json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                    return DB::table($db)->where('id', $id)->update(['value' => Projection::encodeObject($json)]);
                 }, null, function ($storageTable) use ($db, $id, $form, $table, $select, &$before) {
                     foreach ($form as $name) {
                         StorageBulkWrite::projectKey($storageTable, $db, $id, (string)$name);

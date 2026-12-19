@@ -148,6 +148,24 @@ final class Projection
     }
 
     /**
+     * A JSON `value` as the writes without the copy store it: an object, also when no key is left (`{}`, never `[]`:
+     * a plugin or a script that decodes `value` to an object, or reads `value->'$.x'`, expects an object), letters as
+     * they are (MariaDB keeps the text it is given). null stays null.
+     *
+     * @param array<string, mixed>|null $json
+     */
+    public static function encodeObject(?array $json): ?string
+    {
+        if ($json === null) {
+            return null;
+        }
+        if (count($json) === 0) {
+            return '{}';
+        }
+        return (string)json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
      * Decode a stored JSON text (or an already decoded array) to an array; null when absent.
      *
      * @param mixed $json

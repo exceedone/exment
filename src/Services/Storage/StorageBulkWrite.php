@@ -200,7 +200,7 @@ final class StorageBulkWrite
      */
     private static function encodeJson(?array $json): ?string
     {
-        return $json === null ? null : Json::encode($json);
+        return Projection::encodeObject($json);
     }
 
     /**

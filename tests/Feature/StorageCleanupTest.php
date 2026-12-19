@@ -358,6 +358,10 @@ class StorageCleanupTest extends ApiTestBase
         foreach ($ids as $id) {
             $this->assertSame([], array_intersect_key($this->rawRows($db)[$id], ['tn' => 1, 'ti' => 1, 'num' => 1]), "row $id: no copy");
         }
+        // no key left: an empty JSON object, not an array
+        foreach ($ids as $id) {
+            $this->assertSame('{}', str_replace(' ', '', strval(DB::table($db)->where('id', $id)->value('value'))), "row $id: {} when no key is left");
+        }
         $this->assertSame($before, $values(), 'the public values');
 
         $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
@@ -408,6 +412,17 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame($shown, $values()[$number], 'the repair and the cleanup do not change what Exment shows');
         $this->assertSame('123', $values()[$number][0]['tn'] ?? null, 'still the text, as the typed column showed it');
         $this->assertArrayNotHasKey('tn', $this->rawRows($db)[$number], 'no copy');
+
+        // the writes of a cleaned table leave {} too: a save through the model, a set-based write of one key
+        /** @var CustomValue $model */
+        $model = $this->freshTable($name)->getValueModel()->find($ids[0]);
+        $model->setValue('tn', 'saved')->save();
+        ValueBulkWriter::setKey($db, $ids[1], 'ti', 'set');
+        foreach ([$ids[0], $ids[1], $number] as $id) {
+            $this->assertSame('{}', str_replace(' ', '', strval(DB::table($db)->where('id', $id)->value('value'))), "row $id: {} when no key is left");
+        }
+        $this->assertSame('saved', $values()[$ids[0]][0]['tn'] ?? null);
+        $this->assertSame('set', $values()[$ids[1]][0]['ti'] ?? null);
     }
 
     // ------------------------------------------------------------------ helpers
