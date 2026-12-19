@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Line\LineInstaller;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 class SafetyCheckInstaller
 {
@@ -296,13 +297,13 @@ class SafetyCheckInstaller
 
         if (CustomTable::getEloquent('line_flex_template')) {
             getModelName('line_flex_template')::withoutGlobalScopes()
-                ->where('value->flex_key', static::FLEX_KEY)
+                ->where(ValueKey::of('line_flex_template', 'flex_key'), static::FLEX_KEY)
                 ->forceDelete();
         }
 
         if (CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)) {
             getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-                ->where('value->mail_key_name', MailKeyName::SAFETY_CHECK_MAIL)
+                ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::SAFETY_CHECK_MAIL)
                 ->forceDelete();
         }
 
@@ -319,7 +320,7 @@ class SafetyCheckInstaller
     public static function ensureFlexTemplate(): void
     {
         $existing = getModelName('line_flex_template')::withoutGlobalScopes()
-            ->where('value->flex_key', static::FLEX_KEY)->first();
+            ->where(ValueKey::of('line_flex_template', 'flex_key'), static::FLEX_KEY)->first();
         if ($existing) {
             return;
         }
@@ -337,7 +338,7 @@ class SafetyCheckInstaller
     public static function ensureMailTemplate(): void
     {
         $existing = getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-            ->where('value->mail_key_name', MailKeyName::SAFETY_CHECK_MAIL)->first();
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::SAFETY_CHECK_MAIL)->first();
         if ($existing) {
             return;
         }

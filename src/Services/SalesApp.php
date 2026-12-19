@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services;
 use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page of the sales outlook (the sales pack made an application): the deals going on and their
@@ -64,7 +65,7 @@ class SalesApp
         if (isset($deals)) {
             $stages = array_fill_keys(static::OPEN_STAGES, ['count' => 0, 'amount' => 0.0, 'label' => '']);
             // the deals going on, counted and added up by the database, by stage
-            $open = $deals->getValueModel()->query()->whereIn('value->stage', static::OPEN_STAGES);
+            $open = $deals->getValueModel()->query()->whereIn(ValueKey::of($deals, 'stage'), static::OPEN_STAGES);
             foreach (BoardQuery::groups($open, $deals, ['stage'], 'expected_amount') as $group) {
                 $stage = strval($group['row']->getValue('stage'));
                 if (isset($stages[$stage])) {
@@ -75,7 +76,7 @@ class SalesApp
             }
             // the next actions: only the deals whose date comes within the days (or is past)
             $next = [];
-            $soon = BoardQuery::before($deals->getValueModel()->query()->whereIn('value->stage', static::OPEN_STAGES), $deals, 'next_action_date', $today->copy()->addDays(static::NEXT_DAYS + 1));
+            $soon = BoardQuery::before($deals->getValueModel()->query()->whereIn(ValueKey::of($deals, 'stage'), static::OPEN_STAGES), $deals, 'next_action_date', $today->copy()->addDays(static::NEXT_DAYS + 1));
             foreach ($soon->get() as $deal) {
                 /** @var CustomValue $deal */
                 if (!isset($stages[strval($deal->getValue('stage'))])) {
@@ -88,7 +89,7 @@ class SalesApp
             }
             // won this month: only the deals won since the start of the month
             $wonMonth = ['count' => 0, 'amount' => 0.0];
-            $won = BoardQuery::after($deals->getValueModel()->query()->where('value->stage', 'won'), $deals, 'won_date', $today->copy()->startOfMonth());
+            $won = BoardQuery::after($deals->getValueModel()->query()->where(ValueKey::of($deals, 'stage'), 'won'), $deals, 'won_date', $today->copy()->startOfMonth());
             foreach ($won->get() as $deal) {
                 /** @var CustomValue $deal */
                 $date = static::date($deal->getValue('won_date'));
@@ -116,7 +117,7 @@ class SalesApp
                 $months[$from->copy()->addMonths($m)->format('Y-m')] = 0.0;
             }
             // added up by the database, by day and status (not the canceled ones)
-            $query = $orders->getValueModel()->query()->where('value->order_date', '>=', $from->format('Y-m-d'));
+            $query = $orders->getValueModel()->query()->where(ValueKey::of($orders, 'order_date'), '>=', $from->format('Y-m-d'));
             foreach (BoardQuery::groups($query, $orders, ['order_date', 'status'], 'total') as $group) {
                 if (strval($group['row']->getValue('status')) === 'canceled') {
                     continue;
@@ -132,12 +133,12 @@ class SalesApp
         $invoices = static::table(static::INVOICE);
         if (isset($invoices)) {
             $unpaid = 0.0;
-            foreach (BoardQuery::groups($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID), $invoices, [], 'total') as $group) {
+            foreach (BoardQuery::groups($invoices->getValueModel()->query()->whereIn(ValueKey::of($invoices, 'status'), static::UNPAID), $invoices, [], 'total') as $group) {
                 $unpaid += $group['sum'];
             }
             // past their due date: only the ones due before today
             $overdue = [];
-            foreach (BoardQuery::before($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID), $invoices, 'due_date', $today)->get() as $invoice) {
+            foreach (BoardQuery::before($invoices->getValueModel()->query()->whereIn(ValueKey::of($invoices, 'status'), static::UNPAID), $invoices, 'due_date', $today)->get() as $invoice) {
                 /** @var CustomValue $invoice */
                 $total = floatval($invoice->getValue('total'));
                 $due = static::date($invoice->getValue('due_date'));

@@ -392,6 +392,11 @@ class PatchDataCommand extends Command
 
         foreach ($columns as $column) {
             $custom_table = $column->custom_table;
+            // a table without the JSON copy of the single-valued columns was converted long after this fix (a decimal
+            // with a comma is not in its typed column): nothing to look for in its JSON
+            if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($custom_table)) {
+                continue;
+            }
 
             // get value contains comma
             $dbTableName = \getDBTableName($custom_table);
@@ -540,6 +545,11 @@ class PatchDataCommand extends Command
     protected function reAlterIndex($index_custom_columns)
     {
         foreach ($index_custom_columns as  $index_custom_column) {
+            // a table without the JSON copy of the single-valued columns reads the typed columns, never the index
+            // columns (generated from the JSON): none is made again there
+            if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($index_custom_column->custom_table)) {
+                continue;
+            }
             $db_table_name = getDBTableName($index_custom_column->custom_table);
             $db_column_name = $index_custom_column->getIndexColumnName(false);
             $index_name = "index_$db_column_name";

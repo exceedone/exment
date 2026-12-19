@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\NotifyService;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The action "notify" of an automation (ISS00165): a mail template of Exment sent to people, as a
@@ -104,7 +105,7 @@ class NotifyAction
         if ($key === '') {
             return null;
         }
-        return getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where('value->mail_key_name', $key)->first();
+        return getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $key)->first();
     }
 
     /**

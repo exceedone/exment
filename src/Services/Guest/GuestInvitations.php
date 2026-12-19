@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\GuestProfile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -64,7 +65,7 @@ class GuestInvitations
         }
         $email = mb_strtolower(trim($email));
         $found = false;
-        $users->getValueModel()->query()->withoutGlobalScopes()->select(['id', 'value'])->chunkById(500, function ($rows) use ($email, &$found) {
+        $users->getValueModel()->query()->withoutGlobalScopes()->select(array_merge(['id', 'value'], \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($users)))->chunkById(500, function ($rows) use ($email, &$found) {
             foreach ($rows as $row) {
                 $value = is_array($row->value) ? $row->value : (array) json_decode(strval($row->value), true);
                 if (mb_strtolower(trim(strval($value['email'] ?? ''))) === $email) {
@@ -152,7 +153,7 @@ class GuestInvitations
     public static function ensurePasswordMailTemplate(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::GUEST_PASSWORD)->exists()) {
+        if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::GUEST_PASSWORD)->exists()) {
             return;
         }
         CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([
@@ -244,7 +245,7 @@ class GuestInvitations
     public static function ensureMailTemplate(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::GUEST_INVITE)->exists()) {
+        if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::GUEST_INVITE)->exists()) {
             return;
         }
         CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

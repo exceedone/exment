@@ -14,6 +14,7 @@ use Exceedone\Exment\Enums\ConditionTypeDetail;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\WorkflowWorkTargetType;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 class LoginUserColumnItem extends ColumnItem
 {
@@ -64,32 +65,33 @@ class LoginUserColumnItem extends ColumnItem
                         }
 
                         // get key
-                        $queryKey = null;
+                        $qualifier = null;
                         switch ($workflow->getOption('get_by_userinfo_base')) {
                             case 'first_executed_user':
-                                $queryKey = 'first_executed_user.value->';
+                                $qualifier = 'first_executed_user';
                                 break;
                             case 'created_user':
-                                $queryKey = 'created_user.value->';
+                                $qualifier = 'created_user';
                                 break;
                             default:
-                                $queryKey = 'last_executed_user.value->';
+                                $qualifier = 'last_executed_user';
                                 break;
                         }
 
-                        $query->orWhere(function ($query) use ($orgids, $custom_column, $workflow_action, $queryKey) {
+                        $query->orWhere(function ($query) use ($orgids, $custom_column, $workflow_action, $qualifier) {
                             $query->where('authority_related_id', $custom_column->id)
                                 ->where('authority_related_type', ConditionTypeDetail::LOGIN_USER_COLUMN()->lowerkey())
                                 ->where('workflow_action_id', $workflow_action->id);
+                            $queryKey = ValueKey::of(null, $custom_column, ValueKey::VALUE, $qualifier);
 
                             if ($custom_column->column_type == ColumnType::USER) {
                                 if ($custom_column->isMultipleEnabled()) {
-                                    $query->whereInArrayString("{$queryKey}{$custom_column->column_name}", \Exment::getUserId());
+                                    $query->whereInArrayString($queryKey, \Exment::getUserId());
                                 } else {
-                                    $query->where("{$queryKey}{$custom_column->column_name}", \Exment::getUserId());
+                                    $query->where($queryKey, \Exment::getUserId());
                                 }
                             } else {
-                                $query->whereIn("{$queryKey}{$custom_column->column_name}", $orgids);
+                                $query->whereIn($queryKey, $orgids);
                             }
                         });
                     }

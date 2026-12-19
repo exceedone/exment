@@ -257,7 +257,9 @@ class StorageNewTableParityTest extends FeatureTestBase
                     return array_map(function ($i) use ($rows, $column) {
                         $v = $rows[$i][$column] ?? null;
                         // empty and null are both empty: they may come in any order between them
-                        return $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : (is_null($v) || $v === '' ? '(empty)' : strval($v));
+                        // a text compares as its search index column (utf8mb4_general_ci): 'A' and 'a' are the same value, and
+                        // rows with the same value may come in any order
+                        return $v instanceof \DateTimeInterface ? $v->format('Y-m-d') : (is_null($v) || $v === '' ? '(empty)' : ($column === 't' ? mb_strtolower(strval($v)) : strval($v)));
                     }, $order);
                 };
                 if ($valuesOf($a) !== $valuesOf($b)) {

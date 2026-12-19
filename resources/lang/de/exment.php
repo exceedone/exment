@@ -5127,6 +5127,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'header_import' => 'Vorlage – Import',
         'submit_export' => 'Exportieren',
         'submit_import' => 'Importieren',
+        'unknown_column_type' => 'Die Vorlage wurde nicht importiert (es wurde nichts erstellt): Die Spalte :column der Tabelle :table hat den Typ :type, den dieses Exment nicht kennt. Installieren Sie das Plugin, das ihn bereitstellt, oder entfernen Sie die Spalte aus der Vorlage.',
         'description' => 'Importieren oder exportieren Sie die Tabellen-, Spalten- und Formularinformationen von Exment.',
         'description_export' => 'Exportiert die im System registrierten Tabellen-, Spalten- und Formularinformationen. Diese Vorlagendatei kann in anderen Systemen importiert werden.',
         'description_import' => 'Importiert exportierte Exment-Vorlageninformationen in dieses System und installiert die Tabellen-, Spalten- und Formularinformationen.<br />Wählen Sie eine bereits installierte Vorlage aus oder laden Sie eine neue Vorlagendatei hoch.',

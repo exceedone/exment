@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services;
 use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page of the contracts (the contract pack of 8.0, made an application): the contracts in
@@ -52,7 +53,7 @@ class ContractApp
     {
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
         // the permissions of the table are those of the person who looks (the query of the model)
-        $inForce = fn () => $table->getValueModel()->query()->whereIn('value->status', static::IN_FORCE);
+        $inForce = fn () => $table->getValueModel()->query()->whereIn(ValueKey::of($table, 'status'), static::IN_FORCE);
 
         // counted and added up by the database, by type
         $count = 0;

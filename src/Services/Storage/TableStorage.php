@@ -142,13 +142,38 @@ final class TableStorage
      * the schema in the usual case. A row without storage_state (before the migration that adds the
      * columns, or read before it) is JSON and never refused; only a row in a refused state asks
      * installed() (a row kept from before a restore of an older schema is not trusted alone).
+     *
+     * A refused state is read again from the database: the loaded row may be older than it (a model kept in the cache
+     * while the table was being initialized, by this process or another one). When the table is ready, the loaded
+     * row is brought up to date (the reads of this request follow its storage) and the cache is cleared, instead of
+     * refusing the access until the cache is made again.
      */
     public static function refusesDataAccessOf(CustomTable $table): bool
     {
         if (!static::fromModel($table)->refusesDataAccess()) {
             return false;
         }
-        return static::installed();
+        if (!static::installed()) {
+            return false;
+        }
+        try {
+            $fresh = static::fresh($table);
+        } catch (\InvalidArgumentException $ex) {
+            return true;
+        }
+        if ($fresh->refusesDataAccess()) {
+            return true;
+        }
+        $table->forceFill([
+            'storage_state' => $fresh->state(),
+            'storage_mode' => $fresh->mode(),
+            'storage_generation' => $fresh->generation(),
+        ]);
+        $table->syncOriginalAttributes(['storage_state', 'storage_mode', 'storage_generation']);
+        // its columns and the rest were loaded with it: read again
+        $table->setRelations([]);
+        \Exceedone\Exment\Model\System::clearCache();
+        return false;
     }
 
     /** Application data access (reads and writes of values) is refused in this state: schema being prepared (02 §16). */
@@ -161,6 +186,15 @@ final class TableStorage
     public function readsPhysical(): bool
     {
         return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::physicalReadStates(), true);
+    }
+
+    /**
+     * Writes keep no JSON copy of the single-valued columns (StorageState::shadowFreeWriteStates, storage_mode
+     * physical): CLEANED.
+     */
+    public function writesWithoutShadow(): bool
+    {
+        return $this->mode === StorageMode::PHYSICAL && in_array($this->state, StorageState::shadowFreeWriteStates(), true);
     }
 
     /** The JSON shadow is complete and synchronized (every projecting write state; no cleanup exists). */

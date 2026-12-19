@@ -49,6 +49,10 @@ class InitTestCommand extends Command
 
         $this->call('cache:clear');
 
+        // the tables of the test data keep the JSON copy (as the tests were written), unless EXMENT_STORAGE_PHYSICAL_ONLY
+        // is set or EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only (PhysicalOnlyDefault)
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::keepCopyInTests();
+
         $this->call('migrate:reset');
 
         System::clearCache();

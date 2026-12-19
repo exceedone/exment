@@ -18,6 +18,7 @@ use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Form\Tools;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Services\Login\OAuth\OAuthUser;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -160,7 +161,7 @@ class LoginService
         foreach ($custom_table->custom_columns as $custom_column) {
             if (boolval($custom_column->unique)) {
                 $column_name = $custom_column->column_name;
-                $unique_rule = Rule::unique($dbTableName, "value->$column_name");
+                $unique_rule = Rule::unique($dbTableName, ValueKey::of($custom_table, (string)$column_name));
                 if ($exment_user) {
                     $unique_rule = $unique_rule->ignore($exment_user->id);
                 }
@@ -434,7 +435,7 @@ class LoginService
      */
     public static function getExmentUser(CustomLoginUserBase $custom_login_user, bool $isUpdate = true)
     {
-        $exment_user = getModelName(SystemTableName::USER)::where("value->{$custom_login_user->mapping_user_column}", $custom_login_user->login_id)
+        $exment_user = getModelName(SystemTableName::USER)::where(ValueKey::of(SystemTableName::USER, (string)$custom_login_user->mapping_user_column), $custom_login_user->login_id)
             ->first();
         if (!isset($exment_user)) {
             return false;

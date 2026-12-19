@@ -50,6 +50,10 @@ class ApiDataController extends AdminControllerTableBase
         if (!$this->custom_table) {
             return abortJson(404);
         }
+        // a table being prepared (created as physical a moment ago): 503 with Retry-After, never a half made answer
+        if (\Exceedone\Exment\Services\Storage\TableStorage::refusesDataAccessOf($this->custom_table)) {
+            throw new \Exceedone\Exment\Exceptions\TableInitializingException(strval($this->custom_table->table_name));
+        }
 
         return $this->{$method}(...array_values($parameters));
     }

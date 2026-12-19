@@ -2,8 +2,6 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
-use Exceedone\Exment\Enums\StorageMode;
-use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
@@ -211,7 +209,8 @@ final class PhysicalColumnLifecycle
             throw new StorageConversionException('the live schema still does not match the table definition', ['blockers' => $plan->blockers()]);
         }
         $this->assertFence($table, $generation);
-        StorageAudit::record((int)$table->id, StorageState::PHYSICAL_READ, StorageState::PHYSICAL_READ, $generation, $generation,
+        $state = TableStorage::fresh($table)->state();
+        StorageAudit::record((int)$table->id, $state, $state, $generation, $generation,
             ['operation' => 'reconcile_schema', 'added' => $added, 'dropped' => $dropped], $actorUserId);
         return ['added' => $added, 'dropped' => $dropped];
     }
@@ -248,6 +247,11 @@ final class PhysicalColumnLifecycle
      */
     private function reproject(CustomTable $table, string $columnName): void
     {
+        // no JSON copy to make the cells from (cleaned): a write between the check and the save wrote the typed column
+        // itself
+        if (TableStorage::fresh($table)->writesWithoutShadow()) {
+            return;
+        }
         if (!$this->holdsValues($table, $columnName)) {
             return;
         }
@@ -314,7 +318,8 @@ final class PhysicalColumnLifecycle
     {
         return DB::transaction(function () use ($table) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
-            if ($locked->state() !== StorageState::PHYSICAL_READ || $locked->mode() !== StorageMode::PHYSICAL) {
+            // physical_read, or cleaned (no JSON copy: a new table physical only, PhysicalOnlyDefault)
+            if (!PhysicalOnlyDefault::isSettled($locked)) {
                 throw new StorageConversionException("column change refused: table storage is {$locked->mode()}/{$locked->state()}", ['storage' => $locked->toArray()]);
             }
             return $locked->generation();
@@ -325,7 +330,7 @@ final class PhysicalColumnLifecycle
     private function assertFence(CustomTable $table, int $generation): void
     {
         $now = TableStorage::fresh($table);
-        if ($now->state() !== StorageState::PHYSICAL_READ || $now->generation() !== $generation) {
+        if (!PhysicalOnlyDefault::isSettled($now) || $now->generation() !== $generation) {
             throw new StorageConversionException('column change refused: the table storage changed while the schema was being changed', ['storage' => $now->toArray()]);
         }
     }
@@ -333,6 +338,7 @@ final class PhysicalColumnLifecycle
     /**
      * Whether any row - soft-deleted ones included - holds a value for the column in the JSON shadow
      * (complete on a table that reads physical). A JSON null counts as a value: conservative.
+     * A table without the JSON copy (cleaned): also its typed column and value_original.
      */
     public function holdsValues(CustomTable $table, string $columnName): bool
     {
@@ -341,6 +347,23 @@ final class PhysicalColumnLifecycle
         }
         $db = getDBTableName($table);
         $path = '$."' . $columnName . '"';
+        if (TableStorage::fresh($table)->writesWithoutShadow() && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
+            $query = DB::table($db)->where(function ($query) use ($db, $path, $columnName, $table) {
+                $query->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path]);
+                $schema = DB::connection()->getSchemaBuilder();
+                if ($schema->hasColumn($db, PhysicalNaming::VALUE_ORIGINAL)) {
+                    $query->orWhereRaw('JSON_EXTRACT(' . DB::connection()->getQueryGrammar()->wrap(PhysicalNaming::VALUE_ORIGINAL) . ', ?) IS NOT NULL', [$path]);
+                }
+                $column = CustomColumn::getEloquent($columnName, $table);
+                if ($column instanceof CustomColumn && !empty($column->suuid)) {
+                    $typed = PhysicalNaming::stagingColumn($column);
+                    if ($schema->hasColumn($db, $typed)) {
+                        $query->orWhereNotNull($typed);
+                    }
+                }
+            });
+            return $query->exists();
+        }
         if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
             return DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->exists();
         }
