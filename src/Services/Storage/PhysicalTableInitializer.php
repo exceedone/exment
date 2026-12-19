@@ -210,6 +210,7 @@ final class PhysicalTableInitializer
             }
             StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(),
                 array_merge(['operation' => 'initialize_physical'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
+            NewTableStorage::markBeingCreated((int)$table->id);
             return true;
         });
     }
