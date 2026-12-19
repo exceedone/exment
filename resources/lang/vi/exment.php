@@ -5128,6 +5128,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'header_import' => 'Mẫu - Nhập',
         'submit_export' => 'Xuất',
         'submit_import' => 'Nhập',
+        'unknown_column_type' => 'Mẫu chưa được nhập (không có gì được tạo): cột :column của bảng :table có kiểu :type mà Exment này không có. Hãy cài plugin cung cấp kiểu đó, hoặc bỏ cột này khỏi mẫu.',
         'description' => 'Nhập hoặc xuất thông tin bảng, cột và biểu mẫu của Exment.',
         'description_export' => 'Xuất thông tin bảng, cột và biểu mẫu đã đăng ký trong hệ thống. Tệp mẫu này có thể được nhập vào hệ thống khác.',
         'description_import' => 'Nhập thông tin mẫu Exment đã xuất vào hệ thống này và cài đặt thông tin bảng, cột và biểu mẫu.<br />Vui lòng chọn từ các mẫu đã cài đặt hoặc tải lên tệp mẫu mới.',

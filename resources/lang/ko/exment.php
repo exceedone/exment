@@ -5128,6 +5128,7 @@ IP 주소: :ip
         'header_import' => '템플릿 - 가져오기',
         'submit_export' => '내보내기',
         'submit_import' => '가져오기',
+        'unknown_column_type' => '템플릿을 가져오지 않았습니다(아무것도 생성하지 않았습니다). 테이블 :table의 열 :column의 유형 :type은(는) 이 Exment에 없습니다. 이 유형을 제공하는 플러그인을 설치하거나 템플릿에서 이 열을 제거하세요.',
         'description' => 'Exment의 테이블, 열, 폼 정보를 가져오거나 내보냅니다.',
         'description_export' => '시스템에 등록된 테이블, 열, 폼 정보를 내보냅니다. 이 템플릿 파일은 다른 시스템에서 가져올 수 있습니다.',
         'description_import' => '내보낸 Exment 템플릿 정보를 이 시스템으로 가져와 테이블, 열, 폼 정보를 설치합니다.<br />이미 설치된 템플릿 중에서 선택하거나 새 템플릿 파일을 업로드하십시오.',

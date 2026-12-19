@@ -1043,8 +1043,11 @@ class TemplateImporter
             foreach ((array)array_get((array)$tableJson, 'custom_columns', []) as $columnJson) {
                 $columnType = array_get((array)$columnJson, 'column_type');
                 if (!is_nullorempty($columnType) && \Exceedone\Exment\ColumnItems\CustomItem::findItemClass(strval($columnType)) === false) {
-                    throw new \Exceedone\Exment\Exceptions\StorageConversionException('Field type [' . strval($columnType) . '] does not exist (column '
-                        . strval(array_get((array)$columnJson, 'column_name')) . ' of the table ' . strval(array_get((array)$tableJson, 'table_name')) . ').', []);
+                    throw new \Exceedone\Exment\Exceptions\TemplateRefusedException(strval(exmtrans('template.unknown_column_type', [
+                        'type' => strval($columnType),
+                        'column' => strval(array_get((array)$columnJson, 'column_name')),
+                        'table' => strval(array_get((array)$tableJson, 'table_name')),
+                    ])), []);
                 }
             }
         }
