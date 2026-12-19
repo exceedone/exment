@@ -14,9 +14,11 @@ use Illuminate\Support\Facades\DB;
  *  - FORM: the JSON and the typed column hold the same value in another form, and value_original has no entry for it:
  *    a number 123 in a text column whose typed column holds '123', "1900.00" for a decimal 1900, "007" for an integer 7
  *    (PublicValueResolver::sameValueInAnotherForm). Written so by an SQL, a script or an import around Exment: Exment's
- *    own projection keeps such a JSON value in value_original. Repaired: the typed column and the value_original entry
- *    of the cell written again from the JSON (StorageBulkWrite::projectKey, under the storage write protocol), as the
- *    backfill would have written them; the JSON is not touched, and the value the screens show stays the same.
+ *    own projection keeps such a JSON value in value_original. Repaired without changing what Exment shows: the table
+ *    reads physical_read, so what it shows is the typed column (and value_original); the JSON key is set to that value
+ *    (the text '123', not the number 123; '1.50' as the decimal shows it), and the typed column and the value_original
+ *    entry are written again from it (StorageBulkWrite::projectKey), all under the storage write protocol. The public
+ *    value of the row is the same before and after (checked: the repair of a row that would change it is refused).
  *  - JSON_NULL: the JSON holds null. With the D-3 switch of the text columns its typed column holds 'null' and
  *    value_original null (exment:storage-text-collation writes such rows); otherwise NULL. Not repaired here.
  *  - DIFFERS: anything else - the JSON says another value than the typed column (changed outside Exment). The screens
@@ -109,13 +111,39 @@ final class StorageCellRepair
             if (count($form) === 0) {
                 continue;
             }
-            StorageBulkWrite::run($db, function () {
-                return 0; // the JSON stays as it is
-            }, null, function ($storageTable) use ($db, $id, $form) {
-                foreach ($form as $name) {
-                    StorageBulkWrite::projectKey($storageTable, $db, $id, (string)$name);
-                }
-            });
+            $copy = PublicValueResolver::copyOfStored($table, (array)$row);
+            $before = null;
+            try {
+                StorageBulkWrite::run($db, function () use ($db, $id, $form, $copy, $table, $select, &$before) {
+                    // the row again, locked: what is shown now, and the JSON with the keys of the cells set to it
+                    $locked = DB::table($db)->where('id', $id)->lockForUpdate()->first($select);
+                    if ($locked === null) {
+                        return 0;
+                    }
+                    $before = PublicValueResolver::publicOfStored($table, (array)$locked);
+                    $json = Projection::decode($locked->value) ?? [];
+                    foreach ($form as $name) {
+                        if (array_key_exists($name, $copy)) {
+                            $json[$name] = $copy[$name];
+                        } else {
+                            unset($json[$name]);
+                        }
+                    }
+                    return DB::table($db)->where('id', $id)->update(['value' => json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                }, null, function ($storageTable) use ($db, $id, $form, $table, $select, &$before) {
+                    foreach ($form as $name) {
+                        StorageBulkWrite::projectKey($storageTable, $db, $id, (string)$name);
+                    }
+                    // what Exment shows must not change: otherwise the whole repair of the row is rolled back
+                    $after = DB::table($db)->where('id', $id)->first($select);
+                    if ($after !== null && !ShadowCopyRunner::samePublic($before, PublicValueResolver::publicOfStored($table, (array)$after))) {
+                        throw new ShadowCopyBatchMismatch([$id]);
+                    }
+                });
+            } catch (ShadowCopyBatchMismatch $ex) {
+                $left[$id] = array_fill_keys($form, self::DIFFERS) + ($left[$id] ?? []);
+                continue;
+            }
             $repaired[$id] = array_map('strval', $form);
         }
         return ['repaired' => $repaired, 'left' => $left];
@@ -126,7 +154,7 @@ final class StorageCellRepair
     {
         switch ($kind) {
             case self::FORM:
-                return 'the same value in another form (written around Exment): run the command with --repair (the typed column and value_original are written again from the JSON; what the screens show stays the same)';
+                return 'the same value in another form (written around Exment): run the command with --repair (the JSON key is set to what Exment shows now, from the typed column, and the typed column and value_original are written from it; what the screens and the API show stays the same)';
             case self::JSON_NULL:
                 return 'a JSON null: run php artisan exment:storage-text-collation for a text column with the switch storage_json_null_as_text, or save the row again (Exment removes the key)';
         }

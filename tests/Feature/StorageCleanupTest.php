@@ -389,8 +389,11 @@ class StorageCleanupTest extends ApiTestBase
             return PhysicalNaming::stagingColumn($custom);
         };
         $number = $ids[2];
-        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', 123, \'$."ti"\', 123) where `id` = ?', [$number]);
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', 123, \'$."ti"\', 123, \'$."num"\', \'0003\') where `id` = ?', [$number]);
         DB::table($db)->where('id', $number)->update([$pcol('tn') => '123', $pcol('ti') => '123']);
+        // what Exment shows now (the typed columns): the text '123', and the integer 3
+        $shown = $values()[$number];
+        $this->assertSame('123', $shown[0]['tn'] ?? null);
         $this->assertSame(1, $this->clean($name));
         $this->assertStringContainsString("row {$number}: mismatch", $this->commandOutput);
         $this->assertStringContainsString('tn: JSON has a integer, typed column has a value, value_original no entry -> the same value in another form', $this->commandOutput);
@@ -398,13 +401,12 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
 
         $this->assertSame(0, $this->clean($name, ['--repair' => true]), $this->commandOutput);
-        $this->assertStringContainsString("repaired row {$number}: tn, ti", $this->commandOutput);
+        $this->assertStringContainsString("repaired row {$number}: tn, ti, num", $this->commandOutput);
         $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertStringContainsString('the snapshots are the same', $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
-        $model = $this->freshTable($name)->getValueModel()->find($number);
-        $this->assertInstanceOf(CustomValue::class, $model);
-        $this->assertSame(123, $model->value['tn'] ?? null, 'the value as the JSON had it');
-        $this->assertSame('123', strval($model->getValue('tn', true)));
+        $this->assertSame($shown, $values()[$number], 'the repair and the cleanup do not change what Exment shows');
+        $this->assertSame('123', $values()[$number][0]['tn'] ?? null, 'still the text, as the typed column showed it');
         $this->assertArrayNotHasKey('tn', $this->rawRows($db)[$number], 'no copy');
     }
 

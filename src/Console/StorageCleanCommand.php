@@ -44,9 +44,10 @@ use Illuminate\Support\Facades\Log;
  * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
  * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason; each differing
  * cell is described (whether the JSON has the key, null, the typed column, value_original; never the value) with what
- * to do (StorageCellRepair::hint). --repair writes again the cells that hold the same value in another form (a JSON
- * number 123 in a text column whose typed column holds '123' without value_original, written around Exment) and
- * verifies again. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
+ * to do (StorageCellRepair::hint). --repair takes the cells that hold the same value in another form (a JSON number 123
+ * in a text column whose typed column holds '123' without value_original, written around Exment) to what Exment shows
+ * now: the JSON key becomes '123' (the typed column is what a physical_read table shows), and verifies again. The
+ * snapshot before is taken before the repair; the repair and the cleanup must leave it unchanged. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
  * (the D-3 switch of the text columns). In production --force is required.
  */
 class StorageCleanCommand extends Command
@@ -59,7 +60,7 @@ class StorageCleanCommand extends Command
         {--all : every table in a state the command takes}
         {--dry-run : only take the snapshot and show what would be done}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
-        {--repair : when the verification finds cells that hold the same value in another form, write their typed column and value_original again from the JSON, then verify again}
+        {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--force : run in production; no question}';
 
     /**
@@ -214,16 +215,19 @@ class StorageCleanCommand extends Command
                 $reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification');
                 if ($reason !== null && boolval($this->option('repair'))) {
                     if ($this->repairCells($table) > 0) {
-                        // the repaired cells read as the JSON says now (123, not '123'): the snapshot the cleanup is
-                        // compared with is taken again
-                        $before = static::snapshot(self::fresh($table));
-                        $this->printSnapshot('before (after the repair)', $before);
+                        // the repair must not change what Exment shows: compared with the snapshot taken before it
+                        $repaired = static::snapshot(self::fresh($table));
+                        $this->printSnapshot('after the repair', $repaired);
+                        $differences = static::compare($before, $repaired);
+                        if (count($differences) > 0) {
+                            return 'the repair changed what Exment shows (' . implode(', ', $differences) . '); nothing was cleaned (the table stays physical_read): restore the backup of the rows';
+                        }
                     }
                     $reason = $this->runToEnd(app(StorageVerifier::class)->again(), self::fresh($table), 'verification after the repair');
                 }
                 if ($reason !== null) {
                     return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
-                        . (boolval($this->option('repair')) ? '' : '; see the hint of each cell above (--repair writes again the cells that hold the same value in another form)');
+                        . (boolval($this->option('repair')) ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now)');
                 }
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
@@ -297,7 +301,7 @@ class StorageCleanCommand extends Command
         })->all();
         $result = StorageCellRepair::repair($table, $ids);
         foreach ($result['repaired'] as $id => $columns) {
-            $this->line("  repaired row {$id}: " . implode(', ', $columns) . ' (typed column and value_original written again from the JSON)');
+            $this->line("  repaired row {$id}: " . implode(', ', $columns) . ' (the JSON set to what Exment shows, the typed column and value_original from it)');
         }
         foreach ($result['left'] as $id => $cells) {
             foreach ($cells as $name => $kind) {
