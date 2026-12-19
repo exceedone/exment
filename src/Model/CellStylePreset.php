@@ -423,12 +423,41 @@ class CellStylePreset extends ModelBase
     {
         return [
             'key' => strval($this->suuid),
-            'name' => strval($this->preset_name),
+            'name' => $this->shownName(),
             'builtin' => false,
             'column_types' => static::filterColumnTypes($this->column_types),
             'options' => static::filterOptions($this->options),
             'editable' => $this->isEditableBy(),
         ];
+    }
+
+    /**
+     * The name shown to the user. A shipped preset is stored with its name in the language of
+     * the install (seedDefaults: a site installed in Japanese has 「状態（ピル）」), so a user
+     * of another language saw it in Japanese. While the name is still one Exment gave it (in any
+     * of the languages of Exment), it is shown in the language of the user. A name an
+     * administrator changed, and a preset made by hand, are shown as stored.
+     */
+    public function shownName(): string
+    {
+        $stored = strval($this->preset_name);
+        $suuid = strval($this->suuid);
+        if (strpos($suuid, static::BUILTIN_PREFIX) !== 0) {
+            return $stored;
+        }
+        $name = substr($suuid, strlen(static::BUILTIN_PREFIX));
+        if (!array_key_exists($name, static::BUILTINS)) {
+            return $stored;
+        }
+        $key = 'exment::exment.cell_style_preset.builtins.' . $name;
+        $locales = array_unique(array_merge(\Exceedone\Exment\Services\UserLocale::installed(), [strval(config('app.locale')), 'ja', 'en']));
+        foreach ($locales as $locale) {
+            // seedDefaults keeps the first 40 characters
+            if (mb_substr(strval(trans($key, [], $locale)), 0, 40) === $stored) {
+                return strval(exmtrans('cell_style_preset.builtins.' . $name));
+            }
+        }
+        return $stored;
     }
 
     /**
