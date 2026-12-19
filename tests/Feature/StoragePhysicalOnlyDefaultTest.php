@@ -399,15 +399,16 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
 
         // a failure after the INSERT of claimed rows (inside claimNewRows): they are released
         $name = 'hyb_pod_bf_' . $suffix;
+        $thrown = null;
         try {
             NewTableStorage::claimNewRows(true, function () use ($name) {
                 CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => []]);
                 throw new \RuntimeException('a failure after the INSERT (test)');
             });
-            $this->fail('the failure goes on');
         } catch (\RuntimeException $ex) {
-            $this->assertSame('a failure after the INSERT (test)', $ex->getMessage());
+            $thrown = $ex->getMessage();
         }
+        $this->assertSame('a failure after the INSERT (test)', $thrown, 'the failure goes on');
         $this->assertSame(0, DB::table('custom_tables')->where('table_name', $name)->where('storage_state', StorageState::INITIALIZING)->count(), 'not left initializing');
         $table = $this->fresh($name);
         $this->assertTrue(TableStorage::fresh($table)->isJson(), 'released: a JSON table');
