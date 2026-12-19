@@ -202,9 +202,11 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
     public function testTheColumnsOfATableWithoutTheCopy(): void
     {
         $name = 'hyb_pod_s_' . $this->suffix();
-        $table = CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => ['search_enabled' => 1]]);
-        System::clearRequestSession();
-        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => ltrim(getModelName($table, true), '\\')]);
+        CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => ['search_enabled' => 1]]);
+        $table = $this->fresh($name);
+        /** @var class-string<\Illuminate\Database\Eloquent\Model> $modelClass */
+        $modelClass = ltrim(getModelName($table, true), '\\');
+        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => $modelClass]);
         $table->createTable();
         $this->assertNull(NewTableStorage::apply($this->fresh($name), StorageMode::PHYSICAL, 1));
         $table = $this->fresh($name);

@@ -138,7 +138,7 @@ final class PhysicalOnlyDefault
             // the DDL of the value table committed the transaction of the test (MySQL / MariaDB commit on DDL): the
             // connection is told so, or the savepoints of the initialization would not exist
             $connection = DB::connection();
-            if ($connection instanceof \Illuminate\Database\Connection && $connection->transactionLevel() > 0) {
+            if ($connection->transactionLevel() > 0) {
                 $pdo = $connection->getPdo();
                 if (!$pdo->inTransaction()) {
                     $connection->setPdo($pdo);
