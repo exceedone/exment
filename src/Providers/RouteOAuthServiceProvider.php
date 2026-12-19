@@ -23,6 +23,11 @@ class RouteOAuthServiceProvider extends ServiceProvider
     public const PASSPORT_TOKEN_MIDDLEWARE = 'adminapi_anonymous';
 
     /**
+     * The rate limit of Exment's token route: 60 a minute, as Passport's own "throttle".
+     */
+    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':60,1';
+
+    /**
      * Define the routes for the application.
      *
      * @return void
@@ -171,7 +176,8 @@ class RouteOAuthServiceProvider extends ServiceProvider
         return [
             'prefix' => url_join(config('admin.route.prefix'), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
-            'middleware' => ['adminapi_anonymous'],
+            // the rate limit of Passport's own token route ("throttle"), on this token URL too
+            'middleware' => ['adminapi_anonymous', static::TOKEN_THROTTLE],
         ];
     }
     /**

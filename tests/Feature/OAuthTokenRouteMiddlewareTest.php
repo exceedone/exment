@@ -13,6 +13,8 @@ use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Services\MaintenanceMode;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -85,11 +87,51 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
 
         $prefixed = $this->routeOf('POST', admin_base_path('oauth/token'));
         $this->assertSame($prefixed->getActionName(), $route->getActionName());
-        $this->assertContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $prefixed->middleware());
+        // the same rate limit (60 a minute) on admin/oauth/token, once
+        $this->assertSame([RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, ThrottleRequests::class . ':60,1'], $prefixed->middleware());
 
         // once, also when it is called again
         RouteOAuthServiceProvider::addMiddlewareToPassportTokenRoute();
         $this->assertSame(['throttle', RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE], $this->routeOf('POST', self::TOKEN)->middleware());
+    }
+
+    public function testSixtyRequestsAMinute(): void
+    {
+        // ApiTestBase turns the rate limit off for the other tests
+        $this->withMiddleware(ThrottleRequests::class);
+        foreach ([self::TOKEN, admin_url('oauth/token')] as $i => $url) {
+            // an address of its own: a counter of its own
+            $server = ['REMOTE_ADDR' => '203.0.113.' . (10 + $i) . random_int(0, 9)];
+            for ($n = 0; $n < 60; $n++) {
+                $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+                    ->assertStatus(401);
+            }
+            $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+                ->assertStatus(429);
+        }
+    }
+
+    public function testTheRateLimitWithoutAPrefix(): void
+    {
+        // no prefix: Exment's token route is at "oauth/token", with the rate limit once
+        $before = config('admin.route.prefix');
+        config(['admin.route.prefix' => '']);
+        $original = Route::getFacadeRoot();
+        $router = new Router(app('events'), app());
+        Route::swap($router);
+        try {
+            (new RouteOAuthServiceProvider(app()))->map();
+        } finally {
+            Route::swap($original);
+            config(['admin.route.prefix' => $before]);
+        }
+        $tokens = array_values(array_filter($router->getRoutes()->getRoutes(), function (\Illuminate\Routing\Route $route) {
+            return trim($route->uri(), '/') === 'oauth/token' && in_array('POST', $route->methods(), true);
+        }));
+        $this->assertCount(1, $tokens);
+        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), ThrottleRequests::class . ':60,1', true)));
+        $this->assertNotContains('throttle', $tokens[0]->middleware());
+        $this->assertContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $tokens[0]->middleware());
     }
 
     public function testTheOtherRoutesOfPassportAreAsBefore(): void
