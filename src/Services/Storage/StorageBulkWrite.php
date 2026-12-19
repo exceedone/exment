@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  * Readers never see the JSON statement without its projection (one transaction). Refused states
  * refuse the write before the JSON statement.
  *
- * CLEANED (no JSON copy of the single-valued columns, TableStorage::writesWithoutShadow): a caller that
+ * CLEANING / CLEANED (no JSON copy of the single-valued columns, TableStorage::writesWithoutShadow): a caller that
  * knows the values it writes gives a shadow-free statement, which writes the typed columns and
  * value_original from those values directly and leaves the single-valued columns out of the JSON
  * (writeKey, insertRows, projectFromValues). A caller that gives none has its JSON statement run, and
@@ -79,7 +79,7 @@ final class StorageBulkWrite
         });
     }
 
-    /** @var array<int, bool> table id => whether the write run() is running for it keeps no JSON copy (CLEANED) */
+    /** @var array<int, bool> table id => whether the write run() is running for it keeps no JSON copy (CLEANING, CLEANED) */
     private static $shadowFree = [];
 
     /**
@@ -93,6 +93,16 @@ final class StorageBulkWrite
             return static::$shadowFree[$id];
         }
         return TableStorage::installed() && TableStorage::fresh($table)->writesWithoutShadow();
+    }
+
+    /**
+     * Whether a row of the table may have no JSON copy of its single-valued columns (CLEANING, CLEANED, REHYDRATING;
+     * read now, TableStorage::rowsMayLackCopy): a writer that reads `value` and writes it back completes it from the
+     * typed columns first.
+     */
+    public static function rowsMayLackCopy(CustomTable $table): bool
+    {
+        return TableStorage::installed() && TableStorage::fresh($table)->rowsMayLackCopy();
     }
 
     /**
@@ -190,7 +200,7 @@ final class StorageBulkWrite
      */
     private static function encodeJson(?array $json): ?string
     {
-        return $json === null ? null : Json::encode($json);
+        return Projection::encodeObject($json);
     }
 
     /**

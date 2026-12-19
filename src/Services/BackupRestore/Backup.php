@@ -380,7 +380,38 @@ class Backup
             'app_key' => static::appKeyFingerprint(strval(config('app.key'))),
             // the tsv files write NULL as the word NULL, an empty string as an empty field (MySqlConnection::tsvLine)
             'tsv_null' => \Exceedone\Exment\Database\MySqlConnection::TSV_NULL_WORD,
-        ], JSON_THROW_ON_ERROR));
+        ] + static::storageFormatInfo(), JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * The storage format of the values a backup holds: 1, every row keeps its whole value in the JSON `value` (also
+     * the tables reading typed columns, which keep the JSON copy); 2, some tables keep no JSON copy of their
+     * single-valued columns (physical-only: cleaning, cleaned, rehydrating), which an Exment that does not know that
+     * format would read as empty. A restore refuses a backup of a format newer than STORAGE_FORMAT
+     * (Restore::refuseNewerBackup); the format is written with the names of those tables.
+     */
+    public const STORAGE_FORMAT = 2;
+
+    /**
+     * The storage format of the data now and, when it is 2, the tables without the JSON copy (their table names).
+     *
+     * @return array<string, mixed>
+     */
+    public static function storageFormatInfo(): array
+    {
+        $names = [];
+        try {
+            foreach (\Exceedone\Exment\Services\Storage\TableStorage::withoutCopyTableIds() as $id) {
+                $names[] = strval(\DB::table('custom_tables')->where('id', $id)->value('table_name'));
+            }
+        } catch (\Throwable $ex) {
+            // no storage columns, no database: the whole value is in the JSON
+        }
+        if (count($names) === 0) {
+            return ['storage_format' => 1];
+        }
+        sort($names);
+        return ['storage_format' => 2, 'storage_physical_only' => $names];
     }
 
     /**

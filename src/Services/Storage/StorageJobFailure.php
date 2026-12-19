@@ -27,7 +27,7 @@ final class StorageJobFailure
     public const REASON_ERROR = 'error';
 
     /** The steps that can be run again from the page. */
-    public const STEPS = ['provision', 'backfill', 'verify', 'cleanup', 'index'];
+    public const STEPS = ['provision', 'backfill', 'verify', 'cleanup', 'index', 'shadow_cleanup', 'rehydrate'];
 
     public static function record(int $tableId, string $step, string $reason, ?string $errorClass = null): void
     {

@@ -570,9 +570,11 @@ class PluginInstaller
             }
         }
 
-        // whether the tables the plugin creates may follow the storage of the site (NewTableStorage::forCallingPlugin);
+        // whether the tables the plugin creates may follow the storage of the site (NewTableStorage::forCallingPlugin),
+        // and whether it works on a table without the JSON copy of its single-valued columns (PhysicalOnlyPlugins);
         // a key the new version no longer gives goes (null: the saving of the options would put it back)
-        foreach ([\Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_READY_KEY, \Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_MODE_KEY] as $key) {
+        foreach ([\Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_READY_KEY, \Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_MODE_KEY,
+            \Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins::READY_KEY] as $key) {
             $options[$key] = array_key_exists($key, $json) ? array_get($json, $key) : null;
         }
 

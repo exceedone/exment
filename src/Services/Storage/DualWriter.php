@@ -64,7 +64,8 @@ final class DualWriter
         // no JSON copy: the statement writes the JSON without the single-valued columns
         if ($context->shadowFree() && array_key_exists('value', $attributes)) {
             $stripped = Projection::withoutTyped($context->table(), $json);
-            $stored = $stripped === null ? null : $model->encodeStorageJson($stripped);
+            // no key left: an object ({}), as a JSON value is (never [])
+            $stored = $stripped === null ? null : (count($stripped) === 0 ? '{}' : $model->encodeStorageJson($stripped));
             $attributes['value'] = $stored;
             $context->recordStoredValue($stored);
         }
