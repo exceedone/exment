@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\Log;
  * PhysicalTextSearch::ready). One ALTER TABLE per table (MySQL / MariaDB copy the table: it takes time on a large
  * table), with the short lock wait of the conversion (a busy table: run it again later). Safe to run again: a column
  * that has the collation already is left as it is. --dry-run only shows the statements. MySQL and MariaDB only.
- * With exment.storage_json_null_as_text on, it also writes the text cells whose JSON is null as the text 'null' (rows
- * written before the setting; PhysicalTextSearch::writeJsonNullRows), one row at a time.
+ * It also brings the text cells whose JSON is null to exment.storage_json_null_as_text, one row at a time
+ * (PhysicalTextSearch::writeJsonNullRows): on, written as the text 'null'; off, the cells the setting wrote so (marked in
+ * value_original) back to NULL - a text "null" typed by a user is left as it is.
  */
 class StorageTextCollationCommand extends Command
 {
@@ -78,7 +79,8 @@ class StorageTextCollationCommand extends Command
                 $this->line("  {$c['column']}: {$c['staging_column']} {$c['has']} -> {$c['wants']}");
             }
             foreach ($jsonNulls as $name => $ids) {
-                $this->line("  {$name}: " . count($ids) . " cell(s) whose JSON is null to write as the text 'null' (exment.storage_json_null_as_text)");
+                $this->line("  {$name}: " . count($ids) . ' cell(s) whose JSON is null to write ' . (PhysicalTextSearch::jsonNullAsText()
+                    ? "as the text 'null' (exment.storage_json_null_as_text on)" : "back as NULL (exment.storage_json_null_as_text off)"));
             }
             if ($dry) {
                 if ($sql !== null) {

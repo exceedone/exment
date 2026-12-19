@@ -680,4 +680,48 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         $this->assertSame(PhysicalNaming::stagingColumn($ti), $ti->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL), 'ready: the typed column');
         $this->assertSameResults($this->results('cmd', 'json', $this->fresh($tables['json']->table_name)), $this->results('cmd', 'physical', $table));
     }
+    /**
+     * exment:storage-text-collation brings the JSON-null cells to exment.storage_json_null_as_text in both directions:
+     * off -> the cells written as 'null' because of the setting (value_original marks them) back to NULL, and a text
+     * "null" typed by a user stays; on again -> 'null' again. --dry-run changes nothing.
+     */
+    public function testTheCommandWritesTheJsonNullCellsBothWays(): void
+    {
+        $tables = $this->tables('jn', true);
+        $table = $tables['physical'];
+        $db = getDBTableName($table);
+        $id = array_search(self::JSON_NULL, self::$labelOf['jn']['physical'], true);
+        $this->assertNotFalse($id);
+        // a user's text "null" (no marker) must stay
+        $model = $table->getValueModel();
+        $model->setValue('ti', 'null')->setValue('tn', 'null');
+        $model->save();
+        $userId = intval($model->id);
+        $ti = PhysicalNaming::stagingColumn($this->column($table, 'ti'));
+        $tn = PhysicalNaming::stagingColumn($this->column($table, 'tn'));
+        $cells = function () use ($db, $id, $userId, $ti, $tn) {
+            $out = [];
+            foreach ([$id, $userId] as $row) {
+                $r = (array)DB::table($db)->where('id', $row)->first();
+                $original = json_decode(strval($r[PhysicalNaming::VALUE_ORIGINAL] ?? ''), true);
+                $out[] = [$r[$ti], $r[$tn], is_array($original) && array_key_exists('ti', $original)];
+            }
+            return $out;
+        };
+        $this->assertSame([['null', 'null', true], ['null', 'null', false]], $cells(), 'on: the JSON null and the user text');
+
+        config(['exment.storage_json_null_as_text' => false]);
+        System::clearCache();
+        $this->assertSame(0, \Artisan::call('exment:storage-text-collation', ['table' => [$table->table_name], '--dry-run' => true]));
+        $this->assertSame([['null', 'null', true], ['null', 'null', false]], $cells(), 'a dry run changes nothing');
+        $this->assertSame(0, \Artisan::call('exment:storage-text-collation', ['table' => [$table->table_name]]), \Artisan::output());
+        $this->assertSame([[null, null, false], ['null', 'null', false]], $cells(), 'off: back to NULL, the user text stays');
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\PhysicalTextSearch::jsonNullRows($this->fresh($table->table_name)), 'nothing left');
+
+        config(['exment.storage_json_null_as_text' => true]);
+        System::clearCache();
+        $this->assertSame(0, \Artisan::call('exment:storage-text-collation', ['table' => [$table->table_name]]), \Artisan::output());
+        $this->assertSame([['null', 'null', true], ['null', 'null', false]], $cells(), 'on again');
+        config(['exment.storage_json_null_as_text' => false]);
+    }
 }
