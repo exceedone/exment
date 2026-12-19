@@ -112,7 +112,9 @@ abstract class CustomValue extends ModelBase
     public function decodedValue()
     {
         $json = $this->attributes['value'] ?? null;
-        if (is_string($json) && $json === $this->valueJson) {
+        // a table whose JSON keeps no copy of a single-valued column (ShadowlessRead): the decoded JSON is not the value
+        if (is_string($json) && $json === $this->valueJson
+            && !(\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled() && $this->storageReadsPhysical())) {
             return $this->valueDecoded;
         }
         return $this->value;
@@ -373,6 +375,26 @@ abstract class CustomValue extends ModelBase
     public function encodeStorageJson(array $value): string
     {
         return $this->asJson($value);
+    }
+
+    /**
+     * The "before" of the revision: on a table whose JSON keeps no copy of a single-valued column, the value the row
+     * was loaded with is completed from its typed columns (ShadowlessRead), as the JSON copy would have it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        $original = $this->original;
+        if (!array_key_exists('value', $original) || !\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled()) {
+            return $original;
+        }
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($original['value']);
+        $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
+        if (is_array($completed) && $completed !== $json) {
+            $original['value'] = $this->encodeStorageJson($completed);
+        }
+        return $original;
     }
 
     // @phpstan-ignore-next-line
