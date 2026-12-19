@@ -15,6 +15,7 @@ use Exceedone\Exment\Services\AccountSuspensions;
 use Exceedone\Exment\Services\Ai\AiCostLimits;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
+use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\AiResponse;
 use Exceedone\Exment\Services\Ai\FakeAiProvider;
@@ -271,6 +272,115 @@ class AiCostLimitsTest extends FeatureTestBase
         config(['exment.ai_agent.monthly_cost_limit' => 4.26]);
         $this->assertNull(AiCostLimits::refusal(null));
         $this->assertFalse(AiAgents::monthlyLimitReached());
+    }
+
+    public function testAFailureAfterTheRequestWasSentIsCounted(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 0]);
+        $this->assertSame(['cost' => 0.0, 'requests' => 0, 'tokens' => 0], AiCostLimits::totals());
+
+        // AI-OCR: never sent (not reached, no key): not counted
+        foreach ([AiProviderException::CONNECTION, AiProviderException::NO_KEY, AiProviderException::BLOCKED_URL] as $reason) {
+            $row = $this->startOcr(new FakeAiProvider([FakeAiProvider::fail($reason)]));
+            $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+            $this->assertNull($row->usage, $reason);
+        }
+        $this->assertSame(0, AiCostLimits::totals()['requests']);
+
+        // sent, then no answer in time: one request, no tokens (the service may count it)
+        $row = $this->startOcr(new FakeAiProvider([FakeAiProvider::fail(AiProviderException::TIMEOUT, true)]));
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $row->error_code);
+        $usage = $row->usageArray();
+        $this->assertSame('fake', $usage['provider'] ?? null);
+        $this->assertSame(0, $usage['input_tokens'] ?? null);
+        $this->assertSame(0, $usage['output_tokens'] ?? null);
+        $this->assertSame(['cost' => 0.0, 'requests' => 1, 'tokens' => 0], AiCostLimits::totals());
+
+        // an AI worker: never sent is not counted, sent is (its provider and model kept)
+        Queue::fake();
+        $agent = AiAgentUsers::create('AI agent (failures)');
+        $record = $this->readableRow();
+        $login = $this->login();
+        $failed = function (array $step) use ($agent, $record, $login): AiAgentRun {
+            AiProviders::fake(new FakeAiProvider([$step]));
+            $run = AiAgents::request($record, intval($agent->base_user_id), $login);
+            $this->assertSame(AiAgentRun::PENDING, $run->status, strval($run->reason));
+            \Exceedone\Exment\Services\AiAgent\AiAgentRunner::run(intval($run->id));
+            return $run->refresh();
+        };
+        $run = $failed(FakeAiProvider::fail(AiProviderException::CONNECTION));
+        $this->assertSame(AiAgentRun::FAILED, $run->status);
+        $this->assertSame(AiProviderException::CONNECTION, $run->reason);
+        $this->assertNull($run->provider);
+        $this->assertSame(1, AiCostLimits::totals()['requests']);
+
+        $run = $failed(FakeAiProvider::fail(AiProviderException::TIMEOUT, true));
+        $this->assertSame(AiAgentRun::FAILED, $run->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $run->reason);
+        $this->assertSame('fake', $run->provider);
+        $this->assertNotSame('', strval($run->model));
+        $this->assertSame(['cost' => 0.0, 'requests' => 2, 'tokens' => 0], AiCostLimits::totals());
+
+        // the limit of the requests counts them
+        AiCostLimits::save(['site_requests' => 2]);
+        $this->assertSame(AiCostLimits::MONTHLY_LIMIT, AiCostLimits::refusal(null));
+        AiCostLimits::save(['site_requests' => 3]);
+        $this->assertNull(AiCostLimits::refusal(null));
+    }
+
+    public function testWhatARunUsedBeforeItFailedIsKept(): void
+    {
+        $this->inAnotherMonth();
+        config(['exment.ai_agent.monthly_cost_limit' => 0]);
+        // a provider whose run fails after turns that used 700 + 70 tokens and 2 tool calls
+        $provider = new class () implements \Exceedone\Exment\Services\Ai\AiProvider {
+            public function name(): string
+            {
+                return 'fake';
+            }
+
+            public function run(\Exceedone\Exment\Services\Ai\AiRequest $request, ?callable $runTool = null): AiResponse
+            {
+                throw (new AiProviderException(AiProviderException::TIMEOUT, 'no answer in time'))
+                    ->withUsage(new \Exceedone\Exment\Services\Ai\AiUsage(700, 70), 2, 'claude-sonnet-5-5', ['req_1']);
+            }
+        };
+
+        // AI-OCR: the tokens and their cost are counted
+        AiProviders::fake($provider);
+        $request = AiProviders::request('system', 'read the document', [], null, ['model' => 'claude-sonnet-5-5', 'max_tool_calls' => 0]);
+        $row = AiFeatureCall::start('ocr', $request, ['bytes' => 10], fn (AiResponse $response) => $response->text);
+        $this->assertSame(AiFeatureRequest::FAILED, $row->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $row->error_code);
+        $usage = $row->usageArray();
+        $this->assertSame(700, $usage['input_tokens'] ?? null);
+        $this->assertSame(70, $usage['output_tokens'] ?? null);
+        $this->assertEqualsWithDelta(0.0021, floatval($usage['cost'] ?? 0), 0.000001);
+        $totals = AiCostLimits::totals();
+        $this->assertSame(1, $totals['requests']);
+        $this->assertSame(770, $totals['tokens']);
+        $this->assertEqualsWithDelta(0.0021, $totals['cost'], 0.000001);
+
+        // an AI worker: the same in its run
+        Queue::fake();
+        $agent = AiAgentUsers::create('AI agent (midway)');
+        AiProviders::fake($provider);
+        $run = AiAgents::request($this->readableRow(), intval($agent->base_user_id), $this->login());
+        $this->assertSame(AiAgentRun::PENDING, $run->status, strval($run->reason));
+        \Exceedone\Exment\Services\AiAgent\AiAgentRunner::run(intval($run->id));
+        $run->refresh();
+        $this->assertSame(AiAgentRun::FAILED, $run->status);
+        $this->assertSame(AiProviderException::TIMEOUT, $run->reason);
+        $this->assertSame(700, intval($run->input_tokens));
+        $this->assertSame(70, intval($run->output_tokens));
+        $this->assertSame(2, intval($run->tool_calls));
+        $this->assertSame('claude-sonnet-5-5', $run->model);
+        $this->assertEqualsWithDelta(0.0021, floatval($run->cost), 0.000001);
+        $totals = AiCostLimits::totals();
+        $this->assertSame(2, $totals['requests']);
+        $this->assertSame(1540, $totals['tokens']);
     }
 
     // ---------------------------------------------------------------- 80%: told once; 100%: stopped

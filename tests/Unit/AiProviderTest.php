@@ -342,12 +342,52 @@ class AiProviderTest extends UnitTestBase
         $this->assertSame(AiResponse::STATUS_INVALID, $response->status);
     }
 
+    public function testWhatTheTurnsBeforeAFailureUsedGoesWithTheError(): void
+    {
+        // Anthropic: a turn with a tool call answered, then the package fails
+        $client = $this->client([
+            $this->message('tool_use', [(object)['type' => 'tool_use', 'id' => 'toolu_1', 'name' => 'get_data', 'input' => ['id' => 5]]]),
+        ]);
+        $tools = [['name' => 'get_data', 'description' => 'Get', 'input_schema' => ['type' => 'object']]];
+        try {
+            (new AnthropicProvider($client))->run(AiProviders::request('s', 'u', $tools), fn (string $name, array $input) => 'row');
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertSame(AiProviderException::API, $e->reason);
+            $this->assertTrue($e->sent);
+            $this->assertNotNull($e->usage);
+            $this->assertSame(1000, $e->usage->inputTokens, 'the tokens of the turn answered');
+            $this->assertSame(100, $e->usage->outputTokens);
+            $this->assertSame(1, $e->toolCalls);
+            $this->assertCount(1, $e->requestIds);
+        }
+        // the first turn fails: nothing used before
+        try {
+            (new AnthropicProvider($this->client([])))->run(AiProviders::request('s', 'u', $tools), fn (string $name, array $input) => 'row');
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertNull($e->usage);
+        }
+
+        // the fake, as the real providers
+        $fake = new FakeAiProvider([FakeAiProvider::tool('get_data'), FakeAiProvider::fail(AiProviderException::TIMEOUT)]);
+        try {
+            $fake->run(AiProviders::request('s', 'u', $tools), fn (string $name, array $input) => 'row');
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertTrue($e->sent, 'a turn was answered before');
+            $this->assertSame(1000, $e->usage?->inputTokens);
+            $this->assertSame(1, $e->toolCalls);
+        }
+    }
+
     public function testTheErrorsOfThePackageNeverHaveTheKey(): void
     {
         $error = new class ('401 invalid x-api-key sk-ant-api03-SECRETSECRET') extends \RuntimeException {
         };
         $e = AnthropicProvider::exceptionOf($error);
         $this->assertSame(AiProviderException::API, $e->reason);
+        $this->assertTrue($e->sent, 'an error the service answered: the request had left');
         $this->assertStringNotContainsString('SECRETSECRET', $e->getMessage());
 
         // a key of another form (a gateway of the same API at another base URL) is left out too
@@ -378,6 +418,7 @@ class AiProviderTest extends UnitTestBase
             FakeAiProvider::answer(['reply' => 'Draft']),
             FakeAiProvider::refuse('cyber'),
             FakeAiProvider::fail(AiProviderException::TIMEOUT),
+            FakeAiProvider::fail(AiProviderException::TIMEOUT, true),
         ]);
         AiProviders::fake($fake);
         $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], ['type' => 'object']), fn (string $name, array $input) => 'found: ' . $input['q']);
@@ -392,8 +433,15 @@ class AiProviderTest extends UnitTestBase
             $this->fail('no failure');
         } catch (AiProviderException $e) {
             $this->assertSame(AiProviderException::TIMEOUT, $e->reason);
+            $this->assertFalse($e->sent);
         }
-        $this->assertCount(3, $fake->requests);
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u'));
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertTrue($e->sent, 'said as sent');
+        }
+        $this->assertCount(4, $fake->requests);
         $this->assertSame(0, $fake->remaining());
     }
 
