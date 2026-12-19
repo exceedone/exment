@@ -18,9 +18,15 @@ use Exceedone\Exment\Services\Site\RoutePrefixes;
 class RouteOAuthServiceProvider extends ServiceProvider
 {
     /**
-     * The rate limit of the token URLs: 60 a minute, as Passport's own "throttle".
+     * The rate limiter of the token URLs: 60 a minute for an address (as Passport's own "throttle"),
+     * counted apart from the other routes.
      */
-    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':60,1';
+    public const TOKEN_LIMITER = 'exment-oauth-token';
+
+    /**
+     * The middleware of the rate limit of the token URLs.
+     */
+    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':' . self::TOKEN_LIMITER;
 
     /**
      * Define the routes for the application.
@@ -225,6 +231,11 @@ class RouteOAuthServiceProvider extends ServiceProvider
     public function boot()
     {
         parent::boot();
+
+        // the token URLs: a count of their own for an address (an IPv6 address as its /64)
+        \Illuminate\Support\Facades\RateLimiter::for(static::TOKEN_LIMITER, function (\Illuminate\Http\Request $request) {
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(\Exceedone\Exment\Services\IpAddress::limiterKey($request->ip()));
+        });
 
         // The grants of Exment are added when the authorization server is made (a request for a
         // token), not here. Making it here read the keys of OAuth and needed APP_KEY on every

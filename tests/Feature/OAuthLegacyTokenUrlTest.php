@@ -164,7 +164,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
         $this->assertSame($prefixed->middleware(), $legacy->middleware());
         // the rate limit (60 a minute) once on both token URLs
         foreach ([$legacy, $prefixed] as $route) {
-            $this->assertSame(['adminapi_anonymous', ThrottleRequests::class . ':60,1'], $route->middleware(), $route->uri());
+            $this->assertSame(['adminapi_anonymous', RouteOAuthServiceProvider::TOKEN_THROTTLE], $route->middleware(), $route->uri());
         }
     }
 
@@ -182,6 +182,19 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
             $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
                 ->assertStatus(429);
         }
+
+        // a count of their own: the data API from the same address is not limited by the token URLs
+        $server = ['REMOTE_ADDR' => '203.0.113.' . (30 + random_int(0, 9))];
+        $tokens = $this->passwordToken(self::LEGACY, $server)->assertOk()->json();
+        for ($n = 1; $n < 60; $n++) {
+            $this->withServerVariables($server)->post(self::LEGACY, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none']);
+        }
+        $this->withServerVariables($server)->post(self::LEGACY, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+            ->assertStatus(429);
+        $this->withServerVariables($server)->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
+            ->get(exment_api_urls('api', 'me'))
+            ->assertOk();
+        $this->assertNotNull(\Illuminate\Support\Facades\RateLimiter::limiter(RouteOAuthServiceProvider::TOKEN_LIMITER));
     }
 
     public function testTheRateLimitWithoutAPrefix(): void
@@ -194,7 +207,7 @@ class OAuthLegacyTokenUrlTest extends ApiTestBase
             return trim($route->uri(), '/') === 'oauth/token' && in_array('POST', $route->methods(), true);
         }));
         $this->assertCount(1, $tokens);
-        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), ThrottleRequests::class . ':60,1', true)));
+        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), RouteOAuthServiceProvider::TOKEN_THROTTLE, true)));
         $this->assertContains('adminapi_anonymous', $tokens[0]->middleware());
     }
 
