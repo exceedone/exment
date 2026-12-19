@@ -2107,10 +2107,12 @@ return [
     | without touching the source.
     |
     | WHEN UPGRADING: re-check this block. config/exment.php is published once
-    | per install and "exment:update" does not refresh it, and Laravel's
-    | mergeConfigFrom() merges top-level keys only - so once an install has its
-    | own "operation_log" block, that copy wins as a whole and mask targets
-    | added by a later Exment release do NOT reach that install.
+    | per install and "exment:update" does not refresh it. What an install's
+    | own "operation_log" block does not have is filled in from this file
+    | (Services\ConfigDefaults: a "mask_columns_by_uri" pattern added by a later
+    | Exment release reaches that install), but a list the install has wins as a
+    | whole: names added to "mask_columns" and entries added to
+    | "mask_path_prefixes" by a later release do NOT reach that install.
     |
     | Because of that, the credentials that authenticate a user or a session
     | (password / password_confirmation / current_password / _token /
@@ -2166,6 +2168,11 @@ return [
          * request path matches ("*" is a wildcard, Str::is). Use this for names
          * that are credentials on one screen but plain business data elsewhere,
          * which therefore must not go into "mask_columns".
+         *
+         * In a config/exment.php of the site, a pattern that is not written gets
+         * the keys of the package (a pattern added by a later version is masked
+         * on the site too). To stop masking on a pattern, write it with an empty
+         * list ('oauth/*' => []).
          */
         'mask_columns_by_uri' => [
             // the answer of Google when the mailbox is connected (ISS02913): the code is a credential
@@ -2197,7 +2204,9 @@ return [
          * bearer credentials, which are masked whole.
          *
          * This list is the only source: nothing here is hard-coded as a fallback,
-         * so removing an entry really does stop masking that url.
+         * so removing an entry really does stop masking that url (the list of a
+         * config/exment.php of the site replaces this one as a whole: an entry
+         * added here by a later version must be added there by hand).
          */
         'mask_path_prefixes' => [
             'api_setting' => true,
