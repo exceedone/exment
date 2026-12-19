@@ -95,7 +95,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 }
                 foreach ($keys as $label => $key) {
                     if ($mode === 'cleaned') {
-                        $this->assertStringStartsWith($pcol, $key, "$label of $name: the typed column");
+                        $this->assertTrue(str_starts_with($key, $pcol), "$label of $name: the typed column ($key)");
                     } elseif (in_array($name, ['int', 'num', 'day', 'usr'], true)) {
                         // a text column of a table that reads physical may be on its typed column too (PhysicalTextSearch,
                         // exment.storage_text_on_pcol): only the other types are sure to keep the key of before here
@@ -173,9 +173,12 @@ class StorageShadowlessReadersTest extends ApiTestBase
         $this->assertSame([], ShadowlessQuery::valueSelectColumns($tables['physical']), 'nothing added on a table with the copy');
         $this->assertContains(PhysicalNaming::VALUE_ORIGINAL, ShadowlessQuery::valueSelectColumns($tables['cleaned']));
 
-        $values = [];
-        $loaded = [];
-        $stored = [];
+        /** @var array{physical: array<int, array<mixed>>, cleaned: array<int, array<mixed>>} $values */
+        $values = ['physical' => [], 'cleaned' => []];
+        /** @var array{physical: array<int, array<mixed>>, cleaned: array<int, array<mixed>>} $loaded */
+        $loaded = ['physical' => [], 'cleaned' => []];
+        /** @var array{physical: array<int, array<mixed>>, cleaned: array<int, array<mixed>>} $stored */
+        $stored = ['physical' => [], 'cleaned' => []];
         foreach ($tables as $mode => $table) {
             $table = $this->freshTable($table->table_name);
             $select = array_merge(['id', 'value'], ShadowlessQuery::valueSelectColumns($table));
@@ -238,7 +241,8 @@ class StorageShadowlessReadersTest extends ApiTestBase
     public function testASetBasedWriteIsReadByItsKey(): void
     {
         $tables = $this->filledTables('hyb_srs_');
-        $found = [];
+        /** @var array{physical: array<int, array<int, int>>, cleaned: array<int, array<int, int>>} $found */
+        $found = ['physical' => [], 'cleaned' => []];
         foreach ($tables as $mode => $table) {
             $table = $this->freshTable($table->table_name);
             $first = $table->getValueModel()->query()->orderBy('id')->value('id');
