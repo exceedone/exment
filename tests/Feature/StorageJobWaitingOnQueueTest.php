@@ -30,6 +30,11 @@ class StorageJobWaitingOnQueueTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only and the conversion available: this file tests
+        // the conversion of a JSON table
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $this->initAllTest();
         if (!TableStorage::installed()) {
             $this->markTestSkipped('storage columns are not installed');
