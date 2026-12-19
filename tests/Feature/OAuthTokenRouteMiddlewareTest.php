@@ -88,7 +88,7 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
         $prefixed = $this->routeOf('POST', admin_base_path('oauth/token'));
         $this->assertSame($prefixed->getActionName(), $route->getActionName());
         // the same rate limit (60 a minute) on admin/oauth/token, once
-        $this->assertSame([RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, ThrottleRequests::class . ':60,1'], $prefixed->middleware());
+        $this->assertSame([RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, RouteOAuthServiceProvider::TOKEN_THROTTLE], $prefixed->middleware());
 
         // once, also when it is called again
         RouteOAuthServiceProvider::addMiddlewareToPassportTokenRoute();
@@ -109,6 +109,19 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
             $this->withServerVariables($server)->post($url, ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
                 ->assertStatus(429);
         }
+
+        // a count of their own: the data API from the same address is not limited by the token URLs
+        $server = ['REMOTE_ADDR' => '203.0.113.' . (30 + random_int(0, 9))];
+        $tokens = $this->passwordToken(admin_url('oauth/token'), $server)->assertOk()->json();
+        for ($n = 1; $n < 60; $n++) {
+            $this->withServerVariables($server)->post(admin_url('oauth/token'), ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none']);
+        }
+        $this->withServerVariables($server)->post(admin_url('oauth/token'), ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
+            ->assertStatus(429);
+        $this->withServerVariables($server)->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
+            ->get(admin_url('api/me'))
+            ->assertOk();
+        $this->assertNotNull(\Illuminate\Support\Facades\RateLimiter::limiter(RouteOAuthServiceProvider::TOKEN_LIMITER));
     }
 
     public function testTheRateLimitWithoutAPrefix(): void
@@ -129,7 +142,7 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
             return trim($route->uri(), '/') === 'oauth/token' && in_array('POST', $route->methods(), true);
         }));
         $this->assertCount(1, $tokens);
-        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), ThrottleRequests::class . ':60,1', true)));
+        $this->assertSame(1, count(array_keys($tokens[0]->middleware(), RouteOAuthServiceProvider::TOKEN_THROTTLE, true)));
         $this->assertNotContains('throttle', $tokens[0]->middleware());
         $this->assertContains(RouteOAuthServiceProvider::PASSPORT_TOKEN_MIDDLEWARE, $tokens[0]->middleware());
     }
