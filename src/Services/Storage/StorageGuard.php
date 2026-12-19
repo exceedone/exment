@@ -29,10 +29,11 @@ final class StorageGuard
         if ($storage->isJson()) {
             return;
         }
-        // a new table claimed for its initialization (initializing, storage_mode json): its columns are still those of a
-        // JSON table; the initialization makes the typed columns of every column it has then, and its publication checks
+        // a new table this request has just created and claimed for its initialization (initializing, storage_mode json):
+        // its columns are still those of a JSON table; the initialization makes the typed columns of every column it has then, and its publication checks
         // the live schema against the definition (a column changed during the DDL leaves it initializing, to resume)
-        if ($storage->state() === \Exceedone\Exment\Enums\StorageState::INITIALIZING && $storage->mode() === \Exceedone\Exment\Enums\StorageMode::JSON) {
+        if ($storage->state() === \Exceedone\Exment\Enums\StorageState::INITIALIZING && $storage->mode() === \Exceedone\Exment\Enums\StorageMode::JSON
+            && NewTableStorage::isBeingCreated((int)$column->custom_table_id)) {
             return;
         }
         // with the JSON copy (physical_read) or without it (cleaned: a new table physical only, PhysicalOnlyDefault)

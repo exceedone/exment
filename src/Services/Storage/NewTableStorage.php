@@ -177,6 +177,25 @@ final class NewTableStorage
         }
     }
 
+    /**
+     * @var array<int, bool> the tables this request has just created and claimed for their initialization (by id): only
+     *      they take column changes while initializing and are released when their creation fails. A table left
+     *      initializing by another request (the page of the conversion resumes it) is not touched.
+     */
+    private static $beingCreated = [];
+
+    /** A table this request has just created and claimed (claimNewRows, PhysicalTableInitializer::claimNew). */
+    public static function markBeingCreated(int $tableId): void
+    {
+        static::$beingCreated[$tableId] = true;
+    }
+
+    /** Whether this request has just created and claimed the table. */
+    public static function isBeingCreated(int $tableId): bool
+    {
+        return isset(static::$beingCreated[$tableId]);
+    }
+
     /** @var array<int, string> the names of the rows claimed in the claimNewRows() that runs now */
     private static $claimedNames = [];
 
@@ -235,6 +254,7 @@ final class NewTableStorage
         }
         $claim = static::$claimedRows[$key];
         unset(static::$claimedRows[$key]);
+        static::markBeingCreated((int)$table->id);
         StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, 0, 1,
             array_merge(['operation' => 'initialize_physical', 'claimed_at_insert' => true], $claim['physical_only'] ? ['physical_only' => true] : []), $claim['actor']);
     }
@@ -415,7 +435,8 @@ final class NewTableStorage
         try {
             $initializer->initialize($table, $actorUserId, false, $physicalOnly);
         } catch (\Throwable $ex) {
-            // the table is not left closed to its data: back to a JSON table that takes rows (the reason goes on)
+            // a table this request has just created is not left closed to its data: back to a JSON table that takes
+            // rows (the reason goes on); any other stays initializing, resumed on the page of the conversion
             static::release([(string)$table->table_name]);
             throw $ex;
         }
@@ -441,7 +462,8 @@ final class NewTableStorage
                     continue;
                 }
                 $storage = TableStorage::fresh($table);
-                if ($storage->state() !== StorageState::INITIALIZING || $storage->mode() !== StorageMode::JSON) {
+                // only a table this request has just created (another one left initializing is resumed on its page)
+                if (!static::isBeingCreated((int)$table->id) || $storage->state() !== StorageState::INITIALIZING || $storage->mode() !== StorageMode::JSON) {
                     continue;
                 }
                 try {
