@@ -1590,7 +1590,9 @@ return [
     | a pack, Studio, MCP) keeps its single-valued columns in their typed
     | columns and value_original only: no JSON copy is ever written (state cleaned). The tables a plugin
     | creates do so only when its config.json says "storage_physical_only_ready": true (otherwise they keep
-    | the copy). The system tables (users, organizations, mail templates, ...) always keep the copy.
+    | the copy). The tables Exment itself makes (the system tables: users, organizations, mail templates,
+    | ...; the tables of its system template at the install and the update, such as information) always
+    | keep the copy.
     | MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
     | keeps the JSON copy of every column (state physical_read), as before. Existing tables never change.
     |

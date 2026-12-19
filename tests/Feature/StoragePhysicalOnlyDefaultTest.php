@@ -67,11 +67,12 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
     }
 
     /**
+     * @param array<string, mixed> $extra more of the definition of the table
      * @return array<string, mixed>
      */
-    private function template(string $name): array
+    private function template(string $name, array $extra = []): array
     {
-        return ['custom_tables' => [[
+        return ['custom_tables' => [$extra + [
             'table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1],
             'custom_columns' => [
                 ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => ['index_enabled' => 1]],
@@ -266,6 +267,25 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $this->assertFalse($this->publishedPhysicalOnly($table));
         $id = $this->saveRow($table, ['title' => 'Alpha', 'amount' => 12]);
         $this->assertSame('Alpha', $this->rawJson($table, $id)['title'] ?? null, 'the JSON copy is written');
+    }
+
+    /**
+     * 8.0.0: the tables Exment itself makes - its system template at the install and the update (information is one,
+     * with system_flg 0) - keep the JSON copy; the same template imported by a user is physical only.
+     */
+    public function testTheTablesOfExmentsOwnTemplateKeepTheCopy(): void
+    {
+        $this->skipWhenForced();
+        $suffix = $this->suffix();
+        $own = $this->template('hyb_pod_e_' . $suffix, ['system_flg' => '0']); // as information in the system template
+        (new TemplateImporter())->setStorageMode(StorageMode::PHYSICAL)->import($own, true);
+        $table = $this->fresh('hyb_pod_e_' . $suffix);
+        $this->assertFalse(\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table), 'not a system table by its flag');
+        $this->assertStorage(StorageState::PHYSICAL_READ, $table, 'a table of the template of Exment keeps the copy');
+
+        $user = $this->template('hyb_pod_f_' . $suffix);
+        (new TemplateImporter())->setStorageMode(StorageMode::PHYSICAL)->import($user);
+        $this->assertStorage(StorageState::CLEANED, $this->fresh('hyb_pod_f_' . $suffix), 'the same imported by a user: physical only');
     }
 
     /** Off: a new table keeps the copy (PHYSICAL_READ), as before. */
