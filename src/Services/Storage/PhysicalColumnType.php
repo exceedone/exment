@@ -93,6 +93,18 @@ final class PhysicalColumnType
         return self::MAP[(string)$column->column_type] ?? null;
     }
 
+    /**
+     * Whether a single-valued column without a physical type keeps its value in the JSON `value` of a table in typed
+     * columns, as a multi-valued column does: a column type of a plugin (PluginColumnTypes, `plugin_*`), whose values
+     * Exment does not know the form of. Its key is never left out of the JSON (Projection::withoutTyped writes only the
+     * typed columns there), its key in a query is the JSON path (ShadowlessQuery gives no typed column for it).
+     */
+    public static function keptInJson(CustomColumn $column): bool
+    {
+        return !$column->isMultipleEnabled() && self::of($column) === null
+            && str_starts_with((string)$column->column_type, \Exceedone\Exment\Services\Plugin\PluginColumnTypes::PREFIX);
+    }
+
     /** Whether the column type has a mapping at all (single-valued use). */
     public static function isKnownColumnType(string $column_type): bool
     {

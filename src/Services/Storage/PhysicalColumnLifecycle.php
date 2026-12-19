@@ -38,7 +38,8 @@ use Illuminate\Support\Facades\DB;
  *     (a table a plugin's setup has just created): the typed column is made again for the new type, and the cells
  *     a write put in it meanwhile are made again from the JSON after the metadata is saved. TemplateImporter refuses
  *     a type change of a typed table before it writes anything, holding values or not;
- *   - a single-valued column whose type has no physical type is refused at creation;
+ *   - a single-valued column whose type has no physical type is refused at creation, but a column type of a plugin,
+ *     which keeps its value in the JSON as a multi-valued column does (PhysicalColumnType::keptInJson);
  *   - switching multiple_enabled is allowed only while NO row holds a value for the column (a value would
  *     have to move between the typed column and a JSON list; that data migration is not implemented), so
  *     existing data is never reinterpreted silently;
@@ -227,7 +228,7 @@ final class PhysicalColumnLifecycle
     private function retype(CustomTable $table, CustomColumn $column, int $generation): void
     {
         $old = (new CustomColumn())->forceFill($column->getOriginal());
-        $newTyped = !$column->isMultipleEnabled();
+        $newTyped = !$column->isMultipleEnabled() && !PhysicalColumnType::keptInJson($column);
         if ($newTyped && PhysicalColumnType::of($column) === null) {
             throw new StorageConversionException("column change refused: column type {$column->column_type} has no physical type", ['column' => $column->column_name]);
         }

@@ -127,6 +127,12 @@ class PhysicalSchemaManager
                 $columns[] = $entry;
                 continue;
             }
+            if ($type === null && PhysicalColumnType::keptInJson($column)) {
+                $entry['action'] = 'json';
+                $entry['reasons'][] = 'a column type of a plugin: stays in JSON';
+                $columns[] = $entry;
+                continue;
+            }
             if ($type === null) {
                 $entry['action'] = 'unsupported';
                 $blockers[] = ['code' => 'unsupported_column_type', 'column' => $column->column_name,
@@ -1036,7 +1042,7 @@ class PhysicalSchemaManager
      */
     public function addColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): ?string
     {
-        if ($column->isMultipleEnabled()) {
+        if ($column->isMultipleEnabled() || PhysicalColumnType::keptInJson($column)) {
             return null;
         }
         $type = PhysicalColumnType::of($column);

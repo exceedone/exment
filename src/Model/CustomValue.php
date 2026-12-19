@@ -209,9 +209,12 @@ abstract class CustomValue extends ModelBase
             // A save of this instance inside its own save (a created / updated event that sets a value and saves again):
             // the row as stored is what the outer save wrote (the JSON without the single-valued columns), not the
             // `value` the events see as original - the check below and the save read that
+            // (or, when the outer save did not write `value`, what was stored before it: a "saved" event may have synced
+            // the whole `value` in memory as the original - savedValue)
             $outer = $this->storageWriteContext;
-            if ($outer !== null && $outer->wroteShadowFree()) {
-                $this->original['value'] = $outer->storedValue();
+            $storedNow = $outer !== null && $outer->shadowFree() ? $outer->storedNow() : null;
+            if ($storedNow !== null) {
+                $this->original['value'] = $storedNow[0];
                 $this->publicValueMemo = null;
             }
             // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
@@ -227,6 +230,10 @@ abstract class CustomValue extends ModelBase
                 }
             }
             $this->storageWriteContext = $context = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
+            if ($context->shadowFree() && $this->exists && array_key_exists('value', $this->original)) {
+                $before = $this->getRawOriginal('value');
+                $context->rememberStoredBefore(is_string($before) ? $before : null);
+            }
             try {
                 $saved = parent::save($options);
                 // no JSON copy: the row as loaded is the row as stored (the JSON without the single-valued columns), so
