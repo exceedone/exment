@@ -14,6 +14,7 @@ use Exceedone\Exment\Services\MaintenanceMode;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Routing\RouteCollection;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 
@@ -31,16 +32,47 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
     /** @var array<string, mixed> */
     protected array $configBefore = [];
 
+    /** The URL of api/me of the site of the tests. */
+    protected string $apiMeUrl = '';
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->configBefore = [
+            'admin.route.prefix' => config('admin.route.prefix'),
             'exment.features_locked' => config('exment.features_locked'),
             'exment.maintenance_operator_file' => config('exment.maintenance_operator_file'),
         ];
-        if (trim(strval(config('admin.route.prefix')), '/') === '' || !System::api_available()) {
-            $this->markTestSkipped('the test site has no prefix, or no API');
+        // the API of the site where the tests run (its routes were registered at the boot)
+        $this->apiMeUrl = admin_url('api/me');
+        $bootPrefix = trim(strval(config('admin.route.prefix')), '/');
+
+        // a site with the prefix "admin", whatever the prefix of the site of the tests is: the
+        // prefix, the API on, and the routes of OAuth of Exment for them
+        config(['admin.route.prefix' => 'admin']);
+        if (!System::api_available()) {
+            System::api_available(true);
+            System::clearCache();
+        }
+        (new RouteOAuthServiceProvider(app()))->map();
+        if ($bootPrefix === '') {
+            // Exment's token route took "oauth/token" at the boot: Passport's own routes again,
+            // and the middleware added to its token route as at the boot
+            $file = dirname(strval((new \ReflectionClass(\Laravel\Passport\PassportServiceProvider::class))->getFileName())) . '/../routes/web.php';
+            Route::group([
+                'as' => 'passport.',
+                'prefix' => config('passport.path', 'oauth'),
+                'namespace' => 'Laravel\Passport\Http\Controllers',
+            ], function () use ($file) {
+                require $file;
+            });
+            RouteOAuthServiceProvider::addMiddlewareToPassportTokenRoute();
+        }
+        $routes = Route::getRoutes();
+        if ($routes instanceof RouteCollection) {
+            $routes->refreshNameLookups();
+            $routes->refreshActionLookups();
         }
     }
 
@@ -119,7 +151,7 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
         $this->withServerVariables($server)->post(admin_url('oauth/token'), ['grant_type' => 'client_credentials', 'client_id' => 'none', 'client_secret' => 'none'])
             ->assertStatus(429);
         $this->withServerVariables($server)->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
-            ->get(admin_url('api/me'))
+            ->get($this->apiMeUrl)
             ->assertOk();
         $this->assertNotNull(\Illuminate\Support\Facades\RateLimiter::limiter(RouteOAuthServiceProvider::TOKEN_LIMITER));
     }
@@ -209,7 +241,7 @@ class OAuthTokenRouteMiddlewareTest extends ApiTestBase
         $this->assertNotEmpty($tokens['access_token']);
         $this->assertNotEmpty($tokens['refresh_token']);
         $this->withHeaders(['Authorization' => 'Bearer ' . $tokens['access_token']])
-            ->get(admin_url('api/me'))
+            ->get($this->apiMeUrl)
             ->assertOk();
 
         [$client_id, $client_secret] = $this->getClientIdAndSecret();
