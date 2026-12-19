@@ -188,11 +188,11 @@ class DataArchiveWholeTableTest extends FeatureTestBase
         // a table without the JSON copy of the single-valued columns (physical only): "value" as Exment reads it
         // (publicOfStored), without the typed columns (pcol_<hash>), whose names change as those of the indexes
         $table = StorageBulkWrite::tableOf($db);
-        $shadowless = isset($table) && ShadowlessQuery::appliesTo($table);
-        return DB::table($db)->orderBy('id')->get()->map(function ($row) use ($table, $shadowless) {
+        $shadowless = ShadowlessQuery::appliesTo($table) ? $table : null;
+        return DB::table($db)->orderBy('id')->get()->map(function ($row) use ($shadowless) {
             $data = (array)$row;
-            if ($shadowless && isset($table)) {
-                $data['value'] = PublicValueResolver::publicOfStored($table, $data);
+            if ($shadowless !== null) {
+                $data['value'] = PublicValueResolver::publicOfStored($shadowless, $data);
             }
             return array_filter($data, function ($key) {
                 return strpos(strval($key), 'column_') !== 0 && strpos(strval($key), PhysicalNaming::STAGING_PREFIX) !== 0;
