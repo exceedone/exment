@@ -92,7 +92,7 @@ class StorageCleanupTest extends ApiTestBase
         $api = $this->apiValues($table, $token);
         $csv = $this->csvValues($table);
 
-        $this->assertSame(0, $this->clean($table->table_name), Artisan::output());
+        $this->assertSame(0, $this->clean($table->table_name), $this->commandOutput);
         $table = $this->freshTable($table->table_name);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
         foreach ($ids as $id) {
@@ -108,9 +108,9 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame($public, $this->publics($table, $live), 'the public values');
         $this->assertSame($api, $this->apiValues($table, $token), 'the API');
         $this->assertSame($csv, $this->csvValues($table), 'the CSV');
-        $this->assertStringContainsString('the snapshots are the same', Artisan::output());
+        $this->assertStringContainsString('the snapshots are the same', $this->commandOutput);
 
-        $this->assertSame(0, $this->clean($table->table_name, ['--rehydrate' => true]), Artisan::output());
+        $this->assertSame(0, $this->clean($table->table_name, ['--rehydrate' => true]), $this->commandOutput);
         $table = $this->freshTable($table->table_name);
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertEquals($raw, $this->rawRows($db), 'the JSON written back is the JSON of before');
@@ -178,7 +178,7 @@ class StorageCleanupTest extends ApiTestBase
         $table = $this->freshTable($table->table_name);
         $stale = app(StorageRehydrate::class)->step($table, $partial['run_id'], 2);
         $this->assertSame(StorageRunRepository::STATUS_STALE, $stale['status'], 'the run of the older generation stops');
-        $this->assertSame(0, $this->clean($table->table_name), Artisan::output());
+        $this->assertSame(0, $this->clean($table->table_name), $this->commandOutput);
         $table = $this->freshTable($table->table_name);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
         $this->assertArrayNotHasKey('text', $this->rawRows($db)[$ids[0]]);
@@ -198,11 +198,11 @@ class StorageCleanupTest extends ApiTestBase
         $runs = DB::table(StorageRunRepository::RUNS)->where('custom_table_id', $table->id)->count();
         $transitions = DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count();
 
-        $this->assertSame(0, Artisan::call('exment:storage-clean', ['table' => $table->table_name, '--dry-run' => true]), Artisan::output());
-        $this->assertStringContainsString('nothing changed', Artisan::output());
-        $this->assertStringContainsString('snapshot before', Artisan::output());
+        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--dry-run' => true]), $this->commandOutput);
+        $this->assertStringContainsString('nothing changed', $this->commandOutput);
+        $this->assertStringContainsString('snapshot before', $this->commandOutput);
         // --rehydrate of a table that has its copy: refused
-        $this->assertSame(1, Artisan::call('exment:storage-clean', ['table' => $table->table_name, '--dry-run' => true, '--rehydrate' => true]));
+        $this->assertSame(1, $this->artisanCall(['table' => $table->table_name, '--dry-run' => true, '--rehydrate' => true]));
 
         $this->assertEquals($rows, DB::table($db)->orderBy('id')->get()->map(function ($row) {
             return (array)$row;
@@ -227,7 +227,7 @@ class StorageCleanupTest extends ApiTestBase
 
         DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."text"\', \'Outside\') where `id` = ?', [$ids[2]]);
         $this->assertSame(1, $this->clean($table->table_name));
-        $this->assertStringContainsString("row {$ids[2]}: mismatch", Artisan::output());
+        $this->assertStringContainsString("row {$ids[2]}: mismatch", $this->commandOutput);
         $table = $this->freshTable($table->table_name);
         $this->assertSame(StorageState::CLEANING, TableStorage::fresh($table)->state());
         $this->assertSame('Outside', $this->rawRows($db)[$ids[2]]['text'] ?? null, 'the row is left as it is');
@@ -240,7 +240,7 @@ class StorageCleanupTest extends ApiTestBase
 
         // repaired (the key taken out: the typed column is the value)
         DB::statement('update `' . $db . '` set `value` = JSON_REMOVE(`value`, \'$."text"\') where `id` = ?', [$ids[2]]);
-        $this->assertSame(0, $this->clean($table->table_name), Artisan::output());
+        $this->assertSame(0, $this->clean($table->table_name), $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
     }
 
@@ -256,7 +256,7 @@ class StorageCleanupTest extends ApiTestBase
         try {
             $this->assertSame([$name], PhysicalOnlyPlugins::notReady($table));
             $this->assertSame(1, $this->clean($table->table_name));
-            $this->assertStringContainsString($name, Artisan::output());
+            $this->assertStringContainsString($name, $this->commandOutput);
             $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
 
             DB::table('plugins')->where('id', $pluginId)->update(['options' => json_encode(['target_tables' => [$table->table_name], PhysicalOnlyPlugins::READY_KEY => true])]);
@@ -280,7 +280,7 @@ class StorageCleanupTest extends ApiTestBase
         app(StorageVerifier::class)->run($table, 500);
         app(StorageTransitions::class)->startCleanup($this->freshTable($table->table_name), $this->attestation());
         $this->assertContains((int)$table->id, TableStorage::inConversionTableIds(), 'cleaning: in the middle of a change');
-        $this->assertSame(0, $this->clean($table->table_name), Artisan::output());
+        $this->assertSame(0, $this->clean($table->table_name), $this->commandOutput);
         $this->assertNotContains((int)$table->id, TableStorage::inConversionTableIds(), 'cleaned: settled');
         $this->assertContains((int)$table->id, TableStorage::physicalReadTableIds());
 
@@ -303,7 +303,23 @@ class StorageCleanupTest extends ApiTestBase
     {
         System::clearCache();
         System::clearRequestSession();
-        return Artisan::call('exment:storage-clean', ['table' => $name, '--force' => true] + $options);
+        return $this->artisanCall(['table' => $name, '--force' => true] + $options);
+    }
+
+    /** @var string what the last command printed */
+    private $commandOutput = '';
+
+    /**
+     * exment:storage-clean, its output kept in $this->commandOutput.
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function artisanCall(array $parameters): int
+    {
+        $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
+        $code = Artisan::call('exment:storage-clean', $parameters, $buffer);
+        $this->commandOutput = $buffer->fetch();
+        return $code;
     }
 
     /**
