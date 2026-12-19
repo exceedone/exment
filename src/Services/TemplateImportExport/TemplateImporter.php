@@ -196,14 +196,30 @@ class TemplateImporter
             return;
         }
         foreach ($table_names as $table_name) {
-            $table = CustomTable::getEloquent($table_name);
+            $table = static::createdTable($table_name);
             // a system table: only while it is new, decided by NewTableStorage::apply
-            if (!($table instanceof CustomTable) || \Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+            if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
                 continue;
             }
             $initializer->claimNew($table, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
         }
         System::clearCache();
+    }
+
+    /**
+     * A table this import has just created, read from the database (not the cache of the tables, which may hold the
+     * list from before the import): never skipped. Not found: an error.
+     *
+     * @throws \Exceedone\Exment\Exceptions\StorageConversionException
+     */
+    protected static function createdTable(string $table_name): CustomTable
+    {
+        System::clearCache();
+        $table = CustomTable::query()->where('table_name', $table_name)->first();
+        if (!($table instanceof CustomTable)) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException('the table ' . $table_name . ' made by this import was not found', ['table' => $table_name]);
+        }
+        return $table;
     }
 
     /** Whether the tables this import creates in typed columns keep no JSON copy (null: as the caller is). */
@@ -233,16 +249,13 @@ class TemplateImporter
         if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
             throw new \Exceedone\Exment\Exceptions\StorageConversionException(\Exceedone\Exment\Services\Storage\ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
-        // every table is initialized even when one fails (a claimed table left behind would stay closed); the first
-        // failure is thrown at the end, the failed table stays initializing (resumed on the page of the conversion)
+        // every table is initialized even when one fails; the first failure is thrown at the end (a table whose
+        // initialization failed is released by NewTableStorage::apply: a JSON table that takes rows)
         $failure = null;
         foreach ($table_names as $table_name) {
-            $table = CustomTable::getEloquent($table_name);
-            if (!($table instanceof CustomTable)) {
-                continue;
-            }
             // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
             try {
+                $table = static::createdTable($table_name);
                 $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
             } catch (\Throwable $ex) {
                 $failure = $failure ?? $ex;

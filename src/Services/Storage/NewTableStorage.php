@@ -423,7 +423,8 @@ final class NewTableStorage
         foreach ($tableNames as $name) {
             try {
                 \Exceedone\Exment\Model\System::clearCache();
-                $table = CustomTable::getEloquent($name);
+                // from the database, not the cache of the tables
+                $table = CustomTable::query()->where('table_name', $name)->first();
                 if (!($table instanceof CustomTable)) {
                     continue;
                 }
