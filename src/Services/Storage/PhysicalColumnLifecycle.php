@@ -253,12 +253,54 @@ final class PhysicalColumnLifecycle
         }
         $db = getDBTableName($table);
         $path = '$."' . $columnName . '"';
+        // a table without the JSON copy of the single-valued columns: the cells are in the typed column and
+        // value_original (the JSON has none); each is written again from what is there, with the new type
+        if (PhysicalSchemaManager::driverFamily() !== 'sqlsrv' && ShadowFreeRows::lackCopy($table)) {
+            $this->reprojectTyped($table, $db, $columnName, $path);
+            return;
+        }
         $ids = PhysicalSchemaManager::driverFamily() === 'sqlsrv'
             ? DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->pluck('id')
             : DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->pluck('id');
         foreach ($ids as $id) {
             DB::transaction(function () use ($table, $db, $id, $columnName) {
                 StorageBulkWrite::projectKey($table, $db, $id, $columnName);
+            });
+        }
+    }
+
+    /**
+     * reproject() on a table without the JSON copy: every row whose typed column or value_original holds a cell of the
+     * column gets the cell written again (StorageBulkWrite::writeKey, the conversion of the new type) from
+     * value_original when it has the cell, else from the typed column.
+     */
+    private function reprojectTyped(CustomTable $table, string $db, string $columnName, string $path): void
+    {
+        $column = CustomColumn::getEloquent($columnName, $table);
+        if (!($column instanceof CustomColumn) || PhysicalColumnType::of($column) === null) {
+            return;
+        }
+        $pcol = PhysicalNaming::stagingColumn($column);
+        if (!hasColumn($db, $pcol)) {
+            return;
+        }
+        $ids = DB::table($db)
+            ->where(function ($query) use ($pcol, $path) {
+                $query->whereNotNull($pcol)
+                    ->orWhereRaw('JSON_EXTRACT(`' . PhysicalNaming::VALUE_ORIGINAL . '`, ?) IS NOT NULL', [$path]);
+            })
+            ->pluck('id');
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($table, $db, $id, $columnName, $pcol) {
+                $row = DB::table($db)->where('id', $id)->lockForUpdate()->first([$pcol, PhysicalNaming::VALUE_ORIGINAL]);
+                if ($row === null) {
+                    return;
+                }
+                $original = Projection::decode($row->{PhysicalNaming::VALUE_ORIGINAL}) ?? [];
+                $cell = array_key_exists($columnName, $original) ? $original[$columnName] : $row->{$pcol};
+                StorageBulkWrite::writeKey($table, $db, $id, $columnName, $cell, function () {
+                    return 0;
+                });
             });
         }
     }
