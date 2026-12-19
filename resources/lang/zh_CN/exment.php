@@ -5219,6 +5219,7 @@ IP 地址: :ip
         'template' => '导出模板',
         'import_export' => '导入/导出',
         'export' => '导出',
+        'export_xlsx_too_large' => '数据过多，无法以 Excel 格式导出（约 :rows 行 × :columns 列）。请导出为 CSV，或使用视图或筛选减少行数。Excel 的一个工作表最多可容纳 :excel_rows 行。',
         'default_export' => '导出（所有系统列和自定义列）',
         'export_all_comment' => '全部（含评论）',
         'view_export' => '导出（视图格式）',

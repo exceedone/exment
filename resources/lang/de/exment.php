@@ -5219,6 +5219,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'template' => 'Vorlage exportieren',
         'import_export' => 'Import/Export',
         'export' => 'Export',
+        'export_xlsx_too_large' => 'Diese Daten sind zu groß für den Export im Excel-Format (ca. :rows Zeilen × :columns Spalten). Exportieren Sie sie als CSV oder grenzen Sie die Zeilen mit einer Ansicht oder einem Filter ein. Ein Excel-Tabellenblatt fasst höchstens :excel_rows Zeilen.',
         'default_export' => 'Export (alle System-/benutzerdefinierten Spalten)',
         'export_all_comment' => 'Alle (mit Kommentaren)',
         'view_export' => 'Export (als Ansicht)',

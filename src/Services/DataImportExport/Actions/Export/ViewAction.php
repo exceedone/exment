@@ -26,9 +26,17 @@ class ViewAction extends CustomTableAction
      */
     protected function providers(): array
     {
-        return [$this->getProvider()];
+        return [$this->mainProvider()];
     }
 
+
+    /**
+     * The provider of the first sheet: the rows of the view.
+     */
+    protected function mainProvider(): Export\DefaultTableProvider
+    {
+        return $this->getProvider();
+    }
 
     // @phpstan-ignore-next-line
     protected function getProvider()
