@@ -26,7 +26,7 @@ use Exceedone\Exment\Model\CustomTable;
  * Physical only (PhysicalOnlyDefault, 8.0): a table initialized here keeps no JSON copy of its single-valued columns
  * from the start (CLEANED) while EXMENT_STORAGE_PHYSICAL_ONLY is on (the default) on MySQL / MariaDB; the tables of a
  * plugin only when its config.json also says "storage_physical_only_ready": true. Off: they keep the copy
- * (PHYSICAL_READ), as before.
+ * (PHYSICAL_READ), as before. The system tables always keep the copy in 8.0.0 (PHYSICAL_READ).
  *
  * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
  * in-record size, row format) or with a single-valued column type that has no typed column - is
@@ -261,6 +261,11 @@ final class NewTableStorage
         // tests only: EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 leaves the system tables as the tests have them (JSON)
         if ($system && PhysicalOnlyDefault::forcedForTests() && !PhysicalOnlyDefault::forcedForSystemTables()) {
             return null;
+        }
+        // 8.0.0: the system tables (users, organizations, mail templates, ...) keep the JSON copy (physical_read) even
+        // where a new table is physical only; only the test mode "all" makes them so, to find their readers
+        if ($system) {
+            $physicalOnly = PhysicalOnlyDefault::forcedForSystemTables();
         }
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {

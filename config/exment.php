@@ -1554,10 +1554,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | On (the default of 8.0): a table created in typed columns from now on (the table screen, a template,
-    | a pack, Studio, MCP, the system tables of a new site) keeps its single-valued columns in their typed
+    | a pack, Studio, MCP) keeps its single-valued columns in their typed
     | columns and value_original only: no JSON copy is ever written (state cleaned). The tables a plugin
     | creates do so only when its config.json says "storage_physical_only_ready": true (otherwise they keep
-    | the copy). MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
+    | the copy). The system tables (users, organizations, mail templates, ...) always keep the copy.
+    | MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
     | keeps the JSON copy of every column (state physical_read), as before. Existing tables never change.
     |
     */

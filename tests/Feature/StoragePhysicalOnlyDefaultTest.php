@@ -245,6 +245,29 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $this->assertSame('Alpha', $model->getValue('title'));
     }
 
+    /**
+     * 8.0.0: a system table a new install makes in typed columns keeps the JSON copy (PHYSICAL_READ) while a new table
+     * of the user is physical only.
+     */
+    public function testANewSystemTableKeepsTheCopy(): void
+    {
+        $this->skipWhenForced();
+        $name = 'hyb_pod_y_' . $this->suffix();
+        (new TemplateImporter())->setStorageMode(StorageMode::JSON)->import($this->template($name));
+        DB::table('custom_tables')->where('table_name', $name)->update(['system_flg' => 1]);
+        $table = $this->fresh($name);
+        $this->assertTrue(\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table));
+        $this->assertTrue(TableStorage::fresh($table)->isJson());
+
+        // just made (the install: NewTableStorage::apply, as the system template, LINE and the safety check call it)
+        $this->assertNull(NewTableStorage::apply($table, StorageMode::PHYSICAL, 1));
+        $table = $this->fresh($name);
+        $this->assertStorage(StorageState::PHYSICAL_READ, $table, 'a system table keeps the copy');
+        $this->assertFalse($this->publishedPhysicalOnly($table));
+        $id = $this->saveRow($table, ['title' => 'Alpha', 'amount' => 12]);
+        $this->assertSame('Alpha', $this->rawJson($table, $id)['title'] ?? null, 'the JSON copy is written');
+    }
+
     /** Off: a new table keeps the copy (PHYSICAL_READ), as before. */
     public function testTheSettingOffKeepsTheCopy(): void
     {
