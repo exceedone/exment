@@ -112,7 +112,9 @@ abstract class CustomValue extends ModelBase
     public function decodedValue()
     {
         $json = $this->attributes['value'] ?? null;
-        if (is_string($json) && $json === $this->valueJson) {
+        // a table whose JSON keeps no copy of a single-valued column (ShadowlessRead): the decoded JSON is not the value
+        if (is_string($json) && $json === $this->valueJson
+            && !($this->storageReadsPhysical() && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table))) {
             return $this->valueDecoded;
         }
         return $this->value;
@@ -158,7 +160,10 @@ abstract class CustomValue extends ModelBase
      *    columns and value_original, projected from the JSON it writes (getAttributesForInsert /
      *    getDirtyForUpdate) - including disable_saving_event, restore_revision and saveQuietly
      *    saves, whose own normalization (none) and lack of events are unchanged;
-     *  - cleaning / cleaned / failed: the write is refused.
+     *  - cleaned (no JSON copy): the same statement, with the keys of the single-valued columns left
+     *    out of the `value` it writes (DualWriter); a row whose JSON has such a key (written around
+     *    Exment) is refused;
+     *  - cleaning / failed: the write is refused.
      *
      * @param array<string, mixed> $options
      * @return bool
@@ -196,9 +201,27 @@ abstract class CustomValue extends ModelBase
                     );
                 }
             }
+            // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
+            // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
+            if ($storage !== null && $storage->writesWithoutShadow()) {
+                $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this);
+                if (count($copies) > 0) {
+                    \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
+                    throw new \Exceedone\Exment\Exceptions\StorageConversionException(
+                        "write refused: row {$this->id} of table {$table->table_name} has a value of a single-valued column in its JSON, which this table does not keep there (" . implode(', ', $copies) . '); it was changed outside Exment',
+                        ['table' => $table->table_name, 'id' => $this->id, 'columns' => $copies]
+                    );
+                }
+            }
             $this->storageWriteContext = $context = new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
             try {
                 $saved = parent::save($options);
+                // no JSON copy: the row as loaded is the row as stored (the JSON without the single-valued columns), so
+                // that the next save of this instance checks and completes what is stored; `value` in memory stays whole
+                if ($context->wroteShadowFree()) {
+                    $this->original['value'] = $context->storedValue();
+                    $this->publicValueMemo = null;
+                }
                 // a value its typed column cannot hold (a plugin or an import around the validation): logged with the row id
                 \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($table, $this->id, $context->reasons());
                 return $saved;
@@ -373,6 +396,26 @@ abstract class CustomValue extends ModelBase
     public function encodeStorageJson(array $value): string
     {
         return $this->asJson($value);
+    }
+
+    /**
+     * The "before" of the revision: on a table whose JSON keeps no copy of a single-valued column, the value the row
+     * was loaded with is completed from its typed columns (ShadowlessRead), as the JSON copy would have it.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        $original = $this->original;
+        if (!array_key_exists('value', $original) || !\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $original;
+        }
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($original['value']);
+        $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
+        if (is_array($completed) && $completed !== $json) {
+            $original['value'] = $this->encodeStorageJson($completed);
+        }
+        return $original;
     }
 
     // @phpstan-ignore-next-line
