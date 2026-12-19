@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
@@ -33,7 +34,7 @@ use Illuminate\Support\Facades\Schema;
  * only when its config.json says "storage_physical_only_ready": true (besides "storage_column_ready").
  * ISOLATED test database only (DDL, not transactional), like StorageNewTableMixedRelationTest.
  */
-class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
+class StoragePhysicalOnlyDefaultTest extends ApiTestBase
 {
     protected function setUp(): void
     {
@@ -193,6 +194,33 @@ class StoragePhysicalOnlyDefaultTest extends FeatureTestBase
         $model->setValue('title', 'Beta')->save();
         $this->assertArrayNotHasKey('title', $this->rawJson($table, $id));
         $this->assertSame('Beta', $this->typed($table, $id, 'title'));
+    }
+
+    /**
+     * A template imported, then a row posted through the API at once: the table is ready when the import returns (it is
+     * made physical only within the import), 201. A model of the table kept from before (a cache made while the table
+     * was being initialized) does not refuse the access either: the state is read again from the database.
+     */
+    public function testAnImportedTableTakesAPostAtOnce(): void
+    {
+        $name = 'hyb_pod_i_' . $this->suffix();
+        (new TemplateImporter())->import($this->template($name));
+        $this->assertStorage(StorageState::CLEANED, $this->fresh($name), 'ready when the import returns');
+
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'Alpha', 'amount' => 3]]);
+        $response->assertStatus(201);
+
+        // a model kept from the time the table was being initialized
+        $stale = $this->fresh($name);
+        $stale->forceFill(['storage_state' => StorageState::INITIALIZING, 'storage_mode' => StorageMode::JSON]);
+        $this->assertFalse(TableStorage::refusesDataAccessOf($stale), 'the database says ready');
+        $this->assertSame(StorageState::CLEANED, $stale->getAttribute('storage_state'), 'the loaded row follows the database');
+        $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $name), ['value' => ['title' => 'Beta', 'amount' => 4]]);
+        $response->assertStatus(201);
+        $this->assertSame(2, DB::table(getDBTableName($this->fresh($name)))->count());
     }
 
     /**
