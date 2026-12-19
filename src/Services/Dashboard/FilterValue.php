@@ -204,6 +204,7 @@ final class FilterValue
      * columns) has no empty text, and comparing it with '' is refused for a date: NULL only.
      *
      * @param mixed $column  CustomColumn
+     * @return non-falsy-string
      */
     public static function notEmpty($column, string $expr): string
     {
