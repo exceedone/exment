@@ -81,6 +81,31 @@ abstract class CustomLoginUserBase
     }
 
     /**
+     * Whether the values from the provider say the e-mail address is not confirmed
+     * ("email_verified" as in OpenID Connect, or "verified_email" as Google writes it).
+     * Only an explicit "no" counts: a provider that does not tell is taken as before.
+     * Used by the OAuth and the SAML login when the user is found by the e-mail address.
+     *
+     * @param array<mixed> $values
+     */
+    protected static function saysEmailUnverified(array $values): bool
+    {
+        foreach (['email_verified', 'verified_email'] as $key) {
+            if (!array_key_exists($key, $values)) {
+                continue;
+            }
+            $value = $values[$key];
+            if (is_array($value)) {
+                $value = count($value) > 0 ? reset($value) : null;
+            }
+            if ($value === false || $value === 0 || (is_string($value) && in_array(strtolower(trim($value)), ['false', '0'], true))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Mapping Exment and provider user value
      *
      * @return void

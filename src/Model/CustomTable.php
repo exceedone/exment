@@ -1436,7 +1436,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $query = Arr::except($query ?? Request::query(), static::GRID_STATE_EXCEPT_KEYS);
 
-        \Cache::put($key, [
+        \Exceedone\Exment\Services\PlainCache::put($key, [
             'view' => $custom_view->suuid,
             'query' => $query,
         ], now()->addMinutes(max(1, intval(config('session.lifetime', 120)))));
@@ -3494,15 +3494,23 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
 
     /**
-     * get array for "makeHidden" function
+     * get array for "makeHidden" function: the columns of the database that are not values of the
+     * data (the API, the select of the screens): the index column of each column with the search
+     * index (column_<suuid>), and the numeric index column of a number column (column_<suuid>_n,
+     * NumericIndexColumn). A name the table does not have is hidden for nothing.
      */
 
     // @phpstan-ignore-next-line
     public function getMakeHiddenArray()
     {
-        return $this->getSearchEnabledColumns()->map(function ($columns) {
-            return $columns->getIndexColumnName();
-        })->toArray();
+        $hidden = [];
+        foreach ($this->getSearchEnabledColumns() as $column) {
+            $hidden[] = $column->getIndexColumnName();
+            if (\Exceedone\Exment\Services\Search\NumericIndexColumn::kind($column) !== null) {
+                $hidden[] = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($column);
+            }
+        }
+        return $hidden;
     }
 
     // --------------------------------------------------

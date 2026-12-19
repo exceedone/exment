@@ -934,7 +934,7 @@ class ChartItem implements ItemInterface
             );
 
         // link to manual
-        $form->descriptionHtml(sprintf(exmtrans("chart.help.chartitem_manual"), getManualUrl('dashboard?id='.exmtrans('chart.chartitem_manual'))));
+        $form->descriptionHtml(sprintf(exmtrans("chart.help.chartitem_manual"), getManualUrl('dashboard?id=' . \Exment::getManualAnchor('chart.chartitem_manual'))));
 
         $viewColumnOptions = function ($summary) {
             return function ($value, $model) use ($summary) {

@@ -114,6 +114,17 @@ class ImportSettingFileCommandTest extends FeatureTestBase
         $this->assertSame(0, $code, $output);
         // the file of settings is not a table: not imported, not reported
         $this->assertStringNotContainsString(Define::SETTING_SHEET_NAME, $output);
+        // the files are numbered 1, 2, ... as many as the count shown (not from 2: the file of
+        // settings taken out is not counted)
+        $tableFiles = count($names) - 1;
+        $this->assertStringContainsString(exmtrans('command.import.file_count') . $tableFiles, $output);
+        $started = preg_quote(exmtrans('command.import.file_info', ''), '/');
+        preg_match_all('/^(\d+)' . $started . '/mu', $output, $match);
+        $this->assertSame(range(1, $tableFiles), array_map(fn ($n) => intval($n), $match[1]), $output);
+        // the rows read: the one row exported, no range past it ("1-100", "101-200")
+        $this->assertMatchesRegularExpression('/\\D1-1(\\D|$)/mu', $output);
+        $this->assertStringNotContainsString('1-100', $output);
+        $this->assertStringNotContainsString('101-200', $output);
         System::clearRequestSession();
         $after = $table->getValueModel()->query()->findOrFail($id);
         $this->assertSame('the text when exported', $after->getValue('text'), $output);

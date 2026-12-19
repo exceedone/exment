@@ -6,6 +6,7 @@ namespace Exceedone\Exment\Services;
 
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet\ExportValueBinder;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use Exceedone\Exment\Storage\Disk\AdminDiskService;
@@ -54,6 +55,13 @@ class DocumentExcelService
      * @var \Closure|null
      */
     protected $calledCallback;
+
+    /**
+     * The type of a value put in a cell: a text such as "12e3" stays a text (not the number 12000).
+     *
+     * @var ExportValueBinder|null
+     */
+    protected $valueBinder;
 
     /**
      * construct
@@ -223,7 +231,7 @@ class DocumentExcelService
                             $child
                         ), $text);
                     }
-                    $sheet->setCellValue($cell_column . $row, $text);
+                    $sheet->setCellValue($cell_column . $row, $text, $this->valueBinder());
                 }
 
                 $row = $row + 1;
@@ -249,9 +257,17 @@ class DocumentExcelService
                 $text->setWorksheet($sheet);
                 $sheet->setCellValue($cellpos, '');
             } else {
-                $sheet->setCellValue($cellpos, $text);
+                $sheet->setCellValue($cellpos, $text, $this->valueBinder());
             }
         });
+    }
+
+    /**
+     * The value binder of the cells this document writes.
+     */
+    protected function valueBinder(): ExportValueBinder
+    {
+        return $this->valueBinder ??= new ExportValueBinder();
     }
 
     // @phpstan-ignore-next-line

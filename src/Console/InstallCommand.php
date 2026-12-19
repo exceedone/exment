@@ -53,6 +53,11 @@ class InstallCommand extends AdminInstallCommand
      */
     public function handle()
     {
+        // the database refuses the login (DB_PASSWORD...): one clear message, nothing changed
+        if (!$this->databaseReachable(true)) {
+            return 1;
+        }
+
         // stopped when the database cannot say whether this site is new (nothing changed yet)
         if (!$this->renewAppKey()) {
             return 1;

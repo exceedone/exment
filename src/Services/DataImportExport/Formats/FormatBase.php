@@ -216,6 +216,23 @@ abstract class FormatBase
     }
 
     /**
+     * The value of a number cell of an imported sheet, without the exponent PHP writes a small or a large float in:
+     * a cell 0.00005 (an xlsx of the export, format "0.00000") is read as the float 5.0E-5, and its text "5.0E-5" was
+     * refused by a decimal column ("数値を指定してください"). Its plain digits ("0.00005") instead, as PHP writes the
+     * float (DecimalText::plain). Any other value (a text, an integer, a float without the exponent) as it is.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function plainNumberCell($value)
+    {
+        if (is_float($value) && is_finite($value) && strpbrk(strval($value), 'eE') !== false) {
+            return \Exceedone\Exment\Services\DecimalText::plain($value);
+        }
+        return $value;
+    }
+
+    /**
      * Get format class(SpOut\Xlsx, PhpSpreadSheet\Csv, ...)
      *
      * @param string|null $format
