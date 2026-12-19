@@ -14,7 +14,7 @@ use Exceedone\Exment\Providers\LoginUserProvider;
  */
 class PureService implements LoginServiceInterface
 {
-    public static function retrieveByCredential(array $credentials)
+    public static function retrieveByCredential(#[\SensitiveParameter] array $credentials)
     {
         return LoginUserProvider::findByCredential($credentials);
     }
@@ -27,7 +27,7 @@ class PureService implements LoginServiceInterface
      * @return bool
      */
     // @phpstan-ignore-next-line
-    public static function validateCredential(?Authenticatable $login_user, array $credentials)
+    public static function validateCredential(?Authenticatable $login_user, #[\SensitiveParameter] array $credentials)
     {
         if (is_null($login_user)) {
             return false;

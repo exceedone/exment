@@ -40,7 +40,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return ?Authenticatable
      */
-    public function retrieveByCredentials(array $credentials)
+    public function retrieveByCredentials(#[\SensitiveParameter] array $credentials)
     {
         // @phpstan-ignore-next-line
         return static::RetrieveByCredential($credentials);
@@ -53,7 +53,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return Authenticatable|null|array<mixed>
      */
-    public static function RetrieveByCredential(array $credentials)
+    public static function RetrieveByCredential(#[\SensitiveParameter] array $credentials)
     {
         $credentials = static::getCredentialDefault($credentials);
 
@@ -74,7 +74,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
     /**
      * @param array<string, mixed> $credentials
      */
-    public function validateCredentials(Authenticatable $login_user, array $credentials)
+    public function validateCredentials(Authenticatable $login_user, #[\SensitiveParameter] array $credentials)
     {
         return static::ValidateCredential($login_user, $credentials);
     }
@@ -111,7 +111,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return ?Authenticatable
      */
-    public static function findByCredential(array $credentials)
+    public static function findByCredential(#[\SensitiveParameter] array $credentials)
     {
         $credentials = static::getCredentialDefault($credentials);
 
@@ -158,7 +158,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return bool
      */
-    public static function ValidateCredential(Authenticatable $login_user, array $credentials)
+    public static function ValidateCredential(Authenticatable $login_user, #[\SensitiveParameter] array $credentials)
     {
         /** @phpstan-ignore-next-line  */
         if (is_null($login_user)) {
@@ -177,7 +177,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return string|null
      */
-    protected static function getClassName($credentials)
+    protected static function getClassName(#[\SensitiveParameter] $credentials)
     {
         // has login type, set LoginType::PURE
         if (!array_key_value_exists('login_type', $credentials)) {
@@ -191,7 +191,7 @@ class LoginUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return array<string, mixed>
      */
-    protected static function getCredentialDefault(array $credentials)
+    protected static function getCredentialDefault(#[\SensitiveParameter] array $credentials)
     {
         return array_merge(
             [
