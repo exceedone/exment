@@ -9,6 +9,7 @@ use Exceedone\Exment\Enums\TemplateImportResult;
 use Exceedone\Exment\Enums\WorkflowTargetSystem;
 use Exceedone\Exment\Model\Interfaces\WorkflowAuthorityInterface;
 use Exceedone\Exment\ConditionItems\ConditionItemBase;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * @phpstan-consistent-constructor
@@ -273,7 +274,7 @@ class WorkflowAuthority extends ModelBase implements WorkflowAuthorityInterface
             return null;
         }
 
-        $value = getModelName($target[0])::where('value->' . $target[1], strval($code))->first();
+        $value = getModelName($target[0])::where(ValueKey::of($target[0], $target[1]), strval($code))->first();
 
         return isset($value) ? intval($value->id) : null;
     }

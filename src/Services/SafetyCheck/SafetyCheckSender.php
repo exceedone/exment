@@ -19,6 +19,7 @@ use Exceedone\Exment\Notifications\MailSender;
 use Exceedone\Exment\Services\Line\LineFlexBuilder;
 use Exceedone\Exment\Services\Line\LineMessagingClient;
 use Exceedone\Exment\Services\Line\LineSendLogger;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 
@@ -60,7 +61,7 @@ class SafetyCheckSender
         $closed = false;
 
         $existingByUser = [];
-        foreach ($answerTable->getValueQuery()->where('value->event', $eventValue->id)->get() as $row) {
+        foreach ($answerTable->getValueQuery()->where(ValueKey::of($answerTable, 'event'), $eventValue->id)->get() as $row) {
             $existingByUser[(int) array_get($row->value, 'user')] = $row;
         }
 

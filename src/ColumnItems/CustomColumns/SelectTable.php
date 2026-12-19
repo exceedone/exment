@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use Exceedone\Exment\Model\CustomTable;
@@ -659,7 +660,7 @@ class SelectTable extends CustomItem
                 // index column when index_enabled, else the JSON path of the given key
                 $indexName = ($target_custom_column->index_enabled
                     ? ColumnQueryKey::index($target_custom_column)
-                    : ColumnQueryKey::json($key, $this->target_table))->expression();
+                    : ValueKey::of($this->target_table, $key));
                 $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)->select(['value', 'id'])
                     ->get()->mapWithKeys(function ($v) use ($key) {
                         return [array_get($v, "value.$key") => $v->id];

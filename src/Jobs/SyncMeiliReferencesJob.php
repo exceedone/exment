@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Meili\FilterConfig;
 use Exceedone\Exment\Services\Meili\IndexingContext;
 use Exceedone\Exment\Services\Meili\MeiliClientFactory;
 use Exceedone\Exment\Services\Meili\MeiliSync;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Exceedone\Exment\Jobs\Middleware\LogFailureOnSyncDriver;
 
@@ -156,7 +157,7 @@ class SyncMeiliReferencesJob implements ShouldQueue
             ->where(function ($query) use ($linkColumns, $dbTable, $valueId, $table) {
                 foreach ($linkColumns as $column) {
                     if (boolval($column->getOption('multiple_enabled'))) {
-                        $jsonKey = ColumnQueryKey::json($column, $table)->expression();
+                        $jsonKey = ValueKey::of($table, $column);
                         $query->orWhereJsonContains($jsonKey, (string) $valueId)
                             ->orWhereJsonContains($jsonKey, (int) $valueId);
                         continue;
