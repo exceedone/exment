@@ -18,6 +18,17 @@ use Exceedone\Exment\Services\Site\RoutePrefixes;
 class RouteOAuthServiceProvider extends ServiceProvider
 {
     /**
+     * The rate limiter of the token URLs: 60 a minute for an address (as Passport's own "throttle"),
+     * counted apart from the other routes.
+     */
+    public const TOKEN_LIMITER = 'exment-oauth-token';
+
+    /**
+     * The middleware of the rate limit of the token URLs.
+     */
+    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':' . self::TOKEN_LIMITER;
+
+    /**
      * Define the routes for the application.
      *
      * @return void
@@ -81,6 +92,23 @@ class RouteOAuthServiceProvider extends ServiceProvider
                 'uses' => 'AccessTokenController@issueToken',
             ]);
         });
+
+        // v7 (Passport 12) also answered "/oauth/token" without the prefix (Passport's own route,
+        // with its "throttle"); 8.0 stops Passport's own routes (ExmentServiceProvider), and the
+        // API clients of a site with a prefix that called that URL got a 404 after the update.
+        // Only this one comes back, with the same middleware as "<api>/oauth/token" (the IP
+        // filter, the maintenance, the log, the rate limit). The other routes of Passport under
+        // "/oauth" (authorize, tokens, clients, ...) did not work with the login of Exment in v7
+        // and are not registered.
+        if (RoutePrefixes::hasLegacyOAuthTokenPath()) {
+            $options = $this->getOauthAnonymousOptions();
+            $options['prefix'] = 'oauth';
+            Route::group($options, function ($router) {
+                $router->post('/token', [
+                    'uses' => 'AccessTokenController@issueToken',
+                ]);
+            });
+        }
 
         Route::group($this->getOauthDefaultOptions(), function ($router) {
             $router->get('/tokens', [
@@ -181,7 +209,8 @@ class RouteOAuthServiceProvider extends ServiceProvider
         return [
             'prefix' => url_join(RoutePrefixes::apiPrefix(), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
-            'middleware' => ['adminapi_anonymous'],
+            // the rate limit of v7's "/oauth/token" (Passport's "throttle"), on every token URL
+            'middleware' => ['adminapi_anonymous', static::TOKEN_THROTTLE],
         ];
     }
     /**
@@ -203,6 +232,12 @@ class RouteOAuthServiceProvider extends ServiceProvider
     {
         parent::boot();
 
+        // the token URLs: a count of their own for a site and an address (an IPv6 address as its /64).
+        // The site is the host of its URL (APP_URL): sites that share a cache are counted apart.
+        \Illuminate\Support\Facades\RateLimiter::for(static::TOKEN_LIMITER, function (\Illuminate\Http\Request $request) {
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(static::tokenLimiterKey($request));
+        });
+
         // The grants of Exment are added when the authorization server is made (a request for a
         // token), not here. Making it here read the keys of OAuth and needed APP_KEY on every
         // request and every artisan command: with Passport 13, a site with the API on and a key
@@ -214,6 +249,25 @@ class RouteOAuthServiceProvider extends ServiceProvider
         if ($this->app->resolved(AuthorizationServer::class)) {
             $this->enableExmentGrants($this->app->make(AuthorizationServer::class));
         }
+    }
+
+    /**
+     * The key of the rate limit of the token URLs: the site (the host of APP_URL, not of the
+     * request) and the address.
+     */
+    public static function tokenLimiterKey(\Illuminate\Http\Request $request): string
+    {
+        return static::tokenLimiterSite() . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
+    }
+
+    /**
+     * The site in the key of the rate limit of the token URLs: the host of APP_URL in lower case,
+     * "site" when it has none.
+     */
+    public static function tokenLimiterSite(): string
+    {
+        $host = parse_url(strval(config('app.url')), PHP_URL_HOST);
+        return is_string($host) && $host !== '' ? strtolower($host) : 'site';
     }
 
     /**
