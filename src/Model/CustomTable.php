@@ -2962,6 +2962,19 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * The query of the rows getSelectOptions() lists for these options, before it is read: the
+     * same filters (the display table's users or organizations, the view of the column, the
+     * relation filter). For the search of a user or organization box that asks the server.
+     *
+     * @param array<string, mixed> $options the options of getSelectOptions()
+     * @return \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>
+     */
+    public function getSelectOptionsQuery(array $options = [])
+    {
+        return $this->getOptionsQuery($options);
+    }
+
+    /**
      * getOptionsQuery. this function uses for count, get, ...
      */
 
