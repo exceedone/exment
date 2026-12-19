@@ -464,6 +464,10 @@ class BulkLoadPreflightTest extends FeatureTestBase
 
     public function testBulkInsertAllowedLoadsAsBefore(): void
     {
+        // exment:bulkinsert loads JSON tables only (a physical table is refused): every table is physical only here
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $dir = $this->bulkDir(['no_permission.csv' => [[99001, '', 'w4 text', 'w4 index']]]);
         $code = \Artisan::call('exment:bulkinsert', ['dir' => $dir]);
         if (static::sqlServer()) {
@@ -479,6 +483,10 @@ class BulkLoadPreflightTest extends FeatureTestBase
 
     public function testBulkInsertAllowedAsksThePreflightPerFile(): void
     {
+        // exment:bulkinsert loads JSON tables only (a physical table is refused): every table is physical only here
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $spy = $this->preflight();
         $dir = $this->bulkDir(['no_permission.csv' => [[99002, '', 'w4 b', 'w4 b']]]);
         $code = \Artisan::call('exment:bulkinsert', ['dir' => $dir]);
@@ -516,6 +524,10 @@ class BulkLoadPreflightTest extends FeatureTestBase
 
     public function testBulkInsertRefusingALaterFileKeepsTheEarlierOnes(): void
     {
+        // exment:bulkinsert loads JSON tables only (a physical table is refused): every table is physical only here
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         // the files are asked one by one: a refusal stops the loop, files before it are loaded
         $edit = TestDefine::TESTDATA_TABLE_NAME_EDIT;
         $spy = $this->preflight(function (BulkLoadContext $c) {

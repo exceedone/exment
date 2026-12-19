@@ -35,6 +35,11 @@ class TuningPlainEstimateTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only and the conversion available: this file tests
+        // the advice for a site whose conversion is off
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $this->initAllTest();
         $this->features = (array) System::features();
         $this->stats = System::tuning_data_stats();
