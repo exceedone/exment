@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The alerts of the logs (ISS00150, stage 1): every hour (exment:log-alerts), the logs of the hour
@@ -393,7 +394,7 @@ class LogAlerts
     public static function ensureMailTemplate(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::LOG_ALERTS)->exists()) {
+        if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::LOG_ALERTS)->exists()) {
             return;
         }
         CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\MailTemplateType;
 use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * @used-by \Exceedone\Exment\Services\ClassBuilder
@@ -44,7 +45,7 @@ trait MailTemplateTrait
      */
     protected function getHeaderFooter($mailTemplateType)
     {
-        $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_template_type', $mailTemplateType)->first();
+        $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_template_type'), $mailTemplateType)->first();
         if (!isset($mail_template)) {
             return null;
         }

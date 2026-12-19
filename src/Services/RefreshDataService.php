@@ -9,6 +9,7 @@ use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\ValueBulkWriter;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * Refresh Data Service. truncate exm__ table data etc.
@@ -159,7 +160,7 @@ class RefreshDataService
 
                     ValueBulkWriter::removeKey(
                         $custom_table->getValueQuery()->withTrashed()
-                            ->whereNotNull('value->' . $custom_column->column_name),
+                            ->whereNotNull(ValueKey::of($custom_table, $custom_column)),
                         $custom_column->column_name
                     );
                     //->update(['value->' . $custom_column->column_name => '']);

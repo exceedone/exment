@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\AiFeatureRequest;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Notifications\MailSender;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The limits of the cost of AI (BYO AI, ISS03119): what the site may spend on AI in a month, counted
@@ -645,7 +646,7 @@ class AiCostLimits
     public static function ensureMailTemplate(): void
     {
         $model = getModelName(SystemTableName::MAIL_TEMPLATE);
-        if ($model::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::AI_COST_LIMIT)->exists()) {
+        if ($model::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::AI_COST_LIMIT)->exists()) {
             return;
         }
         CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->getValueModel()->setValue([

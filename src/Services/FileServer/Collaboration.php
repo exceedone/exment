@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\FilePermission;
 use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * File server, phase 5 (ISS00379): follows, comments with @, and the news of
@@ -143,7 +144,7 @@ class Collaboration
         $ids = [];
         foreach (array_slice($codes, 0, 20) as $code) {
             try {
-                $user = getModelName(SystemTableName::USER)::query()->where('value->user_code', $code)->first();
+                $user = getModelName(SystemTableName::USER)::query()->where(ValueKey::of(SystemTableName::USER, 'user_code'), $code)->first();
             } catch (\Throwable $e) {
                 $user = null;
             }

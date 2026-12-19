@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Grid\Linker;
@@ -345,7 +346,7 @@ class CustomNotifyController extends AdminControllerTableBase
         // get mail template
         $mail_template = CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', $mailKeyName)
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mailKeyName)
             ->first();
 
         if (!isset($mail_template)) {

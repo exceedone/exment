@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\AuditReport\AuditReport;
 use Exceedone\Exment\Services\AuditReport\AuditReportStore;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\LogManagement\LogSettings;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog as OperationLogModel;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
@@ -335,7 +336,7 @@ class AuditReportController extends AdminControllerBase
         $table = is_string($tableName) && $tableName !== '' ? CustomTable::getEloquent($tableName) : null;
         $userCode = $request->get('data_user');
         $user = is_string($userCode) && trim($userCode) !== ''
-            ? getModelName(SystemTableName::USER)::withTrashed()->where('value->user_code', trim($userCode))->first()
+            ? getModelName(SystemTableName::USER)::withTrashed()->where(ValueKey::of(SystemTableName::USER, 'user_code'), trim($userCode))->first()
             : null;
         return $report->filterData(isset($table) ? intval($table->id) : null, isset($user) ? intval($user->id) : null);
     }
