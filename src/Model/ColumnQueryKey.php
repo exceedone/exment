@@ -81,6 +81,8 @@ final class ColumnQueryKey
     {
         // a text column of a table reading physical (exment.storage_text_on_pcol): its typed column, compared as the
         // index column compares (PhysicalTextSearch) - the free word search, the API query-column, ...
+        // a missing column (null, untyped callers) fails below as before, with the same Error
+        // @phpstan-ignore-next-line instanceof.alwaysTrue
         $expression = ($column instanceof CustomColumn ? \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::textKey($column, true) : null)
             ?? $column->getIndexColumnName();
         return new self(null, $column, $column->column_name, self::POLICY_INDEX, $qualifier, $expression);
