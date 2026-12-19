@@ -389,7 +389,7 @@ final class PublicValueResolver
      * @param mixed $json the JSON value of the cell
      * @param mixed $typed the typed column as the driver returned it
      */
-    private static function sameValueInAnotherForm(string $type, $json, $typed): bool
+    public static function sameValueInAnotherForm(string $type, $json, $typed): bool
     {
         if ($json === null || $typed === null) {
             return false;

@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\StorageCellRepair;
 use Exceedone\Exment\Services\Storage\StorageCleanup;
 use Exceedone\Exment\Services\Storage\StorageRehydrate;
 use Exceedone\Exment\Services\Storage\StorageRunner;
@@ -41,8 +42,12 @@ use Illuminate\Support\Facades\Log;
  *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1).
  * A run that finds rows whose JSON says something else than their typed columns (written around Exment) leaves them
  * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
- * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason. In production
- * --force is required.
+ * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason; each differing
+ * cell is described (whether the JSON has the key, null, the typed column, value_original; never the value) with what
+ * to do (StorageCellRepair::hint). --repair writes again the cells that hold the same value in another form (a JSON
+ * number 123 in a text column whose typed column holds '123' without value_original, written around Exment) and
+ * verifies again. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
+ * (the D-3 switch of the text columns). In production --force is required.
  */
 class StorageCleanCommand extends Command
 {
@@ -54,6 +59,7 @@ class StorageCleanCommand extends Command
         {--all : every table in a state the command takes}
         {--dry-run : only take the snapshot and show what would be done}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
+        {--repair : when the verification finds cells that hold the same value in another form, write their typed column and value_original again from the JSON, then verify again}
         {--force : run in production; no question}';
 
     /**
@@ -205,8 +211,19 @@ class StorageCleanCommand extends Command
             }
         } else {
             if ($storage->state() === StorageState::PHYSICAL_READ) {
-                if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification')) !== null) {
-                    return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)';
+                $reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification');
+                if ($reason !== null && boolval($this->option('repair'))) {
+                    if ($this->repairCells($table) > 0) {
+                        // the repaired cells read as the JSON says now (123, not '123'): the snapshot the cleanup is
+                        // compared with is taken again
+                        $before = static::snapshot(self::fresh($table));
+                        $this->printSnapshot('before (after the repair)', $before);
+                    }
+                    $reason = $this->runToEnd(app(StorageVerifier::class)->again(), self::fresh($table), 'verification after the repair');
+                }
+                if ($reason !== null) {
+                    return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
+                        . (boolval($this->option('repair')) ? '' : '; see the hint of each cell above (--repair writes again the cells that hold the same value in another form)');
                 }
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
@@ -252,10 +269,8 @@ class StorageCleanCommand extends Command
         foreach (StorageRunRepository::pending(intval($status['run_id'] ?? 0), 50) as $pending) {
             $line = "row {$pending->row_id}: {$pending->reason} " . strval($pending->columns ?? '');
             $this->error("  {$line}");
-            if (count($examples) < 3) {
-                foreach (self::describeCells($table, intval($pending->row_id), json_decode(strval($pending->columns ?? '[]'), true)) as $cell) {
-                    $this->error("    {$cell}");
-                }
+            foreach (self::describeCells($table, intval($pending->row_id), json_decode(strval($pending->columns ?? '[]'), true)) as $cell) {
+                $this->error("    {$cell}");
             }
             if (count($examples) < 3) {
                 $examples[] = $line;
@@ -267,6 +282,30 @@ class StorageCleanCommand extends Command
             $reason .= ', ' . strval($status['error']);
         }
         return $reason . (count($examples) > 0 ? ': ' . implode('; ', $examples) : '') . ')';
+    }
+
+    /** --repair: the cells of the rows the last verification left pending that hold the same value in another form. */
+    private function repairCells(CustomTable $table): int
+    {
+        $storage = TableStorage::fresh($table);
+        $run = StorageRunRepository::latest((int)$table->id, StorageRunRepository::KIND_VERIFY, $storage->generation());
+        if ($run === null) {
+            return 0;
+        }
+        $ids = DB::table(StorageRunRepository::PENDING)->where('run_id', $run->id)->orderBy('row_id')->pluck('row_id')->map(function ($id) {
+            return intval($id);
+        })->all();
+        $result = StorageCellRepair::repair($table, $ids);
+        foreach ($result['repaired'] as $id => $columns) {
+            $this->line("  repaired row {$id}: " . implode(', ', $columns) . ' (typed column and value_original written again from the JSON)');
+        }
+        foreach ($result['left'] as $id => $cells) {
+            foreach ($cells as $name => $kind) {
+                $this->error("  not repaired row {$id}: {$name} -> " . StorageCellRepair::hint($kind));
+            }
+        }
+        Log::info('storage: exment:storage-clean --repair', ['table_id' => $table->id, 'repaired' => $result['repaired'], 'left' => array_map('array_keys', $result['left'])]);
+        return count($result['repaired']);
     }
 
     /**
@@ -283,30 +322,31 @@ class StorageCleanCommand extends Command
         }
         $db = getDBTableName($table);
         $pcols = [];
+        $select = ['id', 'value', PhysicalNaming::VALUE_ORIGINAL];
         foreach (Projection::plan($table) as [$pcol, $name]) {
             $pcols[$name] = $pcol;
+            $select[] = $pcol;
         }
-        $select = ['value', PhysicalNaming::VALUE_ORIGINAL];
-        foreach ($columns as $name) {
-            if (isset($pcols[$name])) {
-                $select[] = $pcols[$name];
-            }
-        }
-        $row = DB::table($db)->where('id', $rowId)->first(array_values(array_unique($select)));
+        $row = DB::table($db)->where('id', $rowId)->first($select);
         if ($row === null) {
             return ['the row is gone'];
         }
         $raw = (array)$row;
         $json = Projection::decode($raw['value']) ?? [];
         $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        $kinds = StorageCellRepair::classify($table, $raw);
         $out = [];
         foreach ($columns as $name) {
             $name = strval($name);
             $inJson = array_key_exists($name, $json);
             $typed = isset($pcols[$name]) ? ($raw[$pcols[$name]] ?? null) : null;
-            $out[] = $name . ': JSON ' . (!$inJson ? 'has no key' : ($json[$name] === null ? 'null' : 'has a value'))
+            $line = $name . ': JSON ' . (!$inJson ? 'has no key' : ($json[$name] === null ? 'null' : 'has a ' . gettype($json[$name])))
                 . ', typed column ' . (!isset($pcols[$name]) ? 'none' : ($typed === null ? 'NULL' : 'has a value'))
                 . ', value_original ' . (!array_key_exists($name, $original) ? 'no entry' : ($original[$name] === null ? 'entry null' : 'has an entry'));
+            if (isset($kinds[$name])) {
+                $line .= ' -> ' . StorageCellRepair::hint($kinds[$name]);
+            }
+            $out[] = $line;
         }
         return $out;
     }

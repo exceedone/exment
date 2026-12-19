@@ -372,9 +372,40 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
         $this->assertStringContainsString('verification did not pass', $this->commandOutput);
         $this->assertStringContainsString("row {$ids[0]}: mismatch", $this->commandOutput);
-        $this->assertStringContainsString('tn: JSON has a value, typed column has a value, value_original no entry', $this->commandOutput);
+        $this->assertStringContainsString('tn: JSON has a string, typed column has a value, value_original no entry -> the JSON says another value', $this->commandOutput);
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertSame($generation, TableStorage::fresh($table)->generation());
+        // --repair does not touch a value that differs
+        $this->assertSame(1, $this->clean($name, ['--repair' => true]));
+        $this->assertStringContainsString("not repaired row {$ids[0]}: tn", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', \'a\') where `id` = ?', [$ids[0]]);
+
+        // a JSON number in the text columns whose typed columns hold its text, without value_original (an SQL, a
+        // script): the same value in another form - refused with the hint, then repaired by --repair
+        $pcol = function (string $column) use ($table) {
+            $custom = \Exceedone\Exment\Model\CustomColumn::getEloquent($column, $table);
+            $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $custom);
+            return PhysicalNaming::stagingColumn($custom);
+        };
+        $number = $ids[2];
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', 123, \'$."ti"\', 123) where `id` = ?', [$number]);
+        DB::table($db)->where('id', $number)->update([$pcol('tn') => '123', $pcol('ti') => '123']);
+        $this->assertSame(1, $this->clean($name));
+        $this->assertStringContainsString("row {$number}: mismatch", $this->commandOutput);
+        $this->assertStringContainsString('tn: JSON has a integer, typed column has a value, value_original no entry -> the same value in another form', $this->commandOutput);
+        $this->assertStringContainsString('--repair', $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+
+        $this->assertSame(0, $this->clean($name, ['--repair' => true]), $this->commandOutput);
+        $this->assertStringContainsString("repaired row {$number}: tn, ti", $this->commandOutput);
+        $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        $model = $this->freshTable($name)->getValueModel()->find($number);
+        $this->assertInstanceOf(CustomValue::class, $model);
+        $this->assertSame(123, $model->value['tn'] ?? null, 'the value as the JSON had it');
+        $this->assertSame('123', strval($model->getValue('tn', true)));
+        $this->assertArrayNotHasKey('tn', $this->rawRows($db)[$number], 'no copy');
     }
 
     // ------------------------------------------------------------------ helpers
