@@ -68,7 +68,7 @@ final class ValueWriter
         $value = $model->value;
         $original = json_decode_ex($model->getRawOriginal('value'), true);
         // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
-        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::enabled()) {
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($model->custom_table)) {
             $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
                 $model,
                 \Exceedone\Exment\Services\Storage\Projection::decode($model->getRawOriginal('value'))

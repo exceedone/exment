@@ -19,6 +19,10 @@ final class DualWriteContext
     private $projected = false;
     /** @var array<string, string> column_name => reason of the cells the projection could not type */
     private $reasons = [];
+    /** @var string|null the `value` the statement wrote, without the JSON copy (shadow-free writes only) */
+    private $storedValue;
+    /** @var bool whether the statement wrote `value` without the JSON copy */
+    private $wroteShadowFree = false;
 
     public function __construct(TableStorage $storage, CustomTable $table)
     {
@@ -34,6 +38,29 @@ final class DualWriteContext
     public function table(): CustomTable
     {
         return $this->table;
+    }
+
+    /** The save writes no JSON copy of the single-valued columns (CLEANED, TableStorage::writesWithoutShadow). */
+    public function shadowFree(): bool
+    {
+        return $this->storage->writesWithoutShadow();
+    }
+
+    /** The statement wrote `value` without the JSON copy: $stored is the text it wrote. */
+    public function recordStoredValue(?string $stored): void
+    {
+        $this->wroteShadowFree = true;
+        $this->storedValue = $stored;
+    }
+
+    public function wroteShadowFree(): bool
+    {
+        return $this->wroteShadowFree;
+    }
+
+    public function storedValue(): ?string
+    {
+        return $this->storedValue;
     }
 
     public function markProjected(): void

@@ -378,6 +378,11 @@ class AttachmentCleanup
             function ($storageTable) use ($dbTable, $id) {
                 // the statement wrote the whole value: every typed column follows it
                 \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $dbTable, $id);
+            },
+            function ($storageTable) use ($dbTable, $id, $value) {
+                // no JSON copy (CLEANED): the typed columns from the value, the JSON without the single-valued columns
+                \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectFromValues($storageTable, $dbTable, $id, $value);
+                return 1;
             }
         );
     }
