@@ -1534,6 +1534,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: rows whose JSON has no copy of a single-valued column
+    |--------------------------------------------------------------------------
+    |
+    | Off (the default): nothing changes. On: on a table that reads its typed columns, a single-valued
+    | column whose key is missing from the JSON `value` of a row is read from its typed column (and
+    | value_original) also where the row as it was loaded is used: the values a save keeps when a form
+    | does not send them, the encrypted values a form leaves empty, the old value of a revision, and the
+    | check of a row changed outside Exment (a missing key is no copy, not a change). The writes are not
+    | changed: the JSON copy is still written. For the tables whose JSON keeps only the multi-valued
+    | columns (being prepared); a row that has its JSON copy reads the same either way.
+    |
+    */
+    'storage_shadowless_read' => env('EXMENT_STORAGE_SHADOWLESS_READ', false),
+
+    /*
+    |--------------------------------------------------------------------------
     | 7-zip path(for Windows)
     |--------------------------------------------------------------------------
     |

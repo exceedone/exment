@@ -95,6 +95,56 @@ final class PublicValueResolver
     }
 
     /**
+     * The JSON of a row as it was loaded (its original `value`, decoded by the caller), with every single-valued
+     * column whose key it does not have taken from the typed column and value_original the row was loaded with, in
+     * their stored form (as the JSON copy holds them: an encrypted column stays encrypted). For the places that read
+     * the row as it was loaded rather than through the `value` accessor (the values a save keeps when a form does not
+     * send them, the old value of a revision, the encrypted values a form leaves empty) on a table whose JSON keeps
+     * no copy of the single-valued columns.
+     *
+     * Only with ShadowlessRead on, on a loaded row of a table that reads physical whose value_original was loaded;
+     * otherwise, and for a key the JSON has (null included), the JSON as given. A column whose typed column was not
+     * loaded (a partial select) is left as it is. A row that has its JSON copy is given back unchanged.
+     *
+     * @param array<string, mixed>|null $json the decoded original `value`
+     * @return array<string, mixed>|null
+     */
+    public static function withLoadedTyped(CustomValue $model, ?array $json): ?array
+    {
+        if (!ShadowlessRead::enabled() || !$model->exists || !$model->storageReadsPhysical()) {
+            return $json;
+        }
+        $table = $model->custom_table;
+        if (!($table instanceof CustomTable)) {
+            return $json;
+        }
+        $raw = $model->getRawOriginal();
+        if (!array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $raw)) {
+            return $json;
+        }
+        $original = null;
+        $public = $json ?? [];
+        foreach (static::typedColumns($table) as $name => $c) {
+            if (array_key_exists($name, $public) || !array_key_exists($c['pcol'], $raw)) {
+                continue;
+            }
+            if ($original === null) {
+                $original = static::isEmptyJson($raw[PhysicalNaming::VALUE_ORIGINAL])
+                    ? [] : (Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? []);
+            }
+            if (array_key_exists($name, $original)) {
+                $public[$name] = $original[$name];
+                continue;
+            }
+            if ($raw[$c['pcol']] === null) {
+                continue;
+            }
+            $public[$name] = PublicValueRenderer::render($c['type'], $raw[$c['pcol']]);
+        }
+        return ($json === null && count($public) === 0) ? null : $public;
+    }
+
+    /**
      * Whether a stored JSON text decodes to nothing (Projection::decode gives null or an empty array): NULL, '', and
      * the texts an empty object or array is stored as.
      *
@@ -210,8 +260,13 @@ final class PublicValueResolver
 
         $json = Projection::decode($raw['value']) ?? [];
         $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        // a key missing from the JSON is no copy of the column, not a change made outside Exment (ShadowlessRead)
+        $missingIsNoCopy = ShadowlessRead::enabled();
         $divergent = [];
         foreach ($columns as $name => $c) {
+            if ($missingIsNoCopy && !array_key_exists($name, $json)) {
+                continue;
+            }
             $expected = array_key_exists($name, $json) ? $json[$name] : null;
             if (array_key_exists($name, $original)) {
                 $public = $original[$name];
