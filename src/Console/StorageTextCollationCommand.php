@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Log;
  * PhysicalTextSearch::ready). One ALTER TABLE per table (MySQL / MariaDB copy the table: it takes time on a large
  * table), with the short lock wait of the conversion (a busy table: run it again later). Safe to run again: a column
  * that has the collation already is left as it is. --dry-run only shows the statements. MySQL and MariaDB only.
+ * With exment.storage_json_null_as_text on, it also writes the text cells whose JSON is null as the text 'null' (rows
+ * written before the setting; PhysicalTextSearch::writeJsonNullRows), one row at a time.
  */
 class StorageTextCollationCommand extends Command
 {
@@ -67,30 +69,39 @@ class StorageTextCollationCommand extends Command
             }
             $changes = PhysicalTextSearch::collationChanges($table);
             $sql = PhysicalTextSearch::alterCollationSql($table, $changes);
-            if ($sql === null) {
+            $jsonNulls = PhysicalTextSearch::jsonNullRows($table);
+            if ($sql === null && empty($jsonNulls)) {
                 continue;
             }
             $this->info("table {$table->table_name} (id {$table->id})");
             foreach ($changes as $c) {
                 $this->line("  {$c['column']}: {$c['staging_column']} {$c['has']} -> {$c['wants']}");
             }
+            foreach ($jsonNulls as $name => $ids) {
+                $this->line("  {$name}: " . count($ids) . " cell(s) whose JSON is null to write as the text 'null' (exment.storage_json_null_as_text)");
+            }
             if ($dry) {
-                $this->line("  {$sql}");
+                if ($sql !== null) {
+                    $this->line("  {$sql}");
+                }
                 continue;
             }
             $started = microtime(true);
-            try {
-                DdlLockTimeout::run(function () use ($sql) {
-                    DB::statement($sql);
-                });
-            } catch (\Illuminate\Database\QueryException $ex) {
-                $failed++;
-                $this->error('  refused (' . PhysicalSchemaManager::dbErrorCode($ex) . ')' . (DdlLockTimeout::isLockWait($ex) ? ': the table is in use, run the command again later' : ''));
-                continue;
+            if ($sql !== null) {
+                try {
+                    DdlLockTimeout::run(function () use ($sql) {
+                        DB::statement($sql);
+                    });
+                } catch (\Illuminate\Database\QueryException $ex) {
+                    $failed++;
+                    $this->error('  refused (' . PhysicalSchemaManager::dbErrorCode($ex) . ')' . (DdlLockTimeout::isLockWait($ex) ? ': the table is in use, run the command again later' : ''));
+                    continue;
+                }
             }
+            $written = PhysicalTextSearch::writeJsonNullRows($table);
             $changedTables++;
-            $this->line('  done (' . number_format(microtime(true) - $started, 1) . ' s)');
-            Log::info('storage: exment:storage-text-collation', ['table_id' => $table->id, 'columns' => array_column($changes, 'staging_column')]);
+            $this->line('  done (' . number_format(microtime(true) - $started, 1) . ' s' . ($written > 0 ? ", {$written} cell(s) written" : '') . ')');
+            Log::info('storage: exment:storage-text-collation', ['table_id' => $table->id, 'columns' => array_column($changes, 'staging_column'), 'json_null_cells' => $written]);
         }
         if ($dry) {
             $this->info('dry run: nothing changed');

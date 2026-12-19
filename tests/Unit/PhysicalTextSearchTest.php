@@ -8,14 +8,17 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The pieces of PhysicalTextSearch that need no table (D-6, exment.storage_text_on_pcol): the binary key, how the query
- * grammar of MySQL / MariaDB writes it, the utf8mb4 version of a collation, and the switch (off by default).
+ * grammar of MySQL / MariaDB writes it, the utf8mb4 version of a collation, and the switches.
  */
 class PhysicalTextSearchTest extends UnitTestBase
 {
-    public function testTheSwitchIsOffByDefault(): void
+    /** The text columns on the typed columns: on by default (MySQL / MariaDB); a JSON null as NULL (D-3): by default. */
+    public function testTheDefaults(): void
     {
-        $this->assertFalse(boolval(config('exment.storage_text_on_pcol')));
-        $this->assertFalse(PhysicalTextSearch::enabled());
+        $this->assertTrue(boolval(config('exment.storage_text_on_pcol', true)));
+        $this->assertSame(in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true), PhysicalTextSearch::enabled());
+        $this->assertFalse(boolval(config('exment.storage_json_null_as_text', false)));
+        $this->assertFalse(PhysicalTextSearch::jsonNullAsText());
     }
 
     public function testTheBinaryKeyIsSplitOnlyForATypedColumn(): void

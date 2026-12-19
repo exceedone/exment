@@ -869,6 +869,9 @@ class StorageStageBIntegrationTest extends FeatureTestBase
 
     public function testAutoIndexes(): void
     {
+        // the text columns as before 8.0 GA: on the JSON shadow (with exment.storage_text_on_pcol on they are indexed
+        // too: StorageTextOnTypedColumnTest)
+        config(['exment.storage_text_on_pcol' => false]);
         $table = $this->createFixtureTable('hyb_stageb_idx');
         $this->seedRows($table);
         $db = getDBTableName($table);

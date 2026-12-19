@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Text columns (D-6) searched, sorted and grouped on their typed column `pcol_<suuid>` of a table reading physical,
- * with the same result as the JSON side. Behind a switch, off by default: exment.storage_text_on_pcol
- * (EXMENT_STORAGE_TEXT_ON_PCOL). Off, nothing changes: the text types stay on the JSON shadow (PhysicalQueryRouting)
+ * with the same result as the JSON side. Behind a switch, on by default: exment.storage_text_on_pcol
+ * (EXMENT_STORAGE_TEXT_ON_PCOL=false turns it off). Off, as before: the text types stay on the JSON shadow (PhysicalQueryRouting)
  * and a typed text column is created with the default collation of the table, as before. MySQL and MariaDB only
  * (SQL Server keeps the JSON shadow).
  *
@@ -30,8 +30,8 @@ use Illuminate\Support\Facades\DB;
  * for (ready()): a table converted before (utf8mb4_unicode_ci, which also matches full-width / half-width, kana and
  * voiced marks) keeps the JSON shadow until exment:storage-text-collation is run.
  *
- * Not the same as the JSON side (D-3, not decided here): a cell whose JSON is null (a value cleared on a save) is
- * the text 'null' on the JSON side and NULL in the typed column; a JSON true in a text column is 'true' there and '1'
+ * Not the same as the JSON side (D-3): a cell whose JSON is null (only written from outside Exment) is the text
+ * 'null' on the JSON side and NULL in the typed column, unless exment.storage_json_null_as_text (jsonNullAsText()); a JSON true in a text column is 'true' there and '1'
  * in the typed column. A value that the generated column cannot hold (over 768 characters, 4-byte characters such
  * as emoji) is not in the JSON-side result of an indexed column at all, and is in the typed one.
  */
@@ -57,10 +57,29 @@ final class PhysicalTextSearch
     /** Whether the switch is on and the database is MySQL or MariaDB. */
     public static function enabled(): bool
     {
-        if (!boolval(config('exment.storage_text_on_pcol', false))) {
+        if (!boolval(config('exment.storage_text_on_pcol', true))) {
             return false;
         }
         return in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true);
+    }
+
+    /** What a text cell whose JSON is null holds in its typed column with jsonNullAsText() (the text of the JSON side). */
+    public const JSON_NULL_TEXT = 'null';
+
+    /**
+     * D-3 (not decided; switchable): whether a text cell whose JSON is null (a value cleared on a save: the key is there,
+     * its value null) holds the text 'null' in its typed column, as the JSON side reads it (json_unquote gives 'null',
+     * and the generated index column too), with value_original[column] = null so the public value stays null
+     * (PublicValueResolver reads value_original first). Then every search, sort and group finds what the JSON side
+     * finds. Off (exment.storage_json_null_as_text false, the default): the typed column holds NULL - the cell is
+     * "empty", is not in "not equal x", sorts first and groups with a cell without the key. Exment itself never writes
+     * a JSON null (every way of emptying a value removes the key, measured on rc18 by 207): only a row written from
+     * outside (SQL) has one. Only with the switch of the text columns on
+     * (enabled()). A text value 'null' typed by a user is told apart by value_original: it has no entry.
+     */
+    public static function jsonNullAsText(): bool
+    {
+        return static::enabled() && boolval(config('exment.storage_json_null_as_text', false));
     }
 
     /** Whether a physical type is one of the text types. */
@@ -277,6 +296,59 @@ final class PhysicalTextSearch
         return 'ALTER TABLE ' . $grammar->wrapTable(getDBTableName($table)) . ' ' . implode(', ', array_map(function ($c) {
             return 'MODIFY ' . $c['definition'];
         }, $changes));
+    }
+
+    /**
+     * The rows whose JSON of a text column is null but whose typed column was written before jsonNullAsText() (NULL),
+     * by column name. Reads only.
+     *
+     * @return array<string, array<int, int>> column name => ids
+     */
+    public static function jsonNullRows(CustomTable $table): array
+    {
+        if (!static::jsonNullAsText()) {
+            return [];
+        }
+        $db_table_name = getDBTableName($table);
+        $collations = SchemaColumns::collations($db_table_name);
+        $out = [];
+        foreach ($table->custom_columns_cache as $column) {
+            if (!static::isTextType(PhysicalColumnType::of($column))) {
+                continue;
+            }
+            $pcol = PhysicalNaming::stagingColumn($column);
+            if (!isset($collations[$pcol])) {
+                continue;
+            }
+            $ids = DB::table($db_table_name)->whereNull($pcol)
+                ->whereRaw("JSON_TYPE(JSON_EXTRACT(`value`, ?)) = 'NULL'", ['$."' . str_replace('"', '', strval($column->column_name)) . '"'])
+                ->pluck('id')->map(function ($id) {
+                    return intval($id);
+                })->all();
+            if (!empty($ids)) {
+                $out[strval($column->column_name)] = $ids;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * jsonNullRows() written again from their JSON (StorageBulkWrite::projectKey: the text 'null' and value_original),
+     * one row at a time. Returns the number of cells written.
+     */
+    public static function writeJsonNullRows(CustomTable $table): int
+    {
+        $db_table_name = getDBTableName($table);
+        $count = 0;
+        foreach (static::jsonNullRows($table) as $name => $ids) {
+            foreach ($ids as $id) {
+                DB::transaction(function () use ($table, $db_table_name, $id, $name) {
+                    StorageBulkWrite::projectKey($table, $db_table_name, $id, $name);
+                });
+                $count++;
+            }
+        }
+        return $count;
     }
 
     /** For tests: read the server's default again. */

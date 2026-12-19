@@ -96,7 +96,8 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             $this->markTestSkipped('MySQL and MariaDB only');
         }
         $this->app->instance(ConversionAvailability::class, new EnabledConversion());
-        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column', 'exment.storage_text_on_pcol' => true]);
+        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column', 'exment.storage_text_on_pcol' => true,
+            'exment.storage_json_null_as_text' => false]);
         $this->actingAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
         System::clearRequestSession();
     }
@@ -138,7 +139,8 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
 
     /**
      * The JSON table and the typed table with the rows of inputs(), made with the switch $on (once per process for
-     * each $state: 'on', 'off', and 'cmd' for the tables the command changes).
+     * each $state: 'on', 'off', 'cmd' for the tables the command changes, and 'jn' made with
+     * exment.storage_json_null_as_text on).
      *
      * @return array<string, CustomTable> side => table
      */
@@ -151,7 +153,7 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             }
             return $tables;
         }
-        config(['exment.storage_text_on_pcol' => $on]);
+        config(['exment.storage_text_on_pcol' => $on, 'exment.storage_json_null_as_text' => $state === 'jn']);
         $suffix = substr(md5(uniqid('', true)), 0, 6);
         $columns = [
             ['ti', ColumnType::TEXT, ['index_enabled' => '1']],
@@ -187,7 +189,7 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
             self::$names[$state][$side] = $name;
             $tables[$side] = $table;
         }
-        config(['exment.storage_text_on_pcol' => true]);
+        config(['exment.storage_text_on_pcol' => true, 'exment.storage_json_null_as_text' => false]);
         return $tables;
     }
 
@@ -462,6 +464,38 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         }
         $this->assertSame([], $wrong, "not only the JSON null (D-3):\n" . implode("\n", $wrong));
         $this->assertNotEmpty($differs, 'the JSON null makes a difference somewhere (else this test proves nothing)');
+    }
+
+    /**
+     * exment.storage_json_null_as_text on (D-3 as the JSON side): the text cell whose JSON is null (input 15) holds the
+     * text 'null' and value_original null (the public value stays null), and every result of the matrix is the JSON
+     * table's, input 15 included - no difference at all.
+     */
+    public function testWithTheJsonNullAsTextThereIsNoDifferenceAtAll(): void
+    {
+        $tables = $this->tables('jn', true);
+        config(['exment.storage_json_null_as_text' => true]);
+        $table = $tables['physical'];
+        $db = getDBTableName($table);
+        $id = array_search(self::JSON_NULL, self::$labelOf['jn']['physical'], true);
+        $this->assertNotFalse($id);
+        $raw = (array)DB::table($db)->where('id', $id)->first();
+        $original = json_decode(strval($raw[PhysicalNaming::VALUE_ORIGINAL] ?? ''), true);
+        foreach (self::COLUMNS as $name) {
+            $c = $this->column($table, $name);
+            $this->assertSame(PhysicalTextSearch::JSON_NULL_TEXT, $raw[PhysicalNaming::stagingColumn($c)], "$name: the text 'null'");
+            $this->assertTrue(is_array($original) && array_key_exists($name, $original) && $original[$name] === null, "$name: value_original null");
+        }
+        $model = $this->fresh($table->table_name)->getValueModel($id);
+        $this->assertNotNull($model);
+        $this->assertNull($model->getValue('ti'), 'the public value stays null');
+
+        $this->keepJsonNull = true;
+        try {
+            $this->assertSameResults($this->results('jn', 'json', $tables['json']), $this->results('jn', 'physical', $table));
+        } finally {
+            $this->keepJsonNull = false;
+        }
     }
 
     /** The data API: the search by words and the search by a column (the columns with the search index). */
