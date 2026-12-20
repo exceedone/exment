@@ -449,7 +449,11 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
         }
     }
 
-    /** 201, or 503 with Retry-After while the table is prepared; never 404 (the table is not there) nor 500. */
+    /**
+     * 201, or 503 with Retry-After while the table is prepared; never 404 (the table is not there) nor 500.
+     *
+     * @param \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response> $response
+     */
     private function assertReadyOrWaiting(\Illuminate\Testing\TestResponse $response, string $name): void
     {
         $status = $response->getStatusCode();
