@@ -299,7 +299,9 @@ class DataArchiver
         $select = array_merge(static::columnsOf($source), [$date . ' as archive_date']);
         // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the archive holds the whole value,
         // completed from the typed columns, so that it is complete and can be put back into a table stored either way
-        $copyFrom = isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table) ? $table : null;
+        // - a system table of values (the mail log: a source with "custom") as well as a table of the users
+        $valueTable = $table ?? static::customTableOf($source);
+        $copyFrom = isset($valueTable) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($valueTable) ? $valueTable : null;
         $dbTable = strval(Sources::table($source));
         (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging, $copyFrom, $dbTable) {
             $chunkIds = [];
@@ -804,6 +806,19 @@ class DataArchiver
     {
         $table = TableRows::is($source) ? Sources::table($source) : null;
         return isset($table) ? $table . '.id' : 'id';
+    }
+
+    /**
+     * The custom table of a source of the logs that is a system table of values ("custom": the mail log), else null.
+     */
+    protected static function customTableOf(string $source): ?\Exceedone\Exment\Model\CustomTable
+    {
+        $definition = Sources::get($source);
+        if (!isset($definition) || !boolval($definition['custom'] ?? false)) {
+            return null;
+        }
+        $table = \Exceedone\Exment\Model\CustomTable::getEloquent(strval($definition['table']));
+        return $table instanceof \Exceedone\Exment\Model\CustomTable ? $table : null;
     }
 
     /**

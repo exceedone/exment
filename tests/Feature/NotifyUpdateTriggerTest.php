@@ -102,7 +102,7 @@ class NotifyUpdateTriggerTest extends ApiTestBase
 
     private function mailCount(CustomValue $value): int
     {
-        $index_user = CustomColumn::getEloquent('user', SystemTableName::MAIL_SEND_LOG)->getIndexColumnName();
+        $index_user = CustomColumn::getEloquent('user', SystemTableName::MAIL_SEND_LOG)->getIndexQueryKey();
         return getModelName(SystemTableName::MAIL_SEND_LOG)::query()
             ->where($index_user, $this->user1->id)
             ->where('parent_id', $value->id)
