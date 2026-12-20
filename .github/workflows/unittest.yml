@@ -42,13 +42,14 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'full: the whole matrix; pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only'
+        description: 'full: the whole matrix; pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only; physonly-all: the feature parts with the system tables physical only too (8.0.x)'
         type: choice
         default: full
         options:
           - full
           - pr-physonly
           - physonly
+          - physonly-all
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -104,7 +105,7 @@ jobs:
           storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           scope = os.environ.get('SCOPE') or ('full' if full else 'pr')
-          if scope in ('pr-physonly', 'physonly'):
+          if scope in ('pr-physonly', 'physonly', 'physonly-all'):
               full = False
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -124,7 +125,7 @@ jobs:
           for db in (['mysql', 'mariadb'] if full else ['mysql']):
               add('default', default, db, 'systables')
           add('default', default, 'mysql', 'skeleton')
-          if scope == 'physonly':
+          if scope in ('physonly', 'physonly-all'):
               jobs = []
           # physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1): every custom table the tests create keeps no JSON copy of
           # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts, on MySQL
@@ -134,6 +135,12 @@ jobs:
               for db in ['mysql', 'mariadb']:
                   for i in range(1, parts + 1):
                       add('default', default, db, f'physonly-feature-{i}', True)
+          # physical only with the system tables (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): the users, the organizations, the
+          # mails, ... keep no JSON copy either, to find their readers for 8.0.x (the default of 8.0.0 keeps their
+          # copy). By hand only (scope physonly-all), MySQL, not blocking
+          if scope == 'physonly-all':
+              for i in range(1, parts + 1):
+                  add('default', default, 'mysql', f'physonly-all-feature-{i}', True)
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
               optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
@@ -408,7 +415,7 @@ jobs:
           # physonly-feature-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY), the test
           # data of exment:inittest too; the system tables keep the copy in 8.0.0 (1: the gate; all, by hand: the system
           # tables too, to find their readers for 8.0.x)
-          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
+          physonly="${{ startsWith(matrix.test, 'physonly-all-') && 'all' || (startsWith(matrix.test, 'physonly-') && '1' || '') }}"
           # written by the runner to its temp folder, then into the container (exment-boilerplate
           # belongs to the container's user after composer install)
           cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'
