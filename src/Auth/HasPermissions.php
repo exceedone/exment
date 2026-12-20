@@ -370,10 +370,12 @@ trait HasPermissions
         foreach ($roles as $role) {
             /** @var RoleGroupPermission $role_group_permission */
             foreach ($role->role_group_permissions as $role_group_permission) {
-                if (!isset($role_group_permission->permissions)) {
+                // the kind first, and the permissions (json) read once: each read decodes them again
+                if ($role_group_permission->role_group_permission_type != RoleType::TABLE) {
                     continue;
                 }
-                if ($role_group_permission->role_group_permission_type != RoleType::TABLE) {
+                $role_details = $role_group_permission->permissions;
+                if (!isset($role_details)) {
                     continue;
                 }
 
@@ -382,7 +384,6 @@ trait HasPermissions
                     continue;
                 }
 
-                $role_details = $role_group_permission->permissions;
                 foreach ($role_details as $value) {
                     if (!isset($permissions[$custom_table->table_name])) {
                         $permissions[$custom_table->table_name] = [];
@@ -401,13 +402,15 @@ trait HasPermissions
                 break;
             }
             $table_name = $table->table_name;
-            if (boolval($table->getOption('all_user_editable_flg'))) {
+            // the options (json) read once for the three flags, as getOption() reads them
+            $options = $table->options;
+            if (boolval(isset($options) ? array_get($options, 'all_user_editable_flg') : null)) {
                 $permissions[$table_name][Permission::CUSTOM_VALUE_EDIT_ALL] = "1";
             }
-            if (boolval($table->getOption('all_user_viewable_flg'))) {
+            if (boolval(isset($options) ? array_get($options, 'all_user_viewable_flg') : null)) {
                 $permissions[$table_name][Permission::CUSTOM_VALUE_VIEW_ALL] = "1";
             }
-            if (boolval($table->getOption('all_user_accessable_flg'))) {
+            if (boolval(isset($options) ? array_get($options, 'all_user_accessable_flg') : null)) {
                 $permissions[$table_name][Permission::CUSTOM_VALUE_ACCESS_ALL] = "1";
             }
         }
@@ -432,10 +435,12 @@ trait HasPermissions
         foreach ($roles as $role) {
             /** @var RoleGroupPermission $role_group_permission */
             foreach ($role->role_group_permissions as $role_group_permission) {
-                if (!isset($role_group_permission->permissions)) {
+                // the kind first, and the permissions (json) read once
+                if ($role_group_permission->role_group_permission_type != RoleType::PLUGIN) {
                     continue;
                 }
-                if ($role_group_permission->role_group_permission_type != RoleType::PLUGIN) {
+                $role_details = $role_group_permission->permissions;
+                if (!isset($role_details)) {
                     continue;
                 }
 
@@ -446,7 +451,6 @@ trait HasPermissions
                     continue;
                 }
 
-                $role_details = $role_group_permission->permissions;
                 foreach ($role_details as $value) {
                     if (!isset($permissions[$plugin->id])) {
                         $permissions[$plugin->id] = [];
@@ -479,14 +483,15 @@ trait HasPermissions
         $permissions = [];
         foreach ($roles as $role) {
             foreach ($role->role_group_permissions as $role_group_permission) {
-                if (is_null($role_group_permission->permissions)) {
-                    continue;
-                }
+                // the kind first, and the permissions (json) read once
                 if ($role_group_permission->role_group_permission_type != RoleType::SYSTEM) {
                     continue;
                 }
-
                 $role_details = $role_group_permission->permissions;
+                if (is_null($role_details)) {
+                    continue;
+                }
+
                 foreach ($role_details as $value) {
                     if (!array_key_exists($value, $permissions)) {
                         $permissions[$value] = "1";
