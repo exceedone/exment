@@ -88,10 +88,10 @@ class StorageReleaseCommand extends Command
                 }
                 $targets[] = [$table, false];
             }
-        }
-        if (count($targets) === 0 && count($names) === 0) {
-            $this->info('no stuck initializing user table');
-            return 0;
+            if (count($targets) === 0) {
+                $this->info('no stuck initializing user table');
+                return 0;
+            }
         }
 
         foreach ($targets as [$table, $named]) {
