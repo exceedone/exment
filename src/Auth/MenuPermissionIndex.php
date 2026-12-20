@@ -11,8 +11,8 @@ use Exceedone\Exment\Model\CustomTable;
  * menu (a user of 3 organizations and 6 role groups: 79 menus times 20 and more permissions).
  *
  * A permission decides an endpoint from its role type, its plugin, its details and, for the
- * pages of a table, whether its table is the table of the endpoint (Permission::matchEndPointTable()),
- * nothing else of it. Two permissions the same in these give the same answer, so one of each is
+ * pages of a table (Permission::TABLE_MATCHED_ENDPOINTS), whether its table is the table of the
+ * endpoint (Permission::matchEndPointTable()), nothing else of it. Two permissions the same in these give the same answer, so one of each is
  * asked: the first of each group, in the order of the permissions (e.g. the 17 tables of a user,
  * with two or three kinds of details, are two or three questions, not 17).
  *
@@ -103,15 +103,22 @@ class MenuPermissionIndex
             return $this->permissions;
         }
 
-        // the tables a permission may be matched with (Permission::matchEndPointTable()): the table
-        // of the endpoint itself ("form", "view"... read as a table key), and the one of its part
-        // after "data/", "view/"... (hasPermissionByEndpoint() reads that part again)
-        $tables = [static::tableOf($endpoint)];
+        // the tables a permission may be matched with (Permission::matchEndPointTable()), only
+        // where a rule reads it (Permission::TABLE_MATCHED_ENDPOINTS): the endpoint itself when it
+        // is such a rule ("form", "view"... read as a table key), and the part after "data/",
+        // "view/"... (hasPermissionByEndpoint() reads that part with the rule of the first part).
+        // Not looked up for the other menus: a table not found is read from the database again.
+        $tables = [];
+        if (in_array($endpoint, Permission::TABLE_MATCHED_ENDPOINTS, true)) {
+            $tables[] = static::tableOf($endpoint);
+        }
         if (preg_match(Permission::tableEndpointPattern(), $endpoint, $matched)) {
             if (Permission::hasEndpointRule($matched[1])) {
                 return $this->permissions;
             }
-            $tables[] = static::tableOf($matched[2]);
+            if (in_array($matched[1], Permission::TABLE_MATCHED_ENDPOINTS, true)) {
+                $tables[] = static::tableOf($matched[2]);
+            }
         }
 
         $picked = [];

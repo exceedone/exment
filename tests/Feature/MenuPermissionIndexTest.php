@@ -359,6 +359,95 @@ class MenuPermissionIndexTest extends FeatureTestBase
     }
 
     /**
+     * Every case of Permission::hasPermissionByEndpoint() that reads the table of the permission
+     * (matchEndPointTable(), validateCustomValuePermission()) is in TABLE_MATCHED_ENDPOINTS: the
+     * groups ask the tables apart only for those.
+     */
+    public function testTheEndpointsThatReadTheTableAreListed(): void
+    {
+        $source = strval(file_get_contents(__DIR__ . '/../../src/Auth/Permission.php'));
+        $start = strpos($source, 'protected function hasPermissionByEndpoint(');
+        $this->assertNotFalse($start);
+        $end = strpos($source, 'protected function getEndPoint(', intval($start));
+        $this->assertNotFalse($end);
+        $body = substr($source, intval($start), intval($end) - intval($start));
+
+        $reading = [];
+        $labels = [];
+        $inBody = false;
+        foreach (preg_split('/\R/u', $body) ?: [] as $line) {
+            if (preg_match('/^\s*case\s+"([^"]*)"\s*:/', $line, $m)) {
+                if ($inBody) {
+                    $labels = [];
+                    $inBody = false;
+                }
+                $labels[] = $m[1];
+                continue;
+            }
+            if (trim($line) === '' || str_starts_with(trim($line), '//')) {
+                continue;
+            }
+            $inBody = true;
+            if (str_contains($line, 'matchEndPointTable(') || str_contains($line, 'validateCustomValuePermission(')) {
+                $reading = array_merge($reading, $labels);
+            }
+        }
+        $reading = array_values(array_unique($reading));
+        $this->assertContains('data', $reading);
+        $this->assertContains('view', $reading);
+        foreach ($reading as $label) {
+            $this->assertContains($label, Permission::TABLE_MATCHED_ENDPOINTS, "the case \"{$label}\" reads the table");
+        }
+    }
+
+    /**
+     * The queries of a page and of the left menu: not more with the groups than with every
+     * permission asked (a table looked up and not found is read from the database again).
+     */
+    public function testNoMoreQueries(): void
+    {
+        $count = function (\Closure $callback): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $callback();
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+            return $queries;
+        };
+        $results = [];
+        foreach ([TestDefine::TESTDATA_USER_LOGINID_USER1, TestDefine::TESTDATA_USER_LOGINID_ADMIN] as $loginId) {
+            // once before, so that both are counted with the caches warm
+            $this->login($loginId);
+            $this->get(admin_url(''))->assertOk();
+            foreach ([false, true] as $grouped) {
+                $user = $this->login($loginId);
+                MenuVisibility::groupPermissions($grouped);
+                // the menu alone: the permissions read first, as a page reads them before the menu
+                $user->allPermissions();
+                (new Menu())->toTree();
+                $menu = $count(function () use ($user) {
+                    MenuVisibility::forUser($user)->tree();
+                });
+                // a page with the menu
+                $this->login($loginId);
+                MenuVisibility::groupPermissions($grouped);
+                $page = $count(function () {
+                    $this->get(admin_url(''))->assertOk();
+                });
+                $results[$loginId][$grouped ? 'grouped' : 'every'] = ['menu' => $menu, 'page' => $page];
+            }
+        }
+        MenuVisibility::groupPermissions(true);
+        foreach ($results as $loginId => $result) {
+            $message = 'login user ' . $loginId . ': ' . json_encode($results);
+            $this->assertLessThanOrEqual($result['every']['menu'], $result['grouped']['menu'], $message);
+            $this->assertLessThanOrEqual($result['every']['page'], $result['grouped']['page'], $message);
+        }
+        fwrite(STDERR, "\nMenuPermissionIndexTest queries: " . json_encode($results) . "\n");
+    }
+
+    /**
      * The left menu uses the groups (not every permission for every menu).
      */
     public function testTheMenuUsesTheGroups(): void
