@@ -179,7 +179,7 @@ class StorageAutoIndexer
         $candidates = [];
         $usedByViews = static::columnsUsedByViews($table);
         foreach ($table->custom_columns_cache as $column) {
-            $entry = static::candidateOf($column, $usedByViews[(int)$column->id] ?? [], $leading, $columnsPresent, $keyMax);
+            $entry = self::candidateOf($column, $usedByViews[(int)$column->id] ?? [], $leading, $columnsPresent, $keyMax);
             if ($entry !== null) {
                 $candidates[] = $entry;
             }
@@ -358,7 +358,7 @@ class StorageAutoIndexer
         // 3. DDL outside any transaction, outcome from the actual schema
         $error = null;
         try {
-            static::createIndexDdl($db_table_name, $next, $claim['sqlsrv_mode']);
+            self::createIndexDdl($db_table_name, $next, $claim['sqlsrv_mode']);
         } catch (\Illuminate\Database\QueryException $ex) {
             $error = PhysicalSchemaManager::dbErrorCode($ex);
         }
@@ -488,7 +488,7 @@ class StorageAutoIndexer
             $family = PhysicalSchemaManager::driverFamily();
             $keyMax = $family === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_KEY_BYTES : PhysicalSchemaManager::MYSQL_MAX_KEY_BYTES;
             $engineMax = $family === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_INDEXES : PhysicalSchemaManager::MYSQL_MAX_INDEXES;
-            $entry = static::candidateOf($column, [], $leading, $columnsPresent, $keyMax);
+            $entry = self::candidateOf($column, [], $leading, $columnsPresent, $keyMax);
             if ($entry === null) {
                 return 'skipped:not_search_index';
             }
@@ -505,7 +505,7 @@ class StorageAutoIndexer
             }
             $error = null;
             try {
-                static::createIndexDdl($db_table_name, $entry, $sqlsrvMode);
+                self::createIndexDdl($db_table_name, $entry, $sqlsrvMode);
             } catch (\Illuminate\Database\QueryException $ex) {
                 $error = PhysicalSchemaManager::dbErrorCode($ex);
             }

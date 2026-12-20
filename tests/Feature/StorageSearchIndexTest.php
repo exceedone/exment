@@ -138,9 +138,11 @@ class StorageSearchIndexTest extends FeatureTestBase
         });
         $paginate = $table->searchValue($q, ['paginate' => true, 'maxCount' => 1000, 'searchDocument' => true]);
         $ran = $queries;
-        $found = collect($paginate->items())->map(function ($model) {
-            return strval($model->getValue('ti')) . '/' . strval($model->getValue('si'));
-        })->sort()->values()->all();
+        $found = [];
+        foreach ($paginate->items() as $model) {
+            $found[] = strval($model->getValue('ti')) . '/' . strval($model->getValue('si'));
+        }
+        sort($found);
         return [$found, $ran];
     }
 
