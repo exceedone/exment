@@ -640,9 +640,11 @@ class Menu extends AdminMenu implements Interfaces\TemplateImporterInterface
         // the rows of the menu, when a site caches them (MenuVisibility::cacheRowsWith())
         static::saved(function ($model) {
             MenuVisibility::forgetRows();
+            MenuVisibility::forgetTrees();
         });
         static::deleted(function ($model) {
             MenuVisibility::forgetRows();
+            MenuVisibility::forgetTrees();
         });
     }
 }

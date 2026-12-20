@@ -196,6 +196,28 @@ class MenuVisibility
     public static function addHideRule(callable $rule): void
     {
         static::$hideRules[] = $rule;
+        // the answers kept for the request and the left menus: the rule hides from now on
+        System::clearRequestSessionPrefix(static::ANSWERS_MEMO_KEY);
+        static::forgetTrees();
+    }
+
+    /**
+     * The key (a prefix) of the answers of the users kept for the request (isVisibleIn()).
+     */
+    public const ANSWERS_MEMO_KEY = 'menu_visibility_';
+
+    /**
+     * The key (a prefix) of the left menus kept for the request (tree()).
+     */
+    public const TREE_MEMO_KEY = 'menu_visibility_tree_';
+
+    /**
+     * Forget the left menus kept for the request (a menu saved or deleted, a rule added).
+     * System::clearRequestSession() forgets them too, with the answers of the users.
+     */
+    public static function forgetTrees(): void
+    {
+        System::clearRequestSessionPrefix(static::TREE_MEMO_KEY);
     }
 
     /**
@@ -206,6 +228,7 @@ class MenuVisibility
         static::$rowsRemember = null;
         static::$rowsForget = null;
         static::$hideRules = [];
+        static::forgetTrees();
     }
 
     /**
@@ -217,7 +240,35 @@ class MenuVisibility
      */
     public function tree(?array $tree = null): array
     {
-        return $this->filterTree($tree ?? (new Menu())->toTree());
+        if (isset($tree)) {
+            return $this->filterTree($tree);
+        }
+        // the left menu is asked several times on a page (the sidebar, the favorites, the menu of
+        // the site design...): read, put in a tree and gone through once in the request, for each
+        // user. Again when what it is made from may differ: the features, demo mode, the language
+        // and the page (the names of the menus), a menu saved (forgetTrees()), anything that
+        // clears the request session (a table, a view, a plugin, a role group or a setting saved)
+        $memoKey = $this->memoKey();
+        if (!isset($memoKey)) {
+            return $this->filterTree((new Menu())->toTree());
+        }
+        $key = static::TREE_MEMO_KEY . md5(strval(json_encode([
+            $memoKey,
+            // the features are for the login user (Feature management, nodes())
+            \Exment::getUserId(),
+            Features::settings(),
+            config('exment.features_locked'),
+            boolval(config('exment.demo_mode', false)),
+            app()->getLocale(),
+            request()->path(),
+        ])));
+        $kept = System::requestSession($key);
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $result = $this->filterTree((new Menu())->toTree());
+        System::setRequestSession($key, $result);
+        return $result;
     }
 
     /**
@@ -349,7 +400,7 @@ class MenuVisibility
         if (!isset($id) || $id === '') {
             return null;
         }
-        return 'menu_visibility_' . strval($id);
+        return static::ANSWERS_MEMO_KEY . strval($id);
     }
 
     /**
