@@ -326,17 +326,55 @@ class MenuVisibility
      */
     protected function filterTree(array $nodes, array $targetTables = [], bool $tablesOnly = false): array
     {
+        // the keys of the answers, worked out once for the whole tree (not again for each node
+        // and each of its parents)
+        return $this->filterSigned(static::signTree($nodes), $targetTables, $tablesOnly);
+    }
+
+    /**
+     * @param array<int, mixed> $nodes with their keys (signTree())
+     * @param array<int, string> $targetTables
+     * @return array<int, array<string, mixed>>
+     */
+    protected function filterSigned(array $nodes, array $targetTables, bool $tablesOnly): array
+    {
         $results = [];
         foreach ($nodes as $node) {
             if (!$this->isVisibleIn($node, $targetTables, $tablesOnly)) {
                 continue;
             }
+            if (is_array($node)) {
+                unset($node[static::SIGNATURE_KEY]);
+            }
             if (isset($node['children']) && is_array($node['children'])) {
-                $node['children'] = $this->filterTree($node['children'], $targetTables, $tablesOnly || $this->outsideGroup($node));
+                $node['children'] = $this->filterSigned($node['children'], $targetTables, $tablesOnly || $this->outsideGroup($node));
             }
             $results[] = $node;
         }
         return $results;
+    }
+
+    /**
+     * The key of the answer of each node of the tree (signatureOf()), put in the node while the
+     * tree is gone through, from the leaves up: each node is hashed once.
+     *
+     * @param array<int, mixed> $nodes
+     * @return array<int, mixed>
+     */
+    protected static function signTree(array $nodes): array
+    {
+        foreach ($nodes as $index => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (isset($node['children']) && is_array($node['children'])) {
+                $node['children'] = static::signTree($node['children']);
+            }
+            unset($node[static::SIGNATURE_KEY]);
+            $node[static::SIGNATURE_KEY] = static::signatureOf($node);
+            $nodes[$index] = $node;
+        }
+        return $nodes;
     }
 
     /**
@@ -377,16 +415,19 @@ class MenuVisibility
         if (!isset($memoKey)) {
             return $this->compute($item, $targetTables, $tablesOnly);
         }
-        $key = md5(strval(json_encode([static::signature($item), array_values($targetTables), $tablesOnly])));
+        $key = static::signatureOf($item) . '|' . implode(',', array_map('strval', $targetTables)) . '|' . ($tablesOnly ? '1' : '0');
+        // one object for the answers of the user in the request: read once, written into
+        // without copying the answers again (cleared with the request session)
         $memo = System::requestSession($memoKey);
-        if (is_array($memo) && array_key_exists($key, $memo)) {
+        if (!($memo instanceof \ArrayObject)) {
+            $memo = new \ArrayObject();
+            System::setRequestSession($memoKey, $memo);
+        }
+        if ($memo->offsetExists($key)) {
             return boolval($memo[$key]);
         }
         $result = $this->compute($item, $targetTables, $tablesOnly);
-        $memo = System::requestSession($memoKey);
-        $memo = is_array($memo) ? $memo : [];
         $memo[$key] = $result;
-        System::setRequestSession($memoKey, $memo);
         return $result;
     }
 
@@ -401,6 +442,40 @@ class MenuVisibility
             return null;
         }
         return static::ANSWERS_MEMO_KEY . strval($id);
+    }
+
+    /**
+     * The key in a node of the hash of its signature (signTree()); taken out of the nodes returned.
+     */
+    protected const SIGNATURE_KEY = '__menu_visibility_signature';
+
+    /**
+     * The hash of the signature of a menu: the one put in it by signTree(), else worked out (the
+     * hashes of its children in it, so the same menu has the same hash either way).
+     *
+     * @param array<string, mixed> $item
+     */
+    protected static function signatureOf(array $item): string
+    {
+        if (isset($item[static::SIGNATURE_KEY]) && is_string($item[static::SIGNATURE_KEY])) {
+            return $item[static::SIGNATURE_KEY];
+        }
+        $children = null;
+        if (array_key_exists('children', $item)) {
+            $children = [];
+            foreach (static::children($item) as $child) {
+                $children[] = is_array($child) ? static::signatureOf($child) : $child;
+            }
+        }
+        return md5(strval(json_encode([
+            array_get($item, 'id'),
+            array_get($item, 'uri'),
+            array_get($item, 'menu_type'),
+            array_get($item, 'menu_name'),
+            array_get($item, 'table_name'),
+            array_get($item, 'options'),
+            $children,
+        ])));
     }
 
     /**
