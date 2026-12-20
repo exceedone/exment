@@ -766,6 +766,13 @@ class MenuVisibilityTest extends FeatureTestBase
             }
             $this->assertSame($calls, CountingMenuVisibility::$calls, "user $loginId: not gone through again");
             $this->assertSame($computed, CountingMenuVisibility::$computed);
+            // a menu asked by itself (the nodes of the tree as read again, not hashed beforehand):
+            // the same key as in the tree, nothing decided again, and no key left in the tree
+            foreach ((new Menu())->toTree() as $node) {
+                $visibility->isVisible($node);
+            }
+            $this->assertSame($computed, CountingMenuVisibility::$computed, "user $loginId: the same answers");
+            $this->assertStringNotContainsString('__menu_visibility_signature', strval(json_encode($tree)));
             fwrite(STDERR, sprintf("\n[menu memo] user %s: %d nodes, isVisibleIn %d calls / %d decided for 6 left menus\n", $loginId, $size, CountingMenuVisibility::$calls, CountingMenuVisibility::$computed));
         }
     }
