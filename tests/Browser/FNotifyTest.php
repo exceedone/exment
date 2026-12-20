@@ -102,7 +102,7 @@ class FNotifyTest extends ExmentKitTestCase
         /** @var CustomValue $mail_template */
         $mail_template = Model\CustomTable::getEloquent(Enums\SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', 'test_template_1')
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), 'test_template_1')
             ->first();
 
         // post notify

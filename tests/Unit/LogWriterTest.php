@@ -67,7 +67,7 @@ class LogWriterTest extends UnitTestBase
         $request = Request::create('/admin/auth/login', 'POST', ['username' => 'nobody'], [], [], ['REMOTE_ADDR' => '203.0.113.9', 'HTTP_USER_AGENT' => 'TestAgent/2.0']);
         $this->app->instance('request', $request);
         $user = LoginUser::whereHas('base_user', function ($query) {
-            $query->where('value->user_code', TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $query->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         })->first() ?? LoginUser::first();
         $this->assertNotNull($user);
         $last = intval(LoginLog::query()->max('id'));

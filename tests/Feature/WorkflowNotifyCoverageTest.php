@@ -141,7 +141,7 @@ class WorkflowNotifyCoverageTest extends FeatureTestBase
     {
         $template = CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', $mail_key_name)
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mail_key_name)
             ->first();
         if ($template === null) {
             $this->fail("the test data must have the {$mail_key_name} mail template");

@@ -57,7 +57,7 @@ foreach ([$parent, $child] as $t) {
 
 // the user table row (base user) whose code is user2; NOT the login_users.id (user1 is 2, user2 is 3)
 $userTable = CustomTable::getEloquent(SystemTableName::USER);
-$u2 = $userTable->getValueModel()->where('value->user_code', 'user2')->first();
+$u2 = $userTable->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user2')->first();
 if (!isset($u2)) {
     fwrite(STDERR, "refused: user2 not found\n");
     return;

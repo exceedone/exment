@@ -64,7 +64,7 @@ class MailSendLogUserTest extends FeatureTestBase
      */
     protected function log(string $subject)
     {
-        $log = getModelName(SystemTableName::MAIL_SEND_LOG)::query()->where('value->mail_subject', $subject)->first();
+        $log = getModelName(SystemTableName::MAIL_SEND_LOG)::query()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_SEND_LOG, 'mail_subject'), $subject)->first();
         $this->assertNotNull($log, 'the row of ' . $subject);
         return $log;
     }

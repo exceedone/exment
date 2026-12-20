@@ -89,7 +89,7 @@ class SafetyCheckTargetTest extends FeatureTestBase
 
     protected function organizationId(string $code): int
     {
-        $id = getModelName(SystemTableName::ORGANIZATION)::query()->where('value->organization_code', $code)->value('id');
+        $id = getModelName(SystemTableName::ORGANIZATION)::query()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, 'organization_code'), $code)->value('id');
         $this->assertNotNull($id, "Fixture: organization $code is required.");
         return (int) $id;
     }
@@ -137,7 +137,7 @@ class SafetyCheckTargetTest extends FeatureTestBase
     protected function usersWithCodeLike(string $like): array
     {
         return $this->sorted(getModelName(SystemTableName::USER)::query()
-            ->where('value->user_code', 'like', '%' . $like . '%')->pluck('id')->all());
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'like', '%' . $like . '%')->pluck('id')->all());
     }
 
     public function testEmptySettingsSendToEveryUser(): void

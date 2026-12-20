@@ -8,6 +8,7 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Validator\ExmentCustomValidator;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 class LoginUserProvider extends ProviderBase
 {
@@ -65,7 +66,16 @@ class LoginUserProvider extends ProviderBase
             // if exists, firstOrNew
             else {
                 //*Replace "." to "->" for json value
-                $model = $modelName::withTrashed()->firstOrNew([str_replace(".", "->", $this->primary_key) => $primary_value]);
+                $attributeKey = str_replace(".", "->", $this->primary_key);
+                // a value column ("value.user_code"): looked up by the key of the column (ValueKey: the typed column
+                // of a user table without the JSON copy of the single-valued columns, else the JSON path as before);
+                // a user not found is made as before, with the key in its JSON value
+                if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/', strval($this->primary_key), $matches)) {
+                    $model = $modelName::withTrashed()->where(ValueKey::of(SystemTableName::USER, $matches[1]), $primary_value)->first()
+                        ?? $modelName::query()->newModelInstance([$attributeKey => $primary_value]);
+                } else {
+                    $model = $modelName::withTrashed()->firstOrNew([$attributeKey => $primary_value]);
+                }
             }
             if (!isset($model)) {
                 continue;

@@ -219,7 +219,7 @@ class AccountInactivityTest extends FeatureTestBase
             $ids[$name] = intval($org->id);
         }
         \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION))->where('id', $ids['lower'])
-            ->update(['value->parent_organization' => strval($ids['upper'])]);
+            ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, 'parent_organization') => strval($ids['upper'])]);
         $pivot = \Exceedone\Exment\Model\CustomRelation::getRelationNameByTables(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, \Exceedone\Exment\Enums\SystemTableName::USER);
         \DB::table($pivot)->where('child_id', $user->base_user_id)->delete();
         \DB::table($pivot)->insert(['parent_id' => $ids['lower'], 'child_id' => $user->base_user_id]);
@@ -355,7 +355,7 @@ class AccountInactivityTest extends FeatureTestBase
 
     protected function leaveOn(LoginUser $login, string $date): void
     {
-        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $login->base_user_id)->update(['value->leave_date' => $date]);
+        \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $login->base_user_id)->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'leave_date') => $date]);
     }
 
     public function testTheLeavingDayItselfIsNotPastAnyFormOfDate(): void
@@ -409,10 +409,10 @@ class AccountInactivityTest extends FeatureTestBase
         $this->assertArrayHasKey('leave_date', AccountInactivity::dateColumns());
         $user = $this->user1();
         \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $user->base_user_id)
-            ->update(['value->leave_date' => Carbon::yesterday()->toDateString()]);
+            ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'leave_date') => Carbon::yesterday()->toDateString()]);
         $other = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
         \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $other->base_user_id)
-            ->update(['value->leave_date' => Carbon::tomorrow()->toDateString()]);
+            ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'leave_date') => Carbon::tomorrow()->toDateString()]);
 
         // listed: shown, not stopped
         AccountInactivity::save(['leave_column' => 'leave_date', 'leave_action' => 'list']);
@@ -439,7 +439,7 @@ class AccountInactivityTest extends FeatureTestBase
         $admin = $this->admin();
         System::system_admin_users([intval($admin->base_user_id)]);
         \DB::table(getDBTableName(\Exceedone\Exment\Enums\SystemTableName::USER))->where('id', $admin->base_user_id)
-            ->update(['value->leave_date' => Carbon::yesterday()->toDateString()]);
+            ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'leave_date') => Carbon::yesterday()->toDateString()]);
         System::clearCache();
         System::clearRequestSession();
         AccountInactivity::run();

@@ -108,7 +108,7 @@ class LogManagementTest extends UnitTestBase
         $request = Request::create('/admin/auth/login', 'POST', ['username' => 'nobody'], [], [], ['REMOTE_ADDR' => '203.0.113.7', 'HTTP_USER_AGENT' => 'TestAgent/1.0']);
         $this->app->instance('request', $request);
         $user = LoginUser::whereHas('base_user', function ($query) {
-            $query->where('value->user_code', TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $query->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         })->first() ?? LoginUser::first();
         $this->assertNotNull($user);
 
@@ -143,7 +143,7 @@ class LogManagementTest extends UnitTestBase
     public function testTheLockoutIsForTheAccount(): void
     {
         $user = LoginUser::whereHas('base_user', function ($query) {
-            $query->where('value->user_code', 'admin');
+            $query->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin');
         })->first();
         $this->assertNotNull($user);
 
@@ -226,7 +226,7 @@ class LogManagementTest extends UnitTestBase
     {
         $this->assertContains(Permission::AUDIT, Permission::SYSTEM_ROLE_PERMISSIONS);
         $admin = LoginUser::whereHas('base_user', function ($query) {
-            $query->where('value->user_code', TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $query->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         })->first();
         if (isset($admin)) {
             $this->assertTrue(Permission::canAudit($admin), 'a system administrator');

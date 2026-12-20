@@ -81,7 +81,7 @@ class NotifyTemplateTest extends UnitTestBase
         $due = CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'due', 'column_view_name' => 'due', 'column_type' => ColumnType::DATE, 'options' => []]);
         $owner = CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'owner', 'column_view_name' => 'owner', 'column_type' => ColumnType::USER, 'options' => []]);
         System::clearCache();
-        $mail = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', MailKeyName::TIME_NOTIFY)->first();
+        $mail = getModelName(SystemTableName::MAIL_TEMPLATE)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::TIME_NOTIFY)->first();
         $notify = $this->makeNotify($table, $due, $owner, $mail ? intval($mail->id) : null);
 
         $items = NotifyTemplate::export(['notify_template_test'], []);

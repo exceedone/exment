@@ -215,8 +215,8 @@ class SystemTablesColumnTest extends FeatureTestBase
         $user->save();
         $this->assertSame('after', getModelName(SystemTableName::USER)::findOrFail($user->id)->getValue('user_name'));
         // found by its code and its e-mail (the login, the import, the SSO), as on a JSON table
-        $this->assertSame(intval($user->id), intval(getModelName(SystemTableName::USER)::where('value->email', 'systables_user@example.com')->value('id')));
-        $this->assertSame(intval($user->id), intval(getModelName(SystemTableName::USER)::where('value->user_code', 'systables_user')->value('id')));
+        $this->assertSame(intval($user->id), intval(getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'email'), 'systables_user@example.com')->value('id')));
+        $this->assertSame(intval($user->id), intval(getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'systables_user')->value('id')));
 
         $this->assertTypedColumnsFollowTheJson($orgTable, [$parent->id, $other->id, $child->id]);
         $this->assertTypedColumnsFollowTheJson($userTable, [$user->id]);
@@ -233,7 +233,7 @@ class SystemTablesColumnTest extends FeatureTestBase
     public function testTheMailTemplatesAreFoundByTheirKey(): void
     {
         foreach ([MailKeyName::CREATE_USER, MailKeyName::RESET_PASSWORD, MailKeyName::RESET_PASSWORD_ADMIN] as $key) {
-            $template = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $key)->first();
+            $template = getModelName(SystemTableName::MAIL_TEMPLATE)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $key)->first();
             $this->assertNotNull($template, $key);
             $this->assertNotEmpty($template->getValue('mail_subject'), $key);
         }

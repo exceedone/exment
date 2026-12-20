@@ -191,7 +191,7 @@ class ImportCommentFileCommandTest extends FeatureTestBase
         $this->assertStringContainsString(SystemTableName::COMMENT . '.csv', $output);
         System::clearRequestSession();
         $this->assertSame(1, \DB::table(getDBTableName($this->commentTable()))
-            ->where('value->comment_detail', $detail)
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::COMMENT, 'comment_detail'), $detail)
             ->count(), $output);
     }
 }

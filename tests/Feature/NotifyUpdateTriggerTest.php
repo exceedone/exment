@@ -46,7 +46,7 @@ class NotifyUpdateTriggerTest extends ApiTestBase
         $this->assertInstanceOf(LoginUser::class, $admin);
         $this->be($admin);
 
-        $user1 = getModelName(SystemTableName::USER)::where('value->user_code', 'user1')->first();
+        $user1 = getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')->first();
         $this->assertNotNull($user1);
         $this->user1 = $user1;
 

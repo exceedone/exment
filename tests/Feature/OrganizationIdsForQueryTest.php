@@ -84,7 +84,7 @@ class OrganizationIdsForQueryTest extends FeatureTestBase
         }
         foreach ([['b', 'a'], ['c', 'b'], ['d', 'c'], ['e', 'f'], ['f', 'e']] as [$child, $parent]) {
             \DB::table(getDBTableName(SystemTableName::ORGANIZATION))->where('id', $ids[$child])
-                ->update(['value->' . $columnName => strval($ids[$parent])]);
+                ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(SystemTableName::ORGANIZATION, $columnName) => strval($ids[$parent])]);
         }
         $this->assertNotEmpty($indexName);
 
@@ -125,7 +125,7 @@ class OrganizationIdsForQueryTest extends FeatureTestBase
         }
         foreach ([['a', 'b'], ['b', 'a'], ['c', 'a'], ['d', 'd'], ['e', 'd']] as [$child, $parent]) {
             \DB::table(getDBTableName(SystemTableName::ORGANIZATION))->where('id', $ids[$child])
-                ->update(['value->' . $columnName => strval($ids[$parent])]);
+                ->update([\Exceedone\Exment\Services\Storage\ValueKey::of(SystemTableName::ORGANIZATION, $columnName) => strval($ids[$parent])]);
         }
 
         $userId = $this->userIds()[0];

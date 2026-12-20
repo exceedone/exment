@@ -99,7 +99,7 @@ class ChatworkNotifyTest extends UnitTestBase
         $this->fakeOk();
         $table = CustomTable::getEloquent('custom_value_edit_all');
         $userModel = getModelName(SystemTableName::USER);
-        $admin = $userModel::withoutGlobalScopes()->where('value->user_code', 'admin')->first();
+        $admin = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')->first();
         \Auth::guard('admin')->login(LoginUser::where('base_user_id', $admin->id)->first());
 
         $notify = new Notify();
@@ -170,8 +170,8 @@ class ChatworkNotifyTest extends UnitTestBase
         System::clearCache();
 
         $userModel = getModelName(SystemTableName::USER);
-        $admin = $userModel::withoutGlobalScopes()->where('value->user_code', 'admin')->first();
-        $other = $userModel::withoutGlobalScopes()->where('value->user_code', '!=', 'admin')->first();
+        $admin = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')->first();
+        $other = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), '!=', 'admin')->first();
         // in memory only: the Chatwork account id of the user
         $admin->setValue('user_code', '4242');
         $other->setValue('user_code', 'not-a-number');

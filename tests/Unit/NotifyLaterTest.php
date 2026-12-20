@@ -125,7 +125,7 @@ class NotifyLaterTest extends UnitTestBase
         config(['exment.notify_mode' => $mode]);
         $userModel = getModelName(SystemTableName::USER);
         $byCode = function ($code) use ($userModel): CustomValue {
-            return $userModel::withoutGlobalScopes()->where('value->user_code', $code)->first();
+            return $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), $code)->first();
         };
         $actor = $byCode('admin');
         $user1 = $byCode('user1');
