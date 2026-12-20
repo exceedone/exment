@@ -149,6 +149,18 @@ class Features
     protected static ?array $settingsMemo = null;
 
     /**
+     * core() as it was made, with what it was made for (whether the server offers the typed
+     * columns): made once, not again for each feature a plugin registers and each time the
+     * definitions are made again (53 times in one request of a site with 7 plugins).
+     *
+     * @var array{0: string, 1: array<string, array<string, mixed>>}|null
+     */
+    protected static ?array $coreMemo = null;
+
+    /** How many times core() was made (for the tests). */
+    protected static int $coreBuilds = 0;
+
+    /**
      * The features of Exment itself (the file server when Exment has it).
      *
      * - endpoints: the first part of the URL after the prefix of the admin
@@ -158,6 +170,22 @@ class Features
      * @return array<string, array<string, mixed>>
      */
     public static function core(): array
+    {
+        // what the list depends on besides the code: the server switch of the typed columns
+        $for = Storage\ConversionSwitch::serverEnabled() ? 'conversion' : '';
+        if (static::$coreMemo !== null && static::$coreMemo[0] === $for) {
+            return static::$coreMemo[1];
+        }
+        $core = static::makeCore();
+        static::$coreBuilds++;
+        static::$coreMemo = [$for, $core];
+        return $core;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    protected static function makeCore(): array
     {
         $core = [];
         if (class_exists('\Exceedone\Exment\Services\FileServer\Library')) {
@@ -1305,6 +1333,7 @@ class Features
         }
         static::$pluginsBooted = false;
         static::$definitions = null;
+        static::$coreMemo = null;
     }
 
     /**
@@ -1848,5 +1877,6 @@ class Features
         static::$definitions = null;
         static::$pluginsBooted = false;
         static::$settingsMemo = null;
+        static::$coreMemo = null;
     }
 }

@@ -715,4 +715,132 @@ class MenuVisibilityTest extends FeatureTestBase
         }
         $this->assertNotContains('mvis-gone-table', $all);
     }
+
+    /**
+     * The number of the nodes of the left menu (the groups and the menus in them).
+     *
+     * @param array<int, mixed> $nodes
+     */
+    protected function countNodes(array $nodes): int
+    {
+        $count = 0;
+        foreach ($nodes as $node) {
+            $count++;
+            if (is_array($node) && isset($node['children']) && is_array($node['children'])) {
+                $count += $this->countNodes($node['children']);
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * The left menu is worked out once in a request, for each user (the sidebar, the favorites and
+     * the menu of the site design ask for it on every page): each menu is decided at most once,
+     * and the left menu asked again is not gone through again.
+     */
+    public function testTheLeftMenuIsWorkedOutOnceInTheRequest(): void
+    {
+        $this->setFeatures(['studio' => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
+        foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER1, TestDefine::TESTDATA_USER_LOGINID_USER2] as $loginId) {
+            $user = $this->login($loginId);
+            $expected = $this->leftMenu($user);
+            System::clearRequestSession();
+            CountingMenuVisibility::$calls = 0;
+            CountingMenuVisibility::$computed = 0;
+
+            $size = $this->countNodes((new Menu())->toTree());
+            System::clearRequestSession();
+            $visibility = new CountingMenuVisibility($user);
+            $tree = $visibility->tree();
+            $calls = CountingMenuVisibility::$calls;
+            $computed = CountingMenuVisibility::$computed;
+            $this->assertSame($expected, $this->treeTitles($tree), "user $loginId");
+            $this->assertGreaterThan(0, $computed);
+            $this->assertLessThanOrEqual($size, $computed, "user $loginId: each menu decided at most once ($computed of $size)");
+
+            // asked again in the request (the sidebar, the favorites...): the same, not gone through again
+            foreach (range(1, 5) as $i) {
+                $this->assertSame($tree, (new CountingMenuVisibility($user))->tree());
+                $this->assertSame($tree, app(\Exceedone\Exment\Exment::class)->menu());
+            }
+            $this->assertSame($calls, CountingMenuVisibility::$calls, "user $loginId: not gone through again");
+            $this->assertSame($computed, CountingMenuVisibility::$computed);
+            fwrite(STDERR, sprintf("\n[menu memo] user %s: %d nodes, isVisibleIn %d calls / %d decided for 6 left menus\n", $loginId, $size, CountingMenuVisibility::$calls, CountingMenuVisibility::$computed));
+        }
+    }
+
+    /**
+     * What changes in the request is seen in the left menu: a menu saved, a rule added, demo
+     * mode, the features (saved: the request session is cleared), the permissions (after
+     * System::clearRequestSession(), as the answers of the users), another user.
+     */
+    public function testTheLeftMenuSeesAChangeInTheRequest(): void
+    {
+        $this->setFeatures(['studio' => ['enabled' => true, 'role_groups' => null, 'menu' => true]]);
+        $admin = $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $titles = function ($user = null) {
+            return $this->treeTitles(MenuVisibility::forUser($user)->tree());
+        };
+        $this->assertContains('mvis-ext', $titles());
+        $this->assertContains('mvis-sys-backup', $titles());
+
+        // a menu saved
+        $menu = Menu::where('menu_name', 'mvis_ext')->firstOrFail();
+        $menu->title = 'mvis-ext-renamed';
+        $menu->save();
+        $this->assertContains('mvis-ext-renamed', $titles());
+        $this->assertNotContains('mvis-ext', $titles());
+
+        // demo mode
+        config(['exment.demo_mode' => true]);
+        $this->assertNotContains('mvis-sys-backup', $titles());
+        config(['exment.demo_mode' => false]);
+        $this->assertContains('mvis-sys-backup', $titles());
+
+        // a rule
+        MenuVisibility::addHideRule(function (array $item, LoginUser $user) {
+            return array_get($item, 'menu_name') === 'mvis_table';
+        });
+        $this->assertNotContains('mvis-table', $titles());
+
+        // a feature turned off
+        Features::save(['studio' => ['enabled' => false, 'role_groups' => null, 'menu' => true]]);
+        $this->assertNotContains('mvis-sys-studio', $titles());
+
+        // another user in the same request: his own
+        $user1 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $user2 = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertContains('mvis-limited-ext', $titles($user1));
+        $this->assertNotContains('mvis-limited-ext', $titles($user2));
+        $this->assertContains('mvis-limited-ext', $titles($admin));
+
+        // the permissions: user1 taken out of the role group of the group, then the request session cleared
+        RoleGroupUserOrganization::where('role_group_id', $this->roleGroupId)->delete();
+        System::clearRequestSession();
+        $this->assertNotContains('mvis-limited-ext', $titles($user1));
+    }
+}
+
+/**
+ * MenuVisibility that counts how often a menu is asked (isVisibleIn) and decided (compute).
+ */
+class CountingMenuVisibility extends MenuVisibility
+{
+    /** @var int */
+    public static $calls = 0;
+
+    /** @var int */
+    public static $computed = 0;
+
+    protected function isVisibleIn($item, array $targetTables, bool $tablesOnly): bool
+    {
+        static::$calls++;
+        return parent::isVisibleIn($item, $targetTables, $tablesOnly);
+    }
+
+    protected function compute(array $item, array $targetTables, bool $tablesOnly = false): bool
+    {
+        static::$computed++;
+        return parent::compute($item, $targetTables, $tablesOnly);
+    }
 }
