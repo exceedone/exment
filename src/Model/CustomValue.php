@@ -200,8 +200,15 @@ abstract class CustomValue extends ModelBase
                 $divergent = \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($this, $storage);
                 if (count($divergent) > 0) {
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $divergent) . ')');
+                    // the screen says so, and what repairs it: a save cannot (it is this save that is refused), the
+                    // command can, once an administrator decides which side is right (exment:storage-clean --repair --take)
+                    $replace = ['id' => strval($this->id), 'table' => strval($table->table_name), 'columns' => implode(', ', $divergent)];
+                    $message = strval(exmtrans('storage_conversion.message_row_changed_outside', $replace));
+                    if ($storage->state() === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ) {
+                        $message .= ' ' . strval(exmtrans('storage_conversion.message_row_changed_outside_repair', $replace));
+                    }
                     throw new \Exceedone\Exment\Exceptions\StorageConversionException(
-                        "write refused: row {$this->id} of table {$table->table_name} has a value in its JSON that differs from its typed column (" . implode(', ', $divergent) . '); it was changed outside Exment',
+                        $message,
                         ['table' => $table->table_name, 'id' => $this->id, 'columns' => $divergent]
                     );
                 }
