@@ -179,48 +179,10 @@ class StorageAutoIndexer
         $candidates = [];
         $usedByViews = static::columnsUsedByViews($table);
         foreach ($table->custom_columns_cache as $column) {
-            $type = PhysicalColumnType::of($column);
-            $usedBy = $usedByViews[(int)$column->id] ?? [];
-            if (!static::sortable($column)) {
-                // Exment never applies a view sort on a column it cannot sort by (CustomItem::sortable(),
-                // ColumnItem::setQuerySort): an index for that sort would never be read
-                $usedBy = array_values(array_diff($usedBy, ['sort']));
+            $entry = static::candidateOf($column, $usedByViews[(int)$column->id] ?? [], $leading, $columnsPresent, $keyMax);
+            if ($entry !== null) {
+                $candidates[] = $entry;
             }
-            $source = $column->index_enabled ? 'setting' : 'view';
-            $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
-                'source' => $source, 'used_by' => $usedBy,
-                'shape' => 'single', 'cardinality' => null,
-                'soft_delete' => isset($columnsPresent[self::SOFT_DELETE_COLUMN])];
-            if (!$column->index_enabled && empty($usedBy)) {
-                continue; // the index setting is on, or a view of the table uses the column (a sort only if sortable)
-            }
-            if ($type === null) {
-                $entry['status'] = 'excluded_multivalue_or_unsupported';
-            } elseif (!PhysicalQueryRouting::isRoutedType($type) && !PhysicalTextSearch::enabled()) {
-                $entry['status'] = 'excluded_not_routed';
-            } elseif (static::keyBytesOf($type) === null || static::keyBytesOf($type) > $keyMax) {
-                $entry['status'] = 'excluded_key_type';
-            } else {
-                if (PhysicalTextSearch::isTextType($type)) {
-                    // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
-                    // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
-                    $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
-                    $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
-                }
-                $pcol = PhysicalNaming::stagingColumn($column);
-                $entry['staging_column'] = $pcol;
-                $entry['index_name'] = PhysicalNaming::stagingIndex($column);
-                if (!isset($columnsPresent[$pcol])) {
-                    $entry['status'] = 'excluded_column_missing';
-                } elseif (in_array($entry['index_name'], $leading[$pcol] ?? [], true)) {
-                    $entry['status'] = 'present';
-                } elseif (!empty($leading[$pcol])) {
-                    $entry['status'] = 'equivalent_exists';
-                } else {
-                    $entry['status'] = 'candidate';
-                }
-            }
-            $candidates[] = $entry;
         }
         $candidates = $this->applyCardinality($db_table_name, $candidates);
         // made in this order: the search-index columns, the others (stable within each)
@@ -265,6 +227,60 @@ class StorageAutoIndexer
             'candidates' => $candidates,
             'generated' => $generated,
         ];
+    }
+
+    /**
+     * The entry of plan() for one column, or null when the column is no candidate at all (neither its index setting on
+     * nor used by a view).
+     *
+     * @param array<int, string> $usedBy what the views of the table use the column for (columnsUsedByViews())
+     * @param array<string, array<int, string>> $leading column => the indexes whose first column it is
+     * @param array<string, bool> $columnsPresent the columns of the table
+     * @return array<string, mixed>|null
+     */
+    private static function candidateOf(CustomColumn $column, array $usedBy, array $leading, array $columnsPresent, int $keyMax): ?array
+    {
+        $type = PhysicalColumnType::of($column);
+        if (!static::sortable($column)) {
+            // Exment never applies a view sort on a column it cannot sort by (CustomItem::sortable(),
+            // ColumnItem::setQuerySort): an index for that sort would never be read
+            $usedBy = array_values(array_diff($usedBy, ['sort']));
+        }
+        $source = $column->index_enabled ? 'setting' : 'view';
+        $entry = ['column' => (string)$column->column_name, 'staging_column' => null, 'index_name' => null, 'status' => null,
+            'source' => $source, 'used_by' => $usedBy,
+            'shape' => 'single', 'cardinality' => null,
+            'soft_delete' => isset($columnsPresent[self::SOFT_DELETE_COLUMN])];
+        if (!$column->index_enabled && empty($usedBy)) {
+            return null; // the index setting is on, or a view of the table uses the column (a sort only if sortable)
+        }
+        if ($type === null) {
+            $entry['status'] = 'excluded_multivalue_or_unsupported';
+        } elseif (!PhysicalQueryRouting::isRoutedType($type) && !PhysicalTextSearch::enabled()) {
+            $entry['status'] = 'excluded_not_routed';
+        } elseif (static::keyBytesOf($type) === null || static::keyBytesOf($type) > $keyMax) {
+            $entry['status'] = 'excluded_key_type';
+        } else {
+            if (PhysicalTextSearch::isTextType($type)) {
+                // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
+                // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
+                $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
+                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
+            }
+            $pcol = PhysicalNaming::stagingColumn($column);
+            $entry['staging_column'] = $pcol;
+            $entry['index_name'] = PhysicalNaming::stagingIndex($column);
+            if (!isset($columnsPresent[$pcol])) {
+                $entry['status'] = 'excluded_column_missing';
+            } elseif (in_array($entry['index_name'], $leading[$pcol] ?? [], true)) {
+                $entry['status'] = 'present';
+            } elseif (!empty($leading[$pcol])) {
+                $entry['status'] = 'equivalent_exists';
+            } else {
+                $entry['status'] = 'candidate';
+            }
+        }
+        return $entry;
     }
 
     /**
@@ -342,31 +358,7 @@ class StorageAutoIndexer
         // 3. DDL outside any transaction, outcome from the actual schema
         $error = null;
         try {
-            if ($claim['sqlsrv_mode'] === 'online') {
-                // SQL Server: ONLINE = ON keeps the table readable/writable while the index builds
-                $grammar = DB::connection()->getQueryGrammar();
-                DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name) {
-                    DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
-                        . ' (' . implode(', ', array_map([$grammar, 'wrap'], static::indexColumns($next))) . ') WITH (ONLINE = ON)');
-                });
-            } elseif (!empty($next['prefix'])) {
-                // a mediumtext typed column: an index on its first characters (the Blueprint has no prefix length)
-                $grammar = DB::connection()->getQueryGrammar();
-                $columns = [];
-                foreach (static::indexColumns($next) as $i => $c) {
-                    $columns[] = $grammar->wrap($c) . ($i === 0 ? '(' . intval($next['prefix']) . ')' : '');
-                }
-                DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name, $columns) {
-                    DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
-                        . ' (' . implode(', ', $columns) . ')');
-                });
-            } else {
-                DdlLockTimeout::run(function () use ($db_table_name, $next) {
-                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
-                        $blueprint->index(static::indexColumns($next), $next['index_name']);
-                    });
-                });
-            }
+            static::createIndexDdl($db_table_name, $next, $claim['sqlsrv_mode']);
         } catch (\Illuminate\Database\QueryException $ex) {
             $error = PhysicalSchemaManager::dbErrorCode($ex);
         }
@@ -384,6 +376,149 @@ class StorageAutoIndexer
         }
         $this->finish($runId, $next, 'failed', $error ?? 'not_created');
         return ['outcome' => 'failed', 'reason' => $error ?? 'not_created', 'index_name' => $next['index_name'], 'remaining' => $this->remaining($table)];
+    }
+
+    /**
+     * The CREATE INDEX of an entry of plan() (indexColumns(); a mediumtext typed column by its first characters; SQL
+     * Server ONLINE when $sqlsrvMode is 'online'), with the short lock wait. Outside any transaction.
+     *
+     * @param array<string, mixed> $next
+     */
+    private static function createIndexDdl(string $db_table_name, array $next, ?string $sqlsrvMode): void
+    {
+        if ($sqlsrvMode === 'online') {
+            // SQL Server: ONLINE = ON keeps the table readable/writable while the index builds
+            $grammar = DB::connection()->getQueryGrammar();
+            DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name) {
+                DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
+                    . ' (' . implode(', ', array_map([$grammar, 'wrap'], static::indexColumns($next))) . ') WITH (ONLINE = ON)');
+            });
+        } elseif (!empty($next['prefix'])) {
+            // a mediumtext typed column: an index on its first characters (the Blueprint has no prefix length)
+            $grammar = DB::connection()->getQueryGrammar();
+            $columns = [];
+            foreach (static::indexColumns($next) as $i => $c) {
+                $columns[] = $grammar->wrap($c) . ($i === 0 ? '(' . intval($next['prefix']) . ')' : '');
+            }
+            DdlLockTimeout::run(function () use ($grammar, $next, $db_table_name, $columns) {
+                DB::statement('CREATE INDEX ' . $grammar->wrap($next['index_name']) . ' ON ' . $grammar->wrapTable($db_table_name)
+                    . ' (' . implode(', ', $columns) . ')');
+            });
+        } else {
+            DdlLockTimeout::run(function () use ($db_table_name, $next) {
+                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($next) {
+                    $blueprint->index(static::indexColumns($next), $next['index_name']);
+                });
+            });
+        }
+    }
+
+    /**
+     * The indexes of the typed columns of the search index (index_enabled) of a table reading physical, made now when
+     * missing (ensureSearchIndex() for each): a table just published (PhysicalTableInitializer), a table without the
+     * JSON copy (cleaned) that the index jobs do not serve, exment:storage-reindex.
+     *
+     * @return array<string, string> column name => outcome of ensureSearchIndex()
+     */
+    public function ensureSearchIndexes(CustomTable $table): array
+    {
+        $out = [];
+        // read now: a table just made has columns its cached list may not have yet
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+                continue;
+            }
+            $out[(string)$column->column_name] = $this->ensureSearchIndex($table, $column);
+        }
+        return $out;
+    }
+
+    /**
+     * The index of the typed column of one column of the search index (index_enabled, single-valued), made now when
+     * the table reads physical (physical_read, cleaned) and the typed column has none: the free word search, the
+     * search by a column and the sort of the column read it (`LIKE 'word%'`, `= ?`) instead of every row. Without it
+     * a table whose typed columns are read (a new table physical only, the default of 8.0; a table whose index jobs
+     * have not run) read every row once for each column of the search index.
+     *
+     * The same index as the index jobs make (plan(), indexColumns(): the typed column, deleted_at, id; a mediumtext
+     * by its first 255 characters; a varchar(768) alone), bounded by the engine limit and the budget (when one is
+     * set). The column with few values is not estimated here (the column is new or the table small; the index job and
+     * exment:storage-reindex bring it to the mode later). Never refuses the change that called it: a failure (a busy
+     * table, a refusal of the database) is written to the log and exment:storage-reindex makes the index later.
+     *
+     * @return string created | present | skipped:<reason> | failed:<reason>
+     */
+    public function ensureSearchIndex(CustomTable $table, CustomColumn $column): string
+    {
+        if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+            return 'skipped:not_search_index';
+        }
+        try {
+            if (!DriverSupport::supports(DriverSupport::AUTO_INDEX)) {
+                return 'skipped:driver';
+            }
+            $sqlsrvMode = static::sqlServerIndexMode();
+            if ($sqlsrvMode === 'refused') {
+                return 'skipped:sqlsrv_online_index_unavailable';
+            }
+            $storage = TableStorage::fresh($table);
+            if (!$storage->readsPhysical()) {
+                return 'skipped:not_physical';
+            }
+            $db_table_name = getDBTableName($table);
+            $schema = DB::connection()->getSchemaBuilder();
+            $indexes = $schema->getIndexes($db_table_name);
+            $columnsPresent = [];
+            foreach ($schema->getColumns($db_table_name) as $c) {
+                $columnsPresent[(string)$c['name']] = true;
+            }
+            $leading = [];
+            $secondary = 0;
+            foreach ($indexes as $i) {
+                if (!empty($i['primary'])) {
+                    continue;
+                }
+                $secondary++;
+                $first = $i['columns'][0] ?? null;
+                if ($first !== null) {
+                    $leading[(string)$first][] = (string)$i['name'];
+                }
+            }
+            $family = PhysicalSchemaManager::driverFamily();
+            $keyMax = $family === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_KEY_BYTES : PhysicalSchemaManager::MYSQL_MAX_KEY_BYTES;
+            $engineMax = $family === 'sqlsrv' ? PhysicalSchemaManager::SQLSRV_MAX_INDEXES : PhysicalSchemaManager::MYSQL_MAX_INDEXES;
+            $entry = static::candidateOf($column, [], $leading, $columnsPresent, $keyMax);
+            if ($entry === null) {
+                return 'skipped:not_search_index';
+            }
+            if (in_array($entry['status'], ['present', 'equivalent_exists'], true)) {
+                return 'present';
+            }
+            if ($entry['status'] !== 'candidate') {
+                return 'skipped:' . $entry['status'];
+            }
+            $budget = static::budget();
+            if ($secondary >= min($budget ?? $engineMax, $engineMax)) {
+                Log::warning('storage: the index of a column of the search index was not made: no room for one more index', ['table_id' => $table->id, 'column' => $entry['column']]);
+                return 'skipped:budget_exhausted';
+            }
+            $error = null;
+            try {
+                static::createIndexDdl($db_table_name, $entry, $sqlsrvMode);
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $error = PhysicalSchemaManager::dbErrorCode($ex);
+            }
+            if ($this->indexExists($db_table_name, (string)$entry['index_name'])) {
+                return 'created';
+            }
+            Log::warning('storage: the index of a column of the search index was not made; exment:storage-reindex makes it', ['table_id' => $table->id, 'column' => $entry['column'], 'db_error' => $error]);
+            return 'failed:' . ($error ?? 'not_created');
+        } catch (StorageConversionException $ex) {
+            // a busy table (the short lock wait ended): the change goes on, the index is made later
+            Log::warning('storage: the index of a column of the search index was not made (' . $ex->getMessage() . '); exment:storage-reindex makes it', ['table_id' => $table->id, 'column' => $column->column_name]);
+            return 'failed:refused';
+        }
     }
 
     /**

@@ -126,7 +126,21 @@ final class PhysicalTextSearch
             return null;
         }
         $pcol = PhysicalNaming::stagingColumn($column);
+        if ($indexed && !static::indexed($table, $pcol) && !ShadowlessQuery::appliesTo($table)) {
+            // the typed column has no index yet (the index job has not run) and the generated column of the search
+            // index is there with its index: keep it, with the same answers (R1), instead of reading every row
+            return null;
+        }
         return $indexed ? $pcol : static::binary($pcol);
+    }
+
+    /**
+     * Whether the typed column $pcol is the first column of an index of the table (StorageAutoIndexer makes it), so a
+     * search on it (`= ?`, `LIKE 'word%'`) reads the index, not every row.
+     */
+    public static function indexed(CustomTable $table, string $pcol): bool
+    {
+        return SchemaColumns::leadsIndex(getDBTableName($table), $pcol);
     }
 
     /**

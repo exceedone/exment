@@ -74,6 +74,36 @@ final class SchemaColumns
     }
 
     /**
+     * The columns that are the first column of an index of a table (an index the database can range-scan for a
+     * condition on that column), kept as listing() is: an index made or dropped through Exment is seen at once.
+     * Default connection only.
+     *
+     * @return array<int, string>
+     */
+    public static function indexLeads(string $table): array
+    {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'index_leads:' . $table);
+        return static::kept($key, 'index_leads:' . $table, null, function () use ($table) {
+            $out = [];
+            foreach (DB::connection()->getSchemaBuilder()->getIndexes($table) as $index) {
+                $first = $index['columns'][0] ?? null;
+                if ($first !== null) {
+                    $out[strtolower(strval($first))] = true;
+                }
+            }
+            return array_keys($out);
+        });
+    }
+
+    /**
+     * Whether a column of a table is the first column of one of its indexes (case aside).
+     */
+    public static function leadsIndex(string $table, string $column): bool
+    {
+        return in_array(strtolower($column), static::indexLeads($table), true);
+    }
+
+    /**
      * Whether a table has a column (the name compared as Schema::hasColumn() does, case aside).
      *
      * @param string|null $connection a connection of config/database.php, null: the default

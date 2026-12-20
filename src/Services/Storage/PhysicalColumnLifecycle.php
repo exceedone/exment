@@ -99,6 +99,8 @@ final class PhysicalColumnLifecycle
             // which rebuilds the index column itself)
             if (boolval($column->index_enabled) && !$column->isMultipleEnabled()) {
                 $this->schema->addIndexColumnDdl($table, $column);
+                // the index of the typed column, after the row is saved (afterChange)
+                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
             }
             return;
         }
@@ -129,6 +131,9 @@ final class PhysicalColumnLifecycle
             $isIndexed = boolval($column->index_enabled);
             if ($isIndexed && !$wasIndexed) {
                 $this->schema->addIndexColumnDdl($table, $column);
+                if (!$isMulti) {
+                    self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+                }
             } elseif (!$isIndexed && $wasIndexed) {
                 $this->schema->dropIndexColumnDdl($table, $column);
             }
@@ -284,6 +289,12 @@ final class PhysicalColumnLifecycle
         unset(self::$pending[$key]);
         $table = CustomTable::getEloquent((int)$work['table']);
         if (!($table instanceof CustomTable)) {
+            return;
+        }
+        if (isset($work['ensure_index'])) {
+            // a column of the search index on a table reading physical: the index of its typed column now (the search
+            // reads the typed column; without the index it read every row). A failure is logged, the change stays.
+            app(StorageAutoIndexer::class)->ensureSearchIndex($table, $column);
             return;
         }
         if (isset($work['reproject'])) {
