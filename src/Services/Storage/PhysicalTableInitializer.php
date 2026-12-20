@@ -177,6 +177,10 @@ final class PhysicalTableInitializer
             'storage_state' => $published->state(),
             'storage_generation' => $published->generation(),
         ])->syncOriginalAttributes(['storage_mode', 'storage_state', 'storage_generation']);
+        // the typed columns of the search index get their index now (the table is empty: at once). The index jobs of a
+        // conversion do not serve a table published here, and without the index the free word search and the search
+        // by a column read every row of it, once for each column of the search index.
+        app(StorageAutoIndexer::class)->ensureSearchIndexes($table);
         return $published;
     }
 

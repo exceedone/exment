@@ -101,6 +101,13 @@ class StorageTextCollationCommand extends Command
                 }
             }
             $written = PhysicalTextSearch::writeJsonNullRows($table);
+            // the typed text columns of the search index are read from now on (ready): their index too, else the search
+            // keeps the generated column (PhysicalTextSearch::key) - a table made with the switch off has none
+            foreach (app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->ensureSearchIndexes($table) as $column => $outcome) {
+                if ($outcome !== 'present') {
+                    $this->line("  index of {$column}: {$outcome}");
+                }
+            }
             $changedTables++;
             $this->line('  done (' . number_format(microtime(true) - $started, 1) . ' s' . ($written > 0 ? ", {$written} cell(s) written" : '') . ')');
             Log::info('storage: exment:storage-text-collation', ['table_id' => $table->id, 'columns' => array_column($changes, 'staging_column'), 'json_null_cells' => $written]);

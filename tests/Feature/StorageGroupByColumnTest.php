@@ -113,8 +113,16 @@ class StorageGroupByColumnTest extends FeatureTestBase
     public function testAStringColumnGroupsByItsTypedColumnWithTheSwitchOn(): void
     {
         [$table, $c] = $this->convertedTable();
-        $sql = $this->groupBySql($table, $c['status'], $c['amount']);
         if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::enabled()) {
+            // the typed column is read once it has its index (the index job, or ensureSearchIndexes); until then the
+            // generated index column, with its index and the same groups
+            $sql = $this->groupBySql($table, $c['status'], $c['amount']);
+            if (!\Exceedone\Exment\Services\Storage\PhysicalTextSearch::indexed($table, PhysicalNaming::stagingColumn($c['status']))) {
+                $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql, 'no index on the typed column yet');
+            }
+            app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->ensureSearchIndexes($table);
+            System::clearRequestSession();
+            $sql = $this->groupBySql($table, $c['status'], $c['amount']);
             $this->assertStringContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
             $this->assertStringNotContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
         }
