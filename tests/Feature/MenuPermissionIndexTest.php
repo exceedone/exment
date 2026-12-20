@@ -109,7 +109,9 @@ class MenuPermissionIndexTest extends FeatureTestBase
         foreach (CustomTable::allRecords()->take(3) as $table) {
             $uris[] = 'data/' . $table->id;
         }
-        foreach (Plugin::allRecords() as $plugin) {
+        /** @var \Illuminate\Support\Collection<int, Plugin> $plugins */
+        $plugins = Plugin::allRecords();
+        foreach ($plugins as $plugin) {
             $uris[] = 'plugins/' . strval($plugin->getOption('uri'));
             $uris[] = 'plugins/' . strval($plugin->getOption('uri')) . '/page';
         }
@@ -402,7 +404,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
      * as they were before this change.
      *
      * @param Collection<int, mixed> $roles
-     * @return array<string, mixed>
+     * @return array<int|string, mixed>
      */
     protected function rolesAsBefore(LoginUser $user, $roles): array
     {
@@ -410,6 +412,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
         $system = [];
         if (!\Exceedone\Exment\Services\Guest\GuestPolicy::is($user)) {
             foreach ($roles as $role) {
+                /** @var \Exceedone\Exment\Model\RoleGroupPermission $rgp */
                 foreach ($role->role_group_permissions as $rgp) {
                     if (is_null($rgp->permissions)) {
                         continue;
@@ -436,6 +439,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
         $tables = CustomTable::allRecords();
         $tablesById = $tables->keyBy('id');
         foreach ($roles as $role) {
+            /** @var \Exceedone\Exment\Model\RoleGroupPermission $rgp */
             foreach ($role->role_group_permissions as $rgp) {
                 if (!isset($rgp->permissions)) {
                     continue;
@@ -477,6 +481,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
         $pluginPermissions = [];
         $plugins = Plugin::allRecords();
         foreach ($roles as $role) {
+            /** @var \Exceedone\Exment\Model\RoleGroupPermission $rgp */
             foreach ($role->role_group_permissions as $rgp) {
                 if (!isset($rgp->permissions)) {
                     continue;
