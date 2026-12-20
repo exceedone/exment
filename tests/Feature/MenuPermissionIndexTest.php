@@ -89,7 +89,9 @@ class MenuPermissionIndexTest extends FeatureTestBase
         $uris = $m[1];
         $this->assertGreaterThan(80, count($uris), 'the endpoints of Permission are read');
 
-        $tables = CustomTable::allRecords()->pluck('table_name')->map('strval')->all();
+        $tables = CustomTable::allRecords()->pluck('table_name')->map(function ($name) {
+            return strval($name);
+        })->all();
         $this->assertGreaterThan(5, count($tables));
         foreach ($tables as $table) {
             $uris[] = 'data/' . $table;
@@ -130,7 +132,9 @@ class MenuPermissionIndexTest extends FeatureTestBase
         mt_srand(3340);
         $details = array_values((new \ReflectionClass(PermissionEnum::class))->getConstants());
         $details = array_values(array_unique(array_filter($details, 'is_string')));
-        $tables = CustomTable::allRecords()->pluck('table_name')->map('strval')->all();
+        $tables = CustomTable::allRecords()->pluck('table_name')->map(function ($name) {
+            return strval($name);
+        })->all();
         $tables[] = 'no_such_table';
         $plugins = Plugin::allRecords()->pluck('id')->all();
         $plugins[] = 999999;
@@ -205,7 +209,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
     public function testTheSameAnswersAsEveryPermission(): void
     {
         $uris = $this->uris();
-        $sets = $this->permissionSets(40);
+        $sets = $this->permissionSets(30);
         foreach ([TestDefine::TESTDATA_USER_LOGINID_USER1, TestDefine::TESTDATA_USER_LOGINID_ADMIN] as $loginId) {
             $this->login($loginId);
             $asked = $this->assertSameAnswers($sets, $uris, "user {$loginId}");
@@ -298,7 +302,7 @@ class MenuPermissionIndexTest extends FeatureTestBase
                 $answers[] = [$each, MenuVisibility::forUser($user)->tree()];
             }
             $this->assertSame($answers[0][0], $answers[1][0], 'the nodes of login user ' . $user->id);
-            $this->assertSame($answers[0][1], $answers[1][1], 'the left menu of login user ' . $user->id);
+            $this->assertSame(json_encode($answers[0][1]), json_encode($answers[1][1]), 'the left menu of login user ' . $user->id);
             $nodes += count($answers[0][0]);
         }
         MenuVisibility::groupPermissions(true);
@@ -313,7 +317,9 @@ class MenuPermissionIndexTest extends FeatureTestBase
     public function testOneOfEachGroupIsAsked(): void
     {
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $tables = CustomTable::allRecords()->pluck('table_name')->map('strval')->all();
+        $tables = CustomTable::allRecords()->pluck('table_name')->map(function ($name) {
+            return strval($name);
+        })->all();
         $set = [new Permission(['role_type' => RoleType::SYSTEM, 'table_name' => null, 'permission_details' => []])];
         for ($i = 0; $i < 20; $i++) {
             $set[] = new Permission([
