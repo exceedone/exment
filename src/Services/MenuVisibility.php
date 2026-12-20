@@ -228,6 +228,25 @@ class MenuVisibility
         static::$rowsRemember = null;
         static::$rowsForget = null;
         static::$hideRules = [];
+        static::$groupPermissions = true;
+        static::forgetTrees();
+    }
+
+    /**
+     * Whether the permissions of a user are asked in groups for a menu (Auth\MenuPermissionIndex);
+     * false asks every permission for every menu, as before (the tests compare the two).
+     *
+     * @var bool
+     */
+    protected static $groupPermissions = true;
+
+    /**
+     * For the tests: false asks every permission for every menu, as before.
+     */
+    public static function groupPermissions(bool $on): void
+    {
+        static::$groupPermissions = $on;
+        System::clearRequestSessionPrefix(static::ANSWERS_MEMO_KEY);
         static::forgetTrees();
     }
 
@@ -449,6 +468,34 @@ class MenuVisibility
     }
 
     /**
+     * The permissions of the user in groups, made once for this object (false: they can not be).
+     *
+     * @var \Exceedone\Exment\Auth\MenuPermissionIndex|false|null
+     */
+    protected $permissionIndex;
+
+    protected function permissionIndex(): ?\Exceedone\Exment\Auth\MenuPermissionIndex
+    {
+        if (!isset($this->permissionIndex)) {
+            // kept for the request too (the left menu asks a new object for each menu it draws),
+            // with the permissions it was made of: made again when they are other objects
+            $permissions = $this->permissions()->all();
+            $memoKey = $this->memoKey();
+            $key = isset($memoKey) ? $memoKey . '_index' : null;
+            $kept = isset($key) ? System::requestSession($key) : null;
+            if (is_array($kept) && ($kept[0] ?? null) === $permissions) {
+                $this->permissionIndex = $kept[1];
+            } else {
+                $this->permissionIndex = \Exceedone\Exment\Auth\MenuPermissionIndex::of($permissions) ?? false;
+                if (isset($key)) {
+                    System::setRequestSession($key, [$permissions, $this->permissionIndex]);
+                }
+            }
+        }
+        return $this->permissionIndex === false ? null : $this->permissionIndex;
+    }
+
+    /**
      * The key of the answers of this user for the request (none for a user
      * not saved).
      */
@@ -613,10 +660,20 @@ class MenuVisibility
             }
         }
 
+        $uri = array_get($item, 'uri');
+
+        // the permissions in groups: one of each kind is asked, not every permission (the same
+        // answer, Auth\MenuPermissionIndex)
+        if (static::$groupPermissions) {
+            $index = $this->permissionIndex();
+            if (isset($index)) {
+                return $index->passesMenu($uri);
+            }
+        }
+
         // get permission for target endpoint. The endpoint of the uri is the same for every
         // permission: worked out once for the menu, not once for each permission (each admin_url())
         $permissons = $this->permissions();
-        $uri = array_get($item, 'uri');
         $endpoint = null;
         $first = $permissons->first(function ($permission) {
             return $permission instanceof \Exceedone\Exment\Auth\Permission;

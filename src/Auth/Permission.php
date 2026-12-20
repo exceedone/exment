@@ -531,13 +531,38 @@ class Permission
         }
 
         // if find endpoint "data/", check as data
-        $list = implode('|', array_merge(\Exceedone\Exment\Services\CoreExtensions::customTableEndpoints(), ['plugins']));
-        if (preg_match('/^(' . $list  . ')\/(.+)$/u', $endpoint, $matched)) {
+        if (preg_match(static::tableEndpointPattern(), $endpoint, $matched)) {
             return $this->hasPermissionByEndpoint($matched[2], $isMenu, $matched[1], true);
         }
 
 
         return false;
+    }
+
+    /**
+     * The pattern of an endpoint of a table or a plugin ("data/{table}", "plugins/{uri}"):
+     * hasPermissionByEndpoint() reads such an endpoint as the rule of its first part.
+     */
+    public static function tableEndpointPattern(): string
+    {
+        $list = implode('|', array_merge(\Exceedone\Exment\Services\CoreExtensions::customTableEndpoints(), ['plugins']));
+        return '/^(' . $list  . ')\/(.+)$/u';
+    }
+
+    /**
+     * Whether a callback of bootingShouldPass() is set (it may decide any endpoint).
+     */
+    public static function hasBootingShouldPasses(): bool
+    {
+        return count(static::$bootingShouldPasses) > 0;
+    }
+
+    /**
+     * Whether an application added a rule for the endpoint (extendEndpoint()).
+     */
+    public static function hasEndpointRule(string $endpoint): bool
+    {
+        return array_key_exists($endpoint, static::$endpointRules);
     }
 
     /**
