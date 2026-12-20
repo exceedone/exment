@@ -8018,6 +8018,7 @@ IP 地址: :ip
         'action_reconcile' => '核对结构',
         'reconcile_help' => '如果列的添加或删除中途停止，则使物理列与表定义保持一致（补充缺少的列，删除没有所属列的物理列）。',
         'cancel_initialize_help' => '仅限表中没有数据时。删除空的物理列，并使表返回 JSON。',
+        'initializing_stuck_help' => '此表已处于初始化中超过 :minutes 分钟。由早期 8.0 预发布版遗留的此类表，可在服务器上运行以下命令恢复为 JSON 表（重新接受数据）：',
         'direct_physical_help' => '此表在创建时即初始化为物理方式，并非转换而来。要返回 JSON，请先执行“验证”，通过后再执行“返回 JSON 读取”。',
         'reconcile_orphans' => '没有所属列的物理列',
         'header' => '表存储转换',

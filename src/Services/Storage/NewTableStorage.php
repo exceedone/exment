@@ -466,21 +466,7 @@ final class NewTableStorage
                 if (!static::isBeingCreated((int)$table->id) || $storage->state() !== StorageState::INITIALIZING || $storage->mode() !== StorageMode::JSON) {
                     continue;
                 }
-                try {
-                    app(PhysicalTableInitializer::class)->cancel($table, static::actor());
-                } catch (\Throwable $cancel) {
-                    \Illuminate\Support\Facades\DB::transaction(function () use ($table) {
-                        $locked = TableStorage::lockedForTransition((int)$table->id);
-                        if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
-                            return;
-                        }
-                        $next = $locked->transitionTo(StorageState::JSON, StorageMode::JSON, true);
-                        if ($next !== null) {
-                            StorageAudit::record((int)$table->id, StorageState::INITIALIZING, StorageState::JSON, $locked->generation(), $next->generation(),
-                                ['operation' => 'initialize_released'], static::actor());
-                        }
-                    });
-                }
+                StuckInitialization::release($table, static::actor());
             } catch (\Throwable $ex) {
                 \Log::warning('[Exment] the new table ' . $name . ' could not be released after a failed creation: ' . get_class($ex));
             }
