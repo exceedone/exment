@@ -340,6 +340,126 @@ class StoragePhysicalOnlyDefaultTest extends ApiTestBase
     }
 
     /**
+     * The template of the rc19 check (207, 2026-12-20): two tables, the first one ("new") refers to the second one
+     * ("tgt"), which comes later in the template. Imported through the screen (POST template/import with a zip): when
+     * the screen answers, BOTH tables exist with their columns and are ready, and the API takes a POST for each of them
+     * at once - the referenced table first, as the check did. Never 404 (and never a 503 either: the import, with the
+     * initialization of its tables, runs inside the request; nothing is left for after the answer).
+     */
+    public function testTheImportScreenAnswersWhenAReferencedTableComesLater(): void
+    {
+        $suffix = $this->suffix();
+        $new = 'hyb_pod_rn_' . $suffix;
+        $tgt = 'hyb_pod_rt_' . $suffix;
+        $tables = [
+            ['table_name' => $new, 'table_view_name' => $new, 'description' => '', 'options' => ['search_enabled' => 1],
+                'custom_columns' => [
+                    ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []],
+                    ['column_name' => 'ref', 'column_view_name' => 'ref', 'column_type' => ColumnType::SELECT_TABLE,
+                        'options' => ['select_target_table_name' => $tgt]],
+                ]],
+            ['table_name' => $tgt, 'table_view_name' => $tgt, 'description' => '', 'options' => ['search_enabled' => 1],
+                'custom_columns' => [
+                    ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []],
+                    ['column_name' => 'amount', 'column_view_name' => 'amount', 'column_type' => ColumnType::INTEGER, 'options' => []],
+                ]],
+        ];
+        $dir = storage_path('app/tmp/hyb_pod_rzip_' . $suffix);
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir);
+        $zipPath = $dir . '/template.zip';
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) === true);
+        $zip->addFromString('config.json', (string)json_encode([
+            'template_name' => 'hyb_pod_rzip_' . $suffix, 'template_view_name' => 'hyb_pod_rzip_' . $suffix, 'description' => '',
+            'custom_tables' => $tables,
+        ]));
+        $zip->close();
+        try {
+            $upload = new \Illuminate\Http\UploadedFile($zipPath, 'template.zip', 'application/zip', null, true);
+            $this->post(admin_url('template/import'), ['upload_template' => $upload])
+                ->assertStatus(302)->assertSessionHasNoErrors();
+        } finally {
+            \Illuminate\Support\Facades\File::deleteDirectory($dir);
+        }
+
+        // at once, the referenced table first (as the check of 207 did)
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
+        $tgtResponse = $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $tgt), ['value' => ['title' => 'Target', 'amount' => 12]]);
+        $this->assertReadyOrWaiting($tgtResponse, $tgt);
+        $tgtAnswer = json_decode((string)$tgtResponse->getContent(), true);
+        $tgtId = intval(is_array($tgtAnswer) ? ($tgtAnswer['id'] ?? 0) : 0);
+        $newResponse = $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->post(exment_api_urls('api', 'data', $new), ['value' => ['title' => 'New', 'ref' => $tgtId]]);
+        $this->assertReadyOrWaiting($newResponse, $new);
+
+        // and in fact ready: the import initialized both before the screen answered
+        foreach ([$tgt, $new] as $name) {
+            $table = $this->fresh($name);
+            $this->assertNotNull(CustomColumn::getEloquent('title', $table), "$name has its columns when the screen answers");
+            $this->assertStorage(StorageState::CLEANED, $table, "$name is ready when the screen answers");
+        }
+        $tgtResponse->assertStatus(201);
+        $newResponse->assertStatus(201);
+        $ref = CustomColumn::getEloquent('ref', $this->fresh($new));
+        $this->assertSame((int)$this->fresh($tgt)->id, intval(array_get((array)$ref->options, 'select_target_table')), 'the reference points at the table that came later');
+    }
+
+    /**
+     * While the import runs (its tables are made and claimed, their initialization not yet done), every table of the
+     * template refuses its data - the API answers 503 with Retry-After, the table that is referenced as the one that
+     * refers to it - never as a table that is not there once it was inserted.
+     */
+    public function testWhileTheImportRunsEveryTableWaits(): void
+    {
+        $this->skipWhenForced();
+        $suffix = $this->suffix();
+        $new = 'hyb_pod_wn_' . $suffix;
+        $tgt = 'hyb_pod_wt_' . $suffix;
+        $json = ['custom_tables' => [
+            ['table_name' => $new, 'table_view_name' => $new, 'description' => '', 'options' => [],
+                'custom_columns' => [
+                    ['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []],
+                    ['column_name' => 'ref', 'column_view_name' => 'ref', 'column_type' => ColumnType::SELECT_TABLE,
+                        'options' => ['select_target_table_name' => $tgt]],
+                ]],
+            ['table_name' => $tgt, 'table_view_name' => $tgt, 'description' => '', 'options' => [],
+                'custom_columns' => [['column_name' => 'title', 'column_view_name' => 'title', 'column_type' => ColumnType::TEXT, 'options' => []]]],
+        ]];
+        $importer = new class () extends TemplateImporter {
+            /** @var array<string, bool> */
+            public $seen = [];
+
+            protected function initializeCreatedAsPhysical(array $table_names, bool $byExment = false): void
+            {
+                // the moment before the initialization: what a request of the API meets now
+                foreach ($table_names as $name) {
+                    \Exceedone\Exment\Model\System::clearCache();
+                    $table = CustomTable::query()->where('table_name', $name)->first();
+                    $this->seen[$name] = $table instanceof CustomTable && TableStorage::refusesDataAccessOf($table);
+                }
+                parent::initializeCreatedAsPhysical($table_names, $byExment);
+            }
+        };
+        $importer->setStorageMode(StorageMode::PHYSICAL)->import($json);
+
+        $this->assertSame([$new => true, $tgt => true], $importer->seen,'both tables exist and refuse their data (503) until they are initialized');
+        foreach ([$new, $tgt] as $name) {
+            $this->assertStorage(StorageState::CLEANED, $this->fresh($name), "$name is ready when the import returns");
+        }
+    }
+
+    /** 201, or 503 with Retry-After while the table is prepared; never 404 (the table is not there) nor 500. */
+    private function assertReadyOrWaiting(\Illuminate\Testing\TestResponse $response, string $name): void
+    {
+        $status = $response->getStatusCode();
+        $this->assertContains($status, [201, 503], "$name: 201, or 503 while it is prepared - got $status " . substr((string)$response->getContent(), 0, 300));
+        if ($status === 503) {
+            $response->assertHeader('Retry-After');
+        }
+    }
+
+    /**
      * A new table to be made physical is inserted already closed to its data (initializing, in the same INSERT): a
      * request before its initialization gets 503 with Retry-After from the API, never a table that takes rows.
      */
