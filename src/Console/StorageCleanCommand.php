@@ -50,7 +50,15 @@ use Illuminate\Support\Facades\Log;
  * to do (StorageCellRepair::hint). --repair takes the cells that hold the same value in another form (a JSON number 123
  * in a text column whose typed column holds '123' without value_original, written around Exment) to what Exment shows
  * now: the JSON key becomes '123' (the typed column is what a physical_read table shows), and verifies again. The
- * snapshot before is taken before the repair; the repair and the cleanup must leave it unchanged. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
+ * snapshot before is taken before the repair; the repair and the cleanup must leave it unchanged. A cell whose JSON says
+ * another value than its typed column (changed outside Exment; a save on the screen is refused for its row) is never
+ * repaired by --repair alone: --take says which side is right (typed: keep what the screens show, the JSON key is set
+ * to it; json: take the value of the JSON, the typed column and value_original are written from it - what the screens
+ * show changes in these cells only, the row gets a revision, and the snapshot after the repair is the new reference).
+ * Each cell taken is listed old -> new; with --dry-run the list is printed and nothing is changed. The repair is kept
+ * in the storage history of the table. --rows=<id,...> limits --repair (and its --dry-run list) to these rows, so that
+ * some rows keep the typed value and others take the JSON (one run for each side); the rows not named are left, and
+ * the table stays physical_read until no row differs. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
  * (the D-3 switch of the text columns). In production --force is required.
  */
 class StorageCleanCommand extends Command
@@ -64,6 +72,8 @@ class StorageCleanCommand extends Command
         {--dry-run : only take the snapshot and show what would be done}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
+        {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
+        {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
         {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
 
     /**
@@ -74,6 +84,9 @@ class StorageCleanCommand extends Command
     /** The rows of the snapshot read through the model. */
     public const MODEL_ROWS = 1000;
 
+    /** The most cells --dry-run --repair lists one by one. */
+    public const LISTED_CELLS = 500;
+
     public function handle(): int
     {
         $rehydrate = boolval($this->option('rehydrate'));
@@ -81,6 +94,28 @@ class StorageCleanCommand extends Command
         if (!TableStorage::installed()) {
             $this->error('the storage columns are not installed (run the migrations)');
             return 1;
+        }
+        $take = $this->option('take');
+        if ($take !== null && $take !== '') {
+            if (!in_array($take, StorageCellRepair::TAKES, true)) {
+                $this->error('--take must be ' . implode(' or ', StorageCellRepair::TAKES));
+                return 1;
+            }
+            if (!boolval($this->option('repair')) || $rehydrate) {
+                $this->error('--take goes with --repair (and not with --rehydrate)');
+                return 1;
+            }
+        }
+        $rows = $this->option('rows');
+        if ($rows !== null && $rows !== '') {
+            if ($this->rows() === null) {
+                $this->error('--rows must be row ids separated by commas, e.g. --rows=12,15');
+                return 1;
+            }
+            if (!boolval($this->option('repair')) || $rehydrate || boolval($this->option('all'))) {
+                $this->error('--rows goes with --repair and one table (not with --all or --rehydrate)');
+                return 1;
+            }
         }
         if (app()->environment('production') && !$dryRun && !boolval($this->option('force'))) {
             $this->error('production: run it with --force (take a backup of the database first)');
@@ -200,9 +235,24 @@ class StorageCleanCommand extends Command
             }
         }
 
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $known = DB::table(getDBTableName($table))->whereIn('id', $rows)->pluck('id')->map(function ($id) {
+                return intval($id);
+            })->all();
+            $unknown = array_values(array_diff($rows, $known));
+            if (count($unknown) > 0) {
+                return 'refused: --rows names rows the table does not have: ' . implode(', ', $unknown) . '; nothing was changed';
+            }
+            $this->line('  --rows: only the rows ' . implode(', ', $rows) . ' are repaired; the others are left as they are');
+        }
+
         $before = static::snapshot($table);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
+            if (!$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ) {
+                $this->listRepair($table);
+            }
             $this->line('  dry run: would ' . ($rehydrate
                 ? ($storage->state() === StorageState::REHYDRATING ? 'go on writing the JSON copy back' : 'start writing the JSON copy back') . ', then return to physical_read and verify'
                 : ($storage->state() === StorageState::CLEANING ? 'go on taking the JSON copy out' : 'verify, then take the JSON copy out') . ', then mark the table cleaned'));
@@ -230,12 +280,18 @@ class StorageCleanCommand extends Command
             if ($storage->state() === StorageState::PHYSICAL_READ) {
                 $reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification');
                 if ($reason !== null && boolval($this->option('repair'))) {
-                    if ($this->repairCells($table) > 0) {
+                    [$repairedRows, $takenFromJson] = $this->repairCells($table);
+                    if ($repairedRows > 0) {
                         // the repair must not change what Exment shows: compared with the snapshot taken before it
                         $repaired = static::snapshot(self::fresh($table));
                         $this->printSnapshot('after the repair', $repaired);
                         $differences = static::compare($before, $repaired);
-                        if (count($differences) > 0) {
+                        if ($takenFromJson > 0) {
+                            // --take=json changed what Exment shows in the cells listed above (and only there: each row
+                            // was checked as it was written); the cleanup must leave the new values as they are
+                            $this->line("  --take=json changed what Exment shows in {$takenFromJson} cell(s) listed above: the snapshot after the repair is the reference of the cleanup");
+                            $before = $repaired;
+                        } elseif (count($differences) > 0) {
                             return 'the repair changed what Exment shows (' . implode(', ', $differences) . '); nothing was cleaned (the table stays physical_read): restore the backup of the rows';
                         }
                     }
@@ -243,7 +299,7 @@ class StorageCleanCommand extends Command
                 }
                 if ($reason !== null) {
                     return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
-                        . (boolval($this->option('repair')) ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now)');
+                        . (boolval($this->option('repair')) && $this->take() !== null ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now; a cell whose JSON says another value needs --repair --take=typed or --take=json, try it with --dry-run first)');
                 }
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
@@ -304,28 +360,129 @@ class StorageCleanCommand extends Command
         return $reason . (count($examples) > 0 ? ': ' . implode('; ', $examples) : '') . ')';
     }
 
-    /** --repair: the cells of the rows the last verification left pending that hold the same value in another form. */
-    private function repairCells(CustomTable $table): int
+    /**
+     * The rows --rows names (ids), or null when it is not given (every row). Not ids separated by commas: null too
+     * (handle() refuses it before).
+     *
+     * @return array<int, int>|null
+     */
+    private function rows(): ?array
+    {
+        $rows = $this->option('rows');
+        if (!is_string($rows) || trim($rows) === '') {
+            return null;
+        }
+        $ids = [];
+        foreach (explode(',', $rows) as $part) {
+            $part = trim($part);
+            if (!ctype_digit($part) || intval($part) <= 0) {
+                return null;
+            }
+            $ids[] = intval($part);
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /** The side --take names (StorageCellRepair::TAKE_TYPED, TAKE_JSON), or null. */
+    private function take(): ?string
+    {
+        $take = $this->option('take');
+        return is_string($take) && $take !== '' ? $take : null;
+    }
+
+    /**
+     * --repair: the cells of the rows the last verification left pending that hold the same value in another form, and
+     * with --take the cells whose JSON says another value. Each cell taken by --take is printed old -> new.
+     *
+     * @return array{0: int, 1: int} the rows repaired, the cells taken from the JSON (what Exment shows changed)
+     */
+    private function repairCells(CustomTable $table): array
     {
         $storage = TableStorage::fresh($table);
         $run = StorageRunRepository::latest((int)$table->id, StorageRunRepository::KIND_VERIFY, $storage->generation());
         if ($run === null) {
-            return 0;
+            return [0, 0];
         }
         $ids = DB::table(StorageRunRepository::PENDING)->where('run_id', $run->id)->orderBy('row_id')->pluck('row_id')->map(function ($id) {
             return intval($id);
         })->all();
-        $result = StorageCellRepair::repair($table, $ids);
+        // --rows: only the rows named (the others stay as they are, and the verification after the repair finds them)
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $ids = array_values(array_intersect($ids, $rows));
+        }
+        $take = $this->take();
+        $result = StorageCellRepair::repair($table, $ids, $take);
         foreach ($result['repaired'] as $id => $columns) {
-            $this->line("  repaired row {$id}: " . implode(', ', $columns) . ' (the JSON set to what Exment shows, the typed column and value_original from it)');
+            $fromTheJson = array_keys(array_filter($result['taken'][$id] ?? [], function ($cell) {
+                return $cell['take'] === StorageCellRepair::TAKE_JSON;
+            }));
+            $this->line("  repaired row {$id}: " . implode(', ', $columns) . (count($fromTheJson) > 0
+                ? ' (--take=json: the typed column and value_original written from the JSON)'
+                : ' (the JSON set to what Exment shows, the typed column and value_original from it)'));
+            foreach ($result['taken'][$id] ?? [] as $name => $cell) {
+                $this->line('    took ' . StorageCellRepair::describe($table, (string)$name, $cell));
+            }
         }
         foreach ($result['left'] as $id => $cells) {
             foreach ($cells as $name => $kind) {
                 $this->error("  not repaired row {$id}: {$name} -> " . StorageCellRepair::hint($kind));
             }
         }
-        Log::info('storage: exment:storage-clean --repair', ['table_id' => $table->id, 'repaired' => $result['repaired'], 'left' => array_map('array_keys', $result['left'])]);
-        return count($result['repaired']);
+        $fromJson = 0;
+        foreach ($result['taken'] as $cells) {
+            foreach ($cells as $cell) {
+                if ($cell['take'] === StorageCellRepair::TAKE_JSON) {
+                    $fromJson++;
+                }
+            }
+        }
+        Log::info('storage: exment:storage-clean --repair', ['table_id' => $table->id, 'take' => $take, 'repaired' => $result['repaired'],
+            'taken' => array_map('array_keys', $result['taken']), 'left' => array_map('array_keys', $result['left'])]);
+        return [count($result['repaired']), $fromJson];
+    }
+
+    /**
+     * --dry-run --repair: every cell of the table the repair would write (old -> new) and every cell it would leave,
+     * read from the rows as they are (no verification run, nothing written).
+     */
+    private function listRepair(CustomTable $table): void
+    {
+        $take = $this->take();
+        $db = getDBTableName($table);
+        $select = ['id', 'value', PhysicalNaming::VALUE_ORIGINAL];
+        foreach (Projection::plan($table) as [$pcol]) {
+            $select[] = $pcol;
+        }
+        $write = 0;
+        $leave = 0;
+        $printed = 0;
+        $query = DB::table($db)->select($select);
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $query->whereIn('id', $rows);
+        }
+        $query->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $take, &$write, &$leave, &$printed) {
+            foreach ($chunk as $row) {
+                foreach (StorageCellRepair::plan($table, (array)$row, $take) as $name => $cell) {
+                    if ($cell['take'] === null) {
+                        $leave++;
+                        $line = "  dry run: would leave row {$row->id}: {$name} -> " . StorageCellRepair::hint($cell['kind']);
+                    } else {
+                        $write++;
+                        $line = "  dry run: would repair row {$row->id}: " . StorageCellRepair::describe($table, (string)$name, $cell);
+                    }
+                    if ($printed < self::LISTED_CELLS) {
+                        $this->line($line);
+                        $printed++;
+                    }
+                }
+            }
+        });
+        if ($write + $leave > $printed) {
+            $this->line('  dry run: ' . ($write + $leave - $printed) . ' more cell(s) not listed');
+        }
+        $this->line('  dry run: --repair' . ($take !== null ? " --take={$take}" : '') . ($rows !== null ? ' --rows=' . implode(',', $rows) : '') . " would write {$write} cell(s) and leave {$leave}");
     }
 
     /**

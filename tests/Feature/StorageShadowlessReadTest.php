@@ -268,7 +268,8 @@ class StorageShadowlessReadTest extends ApiTestBase
             $model->setValue('text', 'Changed')->save();
             $this->fail('the save is refused as a row changed outside Exment');
         } catch (StorageConversionException $ex) {
-            $this->assertStringContainsString('differs from its typed column', $ex->getMessage());
+            $this->assertNotEmpty($ex->details()['columns'] ?? [], 'the columns changed outside Exment');
+            $this->assertStringContainsString('exment:storage-clean ' . $table->table_name . ' --repair --take=', $ex->reason(), 'what repairs it');
         }
     }
 
