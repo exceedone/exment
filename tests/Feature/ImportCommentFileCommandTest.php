@@ -115,14 +115,16 @@ class ImportCommentFileCommandTest extends FeatureTestBase
      */
     protected function commentDetails(CustomValue $row): array
     {
-        return \DB::table(getDBTableName($this->commentTable()))
+        // read through the model: a comment table without the JSON copy of its single values keeps the detail in its
+        // typed column only
+        return $this->commentTable()->getValueModel()->query()->withoutGlobalScopes()
             ->where('parent_id', $row->id)
             ->where('parent_type', $row->custom_table->table_name)
             ->whereNull('deleted_at')
             ->orderBy('id')
-            ->pluck('value')
-            ->map(function ($value) {
-                return strval(array_get(json_decode(strval($value), true), 'comment_detail'));
+            ->get()
+            ->map(function ($comment) {
+                return strval($comment->getValue('comment_detail'));
             })
             ->values()
             ->all();
