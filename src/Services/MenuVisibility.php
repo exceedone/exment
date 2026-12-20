@@ -196,6 +196,28 @@ class MenuVisibility
     public static function addHideRule(callable $rule): void
     {
         static::$hideRules[] = $rule;
+        // the answers kept for the request and the left menus: the rule hides from now on
+        System::clearRequestSessionPrefix(static::ANSWERS_MEMO_KEY);
+        static::forgetTrees();
+    }
+
+    /**
+     * The key (a prefix) of the answers of the users kept for the request (isVisibleIn()).
+     */
+    public const ANSWERS_MEMO_KEY = 'menu_visibility_';
+
+    /**
+     * The key (a prefix) of the left menus kept for the request (tree()).
+     */
+    public const TREE_MEMO_KEY = 'menu_visibility_tree_';
+
+    /**
+     * Forget the left menus kept for the request (a menu saved or deleted, a rule added).
+     * System::clearRequestSession() forgets them too, with the answers of the users.
+     */
+    public static function forgetTrees(): void
+    {
+        System::clearRequestSessionPrefix(static::TREE_MEMO_KEY);
     }
 
     /**
@@ -206,6 +228,7 @@ class MenuVisibility
         static::$rowsRemember = null;
         static::$rowsForget = null;
         static::$hideRules = [];
+        static::forgetTrees();
     }
 
     /**
@@ -217,7 +240,35 @@ class MenuVisibility
      */
     public function tree(?array $tree = null): array
     {
-        return $this->filterTree($tree ?? (new Menu())->toTree());
+        if (isset($tree)) {
+            return $this->filterTree($tree);
+        }
+        // the left menu is asked several times on a page (the sidebar, the favorites, the menu of
+        // the site design...): read, put in a tree and gone through once in the request, for each
+        // user. Again when what it is made from may differ: the features, demo mode, the language
+        // and the page (the names of the menus), a menu saved (forgetTrees()), anything that
+        // clears the request session (a table, a view, a plugin, a role group or a setting saved)
+        $memoKey = $this->memoKey();
+        if (!isset($memoKey)) {
+            return $this->filterTree((new Menu())->toTree());
+        }
+        $key = static::TREE_MEMO_KEY . md5(strval(json_encode([
+            $memoKey,
+            // the features are for the login user (Feature management, nodes())
+            \Exment::getUserId(),
+            Features::settings(),
+            config('exment.features_locked'),
+            boolval(config('exment.demo_mode', false)),
+            app()->getLocale(),
+            request()->path(),
+        ])));
+        $kept = System::requestSession($key);
+        if (is_array($kept)) {
+            return $kept;
+        }
+        $result = $this->filterTree((new Menu())->toTree());
+        System::setRequestSession($key, $result);
+        return $result;
     }
 
     /**
@@ -275,17 +326,55 @@ class MenuVisibility
      */
     protected function filterTree(array $nodes, array $targetTables = [], bool $tablesOnly = false): array
     {
+        // the keys of the answers, worked out once for the whole tree (not again for each node
+        // and each of its parents)
+        return $this->filterSigned(static::signTree($nodes), $targetTables, $tablesOnly);
+    }
+
+    /**
+     * @param array<int, mixed> $nodes with their keys (signTree())
+     * @param array<int, string> $targetTables
+     * @return array<int, array<string, mixed>>
+     */
+    protected function filterSigned(array $nodes, array $targetTables, bool $tablesOnly): array
+    {
         $results = [];
         foreach ($nodes as $node) {
             if (!$this->isVisibleIn($node, $targetTables, $tablesOnly)) {
                 continue;
             }
+            if (is_array($node)) {
+                unset($node[static::SIGNATURE_KEY]);
+            }
             if (isset($node['children']) && is_array($node['children'])) {
-                $node['children'] = $this->filterTree($node['children'], $targetTables, $tablesOnly || $this->outsideGroup($node));
+                $node['children'] = $this->filterSigned($node['children'], $targetTables, $tablesOnly || $this->outsideGroup($node));
             }
             $results[] = $node;
         }
         return $results;
+    }
+
+    /**
+     * The key of the answer of each node of the tree (signatureOf()), put in the node while the
+     * tree is gone through, from the leaves up: each node is hashed once.
+     *
+     * @param array<int, mixed> $nodes
+     * @return array<int, mixed>
+     */
+    protected static function signTree(array $nodes): array
+    {
+        foreach ($nodes as $index => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            if (isset($node['children']) && is_array($node['children'])) {
+                $node['children'] = static::signTree($node['children']);
+            }
+            unset($node[static::SIGNATURE_KEY]);
+            $node[static::SIGNATURE_KEY] = static::signatureOf($node);
+            $nodes[$index] = $node;
+        }
+        return $nodes;
     }
 
     /**
@@ -326,17 +415,37 @@ class MenuVisibility
         if (!isset($memoKey)) {
             return $this->compute($item, $targetTables, $tablesOnly);
         }
-        $key = md5(strval(json_encode([static::signature($item), array_values($targetTables), $tablesOnly])));
+        $key = static::signatureOf($item) . '|' . implode(',', array_map('strval', $targetTables)) . '|' . ($tablesOnly ? '1' : '0');
+        // one object for the answers of the user in the request: read once, written into
+        // without copying the answers again (cleared with the request session)
         $memo = System::requestSession($memoKey);
-        if (is_array($memo) && array_key_exists($key, $memo)) {
+        if (!($memo instanceof \ArrayObject)) {
+            $memo = new \ArrayObject();
+            System::setRequestSession($memoKey, $memo);
+        }
+        if ($memo->offsetExists($key)) {
             return boolval($memo[$key]);
         }
         $result = $this->compute($item, $targetTables, $tablesOnly);
-        $memo = System::requestSession($memoKey);
-        $memo = is_array($memo) ? $memo : [];
         $memo[$key] = $result;
-        System::setRequestSession($memoKey, $memo);
         return $result;
+    }
+
+    /**
+     * The permissions of the user, read once for this object (asked for each menu).
+     *
+     * @var \Illuminate\Support\Collection<int, mixed>|null
+     */
+    protected $permissions;
+
+    /**
+     * @return \Illuminate\Support\Collection<int, mixed>
+     */
+    protected function permissions(): \Illuminate\Support\Collection
+    {
+        /** @var LoginUser $user */
+        $user = $this->user;
+        return $this->permissions ??= $user->allPermissions();
     }
 
     /**
@@ -349,7 +458,41 @@ class MenuVisibility
         if (!isset($id) || $id === '') {
             return null;
         }
-        return 'menu_visibility_' . strval($id);
+        return static::ANSWERS_MEMO_KEY . strval($id);
+    }
+
+    /**
+     * The key in a node of the hash of its signature (signTree()); taken out of the nodes returned.
+     */
+    protected const SIGNATURE_KEY = '__menu_visibility_signature';
+
+    /**
+     * The hash of the signature of a menu: the one put in it by signTree(), else worked out (the
+     * hashes of its children in it, so the same menu has the same hash either way).
+     *
+     * @param array<string, mixed> $item
+     */
+    protected static function signatureOf(array $item): string
+    {
+        if (isset($item[static::SIGNATURE_KEY]) && is_string($item[static::SIGNATURE_KEY])) {
+            return $item[static::SIGNATURE_KEY];
+        }
+        $children = null;
+        if (array_key_exists('children', $item)) {
+            $children = [];
+            foreach (static::children($item) as $child) {
+                $children[] = is_array($child) ? static::signatureOf($child) : $child;
+            }
+        }
+        return md5(strval(json_encode([
+            array_get($item, 'id'),
+            array_get($item, 'uri'),
+            array_get($item, 'menu_type'),
+            array_get($item, 'menu_name'),
+            array_get($item, 'table_name'),
+            array_get($item, 'options'),
+            $children,
+        ])));
     }
 
     /**
@@ -470,11 +613,23 @@ class MenuVisibility
             }
         }
 
-        // get permission for target endpoint
-        $permissons = $user->allPermissions();
+        // get permission for target endpoint. The endpoint of the uri is the same for every
+        // permission: worked out once for the menu, not once for each permission (each admin_url())
+        $permissons = $this->permissions();
+        $uri = array_get($item, 'uri');
+        $endpoint = null;
+        $first = $permissons->first(function ($permission) {
+            return $permission instanceof \Exceedone\Exment\Auth\Permission;
+        });
+        if (isset($first)) {
+            $endpoint = $first->menuEndpoint($uri);
+        }
 
-        if (!$permissons->first(function ($permission) use ($item) {
-            return $permission->shouldPassEndpoint(array_get($item, 'uri'));
+        if (!$permissons->first(function ($permission) use ($uri, $endpoint, $first) {
+            if (isset($first) && $permission instanceof \Exceedone\Exment\Auth\Permission) {
+                return $permission->shouldPassMenuEndpoint($endpoint);
+            }
+            return $permission->shouldPassEndpoint($uri);
         })) {
             return false;
         }

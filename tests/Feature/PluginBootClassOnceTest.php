@@ -55,17 +55,23 @@ class PluginBootClassOnceTest extends FeatureTestBase
         // what the boot made with the class: the routes of the plugin
         $this->assertTrue(app('router')->has("exment.plugins.{$this->plugin->id}.get.index"), 'the routes of the plugin');
 
-        // after the boot: a new class each time, as before
+        // after the boot: one class in the request too (Plugin::REQUEST_CLASSES_KEY), a new one
+        // in the next request (the request session cleared)
         $this->initAllTest();
-        $first = Plugin::getByPluginTypes(PluginType::PAGE, true)->first(function ($class) {
-            return $class->_plugin()->id == $this->plugin->id;
-        });
-        $second = Plugin::getByPluginTypes(PluginType::PAGE, true)->first(function ($class) {
-            return $class->_plugin()->id == $this->plugin->id;
-        });
+        $find = function () {
+            return Plugin::getByPluginTypes(PluginType::PAGE, true)->first(function ($class) {
+                return $class->_plugin()->id == $this->plugin->id;
+            });
+        };
+        $first = $find();
+        $second = $find();
         $this->assertNotNull($first);
         $this->assertNotNull($second);
-        $this->assertNotSame($first, $second);
+        $this->assertSame($first, $second);
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        $third = $find();
+        $this->assertNotNull($third);
+        $this->assertNotSame($first, $third);
         $this->assertSame(3, $GLOBALS[static::COUNTER]);
     }
 

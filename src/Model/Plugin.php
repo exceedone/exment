@@ -255,6 +255,9 @@ class Plugin extends ModelBase
     /** the request session of getPluginsByTable() */
     protected const PLUGINS_BY_TABLE_KEY = 'plugins_by_table';
 
+    /** the request session of getBootClass() after the boot (the classes made with the plugin alone) */
+    public const REQUEST_CLASSES_KEY = 'plugin_classes';
+
     /**
      * Get Batches filtering hour
      *
@@ -921,7 +924,13 @@ class Plugin extends ModelBase
      * The class of a plugin for a type. While the application boots, one class for each plugin
      * and type: the boot asks for them three times (the views, the routes of the pages, the routes
      * of the scripts and styles), and the constructor of a plugin may read the database. After
-     * the boot each call makes a new class, as before.
+     * the boot, one class for each plugin and type in the request too (the scripts and styles of
+     * the page, the features of the plugins, the insights...): kept in the request session, so
+     * that it goes with System::clearRequestSession() / System::clearCache() (a plugin saved or
+     * removed), and with the version of the plugin (its updated_at) in the key.
+     *
+     * Only the classes made with the plugin alone (no table, record or dashboard box): the
+     * others are made by getClass() for each call, as before.
      *
      * @param Plugin $plugin
      * @param mixed $pluginType
@@ -929,12 +938,19 @@ class Plugin extends ModelBase
      */
     protected static function getBootClass($plugin, $pluginType)
     {
+        $key = $plugin->id . ':' . ($pluginType instanceof PluginType ? strval($pluginType->getValue()) : strval($pluginType));
         if (app()->isBooted()) {
             static::$bootClasses = [];
-            return $plugin->getClass($pluginType, ['throw_ex' => false]);
+            $key .= ':' . strval($plugin->getRawOriginal('updated_at') ?? '');
+            $kept = System::requestSession(static::REQUEST_CLASSES_KEY);
+            $kept = is_array($kept) ? $kept : [];
+            if (!array_key_exists($key, $kept)) {
+                $kept[$key] = $plugin->getClass($pluginType, ['throw_ex' => false]);
+                System::setRequestSession(static::REQUEST_CLASSES_KEY, $kept);
+            }
+            return $kept[$key];
         }
 
-        $key = $plugin->id . ':' . ($pluginType instanceof PluginType ? strval($pluginType->getValue()) : strval($pluginType));
         if (!array_key_exists($key, static::$bootClasses)) {
             static::$bootClasses[$key] = $plugin->getClass($pluginType, ['throw_ex' => false]);
         }
@@ -1148,10 +1164,12 @@ class Plugin extends ModelBase
         static::saved(function ($model) {
             \Exceedone\Exment\Services\Features::forgetPluginsCache();
             System::clearRequestSession(static::PLUGINS_BY_TABLE_KEY);
+            System::clearRequestSession(static::REQUEST_CLASSES_KEY);
         });
         static::deleted(function ($model) {
             \Exceedone\Exment\Services\Features::forgetPluginsCache();
             System::clearRequestSession(static::PLUGINS_BY_TABLE_KEY);
+            System::clearRequestSession(static::REQUEST_CLASSES_KEY);
         });
     }
 }
