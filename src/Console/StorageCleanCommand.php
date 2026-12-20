@@ -218,7 +218,7 @@ class StorageCleanCommand extends Command
         if (!$rehydrate) {
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
-                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
+                return 'refused: ' . PhysicalOnlyPlugins::refusal($table, $notReady);
             }
             // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
             $collations = TextCollationCheck::mismatches($table);

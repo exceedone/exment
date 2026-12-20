@@ -235,7 +235,7 @@ class StorageTransitions
         $rawWriterExclusion->assertComplete();
         $notReady = PhysicalOnlyPlugins::notReady($table);
         if (count($notReady) > 0) {
-            throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
+            throw new StorageConversionException('cleanup refused: ' . PhysicalOnlyPlugins::refusal($table, $notReady), ['plugins' => $notReady]);
         }
         return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_start'],
@@ -292,7 +292,7 @@ class StorageTransitions
         $rawWriterExclusion->assertComplete();
         $notReady = PhysicalOnlyPlugins::notReady($table);
         if (count($notReady) > 0) {
-            throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
+            throw new StorageConversionException('cleanup refused: ' . PhysicalOnlyPlugins::refusal($table, $notReady), ['plugins' => $notReady]);
         }
         return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_resume'], function (TableStorage $locked) use ($table) {
