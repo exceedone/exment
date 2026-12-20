@@ -197,7 +197,7 @@ class MenuVisibility
     {
         static::$hideRules[] = $rule;
         // the answers kept for the request and the left menus: the rule hides from now on
-        System::clearRequestSessionPrefix(static::ANSWERS_MEMO_KEY);
+        static::forgetRequestSessionPrefix(static::ANSWERS_MEMO_KEY);
         static::forgetTrees();
     }
 
@@ -217,7 +217,19 @@ class MenuVisibility
      */
     public static function forgetTrees(): void
     {
-        System::clearRequestSessionPrefix(static::TREE_MEMO_KEY);
+        static::forgetRequestSessionPrefix(static::TREE_MEMO_KEY);
+    }
+
+    /**
+     * Forget the entries of the request session whose key starts with $prefix.
+     */
+    protected static function forgetRequestSessionPrefix(string $prefix): void
+    {
+        foreach (System::getRequestSessionKeys() as $key) {
+            if (is_string($key) && str_starts_with($key, $prefix)) {
+                System::clearRequestSession($key);
+            }
+        }
     }
 
     /**

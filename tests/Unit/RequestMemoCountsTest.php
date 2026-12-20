@@ -85,6 +85,11 @@ class RequestMemoCountsTest extends UnitTestBase
             /** @var array<int, int>|null */
             public $made;
 
+            /**
+             * @param mixed $plugin_type
+             * @param mixed $options
+             * @return mixed
+             */
             public function getClass($plugin_type, $options = [])
             {
                 $this->made[$this->id] = ($this->made[$this->id] ?? 0) + 1;
