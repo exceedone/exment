@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\OperationLog;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
@@ -267,7 +268,7 @@ class Auth2factorService
             return $mail_template;
         }
         $template = getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScope(CustomValueModelScope::class)
-            ->where('value->mail_key_name', $mail_template)
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mail_template)
             ->first();
         return $template ?? $mail_template;
     }

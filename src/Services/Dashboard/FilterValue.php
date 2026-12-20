@@ -199,6 +199,28 @@ final class FilterValue
     }
 
     /**
+     * "The cell holds a value" for $expr, the SQL of the column (columnExpr): not NULL and not the empty text. A
+     * number, a date or a time read from its typed column (a table without the JSON copy of the single-valued
+     * columns) has no empty text, and comparing it with '' is refused for a date: NULL only.
+     *
+     * @param mixed $column  CustomColumn
+     * @return non-falsy-string
+     */
+    public static function notEmpty($column, string $expr): string
+    {
+        if ($column instanceof \Exceedone\Exment\Model\CustomColumn) {
+            $type = \Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column);
+            // the typed column itself is read (the key names it, whatever the table model held says): no empty text
+            $readsTyped = \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($column, true) !== null
+                || ($type !== null && !empty($column->suuid) && str_contains($expr, \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column)));
+            if ($readsTyped && !\Exceedone\Exment\Services\Storage\PhysicalTextSearch::isTextType($type)) {
+                return "{$expr} IS NOT NULL";
+            }
+        }
+        return "{$expr} IS NOT NULL AND {$expr} <> ''";
+    }
+
+    /**
      * SQL reading a custom column's stored value: its generated index column when it has
      * one, `value->column` otherwise. Qualified with the column's table — the box query may
      * JOIN other value tables (a select_table's master), which carry a `value` column too —
@@ -306,7 +328,7 @@ final class FilterValue
             }
             return;
         }
-        self::applyExpr($query, self::columnExpr($column), $spec, self::kind($column));
+        self::applyExpr($query, self::columnExpr($column), $spec, self::kind($column), $column);
     }
 
     /**
@@ -314,8 +336,9 @@ final class FilterValue
      *
      * @param mixed $query  query builder
      * @param FilterSpec $spec
+     * @param mixed $column  the CustomColumn of $expr, when there is one (notEmpty)
      */
-    public static function applyExpr($query, string $expr, array $spec, string $kind = 'text'): void
+    public static function applyExpr($query, string $expr, array $spec, string $kind = 'text', $column = null): void
     {
         if (isset($spec['in'])) {
             if (count($spec['in']) === 1) {
@@ -343,7 +366,7 @@ final class FilterValue
         if ($from === null && $to === null) {
             return;
         }
-        $query->whereRaw("{$expr} IS NOT NULL AND {$expr} <> ''");
+        $query->whereRaw(self::notEmpty($column, $expr));
         if ($from !== null) {
             $query->whereRaw("{$compare} >= ?", [$from]);
         }

@@ -31,11 +31,25 @@ class ColumnConverter
         $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0];
         if ($phase === static::PHASE_ROWS) {
             $dbTable = getDBTableName($table);
-            $rows = \DB::table($dbTable)->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'value']);
+            // a table whose rows may keep no JSON copy of the single-valued columns (CLEANING, CLEANED, REHYDRATING): the
+            // value of a single-valued column is in its typed column (as stored: encrypted stays encrypted), read with the row
+            $typed = \Exceedone\Exment\Services\Storage\StorageBulkWrite::rowsMayLackCopy($table)
+                ? \Exceedone\Exment\Services\Storage\StorageBulkWrite::typedColumn($table, $column) : null;
+            $select = ['id', 'value'];
+            if ($typed !== null) {
+                $select[] = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($typed);
+                $select[] = \Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL;
+            }
+            $rows = \DB::table($dbTable)->where('id', '>', $after)->orderBy('id')->limit($limit)->get($select);
             $changed = [];
             foreach ($rows as $row) {
                 $result['after'] = intval($row->id);
-                $json = static::convertJson($row->value, $column, $encrypt, $result);
+                $stored = $row->value;
+                if ($typed !== null) {
+                    $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::completeStored($table, \Exceedone\Exment\Services\Storage\Projection::decode($row->value), (array)$row);
+                    $stored = $completed === null ? null : json_encode($completed);
+                }
+                $json = static::convertJson($stored, $column, $encrypt, $result);
                 if (isset($json)) {
                     $changed[intval($row->id)] = $json;
                 }
@@ -58,6 +72,16 @@ class ColumnConverter
                         foreach (array_keys($changed) as $id) {
                             \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $dbTable, $id, $column);
                         }
+                    },
+                    function ($storageTable) use ($dbTable, $changed, $column) {
+                        // no JSON copy (CLEANED): the converted value goes to the typed column of a single-valued column
+                        foreach ($changed as $id => $json) {
+                            $values = json_decode($json, true);
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($storageTable, $dbTable, $id, $column, is_array($values) ? ($values[$column] ?? null) : null, function () use ($dbTable, $id, $json) {
+                                return \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
+                            });
+                        }
+                        return true;
                     }
                 );
             }

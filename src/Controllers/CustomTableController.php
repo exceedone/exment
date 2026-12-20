@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Facades\Admin;
@@ -452,6 +453,10 @@ class CustomTableController extends AdminControllerBase
 
         $form->saving(function (Form $form) {
             $this->exists = $form->model()->exists;
+            // a new table to be made physical: its row is inserted closed to its data until it is initialized below
+            if (!$this->exists && \Exceedone\Exment\Services\Storage\NewTableStorage::resolve(request()->get('storage_mode_request')) === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+                \Exceedone\Exment\Services\Storage\NewTableStorage::claimNextRow(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller());
+            }
         });
 
         $form->savedInTransaction(function (Form $form) {
@@ -468,6 +473,7 @@ class CustomTableController extends AdminControllerBase
             $form->disableEditingCheck(false);
         }
         $form->saved(function (Form $form) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::forgetNextRow();
             // create or drop index --------------------------------------------------
             $model = $form->model();
             // @phpstan-ignore-next-line
@@ -987,7 +993,7 @@ HTML;
         }
 
         // get mail template
-        $mail_template_id = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', MailKeyName::DATA_SAVED_NOTIFY)
+        $mail_template_id = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::DATA_SAVED_NOTIFY)
             ->first()
             ->id;
 
@@ -1128,11 +1134,20 @@ HTML;
         $include_view = boolval($request->get('include_view_flg', 0));
         $include_form = boolval($request->get('include_form_flg', 0));
         try {
-            $response = $target_table->copyTable($inputs, $include_view, $include_form);
             // the copy is schema only (no records); created as physical when chosen (or by EXMENT_STORAGE_NEW_TABLE_MODE),
-            // after its columns exist
-            if (($response['result'] ?? false) && \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($request->get('storage_mode_request')) === \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+            // after its columns exist. Its row is inserted closed to its data until then (NewTableStorage::claimNewRows)
+            $physical = \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($request->get('storage_mode_request')) === \Exceedone\Exment\Enums\StorageMode::PHYSICAL;
+            if ($physical) {
+                $response = \Exceedone\Exment\Services\Storage\NewTableStorage::claimNewRows(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller(), function () use ($target_table, $inputs, $include_view, $include_form) {
+                    return $target_table->copyTable($inputs, $include_view, $include_form);
+                });
+            } else {
+                $response = $target_table->copyTable($inputs, $include_view, $include_form);
+            }
+            if ($physical && ($response['result'] ?? false)) {
                 $response = $this->initializeCopy($response, (string)$inputs['table_name']);
+            } elseif ($physical) {
+                \Exceedone\Exment\Services\Storage\NewTableStorage::release([(string)($inputs['table_name'] ?? '')]);
             }
         } catch (\Exception $e) {
             $response = [
@@ -1157,7 +1172,9 @@ HTML;
      */
     protected function initializeCopy(array $response, string $table_name): array
     {
-        $new = CustomTable::getEloquent($table_name);
+        // from the database, not the cache of the tables (it may hold the list from before the copy)
+        \Exceedone\Exment\Model\System::clearCache();
+        $new = CustomTable::query()->where('table_name', $table_name)->firstOrFail();
         try {
             $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($new, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
             if (isset($note)) {

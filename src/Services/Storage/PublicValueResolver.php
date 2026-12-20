@@ -67,7 +67,45 @@ final class PublicValueResolver
             }
             throw new \Exceedone\Exment\Exceptions\StorageConversionException('public value refused: typed columns not selected and no complete JSON shadow', []);
         }
+        return static::assemble($columns, $json, $attributes);
+    }
 
+    /**
+     * The public value of a stored row read without the model (the cleanup and rehydrate runs, exment:storage-clean):
+     * the same as the `value` of the row loaded as a model of a table that reads physical (resolveWith). $raw must hold
+     * `value`, value_original and every typed column of the table.
+     *
+     * @param array<string, mixed> $raw the stored columns of the row
+     * @return array<string, mixed>|null
+     */
+    public static function publicOfStored(CustomTable $table, array $raw): ?array
+    {
+        return static::assemble(static::typedColumns($table), Projection::decode($raw['value'] ?? null), $raw);
+    }
+
+    /**
+     * The JSON copy of the single-valued columns a stored row would have (as the JSON of a table with the copy holds
+     * them: an encrypted column stays encrypted): column_name => value, a column without a value left out. From the
+     * typed columns and value_original in $raw (completeStored of an empty JSON).
+     *
+     * @param array<string, mixed> $raw the stored columns of the row (value_original and every typed column)
+     * @return array<string, mixed>
+     */
+    public static function copyOfStored(CustomTable $table, array $raw): array
+    {
+        return static::completeStored($table, [], $raw) ?? [];
+    }
+
+    /**
+     * The public value from the JSON, value_original and the typed columns of one row (resolveWith).
+     *
+     * @param array<string, array{pcol: string, type: string}> $columns
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed> $attributes
+     * @return array<string, mixed>|null
+     */
+    private static function assemble(array $columns, ?array $json, array $attributes): ?array
+    {
         // value_original holds only the values a typed column cannot give back as they were written; most rows have
         // none (NULL, or an empty object once its last key was removed): nothing to decode then
         $original = static::isEmptyJson($attributes[PhysicalNaming::VALUE_ORIGINAL])
@@ -92,6 +130,104 @@ final class PublicValueResolver
             $public[$name] = PublicValueRenderer::renderSupported($c['type'], $typed);
         }
         return ($json === null && empty($public)) ? null : $public;
+    }
+
+    /**
+     * The JSON of a row as it was loaded (its original `value`, decoded by the caller), with every single-valued
+     * column whose key it does not have taken from the typed column and value_original the row was loaded with, in
+     * their stored form (as the JSON copy holds them: an encrypted column stays encrypted). For the places that read
+     * the row as it was loaded rather than through the `value` accessor (the values a save keeps when a form does not
+     * send them, the old value of a revision, the encrypted values a form leaves empty) on a table whose JSON keeps
+     * no copy of the single-valued columns.
+     *
+     * Only where ShadowlessRead applies (the switch on, or a table that writes no JSON copy), on a loaded row of a table that reads physical whose value_original was loaded;
+     * otherwise, and for a key the JSON has (null included), the JSON as given. A column whose typed column was not
+     * loaded (a partial select) is left as it is. A row that has its JSON copy is given back unchanged.
+     *
+     * @param array<string, mixed>|null $json the decoded original `value`
+     * @return array<string, mixed>|null
+     */
+    public static function withLoadedTyped(CustomValue $model, ?array $json): ?array
+    {
+        if (!$model->exists || !$model->storageReadsPhysical() || !ShadowlessRead::appliesTo($model->custom_table)) {
+            return $json;
+        }
+        $table = $model->custom_table;
+        if (!($table instanceof CustomTable)) {
+            return $json;
+        }
+        return static::completeStored($table, $json, $model->getRawOriginal());
+    }
+
+    /**
+     * The JSON of a stored row with every single-valued column whose key it does not have taken from the typed column
+     * and value_original of the row, in their stored form (as the JSON copy holds them: an encrypted column stays
+     * encrypted). The keys the JSON has (null included) are kept as they are; a column whose typed column is not in
+     * $raw is left out; without value_original in $raw, the JSON as given. For the rows read without the model (an
+     * archive of a table whose JSON keeps no copy) and for withLoadedTyped().
+     *
+     * @param array<string, mixed>|null $json the decoded `value` of the row
+     * @param array<string, mixed> $raw the stored columns of the row (its typed columns and value_original)
+     * @return array<string, mixed>|null
+     */
+    public static function completeStored(CustomTable $table, ?array $json, array $raw): ?array
+    {
+        if (!array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $raw)) {
+            return $json;
+        }
+        $original = null;
+        $public = $json ?? [];
+        foreach (static::typedColumns($table) as $name => $c) {
+            if (array_key_exists($name, $public) || !array_key_exists($c['pcol'], $raw)) {
+                continue;
+            }
+            if ($original === null) {
+                $original = static::isEmptyJson($raw[PhysicalNaming::VALUE_ORIGINAL])
+                    ? [] : (Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? []);
+            }
+            if (array_key_exists($name, $original)) {
+                $public[$name] = $original[$name];
+                continue;
+            }
+            if ($raw[$c['pcol']] === null) {
+                continue;
+            }
+            $public[$name] = PublicValueRenderer::render($c['type'], $raw[$c['pcol']]);
+        }
+        return ($json === null && count($public) === 0) ? null : $public;
+    }
+
+    /**
+     * The single-valued columns of a loaded row whose key is in its JSON `value`, on a table that writes no JSON copy
+     * of them (CLEANED): Exment never writes such a key there, so one that is there was written around Exment (a
+     * plugin or an SQL changing `value->`), and reads show the typed column, not it. A save would write over it and
+     * drop it: the save is refused instead (ISS00064 H-07, the check of a table without the JSON copy).
+     *
+     * Looks at the row as it was loaded (the raw original `value`), never at what is assigned in memory. A new row,
+     * a row loaded without `value`, or a table that is not CLEANED: nothing found (in CLEANING a row the cleanup run
+     * has not reached yet still has its copy: divergentColumns() checks it).
+     *
+     * @param TableStorage|null $storage the storage of the table as the save locked it (default: as the model holds it)
+     * @return string[] column names
+     */
+    public static function shadowCopies(CustomValue $model, ?TableStorage $storage = null): array
+    {
+        $table = $model->custom_table;
+        if (!$model->exists || !($table instanceof CustomTable) || !($storage ?? TableStorage::fromModel($table))->isCleaned()) {
+            return [];
+        }
+        $raw = $model->getRawOriginal();
+        if (!array_key_exists('value', $raw)) {
+            return [];
+        }
+        $json = Projection::decode($raw['value']) ?? [];
+        $found = [];
+        foreach (array_keys(static::typedColumns($table)) as $name) {
+            if (array_key_exists($name, $json)) {
+                $found[] = (string)$name;
+            }
+        }
+        return $found;
     }
 
     /**
@@ -190,9 +326,10 @@ final class PublicValueResolver
      * not loaded with its typed columns (a partial select), a new row, or a table that does not
      * read physical: nothing found.
      *
+     * @param TableStorage|null $storage the storage of the table as the save locked it (default: as the model holds it)
      * @return string[] column names
      */
-    public static function divergentColumns(CustomValue $model): array
+    public static function divergentColumns(CustomValue $model, ?TableStorage $storage = null): array
     {
         if (!$model->exists || !$model->storageReadsPhysical()) {
             return [];
@@ -210,8 +347,14 @@ final class PublicValueResolver
 
         $json = Projection::decode($raw['value']) ?? [];
         $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
+        // a key missing from the JSON is no copy of the column, not a change made outside Exment (ShadowlessRead; the
+        // rows of a table whose copy is being taken out or written back)
+        $missingIsNoCopy = ShadowlessRead::enabled() || ($storage ?? TableStorage::fromModel($model->custom_table))->rowsMayLackCopy();
         $divergent = [];
         foreach ($columns as $name => $c) {
+            if ($missingIsNoCopy && !array_key_exists($name, $json)) {
+                continue;
+            }
             $expected = array_key_exists($name, $json) ? $json[$name] : null;
             if (array_key_exists($name, $original)) {
                 $public = $original[$name];
@@ -246,7 +389,7 @@ final class PublicValueResolver
      * @param mixed $json the JSON value of the cell
      * @param mixed $typed the typed column as the driver returned it
      */
-    private static function sameValueInAnotherForm(string $type, $json, $typed): bool
+    public static function sameValueInAnotherForm(string $type, $json, $typed): bool
     {
         if ($json === null || $typed === null) {
             return false;

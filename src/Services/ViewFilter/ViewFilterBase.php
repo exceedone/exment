@@ -208,7 +208,7 @@ abstract class ViewFilterBase
         }
         $custom_column = $this->column_item->getCustomColumn();
         if (!($custom_column instanceof CustomColumn)
-            || PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
+            || PhysicalQueryRouting::typedKeyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
             return null;
         }
         $values = $this->searchValues($query_value);

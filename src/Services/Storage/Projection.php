@@ -10,7 +10,8 @@ use Exceedone\Exment\Model\CustomTable;
  * value_original object of the cells typed storage cannot reconstruct. A pure function of the
  * JSON - the same for the model dual-write, the set-based writes and the backfill.
  *
- * null and absent are the same cell (V-2 / V-6): typed NULL, no value_original entry.
+ * null and absent are the same cell (V-2 / V-6): typed NULL, no value_original entry - except a text cell
+ * whose JSON is null with PhysicalTextSearch::jsonNullAsText() (D-3): the text 'null', value_original null.
  * Multi-valued columns and keys that are not columns of the table are not projected (JSON only).
  */
 final class Projection
@@ -94,11 +95,37 @@ final class Projection
         return $projection;
     }
 
+    /**
+     * The JSON without the keys of the single-valued columns that have a typed column (the JSON a table that keeps no
+     * JSON copy stores, TableStorage::writesWithoutShadow): the multi-valued columns and the keys that are not columns
+     * of the table stay, in their order. null stays null.
+     *
+     * @param array<string, mixed>|null $json
+     * @return array<string, mixed>|null
+     */
+    public static function withoutTyped(CustomTable $table, ?array $json): ?array
+    {
+        if ($json === null) {
+            return null;
+        }
+        foreach (static::plan($table) as [, $name]) {
+            unset($json[$name]);
+        }
+        return $json;
+    }
+
     /** @param array<string, mixed> $json */
     private function put(string $pcol, string $name, string $type, array $json): void
     {
         $value = array_key_exists($name, $json) ? $json[$name] : null;
         if ($value === null) {
+            if (array_key_exists($name, $json) && PhysicalTextSearch::isTextType($type) && PhysicalTextSearch::jsonNullAsText()) {
+                // D-3, switchable: a text cell whose JSON is null holds the text the JSON side reads ('null'); the
+                // public value stays null through value_original
+                $this->typed[$pcol] = PhysicalTextSearch::JSON_NULL_TEXT;
+                $this->original[$name] = null;
+                return;
+            }
             $this->typed[$pcol] = null;
             return;
         }
@@ -126,6 +153,24 @@ final class Projection
     public function reasons(): array
     {
         return $this->reasons;
+    }
+
+    /**
+     * A JSON `value` as the writes without the copy store it: an object, also when no key is left (`{}`, never `[]`:
+     * a plugin or a script that decodes `value` to an object, or reads `value->'$.x'`, expects an object), letters as
+     * they are (MariaDB keeps the text it is given). null stays null.
+     *
+     * @param array<mixed>|null $json
+     */
+    public static function encodeObject(?array $json): ?string
+    {
+        if ($json === null) {
+            return null;
+        }
+        if (count($json) === 0) {
+            return '{}';
+        }
+        return (string)json_encode($json, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /**

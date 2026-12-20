@@ -23,6 +23,11 @@ use Exceedone\Exment\Model\CustomTable;
  * changes (R6: it holds rows, or it is not JSON, and the screen of the conversion refuses it), and a system table
  * that cannot be initialized stays JSON instead of stopping the install (systemTableStaysJson()).
  *
+ * Physical only (PhysicalOnlyDefault, 8.0): a table initialized here keeps no JSON copy of its single-valued columns
+ * from the start (CLEANED) while EXMENT_STORAGE_PHYSICAL_ONLY is on (the default) on MySQL / MariaDB; the tables of a
+ * plugin only when its config.json also says "storage_physical_only_ready": true. Off: they keep the copy
+ * (PHYSICAL_READ), as before. The system tables always keep the copy in 8.0.0 (PHYSICAL_READ).
+ *
  * M3: a new table that cannot have typed columns - over a limit of the database (columns, row size,
  * in-record size, row format) or with a single-valued column type that has no typed column - is
  * created as JSON instead of being refused. The administrator is told (the note returned and kept
@@ -132,6 +137,128 @@ final class NewTableStorage
         return is_null($plugin) ? StorageMode::JSON : static::forPluginConfig((array)($plugin->options ?? []));
     }
 
+    /**
+     * @var array{physical_only: bool, once: bool}|null the custom_tables rows inserted now are inserted already closed
+     *      to their data (initializing), for NewTableStorage::apply() to initialize them (claimNewRows)
+     */
+    private static $pendingClaim = null;
+
+    /** @var array<int, array{physical_only: bool, actor: int|null}> the rows claimed by their INSERT, by spl_object_id */
+    private static $claimedRows = [];
+
+    /**
+     * Insert the custom_tables rows made by $create already in the state "initializing" (storage_mode json, generation
+     * 1), in the same INSERT, so that there is no time at which the new table is visible as a JSON table that takes
+     * rows: every read and write of its data before apply() publishes it answers 503 with Retry-After
+     * (TableInitializingException). A row written then would make the initialization refuse the table (it would stay
+     * JSON). System tables are not claimed (apply() decides them). Nothing is claimed where the typed columns are not
+     * offered.
+     *
+     * @template T
+     * @param \Closure(): T $create
+     * @return T
+     */
+    public static function claimNewRows(bool $physicalOnly, \Closure $create)
+    {
+        $before = static::$pendingClaim;
+        $beforeNames = static::$claimedNames;
+        static::$claimedNames = [];
+        static::$pendingClaim = static::claimOffered() ? ['physical_only' => $physicalOnly, 'once' => false] : null;
+        try {
+            return $create();
+        } catch (\Throwable $ex) {
+            // any failure after an INSERT (a transaction that MySQL / MariaDB committed with the DDL of a column is not
+            // rolled back): the tables it claimed are released, never left closed to their data
+            static::release(static::$claimedNames);
+            throw $ex;
+        } finally {
+            static::$pendingClaim = $before;
+            static::$claimedNames = $beforeNames;
+        }
+    }
+
+    /**
+     * @var array<int, bool> the tables this request has just created and claimed for their initialization (by id): only
+     *      they take column changes while initializing and are released when their creation fails. A table left
+     *      initializing by another request (the page of the conversion resumes it) is not touched.
+     */
+    private static $beingCreated = [];
+
+    /** A table this request has just created and claimed (claimNewRows, PhysicalTableInitializer::claimNew). */
+    public static function markBeingCreated(int $tableId): void
+    {
+        static::$beingCreated[$tableId] = true;
+    }
+
+    /** Whether this request has just created and claimed the table. */
+    public static function isBeingCreated(int $tableId): bool
+    {
+        return isset(static::$beingCreated[$tableId]);
+    }
+
+    /** @var array<int, string> the names of the rows claimed in the claimNewRows() that runs now */
+    private static $claimedNames = [];
+
+    /**
+     * The next custom_tables row inserted (only that one) is claimed as claimNewRows() does: for a screen whose INSERT
+     * happens inside a form (CustomTableController).
+     */
+    public static function claimNextRow(bool $physicalOnly): void
+    {
+        static::$pendingClaim = static::claimOffered() ? ['physical_only' => $physicalOnly, 'once' => true] : null;
+    }
+
+    /** Forget a claimNextRow() that no INSERT used (the form was not saved). */
+    public static function forgetNextRow(): void
+    {
+        if (is_array(static::$pendingClaim) && static::$pendingClaim['once']) {
+            static::$pendingClaim = null;
+        }
+    }
+
+    private static function claimOffered(): bool
+    {
+        try {
+            return TableStorage::installed() && app(PhysicalTableInitializer::class)->isOffered();
+        } catch (\Throwable $ex) {
+            return false;
+        }
+    }
+
+    /** CustomTable "creating": a row inserted while a claim is pending is inserted initializing (claimNewRows). */
+    public static function creatingRow(CustomTable $table): void
+    {
+        $claim = static::$pendingClaim;
+        if (!is_array($claim)) {
+            return;
+        }
+        if ($claim['once']) {
+            static::$pendingClaim = null;
+        }
+        if (boolval($table->system_flg) || in_array((string)$table->table_name, array_values(\Exceedone\Exment\Enums\SystemTableName::toArray()), true)) {
+            return;
+        }
+        $table->setAttribute('storage_state', StorageState::INITIALIZING);
+        $table->setAttribute('storage_mode', StorageMode::JSON);
+        $table->setAttribute('storage_generation', 1);
+        static::$claimedRows[spl_object_id($table)] = ['physical_only' => $claim['physical_only'] && StorageDefaults::driverSupported(), 'actor' => static::actor()];
+        static::$claimedNames[] = (string)$table->table_name;
+    }
+
+    /** CustomTable "created": the storage history of a row inserted initializing (what initialize() resumes from). */
+    public static function createdRow(CustomTable $table): void
+    {
+        $key = spl_object_id($table);
+        if (!isset(static::$claimedRows[$key])) {
+            return;
+        }
+        $claim = static::$claimedRows[$key];
+        unset(static::$claimedRows[$key]);
+        static::markBeingCreated((int)$table->id);
+        StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, 0, 1,
+            array_merge(['operation' => 'initialize_physical', 'claimed_at_insert' => true], $claim['physical_only'] ? ['physical_only' => true] : []), $claim['actor']);
+    }
+
     /** The setting name of the mode in the system settings (Define::SYSTEM_SETTING_NAME_VALUE). */
     public const SETTING = 'storage_new_table_mode';
 
@@ -208,6 +335,10 @@ final class NewTableStorage
      */
     public static function defaultMode(): string
     {
+        // tests only: every table the tests create is physical only (PhysicalOnlyDefault::forcedForTests)
+        if (PhysicalOnlyDefault::forcedForTests()) {
+            return StorageMode::PHYSICAL;
+        }
         if (static::configuredMode() === self::MODE_COLUMN && app(PhysicalTableInitializer::class)->isOffered()) {
             return StorageMode::PHYSICAL;
         }
@@ -237,15 +368,27 @@ final class NewTableStorage
      * and it never stops the install: not offered, a blocker or a failure leaves it JSON (the login of the site
      * depends on it; a table left "initializing" would refuse every read).
      *
+     * @param bool|null $physicalOnly published without the JSON copy (CLEANED); null: as the code that creates it is
+     *                                (PhysicalOnlyDefault::forCaller: the site, or the config.json of a plugin)
      * @return string|null a note for the administrator (null: nothing to tell)
      * @throws StorageConversionException physical was asked where it is not offered, or the initialization failed
      */
-    public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null): ?string
+    public static function apply(CustomTable $table, string $mode, ?int $actorUserId = null, ?bool $physicalOnly = null): ?string
     {
         if ($mode !== StorageMode::PHYSICAL) {
             return null;
         }
+        $physicalOnly = $physicalOnly ?? PhysicalOnlyDefault::forCaller();
         $system = ConversionEligibility::isSystemTable($table);
+        // tests only: EXMENT_TEST_FORCE_PHYSICAL_ONLY=1 leaves the system tables as the tests have them (JSON)
+        if ($system && PhysicalOnlyDefault::forcedForTests() && !PhysicalOnlyDefault::forcedForSystemTables()) {
+            return null;
+        }
+        // 8.0.0: the system tables (users, organizations, mail templates, ...) keep the JSON copy (physical_read) even
+        // where a new table is physical only; only the test mode "all" makes them so, to find their readers
+        if ($system) {
+            $physicalOnly = PhysicalOnlyDefault::forcedForSystemTables();
+        }
         $initializer = app(PhysicalTableInitializer::class);
         if (!$initializer->isOffered()) {
             if ($system) {
@@ -254,6 +397,10 @@ final class NewTableStorage
             throw new StorageConversionException(ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
         $table->createTable();
+        // tests only: the value table was made physical only when it was created (PhysicalOnlyDefault::forceNewValueTable)
+        if (PhysicalOnlyDefault::forcedForTests() && TableStorage::installed() && PhysicalOnlyDefault::isSettled(TableStorage::fresh($table))) {
+            return null;
+        }
         if ($system && !static::isNewSystemTable($table)) {
             return null;
         }
@@ -263,6 +410,11 @@ final class NewTableStorage
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
         }, $blockers)));
+        // a table claimed before its columns were finished (TemplateImporter::claimCreatedAsPhysical) that cannot be
+        // initialized goes back to JSON (still empty: its data was refused meanwhile) rather than stay closed
+        if (!empty($codes) && TableStorage::fresh($table)->state() === StorageState::INITIALIZING) {
+            $initializer->cancel($table, $actorUserId);
+        }
         if (!empty($codes) && empty(array_diff($codes, self::FALLBACK_CODES))) {
             return static::createdAsJson($table, $blockers, $actorUserId);
         }
@@ -273,15 +425,67 @@ final class NewTableStorage
                 return null;
             }
             try {
-                $initializer->initialize($table, $actorUserId, true);
+                $initializer->initialize($table, $actorUserId, true, $physicalOnly);
             } catch (\Throwable $ex) {
                 static::systemTableStaysJson($table, $ex, $actorUserId);
             }
             return null;
         }
 
-        $initializer->initialize($table, $actorUserId);
+        try {
+            $initializer->initialize($table, $actorUserId, false, $physicalOnly);
+        } catch (\Throwable $ex) {
+            // a table this request has just created is not left closed to its data: back to a JSON table that takes
+            // rows (the reason goes on); any other stays initializing, resumed on the page of the conversion
+            static::release([(string)$table->table_name]);
+            throw $ex;
+        }
         return null;
+    }
+
+    /**
+     * Release new tables left closed to their data (initializing, storage_mode json) by a creation that failed: back to
+     * JSON tables that take rows, with their empty typed columns dropped (PhysicalTableInitializer::cancel); when the
+     * cancel is refused (a row was written around Exment), the state alone goes back to JSON (the typed columns stay
+     * as orphans, never read). Kept in the storage history. Other tables are not touched.
+     *
+     * @param array<int, string> $tableNames
+     */
+    public static function release(array $tableNames): void
+    {
+        foreach ($tableNames as $name) {
+            try {
+                \Exceedone\Exment\Model\System::clearCache();
+                // from the database, not the cache of the tables
+                $table = CustomTable::query()->where('table_name', $name)->first();
+                if (!($table instanceof CustomTable)) {
+                    continue;
+                }
+                $storage = TableStorage::fresh($table);
+                // only a table this request has just created (another one left initializing is resumed on its page)
+                if (!static::isBeingCreated((int)$table->id) || $storage->state() !== StorageState::INITIALIZING || $storage->mode() !== StorageMode::JSON) {
+                    continue;
+                }
+                try {
+                    app(PhysicalTableInitializer::class)->cancel($table, static::actor());
+                } catch (\Throwable $cancel) {
+                    \Illuminate\Support\Facades\DB::transaction(function () use ($table) {
+                        $locked = TableStorage::lockedForTransition((int)$table->id);
+                        if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
+                            return;
+                        }
+                        $next = $locked->transitionTo(StorageState::JSON, StorageMode::JSON, true);
+                        if ($next !== null) {
+                            StorageAudit::record((int)$table->id, StorageState::INITIALIZING, StorageState::JSON, $locked->generation(), $next->generation(),
+                                ['operation' => 'initialize_released'], static::actor());
+                        }
+                    });
+                }
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] the new table ' . $name . ' could not be released after a failed creation: ' . get_class($ex));
+            }
+        }
+        \Exceedone\Exment\Model\System::clearCache();
     }
 
     /**

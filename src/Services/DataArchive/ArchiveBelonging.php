@@ -242,6 +242,9 @@ class ArchiveBelonging
                         foreach ($new as $row) {
                             \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $dbTable, $row['id']);
                         }
+                    }, function ($storageTable) use ($dbTable, $new) {
+                        // no JSON copy (CLEANED): the values go to the typed columns as they are put back
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::insertRows($storageTable, $dbTable, $new);
                     });
                     $done['related'] += count($new);
                 }

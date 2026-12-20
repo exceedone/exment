@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
@@ -133,7 +134,7 @@ class AutomationNotifyTest extends FeatureTestBase
         $this->assertSame([], NotifyAction::prms(new RunContext(null, 'schedule')));
 
         // the template "data_saved_notify" sent by a flow: "[site] The data was created"
-        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where('value->mail_key_name', MailKeyName::DATA_SAVED_NOTIFY)->first();
+        $template = getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::DATA_SAVED_NOTIFY)->first();
         $this->assertNotNull($template);
         $user1 = getModelName(SystemTableName::USER)::find(TestDefine::TESTDATA_USER_LOGINID_USER1);
         $flow = new AutomationFlow(['enabled' => true, 'created_user_id' => intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN)]);

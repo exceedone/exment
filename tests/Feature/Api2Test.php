@@ -12,6 +12,8 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\OperationLog;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\TestDefine;
 use Carbon\Carbon;
 
@@ -617,7 +619,10 @@ class Api2Test extends ApiTestBase
         // @phpstan-ignore-next-line
         $data = array_get($json, 'data');
         $value = array_get($data[0], 'value');
-        $this->assertMatch(array_get($value, 'user'), '9');
+        // the user column is sorted by its search index column (text: '9' > '10'); a table without the JSON copy
+        // sorts it by its typed column (a number: 10 first)
+        $expected = ShadowlessQuery::appliesTo(CustomTable::getEloquent('custom_value_access_all')) ? '10' : '9';
+        $this->assertMatch(array_get($value, 'user'), $expected);
     }
 
     /**
@@ -1998,7 +2003,7 @@ class Api2Test extends ApiTestBase
         })->toArray();
 
         $this->checkCustomValuePermission(CustomTable::getEloquent('custom_value_edit'), $ids, function ($query) {
-            $query->where('value->index_text', 'LIKE', 'index_001%');
+            $query->where(ValueKey::of('custom_value_edit', 'index_text'), 'LIKE', 'index_001%');
         });
     }
 
@@ -2070,7 +2075,7 @@ class Api2Test extends ApiTestBase
         })->toArray();
 
         $this->checkCustomValuePermission(CustomTable::getEloquent('custom_value_edit'), $ids, function ($query) {
-            $query->where('value->odd_even', 'odd');
+            $query->where(ValueKey::of('custom_value_edit', 'odd_even'), 'odd');
         });
     }
 

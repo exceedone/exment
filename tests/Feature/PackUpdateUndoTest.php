@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\TestDefine;
 
@@ -41,7 +42,7 @@ class PackUpdateUndoTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        \DB::table(getDBTableName('hr_employee'))->where('value->employee_no', 'PUU-1')->delete();
+        \DB::table(getDBTableName('hr_employee'))->where(ValueKey::of('hr_employee', 'employee_no'), 'PUU-1')->delete();
         // the pack as the template has it again
         FeaturePacks::addMissingColumns(Features::HR);
         System::features($this->features);

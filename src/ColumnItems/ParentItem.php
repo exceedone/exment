@@ -2,9 +2,9 @@
 
 namespace Exceedone\Exment\ColumnItems;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form\Field\Select;
 use ExmentAdminCore\Admin\Form\Field\MultipleSelect;
-use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\RelationTable;
 use Exceedone\Exment\Enums\FilterType;
@@ -242,7 +242,7 @@ class ParentItem implements ItemInterface
             } else {
                 // SQL Server converts the text side to int when compared with a numeric binding, failing on any non-numeric text
                 $bind = (\Exment::isSqlServer() && (is_int($value) || is_float($value))) ? strval($value) : $value;
-                $target_value = $this->custom_table->getValueModel()->where(ColumnQueryKey::json($target_column_name, $this->custom_table)->expression(), $bind)->first();
+                $target_value = $this->custom_table->getValueModel()->where(ValueKey::of($this->custom_table, $target_column_name), $bind)->first();
 
                 if (!isset($target_value)) {
                     $result = false;

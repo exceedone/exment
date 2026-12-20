@@ -127,6 +127,12 @@ class PhysicalSchemaManager
                 $columns[] = $entry;
                 continue;
             }
+            if ($type === null && PhysicalColumnType::keptInJson($column)) {
+                $entry['action'] = 'json';
+                $entry['reasons'][] = 'a column type of a plugin: stays in JSON';
+                $columns[] = $entry;
+                continue;
+            }
             if ($type === null) {
                 $entry['action'] = 'unsupported';
                 $blockers[] = ['code' => 'unsupported_column_type', 'column' => $column->column_name,
@@ -831,12 +837,12 @@ class PhysicalSchemaManager
         }
         try {
             DdlLockTimeout::run(function () use ($db_table_name, $withOriginal, $columns) {
-                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($withOriginal, $columns) {
+                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($withOriginal, $columns, $db_table_name) {
                     if ($withOriginal) {
                         $blueprint->json(PhysicalNaming::VALUE_ORIGINAL)->nullable();
                     }
                     foreach ($columns as $name => $type) {
-                        PhysicalColumnType::addTo($blueprint, $type, $name);
+                        PhysicalColumnType::addTo($blueprint, $type, $name, PhysicalTextSearch::creationCollation($db_table_name, $name, $type));
                     }
                 });
             });
@@ -857,8 +863,8 @@ class PhysicalSchemaManager
         if ($this->liveColumn($db_table_name, $name) === null) {
             try {
                 DdlLockTimeout::run(function () use ($schema, $db_table_name, $type, $name) {
-                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($type, $name) {
-                        PhysicalColumnType::addTo($blueprint, $type, $name);
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($type, $name, $db_table_name) {
+                        PhysicalColumnType::addTo($blueprint, $type, $name, PhysicalTextSearch::creationCollation($db_table_name, $name, $type));
                     });
                 });
             } catch (\Illuminate\Database\QueryException $ex) {
@@ -1036,7 +1042,7 @@ class PhysicalSchemaManager
      */
     public function addColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): ?string
     {
-        if ($column->isMultipleEnabled()) {
+        if ($column->isMultipleEnabled() || PhysicalColumnType::keptInJson($column)) {
             return null;
         }
         $type = PhysicalColumnType::of($column);

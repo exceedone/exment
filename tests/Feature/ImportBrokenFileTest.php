@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
@@ -134,7 +135,7 @@ class ImportBrokenFileTest extends FeatureTestBase
         $this->assertSame(['broken test one'], $this->importedTexts());
 
         $value = CustomTable::getEloquent(static::TABLE)->getValueModel()->query()
-            ->where('value->index_text', 'broken test key')->first();
+            ->where(ValueKey::of(static::TABLE, 'index_text'), 'broken test key')->first();
         $this->assertNull($value->getValue('not_exist_col'));
         $this->assertArrayNotHasKey('not_exist_col', (array) $value->value);
     }
@@ -214,7 +215,7 @@ class ImportBrokenFileTest extends FeatureTestBase
     protected function importedTexts(): array
     {
         return CustomTable::getEloquent(static::TABLE)->getValueModel()->query()
-            ->where('value->index_text', 'broken test key')
+            ->where(ValueKey::of(static::TABLE, 'index_text'), 'broken test key')
             ->get()
             ->map(fn ($custom_value) => $custom_value->getValue('text'))
             ->sort()

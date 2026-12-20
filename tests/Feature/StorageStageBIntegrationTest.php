@@ -419,7 +419,14 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $this->assertSame($num, $numColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL));
         $this->assertSame($num, $numColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_SORT));
         $this->assertNotSame($num, $numColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_NULL_CHECK), 'null check stays on the shadow (D-3)');
-        $this->assertNotSame(PhysicalNaming::stagingColumn(CustomColumn::getEloquent('label', $table)), CustomColumn::getEloquent('label', $table)->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL), 'strings stay on the shadow (D-6)');
+        $label = CustomColumn::getEloquent('label', $table);
+        $labelKey = $label->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
+        if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::key($label, boolval($label->index_enabled)) !== null) {
+            // D-6 with exment.storage_text_on_pcol (the default): a string reads its typed column (StorageTextOnTypedColumnTest)
+            $this->assertSame(0, strpos($labelKey, PhysicalNaming::stagingColumn($label)), $labelKey);
+        } else {
+            $this->assertNotSame(PhysicalNaming::stagingColumn($label), $labelKey, 'strings stay on the shadow (switch off, or a typed column made before)');
+        }
         $this->assertStringStartsNotWith(PhysicalNaming::STAGING_PREFIX, CustomColumn::getEloquent('tags', $table)->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL), 'multi-valued stays JSON');
         $routed = $table->getValueModel()->query()->where($numColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL), 14)->pluck('id')->all();
         $this->assertSame([$ids['normal']], array_map('intval', $routed));
@@ -869,6 +876,9 @@ class StorageStageBIntegrationTest extends FeatureTestBase
 
     public function testAutoIndexes(): void
     {
+        // the text columns as before 8.0 GA: on the JSON shadow (with exment.storage_text_on_pcol on they are indexed
+        // too: StorageTextOnTypedColumnTest)
+        config(['exment.storage_text_on_pcol' => false]);
         $table = $this->createFixtureTable('hyb_stageb_idx');
         $this->seedRows($table);
         $db = getDBTableName($table);

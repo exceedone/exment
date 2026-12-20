@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Search\NumericIndexColumn;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -65,6 +66,11 @@ class NumericIndexColumnTest extends ApiTestBase
         }
         System::clearCache();
         System::clearRequestSession();
+        // physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY): the table reads its typed columns, which are compared and
+        // sorted as numbers already; no numeric index column is made for it (NumericIndexColumn skips such a table)
+        if (ShadowlessQuery::appliesTo($this->table())) {
+            $this->markTestSkipped('the table keeps no JSON copy (physical only): its typed columns are read, no numeric index column');
+        }
     }
 
     protected function tearDown(): void

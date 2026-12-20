@@ -106,14 +106,20 @@ class StorageGroupByColumnTest extends FeatureTestBase
     }
 
     /**
-     * A string column groups by the generated index column of the JSON shadow, as before the conversion. That is
-     * deliberate (D-6): the typed string is utf8mb4_unicode_ci, the generated index column utf8mb3_general_ci,
-     * so grouping by the typed column would put values together that the JSON-era statement keeps apart.
-     * This test pins the behavior until the collation is decided; it is not a statement that it is right.
+     * A string column (D-6): with exment.storage_text_on_pcol on (the default) it groups by its typed column, created
+     * with the collation of its generated index column (PhysicalTextSearch), so the groups are those of the JSON side;
+     * with it off, by the generated index column of the JSON shadow, as before.
      */
-    public function testAStringColumnKeepsTheIndexColumnOfTheShadowUntilTheCollationIsDecided(): void
+    public function testAStringColumnGroupsByItsTypedColumnWithTheSwitchOn(): void
     {
         [$table, $c] = $this->convertedTable();
+        $sql = $this->groupBySql($table, $c['status'], $c['amount']);
+        if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::enabled()) {
+            $this->assertStringContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
+            $this->assertStringNotContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
+        }
+
+        config(['exment.storage_text_on_pcol' => false]);
         $sql = $this->groupBySql($table, $c['status'], $c['amount']);
         $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
         $this->assertStringNotContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);

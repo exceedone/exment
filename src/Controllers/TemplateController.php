@@ -377,7 +377,8 @@ EOT);
     protected static function storageMessage(\Exceedone\Exment\Exceptions\StorageConversionException $ex): string
     {
         \Log::warning('[Exment] template import stopped by the storage of a table: ' . $ex->getMessage());
-        if ($ex instanceof \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException) {
+        // refused before anything was made: the reason alone (no table to resume on the page of the conversion)
+        if ($ex instanceof \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException || $ex instanceof \Exceedone\Exment\Exceptions\TemplateRefusedException) {
             return $ex->reason();
         }
         return exmtrans('custom_table.storage_mode_failed') . ' ' . $ex->reason();

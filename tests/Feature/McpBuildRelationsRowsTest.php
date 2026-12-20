@@ -14,6 +14,8 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\Mcp\TableBuilder;
 use Exceedone\Exment\Services\SchemaUpdates;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
@@ -331,6 +333,24 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertTrue(CustomRelation::query()->where('parent_custom_table_id', $site->id)->where('child_custom_table_id', $check->id)->exists());
     }
 
+    /**
+     * The stored value of a column in each row, in the order of the ids: the JSON, or on a table without the JSON
+     * copy of the single-valued columns (physical only) its typed columns and value_original (publicOfStored).
+     *
+     * @return array<int, mixed>
+     */
+    protected function storedColumn(CustomTable $table, string $column): array
+    {
+        // read again: the model of the table may have been loaded before the table was made physical only
+        $fresh = CustomTable::query()->find($table->id);
+        $this->assertInstanceOf(CustomTable::class, $fresh);
+        $shadowless = ShadowlessQuery::appliesTo($fresh);
+        return \DB::table(getDBTableName($fresh))->orderBy('id')->get()->map(function ($row) use ($fresh, $column, $shadowless) {
+            $value = $shadowless ? PublicValueResolver::publicOfStored($fresh, (array) $row) : json_decode((string) $row->value, true);
+            return is_array($value) ? ($value[$column] ?? null) : null;
+        })->all();
+    }
+
     public function testRowsFromThePlan(): void
     {
         $key = $this->adminKey();
@@ -349,7 +369,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $added = $this->data($this->tool($key, 'add_rows', $request + ['confirmation' => $planned['confirmation']]));
         $this->assertCount(2, $added['added']['ids']);
         $this->assertStringEndsWith('data/' . static::SITE, $added['added']['url']);
-        $this->assertSame(['Plant A', 'Plant B'], \DB::table(getDBTableName($site))->orderBy('id')->pluck('value')->map(fn ($v) => json_decode((string) $v, true)['site_name'])->all());
+        $this->assertSame(['Plant A', 'Plant B'], $this->storedColumn($site, 'site_name'));
         // the log keeps the table and how many, not the values
         $log = \DB::table('admin_operation_log')->where('path', 'mcp/add_rows')->orderByDesc('id')->pluck('input')->implode("\n");
         $this->assertStringContainsString('"count":2', $log);

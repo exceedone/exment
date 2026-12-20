@@ -67,8 +67,8 @@ class LineSendLogger
         if (!$table) {
             return false;
         }
-        $index_user = CustomColumn::getEloquent('user', $table)->getIndexColumnName();
-        $index_send = CustomColumn::getEloquent('send_datetime', $table)->getIndexColumnName();
+        $index_user = CustomColumn::getEloquent('user', $table)->getIndexQueryKey();
+        $index_send = CustomColumn::getEloquent('send_datetime', $table)->getIndexQueryKey();
 
         return getModelName(static::TABLE_NAME)::where($index_user, $userId)
             ->where('parent_id', $parentId)

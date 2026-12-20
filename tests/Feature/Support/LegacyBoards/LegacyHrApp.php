@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
@@ -111,7 +112,7 @@ class LegacyHrApp
         $procedures = static::table(static::PROCEDURE);
         if (isset($procedures)) {
             $plans = [];
-            foreach ($procedures->getValueModel()->query()->whereIn('value->procedure_type', static::PLAN_TYPES)->get() as $procedure) {
+            foreach ($procedures->getValueModel()->query()->whereIn(ValueKey::of($procedures, 'procedure_type'), static::PLAN_TYPES)->get() as $procedure) {
                 /** @var CustomValue $procedure */
                 if (strval($procedure->getValue('status')) === 'done') {
                     continue;

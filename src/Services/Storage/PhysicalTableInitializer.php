@@ -14,9 +14,14 @@ use Illuminate\Support\Facades\DB;
  * provably empty, so dual-write, backfill, verification, the L5 report and the drain attestation have
  * nothing to act on and are omitted; everything that protects consistency is kept.
  *
- *   json --claim--> initializing --DDL, validate--> physical_read
+ *   json --claim--> initializing --DDL, validate--> physical_read (or cleaned: physical only)
  *                      |  ^  retry (idempotent)            (storage_mode physical, generation + 1)
  *                      +--cancel (still empty)--> json
+ *
+ * Physical only ($physicalOnly, PhysicalOnlyDefault: a new table on MySQL / MariaDB while the setting is on): the
+ * table is published as CLEANED instead of PHYSICAL_READ - it keeps no JSON copy of its single-valued columns from
+ * its first row on; being empty, it has no copy to take out. The choice is kept from the claim to the publication in
+ * the audit of the claim, so that a resumed initialization publishes what was asked first.
  *
  * Claim (one transaction, EXCLUSIVE storage lock on the custom_tables row): the lock waits for every
  * participating write that started under the previous state, and every later write sees `initializing`
@@ -76,7 +81,8 @@ final class PhysicalTableInitializer
             $blockers[] = ['code' => 'value_table_missing', 'message' => 'value table does not exist'];
         }
         foreach ($table->custom_columns_cache as $column) {
-            if (!$column->isMultipleEnabled() && !PhysicalColumnType::isKnownColumnType((string)$column->column_type)) {
+            // a column type of a plugin keeps its value in the JSON (PhysicalColumnType::keptInJson), as on the screen
+            if (!$column->isMultipleEnabled() && !PhysicalColumnType::isKnownColumnType((string)$column->column_type) && !PhysicalColumnType::keptInJson($column)) {
                 $blockers[] = ['code' => 'unsupported_column_type', 'column' => $column->column_name,
                     'message' => "single-valued column type {$column->column_type} has no physical type"];
             }
@@ -90,10 +96,13 @@ final class PhysicalTableInitializer
      *
      * @param bool $createdNow the caller has just created the table (NewTableStorage::apply): a system table may be
      *                         initialized then, never afterwards (the screen of the conversion)
+     * @param bool $physicalOnly published as CLEANED (no JSON copy of the single-valued columns, MySQL / MariaDB only),
+     *                           not PHYSICAL_READ; a resumed initialization keeps what its claim asked
      * @throws StorageConversionException
      */
-    public function initialize(CustomTable $table, ?int $actorUserId = null, bool $createdNow = false): TableStorage
+    public function initialize(CustomTable $table, ?int $actorUserId = null, bool $createdNow = false, bool $physicalOnly = false): TableStorage
     {
+        $physicalOnly = $physicalOnly && StorageDefaults::driverSupported();
         $this->assertAvailable();
         $blockers = $this->blockers($table, $createdNow);
         if (!empty($blockers)) {
@@ -102,10 +111,12 @@ final class PhysicalTableInitializer
         $db = getDBTableName($table);
 
         // 1. claim under the exclusive lock, then prove emptiness (writes are already excluded)
-        $claimed = DB::transaction(function () use ($table, $db, $actorUserId) {
+        $claimed = DB::transaction(function () use ($table, $db, $actorUserId, &$physicalOnly) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
             if ($locked->state() === StorageState::INITIALIZING && $locked->mode() === StorageMode::JSON) {
-                return $locked; // resume
+                // resume: publish what the claim asked
+                $physicalOnly = $physicalOnly || self::claimedPhysicalOnly((int)$table->id, $locked->generation());
+                return $locked;
             }
             if ($locked->state() !== StorageState::JSON || $locked->mode() !== StorageMode::JSON) {
                 throw new StorageConversionException("initialization refused: storage is {$locked->mode()}/{$locked->state()}", []);
@@ -118,7 +129,8 @@ final class PhysicalTableInitializer
             if (DB::table($db)->exists()) {
                 throw new StorageConversionException('initialization refused: the table already has records (including deleted ones); use the conversion workflow', []);
             }
-            StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(), ['operation' => 'initialize_physical'], $actorUserId);
+            StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(),
+                array_merge(['operation' => 'initialize_physical'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
             return $next;
         });
 
@@ -141,7 +153,8 @@ final class PhysicalTableInitializer
             throw new StorageConversionException('initialization stopped: ' . get_class($ex) . '; the table stays initializing, run it again', []);
         }
 
-        return DB::transaction(function () use ($table, $db, $actorUserId) {
+        $target = $physicalOnly ? StorageState::CLEANED : StorageState::PHYSICAL_READ;
+        $published = DB::transaction(function () use ($table, $db, $actorUserId, $target, $physicalOnly) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
             if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
                 throw new StorageConversionException("publication refused: storage is {$locked->mode()}/{$locked->state()}", []);
@@ -149,13 +162,77 @@ final class PhysicalTableInitializer
             if (DB::table($db)->exists()) {
                 throw new StorageConversionException('publication refused: a record appeared while the table was initializing', []);
             }
-            $next = $locked->transitionTo(StorageState::PHYSICAL_READ, StorageMode::PHYSICAL, true);
+            $next = $locked->transitionTo($target, StorageMode::PHYSICAL, true);
             if ($next === null) {
                 throw new StorageConversionException('storage state changed concurrently', []);
             }
-            StorageAudit::record((int)$table->id, StorageState::INITIALIZING, StorageState::PHYSICAL_READ, $locked->generation(), $next->generation(), ['operation' => 'initialize_published'], $actorUserId);
+            StorageAudit::record((int)$table->id, StorageState::INITIALIZING, $target, $locked->generation(), $next->generation(),
+                array_merge(['operation' => 'initialize_published'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
             return $next;
         });
+        // the model of the caller (often the one the request cache of the tables holds) reads the published state at
+        // once: the keys of its columns (ValueKey, ShadowlessQuery) follow it before the cache is cleared after the commit
+        $table->forceFill([
+            'storage_mode' => $published->mode(),
+            'storage_state' => $published->state(),
+            'storage_generation' => $published->generation(),
+        ])->syncOriginalAttributes(['storage_mode', 'storage_state', 'storage_generation']);
+        return $published;
+    }
+
+    /**
+     * Claim a table just created for its initialization (json -> initializing), before its columns are finished and
+     * before initialize() makes its typed columns: from then on every application read and write of its data waits
+     * for the publication (TableInitializingException, 503 with Retry-After) instead of reaching a table that is still
+     * JSON (a row written then would make the initialization refuse the table, which would stay JSON). Only an empty
+     * JSON table is claimed; anything else is left to initialize(), which resumes a claimed table.
+     *
+     * @return bool whether the table is claimed now
+     */
+    public function claimNew(CustomTable $table, ?int $actorUserId = null, bool $physicalOnly = false): bool
+    {
+        if (!$this->availability->isAvailable() || !TableStorage::installed()) {
+            return false;
+        }
+        $physicalOnly = $physicalOnly && StorageDefaults::driverSupported();
+        $db = getDBTableName($table);
+        return DB::transaction(function () use ($table, $db, $actorUserId, $physicalOnly) {
+            $locked = TableStorage::lockedForTransition((int)$table->id);
+            if ($locked->state() !== StorageState::JSON || $locked->mode() !== StorageMode::JSON) {
+                return false;
+            }
+            if (DB::connection()->getSchemaBuilder()->hasTable($db) && DB::table($db)->exists()) {
+                return false;
+            }
+            $next = $locked->transitionTo(StorageState::INITIALIZING, StorageMode::JSON, true);
+            if ($next === null) {
+                return false;
+            }
+            StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(),
+                array_merge(['operation' => 'initialize_physical'], $physicalOnly ? ['physical_only' => true] : []), $actorUserId);
+            NewTableStorage::markBeingCreated((int)$table->id);
+            return true;
+        });
+    }
+
+    /**
+     * Whether the claim of the initialization in progress (the audit row json -> initializing of this generation) asked
+     * for physical only.
+     */
+    private static function claimedPhysicalOnly(int $tableId, int $generation): bool
+    {
+        try {
+            $row = DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)
+                ->where('to_state', StorageState::INITIALIZING)->where('to_generation', $generation)
+                ->orderByDesc('id')->first();
+        } catch (\Throwable $ex) {
+            return false;
+        }
+        if (!$row) {
+            return false;
+        }
+        $details = json_decode(strval($row->attestation ?? ''), true);
+        return is_array($details) && ($details['physical_only'] ?? false) === true;
     }
 
     /**
