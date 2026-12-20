@@ -25,18 +25,10 @@ class AccountInactivityTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
-    /** @var array<int, int> the logins stopped before the test (physical-only users: see tearDown) */
-    protected $stoppedBefore = [];
-
-    /** @var mixed the system administrators before the test (physical-only users: see tearDown) */
-    protected $adminsBefore;
-
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
-        $this->stoppedBefore = LoginUser::query()->whereNotNull('suspended_at')->pluck('id')->map(fn ($id) => intval($id))->all();
-        $this->adminsBefore = System::system_admin_users();
         config(['exment.features_locked' => '']);
         AccountSuspensions::reset();
         $this->turn(true);
@@ -48,41 +40,11 @@ class AccountInactivityTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        try {
-            $this->takeBackWhatWasCommitted();
-        } finally {
-            System::account_inactivity([]);
-            System::account_inactivity_since(null);
-            System::account_inactivity_ran(null);
-            $this->turn(false);
-            parent::tearDown();
-        }
-    }
-
-    /**
-     * Users without the JSON copy of their single values (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): adding the column of the
-     * leaving date is an ALTER TABLE of the users, which ends the transaction of the test on MySQL, so what the test
-     * changed after it stays: the logins stopped by the test are brought back and the column is taken away.
-     */
-    protected function takeBackWhatWasCommitted(): void
-    {
-        $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
-        if (!\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($userTable)) {
-            return;
-        }
-        $column = \Exceedone\Exment\Model\CustomColumn::getEloquent('leave_date', $userTable);
-        if (!($column instanceof \Exceedone\Exment\Model\CustomColumn)) {
-            return;
-        }
-        \DB::table('login_users')->whereNotIn('id', $this->stoppedBefore)
-            ->update(['suspended_at' => null, 'suspended_reason' => null, 'suspended_by' => null, 'inactivity_warned_at' => null]);
-        System::system_admin_users($this->adminsBefore);
-        try {
-            $column->delete();
-        } catch (\Throwable $e) {
-            // a column left over is found again by the next test (leaveColumn)
-        }
-        System::clearCache();
+        System::account_inactivity([]);
+        System::account_inactivity_since(null);
+        System::account_inactivity_ran(null);
+        $this->turn(false);
+        parent::tearDown();
     }
 
     protected function turn(bool $on): void
@@ -385,9 +347,12 @@ class AccountInactivityTest extends FeatureTestBase
     protected function leaveColumn(): void
     {
         $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
-        // made once: a column left by a test before (physical-only users, see tearDown) is not made twice
-        if (\Exceedone\Exment\Model\CustomColumn::getEloquent('leave_date', $userTable) instanceof \Exceedone\Exment\Model\CustomColumn) {
-            return;
+        // users without the JSON copy of their single values (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): a column added to
+        // them is an ALTER TABLE of their typed table, which ends the transaction of the test on MySQL, and what the test
+        // does after it (logins stopped, settings) would stay for the tests after. The leaving date on typed users is
+        // tested by SystemTablesColumnAddedColumnTest, which takes back what it makes.
+        if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($userTable)) {
+            $this->markTestSkipped('a column added to the users without the JSON copy ends the transaction of the test (SystemTablesColumnAddedColumnTest)');
         }
         $column = new \Exceedone\Exment\Model\CustomColumn();
         $column->forceFill(['suuid' => short_uuid(), 'custom_table_id' => $userTable->id, 'column_name' => 'leave_date', 'column_view_name' => 'Leaving date',
