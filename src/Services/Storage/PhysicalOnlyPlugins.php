@@ -31,6 +31,7 @@ final class PhysicalOnlyPlugins
      * The names of the active plugins that use the table and have not declared READY_KEY.
      *
      * @return array<int, string>
+     * @phpstan-impure
      */
     public static function notReady(CustomTable $table): array
     {
@@ -65,6 +66,7 @@ final class PhysicalOnlyPlugins
      * the conversion only warns about the plugin that created a table, PluginTableStorage).
      *
      * @return array<int, string>
+     * @phpstan-impure
      */
     public static function notColumnReady(CustomTable $table): array
     {
