@@ -210,6 +210,23 @@ class Permission
     }
 
     /**
+     * The endpoint of the uri of a menu, as shouldPassEndpoint() reads it. It does not depend on the
+     * permission: the menu works it out once for a menu, not once for each permission of the user.
+     */
+    public function menuEndpoint(?string $uri): ?string
+    {
+        return $this->getEndPoint($uri);
+    }
+
+    /**
+     * shouldPassEndpoint() with the endpoint already worked out (menuEndpoint()).
+     */
+    public function shouldPassMenuEndpoint(?string $endpoint): bool
+    {
+        return $this->shouldPass($endpoint, true);
+    }
+
+    /**
      * If request should pass through the current permission.
      *
      * @param string|null $endpoint processed endpoint
