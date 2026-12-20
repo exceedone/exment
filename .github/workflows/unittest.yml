@@ -407,7 +407,7 @@ jobs:
       # a part of the feature tests: the files of tests/Feature in their order (as PHPUnit runs the
       # folder), cut into FEATURE_PARTS slices of about the same size, each on a database of its own
       - name: PHPUnit Test (a part of the feature tests)
-        if: startsWith(matrix.test, 'feature-') || startsWith(matrix.test, 'physonly-feature-')
+        if: startsWith(matrix.test, 'feature-') || startsWith(matrix.test, 'physonly-feature-') || startsWith(matrix.test, 'physonly-all-feature-')
         working-directory: docker-exment
         run: |
           set -o pipefail
