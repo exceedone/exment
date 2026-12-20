@@ -70,8 +70,11 @@ class SystemTablesColumnAddedColumnTest extends FeatureTestBase
 
             $row = (array)DB::table($db)->where('id', $baseUserId)->first();
             $this->assertSame($yesterday, strval($row[$pcol]), 'the typed column follows the value saved');
-            $projection = Projection::of(CustomTable::getEloquent(SystemTableName::USER), Projection::decode($row['value']));
-            $this->assertSame($yesterday, strval($projection->typed()[$pcol] ?? ''));
+            // the users with their JSON copy: the JSON has the value too (without the copy the typed column only)
+            if (!\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo(CustomTable::getEloquent(SystemTableName::USER))) {
+                $projection = Projection::of(CustomTable::getEloquent(SystemTableName::USER), Projection::decode($row['value']));
+                $this->assertSame($yesterday, strval($projection->typed()[$pcol] ?? ''));
+            }
             $this->assertArrayHasKey(static::COLUMN, AccountInactivity::dateColumns());
             $this->assertSame($yesterday, AccountInactivity::leavers(null, static::COLUMN)[$baseUserId] ?? null, 'the leaving date is found');
             $this->assertArrayNotHasKey($baseUserId, AccountInactivity::leavers(Carbon::yesterday(), static::COLUMN), 'the leaving day itself is not past');

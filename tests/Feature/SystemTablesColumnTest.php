@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\Storage\ConversionEligibility;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\Projection;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -109,9 +110,20 @@ class SystemTablesColumnTest extends FeatureTestBase
             $query->whereIn('id', $ids);
         }
         $checked = 0;
+        // a table without the JSON copy of the single-valued columns (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): the JSON has
+        // none of them, the typed columns are the value
+        $physicalOnly = ShadowlessQuery::appliesTo($table);
         foreach ($query->get() as $row) {
             $row = (array)$row;
             $projection = Projection::of($table, Projection::decode($row['value'] ?? null));
+            if ($physicalOnly) {
+                foreach ($projection->typed() as $pcol => $typed) {
+                    $this->assertArrayHasKey($pcol, $row, "{$table->table_name}: the typed column $pcol");
+                    $this->assertNull($typed, "{$table->table_name} #{$row['id']}: no JSON copy of $pcol");
+                }
+                $checked++;
+                continue;
+            }
             foreach ($projection->typed() as $pcol => $typed) {
                 $this->assertArrayHasKey($pcol, $row, "{$table->table_name}: the typed column $pcol");
                 $this->assertSame(
@@ -142,7 +154,9 @@ class SystemTablesColumnTest extends FeatureTestBase
     {
         foreach ($this->systemTableNames() as $name) {
             $storage = TableStorage::fresh($this->table($name));
-            $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], $name);
+            // without the JSON copy of the single-valued columns (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): cleaned
+            $state = ShadowlessQuery::appliesTo($this->table($name)) ? StorageState::CLEANED : StorageState::PHYSICAL_READ;
+            $this->assertSame([StorageMode::PHYSICAL, $state], [$storage->mode(), $storage->state()], $name);
         }
 
         // they are still system tables: the screen of the conversion does not take them
@@ -188,8 +202,9 @@ class SystemTablesColumnTest extends FeatureTestBase
         $key = $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
         $this->assertSame(PhysicalNaming::stagingColumn($column), $key, 'the parent is read from its typed column');
         $typed = $this->ids(DB::table($db)->where($key, $parent->id)->orderBy('id')->pluck('id')->all());
-        $json = [];
-        foreach (DB::table($db)->orderBy('id')->get(['id', 'value']) as $row) {
+        // without the JSON copy the JSON has no parent: the rows the typed column gives are the rows of the test
+        $json = ShadowlessQuery::appliesTo($orgTable) ? $typed : [];
+        foreach (ShadowlessQuery::appliesTo($orgTable) ? [] : DB::table($db)->orderBy('id')->get(['id', 'value']) as $row) {
             $value = Projection::decode($row->value) ?? [];
             if (strval($value['parent_organization'] ?? '') === strval($parent->id)) {
                 $json[] = strval($row->id);
