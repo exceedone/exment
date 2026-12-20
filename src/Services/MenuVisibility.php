@@ -444,6 +444,23 @@ class MenuVisibility
     }
 
     /**
+     * The permissions of the user, read once for this object (asked for each menu).
+     *
+     * @var \Illuminate\Support\Collection<int, mixed>|null
+     */
+    protected $permissions;
+
+    /**
+     * @return \Illuminate\Support\Collection<int, mixed>
+     */
+    protected function permissions(): \Illuminate\Support\Collection
+    {
+        /** @var LoginUser $user */
+        $user = $this->user;
+        return $this->permissions ??= $user->allPermissions();
+    }
+
+    /**
      * The key of the answers of this user for the request (none for a user
      * not saved).
      */
@@ -598,11 +615,23 @@ class MenuVisibility
             }
         }
 
-        // get permission for target endpoint
-        $permissons = $user->allPermissions();
+        // get permission for target endpoint. The endpoint of the uri is the same for every
+        // permission: worked out once for the menu, not once for each permission (each admin_url())
+        $permissons = $this->permissions();
+        $uri = array_get($item, 'uri');
+        $endpoint = null;
+        $first = $permissons->first(function ($permission) {
+            return $permission instanceof \Exceedone\Exment\Auth\Permission;
+        });
+        if (isset($first)) {
+            $endpoint = $first->menuEndpoint($uri);
+        }
 
-        if (!$permissons->first(function ($permission) use ($item) {
-            return $permission->shouldPassEndpoint(array_get($item, 'uri'));
+        if (!$permissons->first(function ($permission) use ($uri, $endpoint, $first) {
+            if (isset($first) && $permission instanceof \Exceedone\Exment\Auth\Permission) {
+                return $permission->shouldPassMenuEndpoint($endpoint);
+            }
+            return $permission->shouldPassEndpoint($uri);
         })) {
             return false;
         }
