@@ -28,11 +28,15 @@ class AccountInactivityTest extends FeatureTestBase
     /** @var array<int, int> the logins stopped before the test (physical-only users: see tearDown) */
     protected $stoppedBefore = [];
 
+    /** @var mixed the system administrators before the test (physical-only users: see tearDown) */
+    protected $adminsBefore;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->stoppedBefore = LoginUser::query()->whereNotNull('suspended_at')->pluck('id')->map(fn ($id) => intval($id))->all();
+        $this->adminsBefore = System::system_admin_users();
         config(['exment.features_locked' => '']);
         AccountSuspensions::reset();
         $this->turn(true);
@@ -44,29 +48,41 @@ class AccountInactivityTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        // users without the JSON copy of their single values (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): adding the column
-        // of the leaving date is an ALTER TABLE of the users, which ends the transaction of the test on MySQL; what the
-        // test changed after it stays, so it is taken back here
-        $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
-        if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($userTable)) {
-            $column = \Exceedone\Exment\Model\CustomColumn::getEloquent('leave_date', $userTable);
-            if ($column instanceof \Exceedone\Exment\Model\CustomColumn) {
-                \DB::table(getDBTableName($userTable))->update([\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'leave_date') => null]);
-                try {
-                    $column->delete();
-                } catch (\Throwable $e) {
-                    // the values are empty again: a column left over is the same as the column of the next test
-                }
-            }
-            \DB::table('login_users')->whereNotIn('id', $this->stoppedBefore)
-                ->update(['suspended_at' => null, 'suspended_reason' => null, 'suspended_by' => null, 'inactivity_warned_at' => null]);
-            System::clearCache();
+        try {
+            $this->takeBackWhatWasCommitted();
+        } finally {
+            System::account_inactivity([]);
+            System::account_inactivity_since(null);
+            System::account_inactivity_ran(null);
+            $this->turn(false);
+            parent::tearDown();
         }
-        System::account_inactivity([]);
-        System::account_inactivity_since(null);
-        System::account_inactivity_ran(null);
-        $this->turn(false);
-        parent::tearDown();
+    }
+
+    /**
+     * Users without the JSON copy of their single values (EXMENT_TEST_FORCE_PHYSICAL_ONLY=all): adding the column of the
+     * leaving date is an ALTER TABLE of the users, which ends the transaction of the test on MySQL, so what the test
+     * changed after it stays: the logins stopped by the test are brought back and the column is taken away.
+     */
+    protected function takeBackWhatWasCommitted(): void
+    {
+        $userTable = \Exceedone\Exment\Model\CustomTable::getEloquent(\Exceedone\Exment\Enums\SystemTableName::USER);
+        if (!\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($userTable)) {
+            return;
+        }
+        $column = \Exceedone\Exment\Model\CustomColumn::getEloquent('leave_date', $userTable);
+        if (!($column instanceof \Exceedone\Exment\Model\CustomColumn)) {
+            return;
+        }
+        \DB::table('login_users')->whereNotIn('id', $this->stoppedBefore)
+            ->update(['suspended_at' => null, 'suspended_reason' => null, 'suspended_by' => null, 'inactivity_warned_at' => null]);
+        System::system_admin_users($this->adminsBefore);
+        try {
+            $column->delete();
+        } catch (\Throwable $e) {
+            // a column left over is found again by the next test (leaveColumn)
+        }
+        System::clearCache();
     }
 
     protected function turn(bool $on): void
