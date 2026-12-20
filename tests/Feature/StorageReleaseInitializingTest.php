@@ -72,7 +72,9 @@ class StorageReleaseInitializingTest extends FeatureTestBase
         System::clearRequestSession();
         $table = CustomTable::getEloquent($name);
         $table->createTable();
-        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => ltrim(getModelName($table, true), '\\')]);
+        /** @var class-string<\Illuminate\Database\Eloquent\Model> $model */
+        $model = ltrim(getModelName($table, true), '\\');
+        \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$name => $model]);
         CustomColumn::create([
             'custom_table_id' => $table->id,
             'column_name' => 'label',

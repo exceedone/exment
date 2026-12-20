@@ -53,7 +53,7 @@ class StorageReleaseCommand extends Command
         }
         $minutes = intval($minutes);
         $names = array_values(array_filter((array)$this->argument('table'), function ($n) {
-            return is_string($n) && $n !== '';
+            return strval($n) !== '';
         }));
         $all = boolval($this->option('all'));
         $dryRun = boolval($this->option('dry-run'));
@@ -89,7 +89,7 @@ class StorageReleaseCommand extends Command
                 $targets[] = [$table, false];
             }
         }
-        if (count($targets) === 0 && $failed === 0) {
+        if (count($targets) === 0 && count($names) === 0) {
             $this->info('no stuck initializing user table');
             return 0;
         }
