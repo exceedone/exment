@@ -121,6 +121,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\StorageReindexCommand::class,
         \Exceedone\Exment\Console\StorageTextCollationCommand::class,
         \Exceedone\Exment\Console\StorageCleanCommand::class,
+        \Exceedone\Exment\Console\StorageReleaseCommand::class,
         \Exceedone\Exment\Console\IndexNumericCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,

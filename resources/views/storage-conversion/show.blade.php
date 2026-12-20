@@ -413,6 +413,10 @@
                 <p class="text-muted">{{ exmtrans('storage_conversion.cancel_initialize_help') }}</p>
                 <button type="submit" class="btn btn-warning" {{ $disabled }}>{{ exmtrans('storage_conversion.action_cancel_initialize') }}</button>
             </form>
+            @if(\Exceedone\Exment\Services\Storage\StuckInitialization::isStuck($table))
+                <p class="text-muted" id="sc-initializing-stuck">{{ exmtrans('storage_conversion.initializing_stuck_help', ['minutes' => \Exceedone\Exment\Services\Storage\StuckInitialization::DEFAULT_MINUTES]) }}
+                    <code>php artisan exment:storage-release {{ $table->table_name }}</code></p>
+            @endif
         @endif
         @if($state === 'physical_read')
             <form method="POST" action="{{ $actionBase }}/reconcile" class="mb-3">{{ csrf_field() }}
