@@ -56,7 +56,9 @@ use Illuminate\Support\Facades\Log;
  * to it; json: take the value of the JSON, the typed column and value_original are written from it - what the screens
  * show changes in these cells only, the row gets a revision, and the snapshot after the repair is the new reference).
  * Each cell taken is listed old -> new; with --dry-run the list is printed and nothing is changed. The repair is kept
- * in the storage history of the table. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
+ * in the storage history of the table. --rows=<id,...> limits --repair (and its --dry-run list) to these rows, so that
+ * some rows keep the typed value and others take the JSON (one run for each side); the rows not named are left, and
+ * the table stays physical_read until no row differs. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
  * (the D-3 switch of the text columns). In production --force is required.
  */
 class StorageCleanCommand extends Command
@@ -71,6 +73,7 @@ class StorageCleanCommand extends Command
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
+        {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
         {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
 
     /**
@@ -100,6 +103,17 @@ class StorageCleanCommand extends Command
             }
             if (!boolval($this->option('repair')) || $rehydrate) {
                 $this->error('--take goes with --repair (and not with --rehydrate)');
+                return 1;
+            }
+        }
+        $rows = $this->option('rows');
+        if ($rows !== null && $rows !== '') {
+            if ($this->rows() === null) {
+                $this->error('--rows must be row ids separated by commas, e.g. --rows=12,15');
+                return 1;
+            }
+            if (!boolval($this->option('repair')) || $rehydrate || boolval($this->option('all'))) {
+                $this->error('--rows goes with --repair and one table (not with --all or --rehydrate)');
                 return 1;
             }
         }
@@ -221,6 +235,18 @@ class StorageCleanCommand extends Command
             }
         }
 
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $known = DB::table(getDBTableName($table))->whereIn('id', $rows)->pluck('id')->map(function ($id) {
+                return intval($id);
+            })->all();
+            $unknown = array_values(array_diff($rows, $known));
+            if (count($unknown) > 0) {
+                return 'refused: --rows names rows the table does not have: ' . implode(', ', $unknown) . '; nothing was changed';
+            }
+            $this->line('  --rows: only the rows ' . implode(', ', $rows) . ' are repaired; the others are left as they are');
+        }
+
         $before = static::snapshot($table);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
@@ -334,6 +360,29 @@ class StorageCleanCommand extends Command
         return $reason . (count($examples) > 0 ? ': ' . implode('; ', $examples) : '') . ')';
     }
 
+    /**
+     * The rows --rows names (ids), or null when it is not given (every row). Not ids separated by commas: null too
+     * (handle() refuses it before).
+     *
+     * @return array<int, int>|null
+     */
+    private function rows(): ?array
+    {
+        $rows = $this->option('rows');
+        if (!is_string($rows) || trim($rows) === '') {
+            return null;
+        }
+        $ids = [];
+        foreach (explode(',', $rows) as $part) {
+            $part = trim($part);
+            if (!ctype_digit($part) || intval($part) <= 0) {
+                return null;
+            }
+            $ids[] = intval($part);
+        }
+        return array_values(array_unique($ids));
+    }
+
     /** The side --take names (StorageCellRepair::TAKE_TYPED, TAKE_JSON), or null. */
     private function take(): ?string
     {
@@ -357,6 +406,11 @@ class StorageCleanCommand extends Command
         $ids = DB::table(StorageRunRepository::PENDING)->where('run_id', $run->id)->orderBy('row_id')->pluck('row_id')->map(function ($id) {
             return intval($id);
         })->all();
+        // --rows: only the rows named (the others stay as they are, and the verification after the repair finds them)
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $ids = array_values(array_intersect($ids, $rows));
+        }
         $take = $this->take();
         $result = StorageCellRepair::repair($table, $ids, $take);
         foreach ($result['repaired'] as $id => $columns) {
@@ -403,7 +457,12 @@ class StorageCleanCommand extends Command
         $write = 0;
         $leave = 0;
         $printed = 0;
-        DB::table($db)->select($select)->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $take, &$write, &$leave, &$printed) {
+        $query = DB::table($db)->select($select);
+        $rows = $this->rows();
+        if ($rows !== null) {
+            $query->whereIn('id', $rows);
+        }
+        $query->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $take, &$write, &$leave, &$printed) {
             foreach ($chunk as $row) {
                 foreach (StorageCellRepair::plan($table, (array)$row, $take) as $name => $cell) {
                     if ($cell['take'] === null) {
@@ -423,7 +482,7 @@ class StorageCleanCommand extends Command
         if ($write + $leave > $printed) {
             $this->line('  dry run: ' . ($write + $leave - $printed) . ' more cell(s) not listed');
         }
-        $this->line("  dry run: --repair" . ($take !== null ? " --take={$take}" : '') . " would write {$write} cell(s) and leave {$leave}");
+        $this->line('  dry run: --repair' . ($take !== null ? " --take={$take}" : '') . ($rows !== null ? ' --rows=' . implode(',', $rows) : '') . " would write {$write} cell(s) and leave {$leave}");
     }
 
     /**

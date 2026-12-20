@@ -8244,7 +8244,7 @@ IPアドレス: :ip
         'message_unavailable' => '変換の実行は現在利用できないため、操作は実行されませんでした。',
         'message_refused' => '操作は拒否されました。',
         'message_row_changed_outside' => 'テーブル :table のデータ（ID :id）は保存できません。:columns の値が Exment の外（SQL やプログラム）で変えられていて、画面に出ている値と違います。保存するとその変更を上書きしてしまうため、保存していません。',
-        'message_row_changed_outside_repair' => 'システム管理者に、どちらの値が正しいかを決めて、サーバーで次のコマンドを実行するよう頼んでください：php artisan exment:storage-clean :table --repair --take=typed --dry-run（画面に出ている値を残す）または --take=json（変えられた値を使う）。結果を確かめたら、--dry-run を外して実行します。',
+        'message_row_changed_outside_repair' => 'システム管理者に、どちらの値が正しいかを決めて、サーバーで次のコマンドを実行するよう頼んでください：php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run（画面に出ている値を残す）または --take=json（変えられた値を使う）。結果を確かめたら、--dry-run を外して実行します。',
         'cells_repaired_short' => '値を修復しました（exment:storage-clean --repair）',
         'message_cancelled' => '変換を中止しました。テーブルは「物理列準備済み」になりました（読み書きは JSON のままで、データは失われません）。まだ JSON には戻っていません。JSON に戻すには、1「ステージングデータを削除する」を行い、終わってから 2「物理列を削除してJSONに戻す」を行ってください。',
         'message_deprovision_holds_values' => '物理列にまだ値があるため、列を消せません。先に「ステージングデータを削除する」を行い、終わってからもう一度お試しください。何も削除していません。',

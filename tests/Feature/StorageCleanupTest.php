@@ -525,7 +525,7 @@ class StorageCleanupTest extends ApiTestBase
                 $this->fail("$take: the save of a row changed outside Exment is refused");
             } catch (StorageConversionException $ex) {
                 $this->assertSame(['t1'], $ex->details()['columns'] ?? null);
-                $this->assertStringContainsString("exment:storage-clean {$name} --repair --take=typed --dry-run", $ex->reason());
+                $this->assertStringContainsString("exment:storage-clean {$name} --repair --take=typed --rows={$row} --dry-run", $ex->reason());
                 $this->assertStringContainsString('--take=json', $ex->reason());
             }
 
@@ -599,6 +599,72 @@ class StorageCleanupTest extends ApiTestBase
             $model->setValue('num', 5)->save();
             $this->assertSame($take === StorageCellRepair::TAKE_TYPED ? '0012' : '12', strval($shownOf()), "$take: the save keeps the repaired value");
         }
+    }
+
+    /**
+     * Two rows changed outside Exment, each to be repaired from another side: --rows limits --repair --take (and its
+     * --dry-run) to the rows named. The first run keeps the typed value of row A and leaves row B (the table stays
+     * physical_read); the second takes the JSON of row B, and the table is cleaned. Wrong --rows are refused.
+     */
+    public function testRowsLetEachRowTakeItsOwnSide(): void
+    {
+        $name = 'hyb_clw_' . substr(md5((string)microtime(true)), 0, 6);
+        $table = $this->newTable($name, [
+            ['t1', ColumnType::TEXT, []],
+            ['num', ColumnType::INTEGER, []],
+        ]);
+        $this->toPhysicalRead($table);
+        $this->asAdmin();
+        $table = $this->freshTable($name);
+        $db = getDBTableName($table);
+        $ids = [];
+        foreach ([['t1' => '0012', 'num' => 1], ['t1' => '0034', 'num' => 2], ['t1' => 'same', 'num' => 3]] as $values) {
+            /** @var CustomValue $model */
+            $model = $table->getValueModel();
+            $model->setValue($values)->save();
+            $ids[] = (int)$model->id;
+        }
+        [$a, $b] = $ids;
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."t1"\', 12) where `id` = ?', [$a]);
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."t1"\', 34) where `id` = ?', [$b]);
+        $shown = function (int $id) use ($name) {
+            $model = $this->freshTable($name)->getValueModel()->find($id);
+            $this->assertInstanceOf(CustomValue::class, $model);
+            return strval($model->getValue('t1'));
+        };
+
+        // wrong --rows: refused, nothing changed
+        $this->assertSame(1, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => 'x,1']));
+        $this->assertStringContainsString('--rows must be row ids separated by commas', $this->commandOutput);
+        $this->assertSame(1, $this->clean($name, ['--rows' => (string)$a]));
+        $this->assertStringContainsString('--rows goes with --repair', $this->commandOutput);
+        $this->assertSame(1, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => "{$a},999999"]));
+        $this->assertStringContainsString('--rows names rows the table does not have: 999999', $this->commandOutput);
+        $this->assertSame(12, $this->rawRows($db)[$a]['t1'] ?? null);
+
+        // the dry run lists only the rows named
+        $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b, '--dry-run' => true]), $this->commandOutput);
+        $this->assertStringContainsString("would repair row {$b}: t1 (differs, take json)", $this->commandOutput);
+        $this->assertStringNotContainsString("row {$a}: t1", $this->commandOutput);
+        $this->assertStringContainsString("--take=json --rows={$b} would write 1 cell(s) and leave 0", $this->commandOutput);
+
+        // row A keeps the typed value; row B is left: not cleaned yet
+        $this->assertSame(1, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => (string)$a]));
+        $this->assertStringContainsString("took t1 (differs, take typed)", $this->commandOutput);
+        $this->assertStringContainsString("repaired row {$a}: t1", $this->commandOutput);
+        $this->assertStringNotContainsString("repaired row {$b}", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $this->assertSame('0012', $this->rawRows($db)[$a]['t1'] ?? null, 'row A: the JSON set to the typed value');
+        $this->assertSame(34, $this->rawRows($db)[$b]['t1'] ?? null, 'row B: left as it was');
+
+        // row B takes the JSON: no row differs any more, the table is cleaned
+        $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b]), $this->commandOutput);
+        $this->assertStringContainsString("took t1 (differs, take json)", $this->commandOutput);
+        $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        $this->assertSame('0012', $shown($a), 'row A keeps what the screens showed');
+        $this->assertSame('34', $shown($b), 'row B takes the value of the JSON');
+        $this->assertSame('same', $shown($ids[2]));
     }
 
     // ------------------------------------------------------------------ helpers

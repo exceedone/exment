@@ -261,9 +261,9 @@ final class StorageCellRepair
             case self::FORM:
                 return 'the same value in another form (written around Exment): run the command with --repair (the JSON key is set to what Exment shows now, from the typed column, and the typed column and value_original are written from it; what the screens and the API show stays the same)';
             case self::JSON_NULL:
-                return 'a JSON null where the typed column has a value (written around Exment; a save on the screen is refused): decide which side is right and run the command with --repair --take=typed (keep what the screens show) or --repair --take=json (empty the cell); add --dry-run first to see each cell old -> new. For a text column with the switch storage_json_null_as_text: php artisan exment:storage-text-collation';
+                return 'a JSON null where the typed column has a value (written around Exment; a save on the screen is refused): decide which side is right and run the command with --repair --take=typed (keep what the screens show) or --repair --take=json (empty the cell), for every such row or only some with --rows=<id,...>; add --dry-run first to see each cell old -> new. For a text column with the switch storage_json_null_as_text: php artisan exment:storage-text-collation';
         }
-        return 'the JSON says another value than the typed column (changed outside Exment); the screens show the typed column, and a save on the screen is refused: decide which side is right and run the command with --repair --take=typed (keep what the screens show: the JSON is set to it) or --repair --take=json (take the value of the JSON: what the screens show changes, a revision of the row is kept); add --dry-run first to see each cell old -> new';
+        return 'the JSON says another value than the typed column (changed outside Exment); the screens show the typed column, and a save on the screen is refused: decide which side is right and run the command with --repair --take=typed (keep what the screens show: the JSON is set to it) or --repair --take=json (take the value of the JSON: what the screens show changes, a revision of the row is kept), for every such row or only some with --rows=<id,...> (another side for other rows: run it again with them); add --dry-run first to see each cell old -> new';
     }
 
     /**

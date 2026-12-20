@@ -8217,7 +8217,7 @@ IP 주소: :ip
         'message_unavailable' => '현재 변환을 실행할 수 없어 아무 작업도 수행되지 않았습니다.',
         'message_refused' => '작업이 거부되었습니다.',
         'message_row_changed_outside' => '테이블 :table의 행 :id을(를) 저장할 수 없습니다. :columns의 값이 Exment 외부(SQL 또는 프로그램)에서 변경되어 화면에 표시된 값과 다릅니다. 저장하면 그 변경을 덮어쓰므로 저장하지 않았습니다.',
-        'message_row_changed_outside_repair' => '시스템 관리자에게 어느 값이 올바른지 정한 뒤 서버에서 다음을 실행하도록 요청하십시오: php artisan exment:storage-clean :table --repair --take=typed --dry-run (화면에 표시된 값 유지) 또는 --take=json (변경된 값 사용). 결과를 확인한 뒤 --dry-run 없이 같은 명령을 실행합니다.',
+        'message_row_changed_outside_repair' => '시스템 관리자에게 어느 값이 올바른지 정한 뒤 서버에서 다음을 실행하도록 요청하십시오: php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run (화면에 표시된 값 유지) 또는 --take=json (변경된 값 사용). 결과를 확인한 뒤 --dry-run 없이 같은 명령을 실행합니다.',
         'cells_repaired_short' => '값을 복구했습니다 (exment:storage-clean --repair)',
         'message_cancelled' => '변환을 취소했습니다. 테이블은 "물리 열 준비됨" 상태입니다(읽기와 쓰기는 JSON 그대로이며 데이터는 없어지지 않습니다). 아직 JSON으로 돌아가지 않았습니다. JSON으로 되돌리려면 1 "스테이징 데이터 삭제"를 실행하고, 끝난 뒤 2 "물리 열을 삭제하고 JSON으로 되돌리기"를 실행하세요.',
         'message_deprovision_holds_values' => '물리 열에 아직 값이 있어 열을 삭제할 수 없습니다. 먼저 "스테이징 데이터 삭제"를 실행하고, 끝난 뒤 다시 시도하세요. 아무것도 삭제하지 않았습니다.',
