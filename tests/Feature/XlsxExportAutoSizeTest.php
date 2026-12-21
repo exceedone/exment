@@ -178,7 +178,8 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
     public function testTheWidthsAreTheOnesOfTheLibrary(): void
     {
         $fill = function ($sheet) {
-            $sheet->fromArray([['short', str_repeat('wide text ', 10), 12345.678], ['x', 'y', true]]);
+            // no decimal number (measured as shown, testADecimalNumberIsMeasuredAsItIsShown)
+            $sheet->fromArray([['short', str_repeat('wide text ', 10), 12345678], ['x', 'y', true]]);
         };
         $columns = ['A', 'B', 'C', 'D'];
         $widths = $this->widths(true, $fill, $columns);
@@ -187,19 +188,20 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
     }
 
     /**
-     * A decimal number is measured as it is shown ("12.3", as 7.3 did): the width of its text. The library measures
-     * "12.300000000000000711", a wider column.
+     * A decimal number is measured as it is shown ("12345.678", as 7.3 did): the width of its text. The library
+     * measures the fraction it subtracts in PHP ("12345.677999999999997", StringHelper::convertToString), a wider
+     * column (207: rate 12.9 -> 23.4).
      */
     public function testADecimalNumberIsMeasuredAsItIsShown(): void
     {
         $fill = function ($sheet) {
-            $sheet->fromArray([[12.3, 1234.5678, 0.1 + 0.2]]);
-            $sheet->getCell('A2')->setValueExplicit('12.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->fromArray([[12345.678, 1234.5678, 0.1 + 0.2]]);
+            $sheet->getCell('A2')->setValueExplicit('12345.678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getCell('B2')->setValueExplicit('1234.5678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getCell('C2')->setValueExplicit('0.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         };
         $texts = function ($sheet) {
-            $sheet->getCell('A1')->setValueExplicit('12.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getCell('A1')->setValueExplicit('12345.678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getCell('B1')->setValueExplicit('1234.5678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getCell('C1')->setValueExplicit('0.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         };

@@ -23,10 +23,11 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * style; the largest width of a column, rounded to 3 decimals; the default width for a column
  * without text.
  *
- * One difference, on purpose: a decimal number (a float) is measured as it is shown, "12.3", as 7.3
- * (PhpSpreadsheet 1) measured it. PhpSpreadsheet 5 measures the text of its float without the
- * exponent form, "12.300000000000000711" (StringHelper::convertToString), so the columns of the
- * decimal numbers were about twice as wide as in 7.3. The values, their types and their formats are
+ * One difference, on purpose: a decimal number (a float) is measured as it is shown, "12345.678", as
+ * 7.3 (PhpSpreadsheet 1) measured it. PhpSpreadsheet 5 measures the text of its float without the
+ * exponent form, with the fraction it subtracts in PHP ("12345.677999999999997",
+ * StringHelper::convertToString), so the columns of the decimal numbers were about twice as wide as
+ * in 7.3. The values, their types and their formats are
  * not changed: only the width of such a column.
  *
  * A sheet this class does not handle goes to the library: merged cells, an auto filter or a table,
@@ -117,7 +118,7 @@ class ExportWorksheet extends Worksheet
                     $alignment->getIndent() + (int)($alignment->getHorizontal() === Alignment::HORIZONTAL_CENTER),
                 ];
             }
-            // a float: measured as it is shown ("12.3", as 7.3 did), not as the long text of the library
+            // a float: measured as it is shown ("12345.678", as 7.3 did), not as the long text of the library
             $raw = $cell->getValue();
             $isFloat = is_float($raw);
             $value = $isFloat ? (string)$raw : $cell->getCalculatedValueString();
