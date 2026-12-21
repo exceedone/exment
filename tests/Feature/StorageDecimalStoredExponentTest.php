@@ -138,12 +138,8 @@ class StorageDecimalStoredExponentTest extends ApiTestBase
     public function testTheCommandRewritesTheExponentFormOnTheConvertedTable(): void
     {
         [$table, $ids] = $this->convertedTableWithStoredRows();
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name, '--dry-run' => true])
-            ->expectsOutputToContain('To rewrite: 3 rows, 15 values.')
-            ->assertExitCode(0);
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name])
-            ->expectsOutputToContain('Rewritten: 3 rows, 15 values.')
-            ->assertExitCode(0);
+        $this->runFix(['table' => $table->table_name, '--dry-run' => true], 'To rewrite: 3 rows, 15 values.');
+        $this->runFix(['table' => $table->table_name], 'Rewritten: 3 rows, 15 values.');
 
         $failures = [];
         foreach ($ids as $stored => $id) {
@@ -166,8 +162,16 @@ class StorageDecimalStoredExponentTest extends ApiTestBase
         $this->assertSame([], $failures, implode("\n", $failures));
         $this->assertTypedAndPublic($table, $ids, 'rewritten');
 
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name])
-            ->expectsOutputToContain('Rewritten: 0 rows, 0 values.')
-            ->assertExitCode(0);
+        $this->runFix(['table' => $table->table_name], 'Rewritten: 0 rows, 0 values.');
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function runFix(array $arguments, string $expected): void
+    {
+        $command = $this->artisan('exment:fix-decimal-notation', $arguments);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->expectsOutputToContain($expected)->assertExitCode(0)->run();
     }
 }

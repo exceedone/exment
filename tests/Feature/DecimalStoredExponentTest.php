@@ -212,15 +212,11 @@ class DecimalStoredExponentTest extends ApiTestBase
         $before = DB::table(getDBTableName($table))->where('id', $id)->value('updated_at');
 
         // 4 rows in the exponent form (6 columns each), the plain row is not counted
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name, '--dry-run' => true])
-            ->expectsOutputToContain('To rewrite: 4 rows, 24 values.')
-            ->assertExitCode(0);
+        $this->runFix(['table' => $table->table_name, '--dry-run' => true], 'To rewrite: 4 rows, 24 values.');
         $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
         $this->assertSame('5.0E-5', $raw['d2']);
 
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name])
-            ->expectsOutputToContain('Rewritten: 4 rows, 24 values.')
-            ->assertExitCode(0);
+        $this->runFix(['table' => $table->table_name], 'Rewritten: 4 rows, 24 values.');
         $failures = [];
         foreach ($ids as $stored => $rowId) {
             $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $rowId)->value('value'), true);
@@ -235,8 +231,16 @@ class DecimalStoredExponentTest extends ApiTestBase
         $this->assertEquals($before, DB::table(getDBTableName($table))->where('id', $id)->value('updated_at'));
 
         // run again: nothing left
-        $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name])
-            ->expectsOutputToContain('Rewritten: 0 rows, 0 values.')
-            ->assertExitCode(0);
+        $this->runFix(['table' => $table->table_name], 'Rewritten: 0 rows, 0 values.');
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     */
+    private function runFix(array $arguments, string $expected): void
+    {
+        $command = $this->artisan('exment:fix-decimal-notation', $arguments);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->expectsOutputToContain($expected)->assertExitCode(0)->run();
     }
 }
