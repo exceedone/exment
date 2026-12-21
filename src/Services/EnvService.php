@@ -16,7 +16,44 @@ class EnvService
 
         // another .env (the tests of exment:app-key)
         $path = $path ?? path_join(base_path(), '.env');
-        $env  = file($path, FILE_IGNORE_NEW_LINES);
+
+        // read and written under one lock: two requests writing at once each keep the lines of
+        // the other, and neither reads the file while the other has emptied it to write it
+        $fp = @fopen($path, 'r+');
+        if ($fp === false) {
+            throw new \RuntimeException('cannot open the .env file to write it');
+        }
+        try {
+            if (!flock($fp, LOCK_EX)) {
+                throw new \RuntimeException('cannot lock the .env file');
+            }
+            $content = strval(stream_get_contents($fp));
+            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove));
+            fflush($fp);
+            flock($fp, LOCK_UN);
+        } finally {
+            fclose($fp);
+        }
+        if (!$written) {
+            throw new \RuntimeException('cannot write the .env file');
+        }
+
+        static::forgetCachedConfig();
+    }
+
+    /**
+     * The lines of .env with the values given set (or removed).
+     *
+     * @param array<string, mixed> $data
+     * @return string[]
+     */
+    protected static function mergeLines(string $content, array $data, bool $matchRemove): array
+    {
+        // as file(..., FILE_IGNORE_NEW_LINES): no last empty line for the end of the last one
+        $env = $content === '' ? [] : (preg_split('/\r?\n/', $content) ?: []);
+        if (!empty($env) && end($env) === '') {
+            array_pop($env);
+        }
 
         $newEnvs    = [];
         $writtenKeys = []; // tracks which keys have already been written to output
@@ -50,10 +87,31 @@ class EnvService
             }
         }
 
-        // Use exclusive lock to avoid concurrent write corruption.
-        file_put_contents($path, implode("\n", $newEnvs), LOCK_EX);
+        return $newEnvs;
+    }
 
-        static::forgetCachedConfig();
+    /**
+     * Write the lines over the file (locked by the caller).
+     *
+     * @param resource $fp
+     * @param string[] $lines
+     */
+    protected static function writeLines($fp, array $lines): bool
+    {
+        $text = implode("\n", $lines);
+        if (!rewind($fp) || !ftruncate($fp, 0)) {
+            return false;
+        }
+        $length = strlen($text);
+        $done = 0;
+        while ($done < $length) {
+            $n = fwrite($fp, substr($text, $done));
+            if ($n === false || $n === 0) {
+                return false;
+            }
+            $done += $n;
+        }
+        return true;
     }
 
     /**
