@@ -171,7 +171,7 @@ class Csv extends PhpSpreadSheet
     {
         // the same bytes, without a sheet of PhpSpreadsheet (NativeCsvWriter, "export_csv_native")
         if (NativeCsvWriter::enabled()) {
-            $native = NativeCsvWriter::batch($rows, $width);
+            $native = NativeCsvWriter::batch($rows, $width, $this->textColumns);
             if (!is_null($native)) {
                 if (fwrite($file, $native[0]) === false) {
                     throw new \RuntimeException('Cannot write the CSV.');

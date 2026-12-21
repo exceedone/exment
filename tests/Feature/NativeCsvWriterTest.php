@@ -157,13 +157,14 @@ class NativeCsvWriterTest extends FeatureTestBase
      * The bytes the CSV export writes for the rows given one at a time (a batch after the other).
      *
      * @param array<int, array<int|string, mixed>> $rows
+     * @param array<int, int> $textColumns the text columns of the rows (a provider's textColumnIndexes())
      */
-    protected function write(bool $native, array $rows): string
+    protected function write(bool $native, array $rows, array $textColumns = []): string
     {
         config(['exment.export_csv_native' => $native]);
         $format = new PhpSpreadSheet\Csv();
         $format->filebasename('native_csv_test')->background();
-        $format->datalist([['name' => 'sheet1', 'outputs' => $this->oneAtATime($rows)]]);
+        $format->datalist([['name' => 'sheet1', 'outputs' => $this->oneAtATime($rows), 'textColumns' => $textColumns]]);
         $files = $format->createFile();
         $path = $files[0]['path'];
         try {
@@ -181,16 +182,17 @@ class NativeCsvWriterTest extends FeatureTestBase
      * 3 and 1 rows.
      *
      * @param array<int, array<int|string, mixed>> $rows
+     * @param array<int, int> $textColumns
      */
-    protected function assertSameBytes(array $rows, string $name): void
+    protected function assertSameBytes(array $rows, string $name, array $textColumns = []): void
     {
         foreach ([false, true] as $bom) {
             config(['exment.export_append_csv_bom' => $bom]);
             foreach ([1000, 3, 1] as $size) {
                 config(['exment.export_batch_size' => $size]);
                 $message = $name . ', BOM ' . ($bom ? 'on' : 'off') . ', batches of ' . $size;
-                $library = $this->write(false, $rows);
-                $native = $this->write(true, $rows);
+                $library = $this->write(false, $rows, $textColumns);
+                $native = $this->write(true, $rows, $textColumns);
                 $this->assertSame($bom, str_starts_with($library, "\xEF\xBB\xBF"), $message);
                 $this->assertSame(bin2hex($library), bin2hex($native), $message);
             }
@@ -205,6 +207,31 @@ class NativeCsvWriterTest extends FeatureTestBase
     public function testRowsOfOddShapesAreWrittenAsPhpSpreadsheetWritesThem(): void
     {
         $this->assertSameBytes($this->oddRows(), 'odd rows');
+    }
+
+    /**
+     * The text columns of a sheet (#3306, putRows): a text or an integer there is a text cell as it is ("-0", "0012",
+     * "1.12345678901234567": no binder, no rounding), an empty text or the integer 0 the text cell "" or "0". The
+     * same bytes with and without NativeCsvWriter, the value in a text column and next to it.
+     */
+    public function testTheTextColumnsAreWrittenAsPhpSpreadsheetWritesThem(): void
+    {
+        $this->assertSameBytes($this->rows(), 'values in a text column', [1, 2]);
+        $this->assertSameBytes($this->rows(), 'values in the text column of the number', [3]);
+        $this->assertSameBytes($this->oddRows(), 'odd rows, text columns', [0, 1, 2, 3, 4]);
+        $this->assertSameBytes($this->oddRows(), 'odd rows, the last column a text column', [5]);
+        $rows = [
+            ['id', 'text', 'number', 'text2'],
+            [1, '', 0, 0],
+            [2, 0, '', ''],
+            [3, '0', 0.0, false],
+            [4, null, null, 0],
+            [5, '-0', '-0', '+5'],
+            [6, 0, null, null],
+        ];
+        $this->assertSameBytes($rows, 'empty texts and zeros in text columns', [1, 3]);
+        $this->assertSameBytes($rows, 'empty texts and zeros, every column a text column', [0, 1, 2, 3]);
+        $this->assertSameBytes($this->generatedRows(500), 'generated rows, text columns', [1, 2, 5]);
     }
 
     /**
@@ -332,6 +359,21 @@ class NativeCsvWriterTest extends FeatureTestBase
             $native = $this->tableFiles($table, true, $size);
             $this->assertCount(1, $library);
             $this->assertSame($library, $native, 'batches of ' . $size);
+        }
+
+        // the table of every column type (texts, numbers, dates, select, select_table, user, organization,
+        // the multiple ones, files, empty values), with its settings; physical only in the jobs that make every
+        // table so (EXMENT_TEST_FORCE_PHYSICAL_ONLY)
+        $all = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        if (!$all instanceof CustomTable) {
+            $this->fail('The test table of all the columns is missing.');
+        }
+        foreach ([1000, 7] as $size) {
+            $options = ['add_setting' => true, 'add_relation' => true];
+            $library = $this->tableFiles($all, false, $size, $options);
+            $native = $this->tableFiles($all, true, $size, $options);
+            $this->assertGreaterThan(1, count($library));
+            $this->assertSame($library, $native, 'all the columns, batches of ' . $size);
         }
 
         // a table with its child tables and its settings (a zip of CSVs)

@@ -30,6 +30,9 @@ use PhpOffice\PhpSpreadsheet\Shared\StringHelper;
  *   TRUE / FALSE, a float by StringHelper::convertToString, the separators of the locale), a
  *   number with more than 15 digits rounded as the writer does, every field in double quotes,
  *   the delimiter, the line ending and the BOM of CsvFileWriter.
+ * - The text columns of the sheet (PhpSpreadSheet::putRows(), the textColumns of the provider):
+ *   a text or an integer is a text cell as it is ("-0", "0012", "0.00005": no binder, no rounding),
+ *   and an empty text or the integer 0 there is the text cell "" or "0" (fillSheet(), emptyTextCell()).
  *
  * Rows it does not know how to write (a row that is not an array, a RichText, an array or an
  * object in a cell, a first batch without any value, a date setting of the calculation that is
@@ -54,10 +57,11 @@ class NativeCsvWriter
      *
      * @param array<int|string, mixed> $rows
      * @param int|null $width the columns of the file; null: these are its first rows
+     * @param array<int, bool> $textColumns the text columns (0: the first), as PhpSpreadSheet::$textColumns
      * @return array{0: string, 1: int}|null the bytes and the columns of the file; null: rows this
      *     class does not write, for PhpSpreadsheet
      */
-    public static function batch(array $rows, ?int $width): ?array
+    public static function batch(array $rows, ?int $width, array $textColumns = []): ?array
     {
         if (Cell::getCalculateDateTimeType() !== Cell::CALCULATE_DATE_TIME_ASIS) {
             return null;
@@ -105,6 +109,11 @@ class NativeCsvWriter
             foreach ($row as $value) {
                 if (count($fields) >= $lastColumn) {
                     break;
+                }
+                // a text column: a text or an integer is the text cell it is (putRows, emptyTextCell)
+                if (isset($textColumns[count($fields)]) && (is_string($value) || is_int($value))) {
+                    $fields[] = static::textField((string)$value, $context);
+                    continue;
                 }
                 if ($value != null) {
                     $field = static::field($value, $context);
@@ -202,6 +211,26 @@ class NativeCsvWriter
             }
         }
 
+        return CsvFileWriter::ENCLOSURE
+            . str_replace(CsvFileWriter::ENCLOSURE, CsvFileWriter::ENCLOSURE . CsvFileWriter::ENCLOSURE, $text)
+            . CsvFileWriter::ENCLOSURE;
+    }
+
+    /**
+     * One field of a text column for a text or an integer: Cell::setValueExplicit() as a text (the
+     * text as it is, no binder, cut at 32,767 characters, "\r\n" and "\r" made "\n"), written by
+     * Writer\Csv as a text cell (no rounding of the digits).
+     *
+     * @param array{true: string, false: string, thousands: string, decimal: string, adjust: bool} $context
+     */
+    protected static function textField(string $value, array $context): string
+    {
+        // a text that is not valid UTF-8 is not made valid here (no binder), but cut by characters as the library does
+        $text = mb_check_encoding($value, 'UTF-8') ? static::checkString($value) : strval(DataType::checkString($value));
+        // NumberFormat::toFormattedString() with "General"
+        if (is_numeric($text)) {
+            $text = static::adjustSeparators($text, $context);
+        }
         return CsvFileWriter::ENCLOSURE
             . str_replace(CsvFileWriter::ENCLOSURE, CsvFileWriter::ENCLOSURE . CsvFileWriter::ENCLOSURE, $text)
             . CsvFileWriter::ENCLOSURE;
