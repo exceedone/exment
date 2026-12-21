@@ -61,6 +61,10 @@ class FixDecimalNotationCommand extends Command
         }
         $dryRun = boolval($this->option('dry-run'));
         $this->restore = boolval($this->option('restore-from-revisions'));
+        // the same instance of the command runs again in one process (Artisan::call, the tests): nothing kept from a run
+        $this->shown = 0;
+        $this->decimalDigits = [];
+        $this->restoreCounts = ['restored' => 0, 'kept' => 0, 'cannot' => 0, 'nohistory' => 0];
 
         $totalRows = 0;
         $totalValues = 0;
