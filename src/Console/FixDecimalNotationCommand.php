@@ -18,6 +18,11 @@ use Illuminate\Console\Command;
  * Only these cells are written: each row as a quiet save (no events, no revision, no notification, updated_at kept).
  * Deleted rows (the trash) included. Safe to run again: a value in plain text is left as it is. --dry-run counts the
  * values and changes nothing.
+ *
+ * --restore-from-revisions: also gives back the values that a save of 7.3.17 to 7.3.19 cut to 0 (a value stored with
+ * more decimal places than the column has, such as "5.0E-5" in a 2-place column), from the history of the row
+ * (restoreFromRevisions). Each value is listed (restore / kept / cannot restore); a site without the history (turned
+ * off, or cleaned up) cannot give them back this way.
  */
 class FixDecimalNotationCommand extends Command
 {
@@ -28,7 +33,8 @@ class FixDecimalNotationCommand extends Command
         {table? : table name or id (or --all)}
         {--all : every table}
         {--dry-run : only count the values that would be rewritten}
-        {--show=20 : list this many values (table, id, column: old -> new); 0: none}';
+        {--show=20 : list this many values (table, id, column: old -> new); 0: none}
+        {--restore-from-revisions : also give back the values a save cut to 0 (7.3.17 to 7.3.19), from the history of the rows}';
 
     /**
      * @var string
@@ -38,6 +44,15 @@ class FixDecimalNotationCommand extends Command
     /** @var int values listed so far */
     protected $shown = 0;
 
+    /** @var bool --restore-from-revisions */
+    protected $restore = false;
+
+    /** @var array<int, array<string, int|null>> table id => column name => decimal places (null: not set) */
+    protected $decimalDigits = [];
+
+    /** @var array{restored: int, kept: int, cannot: int} */
+    protected $restoreCounts = ['restored' => 0, 'kept' => 0, 'cannot' => 0];
+
     public function handle(): int
     {
         $tables = $this->tables();
@@ -45,6 +60,7 @@ class FixDecimalNotationCommand extends Command
             return 1;
         }
         $dryRun = boolval($this->option('dry-run'));
+        $this->restore = boolval($this->option('restore-from-revisions'));
 
         $totalRows = 0;
         $totalValues = 0;
@@ -63,6 +79,14 @@ class FixDecimalNotationCommand extends Command
             }
         }
         $this->info(sprintf('%s: %d rows, %d values%s.', $dryRun ? 'To rewrite' : 'Rewritten', $totalRows, $totalValues, $failed > 0 ? ", {$failed} rows failed" : ''));
+        if ($this->restore) {
+            $this->info(sprintf(
+                'Restore from revisions: %d restored, %d kept (set to 0 from a value the places do not cut to 0), %d cannot restore (no revision shows the value before 0).',
+                $this->restoreCounts['restored'],
+                $this->restoreCounts['kept'],
+                $this->restoreCounts['cannot']
+            ));
+        }
         return $failed > 0 ? 1 : 0;
     }
 
@@ -98,6 +122,8 @@ class FixDecimalNotationCommand extends Command
             /** @var CustomColumn $column */
             if (in_array((string)$column->column_type, [ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
                 $names[] = (string)$column->column_name;
+                $digit = array_get($column->options, 'decimal_digit');
+                $this->decimalDigits[intval($table->id)][(string)$column->column_name] = is_nullorempty($digit) ? null : intval($digit);
             }
         }
         return $names;
@@ -130,6 +156,11 @@ class FixDecimalNotationCommand extends Command
                         $this->show($table, $model, $name, $value[$name], $fixed);
                     }
                 }
+                if ($this->restore) {
+                    foreach ($this->restoreFromRevisions($table, $model, $value, $columns) as $name => $restored) {
+                        $changes[$name] = $restored;
+                    }
+                }
                 if (count($changes) === 0) {
                     continue;
                 }
@@ -151,6 +182,81 @@ class FixDecimalNotationCommand extends Command
             }
         });
         return [$rows, $values, $errors];
+    }
+
+    /**
+     * The values of the decimal columns of a row that are 0 now and were cut to 0 by a save (the bug of 7.3.17 to
+     * 7.3.19), from the history of the row: the most recent revision that changed the column to 0 must have changed it
+     * from a value that is not 0 and that the places of the column cut to 0 ("5.0E-5" in a 2-place column). That value
+     * is given back in plain text, with all its digits. A 0 set from any other value (a user set it), a 0 the history
+     * does not show, and a row without history are left as they are (told and counted).
+     *
+     * @param array<string, mixed> $value the value of the row
+     * @param array<int, string> $columns
+     * @return array<string, string> column name => the value given back
+     */
+    protected function restoreFromRevisions(CustomTable $table, CustomValue $model, array $value, array $columns): array
+    {
+        $zeros = [];
+        foreach ($columns as $name) {
+            if (array_key_exists($name, $value) && static::isZero($value[$name])) {
+                $zeros[] = $name;
+            }
+        }
+        if (count($zeros) === 0) {
+            return [];
+        }
+        // the history of the value, the most recent first
+        $revisions = $model->revisionHistory()->where('key', 'value')
+            ->orderBy('revision_no', 'desc')->orderBy('id', 'desc')
+            ->get(['id', 'old_value', 'new_value']);
+        $out = [];
+        foreach ($zeros as $name) {
+            $where = "{$table->table_name} id {$model->id} {$name}";
+            $digit = $this->decimalDigits[intval($table->id)][$name] ?? null;
+            $found = false;
+            foreach ($revisions as $revision) {
+                $old = array_get(json_decode_ex(strval($revision->getAttribute('old_value')), true), $name);
+                $new = array_get(json_decode_ex(strval($revision->getAttribute('new_value')), true), $name);
+                if (!static::isZero($new)) {
+                    // the 0 is not the value this revision left: it was not set by a save with history
+                    break;
+                }
+                if (static::isZero($old)) {
+                    // 0 already before this revision: an earlier one set it
+                    continue;
+                }
+                $found = true;
+                $plain = is_scalar($old) && !is_bool($old) ? DecimalText::plain($old) : null;
+                if ($digit !== null && is_string($plain) && is_numeric($plain) && DecimalText::plain($plain, $digit) === '0') {
+                    $out[$name] = $plain;
+                    $this->restoreCounts['restored']++;
+                    $this->line("  {$where}: restore {$plain} (revision {$revision->getKey()})");
+                } else {
+                    $this->restoreCounts['kept']++;
+                    $this->line("  {$where}: kept 0 (set from " . json_encode($old) . " in revision {$revision->getKey()})");
+                }
+                break;
+            }
+            if (!$found) {
+                $this->restoreCounts['cannot']++;
+                $this->line("  {$where}: cannot restore (" . ($revisions->isEmpty() ? 'no revision' : 'no revision set it to 0') . ')');
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Whether a value is the number 0 ("0", "0.00", "-0", 0).
+     *
+     * @param mixed $value
+     */
+    protected static function isZero($value): bool
+    {
+        if (!is_scalar($value) || is_bool($value) || $value === '') {
+            return false;
+        }
+        return DecimalText::plain($value) === '0';
     }
 
     /**
