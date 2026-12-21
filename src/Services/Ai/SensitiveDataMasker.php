@@ -201,9 +201,16 @@ class SensitiveDataMasker
     }
 
     /**
-     * Put the original values back into $text. Placeholders inside a link are left as they are: a URL ("https://...",
-     * "www...", "//host/..."), a Markdown link "[text](url)" or image "![alt](url)", and an autolink "<https://...>".
-     * The value then never becomes a part of an address the answer points to; it is shown where the answer is read.
+     * Put the original values back into $text. A placeholder is put back where the answer is read, and left as it is
+     * where it would become a part of an address (see linkSpans()):
+     *
+     * - put back: the text, also right next to a link; the text of a Markdown link "[text](...)", the alt of an image
+     *   "![alt](...)" and the text of a reference link "[text][ref]".
+     * - left as it is: the target of a Markdown link or image "(url)", also "(<url>)", with parentheses inside and a
+     *   title; a reference definition "[ref]: url" (the whole line); an autolink "<https://...>"; a URL written as it is
+     *   ("https://...", "www...", "//host/..."); the value of href / src (and the like) of HTML.
+     *
+     * What is put back on a line never depends on another line (see restoringStream() for an answer read in parts).
      *
      * @param (callable(string): string)|null $encode applied to each value put back (e.g. for HTML or JSON)
      */
@@ -220,8 +227,9 @@ class SensitiveDataMasker
 
         // The AI does not always copy a placeholder exactly: full-width or 【】 brackets in Japanese text, Markdown
         // escapes (\[EMAIL\_1\]), lower case, "EMAIL 1" / "EMAIL-1", full-width digits, or <EMAIL_1> / {EMAIL_1}.
+        // A placeholder is on one line (\h, not \s).
         return preg_replace_callback(
-            '/\\\\?[\[［【]\s*([A-Za-z](?:[A-Za-z \-]|\\\\?_)*?)\s*(?:\\\\?[ _\-])?\s*([0-9０-９]+)\s*\\\\?[\]］】]|[<{]([A-Z][A-Z_]*)_(\d+)[>}]/u',
+            '/\\\\?[\[［【]\h*([A-Za-z](?:[A-Za-z \-]|\\\\?_)*?)\h*(?:\\\\?[ _\-])?\h*([0-9０-９]+)\h*\\\\?[\]］】]|[<{]([A-Z][A-Z_]*)_(\d+)[>}]/u',
             static function (array $m) use ($vault, $encode, $links) {
                 [$whole, $offset] = $m[0];
                 foreach ($links as [$start, $end]) {
@@ -251,22 +259,46 @@ class SensitiveDataMasker
     }
 
     /**
-     * The byte ranges of the links in $text (see restoreText()), or null when the text cannot be read.
+     * Restore an answer that comes in parts (a stream): push() each part as it comes and show what it gives, then
+     * finish(). What is shown in all is what restoreText() gives for the whole answer: the end of a part (in a URL, a
+     * link or a placeholder) is held back until what it belongs to is known.
+     *
+     * @param (callable(string): string)|null $encode See restoreText().
+     */
+    public function restoringStream(PlaceholderVault $vault, ?callable $encode = null): RestoringStream
+    {
+        return new RestoringStream(fn (string $text): string => $this->restoreText($text, $vault, $encode));
+    }
+
+    /**
+     * The byte ranges of $text where a placeholder is not put back (see restoreText()), or null when the text cannot
+     * be read. No range goes over a line break.
      *
      * @return array<int, array{0: int, 1: int}>|null
      */
     protected function linkSpans(string $text): ?array
     {
-        // A Markdown link or image (its text may hold brackets one level deep, such as a placeholder), an autolink, and
-        // a URL written as it is. A URL runs over the characters of a URL and the brackets a placeholder is written in.
-        $url = '(?:[A-Za-z][A-Za-z0-9+.\-]*:\/\/|www\.|(?<![:\/\w])\/\/(?=[^\s\/]))[!-~［］【】０-９]*';
-        $pattern = '/!?\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\]\([^)\r\n]*\)|<' . $url . '>|' . $url . '/u';
-        $found = @preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE);
+        // A URL runs over the printable ASCII characters but < > " ` and over the brackets and digits a placeholder is
+        // written in; it ends at a space and at any other character (Japanese text right after it).
+        $url = '(?:[A-Za-z][A-Za-z0-9+.\-]*:(?:\\\\?\/){2}|www\.|(?<![:\/\w])\/\/(?=[^\s\/]))[!#-;=?-_a-~［］【】０-９]*';
+        $pattern = '/'
+            // a reference definition, at the start of a line: [ref]: url "title" / [ref]: <url> "title"
+            . '(?<def>(?:^|(?<=\n))\h{0,3}\[[^\[\]\r\n]+\]:\h*(?:<[^<>\r\n]*>|\S+)(?:\h+(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|\([^()\r\n]*\)))?)'
+            // a Markdown link or image (its text may hold brackets one level deep, such as a placeholder): only the
+            // target is a link: (<url> "title"), (url (with) parentheses "title"), and as written before (up to ")")
+            . '|!?\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\](?<target>\((?:<[^<>\r\n]*>[^()\r\n]*|(?:[^()\r\n]|\([^()\r\n]*\))*|[^)\r\n]*)\))'
+            // the value of an attribute of HTML that is an address
+            . '|(?<![\w\-])(?i:href|src|srcset|action|formaction|poster|cite|background)=(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s"\'<>`]+)'
+            // an autolink and a URL written as it is
+            . '|<' . $url . '>|' . $url
+            . '/u';
+        $found = @preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
         if ($found === false) {
             return null;
         }
         $spans = [];
-        foreach ($matches[0] as [$match, $offset]) {
+        foreach ($matches[0] as $i => [$match, $offset]) {
+            [$match, $offset] = $matches['target'][$i][0] !== null ? $matches['target'][$i] : [$match, $offset];
             $spans[] = [$offset, $offset + strlen($match)];
         }
 

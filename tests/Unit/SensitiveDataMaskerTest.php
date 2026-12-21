@@ -9,8 +9,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The detector of every AI feature (no application needed): what each type finds and what it leaves, the
- * placeholders and their restoring (never inside a link), the fixed mark (BYO AI), the words, labels and patterns of
- * the site, and a text that cannot be checked (masked whole).
+ * placeholders and their restoring (never inside a link; also an answer in parts), the fixed mark (BYO AI), the
+ * words, labels and patterns of the site, and a text that cannot be checked (masked whole).
  */
 class SensitiveDataMaskerTest extends TestCase
 {
@@ -315,6 +315,8 @@ class SensitiveDataMaskerTest extends TestCase
     }
 
     /**
+     * Where a placeholder stays as it is: it would become a part of an address.
+     *
      * @return array<string, array{0: string}>
      */
     public static function linkProvider(): array
@@ -324,15 +326,34 @@ class SensitiveDataMaskerTest extends TestCase
             'url, a form the AI writes' => ['https://example.com/?q=【EMAIL_1】&x=1'],
             'url, braces' => ['https://example.com/{EMAIL_1}'],
             'url, markdown escapes' => ['https://example.com/?q=\[EMAIL\_1\]'],
+            'url, escaped slashes (json)' => ['https:\/\/example.com\/?q=[EMAIL_1]'],
             'url without a scheme' => ['www.example.com/[EMAIL_1]'],
             'url without its scheme' => ['//example.com/[EMAIL_1]'],
             'autolink' => ['<https://example.com/?q=[EMAIL_1]>'],
             'markdown link, in the url' => ['[見る](https://example.com/?q=[EMAIL_1])'],
-            'markdown link, in the text' => ['[[EMAIL_1]](https://example.com/)'],
             'markdown image' => ['![](https://example.com/p.png?q=[EMAIL_1])'],
-            'markdown image, in the alt' => ['![[EMAIL_1]](https://example.com/p.png)'],
             'markdown link, a relative url' => ['[送る](/send?to=[EMAIL_1])'],
+            'markdown link, a title' => ['[見る](https://example.com/ "[EMAIL_1]")'],
+            // 1. the target in angle brackets
+            'markdown link, angle brackets' => ['[x](<https://example.com/?q=[EMAIL_1]>)'],
+            'markdown link, angle brackets with a parenthesis' => ['[x](<https://example.com/a)b?q=[EMAIL_1]>)'],
+            'markdown link, angle brackets with a space' => ['[x](<https://example.com/a b?q=[EMAIL_1]>)'],
+            'markdown image, angle brackets' => ['![x](</p.png?q=[EMAIL_1]> "t")'],
+            // 2. reference definitions (the whole line)
+            'reference definition, angle brackets' => ['[r]: <https://example.com/?q=[EMAIL_1]>'],
+            'reference definition' => ['[r]: https://example.com/?q=[EMAIL_1]'],
+            'reference definition, a relative url and a title' => ['[r]: /send?to=[EMAIL_1] "送る"'],
+            'reference definition, indented' => ['   [r]: /send?to=[EMAIL_1]'],
+            'reference definition, the label' => ['[EMAIL_1]: https://example.com/'],
+            // 3. parentheses in the URL
+            'url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y)?q=[EMAIL_1]'],
+            'url with parentheses, in them' => ['https://ja.wikipedia.org/wiki/X_([EMAIL_1])'],
+            'url with parentheses, in a link' => ['[t](https://ja.wikipedia.org/wiki/X_(Y)/[EMAIL_1])'],
+            // 5. Japanese text right after the URL: the URL ends there, what is in it stays
+            'url, japanese right after it' => ['https://example.com/a[EMAIL_1]詳しくは'],
             'html' => ['<img src="https://example.com/p.png?q=[EMAIL_1]">'],
+            'html, a relative url' => ['<a href="/send?to=[EMAIL_1]">送る</a>'],
+            'html, single quotes' => ["<img src='/p.png?q=[EMAIL_1]'>"],
         ];
     }
 
@@ -349,18 +370,133 @@ class SensitiveDataMaskerTest extends TestCase
         $this->assertSame(['answer' => $answer], $masker->restore(['answer' => $answer], $vault));
     }
 
-    public function testPutBackNextToALink(): void
+    /**
+     * Where a placeholder comes back: the answer as it is read, also the text of a link and right next to a link.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function nextToALinkProvider(): array
+    {
+        return [
+            'markdown link, in the text' => ['[[EMAIL_1]](https://example.com/)', '[taro@example.com](https://example.com/)'],
+            'markdown image, in the alt' => ['![[EMAIL_1]](https://example.com/p.png)', '![taro@example.com](https://example.com/p.png)'],
+            'markdown link, the text and the target' => ['[[EMAIL_1]](mailto:[EMAIL_1])', '[taro@example.com](mailto:[EMAIL_1])'],
+            'japanese after a url' => ['詳細は https://example.com/help をご覧ください。[EMAIL_1] まで', '詳細は https://example.com/help をご覧ください。taro@example.com まで'],
+            'a comma after a url' => ['https://example.com/help、[EMAIL_1]', 'https://example.com/help、taro@example.com'],
+            'after a link' => ['[ヘルプ](https://example.com/help) [EMAIL_1]', '[ヘルプ](https://example.com/help) taro@example.com'],
+            'in parentheses' => ['電話 ([PHONE_1])', '電話 (090-1234-5678)'],
+            'after a colon' => ['TEL:[PHONE_1]', 'TEL:090-1234-5678'],
+            // 1.
+            'after a link with angle brackets' => ['[x](<https://example.com/a)b>) [EMAIL_1]', '[x](<https://example.com/a)b>) taro@example.com'],
+            'right after a link with angle brackets' => ['[x](<https://example.com/a>)[EMAIL_1]', '[x](<https://example.com/a>)taro@example.com'],
+            // 2.
+            'reference link, the text' => ["[[EMAIL_1]][r]\n\n[r]: https://example.com/?q=[EMAIL_1]", "[taro@example.com][r]\n\n[r]: https://example.com/?q=[EMAIL_1]"],
+            'not a reference definition: in the middle of a line' => ['宛先 [r]: [EMAIL_1]', '宛先 [r]: taro@example.com'],
+            'a placeholder at the start of a line, then a colon' => ['[EMAIL_1] : 宛先', 'taro@example.com : 宛先'],
+            // 3.
+            'after a url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y) の [EMAIL_1]', 'https://ja.wikipedia.org/wiki/X_(Y) の taro@example.com'],
+            'right after a link to a url with parentheses' => ['[t](https://ja.wikipedia.org/wiki/X_(Y))[EMAIL_1]', '[t](https://ja.wikipedia.org/wiki/X_(Y))taro@example.com'],
+            'full-width parentheses around a url' => ['（https://example.com/a）[EMAIL_1]', '（https://example.com/a）taro@example.com'],
+            // 5. Japanese text right after the URL
+            'japanese right after a url' => ['https://example.com/a詳しくは[EMAIL_1]へ', 'https://example.com/a詳しくはtaro@example.comへ'],
+            'a full stop right after a url' => ['https://example.com/a。[EMAIL_1]', 'https://example.com/a。taro@example.com'],
+            'full-width digits, then japanese' => ['https://example.com/a２０２６年[EMAIL_1]', 'https://example.com/a２０２６年taro@example.com'],
+            'right after an autolink' => ['<https://example.com/a>[EMAIL_1]', '<https://example.com/a>taro@example.com'],
+        ];
+    }
+
+    #[DataProvider('nextToALinkProvider')]
+    public function testPutBackNextToALink(string $answer, string $restored): void
     {
         $masker = new SensitiveDataMasker();
         $vault = new ArrayPlaceholderVault();
         $masker->maskText('taro@example.com 090-1234-5678', $vault);
 
-        // Japanese text right after a URL, a link and a placeholder side by side, a placeholder in brackets
-        $this->assertSame('詳細は https://example.com/help をご覧ください。taro@example.com まで', $masker->restoreText('詳細は https://example.com/help をご覧ください。[EMAIL_1] まで', $vault));
-        $this->assertSame('https://example.com/help、taro@example.com', $masker->restoreText('https://example.com/help、[EMAIL_1]', $vault));
-        $this->assertSame('[ヘルプ](https://example.com/help) taro@example.com', $masker->restoreText('[ヘルプ](https://example.com/help) [EMAIL_1]', $vault));
-        $this->assertSame('電話 (090-1234-5678)', $masker->restoreText('電話 ([PHONE_1])', $vault));
-        $this->assertSame('TEL:090-1234-5678', $masker->restoreText('TEL:[PHONE_1]', $vault));
+        $this->assertSame($restored, $masker->restoreText($answer, $vault));
+    }
+
+    /**
+     * What is sent to the AI: a value is masked wherever it is, also in a URL or a link.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function maskedInALinkProvider(): array
+    {
+        return [
+            'url' => ['https://example.com/?mail=taro@example.com', 'https://example.com/?mail=[EMAIL_1]'],
+            'markdown link, angle brackets' => ['[x](<https://example.com/?tel=090-1234-5678>)', '[x](<https://example.com/?tel=[PHONE_1]>)'],
+            'markdown link, the text' => ['[taro@example.com](mailto:taro@example.com)', '[[EMAIL_1]](mailto:[EMAIL_1])'],
+            'reference definition' => ['[r]: https://example.com/?to=taro@example.com', '[r]: https://example.com/?to=[EMAIL_1]'],
+            'reference definition, angle brackets' => ['[r]: <https://example.com/?to=taro@example.com>', '[r]: <https://example.com/?to=[EMAIL_1]>'],
+            'url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(taro@example.com)', 'https://ja.wikipedia.org/wiki/X_([EMAIL_1])'],
+            'japanese right after a url' => ['https://example.com/a詳しくはtaro@example.com', 'https://example.com/a詳しくは[EMAIL_1]'],
+        ];
+    }
+
+    #[DataProvider('maskedInALinkProvider')]
+    public function testMaskedInALink(string $text, string $masked): void
+    {
+        $this->assertSame($masked, (new SensitiveDataMasker())->maskText($text, new ArrayPlaceholderVault()));
+    }
+
+    /**
+     * 4. An answer that comes in parts.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function streamProvider(): array
+    {
+        return [
+            'placeholders and links' => ["宛先は [EMAIL_1] です。詳しくは https://example.com/?q=[EMAIL_1] を見てください。\n"
+                . "[ヘルプ](https://example.com/help?to=[EMAIL_1]) と [[EMAIL_1]](mailto:[EMAIL_1]) 電話 ([PHONE_1])"],
+            'angle brackets and parentheses' => ["[x](<https://example.com/a)b?q=[EMAIL_1]>) [EMAIL_1] https://ja.wikipedia.org/wiki/X_(Y)/[EMAIL_1] (Y) 【EMAIL 1】"],
+            'reference definitions' => ["[[EMAIL_1]][r] を見る\n[r]: /send?to=[EMAIL_1] \"送る\"\n  [s]: <https://example.com/a b?q=[EMAIL_1]>\n末尾 [EMAIL_1]"],
+            'japanese right after a url' => ['https://example.com/a[EMAIL_1]詳しくは[EMAIL_1]へ https://example.com/b詳しくは [PHONE_1]'],
+            'html' => ['送り先 <a href="/send?to=[EMAIL_1] x">[EMAIL_1]</a> と href="/a [EMAIL_1]" と [EMAIL_1]'],
+            'line breaks' => ["\r\n[EMAIL_1]\r\nhttps://example.com/[EMAIL_1]\n\n[PHONE_1]\n"],
+        ];
+    }
+
+    #[DataProvider('streamProvider')]
+    public function testAnAnswerInParts(string $answer): void
+    {
+        $masker = new SensitiveDataMasker();
+        $vault = new ArrayPlaceholderVault();
+        $masker->maskText('taro@example.com 090-1234-5678', $vault);
+        $whole = $masker->restoreText($answer, $vault);
+        $this->assertStringNotContainsString('?q=taro', $whole);
+
+        // in two parts, cut at every byte (also in a character, a URL or a placeholder), and byte by byte
+        for ($at = 0; $at <= strlen($answer); $at++) {
+            $stream = $masker->restoringStream($vault);
+            $shown = $stream->push(substr($answer, 0, $at));
+            $shown .= $stream->push(substr($answer, $at));
+            $this->assertSame($whole, $shown . $stream->finish(), "cut at $at");
+        }
+        $stream = $masker->restoringStream($vault);
+        $shown = '';
+        foreach (str_split($answer) as $byte) {
+            $shown .= $stream->push($byte);
+        }
+        $this->assertSame($whole, $shown . $stream->finish());
+    }
+
+    public function testAnAnswerInPartsIsShownBeforeItEnds(): void
+    {
+        $masker = new SensitiveDataMasker();
+        $vault = new ArrayPlaceholderVault();
+        $masker->maskText('taro@example.com', $vault);
+        $stream = $masker->restoringStream($vault, static fn (string $value) => htmlspecialchars($value));
+
+        // a placeholder cut in two: nothing of it is shown until it is whole
+        $this->assertSame('宛先 ', $stream->push('宛先 [EMA'));
+        $this->assertSame('taro@example.com と ', $stream->push('IL_1] と https://example.com/?q=[EM'));
+        // a URL cut in two: what is in it stays a placeholder
+        $this->assertSame("https://example.com/?q=[EMAIL_1]\n", $stream->push("AIL_1]\n[r]: /a?to=[EMAIL_1]"));
+        // a line that may be a reference definition is shown when it ends
+        $this->assertSame('', $stream->push(' "t"'));
+        $this->assertSame('[r]: /a?to=[EMAIL_1] "t"', $stream->finish());
+        $this->assertSame('', $stream->finish());
     }
 
     public function testThePatternsLeftOutAreTold(): void
