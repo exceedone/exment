@@ -7,9 +7,15 @@
 #
 #   EXMENT_TEST_CONVERSION_DATABASE=exment_test sh vendor/exceedone/exment/tests/Support/run-storage-tests.sh [INDEX COUNT]
 #
-# INDEX COUNT (optional, e.g. "1 2"): run only the shard INDEX of COUNT. The files left after STORAGE_TEST_SKIP
-# and STORAGE_TEST_FILTER are dealt out in their order (the 1st to shard 1, the 2nd to shard 2, ...), so the
-# shards together run every file once. Without them, every file runs.
+# INDEX COUNT (optional, e.g. "1 2"): run only the shard INDEX of COUNT. The files left after STORAGE_TEST_SKIP,
+# STORAGE_TEST_FILTER and the files that would only skip here are dealt out by their weight: the heavy ones first,
+# then each file to the shard with the least so far (every shard works out the same deal), so the shards together
+# run every file once. Without them, every file runs.
+#
+# Most of the time of a file is the fresh database (db:wipe and exment:inittest, 60-200 s on the CI runners), not
+# its tests: a file whose tests would all skip on this database is left out before it, when that is known from
+# the environment (StorageLargeScaleTest without EXMENT_TEST_LARGE_ROWS, StorageSqlServerIndexWarningPageTest
+# off SQL Server).
 #
 # EXMENT_TEST_CONVERSION_DATABASE   the database to wipe and use; its name must contain "test" (it is also the guard)
 # EXMENT_TEST_CONVERSION_HOSTS      host names to accept besides loopback (a CI database is a docker service: "mysql")
@@ -20,6 +26,8 @@
 # STORAGE_TEST_ALLOW_ALL_SKIPPED    files that may skip every test; default: StorageConversionHttpTest (it skips itself when the
 #                                   host binds conversion execution), StorageLargeScaleTest (opt-in, large data) and
 #                                   StorageSqlServerIndexWarningPageTest (only a SQL Server that is not Enterprise runs it)
+# STORAGE_TEST_HEAVY                names (space separated) that take about twice as long as a file (dealt first, as 2);
+#                                   default: RestoreOldBackupsTest (it restores several backups)
 # EXMENT_TESTS_DIR                the folder tests of exment (default vendor/exceedone/exment/tests)
 #
 # Exit code 0 only when every file ended with its PHPUnit summary and without a failure, an error or a risky
@@ -47,6 +55,7 @@ TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
 FILTER=${STORAGE_TEST_FILTER:-}
 SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
 ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest StorageSqlServerIndexWarningPageTest}
+HEAVY=${STORAGE_TEST_HEAVY-RestoreOldBackupsTest}
 LOG=${TMPDIR:-/tmp}/storage-tests.$$
 mkdir -p "$LOG"
 
@@ -54,14 +63,16 @@ export APP_ENV=testing
 export EXMENT_TEST_ENABLE_CONVERSION=1
 export DB_DATABASE="$EXMENT_TEST_CONVERSION_DATABASE"
 
-if ! php "$TESTS/Support/storage-guard-check.php"; then
+if ! guard=$(php "$TESTS/Support/storage-guard-check.php"); then
+    echo "$guard"
     echo "::error::the guards of the conversion tests do not pass: every test would skip itself"
     exit 1
 fi
+echo "$guard"
+DRIVER=$(echo "$guard" | sed -n 's/^driver=\([^ ]*\) .*/\1/p' | head -1)
 
 failed=0
 ran=0
-seen=0
 all_started=$(date +%s)
 if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # R3MultiValueWorkflowAuthorityTest needs the fixture table of the first slice (a table with index DDL and a
@@ -70,16 +81,71 @@ if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # MigrateFromOldSchemaTest makes the schema of an older version (6.2) out of the database and migrates it to the
 # end; RestoreOldBackupsTest restores backups of the older versions (6.2, 7.x), which replaces the whole database:
 # they run here, on a database of their own.
-for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$TESTS"/Unit/R3MultiValueWorkflowAuthorityTest.php "$TESTS"/Feature/MigrateFromOldSchemaTest.php "$TESTS"/Feature/RestoreOldBackupsTest.php; do
+FILES="$TESTS/Feature/Storage*Test.php $TESTS/Unit/Storage*Test.php $TESTS/Unit/R3MultiValueWorkflowAuthorityTest.php $TESTS/Feature/MigrateFromOldSchemaTest.php $TESTS/Feature/RestoreOldBackupsTest.php"
+
+# the reason a file would skip every test on this database, known before its database is made (empty: it runs)
+skip_reason() {
+    case "$1" in
+        StorageLargeScaleTest)
+            [ "${EXMENT_TEST_LARGE_ROWS:-0}" != "0" ] || echo "EXMENT_TEST_LARGE_ROWS is not set" ;;
+        StorageSqlServerIndexWarningPageTest)
+            [ "$DRIVER" = "sqlsrv" ] || echo "SQL Server only, the driver is $DRIVER" ;;
+    esac
+}
+
+# the files to run, after STORAGE_TEST_SKIP, STORAGE_TEST_FILTER and the ones that would only skip
+candidates=""
+for file in $FILES; do
     [ -f "$file" ] || continue
     name=$(basename "$file" .php)
     case " $SKIP " in *" $name "*) echo "skip   $name (STORAGE_TEST_SKIP)"; continue ;; esac
     if [ -n "$FILTER" ]; then
         case "$name" in *"$FILTER"*) ;; *) continue ;; esac
     fi
-    # the files are dealt out to the shards in turn
-    seen=$((seen + 1))
-    [ $(( (seen - 1) % SHARD_COUNT + 1 )) -eq "$SHARD_INDEX" ] || continue
+    reason=$(skip_reason "$name")
+    if [ -n "$reason" ]; then
+        echo "skip   $name (every test would skip: $reason)"
+        continue
+    fi
+    candidates="$candidates $name"
+done
+
+# the deal: the heavy files first (2 each), then the others (1 each), each to the shard with the least so far
+loads=""
+i=1
+while [ "$i" -le "$SHARD_COUNT" ]; do loads="$loads 0"; i=$((i + 1)); done
+mine=" "
+deal() {
+    best=1
+    least=""
+    i=1
+    for l in $loads; do
+        if [ -z "$least" ] || [ "$l" -lt "$least" ]; then best=$i; least=$l; fi
+        i=$((i + 1))
+    done
+    next=""
+    i=1
+    for l in $loads; do
+        [ "$i" -eq "$best" ] && l=$((l + $2))
+        next="$next $l"
+        i=$((i + 1))
+    done
+    loads=$next
+    [ "$best" -eq "$SHARD_INDEX" ] && mine="$mine$1 "
+    return 0
+}
+for name in $candidates; do
+    case " $HEAVY " in *" $name "*) deal "$name" 2 ;; esac
+done
+for name in $candidates; do
+    case " $HEAVY " in *" $name "*) ;; *) deal "$name" 1 ;; esac
+done
+if [ "$SHARD_COUNT" -gt 1 ]; then echo "the deal (weights by shard):$loads"; fi
+
+for file in $FILES; do
+    [ -f "$file" ] || continue
+    name=$(basename "$file" .php)
+    case "$mine" in *" $name "*) ;; *) continue ;; esac
     started=$(date +%s)
 
     if ! php artisan db:wipe --force > "$LOG/$name.init" 2>&1 \
@@ -89,6 +155,7 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
         failed=$((failed + 1))
         continue
     fi
+    init_took=$(( $(date +%s) - started ))
 
     case "$name" in
         R3MultiValueWorkflowAuthorityTest)
@@ -105,7 +172,7 @@ for file in "$TESTS"/Feature/Storage*Test.php "$TESTS"/Unit/Storage*Test.php "$T
 
     ran=$((ran + 1))
     php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never >"$LOG/$name.out" 2>&1
-    took="($(( $(date +%s) - started )) s)"
+    took="($(( $(date +%s) - started )) s, of which the database $init_took s)"
     # PHPUnit 11 prints "OK (n tests, ...)", or "OK, but ..." / "Tests: ..." with FAILURES!, ERRORS! or warnings.
     # A test that ends the process leaves no summary at all: that is a failure too.
     if ! grep -qE '^(OK|Tests: [0-9]+)' "$LOG/$name.out"; then

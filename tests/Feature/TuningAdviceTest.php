@@ -27,12 +27,16 @@ class TuningAdviceTest extends FeatureTestBase
     /** @var array<mixed> the features before */
     protected $features;
 
+    /** @var Carbon the "now" of the meter: today at 10:00, so the cache kept for KEEP_DAYS does not expire before the test reads it */
+    protected $today;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->features = (array) System::features();
-        UsageMeter::$now = Carbon::create(2026, 12, 7, 10);
+        $this->today = Carbon::today()->setTime(10, 0);
+        UsageMeter::$now = $this->today->copy();
         UsageMeter::clear();
     }
 
@@ -93,7 +97,7 @@ class TuningAdviceTest extends FeatureTestBase
         $this->assertSame('page', $response->getContent());
         $this->assertSame(0, $queries, 'no query');
         $this->assertSame($listeners, count(app('events')->getListeners(QueryExecuted::class)), 'no listener added');
-        $this->assertNull(\Cache::get(UsageMeter::dayKey(Carbon::create(2026, 12, 7))), 'nothing kept');
+        $this->assertNull(\Cache::get(UsageMeter::dayKey($this->today)), 'nothing kept');
     }
 
     /**
@@ -111,7 +115,7 @@ class TuningAdviceTest extends FeatureTestBase
         (new TuningUsage())->handle($request, $next);
         (new TuningUsage())->handle($request, $next);
 
-        $key = UsageMeter::dayKey(Carbon::create(2026, 12, 7));
+        $key = UsageMeter::dayKey($this->today);
         $this->assertStringContainsString(UsageMeter::site(), $key);
         $data = \Cache::get($key);
         $this->assertSame(["data/{tableKey}\tinformation\t0123456789abcdef0123"], array_keys($data));
@@ -125,7 +129,7 @@ class TuningAdviceTest extends FeatureTestBase
         $site = UsageMeter::site();
         config(['app.key' => 'base64:' . base64_encode(str_repeat('x', 32))]);
         $this->assertNotSame($site, UsageMeter::site());
-        $this->assertNull(\Cache::get(UsageMeter::dayKey(Carbon::create(2026, 12, 7))));
+        $this->assertNull(\Cache::get(UsageMeter::dayKey($this->today)));
     }
 
     /**
@@ -145,14 +149,14 @@ class TuningAdviceTest extends FeatureTestBase
         foreach ([80, 90, 120, 3000] as $ms) {
             UsageMeter::record("data/{tableKey}\tinformation\t", $ms, 10);
         }
-        UsageMeter::$now = Carbon::create(2026, 12, 6, 10);
+        UsageMeter::$now = $this->today->copy()->subDay();
         UsageMeter::record("data/{tableKey}\tinformation\t", 110, 10);
         UsageMeter::record("dashboard\t\t", 50, 4);
         UsageMeter::record("slow\t\t", 9000, 50);
         // older than the days kept: not summed
-        UsageMeter::$now = Carbon::create(2026, 11, 1, 10);
+        UsageMeter::$now = $this->today->copy()->subDays(36);
         UsageMeter::record("dashboard\t\t", 99999, 4);
-        UsageMeter::$now = Carbon::create(2026, 12, 7, 10);
+        UsageMeter::$now = $this->today->copy();
 
         $summary = UsageMeter::summary();
         $this->assertSame(['slow', 'data/{tableKey}', 'dashboard'], array_column($summary, 'route'));
@@ -173,7 +177,7 @@ class TuningAdviceTest extends FeatureTestBase
         for ($i = 0; $i < UsageMeter::MAX_KEYS + 3; $i++) {
             UsageMeter::record("page/$i\t\t", 10, 1);
         }
-        $data = \Cache::get(UsageMeter::dayKey(Carbon::create(2026, 12, 7)));
+        $data = \Cache::get(UsageMeter::dayKey($this->today));
         $this->assertCount(UsageMeter::MAX_KEYS + 1, $data);
         $this->assertSame(3, $data[UsageMeter::OTHERS]['n']);
     }
