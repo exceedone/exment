@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
@@ -10,6 +11,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\Projection;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\DB;
 
@@ -221,5 +223,56 @@ class StorageDecimalStoredExponentTest extends ApiTestBase
         $this->assertSame('0.00005000', (string)DB::table(getDBTableName($table))->where('id', $id)->value($pcol));
         $this->assertSame('0.00005', array_get($this->reload($table, $id)->value, 'd2'));
         $this->assertSame('cut', array_get($this->reload($table, $id)->value, 'text'));
+    }
+
+    /**
+     * A table without the JSON copy (CLEANED): the exponent form is in value_original only, the typed column holds the
+     * number (0.00005000). The command writes value_original (the save alone leaves it: the row compares "0.00005"
+     * and "5.0E-5" as the same number), and a second run finds nothing.
+     */
+    public function testTheCommandRewritesValueOriginalOnATableWithoutTheJsonCopy(): void
+    {
+        $name = 'hyb_dcln_' . substr(md5((string)microtime(true)), 0, 8);
+        $table = $this->newTable($name, [
+            ['text', ColumnType::TEXT, []],
+            ['d2', ColumnType::DECIMAL, ['decimal_digit' => '2']],
+            ['d8', ColumnType::DECIMAL, ['decimal_digit' => '8']],
+        ]);
+        $this->toPhysicalRead($table);
+        // test only: an empty table that reads physical put into CLEANED
+        DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::CLEANED]);
+        System::clearCache();
+        System::clearRequestSession();
+        $this->assertTrue(TableStorage::fresh($table)->writesWithoutShadow());
+        $table = CustomTable::getEloquent($name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+
+        $model = $table->getValueModel();
+        $model->setValue(['text' => 'cleaned', 'd2' => '0.00005', 'd8' => '0.00005'])->save();
+        $id = (int)$model->id;
+        $db = getDBTableName($table);
+        // as an earlier version left it: the exponent form in value_original, the number in the typed column
+        DB::table($db)->where('id', $id)->update([PhysicalNaming::VALUE_ORIGINAL => json_encode(['d2' => '5.0E-5', 'd8' => '5.0E-5'])]);
+        $pcols = [];
+        foreach (['d2', 'd8'] as $column_name) {
+            $column = CustomColumn::getEloquent($column_name, $table);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            $pcols[$column_name] = PhysicalNaming::stagingColumn($column);
+            $this->assertSame('0.00005000', (string)DB::table($db)->where('id', $id)->value($pcols[$column_name]));
+        }
+        $this->assertSame('5.0E-5', array_get($this->reload($table, $id)->loadedValue(), 'd2'));
+
+        $this->runFix(['table' => $name, '--dry-run' => true], 'To rewrite: 1 rows, 2 values.');
+        $this->runFix(['table' => $name], 'Rewritten: 1 rows, 2 values.');
+
+        $original = Projection::decode(DB::table($db)->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL)) ?? [];
+        foreach (['d2', 'd8'] as $column_name) {
+            $this->assertTrue(!array_key_exists($column_name, $original) || $original[$column_name] === '0.00005', (string)json_encode($original));
+            $this->assertSame('0.00005000', (string)DB::table($db)->where('id', $id)->value($pcols[$column_name]));
+            $this->assertSame('0.00005', array_get($this->reload($table, $id)->value, $column_name));
+        }
+        $this->assertSame('cleaned', array_get($this->reload($table, $id)->value, 'text'));
+
+        $this->runFix(['table' => $name], 'Rewritten: 0 rows, 0 values.');
     }
 }

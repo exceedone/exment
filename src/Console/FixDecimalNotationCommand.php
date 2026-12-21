@@ -7,7 +7,10 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\DecimalText;
+use Exceedone\Exment\Services\Storage\ShadowlessRead;
+use Exceedone\Exment\Services\Storage\StorageBulkWrite;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Rewrite the values of the decimal and currency columns stored in the exponent form ("5.0E-5", "1.5E-7",
@@ -62,6 +65,10 @@ class FixDecimalNotationCommand extends Command
         }
         $dryRun = boolval($this->option('dry-run'));
         $this->restore = boolval($this->option('restore-from-revisions'));
+        // the same instance of the command runs again in one process (Artisan::call, the tests): nothing kept from a run
+        $this->shown = 0;
+        $this->decimalDigits = [];
+        $this->restoreCounts = ['restored' => 0, 'kept' => 0, 'cannot' => 0, 'nohistory' => 0];
 
         $totalRows = 0;
         $totalValues = 0;
@@ -168,9 +175,9 @@ class FixDecimalNotationCommand extends Command
                 if (count($changes) === 0) {
                     continue;
                 }
-                $rows++;
-                $values += count($changes);
                 if ($dryRun) {
+                    $rows++;
+                    $values += count($changes);
                     continue;
                 }
                 try {
@@ -179,6 +186,14 @@ class FixDecimalNotationCommand extends Command
                     }
                     $model->timestamps = false;
                     $model->saveQuietly();
+                    $left = $this->notWritten($table, $model, $changes);
+                    if (count($left) > 0) {
+                        $errors++;
+                        $this->error("{$table->table_name} id {$model->id}: not written (" . implode(', ', $left) . ')');
+                        continue;
+                    }
+                    $rows++;
+                    $values += count($changes);
                 } catch (\Throwable $ex) {
                     $errors++;
                     $this->error("{$table->table_name} id {$model->id}: " . $ex->getMessage());
@@ -186,6 +201,54 @@ class FixDecimalNotationCommand extends Command
             }
         });
         return [$rows, $values, $errors];
+    }
+
+    /**
+     * The columns whose stored value is not the value written, read again from the database. A table that keeps no
+     * JSON copy of the single-valued columns: the save leaves a cell whose new text is the same number as before
+     * ("0.00005" for "5.0E-5" in value_original; the row compares its values as numbers, CustomValue::
+     * originalIsEquivalent): the typed column and value_original of the cell are written directly (StorageBulkWrite::
+     * writeKey, as a set-based write of one key), then read again.
+     *
+     * @param array<string, mixed> $changes column name => value written
+     * @return array<int, string> the columns not written
+     */
+    protected function notWritten(CustomTable $table, CustomValue $model, array $changes): array
+    {
+        $left = $this->differing($table, $model, $changes);
+        if (count($left) === 0 || !ShadowlessRead::appliesTo($table)) {
+            return $left;
+        }
+        $dbTable = getDBTableName($table);
+        DB::transaction(function () use ($table, $dbTable, $model, $changes, $left) {
+            foreach ($left as $name) {
+                StorageBulkWrite::writeKey($table, $dbTable, $model->id, $name, $changes[$name], function () {
+                    return 0;
+                });
+            }
+        });
+        return $this->differing($table, $model, $changes);
+    }
+
+    /**
+     * @param array<string, mixed> $changes column name => value written
+     * @return array<int, string> the columns whose value as stored (CustomValue::loadedValue) is not the value written
+     */
+    protected function differing(CustomTable $table, CustomValue $model, array $changes): array
+    {
+        $fresh = $table->getValueModel()->query()->withTrashed()->find($model->id);
+        $stored = $fresh instanceof CustomValue ? ($fresh->loadedValue() ?? []) : [];
+        $left = [];
+        foreach ($changes as $name => $fixed) {
+            // the same number, not in the exponent form (a typed column is given back in its own form: "0.00005")
+            $now = $stored[$name] ?? null;
+            $written = is_scalar($now) && !is_bool($now) && strpbrk(strval($now), 'eE') === false
+                && DecimalText::plain($now) === DecimalText::plain($fixed);
+            if (!$written && $now !== $fixed) {
+                $left[] = (string)$name;
+            }
+        }
+        return $left;
     }
 
     /**
