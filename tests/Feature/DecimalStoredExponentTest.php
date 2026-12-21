@@ -276,8 +276,8 @@ class DecimalStoredExponentTest extends ApiTestBase
             "{$name} id {$user} d2: kept 0 (set from \"0.5\" in revision ",
             "{$name} id {$pruned} d2: cannot restore (no revision shows the change to 0)",
             'To rewrite: 1 rows, 2 values.',
-            'Restore from revisions: 2 restored, 1 kept',
-            '1 cannot restore (the history does not show the value before 0), 1 0 without history (cannot tell).',
+            // one expectation for the line: a line is matched to the first expectation it contains
+            'Restore from revisions: 2 restored, 1 kept (set to 0 from a value the places do not cut to 0), 1 cannot restore (the history does not show the value before 0), 1 0 without history (cannot tell).',
         ]);
         $this->runFixExpecting(['table' => $name, '--restore-from-revisions' => true, '--dry-run' => true, '--show' => '5'], [
             "{$name} id {$none} d2: 0 without history (cannot tell)",

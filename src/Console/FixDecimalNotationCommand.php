@@ -143,7 +143,9 @@ class FixDecimalNotationCommand extends Command
         $table->getValueModel()->query()->withTrashed()->chunkById(500, function ($chunk) use ($table, $columns, $dryRun, &$rows, &$values, &$errors) {
             foreach ($chunk as $model) {
                 /** @var CustomValue $model */
-                $value = $model->value;
+                // the value as it is stored (CustomValue::loadedValue): the public value reads the exponent form as plain
+                // text already (CustomValue::resolvePublicValue), so it would find nothing to rewrite
+                $value = $model->loadedValue();
                 if (!is_array($value)) {
                     continue;
                 }
@@ -227,8 +229,10 @@ class FixDecimalNotationCommand extends Command
             }
             $found = false;
             foreach ($revisions as $revision) {
-                $old = array_get(json_decode_ex(strval($revision->getAttribute('old_value')), true), $name);
-                $new = array_get(json_decode_ex(strval($revision->getAttribute('new_value')), true), $name);
+                $oldValue = json_decode_ex(strval($revision->getAttribute('old_value')), true);
+                $newValue = json_decode_ex(strval($revision->getAttribute('new_value')), true);
+                $old = is_array($oldValue) ? ($oldValue[$name] ?? null) : null;
+                $new = is_array($newValue) ? ($newValue[$name] ?? null) : null;
                 if (!static::isZero($new)) {
                     // the 0 is not the value this revision left: it was not set by a save with history
                     break;
