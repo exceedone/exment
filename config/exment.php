@@ -1982,6 +1982,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The masking of the texts given to an AI (Services\Ai\AiMasking)
+    |--------------------------------------------------------------------------
+    |
+    | What is masked is set by the system administrator (the masking screen, admin/ai_masking);
+    | these settings of the operator are added to it:
+    | terms: words to mask, comma-separated or JSON {"word":"TYPE"}.
+    | labels: JSON {"顧客番号":"CUSTOMER_ID"}; the value written after the label is masked.
+    | patterns: JSON {"EMPLOYEE_ID":"/EMP-\\d{6}/"} (regexes with their delimiters).
+    | keep_region: an address keeps its prefecture and municipality; only the rest is masked.
+    */
+    'ai_masking_extra' => [
+        'terms' => env('EXMENT_AI_MASKING_TERMS'),
+        'labels' => env('EXMENT_AI_MASKING_LABELS'),
+        'patterns' => env('EXMENT_AI_MASKING_PATTERNS'),
+        'keep_region' => env('EXMENT_AI_MASKING_KEEP_REGION', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | MCP server (api/mcp)
     |--------------------------------------------------------------------------
     |
@@ -2615,6 +2634,9 @@ return [
             // mask globally - a user-defined table may well own a "token" column -
             // and this is the only screen that posts it as a credential.
             'auth/reset*' => ['token'],
+            // The masking of the texts given to an AI (admin/ai_masking): the words, labels and patterns
+            // are what a site does not want an AI to see, so they are not kept in the logs either.
+            'ai_masking' => ['terms', 'labels', 'patterns'],
         ],
 
         /*
