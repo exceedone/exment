@@ -1332,6 +1332,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | export xlsx fast autosize
+    |--------------------------------------------------------------------------
+    |
+    | The widths of the auto-sized columns of the xlsx export are worked out once
+    | for each text of a style, not once for each cell: the same widths, faster.
+    | false: PhpSpreadsheet works them out cell by cell, as before.
+    |
+    */
+    'export_xlsx_fast_autosize' => env('EXMENT_EXPORT_XLSX_FAST_AUTOSIZE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | import library
     |--------------------------------------------------------------------------
     |
