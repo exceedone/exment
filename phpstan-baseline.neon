@@ -2528,12 +2528,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Services/DocumentExcelService.php
 
 		-
-			message: '#^Argument of an invalid type list\<string\>\|false supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: vendor/exceedone/exment/src/Services/EnvService.php
-
-		-
 			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
 			identifier: argument.type
 			count: 2
