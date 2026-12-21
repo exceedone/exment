@@ -23,6 +23,12 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
  * style; the largest width of a column, rounded to 3 decimals; the default width for a column
  * without text.
  *
+ * One difference, on purpose: a decimal number (a float) is measured as it is shown, "12.3", as 7.3
+ * (PhpSpreadsheet 1) measured it. PhpSpreadsheet 5 measures the text of its float without the
+ * exponent form, "12.300000000000000711" (StringHelper::convertToString), so the columns of the
+ * decimal numbers were about twice as wide as in 7.3. The values, their types and their formats are
+ * not changed: only the width of such a column.
+ *
  * A sheet this class does not handle goes to the library: merged cells, an auto filter or a table,
  * a formula.
  */
@@ -111,13 +117,18 @@ class ExportWorksheet extends Worksheet
                     $alignment->getIndent() + (int)($alignment->getHorizontal() === Alignment::HORIZONTAL_CENTER),
                 ];
             }
-            $value = $cell->getCalculatedValueString();
-            $key = $xf . "\0" . $value;
+            // a float: measured as it is shown ("12.3", as 7.3 did), not as the long text of the library
+            $raw = $cell->getValue();
+            $isFloat = is_float($raw);
+            $value = $isFloat ? (string)$raw : $cell->getCalculatedValueString();
+            $key = $xf . ($isFloat ? "\1" : "\0") . $value;
             if (array_key_exists($key, $known)) {
                 $width = $known[$key];
             } else {
                 [$format, $font, $rotation, $indent] = $styles[$xf];
-                $text = NumberFormat::toFormattedString($value, $format);
+                $text = $isFloat
+                    ? NumberFormat::toFormattedString($raw, $format, null, true)
+                    : NumberFormat::toFormattedString($value, $format);
                 $width = $text === '' ? null : round(Font::calculateColumnWidth($font, $text, $rotation, $defaultFont, false, $indent), 3);
                 // a long text is seldom there twice, and the texts met first are the ones met again (a choice, a
                 // date, a user): not more are kept, for the memory of the export

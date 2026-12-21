@@ -15,7 +15,9 @@ use PhpOffice\PhpSpreadsheet\Spreadsheet;
 /**
  * The XLSX export with the widths of its auto-sized columns worked out once for each text of a style
  * (ExportWorksheet, "exment.export_xlsx_fast_autosize") is the same file as the one PhpSpreadsheet
- * writes when it works them out cell by cell: every part of the zip but the time of the document.
+ * writes when it works them out cell by cell: every part of the zip but the time of the document, and
+ * the widths of the columns (<cols>), which are the library's but for a column of decimal numbers
+ * (measured as shown, "12.3", as 7.3 did).
  */
 class XlsxExportAutoSizeTest extends FeatureTestBase
 {
@@ -53,6 +55,22 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
         }
         $zip->close();
         ksort($parts);
+        return $parts;
+    }
+
+    /**
+     * The parts with the widths of the columns of the sheets left out.
+     *
+     * @param array<string, string> $parts
+     * @return array<string, string>
+     */
+    protected function withoutWidths(array $parts): array
+    {
+        foreach ($parts as $name => $xml) {
+            if (str_starts_with($name, 'xl/worksheets/')) {
+                $parts[$name] = strval(preg_replace('#<cols>.*?</cols>#s', '<cols/>', $xml));
+            }
+        }
         return $parts;
     }
 
@@ -111,10 +129,18 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
 
     public function testTheSameFileForEveryKindOfValue(): void
     {
-        $this->assertSame($this->write(false, $this->rows()), $this->write(true, $this->rows()), 'values');
-        $this->assertSame($this->write(false, $this->rows(), [1, 2]), $this->write(true, $this->rows(), [1, 2]), 'values in text columns');
+        $this->assertSame($this->withoutWidths($this->write(false, $this->rows())), $this->withoutWidths($this->write(true, $this->rows())), 'values');
+        $this->assertSame($this->withoutWidths($this->write(false, $this->rows(), [1, 2])), $this->withoutWidths($this->write(true, $this->rows(), [1, 2])), 'values in text columns');
+        // no decimal number: the widths too
         $odd = [['a', 'b', 'c'], [1], [2, 'x', 'y', 'z', 'longer'], [null, '', 0, '0', false], [], [null, null, 'only']];
         $this->assertSame($this->write(false, $odd), $this->write(true, $odd), 'odd rows');
+        $texts = [['id', 'text', 'int'], ['ID', 'テキスト', '数']];
+        foreach ($this->values() as $index => $value) {
+            if (!is_float($value) && !(is_string($value) && is_numeric($value) && str_contains($value, '.'))) {
+                $texts[] = [$index, $value, $index * 7];
+            }
+        }
+        $this->assertSame($this->write(false, $texts), $this->write(true, $texts), 'values without a decimal number');
     }
 
     /**
@@ -158,6 +184,28 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
         $widths = $this->widths(true, $fill, $columns);
         $this->assertSame($this->widths(false, $fill, $columns), $widths);
         $this->assertGreaterThan($widths['A'], $widths['B']);
+    }
+
+    /**
+     * A decimal number is measured as it is shown ("12.3", as 7.3 did): the width of its text. The library measures
+     * "12.300000000000000711", a wider column.
+     */
+    public function testADecimalNumberIsMeasuredAsItIsShown(): void
+    {
+        $fill = function ($sheet) {
+            $sheet->fromArray([[12.3, 1234.5678, 0.1 + 0.2]]);
+            $sheet->getCell('A2')->setValueExplicit('12.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getCell('B2')->setValueExplicit('1234.5678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getCell('C2')->setValueExplicit('0.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        };
+        $texts = function ($sheet) {
+            $sheet->getCell('A1')->setValueExplicit('12.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getCell('B1')->setValueExplicit('1234.5678', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->getCell('C1')->setValueExplicit('0.3', \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        };
+        $fast = $this->widths(true, $fill, ['A', 'B', 'C']);
+        $this->assertSame($this->widths(false, $texts, ['A', 'B', 'C']), $fast);
+        $this->assertGreaterThan($fast['A'], $this->widths(false, $fill, ['A'])['A'], 'the library measures a longer text');
     }
 
     /**
@@ -210,7 +258,7 @@ class XlsxExportAutoSizeTest extends FeatureTestBase
             }
             config(['exment.export_xlsx_fast_autosize' => true]);
             $this->assertNotEmpty($files[0], $name);
-            $this->assertSame($files[0], $files[1], $name);
+            $this->assertSame(array_map(fn ($parts) => $this->withoutWidths($parts), $files[0]), array_map(fn ($parts) => $this->withoutWidths($parts), $files[1]), $name);
         }
     }
 }
