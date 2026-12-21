@@ -31,6 +31,9 @@ class ExportWorksheet extends Worksheet
     /** the longest text whose width is kept for the next cells */
     protected const KEEP_TEXT_LENGTH = 200;
 
+    /** the most widths of texts kept */
+    protected const KEEP_TEXTS = 20000;
+
     /**
      * Whether the widths are worked out once for each text of a style
      * ("exment.export_xlsx_fast_autosize", EXMENT_EXPORT_XLSX_FAST_AUTOSIZE; false: the library, cell by cell).
@@ -116,8 +119,9 @@ class ExportWorksheet extends Worksheet
                 [$format, $font, $rotation, $indent] = $styles[$xf];
                 $text = NumberFormat::toFormattedString($value, $format);
                 $width = $text === '' ? null : round(Font::calculateColumnWidth($font, $text, $rotation, $defaultFont, false, $indent), 3);
-                // a long text is seldom there twice: not kept (the memory of the export)
-                if (strlen($value) <= static::KEEP_TEXT_LENGTH) {
+                // a long text is seldom there twice, and the texts met first are the ones met again (a choice, a
+                // date, a user): not more are kept, for the memory of the export
+                if (strlen($value) <= static::KEEP_TEXT_LENGTH && count($known) < static::KEEP_TEXTS) {
                     $known[$key] = $width;
                 }
             }
