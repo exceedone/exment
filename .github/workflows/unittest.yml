@@ -4,7 +4,10 @@ name: phpunit
 # parts side by side, browser, the skeleton). The whole matrix (MariaDB, the other versions of PHP)
 # runs after a merge into develop/* (push), every night, and by hand. A draft pull request, and one
 # stacked on another pull request (its base is not develop/* or master), runs nothing: it runs when
-# it is marked ready for review, or when its base becomes develop/*.
+# it is marked ready for review, or when its base becomes develop/*. A pull request that changes only
+# test files (tests/Feature|Unit|Browser/*Test.php) and documents runs unit and the changed tests only.
+# A new push to a pull request cancels its run before; runs after a merge, at night and by hand never
+# cancel each other.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, edited]
@@ -49,7 +52,7 @@ env:
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -61,6 +64,9 @@ jobs:
        (startsWith(github.event.pull_request.base.ref, 'develop/') || github.event.pull_request.base.ref == 'master') &&
        (github.event.action != 'edited' || github.event.changes.base != null))
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       php: ${{ steps.plan.outputs.php }}
@@ -71,6 +77,22 @@ jobs:
           path: ./docker-exment
           sparse-checkout: .env
           sparse-checkout-cone-mode: false
+
+      # the files the pull request changes ("status path" per line); when they cannot be read, the plan runs
+      # the jobs of a pull request as if every file had changed
+      - name: The files of the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | "\(.status) \(.filename)"' > "$RUNNER_TEMP/changed.txt"; then
+            echo "$(wc -l < "$RUNNER_TEMP/changed.txt") files changed"
+          else
+            echo "::warning::the files of the pull request could not be read: every job of a pull request runs"
+            rm -f "$RUNNER_TEMP/changed.txt"
+          fi
 
       - name: The jobs of this run
         id: plan
@@ -89,12 +111,37 @@ jobs:
           full = os.environ['FULL'] == 'true'
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
-          def add(php, phpv, db, test, optional=False):
-              jobs.append({'php': php, 'phpv': phpv, 'db': db, 'test': test, 'optional': optional})
-          for db in (['mysql', 'mariadb'] if full else ['mysql']):
-              for test in tests:
-                  add('default', default, db, test)
-          add('default', default, 'mysql', 'skeleton')
+          def add(php, phpv, db, test, optional=False, files=''):
+              jobs.append({'php': php, 'phpv': phpv, 'db': db, 'test': test, 'optional': optional, 'files': files})
+
+          # a pull request: what it changes ("status path" per line); None (every job of a pull request) without the list
+          import re
+          changed = None
+          path = os.path.join(os.environ.get('RUNNER_TEMP', '.'), 'changed.txt')
+          if not full and os.path.exists(path):
+              changed = [line.rstrip('\n').split(' ', 1) for line in open(path, encoding='utf-8') if ' ' in line]
+          def test_file(f):
+              return re.fullmatch(r'tests/(Feature|Unit|Browser)/.*Test\.php', f) is not None
+          def document(f):
+              return f.endswith('.md') or f.startswith('docs/')
+          tests_only = changed is not None and all(test_file(f) or document(f) for _, f in changed)
+
+          if tests_only:
+              # only tests (and documents): the unit suite, and the changed tests that still exist
+              add('default', default, 'mysql', 'unit')
+              there = [f for st, f in changed if st != 'removed' and test_file(f)]
+              feature = sorted(f for f in there if f.startswith('tests/Feature/'))
+              if feature:
+                  add('default', default, 'mysql', 'changed', files=' '.join(feature))
+              if any(f.startswith('tests/Browser/') for f in there):
+                  add('default', default, 'mysql', 'browser')
+          else:
+              for db in (['mysql', 'mariadb'] if full else ['mysql']):
+                  for test in tests:
+                      add('default', default, db, test)
+              add('default', default, 'mysql', 'skeleton')
+          if changed is not None:
+              print(f"pull request: {len(changed)} files, tests only: {tests_only}")
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
               optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
@@ -106,6 +153,8 @@ jobs:
               out.write('matrix=' + json.dumps({'include': jobs}) + '\n')
               out.write('php=' + json.dumps(php) + '\n')
           print(f"{len(jobs)} jobs, PHP {', '.join(php)}")
+          for j in jobs:
+              print(f"  {j['php']} {j['db']} {j['test']}" + (f" ({j['files']})" if j['files'] else ''))
           EOF
 
   # the php image of docker-exment, built once for each version of PHP and handed to the jobs
@@ -353,6 +402,45 @@ jobs:
           docker compose -f docker-compose.yml exec -T php php ci-feature-part.php "$part" "$FEATURE_PARTS"
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=512M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! grep -qE '^(OK \(|Tests: [0-9]+)' "$RUNNER_TEMP/phpunit.log"; then
+            echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
+            tail -20 "$RUNNER_TEMP/phpunit.log"
+            exit 1
+          fi
+
+      # a pull request that changes only tests: the changed feature tests (matrix.files), on the test data
+      - name: PHPUnit Test (the changed tests)
+        if: matrix.test == 'changed'
+        working-directory: docker-exment
+        env:
+          CHANGED_TESTS: ${{ matrix.files }}
+        run: |
+          set -o pipefail
+          cat > "$RUNNER_TEMP/ci-changed-part.php" <<'EOF'
+          <?php
+          // php ci-changed-part.php FILE...: phpunit-part.xml, phpunit.xml with these files of exment (tests/...)
+          $mine = [];
+          foreach (array_slice($argv, 1) as $file) {
+              $path = 'vendor/exceedone/exment/' . $file;
+              if (is_file($path)) {
+                  $mine[] = $path;
+              }
+          }
+          if ($mine === []) {
+              fwrite(STDERR, "none of the changed tests is there\n");
+              exit(1);
+          }
+          $suite = '<testsuites><testsuite name="Changed">' . "\n"
+              . implode("\n", array_map(fn ($path) => '<file>./' . $path . '</file>', $mine)) . "\n</testsuite></testsuites>";
+          $xml = preg_replace('#<testsuites>.*?</testsuites>#s', $suite, (string) file_get_contents('phpunit.xml'), 1);
+          file_put_contents('phpunit-part.xml', $xml);
+          fwrite(STDERR, 'the changed tests: ' . implode(' ', $mine) . "\n");
+          EOF
+          docker compose -f docker-compose.yml exec -T php sh -c 'cat > ci-changed-part.php' < "$RUNNER_TEMP/ci-changed-part.php"
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          # shellcheck disable=SC2086
+          docker compose -f docker-compose.yml exec -T php php ci-changed-part.php $CHANGED_TESTS
+          docker compose -f docker-compose.yml exec -T php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=1024M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1

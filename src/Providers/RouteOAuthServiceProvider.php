@@ -17,6 +17,23 @@ use Laravel\Passport\Passport;
 class RouteOAuthServiceProvider extends ServiceProvider
 {
     /**
+     * The middleware added to Passport's own token route: the same as Exment's token route
+     * (admin/oauth/token): the IP and country filters of the API, the maintenance, the log.
+     */
+    public const PASSPORT_TOKEN_MIDDLEWARE = 'adminapi_anonymous';
+
+    /**
+     * The rate limiter of the token URLs: 60 a minute for an address (as Passport's own "throttle"),
+     * counted apart from the other routes.
+     */
+    public const TOKEN_LIMITER = 'exment-oauth-token';
+
+    /**
+     * The middleware of the rate limit of the token URLs.
+     */
+    public const TOKEN_THROTTLE = \Illuminate\Routing\Middleware\ThrottleRequests::class . ':' . self::TOKEN_LIMITER;
+
+    /**
      * Define the routes for the application.
      *
      * @return void
@@ -165,7 +182,8 @@ class RouteOAuthServiceProvider extends ServiceProvider
         return [
             'prefix' => url_join(config('admin.route.prefix'), 'oauth'),
             'namespace' => '\Laravel\Passport\Http\Controllers',
-            'middleware' => ['adminapi_anonymous'],
+            // the rate limit of Passport's own token route ("throttle"), on this token URL too
+            'middleware' => ['adminapi_anonymous', static::TOKEN_THROTTLE],
         ];
     }
     /**
@@ -184,6 +202,12 @@ class RouteOAuthServiceProvider extends ServiceProvider
     {
         parent::boot();
 
+        // the token URLs: a count of their own for a site and an address (an IPv6 address as its /64).
+        // The site is the host of its URL (APP_URL): sites that share a cache are counted apart.
+        \Illuminate\Support\Facades\RateLimiter::for(static::TOKEN_LIMITER, function (\Illuminate\Http\Request $request) {
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(60)->by(static::tokenLimiterKey($request));
+        });
+
         // The grants of Exment are added when the authorization server is made (a request for a
         // token), not here. Making it here read the keys of OAuth and needed APP_KEY on every
         // request and every artisan command: with Passport 13, a site with the API on and a key
@@ -195,6 +219,67 @@ class RouteOAuthServiceProvider extends ServiceProvider
         if ($this->app->resolved(AuthorizationServer::class)) {
             $this->enableExmentGrants($this->app->make(AuthorizationServer::class));
         }
+
+        // Passport's own token route (POST oauth/token): the middleware of Exment's token route too
+        $this->app->booted(function () {
+            static::addMiddlewareToPassportTokenRoute();
+        });
+    }
+
+    /**
+     * The path of Passport's own token route ("oauth/token").
+     */
+    public static function passportTokenPath(): string
+    {
+        return trim(strval(config('passport.path', 'oauth')), '/') . '/token';
+    }
+
+    /**
+     * Add the middleware of Exment's token route to Passport's own one (registered by Passport
+     * with "throttle" only). Nothing else of the route changes. Not when the routes are cached
+     * (they were cached with it) or when Exment's route is at the same URL (no prefix).
+     *
+     * @return \Illuminate\Routing\Route|null the route of Passport, when it is there
+     */
+    public static function addMiddlewareToPassportTokenRoute()
+    {
+        $routes = app('router')->getRoutes();
+        if (!$routes instanceof \Illuminate\Routing\RouteCollection) {
+            return null;
+        }
+        $path = static::passportTokenPath();
+        foreach ($routes->getRoutes() as $route) {
+            if (trim($route->uri(), '/') !== $path || !in_array('POST', $route->methods(), true)) {
+                continue;
+            }
+            if (ltrim($route->getActionName(), '\\') !== \Laravel\Passport\Http\Controllers\AccessTokenController::class . '@issueToken') {
+                continue;
+            }
+            if (!in_array(static::PASSPORT_TOKEN_MIDDLEWARE, $route->middleware(), true)) {
+                $route->middleware(static::PASSPORT_TOKEN_MIDDLEWARE);
+            }
+            return $route;
+        }
+        return null;
+    }
+
+    /**
+     * The key of the rate limit of the token URLs: the site (the host of APP_URL, not of the
+     * request) and the address.
+     */
+    public static function tokenLimiterKey(\Illuminate\Http\Request $request): string
+    {
+        return static::tokenLimiterSite() . '|' . \Exceedone\Exment\Services\IpAddress::limiterKey($request->ip());
+    }
+
+    /**
+     * The site in the key of the rate limit of the token URLs: the host of APP_URL in lower case,
+     * "site" when it has none.
+     */
+    public static function tokenLimiterSite(): string
+    {
+        $host = parse_url(strval(config('app.url')), PHP_URL_HOST);
+        return is_string($host) && $host !== '' ? strtolower($host) : 'site';
     }
 
     /**

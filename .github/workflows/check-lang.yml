@@ -2,6 +2,7 @@ name: check lang
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/**'
       - 'resources/lang/**'
@@ -12,11 +13,13 @@ env:
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check-lang:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
 
     steps:
