@@ -1222,6 +1222,8 @@ class Restore
      */
     protected function refuseNewerBackup(): void
     {
+        $file = path_join($this->diskService->tmpDiskItem()->dirFullPath(), Define::BACKUP_VERSION_FILE);
+        static::refuseNewerStorageFormat(\File::exists($file) ? \File::get($file) : null);
         $backup = $this->getBackupExmentVersion();
         $current = \Exment::getExmentCurrentVersion();
         $newer = static::isNewerExmentVersion($backup, $current);
@@ -1288,6 +1290,7 @@ class Restore
         } finally {
             $zip->close();
         }
+        static::refuseNewerStorageFormat(is_string($json) ? $json : null);
         $backup = static::versionOf(is_string($json) ? $json : null, 'exment');
         $current = \Exment::getExmentCurrentVersion();
         if (static::isNewerExmentVersion($backup, $current) === true) {
@@ -1497,6 +1500,32 @@ class Restore
         $version = ltrim(trim($version), 'vV');
         return preg_match('/^dev-develop\/v?\d+\.\d+(?:\.\d+)?$/i', $version) === 1
             || preg_match('/^\d+\.\d+\.(?:x|9999999(?:\.9999999)?)(?:-dev)?$/i', $version) === 1;
+    }
+
+    /**
+     * Stop the restore of a backup whose values are stored in a format this Exment does not read (Backup::STORAGE_FORMAT:
+     * tables without the JSON copy of their single-valued columns, physical-only storage). A backup without the format
+     * (made before it was recorded) is of format 1.
+     *
+     * @param string|null $json the text of the version file of the backup
+     * @throws RestoreFailedException nothing was restored
+     */
+    public static function refuseNewerStorageFormat(?string $json): void
+    {
+        $info = is_string($json) ? json_decode_ex($json, true) : null;
+        if (!is_array($info)) {
+            return;
+        }
+        $format = intval($info['storage_format'] ?? 1);
+        if ($format <= Backup::STORAGE_FORMAT) {
+            return;
+        }
+        $list = $info['storage_physical_only'] ?? null;
+        $tables = is_array($list) ? implode(', ', array_map('strval', $list)) : '-';
+        throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_storage_format', [
+            'tables' => $tables,
+            'backup' => strval($info['exment'] ?? '-'),
+        ])));
     }
 
     protected static function newerBackupException(string $backup, string $current): RestoreFailedException

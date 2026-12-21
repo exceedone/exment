@@ -30,6 +30,8 @@ final class StorageWriteGate
 {
     public const JSON_ONLY = 'json_only';
     public const DUAL_WRITE = 'dual_write';
+    /** CLEANING, CLEANED: the typed columns and value_original, no JSON copy of the single-valued columns */
+    public const SHADOW_FREE = 'shadow_free';
 
     /**
      * Whether a model save of this table needs no gate at all: the conversion cannot run on this
@@ -64,8 +66,8 @@ final class StorageWriteGate
     }
 
     /**
-     * @return string self::JSON_ONLY | self::DUAL_WRITE
-     * @throws StorageConversionException write refused (physical_read, cleaning, cleaned, failed)
+     * @return string self::JSON_ONLY | self::DUAL_WRITE | self::SHADOW_FREE
+     * @throws StorageConversionException write refused (failed, a state that does not match its mode)
      */
     public static function classify(?TableStorage $storage, CustomTable $table): string
     {
@@ -79,9 +81,18 @@ final class StorageWriteGate
         if (in_array($state, StorageState::dualWriteStates(), true) && $storage->mode() === StorageMode::JSON) {
             return self::DUAL_WRITE;
         }
-        // physical reads: writes keep the typed columns, value_original AND the complete JSON shadow
-        if ($state === StorageState::PHYSICAL_READ && $storage->mode() === StorageMode::PHYSICAL) {
+        // physical reads: writes keep the typed columns, value_original AND the complete JSON shadow; REHYDRATING too
+        // (the copy is being written back: a row a write reaches gets it whole)
+        if (in_array($state, [StorageState::PHYSICAL_READ, StorageState::REHYDRATING], true) && $storage->mode() === StorageMode::PHYSICAL) {
             return self::DUAL_WRITE;
+        }
+        // no JSON copy of the single-valued columns (CLEANING, CLEANED)
+        if ($storage->writesWithoutShadow()) {
+            return self::SHADOW_FREE;
+        }
+        // being prepared (a table created as physical, for a few seconds): the user is asked to try again
+        if ($state === StorageState::INITIALIZING) {
+            throw new \Exceedone\Exment\Exceptions\TableInitializingException(strval($table->table_name));
         }
         throw new StorageConversionException("write refused: table {$table->table_name} storage is {$storage->mode()}/{$state}", ['storage' => $storage->toArray()]);
     }

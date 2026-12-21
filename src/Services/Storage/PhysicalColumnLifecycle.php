@@ -2,11 +2,10 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
-use Exceedone\Exment\Enums\StorageMode;
-use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\System;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,8 +33,13 @@ use Illuminate\Support\Facades\DB;
  *
  * What the application permits and what is refused here (before anything is mutated):
  *   - column_type and column_name cannot be edited by the screen (display only after creation); a changed
- *     value reaching the model anyway (template import, API) is refused;
- *   - a single-valued column whose type has no physical type is refused at creation;
+ *     column_name reaching the model anyway is refused; a changed column_type (a plugin's setup, the API) is refused
+ *     with what to do (typeChangeRefusal) while any row holds a value for the column, and allowed while none does
+ *     (a table a plugin's setup has just created): the typed column is made again for the new type, and the cells
+ *     a write put in it meanwhile are made again from the JSON after the metadata is saved. TemplateImporter refuses
+ *     a type change of a typed table before it writes anything, holding values or not;
+ *   - a single-valued column whose type has no physical type is refused at creation, but a column type of a plugin,
+ *     which keeps its value in the JSON as a multi-valued column does (PhysicalColumnType::keptInJson);
  *   - switching multiple_enabled is allowed only while NO row holds a value for the column (a value would
  *     have to move between the typed column and a JSON list; that data migration is not implemented), so
  *     existing data is never reinterpreted silently;
@@ -95,15 +99,27 @@ final class PhysicalColumnLifecycle
             // which rebuilds the index column itself)
             if (boolval($column->index_enabled) && !$column->isMultipleEnabled()) {
                 $this->schema->addIndexColumnDdl($table, $column);
+                // the index of the typed column, after the row is saved (afterChange)
+                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
             }
             return;
         }
 
         // update
-        foreach (['column_type', 'column_name'] as $immutable) {
-            if ($column->isDirty($immutable)) {
-                throw new StorageConversionException("column change refused: $immutable cannot change on a table that reads physical", ['column' => $column->column_name]);
+        if ($column->isDirty('column_name')) {
+            throw new StorageConversionException('column change refused: column_name cannot change on a table that reads physical', ['column' => $column->column_name]);
+        }
+        if ($column->isDirty('column_type')) {
+            // the screen never offers it; a plugin or the API: refused with what to do while a row holds a value (the
+            // value would have to be converted to the new type: not implemented), allowed while none does
+            if ($this->holdsValues($table, (string)$column->column_name)) {
+                throw new \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException(
+                    static::typeChangeRefusal($column, strval($column->getOriginal('column_type')), strval($column->column_type)),
+                    ['column' => $column->column_name, 'reason' => 'column_type cannot change on a table that reads physical while the column holds values']
+                );
             }
+            $this->retype($table, $column, $generation);
+            return;
         }
         $old = (new CustomColumn())->forceFill($column->getOriginal());
         $wasMulti = $old->isMultipleEnabled();
@@ -115,6 +131,9 @@ final class PhysicalColumnLifecycle
             $isIndexed = boolval($column->index_enabled);
             if ($isIndexed && !$wasIndexed) {
                 $this->schema->addIndexColumnDdl($table, $column);
+                if (!$isMulti) {
+                    self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+                }
             } elseif (!$isIndexed && $wasIndexed) {
                 $this->schema->dropIndexColumnDdl($table, $column);
             }
@@ -130,6 +149,23 @@ final class PhysicalColumnLifecycle
             // multi -> single: the typed column must exist before the metadata says single-valued
             $this->addTyped($table, $column, $generation);
         }
+    }
+
+    /**
+     * The message of a refused change of the type of a column of a typed table: one plain sentence with the column and
+     * the two types (the screen shows it; the internal reason goes to the log).
+     */
+    public static function typeChangeRefusal(CustomColumn $column, string $oldType, string $newType): string
+    {
+        $label = function (string $type): string {
+            $text = exmtrans('custom_column.column_type_options.' . $type);
+            return is_string($text) && $text !== '' ? $text : $type;
+        };
+        return strval(exmtrans('custom_column.storage_type_change_refused', [
+            'column' => strval($column->column_view_name ?: $column->column_name),
+            'old' => $label($oldType),
+            'new' => $label($newType),
+        ]));
     }
 
     /** After the column row was saved: work that must follow the metadata (dropping a typed column). */
@@ -179,12 +215,63 @@ final class PhysicalColumnLifecycle
             throw new StorageConversionException('the live schema still does not match the table definition', ['blockers' => $plan->blockers()]);
         }
         $this->assertFence($table, $generation);
-        StorageAudit::record((int)$table->id, StorageState::PHYSICAL_READ, StorageState::PHYSICAL_READ, $generation, $generation,
+        $state = TableStorage::fresh($table)->state();
+        StorageAudit::record((int)$table->id, $state, $state, $generation, $generation,
             ['operation' => 'reconcile_schema', 'added' => $added, 'dropped' => $dropped], $actorUserId);
         return ['added' => $added, 'dropped' => $dropped];
     }
 
     // ------------------------------------------------------------------ internals
+
+    /**
+     * The type of a column that holds no value changes: its typed column is dropped and added again for the new type
+     * (the same name, pcol_<suuid>), before the metadata row says the new type. A new type without a typed column is
+     * refused first, as at creation, with nothing changed. A write of the old metadata in another process between the
+     * check and the save may have put a cell in the new column: the cells are made again from the JSON after the save
+     * (runPending: reproject).
+     */
+    private function retype(CustomTable $table, CustomColumn $column, int $generation): void
+    {
+        $old = (new CustomColumn())->forceFill($column->getOriginal());
+        $newTyped = !$column->isMultipleEnabled() && !PhysicalColumnType::keptInJson($column);
+        if ($newTyped && PhysicalColumnType::of($column) === null) {
+            throw new StorageConversionException("column change refused: column type {$column->column_type} has no physical type", ['column' => $column->column_name]);
+        }
+        if (!$old->isMultipleEnabled() && PhysicalColumnType::of($old) !== null && !empty($column->suuid)) {
+            $this->schema->dropColumnDdl($table, (string)$column->suuid);
+            $this->assertFence($table, $generation);
+        }
+        if ($newTyped) {
+            $this->addTyped($table, $column, $generation);
+            self::$pending[spl_object_id($column)] = ['reproject' => (string)$column->column_name, 'table' => (int)$table->id, 'generation' => $generation];
+        }
+    }
+
+    /**
+     * The cells of one column made again from the JSON of every row that holds a value for it (a retyped column: rows
+     * written between the check and the save of the metadata).
+     */
+    private function reproject(CustomTable $table, string $columnName): void
+    {
+        // no JSON copy to make the cells from (cleaned): a write between the check and the save wrote the typed column
+        // itself
+        if (TableStorage::fresh($table)->writesWithoutShadow()) {
+            return;
+        }
+        if (!$this->holdsValues($table, $columnName)) {
+            return;
+        }
+        $db = getDBTableName($table);
+        $path = '$."' . $columnName . '"';
+        $ids = PhysicalSchemaManager::driverFamily() === 'sqlsrv'
+            ? DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->pluck('id')
+            : DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->pluck('id');
+        foreach ($ids as $id) {
+            DB::transaction(function () use ($table, $db, $id, $columnName) {
+                StorageBulkWrite::projectKey($table, $db, $id, $columnName);
+            });
+        }
+    }
 
     private function addTyped(CustomTable $table, CustomColumn $column, int $generation): void
     {
@@ -202,6 +289,21 @@ final class PhysicalColumnLifecycle
         unset(self::$pending[$key]);
         $table = CustomTable::getEloquent((int)$work['table']);
         if (!($table instanceof CustomTable)) {
+            return;
+        }
+        if (isset($work['ensure_index'])) {
+            // a column of the search index on a table reading physical: the index of its typed column now (the search
+            // reads the typed column; without the index it read every row). A failure is logged, the change stays.
+            app(StorageAutoIndexer::class)->ensureSearchIndex($table, $column);
+            return;
+        }
+        if (isset($work['reproject'])) {
+            // the metadata says the new type now: the columns of the table are read again for the projection
+            System::clearCache();
+            $table = CustomTable::getEloquent((int)$work['table']);
+            if ($table instanceof CustomTable) {
+                $this->reproject($table, (string)$work['reproject']);
+            }
             return;
         }
         // The DROP waits for the metadata lock of the table; in a job nobody waits for it and a wait that ends is tried
@@ -228,7 +330,8 @@ final class PhysicalColumnLifecycle
     {
         return DB::transaction(function () use ($table) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
-            if ($locked->state() !== StorageState::PHYSICAL_READ || $locked->mode() !== StorageMode::PHYSICAL) {
+            // physical_read, or cleaned (no JSON copy: a new table physical only, PhysicalOnlyDefault)
+            if (!PhysicalOnlyDefault::isSettled($locked)) {
                 throw new StorageConversionException("column change refused: table storage is {$locked->mode()}/{$locked->state()}", ['storage' => $locked->toArray()]);
             }
             return $locked->generation();
@@ -239,7 +342,7 @@ final class PhysicalColumnLifecycle
     private function assertFence(CustomTable $table, int $generation): void
     {
         $now = TableStorage::fresh($table);
-        if ($now->state() !== StorageState::PHYSICAL_READ || $now->generation() !== $generation) {
+        if (!PhysicalOnlyDefault::isSettled($now) || $now->generation() !== $generation) {
             throw new StorageConversionException('column change refused: the table storage changed while the schema was being changed', ['storage' => $now->toArray()]);
         }
     }
@@ -247,6 +350,7 @@ final class PhysicalColumnLifecycle
     /**
      * Whether any row - soft-deleted ones included - holds a value for the column in the JSON shadow
      * (complete on a table that reads physical). A JSON null counts as a value: conservative.
+     * A table without the JSON copy (cleaned): also its typed column and value_original.
      */
     public function holdsValues(CustomTable $table, string $columnName): bool
     {
@@ -255,6 +359,23 @@ final class PhysicalColumnLifecycle
         }
         $db = getDBTableName($table);
         $path = '$."' . $columnName . '"';
+        if (TableStorage::fresh($table)->writesWithoutShadow() && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
+            $query = DB::table($db)->where(function ($query) use ($db, $path, $columnName, $table) {
+                $query->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path]);
+                $schema = DB::connection()->getSchemaBuilder();
+                if ($schema->hasColumn($db, PhysicalNaming::VALUE_ORIGINAL)) {
+                    $query->orWhereRaw('JSON_EXTRACT(' . DB::connection()->getQueryGrammar()->wrap(PhysicalNaming::VALUE_ORIGINAL) . ', ?) IS NOT NULL', [$path]);
+                }
+                $column = CustomColumn::getEloquent($columnName, $table);
+                if ($column instanceof CustomColumn && !empty($column->suuid)) {
+                    $typed = PhysicalNaming::stagingColumn($column);
+                    if ($schema->hasColumn($db, $typed)) {
+                        $query->orWhereNotNull($typed);
+                    }
+                }
+            });
+            return $query->exists();
+        }
         if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
             return DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->exists();
         }

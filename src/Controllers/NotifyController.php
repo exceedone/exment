@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Layout\Content;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Enums\SystemTableName;
@@ -52,7 +53,7 @@ class NotifyController extends AdminControllerBase
         // get mail template
         $mail_template = CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)
             ->getValueModel()
-            ->where('value->mail_key_name', $mailKeyName)
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mailKeyName)
             ->first();
 
         if (!isset($mail_template)) {

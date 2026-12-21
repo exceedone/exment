@@ -12,6 +12,8 @@ use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -141,6 +143,52 @@ class DataArchiveTableTest extends FeatureTestBase
         })->all();
         $this->assertEquals($original, $back);
         $this->assertSame(1, DB::table('files')->where('uuid', $file['uuid'])->count());
+    }
+
+    /**
+     * The search finds Japanese text in the json kept with \uXXXX (MariaDB keeps it as PHP wrote it),
+     * and the rows come back as they were.
+     */
+    public function testTheSearchFindsTextKeptWithUnicodeEscapes(): void
+    {
+        $table = $this->table(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $db = getDBTableName($table);
+        $ids = $this->oldRows($table, 3, false);
+        // written out as MariaDB keeps it (json_encode), as MySQL gives it, and another text
+        DB::table($db)->where('id', $ids[0])->update(['value' => '{"text":"りんごとみかん"}']);
+        DB::table($db)->where('id', $ids[1])->update(['value' => json_encode(['text' => 'あおりんご'], JSON_UNESCAPED_UNICODE)]);
+        DB::table($db)->where('id', $ids[2])->update(['value' => json_encode(['text' => 'ばなな'])]);
+        $original = DB::table($db)->whereIn('id', $ids)->orderBy('id')->pluck('value', 'id')->all();
+
+        TableRows::savePolicy($table, ['date_column' => 'updated_at', 'older_days' => 0, 'trash_days' => 30]);
+        System::clearCache();
+        $archive = DataArchiver::archive(TableRows::keyOf($table), Carbon::parse(static::BEFORE), 3, 1);
+        $this->assertSame(0, DB::table($db)->whereIn('id', $ids)->count());
+
+        $idsOf = function (string $text) use ($archive): array {
+            return array_map(function ($row) {
+                return intval($row['id']);
+            }, DataArchiver::search($archive, $text, 50)['rows']);
+        };
+        $this->assertSame([$ids[0], $ids[1]], $idsOf('りんご'));
+        $this->assertSame([$ids[0]], $idsOf('みかん'));
+        $this->assertSame([$ids[2]], $idsOf('ばなな'));
+        $this->assertSame([], $idsOf('ぶどう'));
+        $this->assertCount(3, $idsOf(''));
+
+        $this->assertSame(3, DataArchiver::restore($archive, 1));
+        if (ShadowlessQuery::appliesTo($table)) {
+            // a table without the JSON copy of the single-valued columns (physical only): the archive kept the texts
+            // written into the JSON, and they come back in the typed column (the JSON keeps no single value)
+            $texts = DB::table($db)->whereIn('id', $ids)->orderBy('id')->get()->map(function ($row) use ($table) {
+                return (PublicValueResolver::publicOfStored($table, (array)$row) ?? [])['text'] ?? null;
+            })->all();
+            $this->assertSame(['りんごとみかん', 'あおりんご', 'ばなな'], $texts);
+            return;
+        }
+        $back = DB::table($db)->whereIn('id', $ids)->orderBy('id')->pluck('value', 'id')->all();
+        $this->assertSame($original, $back);
+        $this->assertSame(['text' => 'りんごとみかん'], json_decode(strval($back[$ids[0]]), true));
     }
 
     public function testTheRowsThatStay(): void

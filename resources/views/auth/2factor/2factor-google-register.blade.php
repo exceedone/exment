@@ -12,6 +12,14 @@ img{
 .register_step_block{
     margin:3em 0;
 }
+.register_step_block > label{
+    display:block;
+    font-weight:bold;
+    font-size:1.1em;
+    border-bottom:1px solid #ddd;
+    padding-bottom:.3em;
+    margin-bottom:.6em;
+}
 </style>
 
         <p class="login-box-msg">{{ exmtrans('2factor.2factor') }}</p>
@@ -23,7 +31,7 @@ img{
 
             <div class="register_step_block">
                 <label>
-                    Step1. {{ exmtrans('2factor.google.register_download') }}
+                    Step 1. {{ exmtrans('2factor.google.register_download') }}
                 </label>
                 <p>{{ exmtrans('2factor.message.google.register_download') }}</p>
                 <a href="{{ $urlAndroid }}" target="_blank"><img src="{{ admin_asset('images/2factor/google-play-badge.png')}}" /></a>
@@ -35,7 +43,7 @@ img{
 
             <div class="register_step_block">
                 <label>
-                    Step2. {{ exmtrans('2factor.google.add_acount') }}
+                    Step 2. {{ exmtrans('2factor.google.add_acount') }}
                 </label>
                 <p>{{ exmtrans('2factor.message.google.add_acount') }}</p>
                 <img src="data:image/png;base64, {{ $qrSrc }}" style="display:block; margin:auto;">
@@ -43,7 +51,7 @@ img{
             
             <div class="register_step_block form-group has-feedback {!! !$errors->has('verify_code') ?: 'has-error' !!}">
                 <label>
-                    Step3. {{ exmtrans('2factor.google.input_verify_code') }}
+                    Step 3. {{ exmtrans('2factor.google.input_verify_code') }}
                 </label>
                 <p>{{ exmtrans('2factor.message.google.input_verify_code') }}</p>
 

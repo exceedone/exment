@@ -9,6 +9,8 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Services\UserTimezone;
+use Exceedone\Exment\Services\Storage\CellConverter;
+use Exceedone\Exment\Services\Storage\PhysicalQueryRouting;
 
 abstract class ViewFilterBase
 {
@@ -114,6 +116,22 @@ abstract class ViewFilterBase
     protected static $isNullCheck = false;
 
     /**
+     * Whether _setFilter() compares the search value itself with the column (=, <>, <, >, IN): on a table reading
+     * its typed columns, the value is then converted to the type of the column first (typedSearchValue()).
+     *
+     * @var boolean
+     */
+    protected static $comparesSearchValue = false;
+
+    /**
+     * The condition being set reads the JSON key of the column (its search index column or value->column), not its
+     * typed column: the search value is not a value of the type (typedSearchValue()).
+     *
+     * @var boolean
+     */
+    protected $readsJsonKey = false;
+
+    /**
      * Whether this query sets as or
      *
      * @var boolean
@@ -147,13 +165,86 @@ abstract class ViewFilterBase
      */
     public function setFilter($query, $query_value)
     {
-        $column = $this->getQueryColumn();
+        // on a table reading its typed columns: the search value as a value of the type, or the JSON key when it is
+        // not one (typedSearchValue())
+        $typed = $this->typedSearchValue($query_value);
+        $this->readsJsonKey = $typed !== null && !$typed['fits'];
 
-        $method_name = $this->getQueryWhereName();
+        try {
+            $column = $this->getQueryColumn();
 
-        $query_value = $this->column_item->convertFilterValue($query_value);
+            $method_name = $this->getQueryWhereName();
 
-        $this->_setFilter($query, $method_name, $column, $query_value);
+            $query_value = $this->column_item->convertFilterValue($query_value);
+            if ($typed !== null && $typed['fits']) {
+                $query_value = $typed['value'];
+            }
+
+            $this->_setFilter($query, $method_name, $column, $query_value);
+        } finally {
+            $this->readsJsonKey = false;
+        }
+    }
+
+    /**
+     * The search value of a filter that compares it with the column (static::$comparesSearchValue), on a column that
+     * a table reading its typed columns reads from its typed column (PhysicalQueryRouting: numbers, dates, times,
+     * ids, yes/no): null when neither (nothing changes), else
+     *  - fits true:  every value converts to the type (CellConverter, as a save converts it); 'value' is the typed
+     *                value (one, or the list of an "in" condition), compared with the typed column;
+     *  - fits false: a value does not ('0' or 'x' for a time, '2026-02-30' for a date, 'abc' for a number, ''):
+     *                the condition reads the JSON key of the column instead, the column a JSON table reads, so it
+     *                finds what a JSON table finds. Compared with the typed column, the database would cast the text
+     *                ('0' as the time 00:00:00, 'abc' as the number 0) and find other rows.
+     * A null value (no value: "= null" is the empty check) is left as it is.
+     *
+     * @param mixed $query_value
+     * @return array{fits: bool, value: mixed}|null
+     */
+    protected function typedSearchValue($query_value): ?array
+    {
+        if (!static::$comparesSearchValue || is_null($query_value) || !($this->column_item instanceof CustomItem)) {
+            return null;
+        }
+        $custom_column = $this->column_item->getCustomColumn();
+        if (!($custom_column instanceof CustomColumn)
+            || PhysicalQueryRouting::typedKeyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
+            return null;
+        }
+        $values = $this->searchValues($query_value);
+        if (count($values) === 0) {
+            return null;
+        }
+        $typed = [];
+        foreach ($values as $value) {
+            if (is_null($value) || !is_scalar($value)) {
+                return ['fits' => false, 'value' => null];
+            }
+            // a number of the screen comes as text; CellConverter takes the text form of a value
+            $converted = CellConverter::convert($custom_column, is_string($value) ? $value : (is_bool($value) ? strval((int)$value) : strval($value)));
+            if (is_null($converted->typed())) {
+                return ['fits' => false, 'value' => null];
+            }
+            $typed[] = $converted->typed();
+        }
+        return ['fits' => true, 'value' => is_array($query_value) || $this->searchValuesAreList() ? $typed : $typed[0]];
+    }
+
+    /**
+     * The values of the search value (a list for an "in" condition).
+     *
+     * @param mixed $query_value
+     * @return array<int, mixed>
+     */
+    protected function searchValues($query_value): array
+    {
+        return is_array($query_value) ? array_values($query_value) : [$query_value];
+    }
+
+    /** Whether _setFilter() takes the search value as a list (an "in" condition). */
+    protected function searchValuesAreList(): bool
+    {
+        return false;
     }
 
 
@@ -166,6 +257,11 @@ abstract class ViewFilterBase
      */
     protected function getQueryColumn()
     {
+        if ($this->readsJsonKey && $this->column_item instanceof CustomItem) {
+            // the key a JSON table reads: the search index column, or value->column (typedSearchValue())
+            $key = $this->column_item->getCustomColumn()->getQueryKey();
+            return static::$isAppendDatabaseTable ? $this->column_item->getTableColumn($key) : $key;
+        }
         if (static::$isNullCheck && static::$isAppendDatabaseTable && $this->column_item instanceof CustomItem) {
             return $this->column_item->getNullCheckTableColumn();
         }

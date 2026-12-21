@@ -250,7 +250,7 @@ trait DataImportExportServiceTrait
 
         // made in memory (PhpSpreadsheet): the limit of the site. The writer of openspout
         // (EXMENT_EXPORT_LIBRARY=SP_OUT) writes the rows as they come, and is not limited here.
-        $max = intval(config('exment.export_xlsx_max_cells', 1000000));
+        $max = static::xlsxMaxCells();
         $inMemory = !($formatObj instanceof SpOut);
         $overCells = $inMemory && $max > 0 && $cells > $max;
 
@@ -263,6 +263,48 @@ trait DataImportExportServiceTrait
             'columns' => number_format($columns),
             'excel_rows' => number_format(ExportTooLargeException::XLSX_MAX_ROWS),
         ]), $rows, $columns);
+    }
+
+    /** the cells of an xlsx export for each MB of the memory limit of PHP (a test server: 10,000 rows x 40 columns in about 390 MB) */
+    public const XLSX_CELLS_PER_MB = 600;
+
+    /**
+     * The most cells of an xlsx export made in memory ("exment.export_xlsx_max_cells"; 0: no limit). Not set: from
+     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 614,400 for 1G), no limit when PHP has none.
+     */
+    public static function xlsxMaxCells(): int
+    {
+        $setting = config('exment.export_xlsx_max_cells');
+        if (!is_null($setting) && $setting !== '') {
+            return max(0, intval($setting));
+        }
+        $bytes = static::memoryLimitBytes(strval(ini_get('memory_limit')));
+        if ($bytes <= 0) {
+            return 0;
+        }
+        return intval(floor($bytes / 1048576 * static::XLSX_CELLS_PER_MB));
+    }
+
+    /**
+     * The bytes of a memory_limit of PHP ("1G", "512M", "-1"): 0 for no limit.
+     */
+    public static function memoryLimitBytes(string $limit): int
+    {
+        $limit = trim($limit);
+        if ($limit === '' || intval($limit) <= 0) {
+            return 0;
+        }
+        $number = intval($limit);
+        switch (strtolower(substr($limit, -1))) {
+            case 'g':
+                return $number * 1073741824;
+            case 'm':
+                return $number * 1048576;
+            case 'k':
+                return $number * 1024;
+            default:
+                return $number;
+        }
     }
 
     /**

@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Model\WorkflowValueAuthority;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 class Api3WorkflowTest extends ApiTestBase
 {
@@ -1053,7 +1054,7 @@ class Api3WorkflowTest extends ApiTestBase
         $custom_value = CustomTable::getEloquent('custom_value_edit')
             ->getValueModel()
             ->whereNot('id', 1)
-            ->where('value->multiples_of_3', '1')
+            ->where(ValueKey::of('custom_value_edit', 'multiples_of_3'), '1')
             ->first();
 
         $this->withHeaders([
@@ -1077,7 +1078,7 @@ class Api3WorkflowTest extends ApiTestBase
         $custom_value = CustomTable::getEloquent('custom_value_edit')
             ->getValueModel()
             ->whereNot('id', 1)
-            ->whereNot('value->multiples_of_3', '1')
+            ->whereNot(ValueKey::of('custom_value_edit', 'multiples_of_3'), '1')
             ->first();
 
         $this->withHeaders([

@@ -10,6 +10,8 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\ValueWriteObservation;
 use Exceedone\Exment\Model\ValueWriteObserver;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Support\DriverSql;
 use Exceedone\Exment\Tests\TestDefine;
@@ -97,11 +99,36 @@ class ValueWriteObservationTest extends FeatureTestBase
     }
 
     /**
+     * The stored value of the row as Exment reads it: the JSON, or on a table without the JSON copy of the
+     * single-valued columns (physical only) the typed columns and value_original with the JSON (publicOfStored).
+     *
      * @return array<mixed>
      */
     private function stored(CustomTable $table, int $id): array
     {
-        return json_decode(\DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
+        if (ShadowlessQuery::appliesTo($table)) {
+            $row = (array)\DB::table(getDBTableName($table))->where('id', $id)->first();
+            return PublicValueResolver::publicOfStored($table, $row) ?? [];
+        }
+        return $this->storedJson($table, $id);
+    }
+
+    /**
+     * The JSON `value` of the row as it is stored (what a query-builder JSON write changed).
+     *
+     * @return array<mixed>
+     */
+    private function storedJson(CustomTable $table, int $id): array
+    {
+        return json_decode(\DB::table(getDBTableName($table))->where('id', $id)->value('value'), true) ?? [];
+    }
+
+    /** A JSON value written outside Exment (a test of old data) has no place on a table without the JSON copy. */
+    private function skipWithoutJsonCopy(CustomTable $table, string $why): void
+    {
+        if (ShadowlessQuery::appliesTo($table)) {
+            $this->markTestSkipped('the table keeps no JSON copy of its single-valued columns (physical only): ' . $why);
+        }
     }
 
     // --------------------------------------------------------- single record
@@ -196,7 +223,7 @@ class ValueWriteObservationTest extends FeatureTestBase
 
         $this->assertSame([], $rec->seen, 'blind spots: saveQuietly and query-builder writes');
         $this->assertSame('w6 quiet', $this->stored($table, $id)['text']);
-        $this->assertSame('w6 raw', $this->stored($table, $id)['index_text']);
+        $this->assertSame('w6 raw', $this->storedJson($table, $id)['index_text']);
     }
 
     // ------------------------------------------------------------ set-based
@@ -219,13 +246,21 @@ class ValueWriteObservationTest extends FeatureTestBase
         CustomColumn::find($column->id)->delete();
 
         $this->assertSame([['kind' => ValueWriteObservation::KIND_BULK_REMOVE_KEY, 'db' => $db, 'id' => null, 'column' => 'w6_col']], $this->normalized($rec->seen));
-        $this->assertSame(['obs', 'write'], $this->sequence($rec, $db), 'told before the JSON_REMOVE');
+        $sequence = $this->sequence($rec, $db);
+        if (ShadowlessQuery::appliesTo($table)) {
+            // physical only: value_original and the typed column of the rows follow the JSON_REMOVE (StorageBulkWrite)
+            $this->assertSame(['obs', 'write'], array_slice($sequence, 0, 2), 'told before the JSON_REMOVE');
+            $this->assertNotContains('obs', array_slice($sequence, 2), 'told once');
+        } else {
+            $this->assertSame(['obs', 'write'], $sequence, 'told before the JSON_REMOVE');
+        }
         $this->assertArrayNotHasKey('w6_col', $this->stored($table, $id));
     }
 
     public function testRmcommaIsObservedOncePerRowAsBulkSetKey(): void
     {
         $table = $this->table(TestDefine::TESTDATA_TABLE_NO_PERMISSION);
+        $this->skipWithoutJsonCopy($table, 'rmcomma mends numbers kept with commas in the JSON');
         $db = getDBTableName($table);
         $ids = \DB::table($db)->whereNull('deleted_at')->orderBy('id')->limit(2)->pluck('id')->map(function ($v) {
             return intval($v);

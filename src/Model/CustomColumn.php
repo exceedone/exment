@@ -616,6 +616,11 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         // Create index --------------------------------------------------
         $table = $this->custom_table_cache;
         $column_name = $this->column_name;
+        // a column type Exment does not know (a template made for another version or a plugin not installed): refused
+        // with what it is, not a call on nothing
+        if (is_null($this->column_item)) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException('Field type [' . strval($this->column_type) . '] does not exist (column ' . strval($column_name) . ').', ['column' => $column_name, 'column_type' => $this->column_type]);
+        }
         $column_type = $this->column_item->getVirtualColumnTypeName();
 
         //DB table name
@@ -735,7 +740,24 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKey()
     {
-        return $this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey();
+        // a table without the JSON copy of the single-valued columns: the typed column by its plain name, which is
+        // also the attribute of the row (callers use this key as a name: the safety check list), no DDL
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
+            ?? ($this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey());
+    }
+
+    /**
+     * The index column to read (getIndexColumnName), or the typed column on a table without the JSON copy of the
+     * single-valued columns, whose index column (generated from the JSON) is NULL for every row (ShadowlessQuery).
+     * Not for the DDL of the index column itself (getIndexColumnName).
+     *
+     * @param bool $alterColumn create the index column when it is missing (getIndexColumnName); never on a table
+     *     without the JSON copy
+     * @return string
+     */
+    public function getIndexQueryKey($alterColumn = true): string
+    {
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true) ?? $this->getIndexColumnName($alterColumn);
     }
 
     /**
@@ -799,7 +821,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKeyWithoutAlter(): string
     {
-        return $this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey();
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
+            ?? ($this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey());
     }
 
     /**
@@ -809,7 +832,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     protected function getJsonQueryKey(): string
     {
-        return static::jsonValuePath($this->column_name);
+        // a table without the JSON copy of the single-valued columns: the typed column (ShadowlessQuery)
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, false) ?? static::jsonValuePath($this->column_name);
     }
 
     /**

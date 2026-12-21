@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
@@ -69,7 +70,7 @@ class LegacySalesApp
             $stages = array_fill_keys(static::OPEN_STAGES, ['count' => 0, 'amount' => 0.0, 'label' => '']);
             $next = [];
             $wonMonth = ['count' => 0, 'amount' => 0.0];
-            foreach ($deals->getValueModel()->query()->whereIn('value->stage', array_merge(static::OPEN_STAGES, ['won']))->get() as $deal) {
+            foreach ($deals->getValueModel()->query()->whereIn(ValueKey::of($deals, 'stage'), array_merge(static::OPEN_STAGES, ['won']))->get() as $deal) {
                 /** @var CustomValue $deal */
                 $stage = strval($deal->getValue('stage'));
                 $amount = floatval($deal->getValue('expected_amount'));
@@ -107,7 +108,7 @@ class LegacySalesApp
             for ($m = 0; $m < static::MONTHS; $m++) {
                 $months[$from->copy()->addMonths($m)->format('Y-m')] = 0.0;
             }
-            foreach ($orders->getValueModel()->query()->where('value->order_date', '>=', $from->format('Y-m-d'))->get() as $order) {
+            foreach ($orders->getValueModel()->query()->where(ValueKey::of($orders, 'order_date'), '>=', $from->format('Y-m-d'))->get() as $order) {
                 /** @var CustomValue $order */
                 if (strval($order->getValue('status')) === 'canceled') {
                     continue;
@@ -124,7 +125,7 @@ class LegacySalesApp
         if (isset($invoices)) {
             $unpaid = 0.0;
             $overdue = [];
-            foreach ($invoices->getValueModel()->query()->whereIn('value->status', static::UNPAID)->get() as $invoice) {
+            foreach ($invoices->getValueModel()->query()->whereIn(ValueKey::of($invoices, 'status'), static::UNPAID)->get() as $invoice) {
                 /** @var CustomValue $invoice */
                 $total = floatval($invoice->getValue('total'));
                 $unpaid += $total;

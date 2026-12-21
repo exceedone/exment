@@ -297,10 +297,20 @@ class DataArchiver
             $inPart = 0;
         };
         $select = array_merge(static::columnsOf($source), [$date . ' as archive_date']);
-        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging) {
+        // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the archive holds the whole value,
+        // completed from the typed columns, so that it is complete and can be put back into a table stored either way
+        $copyFrom = isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table) ? $table : null;
+        $dbTable = strval(Sources::table($source));
+        (clone $query)->select($select)->chunkById(1000, function ($rows) use (&$buffer, &$inPart, &$count, &$from, &$to, $hash, $ids, $flush, $max, $table, $belonging, $copyFrom, $dbTable) {
             $chunkIds = [];
+            $datas = [];
             foreach ($rows as $row) {
-                $data = (array)$row;
+                $datas[] = (array)$row;
+            }
+            if ($copyFrom !== null) {
+                $datas = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($copyFrom, $dbTable, $datas);
+            }
+            foreach ($datas as $data) {
                 $at = isset($data['archive_date']) ? strval($data['archive_date']) : null;
                 unset($data['archive_date']);
                 $buffer .= json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . "\n";
@@ -586,9 +596,27 @@ class DataArchiver
                 return !isset($there[strval($row['id'])]);
             }));
             if (count($rows) > 0) {
-                $connection->transaction(function () use ($connection, $table, $rows) {
-                    $connection->table($table)->insert($rows);
-                });
+                $insert = function () use ($connection, $table, $rows) {
+                    $connection->transaction(function () use ($connection, $table, $rows) {
+                        $connection->table($table)->insert($rows);
+                    });
+                    return true;
+                };
+                if ($connection->getName() === \DB::connection()->getName()) {
+                    // a table of values stored in typed columns (ISS00064): the archive holds the columns of
+                    // custom_values only, so the typed columns of the rows put back are made from their JSON,
+                    // under the storage write protocol (StorageBulkWrite); any other table: the INSERT as before
+                    \Exceedone\Exment\Services\Storage\StorageBulkWrite::run($table, $insert, null, function ($storageTable) use ($table, $rows) {
+                        foreach ($rows as $row) {
+                            \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectRow($storageTable, $table, $row['id']);
+                        }
+                    }, function ($storageTable) use ($table, $rows) {
+                        // no JSON copy (CLEANED): the values of the archive go to the typed columns as they are put back
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::insertRows($storageTable, $table, $rows);
+                    });
+                } else {
+                    $insert();
+                }
                 $inserted += count($rows);
                 foreach ($rows as $row) {
                     $put[] = $row['id'];
@@ -813,7 +841,11 @@ class DataArchiver
             if ($text !== '') {
                 $line = strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
                 if (mb_stripos($line, $text) === false) {
-                    return;
+                    // MariaDB keeps json as text with \uXXXX (as PHP wrote it): look in it with the characters
+                    $plain = strval(json_encode(JsonText::row($row), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+                    if ($plain === $line || mb_stripos($plain, $text) === false) {
+                        return;
+                    }
                 }
             }
             $rows[] = $row;

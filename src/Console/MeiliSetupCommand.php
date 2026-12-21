@@ -365,14 +365,10 @@ class MeiliSetupCommand extends Command
     {
         $php = PHP_BINARY;
         $base = base_path();
-        $queues = implode(',', array_unique([
-            (string) config('meilisearch.sync_queue', 'default'),
-            (string) config('meilisearch.reindex_queue', 'default'),
-        ]));
 
         $this->newLine();
         $this->info('Exment is set up. Two things must keep running (the install scripts register them for you):');
-        $this->line('  - Queue worker: ' . $php . ' artisan queue:work --queue=' . $queues . ' --max-time=3600 --tries=3');
+        $this->line('  - Queue worker: ' . \Exceedone\Exment\Services\QueueWorker::command('--max-time=3600 --tries=3', $php . ' artisan'));
         $this->line('    (in ' . $base . ', kept running: a service of systemd on Linux, a task of the Task Scheduler on Windows)');
         $this->line('  - Scheduler, every minute: ' . $php . ' ' . $base . DIRECTORY_SEPARATOR . 'artisan schedule:run');
     }

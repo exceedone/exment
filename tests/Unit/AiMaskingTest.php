@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\ArrayPlaceholderVault;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -53,6 +54,16 @@ class AiMaskingTest extends UnitTestBase
             'my number with spaces' => ['1234 5678 9018', $m, 'my_number'],
             'bank account' => ['普通 1234567', "普通 $m", 'bank_account'],
             'bank account with words' => ['口座番号：7654321', "口座番号：$m", 'bank_account'],
+            // the types added with SensitiveDataMasker (one detector for every AI feature)
+            'api key' => ['key sk-proj-abcdefghijklmnopqrstuvwxyz123456', "key $m", 'api_key'],
+            'aws key' => ['AKIAIOSFODNN7EXAMPLE', $m, 'api_key'],
+            'private key' => ["-----BEGIN RSA PRIVATE KEY-----\nMIIabc\n-----END RSA PRIVATE KEY-----", $m, 'private_key'],
+            'password after its label' => ['password: Abc12345!', "password: $m", 'secret'],
+            'bearer' => ['Authorization: Bearer abcdefghijklmnop1234', "Authorization: Bearer $m", 'secret'],
+            'ip address' => ['サーバー 192.168.1.10 に接続', "サーバー $m に接続", 'ip_address'],
+            'birth date' => ['生年月日は1990年1月2日', "生年月日は$m", 'birth_date'],
+            'passport' => ['パスポート番号 TK1234567', "パスポート番号 $m", 'id_number'],
+            'address keeps the region' => ['東京都千代田区丸の内1丁目2-3', "東京都千代田区$m", 'address'],
         ];
     }
 
@@ -89,6 +100,8 @@ class AiMaskingTest extends UnitTestBase
             'version' => ['7.5.0'],
             'bank word without a number' => ['普通預金の口座'],
             'phone words' => ['電話番号は不明'],
+            'region only' => ['東京都千代田区'],
+            'version string' => ['laravel/framework v12.1.0'],
         ];
     }
 
@@ -150,6 +163,107 @@ class AiMaskingTest extends UnitTestBase
         $many = implode("\n", array_map(fn ($i) => "p$i: x$i", range(1, AiMasking::MAX_PATTERNS + 1)));
         [, $errors] = AiMasking::parsePatterns($many);
         $this->assertCount(1, $errors);
+    }
+
+    public function testTheNewTypesTurnedOff(): void
+    {
+        $off = [AiMasking::API_KEY, AiMasking::PRIVATE_KEY, AiMasking::SECRET, AiMasking::IP_ADDRESS, AiMasking::BIRTH_DATE, AiMasking::ID_NUMBER, AiMasking::ADDRESS];
+        AiMasking::save(true, $off, []);
+        $text = 'AKIAIOSFODNN7EXAMPLE password: Abc12345! 192.168.1.10 生年月日は1990年1月2日 東京都千代田区丸の内1丁目2-3';
+        $this->assertSame($text, AiMasking::mask($text));
+        $this->assertSame([], AiMasking::takeCounts());
+        $this->assertSame($off, AiMasking::settings()['off']);
+
+        // a type that is not one of the defaults is not kept
+        AiMasking::save(true, ['nothing', AiMasking::EMAIL], []);
+        $this->assertSame([AiMasking::EMAIL], AiMasking::settings()['off']);
+    }
+
+    public function testTheTermsAndTheLabels(): void
+    {
+        [$terms, $errors] = AiMasking::parseLines("Project Falcon\n\n  株式会社サンプル  \nProject Falcon", 'terms');
+        $this->assertSame([], $errors);
+        $this->assertSame(['Project Falcon', '株式会社サンプル'], $terms);
+        [$labels, $errors] = AiMasking::parseLines("顧客番号\n担当者", 'labels');
+        $this->assertSame([], $errors);
+
+        AiMasking::save(true, [], [], $terms, $labels);
+        $this->assertSame($terms, AiMasking::settings()['terms']);
+        $this->assertSame($labels, AiMasking::settings()['labels']);
+        AiMasking::takeCounts();
+
+        $m = AiMasking::MASK;
+        $this->assertSame("{$m}の件、{$m}様より。顧客番号: {$m}", AiMasking::mask('Project Falconの件、株式会社サンプル様より。顧客番号: C-0012'));
+        $this->assertSame(['term' => 2, '顧客番号' => 1], AiMasking::takeCounts());
+
+        // the words and the labels are the administrator's own: kept when every default type is off
+        AiMasking::save(true, AiMasking::DEFAULTS, [], $terms, $labels);
+        $this->assertSame("{$m} a@example.com", AiMasking::mask('Project Falcon a@example.com'));
+    }
+
+    public function testTheLinesOfTheTermsAndTheLabels(): void
+    {
+        // a term of one character would mask too much; a line too long is refused
+        [$terms, $errors] = AiMasking::parseLines("x\nok\n" . str_repeat('a', AiMasking::MAX_TERM_LENGTH + 1), 'terms');
+        $this->assertSame(['ok'], $terms);
+        $this->assertCount(2, $errors);
+
+        [$labels, $errors] = AiMasking::parseLines("x\n" . str_repeat('a', AiMasking::MAX_NAME_LENGTH + 1), 'labels');
+        $this->assertSame(['x'], $labels);
+        $this->assertCount(1, $errors);
+
+        [, $errors] = AiMasking::parseLines(implode("\n", array_map(fn ($i) => "term$i", range(1, AiMasking::MAX_TERMS + 1))), 'terms');
+        $this->assertCount(1, $errors);
+        [, $errors] = AiMasking::parseLines(implode("\n", array_map(fn ($i) => "label$i", range(1, AiMasking::MAX_LABELS + 1))), 'labels');
+        $this->assertCount(1, $errors);
+    }
+
+    public function testTheMaskerWithPlaceholdersFollowsTheSettings(): void
+    {
+        $vault = new ArrayPlaceholderVault();
+        $this->assertSame('[PHONE_1] [EMAIL_1]', AiMasking::masker()->maskText('03-1234-5678 a@example.com', $vault));
+
+        AiMasking::save(true, [AiMasking::PHONE], []);
+        $vault = new ArrayPlaceholderVault();
+        $this->assertSame('03-1234-5678 [EMAIL_1]', AiMasking::masker()->maskText('03-1234-5678 a@example.com', $vault));
+
+        // an administrator's pattern: its name is the type of the placeholder
+        AiMasking::save(true, [], [['name' => 'emp', 'regex' => 'EMP-[0-9]{6}']]);
+        $vault = new ArrayPlaceholderVault();
+        $this->assertSame('担当 [EMP_1]', AiMasking::masker()->maskText('担当 EMP-123456', $vault));
+    }
+
+    public function testTheExtraSettingsOfTheOperator(): void
+    {
+        config(['exment.ai_masking_extra' => ['terms' => 'Falcon,Hawk', 'labels' => '{"社員コード":"EMPLOYEE"}', 'patterns' => ['ticket' => '/TK-[0-9]{4}/'], 'keep_region' => false]]);
+        AiMasking::reset();
+        $vault = new ArrayPlaceholderVault();
+        $this->assertSame('[TERM_1] [TERM_2] 社員コード: [EMPLOYEE_1] [TICKET_1] [ADDRESS_1]', AiMasking::masker()->maskText('Falcon Hawk 社員コード: A123 TK-1234 東京都千代田区丸の内1丁目2-3', $vault));
+    }
+
+    public function testTheOperatorIsToldOfSettingsThatCannotBeUsed(): void
+    {
+        $log = \Illuminate\Support\Facades\Log::spy();
+        config(['exment.ai_masking_extra' => ['labels' => '{"broken"', 'patterns' => ['ok' => '/X-[0-9]{3}/', 'bad' => 'X-[']]]);
+        AiMasking::reset();
+        $this->assertSame('[OK_1]', AiMasking::masker()->maskText('X-123', new ArrayPlaceholderVault()));
+        $log->shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => str_contains($message, 'EXMENT_AI_MASKING')
+            && $context === ['not_json' => ['labels'], 'invalid_patterns' => ['bad']])->once();
+    }
+
+    public function testTheWordsAreNotKeptInTheOperationLog(): void
+    {
+        $columns = \Exceedone\Exment\Middleware\LogOperation::getHideColumnsByPath(trim(admin_base_path('ai_masking'), '/'));
+        foreach (['terms', 'labels', 'patterns'] as $name) {
+            $this->assertContains($name, $columns);
+        }
+        $this->assertNotContains('terms', \Exceedone\Exment\Middleware\LogOperation::getHideColumnsByPath(trim(admin_base_path('data/x'), '/')));
+    }
+
+    public function testAFailedCheckMasksTheWholeText(): void
+    {
+        $this->assertSame(AiMasking::MASK, AiMasking::mask("bad \xff utf-8"));
+        $this->assertSame(['text' => 1], AiMasking::takeCounts());
     }
 
     public function testTheChecks(): void

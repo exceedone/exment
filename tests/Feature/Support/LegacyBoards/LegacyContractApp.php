@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
@@ -56,7 +57,7 @@ class LegacyContractApp
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
         $rows = [];
         // the permissions of the table are those of the person who looks (the query of the model)
-        foreach ($table->getValueModel()->query()->whereIn('value->status', static::IN_FORCE)->get() as $value) {
+        foreach ($table->getValueModel()->query()->whereIn(ValueKey::of($table, 'status'), static::IN_FORCE)->get() as $value) {
             /** @var CustomValue $value */
             $end = static::date($value->getValue('end_date'));
             $notice = intval($value->getValue('notice_period'));

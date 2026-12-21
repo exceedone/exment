@@ -205,7 +205,12 @@ class PluginInstaller
         $tmpDiskItem = $diskService->tmpDiskItem();
         $directories = static::getTemplateDirectories($pluginFileBasePath, $diskService, $tmpDiskItem);
 
-        $importer = new TemplateImportExport\TemplateImporter();
+        // the tables of a plugin are JSON unless its config.json says "storage_column_ready": true (ISS00064 D-7), and
+        // keep the JSON copy unless it also says "storage_physical_only_ready": true (PhysicalOnlyDefault)
+        $importer = (new TemplateImportExport\TemplateImporter())
+            ->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::forPluginConfig($json))
+            ->setPhysicalOnly(\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forPluginConfig($json))
+            ->setCreatorPlugin(is_nullorempty(array_get($json, 'uuid')) ? null : strval(array_get($json, 'uuid')));
 
         foreach ($directories as $directory) {
             if (false === $importer->uploadTemplateWithPlugin($tmpDiskItem, $directory, $keepExisting)) {
@@ -565,6 +570,14 @@ class PluginInstaller
             if (array_key_value_exists($key, $json)) {
                 $options[$key] = array_get($json, $key);
             }
+        }
+
+        // whether the tables the plugin creates may follow the storage of the site (NewTableStorage::forCallingPlugin),
+        // and whether it works on a table without the JSON copy of its single-valued columns (PhysicalOnlyPlugins);
+        // a key the new version no longer gives goes (null: the saving of the options would put it back)
+        foreach ([\Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_READY_KEY, \Exceedone\Exment\Services\Storage\NewTableStorage::PLUGIN_MODE_KEY,
+            \Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins::READY_KEY] as $key) {
+            $options[$key] = array_key_exists($key, $json) ? array_get($json, $key) : null;
         }
 
         // if page and 'uri' is empty, set snake_case plugin_name

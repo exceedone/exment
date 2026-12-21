@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use Exceedone\Exment\Model\CustomTable;
@@ -149,7 +150,8 @@ class SelectTable extends CustomItem
 
             $model = $this->target_table->getValueModel($v);
             if (is_null($model)) {
-                if ($this->target_table->hasCustomValueInDB($v)) {
+                // the same id in many cells of a list: asked once for the request
+                if ($this->target_table->hasCustomValueInDBForDisplay($v)) {
                     $result[] = exmtrans('common.message.no_permission');
                 }
 
@@ -368,7 +370,14 @@ class SelectTable extends CustomItem
         if (!isset($this->target_table) || boolval(array_get($this->options, 'public_form')) || is_null(\Exment::user())) {
             return null;
         }
-        if (count($this->target_table->getFreewordSearchColumns()) > 0) {
+        // once per target table and request: a form draws this box once per row of a child
+        // table, and a table with no such column read every column again for each of them
+        // (CustomColumn::allRecords() reads all again when nothing matches)
+        $target_table = $this->target_table;
+        $hasSearchColumn = System::requestSession('select_table_has_freeword_column_' . $target_table->id, function () use ($target_table) {
+            return count($target_table->getFreewordSearchColumns()) > 0;
+        });
+        if ($hasSearchColumn) {
             return null;
         }
         // Meilisearch answers the box: another search
@@ -651,8 +660,10 @@ class SelectTable extends CustomItem
                 // index column when index_enabled, else the JSON path of the given key
                 $indexName = ($target_custom_column->index_enabled
                     ? ColumnQueryKey::index($target_custom_column)
-                    : ColumnQueryKey::json($key, $this->target_table))->expression();
-                $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)->select(['value', 'id'])
+                    : ValueKey::of($this->target_table, $key));
+                $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)
+                    // a table without the JSON copy of the single-valued columns: their typed columns too (ShadowlessQuery)
+                    ->select(array_merge(['value', 'id'], \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->target_table)))
                     ->get()->mapWithKeys(function ($v) use ($key) {
                         return [array_get($v, "value.$key") => $v->id];
                     });

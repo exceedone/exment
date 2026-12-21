@@ -105,22 +105,43 @@ class SafetyCheckController extends AdminControllerBase
             return CustomColumn::getEloquent($name, $eventTable)->getQueryKey();
         };
 
-        $grid->column($columnKey('title'), exmtrans('safety.col_title'))->sortable();
+        // a table without the JSON copy of the single-valued columns: the key is the typed column, which the row does
+        // not show (an internal attribute): the cells read the value of the row instead (ShadowlessQuery)
+        $shadowless = \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($eventTable);
+        $cell = function ($value, $row, string $name) use ($shadowless) {
+            return $shadowless && $row instanceof CustomValue ? $row->getValue($name) : $value;
+        };
+
+        $title = $grid->column($columnKey('title'), exmtrans('safety.col_title'));
+        $title->sortable();
+        if ($shadowless) {
+            $title->display(function ($value, $column, CustomValue $row) use ($cell) {
+                return esc_html(strval($cell($value, $row, 'title')));
+            })->escape(false);
+        }
         // sortable() is typed Column|string in exment-admin-core, so a column
         // that also gets a display callback is kept in a variable.
         $triggerType = $grid->column($columnKey('trigger_type'), exmtrans('safety.col_trigger_type'));
         $triggerType->sortable();
         // the callback escapes the label itself, so the grid must not escape it again
-        $triggerType->display(function ($value) {
+        $triggerType->display(function ($value, $column, CustomValue $row) use ($cell) {
+            $value = $cell($value, $row, 'trigger_type');
             return esc_html(exmtrans('safety.trigger_type_' . $value));
         })->escape(false);
         $eventStatus = $grid->column($columnKey('event_status'), exmtrans('safety.col_event_status'));
         $eventStatus->sortable();
-        $eventStatus->display(function ($value) {
+        $eventStatus->display(function ($value, $column, CustomValue $row) use ($cell) {
+            $value = $cell($value, $row, 'event_status');
             $class = $value === SafetyCheckDefine::EVENT_CLOSED ? 'bg-secondary' : 'bg-success';
             return '<span class="badge ' . $class . '">' . esc_html(exmtrans('safety.event_status_' . $value)) . '</span>';
         })->escape(false);
-        $grid->column($columnKey('triggered_at'), exmtrans('safety.col_triggered_at'))->sortable();
+        $triggeredAt = $grid->column($columnKey('triggered_at'), exmtrans('safety.col_triggered_at'));
+        $triggeredAt->sortable();
+        if ($shadowless) {
+            $triggeredAt->display(function ($value, $column, CustomValue $row) use ($cell) {
+                return esc_html(strval($cell($value, $row, 'triggered_at')));
+            })->escape(false);
+        }
         // The grid passes the row as the third argument; $this is bound to the
         // row as well, but would read as this controller.
         $grid->column('sent_count', exmtrans('safety.col_sent_count'))->display(function ($value, $column, CustomValue $row) {
@@ -345,6 +366,26 @@ EOT;
                     null,
                     function ($storageTable) use ($eventDbTable, $event) {
                         \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $eventDbTable, $event->id, 'resent_at');
+                    },
+                    // a table without the JSON copy of the single-valued columns: resent_at is read and written in its
+                    // typed column (the JSON has no resent_at there)
+                    function ($storageTable) use ($eventDbTable, $event, $cutoff) {
+                        $key = \Exceedone\Exment\Services\Storage\ValueKey::of($storageTable, 'resent_at');
+                        $due = \DB::table($eventDbTable)
+                            ->where('id', $event->id)
+                            ->where(function ($query) use ($key, $cutoff) {
+                                $query->whereNull($key)
+                                    ->orWhere($key, '<=', $cutoff);
+                            })
+                            ->lockForUpdate()
+                            ->exists();
+                        if (!$due) {
+                            return 0;
+                        }
+                        $now = now()->format('Y-m-d H:i:s');
+                        return \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($storageTable, $eventDbTable, $event->id, 'resent_at', $now, function () use ($eventDbTable, $event, $now) {
+                            return \DB::table($eventDbTable)->where('id', $event->id)->update(['value->resent_at' => $now]);
+                        });
                     }
                 );
                 if (!$reserved) {
@@ -406,8 +447,8 @@ EOT;
      */
     protected function answeredCounts(CustomTable $answerTable, $events): array
     {
-        $indexEvent  = CustomColumn::getEloquent('event', $answerTable)->getIndexColumnName();
-        $indexStatus = CustomColumn::getEloquent('answer_status', $answerTable)->getIndexColumnName();
+        $indexEvent  = CustomColumn::getEloquent('event', $answerTable)->getIndexQueryKey();
+        $indexStatus = CustomColumn::getEloquent('answer_status', $answerTable)->getIndexQueryKey();
 
         $counts = $answerTable->getValueQuery()
             ->whereIn($indexEvent, $events->pluck('id')->map('strval')->all())

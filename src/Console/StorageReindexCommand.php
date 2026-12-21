@@ -29,13 +29,17 @@ use Illuminate\Support\Facades\Schema;
  * Each step is printed with the time it took (an index of 1,000,000 rows takes seconds). Safe to run again: what is
  * already in place is left as it is. The DDL takes the short lock wait of the conversion (a busy table: run it again
  * later). --dry-run only shows what would be done.
+ *
+ * A table without the JSON copy (cleaned: a new table physical only, the default of 8.0) gets the indexes of the typed
+ * columns of its search index (index_enabled), which the free word search reads (StorageAutoIndexer::ensureSearchIndex;
+ * a table made before 8.0.0 had none). --all: every table reading the typed columns.
  */
 class StorageReindexCommand extends Command
 {
     /**
      * @var string
      */
-    protected $signature = 'exment:storage-reindex {table : table name or id of a converted table} {--dry-run : only show what would be done}';
+    protected $signature = 'exment:storage-reindex {table? : table name or id of a table reading the typed columns} {--all : every table reading the typed columns} {--dry-run : only show what would be done}';
 
     /**
      * @var string
@@ -44,13 +48,62 @@ class StorageReindexCommand extends Command
 
     public function handle(): int
     {
+        if (boolval($this->option('all'))) {
+            $result = 0;
+            foreach (CustomTable::all() as $table) {
+                $storage = TableStorage::fresh($table);
+                if (!$storage->readsPhysical()) {
+                    continue;
+                }
+                $result = max($result, $this->handleTable($table));
+            }
+            return $result;
+        }
         $name = strval($this->argument('table'));
+        if ($name === '') {
+            $this->error('give a table, or --all');
+            return 1;
+        }
         $table = CustomTable::getEloquent(ctype_digit($name) ? intval($name) : $name);
         if (!($table instanceof CustomTable)) {
             $this->error("no table: {$name}");
             return 1;
         }
-        $state = TableStorage::fresh($table)->state();
+        return $this->handleTable($table);
+    }
+
+    /**
+     * One table: a table without the JSON copy (cleaned) gets the indexes of the typed columns of its search index
+     * (StorageAutoIndexer::ensureSearchIndexes; the index jobs serve only a table with the copy); a table with the copy
+     * (physical_read) the whole chain below.
+     */
+    private function handleTable(CustomTable $table): int
+    {
+        $storage = TableStorage::fresh($table);
+        $state = $storage->state();
+        if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
+            $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");
+            $indexer = app(StorageAutoIndexer::class);
+            $failed = false;
+            foreach ($table->custom_columns()->get() as $column) {
+                /** @var \Exceedone\Exment\Model\CustomColumn $column */
+                if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+                    continue;
+                }
+                if (boolval($this->option('dry-run'))) {
+                    $has = \Exceedone\Exment\Services\SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::stagingColumn($column));
+                    $this->line("  {$column->column_name}: " . ($has ? 'present' : 'to make'));
+                    continue;
+                }
+                $outcome = $indexer->ensureSearchIndex($table, $column);
+                $failed = $failed || strpos($outcome, 'failed') === 0;
+                $this->line("  {$column->column_name}: {$outcome}");
+            }
+            if (boolval($this->option('dry-run'))) {
+                $this->info('dry run: nothing changed');
+            }
+            return $failed ? 1 : 0;
+        }
         if ($state !== StorageState::PHYSICAL_READ) {
             $this->error("the table {$table->table_name} does not read the typed columns (state: {$state}): nothing to do");
             return 1;

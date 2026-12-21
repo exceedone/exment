@@ -23,6 +23,7 @@ use Exceedone\Exment\Enums\PluginEventTrigger;
 use Exceedone\Exment\Enums\WorkflowType;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Notifications;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Services\UserLocale;
 use Exceedone\Exment\Enums\NotifyActionTarget;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -1051,7 +1052,7 @@ class NotifyService
         if (is_numeric($mail_template)) {
             $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::find($mail_template);
         } elseif (is_string($mail_template)) {
-            $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where('value->mail_key_name', $mail_template)->first();
+            $mail_template = getModelName(SystemTableName::MAIL_TEMPLATE)::where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $mail_template)->first();
         }
 
         if (!isset($mail_template)) {

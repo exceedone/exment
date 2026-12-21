@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Services\Automation\Triggers;
 use Exceedone\Exment\Services\Automation\WebhookSender;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
@@ -258,7 +259,7 @@ class AutomationTriggersTest extends FeatureTestBase
     public function testASchedule(): void
     {
         config(['cache.default' => 'array']);
-        $count = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->where('value->text', 'scheduled')->count();
+        $count = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->where(ValueKey::of(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'text'), 'scheduled')->count();
         $before = $count();
         $flow = $this->flowOf(['type' => 'schedule', 'cron' => '0 9 * * *'],
             [['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'values' => ['text' => 'scheduled']]]);
@@ -328,7 +329,7 @@ class AutomationTriggersTest extends FeatureTestBase
             $flows[] = $this->flowOf(['type' => 'record_saved', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL, 'events' => ['created']],
                 [['type' => 'create_record', 'table' => TestDefine::TESTDATA_TABLE_NAME_EDIT, 'values' => ['text' => 'made by a flow']]]);
         }
-        $made = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->getValueModel()->query()->where('value->text', 'made by a flow')->count();
+        $made = fn () => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->getValueModel()->query()->where(ValueKey::of(TestDefine::TESTDATA_TABLE_NAME_EDIT, 'text'), 'made by a flow')->count();
         $before = $made();
         $this->create('many flows ' . uniqid());
 

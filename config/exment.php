@@ -610,9 +610,16 @@ return [
     |--------------------------------------------------------------------------
     |
     | The time to send an email again when sending an email to the same data before.
+    | 0 (default): every save is told (as in 7.3). With 5, a save within 5 minutes
+    | of the mail before for the same record (the "created" one too) is not told.
+    |
+    | A new key: the config/exment.php copied to a site has the old one,
+    | 'notify_saved_skip_minutes' => env('EXMENT_NOTIFY_SAVED_SKIP_MINUTES', 5),
+    | which is not read any more (its 5 stopped the "updated" notifications).
+    | The .env value EXMENT_NOTIFY_SAVED_SKIP_MINUTES is still used.
     |
     */
-    'notify_saved_skip_minutes' => env('EXMENT_NOTIFY_SAVED_SKIP_MINUTES', 5),
+    'notify_update_skip_minutes' => env('EXMENT_NOTIFY_SAVED_SKIP_MINUTES', 0),
 
     /*
     |--------------------------------------------------------------------------
@@ -1313,6 +1320,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | export csv native
+    |--------------------------------------------------------------------------
+    |
+    | The CSV export written batch by batch writes its lines itself, without a
+    | sheet of PhpSpreadsheet: the same bytes, faster. false: PhpSpreadsheet,
+    | as before. The xlsx export always uses PhpSpreadsheet.
+    |
+    */
+    'export_csv_native' => env('EXMENT_EXPORT_CSV_NATIVE', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | export xlsx max cells
     |--------------------------------------------------------------------------
     |
@@ -1320,11 +1339,14 @@ return [
     | large one can stop on the memory limit of PHP. When the rows x the columns of the
     | data are more than this, it is not started, and the user is told to use CSV (which
     | is written a batch of rows at a time) or to narrow the rows.
-    | 0: no limit. More than 1,048,576 rows (the most a sheet of Excel holds) are never
-    | exported as xlsx.
+    | Not set: from the memory limit of PHP, about 600 cells for each MB (memory_limit 1G:
+    | 614,400 cells, e.g. 15,000 rows x 40 columns; a test server made 10,000 rows x 40
+    | columns with about 390 MB and stopped on 1G at 100,000 rows). No memory limit: no
+    | limit. A number: that many cells. 0: no limit. More than 1,048,576 rows (the most a
+    | sheet of Excel holds) are never exported as xlsx.
     |
     */
-    'export_xlsx_max_cells' => env('EXMENT_EXPORT_XLSX_MAX_CELLS', 1000000),
+    'export_xlsx_max_cells' => env('EXMENT_EXPORT_XLSX_MAX_CELLS'),
 
     /*
     |--------------------------------------------------------------------------
@@ -1493,16 +1515,17 @@ return [
     | Hybrid storage: the server switch of the typed columns
     |--------------------------------------------------------------------------
     |
-    | Off by default. While it is off, no table is converted and no table is created with typed
-    | (physical) columns: every table stays JSON, as before. When it is true, a system administrator
-    | can turn on "Typed columns (storage conversion)" in Feature management; only then are the
-    | conversion and the creation with typed columns offered (Services\Storage\ConversionSwitch).
-    | A SaaS keeps it off for its tenants by leaving this false.
+    | The server administrator's switch. Not set (the default): on MySQL and MariaDB the feature
+    | "Typed columns (storage conversion)" is decided in Feature management (off until a system administrator
+    | turns it on; a new site, and a site updated to 8.0, get it on once: Services\Storage\StorageDefaults).
+    | On SQL Server and the other databases it stays off unless this is true. false: the typed columns are
+    | stopped on this server (not listed in Feature management, every new table JSON, nothing written by the
+    | install or the update). A SaaS sets false for its tenants.
     | A queue worker keeps the .env it was started with: after changing this, restart the queue workers
     | (php artisan queue:restart). A step run by a worker started before says so on the conversion page.
     |
     */
-    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED', false),
+    'storage_conversion_enabled' => env('EXMENT_STORAGE_CONVERSION_ENABLED'),
 
     /*
     |--------------------------------------------------------------------------
@@ -1526,15 +1549,93 @@ return [
     | Hybrid storage: the storage of new tables
     |--------------------------------------------------------------------------
     |
-    | json (the default) or column. With column, a table created from now on (the table screen and its
-    | copy, a template, a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | json or column. With column, a table created from now on (the table screen and its copy, a template,
+    | a pack, Studio, MCP) stores its single-valued columns in ordinary (typed) columns.
+    | Not set (the default): the system settings decide it (System settings > the storage of new tables;
+    | json until it is chosen there, column on a new site and a site updated to 8.0 on MySQL / MariaDB:
+    | Services\Storage\StorageDefaults). Set here, it wins and the page only shows it.
     | It takes effect only while the typed columns are on (storage_conversion_enabled above and the
     | feature in Feature management); otherwise new tables are JSON. Existing tables never change.
     | A new table that would exceed a limit of the database (columns, row size) is created as JSON,
     | and the administrator is told.
     |
     */
-    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE', 'json'),
+    'storage_new_table_mode' => env('EXMENT_STORAGE_NEW_TABLE_MODE'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: rows whose JSON has no copy of a single-valued column
+    |--------------------------------------------------------------------------
+    |
+    | Off (the default): nothing changes. On: on a table that reads its typed columns, a single-valued
+    | column whose key is missing from the JSON `value` of a row is read from its typed column (and
+    | value_original) also where the row as it was loaded is used: the values a save keeps when a form
+    | does not send them, the encrypted values a form leaves empty, the old value of a revision, and the
+    | check of a row changed outside Exment (a missing key is no copy, not a change). The writes are not
+    | changed: the JSON copy is still written. For the tables whose JSON keeps only the multi-valued
+    | columns (being prepared); a row that has its JSON copy reads the same either way.
+    |
+    */
+    'storage_shadowless_read' => env('EXMENT_STORAGE_SHADOWLESS_READ', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: text columns on the typed columns (D-6, not decided yet)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default; MySQL / MariaDB only): a table with typed columns reads its text columns (text,
+    | select, email, file...) from the typed column, with the result of the JSON side
+    | (Services\Storage\PhysicalTextSearch): a column with the search index compares with the collation of
+    | its index column, one without it as binary (COLLATE utf8mb4_bin); a new typed text column is created
+    | with that collation, and gets an index (mediumtext: its first 255 characters). A table converted
+    | before keeps the JSON side for its indexed text columns until `php artisan
+    | exment:storage-text-collation` changes the collation of its typed text columns.
+    | Off (EXMENT_STORAGE_TEXT_ON_PCOL=false): as before 8.0 GA - the text columns are read from the JSON
+    | side, and a typed text column is created with the default collation of the table.
+    |
+    */
+    'storage_text_on_pcol' => env('EXMENT_STORAGE_TEXT_ON_PCOL', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: a text cell whose JSON is null (D-3)
+    |--------------------------------------------------------------------------
+    |
+    | Only with storage_text_on_pcol on. Off (the default): a text cell whose JSON value is null (only a
+    | row written from outside Exment has one: every screen, the API and the import remove the key) is
+    | NULL in its typed column - "empty", not in "not equal", sorted first. The JSON side reads it as the
+    | text 'null'. On: the typed column holds the text 'null' (and value_original keeps the null), so the
+    | results are those of the JSON side; `php artisan exment:storage-text-collation` writes the rows
+    | written before.
+    |
+    */
+    'storage_json_null_as_text' => env('EXMENT_STORAGE_JSON_NULL_AS_TEXT', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: new tables without the JSON copy (physical only)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default of 8.0): a table created in typed columns from now on (the table screen, a template,
+    | a pack, Studio, MCP) keeps its single-valued columns in their typed
+    | columns and value_original only: no JSON copy is ever written (state cleaned). The tables a plugin
+    | creates do so only when its config.json says "storage_physical_only_ready": true (otherwise they keep
+    | the copy). The tables Exment itself makes (the system tables: users, organizations, mail templates,
+    | ...; the tables of its system template at the install and the update, such as information) always
+    | keep the copy.
+    | MySQL / MariaDB only (SQL Server keeps the copy). Off: a table created in typed columns
+    | keeps the JSON copy of every column (state physical_read), as before. Existing tables never change.
+    |
+    */
+    'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
+
+    /*
+    | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
+    | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
+    | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system
+    | tables; all: the system tables too. Never set it on a site.
+    */
+    'test_force_physical_only' => env('EXMENT_TEST_FORCE_PHYSICAL_ONLY', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -1896,6 +1997,25 @@ return [
     | them as before. A SaaS can set EXMENT_AI_ENABLE=false for tenants without the AI.
     */
     'ai_enable' => env('EXMENT_AI_ENABLE', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | The masking of the texts given to an AI (Services\Ai\AiMasking)
+    |--------------------------------------------------------------------------
+    |
+    | What is masked is set by the system administrator (the masking screen, admin/ai_masking);
+    | these settings of the operator are added to it:
+    | terms: words to mask, comma-separated or JSON {"word":"TYPE"}.
+    | labels: JSON {"顧客番号":"CUSTOMER_ID"}; the value written after the label is masked.
+    | patterns: JSON {"EMPLOYEE_ID":"/EMP-\\d{6}/"} (regexes with their delimiters).
+    | keep_region: an address keeps its prefecture and municipality; only the rest is masked.
+    */
+    'ai_masking_extra' => [
+        'terms' => env('EXMENT_AI_MASKING_TERMS'),
+        'labels' => env('EXMENT_AI_MASKING_LABELS'),
+        'patterns' => env('EXMENT_AI_MASKING_PATTERNS'),
+        'keep_region' => env('EXMENT_AI_MASKING_KEEP_REGION', true),
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -2532,6 +2652,9 @@ return [
             // mask globally - a user-defined table may well own a "token" column -
             // and this is the only screen that posts it as a credential.
             'auth/reset*' => ['token'],
+            // The masking of the texts given to an AI (admin/ai_masking): the words, labels and patterns
+            // are what a site does not want an AI to see, so they are not kept in the logs either.
+            'ai_masking' => ['terms', 'labels', 'patterns'],
         ],
 
         /*

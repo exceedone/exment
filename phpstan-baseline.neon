@@ -265,12 +265,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
 
 		-
-			message: '#^Unknown PHPDoc tag\: @phpstan\-ignore\-next\-lineAccess$#'
-			identifier: phpDoc.phpstanTag
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/ApiDataController.php
-
-		-
 			message: '#^Call to function method_exists\(\) with \$this\(Exceedone\\Exment\\Controllers\\Auth2factorController\) and ''clearLoginAttempts'' will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -627,12 +621,6 @@ parameters:
 		-
 			message: '#^Unable to resolve the template type TValue in call to function collect$#'
 			identifier: argument.templateType
-			count: 1
-			path: vendor/exceedone/exment/src/Controllers/PublicFormApiDataController.php
-
-		-
-			message: '#^Unknown PHPDoc tag\: @phpstan\-ignore\-next\-lineAccess$#'
-			identifier: phpDoc.phpstanTag
 			count: 1
 			path: vendor/exceedone/exment/src/Controllers/PublicFormApiDataController.php
 
@@ -2400,11 +2388,6 @@ parameters:
 			count: 1
 			path: vendor/exceedone/exment/src/Services/Dashboard/ColumnOptions.php
 
-		-
-			message: '#^Parameter \#1 \$sql of method Illuminate\\Database\\Eloquent\\Builder\<Illuminate\\Database\\Eloquent\\Model\>\:\:whereRaw\(\) expects Illuminate\\Contracts\\Database\\Query\\Expression\|literal\-string, non\-falsy\-string given\.$#'
-			identifier: argument.type
-			count: 1
-			path: vendor/exceedone/exment/src/Services/Dashboard/ColumnOptions.php
 
 		-
 			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'

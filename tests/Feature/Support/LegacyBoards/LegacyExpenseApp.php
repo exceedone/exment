@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowStatus;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
  * The page as it was before ISS03086 (all the rows read and added up in PHP), kept for the tests:
@@ -64,7 +65,7 @@ class LegacyExpenseApp
         // the claims of the month the viewer may read (the scope of the model)
         $month = [];
         $byDepartment = [];
-        foreach ($expenses->getValueModel()->query()->where('value->apply_date', '>=', $from->format('Y-m-d'))->where('value->apply_date', '<=', $to->format('Y-m-d'))->get() as $claim) {
+        foreach ($expenses->getValueModel()->query()->where(ValueKey::of($expenses, 'apply_date'), '>=', $from->format('Y-m-d'))->where(ValueKey::of($expenses, 'apply_date'), '<=', $to->format('Y-m-d'))->get() as $claim) {
             /** @var CustomValue $claim */
             $total = floatval($claim->getValue('total'));
             $month[intval($claim->id)] = $total;

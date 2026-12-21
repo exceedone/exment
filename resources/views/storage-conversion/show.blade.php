@@ -5,10 +5,37 @@
     // the steps back to JSON are offered while the conversion is unavailable too: a restore needs them (ISS00064 H-08)
     $backDisabled = '';
     // a text of the language for a code of the service; the code or the service's own text when there is none
-    $sc = function (string $group, $code, $fallback = null) {
+    $sc = function (string $group, $code, $fallback = null, array $params = []) {
         $key = 'storage_conversion.' . $group . '.' . $code;
-        return trans()->has('exment::exment.' . $key) ? exmtrans($key) : ($fallback ?? $code);
+        return trans()->has('exment::exment.' . $key) ? exmtrans($key, $params) : ($fallback ?? $code);
     };
+    // the database in the words of the user, for the advice of the preflight (no internal names on the screen)
+    $driverName = ['mysql' => 'MySQL 8', 'sqlsrv' => 'SQL Server', 'mariadb' => 'MariaDB'][$execution['driver'] ?? ''] ?? ($execution['driver'] ?? '');
+    // the advice of the driver says all there is: the service's own (English, developer) text is not shown
+    $plainCodes = ['driver_unverified', 'sqlsrv_no_exment_backup', 'orphan_staging_column', 'state_not_json'];
+    // a table that reads the typed columns needs no conversion: that is not a problem of the preflight (from 8.0 every new
+    // table is so), it is said in one sentence instead
+    $preflight = $status['preflight'] ?? ['eligible' => true, 'blockers' => [], 'warnings' => []];
+    $readsPhysical = $state === 'physical_read';
+    if ($readsPhysical) {
+        $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
+            return ($item['code'] ?? '') !== 'state_not_json';
+        }));
+    }
+    // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
+    $queueInline = !empty($execution['queue_inline']);
+    // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)
+    $jobPending = !empty($status['job']) && empty($status['failure']);
+    // the name of a state of the history in the language of the page (the code when there is none)
+    $stateText = function ($code) {
+        $key = 'storage_conversion.state_' . $code;
+        return trans()->has('exment::exment.' . $key) ? exmtrans($key) : $code;
+    };
+    // a column in the words of the user: its display name, with the column name (the CSV and the log use it) after it
+    $columnNames = [];
+    foreach ($table->custom_columns_cache as $customColumn) {
+        $columnNames[(string)$customColumn->column_name] = (string)$customColumn->column_view_name;
+    }
     $modeText = function ($mode) {
         return $mode === 'physical' ? exmtrans('custom_table.storage_mode_physical') : ($mode === 'json' ? exmtrans('custom_table.storage_mode_json') : $mode);
     };
@@ -17,7 +44,26 @@
 @include('exment::storage-conversion.execution', ['execution' => $execution])
 @include('exment::storage-conversion.sqlsrv-index-warning', ['mode' => $status['auto_index']['sqlsrv_index_mode'] ?? null])
 
+{{-- the tables of the page stay inside their box: on a wide screen the cells wrap, on a narrow one the table scrolls sideways --}}
+<style>
+    /* wide: the cells wrap and the table has the width of its box */
+    .sc-wrap { width: 100%; }
+    .sc-wrap th, .sc-wrap td { white-space: normal !important; overflow-wrap: anywhere; }
+    /* the table scrolls sideways inside this box; the box itself never makes the page wider (contain) */
+    .sc-scroll { display: block; width: 100%; max-width: 100%; overflow-x: auto !important; contain: inline-size; -webkit-overflow-scrolling: touch; }
+    /* narrow: the columns are not squeezed - the cells stay on one line and the table scrolls; a long text
+       (an error, a failure) wraps inside a width of its own */
+    @media (max-width: 991.98px) {
+        .sc-wrap { width: auto; min-width: 100%; }
+        .sc-wrap th, .sc-wrap td { white-space: nowrap !important; overflow-wrap: normal; }
+        .sc-wrap td.sc-long { white-space: normal !important; overflow-wrap: anywhere; min-width: 16em; max-width: 24em; }
+    }
+</style>
 <p><a href="{{ admin_url('storage_conversion') }}">&laquo; {{ exmtrans('storage_conversion.back') }}</a></p>
+
+@if(!empty($status['plugin_warning']))
+<div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
+@endif
 
 {{-- Status --}}
 <div class="box card p-3 mb-3">
@@ -29,14 +75,23 @@
             <dl class="row mb-0">
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_mode') }}</dt><dd class="col-sm-9">{{ $modeText($storage['mode']) }}</dd>
                 {{-- a state whose queued work is done says so (backfilled, verified); the state itself moves on the next action --}}
-                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt><dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>
+                <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_state') }}</dt>@if(!empty($status['failure']))
+                    {{-- a queued step failed and waits for "again": the state alone would read "in progress" (as on the list of tables) --}}
+                    <dd class="col-sm-9 sc-state sc-state-failed"><span class="text-danger">{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $status['failure']['step']), 'reason' => $sc('job_reason', $status['failure']['reason'])]) }}</span> <small class="text-muted">{{ $stateText($status['display_state'] ?? $state) }}</small></dd>
+                @else<dd class="col-sm-9 sc-state">{{ exmtrans('storage_conversion.state_' . ($status['display_state'] ?? $state)) }}</dd>@endif
                 <dt class="col-sm-3">{{ exmtrans('storage_conversion.col_generation') }}</dt><dd class="col-sm-9">{{ $storage['generation'] }}</dd>
             </dl>
+            {{-- asked for with typed columns and created as JSON: why (NewTableFallback), while it stays so --}}
+            @php $fallbackNote = \Exceedone\Exment\Services\Storage\NewTableFallback::note($table); @endphp
+            @if(!is_null($fallbackNote))
+                <div class="alert alert-warning mt-2 mb-0 exm-storage-fallback"><i class="fa fa-exclamation-triangle"></i> {{ $fallbackNote }}</div>
+            @endif
             {{-- the queued step: waiting for a worker or running (StorageJobProgress), with a hint after a while --}}
             @if(!empty($status['job']) && empty($status['failure']))
                 @php $job = $status['job']; @endphp
                 <p class="mt-2 mb-0 sc-job sc-job-{{ $job['phase'] }}"><i class="fa fa-spinner"></i>
-                    {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']), 'since' => date('Y-m-d H:i:s', $job['since'])]) }}</p>
+                    {{ exmtrans('storage_conversion.job_' . $job['phase'], ['step' => $sc('job_step', $job['step']),
+                        'since' => date($job['phase'] === 'queued' ? 'H:i' : 'Y-m-d H:i:s', $job['since']), 'ago' => max(0, intdiv(time() - (int)$job['since'], 60))]) }}</p>
                 @if($job['hint'] === 'waiting_worker')
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-waiting">{{ exmtrans('storage_conversion.job_hint_waiting_worker', ['minutes' => $job['minutes'], 'queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</div>
                 @elseif(in_array($job['hint'], ['stalled', 'not_queued', 'reserved_stale'], true))
@@ -62,26 +117,23 @@
     </div>
     <div class="box-body">
         <p class="text-muted">{{ exmtrans('storage_conversion.preflight_help') }}</p>
-        <p>{{ $status['preflight']['eligible'] ? exmtrans('storage_conversion.preflight_ok') : exmtrans('storage_conversion.preflight_blocked') }}</p>
+        @if($readsPhysical && empty($preflight['blockers']))
+        <p class="sc-reads-physical">{{ exmtrans('storage_conversion.preflight_physical') }}</p>
+        @else
+        <p>{{ $preflight['eligible'] ? exmtrans('storage_conversion.preflight_ok') : exmtrans('storage_conversion.preflight_blocked') }}</p>
+        @endif
         @foreach(['blockers', 'warnings'] as $kind)
-            @if(!empty($status['preflight'][$kind]))
+            @if(!empty($preflight[$kind]))
                 <h4 class="fs-6">{{ exmtrans('storage_conversion.' . $kind) }}</h4>
                 <ul>
-                    @foreach($status['preflight'][$kind] as $item)
-                        <li><code>{{ $item['code'] ?? '' }}</code>@if(!empty($item['column'])) ({{ $item['column'] }})@endif {{ $sc('blocker_text', $item['code'] ?? '', $item['message'] ?? '') }}@if(trans()->has('exment::exment.storage_conversion.blocker_text.' . ($item['code'] ?? '')) && !empty($item['message'])) <small class="text-muted">({{ $item['message'] }})</small>@endif</li>
+                    @foreach($preflight[$kind] as $item)
+                        @php $itemCode = (string)($item['code'] ?? ''); @endphp
+                        <li>@if(!empty($item['column'])) ({{ $item['column'] }})@endif {{ $sc('blocker_text', $itemCode, $item['message'] ?? '', ['driver' => $driverName]) }}@if(!in_array($itemCode, $plainCodes, true) && trans()->has('exment::exment.storage_conversion.blocker_text.' . $itemCode) && !empty($item['message'])) <small class="text-muted">({{ $item['message'] }})</small>@endif</li>
                     @endforeach
                 </ul>
             @endif
         @endforeach
-        {{-- the open points of the development: only where conversion is turned on (the system administrators of that site) --}}
-        @if($execution['available'] && !empty($status['preflight']['dependencies']))
-        <h4 class="fs-6">{{ exmtrans('storage_conversion.dependencies') }}</h4>
-        <ul>
-            @foreach($status['preflight']['dependencies'] as $code => $text)
-                <li><code>{{ $code }}</code> {{ $sc('dependency_text', $code, $text) }}</li>
-            @endforeach
-        </ul>
-        @endif
+        {{-- the open points of the development (ConversionEligibility::DEPENDENCIES) stay in the data, not on the screen --}}
     </div>
 </div>
 
@@ -95,8 +147,9 @@
             @php $failure = $status['failure']; @endphp
             <div class="alert alert-danger sc-job-failed">
                 <strong>{{ exmtrans('storage_conversion.job_failed', ['step' => $sc('job_step', $failure['step']), 'reason' => $sc('job_reason', $failure['reason'])]) }}</strong>
-                @if(!empty($failure['error']))<small class="text-muted">({{ $failure['error'] }})</small>@endif
                 @if(!empty($failure['at']))<div><small>{{ $failure['at'] }}</small></div>@endif
+                {{-- the internal name of the error, for the administrator who looks in the log: folded --}}
+                @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $failure['error'] }}</span></details>@endif
                 <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
                     <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
                     <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
@@ -106,7 +159,7 @@
         @if(empty($status['runs']))
             <p class="text-muted mb-0">{{ exmtrans('storage_conversion.no_runs') }}</p>
         @else
-        <table class="table">
+        <div class="sc-scroll"><table class="table sc-wrap">
             <thead><tr>
                 <th>{{ exmtrans('storage_conversion.col_run') }}</th><th>{{ exmtrans('storage_conversion.col_status') }}</th>
                 <th>{{ exmtrans('storage_conversion.col_checkpoint') }}</th><th>{{ exmtrans('storage_conversion.col_pending') }}</th>
@@ -120,16 +173,20 @@
                     <td>@if(!empty($status['failure']) && $run['status'] === 'running')<span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@else{{ $sc('status_text', $run['status']) }}@endif @if($run['result']) / {{ $sc('status_text', $run['result']) }}@endif</td>
                     <td>{{ $run['checkpoint_id'] }} / {{ $run['boundary_id'] }}</td>
                     <td>{{ $run['pending'] }}</td>
-                    <td><small>
+                    {{-- the counters with their names; the ones that are 0 are left out (the rows always), and the cell wraps --}}
+                    <td class="sc-run-counts sc-long" style="white-space: normal; min-width: 14em;"><small>
                         @foreach(['rows', 'written', 'unchanged', 'matched', 'deleted', 'pending_added', 'pending_resolved', 'batches'] as $c)
-                            {{ $c }}={{ $run['counts'][$c] ?? 0 }}
+                            @if($c === 'rows' || ($run['counts'][$c] ?? 0) > 0)
+                                <span style="display: inline-block; margin-right: .75em;">{{ $sc('count_text', $c) }}: {{ $run['counts'][$c] ?? 0 }}</span>
+                            @endif
                         @endforeach
                     </small></td>
-                    <td>@if($run['error'])<span class="text-danger">{{ $run['error'] }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>@endif</td>
+                    <td class="sc-long" style="white-space: normal;">@if($run['error'])<span class="text-danger">{{ \Illuminate\Support\Str::ucfirst($sc('job_reason', 'error')) }}</span> <small>{{ exmtrans('storage_conversion.error_recoverable') }}</small>
+                        <details class="sc-run-error-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $run['error'] }}</span></details>@endif</td>
                 </tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
         @endif
     </div>
 </div>
@@ -145,18 +202,87 @@
         @if(empty($status['l5_report']['l5']))
             <p>{{ exmtrans('storage_conversion.l5_none') }}</p>
         @else
-        <table class="table table-sm">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th>{{ exmtrans('storage_conversion.col_count') }}</th></tr></thead>
             <tbody>
             @foreach($status['l5_report']['l5'] as $column => $reasons)
                 @foreach($reasons as $reason => $count)
-                    <tr><td>{{ $column }}</td><td>{{ exmtrans('storage_conversion.reason_' . $reason) }}</td><td>{{ $count }}</td></tr>
+                    <tr><td>@if(($columnNames[$column] ?? '') !== ''){{ $columnNames[$column] }} <small class="text-muted">({{ $column }})</small>@else{{ $column }}@endif</td><td>{{ exmtrans('storage_conversion.reason_' . $reason) }}</td><td>{{ $count }}</td></tr>
+                @endforeach
+            @endforeach
+            </tbody>
+        </table></div>
+        @endif
+        <p><small>{{ exmtrans('storage_conversion.report_version') }}: <code>{{ $status['l5_report']['version'] }}</code></small></p>
+    </div>
+</div>
+@endif
+
+{{-- the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells) --}}
+@if(!empty($status['unfit']))
+@php
+    $unfit = $status['unfit'];
+@endphp
+<div class="box card p-3 mb-3 sc-unfit">
+    <div class="box-header with-border border-bottom pb-2 mb-3">
+        <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.unfit_title') }}</h3>
+    </div>
+    <div class="box-body">
+        @php
+            // before the backfill is done the rows are not all known yet (value_original is written by it)
+            $unfitUnknown = $state === 'dualwrite' || ($state === 'backfilling' && ($status['runs']['backfill']['status'] ?? null) !== 'completed');
+        @endphp
+        <p class="text-muted">@if(!$readsPhysical){{ exmtrans('storage_conversion.check_unfit_before') }} @endif{{ exmtrans('storage_conversion.unfit_help') }}</p>
+        @if($unfit['out_of_range_rows'] > 0)
+            <div class="alert alert-warning sc-unfit-out-of-range">{{ exmtrans('storage_conversion.unfit_out_of_range_rows', ['count' => $unfit['out_of_range_rows'] . ($unfit['complete'] ? '' : '+')]) }}</div>
+        @endif
+        @if(empty($unfit['groups']))
+            <p class="sc-unfit-{{ $unfitUnknown ? 'unknown' : 'none' }}">{{ exmtrans($unfitUnknown ? 'storage_conversion.unfit_unknown' : 'storage_conversion.unfit_none') }}</p>
+        @else
+        <div class="table-responsive">
+        {{-- fixed layout and wrapping cells: the explanation of a range is long, and the count and the ids stay on the screen --}}
+        <table class="table table-sm sc-unfit-table" style="table-layout: fixed; width: 100%;">
+            <thead><tr><th style="width: 20%;">{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_reason') }}</th><th style="width: 5em;">{{ exmtrans('storage_conversion.col_count') }}</th><th style="width: 24%;">{{ exmtrans('storage_conversion.col_rows') }}</th></tr></thead>
+            <tbody>
+            @foreach($unfit['groups'] as $column => $reasons)
+                @foreach($reasons as $reason => $group)
+                    @php
+                        $range = $reason === 'out_of_range' && isset($unfit['types'][$column]) ? \Exceedone\Exment\Services\Storage\UnfitCells::rangeText($unfit['types'][$column]) : null;
+                    @endphp
+                    <tr>
+                        <td style="white-space: normal; overflow-wrap: anywhere;">@if(($columnNames[$column] ?? '') !== ''){{ $columnNames[$column] }} <small class="text-muted">({{ $column }})</small>@else{{ $column }}@endif</td>
+                        <td style="white-space: normal; overflow-wrap: anywhere;">{{ exmtrans('storage_conversion.reason_' . $reason) }}
+                            @if($range)
+                                <div class="small text-muted sc-unfit-range" style="white-space: normal;">{{ exmtrans('storage_conversion.' . $range[0], $range[1]) }} {{ exmtrans('storage_conversion.unfit_effect') }}</div>
+                            @endif
+                        </td>
+                        <td>{{ $group['count'] }}</td>
+                        <td class="sc-unfit-ids" style="white-space: normal; overflow-wrap: anywhere;">
+                            @foreach($group['ids'] as $rowId => $deleted)
+                                @if($deleted)
+                                    <span class="text-muted">{{ $rowId }} ({{ exmtrans('storage_conversion.unfit_deleted') }})</span>
+                                @else
+                                    <a href="{{ admin_urls('data', $table->table_name, $rowId) }}" target="_blank" rel="noopener">{{ $rowId }}</a>
+                                @endif
+                            @endforeach
+                            @if($group['count'] > count($group['ids']))
+                                <span class="text-muted">{{ exmtrans('storage_conversion.unfit_more', ['count' => $group['count'] - count($group['ids'])]) }}</span>
+                            @endif
+                        </td>
+                    </tr>
                 @endforeach
             @endforeach
             </tbody>
         </table>
+        </div>
         @endif
-        <p><small>{{ exmtrans('storage_conversion.report_version') }}: <code>{{ $status['l5_report']['version'] }}</code></small></p>
+        @if(!$unfit['complete'])
+            <p class="text-muted">{{ exmtrans('storage_conversion.unfit_partial', ['count' => \Exceedone\Exment\Services\Storage\UnfitCells::PAGE_SCAN_LIMIT]) }}</p>
+        @endif
+        <p><a href="{{ $actionBase }}/unfit_rows" class="sc-unfit-csv" target="_blank" rel="noopener" download><i class="fa fa-download"></i> {{ exmtrans('storage_conversion.unfit_csv') }}</a></p>
+        @if($status['l5_report'])
+            <p><small class="text-muted">{{ exmtrans('storage_conversion.unfit_not_in_version') }}</small></p>
+        @endif
     </div>
 </div>
 @endif
@@ -183,7 +309,10 @@
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
-                <button type="submit" class="btn btn-default" {{ $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
+                <button type="submit" class="btn btn-default" {{ ($queueInline || $jobPending) ? 'disabled' : $disabled }}><i class="fa fa-database"></i> {{ exmtrans('storage_conversion.action_provision') }}</button>
+                @if($queueInline)
+                <p class="text-muted mt-2 mb-0 sc-provision-needs-worker">{{ exmtrans('storage_conversion.queue_worker_required', ['queues' => $execution['worker_queues'] ?? 'exment-storage,default']) }}</p>
+                @endif
             </form>
         @endif
         {{-- the typed columns are being added: the next step comes when every one is there (ISS00064) --}}
@@ -192,7 +321,7 @@
             {{-- a provision that stopped (failed, or no progress): its columns can be dropped and the table returned to JSON --}}
             @if(!empty($status['failure']) || in_array($status['job']['hint'] ?? null, ['stalled', 'reserved_stale'], true))
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger">{{ csrf_field() }}
-                <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
+                <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_stopped_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" autocomplete="off" required>
                 <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
             </form>
@@ -203,6 +332,8 @@
                 <button type="submit" class="btn btn-primary" {{ $disabled }}><i class="fa fa-play"></i> {{ exmtrans('storage_conversion.action_dualwrite') }}</button>
             </form>
             <div class="sc-danger-zone"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.danger_zone') }}</div>
+            {{-- the way back to JSON is two steps after a cancel: the cleanup, then the deprovision --}}
+            <p class="sc-steps-back-to-json">{{ exmtrans('storage_conversion.steps_back_to_json') }}</p>
             <form method="POST" action="{{ $actionBase }}/cleanup" class="mb-3 sc-action--warn sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.cleanup_help') }}</p>
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
@@ -210,8 +341,13 @@
             </form>
             <form method="POST" action="{{ $actionBase }}/deprovision" class="mb-3 sc-action--danger sc-confirm-form">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.deprovision_help') }}</p>
+                {{-- after a cancel the typed columns still hold values until the cleanup of this generation finished: the
+                     server would refuse, so the button waits for the cleanup and says why --}}
+                @if(!empty($status['cleanup_needed']))
+                <div class="alert alert-warning sc-deprovision-after-cleanup">{{ exmtrans('storage_conversion.deprovision_after_cleanup') }}</div>
+                @endif
                 <input type="text" name="confirm_table_name" class="form-control mb-2" placeholder="{{ $table->table_name }}" data-confirm-value="{{ $table->table_name }}" autocomplete="off" required>
-                <button type="submit" class="btn btn-danger" {{ $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
+                <button type="submit" class="btn btn-danger" {{ !empty($status['cleanup_needed']) ? 'disabled' : $backDisabled }}><i class="fa fa-trash"></i> {{ exmtrans('storage_conversion.action_deprovision') }}</button>
             </form>
             <script>
                 // The button stays locked until the exact table name is typed; the server still validates it.
@@ -240,6 +376,7 @@
             </form>
         @endif
         @if(in_array($state, ['backfilling', 'verifying', 'physical_read'], true))
+            @if(!$readsPhysical)<p class="text-muted mb-1">{{ exmtrans('storage_conversion.check_unfit_before') }}</p>@endif
             <form method="POST" action="{{ $actionBase }}/verify" class="mb-3">{{ csrf_field() }}
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_verify') }}</button>
             </form>
@@ -276,13 +413,18 @@
                 <p class="text-muted">{{ exmtrans('storage_conversion.cancel_initialize_help') }}</p>
                 <button type="submit" class="btn btn-warning" {{ $disabled }}>{{ exmtrans('storage_conversion.action_cancel_initialize') }}</button>
             </form>
+            @if(\Exceedone\Exment\Services\Storage\StuckInitialization::isStuck($table))
+                <p class="text-muted" id="sc-initializing-stuck">{{ exmtrans('storage_conversion.initializing_stuck_help', ['minutes' => \Exceedone\Exment\Services\Storage\StuckInitialization::DEFAULT_MINUTES]) }}
+                    <code>php artisan exment:storage-release {{ $table->table_name }}</code></p>
+            @endif
         @endif
         @if($state === 'physical_read')
             <form method="POST" action="{{ $actionBase }}/reconcile" class="mb-3">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.reconcile_help') }}</p>
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_reconcile') }}</button>
             </form>
-            @if(empty($status['runs']))
+            {{-- only a table created as physical (initialized), not one that was converted --}}
+            @if(!empty($status['created_physical']))
                 <p class="text-muted">{{ exmtrans('storage_conversion.direct_physical_help') }}</p>
             @endif
             <form method="POST" action="{{ $actionBase }}/rollback" class="mb-3 sc-action--warn">{{ csrf_field() }}
@@ -322,14 +464,14 @@
             <p>{{ exmtrans('storage_conversion.auto_index_budget') }}: {{ $ai['existing'] }} / {{ $ai['limit'] }} ({{ exmtrans('storage_conversion.auto_index_engine_max') }} {{ $ai['engine_max'] }})</p>
         @endif
         @if(!empty($ai['candidates']))
-        <table class="table table-sm">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <thead><tr><th>{{ exmtrans('storage_conversion.col_column') }}</th><th>{{ exmtrans('storage_conversion.col_index') }}</th><th>{{ exmtrans('storage_conversion.col_status') }}</th></tr></thead>
             <tbody>
             @foreach($ai['candidates'] as $c)
                 <tr><td>{{ $c['column'] }}</td><td>{{ $c['index_name'] }}</td><td>{{ exmtrans('storage_conversion.index_' . $c['status']) }}</td></tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
         @endif
         @if(!empty($status['index_outcomes']))
         <h4 class="fs-6">{{ exmtrans('storage_conversion.auto_index_outcomes') }}</h4>
@@ -355,13 +497,28 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.lifecycle') }}</h3>
     </div>
     <div class="box-body table-responsive">
-        <table class="table table-sm">
+        <div class="sc-scroll"><table class="table table-sm sc-wrap">
             <tbody>
             @foreach($status['transitions'] as $t)
-                <tr><td>{{ $t['created_at'] }}</td><td>{{ $t['from_state'] }} &rarr; {{ $t['to_state'] }}</td><td>{{ $t['from_generation'] }} &rarr; {{ $t['to_generation'] }}</td></tr>
+                <tr><td>{{ $t['created_at'] }}</td>
+                    <td @if(($t['operation'] ?? null) === 'job_failed') class="sc-long" @endif>
+                        @if(($t['operation'] ?? null) === 'job_failed')
+                            {{-- a step that failed, and "again": the state did not change --}}
+                            {{ $stateText($t['to_state']) }}: <span class="text-danger">{{ exmtrans('storage_conversion.job_failed_short') }}</span>@if(!empty($t['step'])) ({{ $sc('job_step', $t['step']) }})@endif
+                        @elseif(($t['operation'] ?? null) === 'job_retried')
+                            {{-- the step was queued once more (the words of the "again" button are for the button only) --}}
+                            {{ $stateText($t['to_state']) }}: <i class="fa fa-repeat" aria-hidden="true"></i>@if(!empty($t['step'])) {{ $sc('job_step', $t['step']) }}@endif
+                        @elseif(($t['operation'] ?? null) === 'cells_repaired')
+                            {{-- exment:storage-clean --repair (--take) wrote cells of rows: the state did not change --}}
+                            {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.cells_repaired_short') }}
+                        @else
+                            {{ $stateText($t['from_state']) }} &rarr; {{ $stateText($t['to_state']) }}
+                        @endif
+                    </td>
+                    <td>{{ $t['from_generation'] }} &rarr; {{ $t['to_generation'] }}</td></tr>
             @endforeach
             </tbody>
-        </table>
+        </table></div>
     </div>
 </div>
 @endif

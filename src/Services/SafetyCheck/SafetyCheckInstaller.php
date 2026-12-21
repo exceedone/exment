@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Line\LineInstaller;
+use Exceedone\Exment\Services\Storage\ValueKey;
 
 class SafetyCheckInstaller
 {
@@ -152,6 +153,10 @@ class SafetyCheckInstaller
         }
         static::markSystem($table);
         LineInstaller::markSystemColumns($table, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_EVENT]);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     /**
@@ -192,6 +197,10 @@ class SafetyCheckInstaller
         static::ensureColumns($table, static::answerColumns());
         static::markSystem($table);
         LineInstaller::markSystemColumns($table, static::OWNED_MARKERS[SafetyCheckDefine::TABLE_ANSWER]);
+        // made now: the storage of the new tables of the site (8.0: typed columns on a new site)
+        if (!isset($existing)) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::applyToNewSystemTable($table);
+        }
     }
 
     /** The order of the menu at the top, on a site without the group "hr" (50): right after it. */
@@ -288,13 +297,13 @@ class SafetyCheckInstaller
 
         if (CustomTable::getEloquent('line_flex_template')) {
             getModelName('line_flex_template')::withoutGlobalScopes()
-                ->where('value->flex_key', static::FLEX_KEY)
+                ->where(ValueKey::of('line_flex_template', 'flex_key'), static::FLEX_KEY)
                 ->forceDelete();
         }
 
         if (CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)) {
             getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-                ->where('value->mail_key_name', MailKeyName::SAFETY_CHECK_MAIL)
+                ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::SAFETY_CHECK_MAIL)
                 ->forceDelete();
         }
 
@@ -311,7 +320,7 @@ class SafetyCheckInstaller
     public static function ensureFlexTemplate(): void
     {
         $existing = getModelName('line_flex_template')::withoutGlobalScopes()
-            ->where('value->flex_key', static::FLEX_KEY)->first();
+            ->where(ValueKey::of('line_flex_template', 'flex_key'), static::FLEX_KEY)->first();
         if ($existing) {
             return;
         }
@@ -329,7 +338,7 @@ class SafetyCheckInstaller
     public static function ensureMailTemplate(): void
     {
         $existing = getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-            ->where('value->mail_key_name', MailKeyName::SAFETY_CHECK_MAIL)->first();
+            ->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::SAFETY_CHECK_MAIL)->first();
         if ($existing) {
             return;
         }

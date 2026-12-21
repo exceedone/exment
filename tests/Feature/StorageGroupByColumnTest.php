@@ -106,16 +106,63 @@ class StorageGroupByColumnTest extends FeatureTestBase
     }
 
     /**
-     * A string column groups by the generated index column of the JSON shadow, as before the conversion. That is
-     * deliberate (D-6): the typed string is utf8mb4_unicode_ci, the generated index column utf8mb3_general_ci,
-     * so grouping by the typed column would put values together that the JSON-era statement keeps apart.
-     * This test pins the behavior until the collation is decided; it is not a statement that it is right.
+     * A string column (D-6): with exment.storage_text_on_pcol on (the default) it groups by its typed column, created
+     * with the collation of its generated index column (PhysicalTextSearch), so the groups are those of the JSON side;
+     * with it off, by the generated index column of the JSON shadow, as before.
      */
-    public function testAStringColumnKeepsTheIndexColumnOfTheShadowUntilTheCollationIsDecided(): void
+    public function testAStringColumnGroupsByItsTypedColumnWithTheSwitchOn(): void
     {
         [$table, $c] = $this->convertedTable();
+        if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::enabled()) {
+            // the typed column is read once it has its index (the index job, or ensureSearchIndexes); until then the
+            // generated index column, with its index and the same groups
+            $sql = $this->groupBySql($table, $c['status'], $c['amount']);
+            if (!\Exceedone\Exment\Services\Storage\PhysicalTextSearch::indexed($table, PhysicalNaming::stagingColumn($c['status']))) {
+                $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql, 'no index on the typed column yet');
+            }
+            app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->ensureSearchIndexes($table);
+            System::clearRequestSession();
+            $sql = $this->groupBySql($table, $c['status'], $c['amount']);
+            $this->assertStringContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
+            $this->assertStringNotContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
+        }
+
+        config(['exment.storage_text_on_pcol' => false]);
         $sql = $this->groupBySql($table, $c['status'], $c['amount']);
         $this->assertStringContainsString(strtolower($c['status']->getIndexColumnName()), $sql);
         $this->assertStringNotContainsString(strtolower(PhysicalNaming::stagingColumn($c['status'])), $sql);
+    }
+
+    /**
+     * The GROUP BY of a table with typed columns on MariaDB does not read the index of deleted_at alone
+     * (SummaryIndexHint; 100,000 rows, MariaDB 10.11, 2026-12-19: 3,395 ms -> 2,168 ms), and gives the same rows as
+     * without the hint. MySQL: as before.
+     */
+    public function testTheGroupByIgnoresTheIndexOfDeletedAtOnMariaDB(): void
+    {
+        [$table, $c] = $this->convertedTable();
+        \Exceedone\Exment\Services\Storage\StorageListIndexHint::forget();
+        $index = \Exceedone\Exment\Services\Storage\StorageListIndexHint::deletedAtIndex(getDBTableName($table));
+        $this->assertNotNull($index, 'the value table keeps the index of deleted_at alone after the conversion');
+        $sql = $this->groupBySql($table, $c['day'], $c['amount'], ['view_group_condition' => 'ym']);
+        $hint = 'ignore index (' . strtolower($index) . ')';
+        if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() !== 'mariadb') {
+            $this->assertStringNotContainsString('ignore index', $sql, 'MySQL: as before');
+            return;
+        }
+        // the chart ran it (groupBySql): the statement with the hint is valid on the table with typed columns
+        $this->assertStringContainsString($hint, $sql);
+
+        // the same groups with and without the hint
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_kind_type', ViewKindType::AGGREGATE)->orderByDesc('id')->firstOrFail();
+        $hinted = $view->getQuery($table->getValueQuery());
+        $plain = $view->getQuery($table->getValueQuery());
+        $this->assertInstanceOf(\Illuminate\Database\Eloquent\Builder::class, $hinted);
+        $this->assertInstanceOf(\Illuminate\Database\Eloquent\Builder::class, $plain);
+        $plain->getQuery()->indexHint = null;
+        $rows = fn ($query) => $query->toBase()->get()->map(fn ($r) => (array)$r)->all();
+        $without = $rows($plain);
+        $this->assertCount(2, $without, 'two months: ' . json_encode($without));
+        $this->assertSame($without, $rows($hinted));
     }
 }

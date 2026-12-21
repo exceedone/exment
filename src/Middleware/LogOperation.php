@@ -310,7 +310,12 @@ class LogOperation extends BaseLogOperation
         $columns = static::getHideColumns();
         foreach (static::getHideColumnsByUri() as $pattern => $keys) {
             // "oauth/*" also under the API's own prefix (EXMENT_API_ROUTE_PREFIX, ISS03105)
-            foreach (\Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($pattern) as $full) {
+            $patterns = \Exceedone\Exment\Services\Site\RoutePrefixes::requestPatterns($pattern);
+            // "/oauth/token" without the prefix (v7's URL, kept for the API clients) is masked as "<api>/oauth/token"
+            if (\Exceedone\Exment\Services\Site\RoutePrefixes::isLegacyOAuthTokenPath($path)) {
+                $patterns[] = trim($pattern, '/');
+            }
+            foreach ($patterns as $full) {
                 if (Str::is($full, trim($path, '/'))) {
                     $columns = array_merge($columns, (array)$keys);
                     break;

@@ -63,6 +63,35 @@ class TemplateImporter
     /** @var string|null storage mode of the tables this import creates ('physical' or null/'json'); see storageModeOfImport() */
     protected $storageMode = null;
 
+    /** @var string|null the uuid of the plugin the tables this import creates are made for (PluginTableStorage) */
+    protected $creatorPlugin = null;
+
+    /**
+     * The plugin the tables this import creates are made for (the templates in the zip of a plugin). Without it, the
+     * plugin whose class called the import, if any.
+     */
+    public function setCreatorPlugin(?string $pluginUuid): self
+    {
+        $this->creatorPlugin = $pluginUuid;
+        return $this;
+    }
+
+    /**
+     * @var bool|null whether the tables this import creates in typed columns keep no JSON copy (CLEANED); null: as the
+     *                code that imports is (PhysicalOnlyDefault::forCaller: the site, or the config.json of a plugin)
+     */
+    protected $physicalOnly = null;
+
+    /**
+     * Whether the tables this import creates in typed columns keep no JSON copy of their single-valued columns (the
+     * templates in the zip of a plugin: PhysicalOnlyDefault::forPluginConfig of its config.json). Null: the default.
+     */
+    public function setPhysicalOnly(?bool $physicalOnly): self
+    {
+        $this->physicalOnly = $physicalOnly;
+        return $this;
+    }
+
     /** @var array<string, string> notes for the administrator about the storage of the tables created, by table name */
     protected $storageNotes = [];
 
@@ -87,12 +116,121 @@ class TemplateImporter
 
     /**
      * The mode of the tables this import creates: the explicit setter, else the submitted form field,
-     * else EXMENT_STORAGE_NEW_TABLE_MODE (NewTableStorage: every way into import() - the screen, the console,
-     * the packs, MCP, the templates of plugins - follows the same setting).
+     * else the default of the site (NewTableStorage: every way into import() - the screen, the console,
+     * the packs, MCP - follows the same setting). The tables a plugin creates (called by a class of a plugin, or the
+     * templates in the zip of a plugin) follow that setting only when the plugin says it is ready for the typed columns
+     * ("storage_column_ready": true in its config.json) or asks for NewTableStorage::SITE_DEFAULT; otherwise JSON.
      */
     protected function storageModeOfImport(): string
     {
+        // a plugin asked for the default of the site
+        if ($this->storageMode === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT) {
+            return \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode();
+        }
+        // the tables a plugin creates (its setup, its upgrade): JSON unless its config.json says it is ready for the
+        // typed columns - a plugin that cannot be checked may write the JSON of its own tables straight (ISS00064 D-7)
+        if (is_null($this->storageMode) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+            return \Exceedone\Exment\Services\Storage\NewTableStorage::forCallingPlugin() === \Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT
+                ? \Exceedone\Exment\Services\Storage\NewTableStorage::defaultMode()
+                : \Exceedone\Exment\Enums\StorageMode::JSON;
+        }
         return \Exceedone\Exment\Services\Storage\NewTableStorage::resolve($this->storageMode ?? request()->input('storage_mode_request'));
+    }
+
+    /**
+     * A template imported again (or the update of a pack) must not change the type of a column of a table whose values
+     * are in typed columns (PhysicalColumnLifecycle refuses it): checked for the whole template first, so that the
+     * import stops before anything is written, with what to do.
+     *
+     * @param array<string, mixed> $json
+     * @throws \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException
+     */
+    public static function assertNoTypeChangeOnTypedTables(array $json): void
+    {
+        if (!\Exceedone\Exment\Services\Storage\TableStorage::installed()) {
+            return;
+        }
+        foreach ((array)array_get($json, 'custom_tables', []) as $tableJson) {
+            if (!is_array($tableJson) || is_nullorempty(array_get($tableJson, 'table_name'))) {
+                continue;
+            }
+            $table = CustomTable::getEloquent(strval(array_get($tableJson, 'table_name')));
+            if (!($table instanceof CustomTable) || \Exceedone\Exment\Services\Storage\TableStorage::fresh($table)->isJson()) {
+                continue;
+            }
+            foreach ((array)array_get($tableJson, 'custom_columns', []) as $columnJson) {
+                if (!is_array($columnJson) || !array_key_exists('column_type', $columnJson) || is_nullorempty(array_get($columnJson, 'column_name'))) {
+                    continue;
+                }
+                $column = \Exceedone\Exment\Model\CustomColumn::getEloquent(strval($columnJson['column_name']), $table);
+                if (isset($column) && strval($columnJson['column_type']) !== strval($column->column_type)) {
+                    $message = \Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle::typeChangeRefusal($column, strval($column->column_type), strval($columnJson['column_type']))
+                        . ' ' . strval(exmtrans('custom_column.storage_type_change_refused_import'));
+                    throw new \Exceedone\Exment\Exceptions\StorageTypeChangeRefusedException($message, [
+                        'table' => $table->table_name,
+                        'column' => $column->column_name,
+                        'reason' => 'a template would change the type of a column of a typed table',
+                    ]);
+                }
+            }
+        }
+    }
+
+    /**
+     * Claim the tables this import CREATED to be made physical, right after the transaction that made them (their
+     * columns are finished afterwards): their data is closed until initializeCreatedAsPhysical() publishes them, so a
+     * request that writes a row meanwhile waits (503 with Retry-After) instead of leaving the table JSON. System tables
+     * are not claimed (NewTableStorage::apply decides them).
+     *
+     * @param array<int, string> $table_names
+     * @param bool $byExment the tables of a template of Exment itself (the system template at the install and the
+     *                       update, the system performance log): they keep the JSON copy in 8.0.0, as the system tables
+     */
+    protected function claimCreatedAsPhysical(array $table_names, bool $byExment = false): void
+    {
+        if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
+            return;
+        }
+        $initializer = app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class);
+        if (!$initializer->isOffered()) {
+            return;
+        }
+        foreach ($table_names as $table_name) {
+            $table = static::createdTable($table_name);
+            // a system table: only while it is new, decided by NewTableStorage::apply
+            if (\Exceedone\Exment\Services\Storage\ConversionEligibility::isSystemTable($table)) {
+                continue;
+            }
+            $initializer->claimNew($table, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
+        }
+        System::clearCache();
+    }
+
+    /**
+     * A table this import has just created, read from the database (not the cache of the tables, which may hold the
+     * list from before the import): never skipped. Not found: an error.
+     *
+     * @throws \Exceedone\Exment\Exceptions\StorageConversionException
+     */
+    protected static function createdTable(string $table_name): CustomTable
+    {
+        System::clearCache();
+        $table = CustomTable::query()->where('table_name', $table_name)->first();
+        if (!($table instanceof CustomTable)) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException('the table ' . $table_name . ' made by this import was not found', ['table' => $table_name]);
+        }
+        return $table;
+    }
+
+    /** Whether the tables this import creates in typed columns keep no JSON copy (null: as the caller is). */
+    protected function physicalOnlyOf(bool $byExment): ?bool
+    {
+        // the tables Exment itself makes (its system template: information, ...) keep the copy in 8.0.0; only the tables
+        // the users make (the screen, the templates and packs they import, Studio, MCP, plugins that say so) do not
+        if ($byExment) {
+            return \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForSystemTables();
+        }
+        return $this->physicalOnly ?? \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forCaller();
     }
 
     /**
@@ -101,25 +239,35 @@ class TemplateImporter
      * into a table whose schema is not ready; the table stays initializing and is resumed on the conversion screen.
      *
      * @param array<int, string> $table_names
+     * @param bool $byExment the tables of a template of Exment itself
      */
-    protected function initializeCreatedAsPhysical(array $table_names): void
+    protected function initializeCreatedAsPhysical(array $table_names, bool $byExment = false): void
     {
         if (empty($table_names) || $this->storageModeOfImport() !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
             return;
         }
         if (!app(\Exceedone\Exment\Services\Storage\PhysicalTableInitializer::class)->isOffered()) {
-            throw new \Exceedone\Exment\Exceptions\StorageConversionException(exmtrans('custom_table.storage_mode_unavailable'), []);
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException(\Exceedone\Exment\Services\Storage\ConversionSwitch::unavailableMessage('custom_table.storage_mode_unavailable'), []);
         }
+        // every table is initialized even when one fails; the first failure is thrown at the end (a table whose
+        // initialization failed is released by NewTableStorage::apply: a JSON table that takes rows)
+        $failure = null;
         foreach ($table_names as $table_name) {
-            $table = CustomTable::getEloquent($table_name);
-            if (!($table instanceof CustomTable)) {
+            // a system table too (8.0): only while it is new and empty, and it stays JSON when it cannot be initialized
+            try {
+                $table = static::createdTable($table_name);
+                $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor(), $this->physicalOnlyOf($byExment));
+            } catch (\Throwable $ex) {
+                $failure = $failure ?? $ex;
                 continue;
             }
-            // R6: system tables stay JSON (NewTableStorage::apply)
-            $note = \Exceedone\Exment\Services\Storage\NewTableStorage::apply($table, \Exceedone\Exment\Enums\StorageMode::PHYSICAL, \Exceedone\Exment\Services\Storage\NewTableStorage::actor());
             if (isset($note)) {
                 $this->storageNotes[$table_name] = $note;
             }
+        }
+        System::clearCache();
+        if (!is_null($failure)) {
+            throw $failure;
         }
     }
     /**
@@ -882,9 +1030,34 @@ class TemplateImporter
     {
         System::clearCache();
         TemplateSuuids::reset();
+        // an update that would change the type of a column of a typed table stops here, before anything is written
+        // (the change itself is refused for the column, but the columns before it would be saved already)
+        if ($is_update) {
+            static::assertNoTypeChangeOnTypedTables($json);
+        }
+
+        // a column type Exment does not know: refused before anything is made (a table half made by it would stay).
+        // Not for a template that carries plugins: their column types are known once they are installed, after the tables
+        $knownTypesOnly = is_nullorempty(array_get($json, TemplatePlugins::CONFIG_KEY));
+        foreach ($knownTypesOnly ? (array)array_get($json, 'custom_tables', []) : [] as $tableJson) {
+            foreach ((array)array_get((array)$tableJson, 'custom_columns', []) as $columnJson) {
+                $columnType = array_get((array)$columnJson, 'column_type');
+                if (!is_nullorempty($columnType) && \Exceedone\Exment\ColumnItems\CustomItem::findItemClass(strval($columnType)) === false) {
+                    throw new \Exceedone\Exment\Exceptions\TemplateRefusedException(strval(exmtrans('template.unknown_column_type', [
+                        'type' => strval($columnType),
+                        'column' => strval(array_get((array)$columnJson, 'column_name')),
+                        'table' => strval(array_get((array)$tableJson, 'table_name')),
+                    ])), []);
+                }
+            }
+        }
 
         $createdTableNames = [];
-        \ExmentDB::transaction(function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
+        // the tables to be made physical are inserted closed to their data until they are initialized at the end
+        // (NewTableStorage::claimNewRows): no request ever sees them as JSON tables that take rows
+        $claim = $this->storageModeOfImport() === \Exceedone\Exment\Enums\StorageMode::PHYSICAL;
+        $physicalOnly = $claim ? boolval($this->physicalOnlyOf(boolval($system_flg))) : false;
+        $transaction = function () use ($json, $system_flg, $is_update, $fromExcel, &$createdTableNames) {
             // tables for default form and views
             $createDefaultTables = [];
 
@@ -1048,28 +1221,55 @@ class TemplateImporter
                 CustomForm::getDefault($createDefaultTable);
                 CustomView::getAllData($createDefaultTable);
             }
-        });
-
-        // after transaction, execute create table etc
-        foreach (array_get($json, "custom_tables", []) as $table) {
-            $obj = CustomTable::getEloquent(array_get($table, 'table_name'))->importSaved($table);
-
-            if (array_key_exists('custom_columns', $table)) {
-                foreach (array_get($table, 'custom_columns') as $column) {
-                    CustomColumn::getEloquent(array_get($column, 'column_name'), $obj)->importSaved($column);
-                }
-            }
+        };
+        if ($claim) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::claimNewRows($physicalOnly, function () use ($transaction) {
+                \ExmentDB::transaction($transaction);
+            });
+        } else {
+            \ExmentDB::transaction($transaction);
         }
 
-        // patch use_label_flg
-        \Artisan::call('exment:patchdata', ['action' => 'use_label_flg']);
-        \Artisan::call('exment:patchdata', ['action' => 'form_column_row_no']);
+        // a failure from here on (the tables exist, some are claimed for their initialization) releases the new tables
+        // that are still closed to their data (NewTableStorage::release: back to JSON tables that take rows), so a
+        // failed import never leaves a table that refuses all data; the error goes on to the screen
+        try {
+            // the new tables to be made physical are closed to their data from now on, until they are initialized below
+            // (a row written meanwhile by a request would make the initialization refuse the table: it would stay JSON)
+            $this->claimCreatedAsPhysical($createdTableNames, boolval($system_flg));
 
-        TemplateSuuids::reset();
-        System::clearCache();
+            // after transaction, execute create table etc
+            foreach (array_get($json, "custom_tables", []) as $table) {
+                $obj = CustomTable::getEloquent(array_get($table, 'table_name'))->importSaved($table);
 
-        // tables created as physical: the schema is complete here, before any data of the template is loaded
-        $this->initializeCreatedAsPhysical($createdTableNames);
+                if (array_key_exists('custom_columns', $table)) {
+                    foreach (array_get($table, 'custom_columns') as $column) {
+                        CustomColumn::getEloquent(array_get($column, 'column_name'), $obj)->importSaved($column);
+                    }
+                }
+            }
+
+            // patch use_label_flg
+            \Artisan::call('exment:patchdata', ['action' => 'use_label_flg']);
+            \Artisan::call('exment:patchdata', ['action' => 'form_column_row_no']);
+
+            TemplateSuuids::reset();
+            System::clearCache();
+
+            // the plugin the new tables are made for: the page of the conversion warns about them when it is not ready
+            $creator = $this->creatorPlugin;
+            if (is_null($creator) && \Exceedone\Exment\Services\Storage\NewTableStorage::calledFromPlugin()) {
+                $plugin = \Exceedone\Exment\Services\Storage\PluginTableStorage::callingPlugin();
+                $creator = $plugin ? strval($plugin->uuid) : null;
+            }
+            \Exceedone\Exment\Services\Storage\PluginTableStorage::recordCreator($createdTableNames, $creator);
+
+            // tables created as physical: the schema is complete here, before any data of the template is loaded
+            $this->initializeCreatedAsPhysical($createdTableNames, boolval($system_flg));
+        } catch (\Throwable $ex) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::release($createdTableNames);
+            throw $ex;
+        }
     }
 
     // @phpstan-ignore-next-line

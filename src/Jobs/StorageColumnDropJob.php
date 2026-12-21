@@ -2,7 +2,6 @@
 
 namespace Exceedone\Exment\Jobs;
 
-use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
@@ -79,7 +78,7 @@ class StorageColumnDropJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             return;
         }
         $storage = TableStorage::fresh($table);
-        if ($storage->state() !== StorageState::PHYSICAL_READ || $storage->mode() !== StorageMode::PHYSICAL) {
+        if (!\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::isSettled($storage)) {
             return; // the table is not reading physical any more: nothing of this column is left to drop here
         }
         // the generation is not compared: it changes with every transition; the owner test below is what protects a column.

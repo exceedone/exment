@@ -56,6 +56,7 @@ class AiMaskingMcpTest extends ApiTestBase
         System::features([Features::MCP => ['enabled' => false], Features::API_KEYS => ['enabled' => false], McpLogs::FEATURE => ['enabled' => false]]);
         System::clearCache();
         AiMasking::reset();
+        AiMasking::forgetSettingShownWhen('test');
         Features::reset();
         config($this->kept);
         parent::tearDown();
@@ -151,8 +152,28 @@ class AiMaskingMcpTest extends ApiTestBase
         AiMasking::reset();
         $settings = AiMasking::settings();
         $this->assertTrue($settings['enabled']);
-        $this->assertSame([AiMasking::CREDIT_CARD, AiMasking::MY_NUMBER, AiMasking::BANK_ACCOUNT], $settings['off']);
+        $this->assertSame(array_values(array_diff(AiMasking::DEFAULTS, [AiMasking::EMAIL, AiMasking::PHONE])), $settings['off']);
+        $this->assertContains(AiMasking::API_KEY, $settings['off']);
         $this->assertSame([['name' => '社員番号', 'regex' => 'EMP-[0-9]{6}']], $settings['patterns']);
+        $this->assertSame([], $settings['terms']);
+        $this->assertSame([], $settings['labels']);
+
+        // the words and the labels of the administrators
+        $this->post(admin_url('ai_masking'), ['enabled' => '1', 'defaults' => AiMasking::DEFAULTS, 'patterns' => '',
+            'terms' => "Project Falcon\n株式会社サンプル", 'labels' => "顧客番号"])->assertRedirect(admin_url('ai_masking'));
+        AiMasking::reset();
+        $settings = AiMasking::settings();
+        $this->assertSame([], $settings['off']);
+        $this->assertSame(['Project Falcon', '株式会社サンプル'], $settings['terms']);
+        $this->assertSame(['顧客番号'], $settings['labels']);
+        $this->get(admin_url('ai_masking'))->assertOk()->assertSee('Project Falcon')->assertSee(exmtrans('ai_masking.patterns_default.api_key'));
+
+        // a wrong word or label: nothing saved, the errors by field
+        $this->post(admin_url('ai_masking'), ['enabled' => '0', 'defaults' => [], 'patterns' => '', 'terms' => 'x', 'labels' => str_repeat('a', AiMasking::MAX_NAME_LENGTH + 1)])
+            ->assertSessionHasErrors(['terms', 'labels']);
+        AiMasking::reset();
+        $this->assertTrue(AiMasking::settings()['enabled']);
+        $this->assertSame(['Project Falcon', '株式会社サンプル'], AiMasking::settings()['terms']);
 
         // a wrong pattern: nothing saved
         $this->post(admin_url('ai_masking'), ['enabled' => '0', 'defaults' => [], 'patterns' => "bad: ["])->assertSessionHasErrors('patterns');
@@ -164,6 +185,28 @@ class AiMaskingMcpTest extends ApiTestBase
         System::clearRequestSession();
         // (asked as ajax: the page of a refusal ends the process)
         $this->assertNotSame(200, $this->get(admin_url('ai_masking'), ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode());
+    }
+
+    public function testThePageIsShownWithAFeatureRegistered(): void
+    {
+        // another feature that gives data to an AI (an extension such as a SaaS) shows the page without MCP or the AI agents
+        System::features([Features::MCP => ['enabled' => false], Features::AI_AGENT => ['enabled' => false]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->be($this->admin());
+        $on = false;
+        AiMasking::showSettingWhen('test', function () use (&$on) {
+            return $on;
+        });
+        $this->get(admin_url('ai_masking'), ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
+        $on = true;
+        $this->get(admin_url('ai_masking'))->assertOk();
+        // registered again under the same name: replaced, not added
+        AiMasking::showSettingWhen('test', fn () => false);
+        $this->get(admin_url('ai_masking'), ['X-Requested-With' => 'XMLHttpRequest'])->assertNotFound();
+        AiMasking::forgetSettingShownWhen('test');
+        $this->assertFalse(AiMasking::settingShown());
     }
 
     public function testThePageIsNotFoundWhileNoFeatureGivesDataToAi(): void

@@ -11,32 +11,43 @@ use Illuminate\Support\Facades\DB;
  */
 class InstallDatabaseLoginTest extends UnitTestBase
 {
-    /** @var array{0: string, 1: mixed}|null the connection and its password, put back after */
-    private $saved = null;
+    /** @var array<string, mixed> the connections made wrong and their passwords, put back after */
+    private $saved = [];
 
     protected function tearDown(): void
     {
-        if ($this->saved !== null) {
-            [$default, $password] = $this->saved;
-            config(["database.connections.{$default}.password" => $password]);
-            DB::purge($default);
-            $this->saved = null;
+        foreach ($this->saved as $name => $password) {
+            config(["database.connections.{$name}.password" => $password]);
+            DB::purge($name);
         }
+        $this->saved = [];
         parent::tearDown();
     }
 
     /**
      * The password of the default connection made wrong (the connection made again with it).
+     *
+     * With DB_CONNECTION=mariadb, the connection "mariadb" is a copy of the one of "mysql"
+     * (Initialize::initializeConfig, run again when the commands are made): the wrong password is
+     * set on "mysql" too, else the copy puts the right one back and the command connects.
      */
     private function wrongPassword(): void
     {
         $default = strval(config('database.default'));
-        if (strval(config("database.connections.{$default}.driver")) === 'sqlite') {
+        $driver = strval(config("database.connections.{$default}.driver"));
+        if ($driver === 'sqlite') {
             $this->markTestSkipped('SQLite has no login.');
         }
-        $this->saved = [$default, config("database.connections.{$default}.password")];
-        config(["database.connections.{$default}.password" => 'wrong-' . bin2hex(random_bytes(8))]);
-        DB::purge($default);
+        $names = [$default];
+        if ($driver === 'mariadb' && $default !== 'mysql' && is_array(config('database.connections.mysql'))) {
+            $names[] = 'mysql';
+        }
+        $wrong = 'wrong-' . bin2hex(random_bytes(8));
+        foreach ($names as $name) {
+            $this->saved[$name] = config("database.connections.{$name}.password");
+            config(["database.connections.{$name}.password" => $wrong]);
+            DB::purge($name);
+        }
 
         try {
             DB::connection()->getPdo();

@@ -29,6 +29,11 @@ class StorageConversionSwitchTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY makes every table physical only and the conversion available: this file tests
+        // the switches of the conversion (off by default)
+        if (\Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()) {
+            $this->markTestSkipped('every table is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)');
+        }
         $this->initAllTest();
         // a test host may bind execution (IsolatedConversionExecutionProvider): these tests are about the real binding
         $this->app->forgetInstance(ConversionAvailability::class);
@@ -144,7 +149,8 @@ class StorageConversionSwitchTest extends FeatureTestBase
         foreach ([admin_url('storage_conversion'), admin_url('storage_conversion/' . $table->id)] as $url) {
             $this->get($url)->assertStatus(404)
                 ->assertHeader(Features::DENIED_HEADER, ConversionSwitch::FEATURE)
-                ->assertSee('EXMENT_STORAGE_CONVERSION_ENABLED');
+                ->assertSee(exmtrans('storage_conversion.missing_server_switch'))
+                ->assertDontSee('EXMENT_STORAGE_CONVERSION_ENABLED');
         }
         foreach (['provision', 'initialize', 'rollback', 'retry'] as $action) {
             $this->post(admin_url("storage_conversion/{$table->id}/$action"))->assertStatus(404);
@@ -182,7 +188,8 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $this->post(admin_url("storage_conversion/{$table->id}/provision"))->assertRedirect(admin_url('storage_conversion/' . $table->id));
         $message = strval(session('toastr')->get('message')[0] ?? '');
         $this->assertStringContainsString(exmtrans('storage_conversion.message_unavailable'), $message);
-        $this->assertStringContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', $message);
+        $this->assertStringContainsString(exmtrans('storage_conversion.missing_server_switch'), $message);
+        $this->assertStringNotContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', $message);
         $this->assertTrue(TableStorage::fresh($table)->isJson());
 
         $this->turnOn(true, false);
@@ -213,13 +220,47 @@ class StorageConversionSwitchTest extends FeatureTestBase
         $this->assertFalse(Features::hidesSystemMenu('storage_conversion'), 'on: its menu is shown');
     }
 
-    /** The message of the table screen tells what to turn on. */
+    /**
+     * The messages say which switch is off, in every language: the feature off -> turn it on in Feature management
+     * (Admin Setting > Feature management); the server stopped (EXMENT_STORAGE_CONVERSION_ENABLED=false, a SaaS) ->
+     * the server administrator stopped it, with nothing to set in the .env (a tenant cannot).
+     */
     public function testUnavailableMessageNamesTheSwitches(): void
     {
-        foreach (['ja', 'en'] as $locale) {
+        $locale = app()->getLocale();
+        try {
+            foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {
+                app()->setLocale($lang);
+                foreach (['custom_table.storage_mode_unavailable', 'tuning.advice.conversion_off'] as $key) {
+                    // the server stopped it
+                    $this->turnOn(false, false);
+                    $this->assertTrue(ConversionSwitch::serverStopped());
+                    $this->assertSame(strval(exmtrans('storage_conversion.missing_server_switch')), ConversionSwitch::unavailableReason(), $lang);
+                    $message = ConversionSwitch::unavailableMessage($key);
+                    $this->assertStringContainsString(ConversionSwitch::unavailableReason(), $message, "$lang $key");
+                    $this->assertStringNotContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', $message, "$lang $key");
+                    $this->assertStringNotContainsString('.env', $message, "$lang $key");
+                    $this->assertStringNotContainsString(':reason', $message, "$lang $key");
+
+                    // the server allows it, the feature is off: the way to Feature management
+                    $this->turnOn(true, false);
+                    $this->assertSame(strval(exmtrans('storage_conversion.missing_feature_switch')), ConversionSwitch::unavailableReason(), $lang);
+                    $message = ConversionSwitch::unavailableMessage($key);
+                    $this->assertStringContainsString(strval(exmtrans('menu.system_definitions.feature')), $message, "$lang $key");
+                    // the group of the menu: "Admin: Settings" on a new 8.0 site, "Admin Setting" on a site from before
+                    $this->assertStringContainsString(strval(exmtrans('menu.admin_groups.settings')), $message, "$lang $key");
+                    $this->assertStringContainsString(strval(exmtrans('menu.system_definitions.admin')), $message, "$lang $key");
+                    $this->assertStringNotContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', $message, "$lang $key");
+                    $this->assertStringNotContainsString('.env', $message, "$lang $key");
+
+                    // both on: nothing to tell
+                    $this->turnOn(true, true);
+                    $this->assertSame('', ConversionSwitch::unavailableReason());
+                }
+                $this->assertStringNotContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', strval(exmtrans('feature.features.storage_conversion_help')), $lang);
+            }
+        } finally {
             app()->setLocale($locale);
-            $this->assertStringContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', exmtrans('custom_table.storage_mode_unavailable'));
-            $this->assertStringContainsString('EXMENT_STORAGE_CONVERSION_ENABLED', exmtrans('storage_conversion.missing_server_switch'));
         }
     }
 }

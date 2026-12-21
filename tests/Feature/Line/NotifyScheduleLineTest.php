@@ -8,12 +8,15 @@ use Exceedone\Exment\Enums\NotifyActionTarget;
 use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Jobs\LineSendJob;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LineAccountLink;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyTarget;
 use Exceedone\Exment\Services\Line\LineSendLogger;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Feature\FeatureTestBase;
 use Exceedone\Exment\Tests\TestDefine;
@@ -94,10 +97,19 @@ class NotifyScheduleLineTest extends FeatureTestBase
         $this->assertNotNull($record, 'Fixture: a record created by another user is required.');
         // Only this record may fall due that day: another one with the same date (from the seed
         // data, or left behind by an earlier test) gets its own reminder and adds a job.
-        $table->getValueModel()->where('id', '<>', $record->id)
-            ->whereDate('value->date', $targetDate)
-            ->update(['value->date' => null]);
-        $record->update(['value->date' => $targetDate]);
+        // (written around Exment, as before: in the JSON, or in the typed column of a table without the JSON copy of
+        // the single-valued columns - physical only - where a value in the JSON would be refused)
+        $dateColumn = CustomColumn::getEloquent('date', $table);
+        if (ShadowlessQuery::appliesTo($table) && $dateColumn instanceof CustomColumn) {
+            $pcol = PhysicalNaming::stagingColumn($dateColumn);
+            \DB::table(getDBTableName($table))->where('id', '<>', $record->id)->whereDate($pcol, $targetDate)->update([$pcol => null]);
+            \DB::table(getDBTableName($table))->where('id', $record->id)->update([$pcol => $targetDate]);
+        } else {
+            $table->getValueModel()->where('id', '<>', $record->id)
+                ->whereDate('value->date', $targetDate)
+                ->update(['value->date' => null]);
+            $record->update(['value->date' => $targetDate]);
+        }
 
         $recipientUserId = (int) $record->created_user_id;
         $lineUserId = 'Ureminder' . $recipientUserId;

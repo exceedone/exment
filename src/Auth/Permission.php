@@ -41,6 +41,17 @@ class Permission
     }
 
     /**
+     * The endpoints whose rule reads the table of the permission (matchEndPointTable()): the
+     * left menu asks every table of a user apart only for these (Auth\MenuPermissionIndex).
+     * A case of hasPermissionByEndpoint() that calls matchEndPointTable() or
+     * validateCustomValuePermission() must be here (MenuPermissionIndexTest reads them).
+     */
+    public const TABLE_MATCHED_ENDPOINTS = [
+        'column', 'relation', 'copy', 'operation', 'data_maintenance',
+        'form', 'formpriority', 'formpublic', 'view', 'data',
+    ];
+
+    /**
      * Summary of $role_type
      * @var string
      */
@@ -206,6 +217,23 @@ class Permission
         // get target endpoint
         $endpoint = $this->getEndPoint($endpoint);
 
+        return $this->shouldPass($endpoint, true);
+    }
+
+    /**
+     * The endpoint of the uri of a menu, as shouldPassEndpoint() reads it. It does not depend on the
+     * permission: the menu works it out once for a menu, not once for each permission of the user.
+     */
+    public function menuEndpoint(?string $uri): ?string
+    {
+        return $this->getEndPoint($uri);
+    }
+
+    /**
+     * shouldPassEndpoint() with the endpoint already worked out (menuEndpoint()).
+     */
+    public function shouldPassMenuEndpoint(?string $endpoint): bool
+    {
         return $this->shouldPass($endpoint, true);
     }
 
@@ -514,13 +542,38 @@ class Permission
         }
 
         // if find endpoint "data/", check as data
-        $list = implode('|', array_merge(\Exceedone\Exment\Services\CoreExtensions::customTableEndpoints(), ['plugins']));
-        if (preg_match('/^(' . $list  . ')\/(.+)$/u', $endpoint, $matched)) {
+        if (preg_match(static::tableEndpointPattern(), $endpoint, $matched)) {
             return $this->hasPermissionByEndpoint($matched[2], $isMenu, $matched[1], true);
         }
 
 
         return false;
+    }
+
+    /**
+     * The pattern of an endpoint of a table or a plugin ("data/{table}", "plugins/{uri}"):
+     * hasPermissionByEndpoint() reads such an endpoint as the rule of its first part.
+     */
+    public static function tableEndpointPattern(): string
+    {
+        $list = implode('|', array_merge(\Exceedone\Exment\Services\CoreExtensions::customTableEndpoints(), ['plugins']));
+        return '/^(' . $list  . ')\/(.+)$/u';
+    }
+
+    /**
+     * Whether a callback of bootingShouldPass() is set (it may decide any endpoint).
+     */
+    public static function hasBootingShouldPasses(): bool
+    {
+        return count(static::$bootingShouldPasses) > 0;
+    }
+
+    /**
+     * Whether an application added a rule for the endpoint (extendEndpoint()).
+     */
+    public static function hasEndpointRule(string $endpoint): bool
+    {
+        return array_key_exists($endpoint, static::$endpointRules);
     }
 
     /**

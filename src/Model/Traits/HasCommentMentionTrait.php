@@ -53,7 +53,10 @@ trait HasCommentMentionTrait
             return;
         }
 
-        $this->mention_previous_text = $this->exists ? static::commentTextOf($this->getRawOriginal('value')) : '';
+        // the comment as saved (on a table without the JSON copy of the single-valued columns, from its typed columns)
+        $this->mention_previous_text = $this->exists
+            ? static::commentTextOf($this->loadedValue())
+            : '';
     }
 
     /**

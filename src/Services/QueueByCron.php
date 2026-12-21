@@ -33,18 +33,14 @@ class QueueByCron
     }
 
     /**
-     * The queues worked on: those of the full-text search first (the index again, then the
-     * changes), then the default one, each once.
+     * The queues worked on: every queue of Exment (QueueWorker::queues()), the conversion of the
+     * storage (exment-storage) included, which a run on the default queue alone never took.
      *
      * @return array<int, string>
      */
     public static function queues(): array
     {
-        return array_values(array_unique(array_filter([
-            strval(config('meilisearch.reindex_queue')),
-            strval(config('meilisearch.sync_queue')),
-            'default',
-        ])));
+        return QueueWorker::queues();
     }
 
     /**

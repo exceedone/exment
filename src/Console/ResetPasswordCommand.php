@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Console;
 
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Console\Command;
 use Exceedone\Exment\Enums;
 use Exceedone\Exment\Enums\SystemTableName;
@@ -79,9 +80,9 @@ class ResetPasswordCommand extends Command
         if ($options['id']) {
             $user = getModelName(SystemTableName::USER)::find($options['id']);
         } elseif ($options['email']) {
-            $user = getModelName(SystemTableName::USER)::where('value->email', $options['email'])->first();
+            $user = getModelName(SystemTableName::USER)::where(ValueKey::of(SystemTableName::USER, 'email'), $options['email'])->first();
         } elseif ($options['user_code']) {
-            $user = getModelName(SystemTableName::USER)::where('value->user_code', $options['user_code'])->first();
+            $user = getModelName(SystemTableName::USER)::where(ValueKey::of(SystemTableName::USER, 'user_code'), $options['user_code'])->first();
         }
 
         if (!isset($user)) {

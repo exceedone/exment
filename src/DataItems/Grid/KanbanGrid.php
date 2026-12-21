@@ -1455,8 +1455,14 @@ class KanbanGrid extends GridBase
         $base = $query->getQuery();
         $table = getDBTableName($this->custom_table);
         $all = $table . '.*';
-        // something else chose the columns: leave it alone
+        // something else chose the columns: leave it alone, but for the typed columns and value_original a card of a
+        // table without the JSON copy reads its value from (ShadowlessQuery)
         if (!is_null($base->columns) && !in_array($all, $base->columns, true)) {
+            foreach (\Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->custom_table, $table) as $column) {
+                if (!in_array($column, $base->columns, true)) {
+                    $base->columns[] = $column;
+                }
+            }
             return;
         }
         if (!array_key_exists($table, static::$stored_columns)) {
@@ -1476,6 +1482,9 @@ class KanbanGrid extends GridBase
         if (empty($stored) || !in_array('id', $stored, true) || !in_array('value', $stored, true)) {
             return;
         }
+        // a table whose JSON keeps no copy of the single-valued columns (CLEANED): the value of a card is read from the
+        // typed columns and value_original, which are selected then (ShadowlessQuery); the index columns stay out
+        $stored = array_merge($stored, \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->custom_table));
         $qualified = array_map(function ($column) use ($table) {
             return $table . '.' . $column;
         }, $stored);
@@ -2099,7 +2108,7 @@ class KanbanGrid extends GridBase
      */
     protected function readsTypedColumn($custom_column): bool
     {
-        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
+        return \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::typedKeyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
     }
 
     /**

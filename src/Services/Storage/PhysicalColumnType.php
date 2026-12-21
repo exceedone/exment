@@ -93,24 +93,41 @@ final class PhysicalColumnType
         return self::MAP[(string)$column->column_type] ?? null;
     }
 
+    /**
+     * Whether a single-valued column without a physical type keeps its value in the JSON `value` of a table in typed
+     * columns, as a multi-valued column does: a column type of a plugin (PluginColumnTypes, `plugin_*`), whose values
+     * Exment does not know the form of. Its key is never left out of the JSON (Projection::withoutTyped writes only the
+     * typed columns there), its key in a query is the JSON path (ShadowlessQuery gives no typed column for it).
+     */
+    public static function keptInJson(CustomColumn $column): bool
+    {
+        return !$column->isMultipleEnabled() && self::of($column) === null
+            && str_starts_with((string)$column->column_type, \Exceedone\Exment\Services\Plugin\PluginColumnTypes::PREFIX);
+    }
+
     /** Whether the column type has a mapping at all (single-valued use). */
     public static function isKnownColumnType(string $column_type): bool
     {
         return array_key_exists($column_type, self::MAP);
     }
 
-    /** Add the column (nullable, no default, no index) to a Blueprint. */
-    public static function addTo(Blueprint $table, string $type, string $name): void
+    /**
+     * Add the column (nullable, no default, no index) to a Blueprint.
+     *
+     * @param string|null $collation a text type only: created `CHARACTER SET utf8mb4 COLLATE <collation>`
+     *     (PhysicalTextSearch::creationCollation, R1 of D-6); null: the default of the table, as before
+     */
+    public static function addTo(Blueprint $table, string $type, string $name, ?string $collation = null): void
     {
         switch ($type) {
             case self::MEDIUMTEXT:
-                $table->mediumText($name)->nullable();
+                static::collate($table->mediumText($name)->nullable(), $collation);
                 return;
             case self::VARCHAR255:
-                $table->string($name, 255)->nullable();
+                static::collate($table->string($name, 255)->nullable(), $collation);
                 return;
             case self::VARCHAR768:
-                $table->string($name, 768)->nullable();
+                static::collate($table->string($name, 768)->nullable(), $collation);
                 return;
             case self::BIGINT:
                 $table->bigInteger($name)->nullable();
@@ -135,6 +152,14 @@ final class PhysicalColumnType
                 return;
         }
         throw new \InvalidArgumentException("unknown physical type $type");
+    }
+
+    /** The character set and collation of a text column, when one is given. */
+    private static function collate(\Illuminate\Database\Schema\ColumnDefinition $column, ?string $collation): void
+    {
+        if ($collation !== null) {
+            $column->charset('utf8mb4')->collation($collation);
+        }
     }
 
     public static function rowBytes(string $type): int

@@ -39,6 +39,7 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\RoleGroupUserOrganization;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Services\Plugin\PluginInstaller;
 use Exceedone\Exment\Storage\Disk\TestPluginDiskService;
@@ -277,7 +278,7 @@ class TestDataSeeder extends Seeder
 
                     /** @var Model\CustomValue|null $parent_custom_value */
                     $parent_custom_value = $parent_table->getValueQuery()
-                        ->where('value->text', "test_$i")
+                        ->where(ValueKey::of($parent_table, 'text'), "test_$i")
                         ->first();
                     if (!isset($parent_custom_value)) {
                         return;
@@ -298,7 +299,7 @@ class TestDataSeeder extends Seeder
                     }
 
                     $parent_custom_value_ids = $parent_table->getValueQuery()
-                        ->where('value->text', "test_$i")
+                        ->where(ValueKey::of($parent_table, 'text'), "test_$i")
                         ->get()
                         ->pluck('id');
                     if (count($parent_custom_value_ids) === 0) {
@@ -990,6 +991,10 @@ class TestDataSeeder extends Seeder
             'search_enabled' => 1,
         ], $customTableOptions);
 
+        // EXMENT_TEST_FORCE_PHYSICAL_ONLY: the table is made physical only once its columns exist (PhysicalOnlyDefault)
+        $forcePhysicalOnly = \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests();
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::$deferForce = $forcePhysicalOnly;
+
         // create table
         $custom_table = CustomTable::create([
             'table_name' => $keyName,
@@ -1050,6 +1055,21 @@ class TestDataSeeder extends Seeder
 
         if (isset($createRelationCallback)) {
             $createRelationCallback($custom_table);
+        }
+
+        if ($forcePhysicalOnly) {
+            \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::$deferForce = false;
+            System::clearCache();
+            $forced = CustomTable::getEloquent($custom_table->id);
+            if ($forced instanceof CustomTable) {
+                $forced->createTable();
+                \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forceTable($forced);
+            }
+            System::clearCache();
+            System::clearRequestSession();
+            // the model returned (and kept by the callbacks of the tables made after it, e.g. the parent of a child
+            // table) reads its storage state again: the keys of its columns (ValueKey, ShadowlessQuery) follow it
+            $custom_table->refresh();
         }
 
 

@@ -64,7 +64,8 @@ class QueueByCronTest extends FeatureTestBase
         config(['meilisearch.reindex_queue' => 'meili-reindex', 'meilisearch.sync_queue' => 'default']);
         $options = QueueByCron::workOptions();
         $this->assertSame('database', $options['connection']);
-        $this->assertSame('meili-reindex,default', $options['--queue']);
+        // the conversion of the storage has its own queue: the run takes it too (a run on default alone never did)
+        $this->assertSame('meili-reindex,default,' . \Exceedone\Exment\Services\Storage\StorageJobProgress::DEFAULT_QUEUE, $options['--queue']);
         $this->assertTrue($options['--stop-when-empty']);
         $this->assertSame(QueueByCron::MAX_SECONDS, $options['--max-time']);
         $this->assertLessThan(60, QueueByCron::MAX_SECONDS, 'done before the next minute');

@@ -178,6 +178,13 @@ EOT);
         if ($custom_value instanceof CustomValue && $custom_value->exists) {
             $original = json_decode_ex($custom_value->getRawOriginal('value'), true);
             $original = is_array($original) ? $original : [];
+            // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
+            if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($table)) {
+                $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
+                    $custom_value,
+                    \Exceedone\Exment\Services\Storage\Projection::decode($custom_value->getRawOriginal('value'))
+                ) ?? [];
+            }
         }
         $errors = [];
         foreach ($table->custom_columns_cache as $column) {
@@ -244,7 +251,20 @@ EOT);
      */
     public static function decryptValues(array $values, ?CustomTable $table): array
     {
-        foreach (static::namesOf($table) as $name) {
+        return static::decryptNamed($values, static::namesOf($table));
+    }
+
+    /**
+     * decryptValues() with the names of the encrypted columns already in hand (namesOf(), kept per table by
+     * PublicValueResolver::plan for the reads of every row).
+     *
+     * @param array<string, mixed> $values
+     * @param array<int, string> $names
+     * @return array<string, mixed>
+     */
+    public static function decryptNamed(array $values, array $names): array
+    {
+        foreach ($names as $name) {
             $value = $values[$name] ?? null;
             if (EncryptedValue::isEncrypted($value)) {
                 $plain = EncryptedValue::decrypt($value);
@@ -273,6 +293,13 @@ EOT);
         }
         $original = json_decode_ex($model->getRawOriginal('value'), true);
         $original = is_array($original) ? $original : [];
+        // a table whose JSON keeps no copy of a single-valued column: the value it was loaded with is in the typed column
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($model->custom_table)) {
+            $original = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped(
+                $model,
+                \Exceedone\Exment\Services\Storage\Projection::decode($model->getRawOriginal('value'))
+            ) ?? [];
+        }
 
         // the form of a record shows an encrypted value empty: left empty, it stays as it was
         $keepEmpty = $model->exists && static::isFormPost();

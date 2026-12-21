@@ -8,6 +8,10 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
+use Exceedone\Exment\Services\Auth2factor\Auth2factorSettings;
+use Exceedone\Exment\Services\Auth2factor\Providers\Email;
+use Exceedone\Exment\Services\Auth2factor\Providers\Google;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Notification;
@@ -41,6 +45,7 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        Auth2factorSettings::resolveGoogleAvailableUsing(null);
         System::clearCache();
         parent::tearDown();
     }
@@ -217,5 +222,34 @@ class Auth2factorGoogleRouteTest extends FeatureTestBase
         $this->assertNotSame($before, $stored);
         $this->assertNotSame('', strval(\Exceedone\Exment\Services\Encryption\Secrets::decrypt($stored)));
         $this->assertFalse(boolval($this->admin->fresh()->auth2fa_available));
+    }
+
+    /**
+     * Without pragmarx/google2fa, Google Authenticator is not offered, and a user who has it set gets a code
+     * by mail with the reason on the page (not the error of a missing class).
+     */
+    public function testWithoutTheLibraryGoogleIsNotOfferedAndAUserWithItGetsACodeByMail(): void
+    {
+        Auth2factorSettings::resolveGoogleAvailableUsing(fn () => true);
+        $this->assertArrayHasKey(Login2FactorProviderType::GOOGLE, Auth2factorSettings::providerOptions());
+        $this->useGoogleProvider();
+        $this->assertInstanceOf(Google::class, Auth2factorService::getProvider());
+
+        Auth2factorSettings::resolveGoogleAvailableUsing(fn () => false);
+        $this->assertArrayNotHasKey(Login2FactorProviderType::GOOGLE, Auth2factorSettings::providerOptions());
+        $this->assertArrayHasKey(Login2FactorProviderType::EMAIL, Auth2factorSettings::providerOptions());
+        $this->assertSame(Login2FactorProviderType::EMAIL, Auth2factorSettings::usableProvider(Login2FactorProviderType::GOOGLE));
+        $this->assertSame(Login2FactorProviderType::EMAIL, Auth2factorSettings::providerOf($this->admin));
+        $this->assertSame(Login2FactorProviderType::GOOGLE, Auth2factorSettings::chosenProviderOf($this->admin));
+        $this->assertTrue(Auth2factorSettings::googleMissingFor($this->admin));
+        $this->assertInstanceOf(Email::class, Auth2factorService::getProvider());
+
+        Notification::fake();
+        $this->get(admin_url('auth-2factor'))->assertStatus(200)
+            ->assertSee(strval(exmtrans('2factor.message.google_unavailable')));
+
+        // the pages of the registration of Google Authenticator: back to the page of the code
+        $this->get(admin_url('auth-2factor/google/register?code=not-a-stored-code'))->assertRedirect(admin_url('auth-2factor'));
+        $this->get(admin_url('auth-2factor/google/sendmail'))->assertRedirect(admin_url('auth-2factor'));
     }
 }

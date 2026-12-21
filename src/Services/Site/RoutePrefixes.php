@@ -34,6 +34,9 @@ class RoutePrefixes
     /** The first segments under the API prefix (the rest of the screens stay under the app prefix). */
     public const API_SEGMENTS = ['api', 'oauth'];
 
+    /** The token URL of v7 without the prefix (Passport's own route then), kept for the API clients. */
+    public const LEGACY_OAUTH_TOKEN_PATH = 'oauth/token';
+
     /** The segment added to the app prefix when the manage prefix is not set. */
     public const MANAGE_SEGMENT = 'manage';
 
@@ -102,6 +105,23 @@ class RoutePrefixes
     public static function apiSeparated(): bool
     {
         return strtolower(static::apiPrefix()) !== strtolower(static::appPrefix());
+    }
+
+    /**
+     * Whether "/oauth/token" without the prefix is a route too (the URL of v7's Passport route
+     * that API clients may still call): when the API has a prefix. Without one, it is the route.
+     */
+    public static function hasLegacyOAuthTokenPath(): bool
+    {
+        return static::apiPrefix() !== '';
+    }
+
+    /**
+     * Whether $path is "/oauth/token" without the prefix on a site that has that route.
+     */
+    public static function isLegacyOAuthTokenPath(string $path): bool
+    {
+        return static::hasLegacyOAuthTokenPath() && strtolower(trim($path, '/')) === static::LEGACY_OAUTH_TOKEN_PATH;
     }
 
     /**

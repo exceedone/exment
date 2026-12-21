@@ -140,6 +140,32 @@ class ExportXlsxSizeLimitTest extends FeatureTestBase
         $this->assertSame(0, $result['status'], 'openspout writes the rows as they come');
     }
 
+    /**
+     * Not set: the limit comes from the memory limit of PHP (600 cells for each MB: 614,400 for 1G); none without one.
+     */
+    public function testTheLimitComesFromTheMemoryLimitWhenNotSet(): void
+    {
+        $service = \Exceedone\Exment\Services\DataImportExport\DataImportExportService::class;
+        $this->assertSame(1073741824, $service::memoryLimitBytes('1G'));
+        $this->assertSame(536870912, $service::memoryLimitBytes('512M'));
+        $this->assertSame(131072, $service::memoryLimitBytes('128k'));
+        $this->assertSame(0, $service::memoryLimitBytes('-1'));
+        $this->assertSame(0, $service::memoryLimitBytes(''));
+
+        config(['exment.export_xlsx_max_cells' => null]);
+        $bytes = $service::memoryLimitBytes(strval(ini_get('memory_limit')));
+        $expected = $bytes <= 0 ? 0 : intval(floor($bytes / 1048576 * 600));
+        $this->assertSame($expected, $service::xlsxMaxCells());
+        if ($bytes === 1073741824) {
+            $this->assertSame(614400, $service::xlsxMaxCells());
+        }
+
+        config(['exment.export_xlsx_max_cells' => '250000']);
+        $this->assertSame(250000, $service::xlsxMaxCells(), 'a number of the setting');
+        config(['exment.export_xlsx_max_cells' => 0]);
+        $this->assertSame(0, $service::xlsxMaxCells(), '0: no limit');
+    }
+
     public function testTheListGoesBackWithTheMessage(): void
     {
         config(['exment.export_xlsx_max_cells' => 10]);

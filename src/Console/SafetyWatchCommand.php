@@ -10,6 +10,7 @@ use Exceedone\Exment\Services\SafetyCheck\EarthquakeFeedInterface;
 use Exceedone\Exment\Services\SafetyCheck\SafetyCheckDefine;
 use Exceedone\Exment\Services\SafetyCheck\SafetyCheckSendLock;
 use Exceedone\Exment\Services\SafetyCheck\SafetyCheckSender;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -88,7 +89,7 @@ class SafetyWatchCommand extends Command
                 return $p['scale'] >= $minScale;
             });
 
-            if ($eventTable->getValueModel()->where('value->jma_event_id', $item['id'])->exists()) {
+            if ($eventTable->getValueModel()->where(ValueKey::of($eventTable, 'jma_event_id'), $item['id'])->exists()) {
                 $newLast = $receivedAt;
                 continue;
             }
@@ -98,9 +99,9 @@ class SafetyWatchCommand extends Command
             $title = exmtrans('safety.event_table_view_name') . '（' . $item['time']->format('Y-m-d H:i') . ' ' . $hypocenter . '）';
             $quakeInfo = $hypocenter . ' / ' . SafetyCheckDefine::scaleLabel((int) $item['max_scale']) . ' / ' . $affected->pluck('pref')->unique()->implode('・');
 
-            $recent = $eventTable->getValueModel()->where('value->trigger_type', SafetyCheckDefine::TRIGGER_JMA_AUTO)
-                ->where('value->quake_time', $item['time']->format('Y-m-d H:i:s'))
-                ->where('value->triggered_at', '>=', now()->subMinutes($cooldown)->format('Y-m-d H:i:s'))
+            $recent = $eventTable->getValueModel()->where(ValueKey::of($eventTable, 'trigger_type'), SafetyCheckDefine::TRIGGER_JMA_AUTO)
+                ->where(ValueKey::of($eventTable, 'quake_time'), $item['time']->format('Y-m-d H:i:s'))
+                ->where(ValueKey::of($eventTable, 'triggered_at'), '>=', now()->subMinutes($cooldown)->format('Y-m-d H:i:s'))
                 ->first();
             if ($recent) {
                 Log::info('safety check suppressed by cooldown', ['jma_event_id' => $item['id']]);

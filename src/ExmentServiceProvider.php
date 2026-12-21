@@ -119,6 +119,9 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\AccessReviewCommand::class,
         \Exceedone\Exment\Console\FileServerIndexCommand::class,
         \Exceedone\Exment\Console\StorageReindexCommand::class,
+        \Exceedone\Exment\Console\StorageTextCollationCommand::class,
+        \Exceedone\Exment\Console\StorageCleanCommand::class,
+        \Exceedone\Exment\Console\StorageReleaseCommand::class,
         \Exceedone\Exment\Console\IndexNumericCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -385,6 +388,12 @@ class ExmentServiceProvider extends ServiceProvider
 
         // again: a provider registered after Exment (an application) may have added its file
         Services\OperatorConfig::apply();
+
+        // the tests (APP_ENV testing): the tables they create in typed columns keep the JSON copy, as the tests were
+        // written, unless EXMENT_STORAGE_PHYSICAL_ONLY is set or EXMENT_TEST_FORCE_PHYSICAL_ONLY forces physical only
+        if ($this->app->runningUnitTests()) {
+            Services\Storage\PhysicalOnlyDefault::keepCopyInTests();
+        }
 
         // the prefixes of the URLs (.env) that collide: the site goes on, the log tells it (ISS03105)
         Services\Site\RoutePrefixes::warnIfWrong();

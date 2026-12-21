@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportValidationDescriptors;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator\EmptyRule;
 use Exceedone\Exment\Validator\CustomValueRule;
 use Exceedone\Exment\ColumnItems\WorkflowItem;
@@ -120,7 +121,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     public static $templateItems = [
         // storage_*: per-installation storage metadata; neither exported nor imported (the import
         // assigns attributes directly, bypassing $guarded) - an imported table is JSON
-        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation'],
+        // options.created_by_plugin: the plugin that created the table on this site (PluginTableStorage), not exported
+        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation', 'options.created_by_plugin'],
         'uniqueKeys' => ['table_name'],
         'langs' => [
             'keys' => ['table_name'],
@@ -734,6 +736,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 }
             }
             $model->prepareJson('options');
+        });
+
+        // a new table to be made physical: inserted closed to its data until it is initialized (NewTableStorage::claimNewRows)
+        static::creating(function ($model) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::creatingRow($model);
+        });
+        static::created(function ($model) {
+            \Exceedone\Exment\Services\Storage\NewTableStorage::createdRow($model);
         });
 
         // delete event
@@ -2448,7 +2458,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 if ($custom_column->index_enabled) {
                     $databaseKeyName = ColumnQueryKey::index($custom_column)->expression();
                 } else {
-                    $databaseKeyName = ColumnQueryKey::json($matches[1], $this)->expression();
+                    $databaseKeyName = ValueKey::of($this, $matches[1]);
                 }
             } else {
                 $databaseKeyName = $keyName;
@@ -2537,6 +2547,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         \Schema::createValueTable($table_name);
 
         System::clearCache();
+
+        // tests only (EXMENT_TEST_FORCE_PHYSICAL_ONLY): every table the tests create is physical only
+        \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forceNewValueTable($this);
     }
 
 
@@ -3950,6 +3963,53 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * getValueModel($id, true), for a screen to show: the record the user cannot see through
+     * the default scopes (a deleted user, for one) is read once for the request, not once per
+     * cell of a list - getValueModel() keeps only what the scopes find.
+     *
+     * Only for showing: a write, or a check after one, asks getValueModel() itself.
+     *
+     * @param mixed $id
+     * @return CustomValue|null
+     */
+    public function getValueModelWithTrashedForDisplay($id): ?CustomValue
+    {
+        $model = $this->getValueModel($id);
+        if (isset($model) || static::isImpossibleId($id)) {
+            return $model;
+        }
+        // with the prefix of the records kept for the request: forgotten when the login user changes
+        System::syncModelCacheUser();
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id) . '.with_trashed';
+        $model = System::requestSession($key, function () use ($id) {
+            return getModelName($this->table_name)::withTrashed()->find($id) ?? false;
+        });
+        return $model instanceof CustomValue ? $model : null;
+    }
+
+    /**
+     * hasCustomValueInDB(), for a screen to show: kept for the request. A list asks it for each
+     * cell that shows a record the user may not see; the answer is the same for the same id.
+     *
+     * Only for showing: a write, or a check after one, asks hasCustomValueInDB() itself.
+     *
+     * @param mixed $custom_value_id
+     * @return bool
+     */
+    public function hasCustomValueInDBForDisplay($custom_value_id): bool
+    {
+        if (static::isImpossibleId($custom_value_id)) {
+            return false;
+        }
+        // with the prefix of the records kept for the request: forgotten when the login user changes
+        System::syncModelCacheUser();
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $custom_value_id) . '.in_db';
+        return boolval(System::requestSession($key, function () use ($custom_value_id) {
+            return $this->hasCustomValueInDB($custom_value_id);
+        }));
+    }
+
+    /**
      * This custom value in DB.
      * *Remove permission global scope. Only check has or not
      *
@@ -4569,18 +4629,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 $item->custom_table->table_name == SystemTableName::MAIL_SEND_LOG) {
                 continue;
             }
-            // $item is the referencing CustomColumn; its table is only resolved on demand
-            $key = $item instanceof CustomColumn ? ColumnQueryKey::json($item) : ColumnQueryKey::json($column_name);
+            // $item is the referencing CustomColumn; its table is not looked up here
+            $key = ValueKey::of(null, $item instanceof CustomColumn ? $item : (string)$column_name);
             // a multi-value column holds a list: match each element, not the list text
             // referencing rows count whoever may view them: the answer is only a yes/no, no row detail is returned
             $query = $model::withoutGlobalScope(CustomValueModelScope::class);
             if ($item instanceof CustomColumn && boolval($item->getOption('multiple_enabled'))) {
-                if ($query->whereInArrayString($key->expression(), array_map('strval', toArray($list)))->exists()) {
+                if ($query->whereInArrayString($key, array_map('strval', toArray($list)))->exists()) {
                     return true;
                 }
                 continue;
             }
-            if ($query->whereIn($key->expression(), $list)->exists()) {
+            if ($query->whereIn($key, $list)->exists()) {
                 return true;
             }
         }

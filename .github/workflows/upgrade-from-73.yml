@@ -20,6 +20,7 @@ name: upgrade-from-73
 #   gh workflow run upgrade-from-73.yml -R exceedone/exment --ref develop/8.0.0 -f ref=rc/8.0.0-rc14
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'composer.json'
       - 'database/migrations/**'
@@ -56,7 +57,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ inputs.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}-${{ inputs.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -70,6 +71,8 @@ env:
 
 jobs:
   upgrade:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: upgrade-from-73 (${{ matrix.leg }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20

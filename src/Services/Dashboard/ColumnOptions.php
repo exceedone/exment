@@ -108,8 +108,10 @@ final class ColumnOptions
         if ($scope !== null) {
             $scope($query);
         }
+        /** @var literal-string $notEmpty the wrapped column and fixed SQL (FilterValue::notEmpty), no value of a person */
+        $notEmpty = FilterValue::notEmpty($column, $expr);
         $row = $query
-            ->whereRaw("{$expr} IS NOT NULL AND {$expr} <> ''")
+            ->whereRaw($notEmpty)
             ->selectRaw("MIN({$compare}) as lo, MAX({$compare}) as hi")
             ->first();
         return [
@@ -228,7 +230,7 @@ final class ColumnOptions
         $multiple = FilterValue::isMultiple($column);
         $read = $multiple ? $limit * self::LISTS_PER_OPTION : $limit;
         $stored = $query
-            ->whereRaw("{$expr} IS NOT NULL AND {$expr} <> ''")
+            ->whereRaw(FilterValue::notEmpty($column, $expr))
             ->selectRaw("{$expr} as v")
             ->distinct()
             ->limit($read + 1)

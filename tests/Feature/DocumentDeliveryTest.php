@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\MailKeyName;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\DocumentDelivery;
 use Exceedone\Exment\Model\DocumentIssue;
@@ -156,7 +157,7 @@ class DocumentDeliveryTest extends FeatureTestBase
         $this->assertContains(['label' => 'ご請求金額', 'value' => '¥4,340'], $rows);
         // one mail, to the address and its CC
         Notification::assertSentTimes(\Exceedone\Exment\Jobs\MailSendJob::class, 1);
-        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::DOCUMENT_DELIVERY)->exists());
+        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where(ValueKey::of(SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::DOCUMENT_DELIVERY)->exists());
         // the mail and its summary (text): no PDF, the link and the rows
         $text = DocumentDeliveries::summaryText($delivery, false);
         $this->assertStringContainsString('ご請求金額：¥4,340', $text);
