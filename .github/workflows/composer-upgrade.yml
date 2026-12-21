@@ -7,6 +7,7 @@ name: composer-upgrade
 # update with Composer's default (2.8 and 2.11).
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'composer.json'
       - '.github/workflows/composer-upgrade.yml'
@@ -15,11 +16,13 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   composer-upgrade:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     name: composer-upgrade (${{ matrix.site }}, composer ${{ matrix.composer }}${{ matrix.fix && ', fixed' || '' }}${{ matrix.from_checkout && format(', from {0}', matrix.old) || '' }})
     runs-on: ubuntu-24.04
     strategy:
