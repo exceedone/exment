@@ -85,7 +85,8 @@ class ExportWorksheet extends Worksheet
         // the width of a text of a style (null: an empty formatted text, which does not count)
         $known = [];
         foreach ($this->getCoordinates(false) as $coordinate) {
-            $cell = $this->getCellOrNull($coordinate);
+            // as getCellOrNull() of the library (private): the cell, made the current one of the collection
+            $cell = $cells->get($coordinate);
             if ($cell === null) {
                 continue;
             }
