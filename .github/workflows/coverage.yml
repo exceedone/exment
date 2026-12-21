@@ -20,7 +20,7 @@ env:
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

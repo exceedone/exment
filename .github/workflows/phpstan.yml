@@ -2,6 +2,7 @@ name: phpstan
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'composer.json'
       - 'composer.lock'
@@ -15,6 +16,27 @@ on:
       - 'resources/**'
       - 'src/**'
       - 'tests/**'
+  # after a merge into develop/* or master, and every night: every version of PHP
+  push:
+    branches:
+      - 'develop/**'
+      - master
+    paths:
+      - 'composer.json'
+      - 'composer.lock'
+      - 'phpstan.neon.dist'
+      - 'phpstan-baseline.neon'
+      - 'phpunit.xml*'
+      - 'installer/**'
+      - '.github/workflows/**'
+      - 'config/**'
+      - 'database/**'
+      - 'resources/**'
+      - 'src/**'
+      - 'tests/**'
+  schedule:
+    - cron: '30 17 * * *'   # every day 02:30 JST
+  workflow_dispatch:
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -28,18 +50,21 @@ env:
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   phpstan:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     # PHP 8.5: experimental - a failure does not block the PR
     continue-on-error: ${{ matrix.php == '8.5' }}
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.3", "8.4", "8.5"]
+        # a pull request: the main version of PHP only; after a merge, at night and by hand: every version
+        php: ${{ fromJSON(github.event_name == 'pull_request' && '["8.3"]' || '["8.3","8.4","8.5"]') }}
     env:
       # docker-exment builds the php image with this version (overrides its .env)
       EXMENT_DOCKER_PHP_VERSION: ${{ matrix.php }}
