@@ -226,8 +226,10 @@ class FixDecimalNotationCommand extends Command
             }
             $found = false;
             foreach ($revisions as $revision) {
-                $old = array_get(json_decode_ex(strval($revision->getAttribute('old_value')), true), $name);
-                $new = array_get(json_decode_ex(strval($revision->getAttribute('new_value')), true), $name);
+                $oldValue = json_decode_ex(strval($revision->getAttribute('old_value')), true);
+                $newValue = json_decode_ex(strval($revision->getAttribute('new_value')), true);
+                $old = is_array($oldValue) ? ($oldValue[$name] ?? null) : null;
+                $new = is_array($newValue) ? ($newValue[$name] ?? null) : null;
                 if (!static::isZero($new)) {
                     // the 0 is not the value this revision left: it was not set by a save with history
                     break;
