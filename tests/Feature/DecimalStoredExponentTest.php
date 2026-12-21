@@ -10,6 +10,9 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Revisionable\Revision;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\Projection;
+use Exceedone\Exment\Services\Storage\ShadowlessRead;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 
@@ -106,7 +109,7 @@ class DecimalStoredExponentTest extends ApiTestBase
             foreach (array_keys(static::STORED[$stored]) as $column) {
                 $value[$column] = (string)$stored;
             }
-            DB::table(getDBTableName($table))->where('id', $model->id)->update(['value' => json_encode($value)]);
+            $this->writeStored($table, (int)$model->id, $value);
             $ids[(string)$stored] = (int)$model->id;
         }
         return $ids;
@@ -214,13 +217,13 @@ class DecimalStoredExponentTest extends ApiTestBase
 
         // 4 rows in the exponent form (6 columns each), the plain row is not counted
         $this->runFix(['table' => $table->table_name, '--dry-run' => true], 'To rewrite: 4 rows, 24 values.');
-        $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
+        $raw = $this->storedValue($table, $id);
         $this->assertSame('5.0E-5', $raw['d2']);
 
         $this->runFix(['table' => $table->table_name], 'Rewritten: 4 rows, 24 values.');
         $failures = [];
         foreach ($ids as $stored => $rowId) {
-            $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $rowId)->value('value'), true);
+            $raw = $this->storedValue($table, $rowId);
             foreach (static::STORED[$stored] as $column => $expected) {
                 if (($raw[$column] ?? null) !== $expected) {
                     $failures[] = "{$stored} / {$column}: expected {$expected}, got " . json_encode($raw[$column] ?? null);
@@ -330,7 +333,7 @@ class DecimalStoredExponentTest extends ApiTestBase
             $revision->save();
             $old = $value;
         }
-        DB::table(getDBTableName($table))->where('id', $model->id)->update(['value' => json_encode($current ?? $old)]);
+        $this->writeStored($table, (int)$model->id, $current ?? $old);
         return (int)$model->id;
     }
 
@@ -339,8 +342,7 @@ class DecimalStoredExponentTest extends ApiTestBase
      */
     private function rawValue(CustomTable $table, int $id, string $column)
     {
-        $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
-        return $raw[$column] ?? null;
+        return $this->storedValue($table, $id)[$column] ?? null;
     }
 
     /**
@@ -355,5 +357,44 @@ class DecimalStoredExponentTest extends ApiTestBase
             $command->expectsOutputToContain($text);
         }
         $command->assertExitCode(0)->run();
+    }
+
+    /**
+     * Write the value of a row as an earlier version stored it: the JSON of a JSON table; on a table that keeps no
+     * JSON copy of the single-valued columns (physical only), their typed columns and value_original, as the
+     * conversion writes them (Projection), the JSON left as it is.
+     *
+     * @param array<string, mixed> $value
+     */
+    private function writeStored(CustomTable $table, int $id, array $value): void
+    {
+        $table = CustomTable::getEloquent($table->table_name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        if (!ShadowlessRead::appliesTo($table)) {
+            DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value)]);
+            return;
+        }
+        $update = [];
+        $original = [];
+        foreach ($value as $name => $v) {
+            $column = CustomColumn::getEloquent($name, $table);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            $projection = Projection::ofColumn($column, [$name => $v]);
+            $update = array_merge($update, $projection->typed());
+            $original = array_merge($original, $projection->original());
+        }
+        $update[PhysicalNaming::VALUE_ORIGINAL] = count($original) > 0 ? json_encode($original) : null;
+        DB::table(getDBTableName($table))->where('id', $id)->update($update);
+    }
+
+    /**
+     * The value of a row as it is stored (CustomValue::loadedValue: the JSON; on a table without the JSON copy,
+     * completed from the typed columns and value_original).
+     *
+     * @return array<string, mixed>
+     */
+    private function storedValue(CustomTable $table, int $id): array
+    {
+        return $this->reload($table, $id)->loadedValue() ?? [];
     }
 }
