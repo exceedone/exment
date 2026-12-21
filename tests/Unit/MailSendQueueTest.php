@@ -16,8 +16,10 @@ use Exceedone\Exment\Services\Auth2factor\Auth2factorService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Notifications\AnonymousNotifiable;
 
 /**
  * Mails through the queue (ISS00161): the tries wait a little, a mail the user is waiting for
@@ -86,6 +88,40 @@ class MailSendQueueTest extends UnitTestBase
             ->where('target_user_id', $target_user_id)
             ->where('notify_id', 0)
             ->count();
+    }
+
+    public function testAMailWithoutAnyAddressIsNotSentAndOnlyWarned(): void
+    {
+        // the address of the user cannot be read any more when the worker sends the mail (a restore
+        // that stopped midway): not "An email must have a To, Cc, or Bcc header" tried 3 times
+        Log::spy();
+        Mail::shouldReceive('send')->never();
+
+        $subject = 'no address ' . uniqid();
+        $job = $this->makeJob($subject);
+        $job->setMailInfo((new MailInfo())->setSubject($subject)->setBody('the body')->setBodyType('text/plain'));
+        $this->assertFalse($job->hasRecipient());
+
+        Notification::sendNow(new AnonymousNotifiable(), $job);
+
+        Log::shouldHaveReceived('warning')->withArgs(function ($message) {
+            return str_contains(strval($message), 'no address in To, Cc or Bcc');
+        })->once();
+        Log::shouldNotHaveReceived('error');
+        $this->assertCount(0, $this->logs($subject), 'neither sent nor failed');
+    }
+
+    public function testAMailWithAnAddressIsSent(): void
+    {
+        $this->assertTrue($this->makeJob('to')->hasRecipient());
+        $job = $this->makeJob('cc');
+        $job->setMailInfo((new MailInfo())->setCc(['iss161-cc@example.com']));
+        $this->assertTrue($job->shouldSend(null, MailChannel::class));
+        $job = $this->makeJob('bcc');
+        $job->setMailInfo((new MailInfo())->setBcc('iss161-bcc@example.com'));
+        $this->assertTrue($job->shouldSend(null, MailChannel::class));
+        // a job made without the mail: as before
+        $this->assertTrue((new MailSendJob())->hasRecipient());
     }
 
     public function testTheTriesWaitALittle(): void

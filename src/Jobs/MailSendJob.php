@@ -79,6 +79,41 @@ class MailSendJob extends Notification implements ShouldQueue
     }
 
     /**
+     * Whether the mail is sent: called by Laravel just before the mail channel, so also in the
+     * queue worker. A mail without any address in To, Cc and Bcc (the address of the user was
+     * removed, or the user cannot be read any more, e.g. after a restore that stopped midway) is
+     * not sent: one WARNING in the log, not an error tried again three times.
+     *
+     * @param  mixed  $notifiable
+     * @param  string  $channel
+     * @return bool
+     */
+    public function shouldSend($notifiable, $channel)
+    {
+        if ($this->hasRecipient()) {
+            return true;
+        }
+        \Log::warning('[Exment] a mail is not sent: it has no address in To, Cc or Bcc.', [
+            'sender_user_id' => $this->userId,
+        ]);
+        return false;
+    }
+
+    /**
+     * Whether the mail has an address in To, Cc or Bcc. A job made without the mail (should not
+     * happen) is sent as before.
+     */
+    public function hasRecipient(): bool
+    {
+        /** @var MailInfo|null $mailInfo */
+        $mailInfo = $this->mailInfo;
+        if (is_null($mailInfo)) {
+            return true;
+        }
+        return count($mailInfo->getTo()) > 0 || count($mailInfo->getCc()) > 0 || count($mailInfo->getBcc()) > 0;
+    }
+
+    /**
      * Build the mail representation of the notification.
      *
      * @param  mixed  $notifiable
