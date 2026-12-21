@@ -94,7 +94,7 @@ class MailSendQueueTest extends UnitTestBase
     {
         // the address of the user cannot be read any more when the worker sends the mail (a restore
         // that stopped midway): not "An email must have a To, Cc, or Bcc header" tried 3 times
-        Log::spy();
+        $log = Log::spy();
         Mail::shouldReceive('send')->never();
 
         $subject = 'no address ' . uniqid();
@@ -104,11 +104,27 @@ class MailSendQueueTest extends UnitTestBase
 
         Notification::sendNow(new AnonymousNotifiable(), $job);
 
-        Log::shouldHaveReceived('warning')->withArgs(function ($message) {
+        $log->shouldHaveReceived('warning')->withArgs(function ($message) {
             return str_contains(strval($message), 'no address in To, Cc or Bcc');
         })->once();
-        Log::shouldNotHaveReceived('error');
+        $log->shouldNotHaveReceived('error');
         $this->assertCount(0, $this->logs($subject), 'neither sent nor failed');
+    }
+
+    public function testTheAddressesOfTheUsersAreKeptWhenTheMailIsQueued(): void
+    {
+        /** @var \Exceedone\Exment\Model\CustomValue|null $user */
+        $user = getModelName(SystemTableName::USER)::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertNotNull($user);
+        $address = $user->getValue('email');
+        $this->assertNotEmpty($address);
+
+        $job = (new MailSendJob())->setMailInfo((new MailInfo())->setTo($user)->setCc([$user, 'iss161-cc@example.com']));
+        /** @var MailInfo $mailInfo */
+        $mailInfo = (new \ReflectionProperty(MailSendJob::class, 'mailInfo'))->getValue($job);
+        $to = (new \ReflectionProperty(MailInfo::class, 'to'))->getValue($mailInfo);
+        $this->assertSame([$address], $to, 'a string, not the user: the worker does not read the user again');
+        $this->assertSame([$address, 'iss161-cc@example.com'], $mailInfo->getCc());
     }
 
     public function testAMailWithAnAddressIsSent(): void

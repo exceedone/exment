@@ -135,7 +135,8 @@ class MailSendJob extends Notification implements ShouldQueue
      */
     public function setMailInfo(MailInfo $mailInfo)
     {
-        $this->mailInfo = $mailInfo;
+        // the addresses now, not when the worker sends the mail
+        $this->mailInfo = $mailInfo->resolveAddresses();
 
         return $this;
     }
