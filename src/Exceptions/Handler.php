@@ -33,6 +33,14 @@ class Handler extends ExceptionHandler
      */
     public function report(Throwable $exception)
     {
+        // an xlsx export too large to be made, not started: expected, the user is told to use CSV (one warning line)
+        if ($exception instanceof ExportTooLargeException) {
+            if ($this->shouldReport($exception)) {
+                $this->newLogger()->warning($exception->logMessage());
+            }
+            return;
+        }
+
         // an OAuth request the client got wrong (invalid_scope, invalid_client, ...): a warning, without the stack trace
         $oauthError = static::oauthClientError($exception);
         if ($oauthError !== null) {

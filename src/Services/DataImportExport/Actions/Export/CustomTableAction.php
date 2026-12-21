@@ -121,6 +121,15 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
     }
 
     /**
+     * The name of the table of the export (the log of a refused export).
+     */
+    public function exportTableName(): ?string
+    {
+        $name = $this->custom_table->table_name ?? null;
+        return is_null($name) ? null : strval($name);
+    }
+
+    /**
      * The provider of the first sheet: the data of the table.
      */
     protected function mainProvider(): Export\DefaultTableProvider

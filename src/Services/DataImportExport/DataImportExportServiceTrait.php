@@ -261,7 +261,7 @@ trait DataImportExportServiceTrait
             'rows' => number_format($rows),
             'columns' => number_format($columns),
             'excel_rows' => number_format(ExportTooLargeException::XLSX_MAX_ROWS),
-        ]), $rows, $columns);
+        ]), $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
     }
 
     /** the cells of an xlsx export for each MB of the memory limit of PHP (a test server: 10,000 rows x 40 columns in about 390 MB) */
