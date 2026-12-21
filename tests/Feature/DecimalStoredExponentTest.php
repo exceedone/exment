@@ -364,7 +364,7 @@ class DecimalStoredExponentTest extends ApiTestBase
      * JSON copy of the single-valued columns (physical only), their typed columns and value_original, as the
      * conversion writes them (Projection), the JSON left as it is.
      *
-     * @param array<string, mixed> $value
+     * @param array<mixed> $value column name => value
      */
     private function writeStored(CustomTable $table, int $id, array $value): void
     {
@@ -377,6 +377,7 @@ class DecimalStoredExponentTest extends ApiTestBase
         $update = [];
         $original = [];
         foreach ($value as $name => $v) {
+            $name = (string)$name;
             $column = CustomColumn::getEloquent($name, $table);
             $this->assertInstanceOf(CustomColumn::class, $column);
             $projection = Projection::ofColumn($column, [$name => $v]);
