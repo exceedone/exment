@@ -248,17 +248,24 @@ class StorageDecimalStoredExponentTest extends ApiTestBase
         $this->assertInstanceOf(CustomTable::class, $table);
 
         $model = $table->getValueModel();
-        $model->setValue(['text' => 'cleaned', 'd2' => '0.00005', 'd8' => '0.00005'])->save();
+        // a new row is cut to the places of the column (d2: 0): the row as an earlier version left it is written below
+        $model->setValue(['text' => 'cleaned'])->save();
         $id = (int)$model->id;
         $db = getDBTableName($table);
-        // as an earlier version left it: the exponent form in value_original, the number in the typed column
-        DB::table($db)->where('id', $id)->update([PhysicalNaming::VALUE_ORIGINAL => json_encode(['d2' => '5.0E-5', 'd8' => '5.0E-5'])]);
         $pcols = [];
         foreach (['d2', 'd8'] as $column_name) {
             $column = CustomColumn::getEloquent($column_name, $table);
             $this->assertInstanceOf(CustomColumn::class, $column);
             $pcols[$column_name] = PhysicalNaming::stagingColumn($column);
-            $this->assertSame('0.00005000', (string)DB::table($db)->where('id', $id)->value($pcols[$column_name]));
+        }
+        // as an earlier version left it: the exponent form in value_original, the number in the typed column
+        DB::table($db)->where('id', $id)->update([
+            PhysicalNaming::VALUE_ORIGINAL => json_encode(['d2' => '5.0E-5', 'd8' => '5.0E-5']),
+            $pcols['d2'] => '0.00005000',
+            $pcols['d8'] => '0.00005000',
+        ]);
+        foreach ($pcols as $pcol) {
+            $this->assertSame('0.00005000', (string)DB::table($db)->where('id', $id)->value($pcol));
         }
         $this->assertSame('5.0E-5', array_get($this->reload($table, $id)->loadedValue(), 'd2'));
 
