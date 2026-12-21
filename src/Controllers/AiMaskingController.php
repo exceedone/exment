@@ -3,7 +3,6 @@
 namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Model\System;
-use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\Features;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -11,8 +10,9 @@ use ExmentAdminCore\Admin\Widgets\Form as WidgetForm;
 use Illuminate\Http\Request;
 
 /**
- * The masking of the texts given to an AI (BYO AI, ISS03067): on or off, the default patterns
- * one by one, and the patterns of the administrators. The system administrators (Auth\Permission).
+ * The masking of the texts given to an AI (ISS03067), for every AI feature (BYO AI, MCP, the AI agents, and the
+ * features registered with AiMasking::showSettingWhen()): on or off, the default types one by one, and the patterns, words and
+ * labels of the administrators. The system administrators (Auth\Permission).
  */
 class AiMaskingController extends SystemSettingPageControllerBase
 {
@@ -23,13 +23,13 @@ class AiMaskingController extends SystemSettingPageControllerBase
 
     /**
      * The page answers "not found" while no feature that gives data to an AI is on (MCP, the AI
-     * workers): the page of a feature turned off (Features::deny), as the other pages of BYO AI.
+     * workers, or a feature registered with AiMasking::showSettingWhen()): the page of a feature turned off (Features::deny), as the other pages of BYO AI.
      *
      * @return Content|\Symfony\Component\HttpFoundation\Response
      */
     public function index(Request $request, Content $content)
     {
-        if (!AiDataFilter::settingShown()) {
+        if (!AiMasking::settingShown()) {
             return Features::deny(Features::AI_AGENT, $request);
         }
         return parent::index($request, $content);
@@ -60,12 +60,15 @@ class AiMaskingController extends SystemSettingPageControllerBase
             'enabled' => $settings['enabled'] ? '1' : '0',
             'defaults' => array_values(array_diff(AiMasking::DEFAULTS, $settings['off'])),
             'patterns' => AiMasking::patternsText($settings['patterns']),
+            'terms' => implode("\n", $settings['terms']),
+            'labels' => implode("\n", $settings['labels']),
         ];
     }
 
     protected function setFields(WidgetForm $form): void
     {
         $form->descriptionHtml(esc_html(exmtrans('ai_masking.description')));
+        $form->descriptionHtml(esc_html(exmtrans('ai_masking.scope')));
         $form->switchbool('enabled', exmtrans('ai_masking.enabled'))
             ->help(exmtrans('ai_masking.help.enabled'));
         $options = [];
@@ -79,6 +82,14 @@ class AiMaskingController extends SystemSettingPageControllerBase
             ->rows(6)
             ->attribute(['placeholder' => exmtrans('ai_masking.patterns_placeholder')])
             ->help(exmtrans('ai_masking.help.patterns', ['max' => AiMasking::MAX_PATTERNS]));
+        $form->textarea('terms', exmtrans('ai_masking.terms'))
+            ->rows(4)
+            ->attribute(['placeholder' => exmtrans('ai_masking.terms_placeholder')])
+            ->help(exmtrans('ai_masking.help.terms', ['max' => AiMasking::MAX_TERMS]));
+        $form->textarea('labels', exmtrans('ai_masking.labels'))
+            ->rows(4)
+            ->attribute(['placeholder' => exmtrans('ai_masking.labels_placeholder')])
+            ->help(exmtrans('ai_masking.help.labels', ['max' => AiMasking::MAX_LABELS]));
     }
 
     /**
@@ -86,15 +97,22 @@ class AiMaskingController extends SystemSettingPageControllerBase
      */
     public function post(Request $request)
     {
-        if (!AiDataFilter::settingShown()) {
+        if (!AiMasking::settingShown()) {
             return Features::deny(Features::AI_AGENT, $request);
         }
         [$patterns, $errors] = AiMasking::parsePatterns(strval($request->get('patterns')));
-        if (count($errors) > 0) {
-            return back()->withInput()->withErrors(['patterns' => implode(' ', $errors)]);
+        [$terms, $termErrors] = AiMasking::parseLines(strval($request->get('terms')), 'terms');
+        [$labels, $labelErrors] = AiMasking::parseLines(strval($request->get('labels')), 'labels');
+        $invalid = array_filter([
+            'patterns' => implode(' ', $errors),
+            'terms' => implode(' ', $termErrors),
+            'labels' => implode(' ', $labelErrors),
+        ], fn ($message) => $message !== '');
+        if (count($invalid) > 0) {
+            return back()->withInput()->withErrors($invalid);
         }
         $on = array_values(array_filter(array_map('strval', (array)$request->get('defaults', [])), fn ($v) => $v !== ''));
-        AiMasking::save(boolval($request->get('enabled')), array_values(array_diff(AiMasking::DEFAULTS, $on)), $patterns);
+        AiMasking::save(boolval($request->get('enabled')), array_values(array_diff(AiMasking::DEFAULTS, $on)), $patterns, $terms, $labels);
         System::clearCache();
         admin_toastr(trans('admin.save_succeeded'));
         return redirect(admin_url($this->uri()));
