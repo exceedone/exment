@@ -247,7 +247,8 @@ class DecimalStoredExponentTest extends ApiTestBase
 
     /**
      * --restore-from-revisions: a 0 that a save cut from "5.0E-5" (the revision before it holds the value) is given
-     * back; a 0 a user set from 0.5 is kept; a row without history is told "cannot restore".
+     * back; a 0 a user set from 0.5 is kept; a row whose history does not show the change to 0 is told "cannot
+     * restore"; a 0 of a row without any revision is only counted ("0 without history"), listed with --show.
      */
     public function testTheCommandRestoresAValueCutToZeroFromTheRevisions(): void
     {
@@ -261,6 +262,10 @@ class DecimalStoredExponentTest extends ApiTestBase
             ['text' => 'user', 'd2' => '0'],
         ]);
         $none = $this->rowWithHistory($table, 'none', [], ['text' => 'none', 'd2' => '0']);
+        // the history has the row but not the change to 0 (cleaned up after it)
+        $pruned = $this->rowWithHistory($table, 'pruned', [
+            ['text' => 'pruned', 'd2' => '0.00005'],
+        ], ['text' => 'pruned', 'd2' => '0']);
         $revisionsBefore = Revision::query()->count();
         $updatedBefore = DB::table(getDBTableName($table))->where('id', $cut)->value('updated_at');
         $name = $table->table_name;
@@ -269,9 +274,13 @@ class DecimalStoredExponentTest extends ApiTestBase
             "{$name} id {$cut} d2: restore 0.00005 (revision ",
             "{$name} id {$cut} d5: restore 0.00000015 (revision ",
             "{$name} id {$user} d2: kept 0 (set from \"0.5\" in revision ",
-            "{$name} id {$none} d2: cannot restore (no revision)",
+            "{$name} id {$pruned} d2: cannot restore (no revision shows the change to 0)",
             'To rewrite: 1 rows, 2 values.',
             'Restore from revisions: 2 restored, 1 kept',
+            '1 cannot restore (the history does not show the value before 0), 1 0 without history (cannot tell).',
+        ]);
+        $this->runFixExpecting(['table' => $name, '--restore-from-revisions' => true, '--dry-run' => true, '--show' => '5'], [
+            "{$name} id {$none} d2: 0 without history (cannot tell)",
         ]);
         $this->assertSame('0', $this->rawValue($table, $cut, 'd2'));
 
@@ -284,6 +293,7 @@ class DecimalStoredExponentTest extends ApiTestBase
         $this->assertSame('cut', $this->rawValue($table, $cut, 'text'));
         $this->assertSame('0', $this->rawValue($table, $user, 'd2'));
         $this->assertSame('0', $this->rawValue($table, $none, 'd2'));
+        $this->assertSame('0', $this->rawValue($table, $pruned, 'd2'));
         // a quiet save: no revision, updated_at kept
         $this->assertSame($revisionsBefore, Revision::query()->count());
         $this->assertEquals($updatedBefore, DB::table(getDBTableName($table))->where('id', $cut)->value('updated_at'));

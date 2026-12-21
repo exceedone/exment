@@ -50,8 +50,8 @@ class FixDecimalNotationCommand extends Command
     /** @var array<int, array<string, int|null>> table id => column name => decimal places (null: not set) */
     protected $decimalDigits = [];
 
-    /** @var array{restored: int, kept: int, cannot: int} */
-    protected $restoreCounts = ['restored' => 0, 'kept' => 0, 'cannot' => 0];
+    /** @var array{restored: int, kept: int, cannot: int, nohistory: int} */
+    protected $restoreCounts = ['restored' => 0, 'kept' => 0, 'cannot' => 0, 'nohistory' => 0];
 
     public function handle(): int
     {
@@ -81,10 +81,11 @@ class FixDecimalNotationCommand extends Command
         $this->info(sprintf('%s: %d rows, %d values%s.', $dryRun ? 'To rewrite' : 'Rewritten', $totalRows, $totalValues, $failed > 0 ? ", {$failed} rows failed" : ''));
         if ($this->restore) {
             $this->info(sprintf(
-                'Restore from revisions: %d restored, %d kept (set to 0 from a value the places do not cut to 0), %d cannot restore (no revision shows the value before 0).',
+                'Restore from revisions: %d restored, %d kept (set to 0 from a value the places do not cut to 0), %d cannot restore (the history does not show the value before 0), %d 0 without history (cannot tell).',
                 $this->restoreCounts['restored'],
                 $this->restoreCounts['kept'],
-                $this->restoreCounts['cannot']
+                $this->restoreCounts['cannot'],
+                $this->restoreCounts['nohistory']
             ));
         }
         return $failed > 0 ? 1 : 0;
@@ -214,6 +215,15 @@ class FixDecimalNotationCommand extends Command
         foreach ($zeros as $name) {
             $where = "{$table->table_name} id {$model->id} {$name}";
             $digit = $this->decimalDigits[intval($table->id)][$name] ?? null;
+            if ($revisions->isEmpty()) {
+                // a row without any revision (a value that was always 0, history off or all cleaned up): only counted,
+                // listed with --show or -v
+                $this->restoreCounts['nohistory']++;
+                if ($this->input->hasParameterOption('--show') || $this->getOutput()->isVerbose()) {
+                    $this->line("  {$where}: 0 without history (cannot tell)");
+                }
+                continue;
+            }
             $found = false;
             foreach ($revisions as $revision) {
                 $old = array_get(json_decode_ex(strval($revision->getAttribute('old_value')), true), $name);
@@ -240,7 +250,7 @@ class FixDecimalNotationCommand extends Command
             }
             if (!$found) {
                 $this->restoreCounts['cannot']++;
-                $this->line("  {$where}: cannot restore (" . ($revisions->isEmpty() ? 'no revision' : 'no revision set it to 0') . ')');
+                $this->line("  {$where}: cannot restore (no revision shows the change to 0)");
             }
         }
         return $out;
