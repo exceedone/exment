@@ -154,6 +154,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\MaintenanceCommand::class,
         \Exceedone\Exment\Console\ScheduleStatusCommand::class,
         \Exceedone\Exment\Console\ScheduledJobFinishCommand::class,
+        \Exceedone\Exment\Console\FixDecimalNotationCommand::class,
     ];
 
 
