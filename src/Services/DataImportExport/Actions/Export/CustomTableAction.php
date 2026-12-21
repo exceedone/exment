@@ -108,6 +108,38 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
         return $datalist;
     }
 
+    /**
+     * The size of the first sheet (the data of the table or of the view) before the export:
+     * [rows, columns], or null when it is not known before the rows are read.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    public function estimateSize(): ?array
+    {
+        $provider = $this->mainProvider();
+        return $provider->isOutput() ? $provider->estimateSize() : null;
+    }
+
+    /**
+     * The name of the table of the export (the log of a refused export).
+     */
+    public function exportTableName(): ?string
+    {
+        $name = $this->custom_table->table_name ?? null;
+        return is_null($name) ? null : strval($name);
+    }
+
+    /**
+     * The provider of the first sheet: the data of the table.
+     */
+    protected function mainProvider(): Export\DefaultTableProvider
+    {
+        return new Export\DefaultTableProvider([
+            'custom_table' => $this->custom_table,
+            'grid' => $this->grid
+        ]);
+    }
+
     // @phpstan-ignore-next-line
     public function getCount()
     {
@@ -128,10 +160,7 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
         $providers = [];
 
         // get default data
-        $providers[] = new Export\DefaultTableProvider([
-            'custom_table' => $this->custom_table,
-            'grid' => $this->grid
-        ]);
+        $providers[] = $this->mainProvider();
 
 
         if (boolval($this->add_relation)) {

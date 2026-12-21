@@ -5221,6 +5221,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'template' => 'Xuất mẫu',
         'import_export' => 'Nhập/Xuất',
         'export' => 'Xuất',
+        'export_xlsx_too_large' => 'Dữ liệu quá lớn để xuất ở định dạng Excel (khoảng :rows dòng × :columns cột). Hãy xuất dưới dạng CSV, hoặc thu hẹp số dòng bằng chế độ xem hoặc bộ lọc. Một trang tính Excel chứa tối đa :excel_rows dòng.',
         'default_export' => 'Xuất (tất cả cột hệ thống/cột tùy chỉnh)',
         'export_all_comment' => 'Tất cả (kèm bình luận)',
         'view_export' => 'Xuất (theo chế độ xem)',

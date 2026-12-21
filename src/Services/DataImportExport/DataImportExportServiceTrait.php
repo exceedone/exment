@@ -14,6 +14,7 @@ use Exceedone\Exment\ColumnItems\ParentItem;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Services\DataImportExport\Formats\FormatBase;
 use Exceedone\Exment\Services\DataImportExport\Formats\SpOut\SpOut;
+use Exceedone\Exment\Exceptions\ExportTooLargeException;
 use Exceedone\Exment\Services\DataImportExport\Formats\SpOut\Xlsx;
 use Exceedone\Exment\Services\UserTimezone;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportParentLookup;
@@ -190,6 +191,12 @@ trait DataImportExportServiceTrait
             return $this->pluginExportAction->execute();
         }
 
+        // a file in the Excel format too large to be made: not started, the list tells why
+        $this->checkExportSize(
+            ($action == 'view_export' && isset($this->viewExportAction)) ? $this->viewExportAction : $this->exportAction,
+            $formatObj
+        );
+
         // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
         // The rows are read while the file is written (exportDatalist), so the file is made inside.
         $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
@@ -207,6 +214,97 @@ trait DataImportExportServiceTrait
 
         /** @phpstan-ignore-next-line  */
         $formatObj->sendResponse($files);
+    }
+
+    /**
+     * Stop an export in the Excel format before it starts, when the data is too large for it.
+     *
+     * The xlsx of PhpSpreadsheet is made in memory, every cell of every row, before it is saved: a
+     * very large table stops on the memory limit of PHP, and the user got an error page instead
+     * of a file. The size is known before the rows are read (the ids of the rows are read first,
+     * ExportBatchReader), so it is checked here: more than "exment.export_xlsx_max_cells" cells
+     * (the rows x the columns of the first sheet; 0: no limit) is not started. More rows than a
+     * sheet of Excel holds is not started either, with any writer. CSV is not checked: it is
+     * written a batch of rows at a time.
+     *
+     * Not checked when the size is not known before (the current page, a summary, an action of
+     * its own).
+     *
+     * @param mixed $exportAction
+     * @throws ExportTooLargeException
+     */
+    protected function checkExportSize($exportAction, FormatBase $formatObj): void
+    {
+        if (!in_array($formatObj->getFormat(), ['xlsx', 'excel'], true)) {
+            return;
+        }
+        if (!is_object($exportAction) || !method_exists($exportAction, 'estimateSize')) {
+            return;
+        }
+        $size = $exportAction->estimateSize();
+        if (!is_array($size)) {
+            return;
+        }
+        [$rows, $columns] = [intval($size[0] ?? 0), intval($size[1] ?? 0)];
+        $cells = $rows * $columns;
+
+        // made in memory (PhpSpreadsheet): the limit of the site. The writer of openspout
+        // (EXMENT_EXPORT_LIBRARY=SP_OUT) writes the rows as they come, and is not limited here.
+        $max = static::xlsxMaxCells();
+        $inMemory = !($formatObj instanceof SpOut);
+        $overCells = $inMemory && $max > 0 && $cells > $max;
+
+        if (!$overCells && $rows <= ExportTooLargeException::XLSX_MAX_ROWS) {
+            return;
+        }
+
+        throw new ExportTooLargeException(exmtrans('custom_value.export_xlsx_too_large', [
+            'rows' => number_format($rows),
+            'columns' => number_format($columns),
+            'excel_rows' => number_format(ExportTooLargeException::XLSX_MAX_ROWS),
+        ]), $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
+    }
+
+    /** the cells of an xlsx export for each MB of the memory limit of PHP (a test server: 10,000 rows x 40 columns in about 390 MB) */
+    public const XLSX_CELLS_PER_MB = 600;
+
+    /**
+     * The most cells of an xlsx export made in memory ("exment.export_xlsx_max_cells"; 0: no limit). Not set: from
+     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 614,400 for 1G), no limit when PHP has none.
+     */
+    public static function xlsxMaxCells(): int
+    {
+        $setting = config('exment.export_xlsx_max_cells');
+        if (!is_null($setting) && $setting !== '') {
+            return max(0, intval($setting));
+        }
+        $bytes = static::memoryLimitBytes(strval(ini_get('memory_limit')));
+        if ($bytes <= 0) {
+            return 0;
+        }
+        return intval(floor($bytes / 1048576 * static::XLSX_CELLS_PER_MB));
+    }
+
+    /**
+     * The bytes of a memory_limit of PHP ("1G", "512M", "-1"): 0 for no limit.
+     */
+    public static function memoryLimitBytes(string $limit): int
+    {
+        $limit = trim($limit);
+        if ($limit === '' || intval($limit) <= 0) {
+            return 0;
+        }
+        $number = intval($limit);
+        switch (strtolower(substr($limit, -1))) {
+            case 'g':
+                return $number * 1073741824;
+            case 'm':
+                return $number * 1048576;
+            case 'k':
+                return $number * 1024;
+            default:
+                return $number;
+        }
     }
 
     /**
@@ -379,6 +477,9 @@ trait DataImportExportServiceTrait
     {
         \Exment::setTimeLimitLong();
         $formatObj = $this->getFormatClass(ExportImportLibrary::PHP_SPREAD_SHEET, true);
+
+        // a file in the Excel format too large to be made: not started (the command prints why)
+        $this->checkExportSize($this->exportAction, $formatObj);
 
         $datalist = $this->exportDatalist($this->exportAction);
 

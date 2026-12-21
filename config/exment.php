@@ -1344,6 +1344,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | export xlsx max cells
+    |--------------------------------------------------------------------------
+    |
+    | An export in the Excel format (xlsx) is made in memory (PhpSpreadsheet), so a very
+    | large one can stop on the memory limit of PHP. When the rows x the columns of the
+    | data are more than this, it is not started, and the user is told to use CSV (which
+    | is written a batch of rows at a time) or to narrow the rows.
+    | Not set: from the memory limit of PHP, about 600 cells for each MB (memory_limit 1G:
+    | 614,400 cells, e.g. 15,000 rows x 40 columns; a test server made 10,000 rows x 40
+    | columns with about 390 MB and stopped on 1G at 100,000 rows). No memory limit: no
+    | limit. A number: that many cells. 0: no limit. More than 1,048,576 rows (the most a
+    | sheet of Excel holds) are never exported as xlsx.
+    |
+    */
+    'export_xlsx_max_cells' => env('EXMENT_EXPORT_XLSX_MAX_CELLS'),
+
+    /*
+    |--------------------------------------------------------------------------
     | import library
     |--------------------------------------------------------------------------
     |
