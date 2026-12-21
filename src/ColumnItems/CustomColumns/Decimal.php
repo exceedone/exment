@@ -111,6 +111,14 @@ class Decimal extends CustomItem
         // plain decimal text, never the exponent form of strval() ("5.0E-5"): the digits as they were given (a form,
         // an import, the API), cut after decimal_digit as prepare() does; a float as PHP writes it, without the exponent
         if (is_scalar($this->givenValue) && is_scalar($rmv)) {
+            // the value as it is stored, when this save does not change it: kept with all its digits (in plain text). A
+            // value stored with more decimal places than the column has now (an earlier version kept "1.5E-7" of a
+            // 5-place column as it was; the places of the column changed) was cut by any later save of the row, also
+            // one that changed another column: 0.0000015 became 0.
+            $kept = $this->storedValueIfUnchanged();
+            if ($kept !== null) {
+                return $kept;
+            }
             $digit = $this->decimalDigit();
             $plain = DecimalText::plain($this->givenValue, $digit);
             if (!is_string($plain) || !is_numeric($plain)) {
@@ -122,6 +130,40 @@ class Decimal extends CustomItem
         }
         return strval($rmv);
     }
+
+    /**
+     * The stored value of this column in plain text with all its digits, when the value given to this save is the same
+     * number (the row as it was loaded); null when it is a new row, a changed value or not one number.
+     */
+    protected function storedValueIfUnchanged(): ?string
+    {
+        $model = $this->custom_value;
+        if (!($model instanceof \Exceedone\Exment\Model\CustomValue) || !$model->exists) {
+            return null;
+        }
+        $stored = array_get($this->storedValueOf($model), $this->custom_column->column_name);
+        if (!is_scalar($stored) || is_bool($stored)) {
+            return null;
+        }
+        $stored = DecimalText::plain($stored);
+        $given = DecimalText::plain($this->givenValue);
+        if (!is_string($stored) || !is_numeric($stored) || $stored !== $given) {
+            return null;
+        }
+        return $stored;
+    }
+
+    /**
+     * The value of the row as it was loaded (column name => value): on a table without the JSON copy of the
+     * single-valued columns, completed from its typed columns (CustomValue::loadedValue).
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function storedValueOf(\Exceedone\Exment\Model\CustomValue $model): ?array
+    {
+        return $model->loadedValue();
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {
