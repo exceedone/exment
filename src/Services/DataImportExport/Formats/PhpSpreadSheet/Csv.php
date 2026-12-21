@@ -126,7 +126,7 @@ class Csv extends PhpSpreadSheet
      * (createWriter). A line of a CSV depends on its own row only, but for the number of columns,
      * which the writer takes from the widest row of the sheet; so each batch after the first has
      * one more row in front, as wide as the first batch (the headers), which is not copied to
-     * the file.
+     * the file. NativeCsvWriter writes the same bytes without the sheet ("export_csv_native").
      *
      * @param mixed $sheet_name
      * @param iterable<mixed> $outputs
@@ -169,6 +169,17 @@ class Csv extends PhpSpreadSheet
      */
     protected function writeBatch($file, $sheet_name, array $rows, ?int $width): int
     {
+        // the same bytes, without a sheet of PhpSpreadsheet (NativeCsvWriter, "export_csv_native")
+        if (NativeCsvWriter::enabled()) {
+            $native = NativeCsvWriter::batch($rows, $width, $this->textColumns);
+            if (!is_null($native)) {
+                if (fwrite($file, $native[0]) === false) {
+                    throw new \RuntimeException('Cannot write the CSV.');
+                }
+                return $native[1];
+            }
+        }
+
         $spreadsheet = new Spreadsheet();
         try {
             $sheet = new Worksheet($spreadsheet, $sheet_name);

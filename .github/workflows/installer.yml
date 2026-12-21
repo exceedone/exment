@@ -5,17 +5,20 @@ name: installer
 # instead of a parse error) and on the PHP of Exment, and its own tests.
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - '.github/workflows/installer.yml'
       - 'installer/**'
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   installer:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
 
     steps:
@@ -32,6 +35,8 @@ jobs:
 
   # installer/linux/install.sh: the installer for Linux servers
   linux-shellcheck:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +47,8 @@ jobs:
 
   # the plan only (--dry-run) and the checks of the options, on each supported distribution
   linux-dry-run:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -56,6 +63,8 @@ jobs:
   # (the services are started with "service"); the RHEL family: in a container with systemd.
   # HTTPS (certbot) needs a real domain: it is not run here.
   linux-full-run:
+    # not for a draft pull request (it runs when marked ready for review)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
