@@ -169,7 +169,7 @@ class NotifyJsonWebhookTest extends UnitTestBase
         $this->assertNotNull($column);
 
         $userModel = getModelName(SystemTableName::USER);
-        $admin = $userModel::withoutGlobalScopes()->where('value->user_code', 'admin')->first();
+        $admin = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')->first();
         \Auth::guard('admin')->login(LoginUser::where('base_user_id', $admin->id)->first());
 
         $notify = new Notify();

@@ -40,7 +40,7 @@ class TrashKeepsValuesTest extends UnitTestBase
         config(['exment.delete_force_custom_value' => false, 'exment.notify_mode' => 'sync']);
 
         $userModel = getModelName(SystemTableName::USER);
-        $admin = $userModel::withoutGlobalScopes()->where('value->user_code', 'admin')->first();
+        $admin = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')->first();
         \Auth::guard('admin')->login(LoginUser::where('base_user_id', $admin->id)->first());
     }
 
@@ -184,7 +184,7 @@ class TrashKeepsValuesTest extends UnitTestBase
     protected function notify(CustomTable $table, array $triggers): Notify
     {
         $userModel = getModelName(SystemTableName::USER);
-        $user1 = $userModel::withoutGlobalScopes()->where('value->user_code', 'user1')->first();
+        $user1 = $userModel::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')->first();
 
         $notify = new Notify();
         $notify->notify_view_name = 'trash_keeps_values_' . implode('_', $triggers);

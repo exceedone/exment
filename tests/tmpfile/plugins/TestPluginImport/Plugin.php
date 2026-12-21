@@ -23,7 +23,7 @@ class Plugin extends PluginImportBase
         // Sheet1のB4セルの内容でuserマスタを読み込みます
         $sheet = $spreadsheet->getSheetByName('Sheet1');
         $user_name = getCellValue('F3', $sheet, true);
-        $user = getModelName(SystemTableName::USER)::where('value->user_name', $user_name)->first();
+        $user = getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_name'), $user_name)->first();
 
         // Sheet1のヘッダ部分に記載された情報で親データを編集します
         $parent = [

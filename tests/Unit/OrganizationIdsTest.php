@@ -104,7 +104,7 @@ class OrganizationIdsTest extends UnitTestBase
     public function testAMovedOrganizationIsReadAgain()
     {
         $model = getModelName(SystemTableName::ORGANIZATION);
-        $child = $model::query()->whereNotNull('value->parent_organization')->orderBy('id')->first();
+        $child = $model::query()->whereNotNull(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::ORGANIZATION, 'parent_organization'))->orderBy('id')->first();
         $this->assertNotNull($child, 'the test data has an organization with a parent');
         $parentId = intval(array_get($child->value, 'parent_organization'));
         $parent = $model::find($parentId);

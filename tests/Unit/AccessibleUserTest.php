@@ -20,7 +20,7 @@ class AccessibleUserTest extends UnitTestBase
         })->toArray();
 
         $target_users = CustomTable::getEloquent(SystemTableName::USER)->getValueModel()
-            ->where('value->user_code', '<>', 'company2-userF')->pluck('id')->toArray();
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), '<>', 'company2-userF')->pluck('id')->toArray();
 
         $this->_compareArray($users, $target_users);
     }
@@ -54,8 +54,8 @@ class AccessibleUserTest extends UnitTestBase
 
         $target_users = CustomTable::getEloquent(SystemTableName::USER)->getValueModel()
             ->where(function ($query) {
-                $query->orWhere('value->user_code', 'admin')
-                      ->orWhere('value->user_code', 'user1');
+                $query->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')
+                      ->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1');
             })->pluck('id')->toArray();
 
         $this->_compareArray($users, $target_users);
@@ -79,9 +79,9 @@ class AccessibleUserTest extends UnitTestBase
 
         $target_users = CustomTable::getEloquent(SystemTableName::USER)->getValueModel()
             ->where(function ($query) {
-                $query->orWhere('value->user_code', 'admin')
-                      ->orWhere('value->user_code', 'user1')
-                      ->orWhere('value->user_code', 'dev1-userD');
+                $query->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')
+                      ->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')
+                      ->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'dev1-userD');
             })->pluck('id')->toArray();
 
         $this->_compareArray($users, $target_users);
@@ -105,9 +105,9 @@ class AccessibleUserTest extends UnitTestBase
 
         $target_users = CustomTable::getEloquent(SystemTableName::USER)->getValueModel()
             ->where(function ($query) {
-                $query->orWhere('value->user_code', 'admin')
-                      ->orWhere('value->user_code', 'user1')
-                      ->orWhere('value->user_code', 'dev1-userC');
+                $query->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'admin')
+                      ->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')
+                      ->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'dev1-userC');
             })->pluck('id')->toArray();
 
         $this->_compareArray($users, $target_users);

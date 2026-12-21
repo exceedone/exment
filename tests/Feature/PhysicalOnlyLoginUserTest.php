@@ -103,6 +103,69 @@ class PhysicalOnlyLoginUserTest extends FeatureTestBase
         }
     }
 
+    /**
+     * A wrong password, an unknown code and an unknown email are refused as on a table with its JSON copy.
+     */
+    public function testAWrongPasswordAndAnUnknownUserAreRefused(): void
+    {
+        [$user, $loginUser, $code, $email] = $this->makeLoginUser();
+
+        app('auth')->forgetGuards();
+        foreach ([$code, $email] as $username) {
+            $this->assertFalse(Auth::guard('admin')->attempt(['username' => $username, 'password' => self::PASSWORD . 'x', 'login_type' => LoginType::PURE]), "a wrong password for $username");
+        }
+        foreach (['no_' . $code, 'no_' . $email] as $username) {
+            $this->assertNull(LoginUserProvider::findByCredential(['username' => $username, 'login_type' => LoginType::PURE]), "nobody is $username");
+            $this->assertFalse(Auth::guard('admin')->attempt(['username' => $username, 'password' => self::PASSWORD, 'login_type' => LoginType::PURE]), "no login for $username");
+        }
+    }
+
+    /**
+     * The import of the login users (the "login" sheet) finds the user by its code ("value.user_code"): the login is
+     * given to that user, not to a new user without an id.
+     */
+    public function testTheImportOfTheLoginsFindsTheUserByItsCode(): void
+    {
+        [$user, $loginUser, $code, $email] = $this->makeLoginUser();
+
+        $provider = new \Exceedone\Exment\Services\DataImportExport\Providers\Import\LoginUserProvider(['primary_key' => 'value.user_code']);
+        $objects = $provider->getDataObject([
+            0 => ['id', 'value.user_code', 'use_loginuser'],
+            1 => ['ID', 'User code', 'Login'],
+            2 => [strval($user->id), $code, '1'],
+            3 => ['', 'no_' . $code, '1'],
+        ]);
+        $this->assertCount(2, $objects);
+        $found = $objects[0]['model'];
+        $this->assertTrue($found->exists, 'the user of the code is found');
+        $this->assertSame(intval($user->id), intval($found->id));
+        $this->assertSame(intval($loginUser->id), intval($found->login_user->id));
+        $this->assertFalse($objects[1]['model']->exists, 'an unknown code gives a new user, as before');
+    }
+
+    /**
+     * @return array{0: CustomValue, 1: LoginUser, 2: string, 3: string}
+     */
+    private function makeLoginUser(): array
+    {
+        $users = CustomTable::getEloquent(SystemTableName::USER);
+        $this->assertInstanceOf(CustomTable::class, $users);
+        $code = 'physonly_' . short_uuid();
+        $email = $code . '@example.com';
+
+        /** @var CustomValue $user */
+        $user = $users->getValueModel();
+        $user->setValue(['user_code' => $code, 'user_name' => 'Name ' . $code, 'email' => $email]);
+        $user->saved_notify(false);
+        $user->save();
+        $loginUser = new LoginUser();
+        $loginUser->base_user_id = $user->id;
+        $loginUser->password = self::PASSWORD;
+        $loginUser->save();
+        $this->freshUsers();
+        return [$user, $loginUser, $code, $email];
+    }
+
     private function freshUsers(): CustomTable
     {
         System::clearCache();

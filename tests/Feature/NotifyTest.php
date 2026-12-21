@@ -369,6 +369,6 @@ class NotifyTest extends FeatureTestBase
      */
     protected function getMailTemplate($keyName)
     {
-        return CustomTable::getEloquent('mail_template')->getValueModel()->where('value->mail_key_name', $keyName)->first();
+        return CustomTable::getEloquent('mail_template')->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), $keyName)->first();
     }
 }

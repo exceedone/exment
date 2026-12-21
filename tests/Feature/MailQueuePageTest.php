@@ -123,7 +123,7 @@ class MailQueuePageTest extends FeatureTestBase
     protected function logs(string $subject)
     {
         return getModelName(SystemTableName::MAIL_SEND_LOG)::query()
-            ->where('value->mail_subject', $subject)
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_SEND_LOG, 'mail_subject'), $subject)
             ->orderBy('id')
             ->get();
     }

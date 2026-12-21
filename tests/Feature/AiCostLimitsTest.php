@@ -305,7 +305,7 @@ class AiCostLimitsTest extends FeatureTestBase
             $this->assertStringNotContainsString(admin_url('ai_guard'), strval($body));
             $this->assertStringContainsString(AiCostLimits::money(8.5), strval($body));
         }
-        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::AI_COST_LIMIT)->exists(), 'the mail template');
+        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), \Exceedone\Exment\Enums\MailKeyName::AI_COST_LIMIT)->exists(), 'the mail template');
         Notification::assertSentTimes(MailSendJob::class, $mails);
         AiCostLimits::afterUse();
         $this->assertSame($admins, $count($subject80), 'once a month');

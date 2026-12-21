@@ -75,7 +75,7 @@ class McpBuildWorkflowNotifyTest extends FeatureTestBase
         foreach (Notify::query()->where('notify_view_name', static::NOTIFY)->get() as $notify) {
             $notify->delete();
         }
-        getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where('value->mail_key_name', 'like', NotifyBuilder::MAIL_KEY_PREFIX . '%')->forceDelete();
+        getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), 'like', NotifyBuilder::MAIL_KEY_PREFIX . '%')->forceDelete();
         foreach (CustomTable::query()->where('table_name', static::TABLE)->get() as $table) {
             $table->delete();
         }

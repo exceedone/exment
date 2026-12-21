@@ -64,7 +64,7 @@ class NotifyTest extends UnitTestBase
     public function testNotifyMailTemplate()
     {
         /** @var mixed $mail_template */
-        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where('value->mail_key_name', 'test_template_1')->first();
+        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), 'test_template_1')->first();
 
         $subject = $mail_template->getValue('mail_subject');
         $body = $mail_template->getValue('mail_body');
@@ -85,7 +85,7 @@ class NotifyTest extends UnitTestBase
      */
     public function testNotifyMailTemplateParams()
     {
-        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where('value->mail_key_name', 'test_template_2')->first();
+        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), 'test_template_2')->first();
 
         $subject = 'test_mail_2 AAA BBB';
         $body = $subject;
@@ -211,7 +211,7 @@ class NotifyTest extends UnitTestBase
     public function testNotifyMailDisdableHistory()
     {
         /** @var mixed $mail_template */
-        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where('value->mail_key_name', 'test_template_1')->first();
+        $mail_template = CustomTable::getEloquent('mail_template')->getValueModel()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), 'test_template_1')->first();
 
         $subject = $mail_template->getValue('mail_subject');
         $body = $mail_template->getValue('mail_body');

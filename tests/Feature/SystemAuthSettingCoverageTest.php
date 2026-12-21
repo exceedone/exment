@@ -206,7 +206,7 @@ class SystemAuthSettingCoverageTest extends FeatureTestBase
         $this->post(admin_url('install'), $values)->assertNotFound();
 
         $this->assertGuest('admin');
-        $this->assertDatabaseMissing(getDBTableName(SystemTableName::USER), ['value->user_code' => 'claude_cov_installer']);
+        $this->assertDatabaseMissing(getDBTableName(SystemTableName::USER), [\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code') => 'claude_cov_installer']);
         System::clearCache();
         $this->assertTrue((bool) System::initialized());
     }

@@ -176,7 +176,7 @@ class Guest2factorLoginTest extends FeatureTestBase
     protected function assertCodeMailTo(LoginUser $login): void
     {
         $template = getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-            ->where('value->mail_key_name', MailKeyName::VERIFY_2FACTOR)->first();
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::VERIFY_2FACTOR)->first();
         $this->assertNotNull($template);
         $code = $this->codeOf($login);
         $this->assertNotNull($code, 'a code is made at the login');
@@ -243,7 +243,7 @@ class Guest2factorLoginTest extends FeatureTestBase
         // the template was read for the mail only: the guest still may not read the templates
         System::clearRequestSession();
         $this->assertFalse(CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->hasPermission(Permission::AVAILABLE_ACCESS_CUSTOM_VALUE));
-        $this->assertFalse(getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where('value->mail_key_name', MailKeyName::VERIFY_2FACTOR)->exists());
+        $this->assertFalse(getModelName(SystemTableName::MAIL_TEMPLATE)::query()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::VERIFY_2FACTOR)->exists());
         $this->assertNotSame(200, $this->get(admin_urls('data', SystemTableName::MAIL_TEMPLATE), static::AJAX)->getStatusCode());
     }
 

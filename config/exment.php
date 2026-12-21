@@ -1600,6 +1600,20 @@ return [
     'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
 
     /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: the conversion of the system tables of an existing site
+    |--------------------------------------------------------------------------
+    |
+    | Off (the default): the system tables (users, organizations, mail templates, ...) of an existing
+    | site stay as they are. On: php artisan exment:storage-convert-system converts them into their typed
+    | columns (keeping the JSON copy; exment:storage-clean takes it out afterwards), while no active plugin
+    | lacks "storage_column_ready" (or "storage_physical_only_ready") in its config.json: any plugin can
+    | read the users and the organizations. The page of the conversion still never converts them.
+    |
+    */
+    'storage_system_tables_convertible' => env('EXMENT_STORAGE_SYSTEM_TABLES_CONVERTIBLE', false),
+
+    /*
     | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
     | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
     | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system

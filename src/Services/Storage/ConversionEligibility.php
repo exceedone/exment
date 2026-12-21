@@ -12,7 +12,10 @@ use Exceedone\Exment\Model\CustomTable;
  * Blockers (any one forbids):
  *  - storage_not_installed : the storage columns of custom_tables are missing
  *  - system_table          : R6 - only business tables; system tables stay JSON
- *                            (system_flg, or a SystemTableName table name)
+ *                            (system_flg, or a SystemTableName table name), unless the site opted in
+ *                            (SystemTableConversion: EXMENT_STORAGE_SYSTEM_TABLES_CONVERTIBLE)
+ *  - plugins_not_ready     : (a system table, opted in) an active plugin has declared neither
+ *                            "storage_column_ready" nor "storage_physical_only_ready"
  *  - value_table_missing   : the table's value table does not exist
  *  - state_not_json        : conversion already in progress (resume of provisioning is allowed)
  *  - unsupported_column_type : a single-valued column has no physical type
@@ -50,7 +53,14 @@ final class ConversionEligibility
         }
 
         if (static::isSystemTable($table)) {
-            $blockers[] = ['code' => 'system_table', 'message' => "R6: system table {$table->table_name} stays JSON"];
+            if (!SystemTableConversion::enabled()) {
+                $blockers[] = ['code' => 'system_table', 'message' => "R6: system table {$table->table_name} stays JSON"
+                    . ' (EXMENT_STORAGE_SYSTEM_TABLES_CONVERTIBLE=true, then php artisan exment:storage-convert-system, converts it)'];
+            } else {
+                // the administrator opted in: converted by exment:storage-convert-system, while no active plugin refuses it
+                $warnings[] = ['code' => 'system_table_opt_in', 'message' => "system table {$table->table_name}: convertible (EXMENT_STORAGE_SYSTEM_TABLES_CONVERTIBLE)"];
+                $blockers = array_merge($blockers, SystemTableConversion::blockers($table));
+            }
         }
 
         $db_table_name = getDBTableName($table);
@@ -81,7 +91,7 @@ final class ConversionEligibility
     }
 
     /**
-     * R6: system tables are never converted. system_flg first; the SystemTableName list as a
+     * R6: system tables are not converted (only by exment:storage-convert-system, opted in). system_flg first; the SystemTableName list as a
      * second line for a table whose flag was changed.
      */
     public static function isSystemTable(CustomTable $table): bool

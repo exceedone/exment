@@ -47,7 +47,7 @@ class NotifyMailDuplicateTest extends FeatureTestBase
         $this->assertInstanceOf(LoginUser::class, $admin);
         $this->be($admin);
 
-        $user1 = getModelName(SystemTableName::USER)::where('value->user_code', 'user1')->first();
+        $user1 = getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')->first();
         $this->assertNotNull($user1);
         $this->user1 = $user1;
 
@@ -106,7 +106,7 @@ class NotifyMailDuplicateTest extends FeatureTestBase
     private function mailLogs(CustomValue $value)
     {
         // as Notify::approvalSendUser() looks for it
-        $index_user = CustomColumn::getEloquent('user', SystemTableName::MAIL_SEND_LOG)->getIndexColumnName();
+        $index_user = CustomColumn::getEloquent('user', SystemTableName::MAIL_SEND_LOG)->getIndexQueryKey();
         return getModelName(SystemTableName::MAIL_SEND_LOG)::query()
             ->where($index_user, $this->user1->id)
             ->where('parent_id', $value->id)

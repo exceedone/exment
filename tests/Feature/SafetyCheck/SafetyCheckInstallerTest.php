@@ -43,7 +43,7 @@ class SafetyCheckInstallerTest extends FeatureTestBase
         $this->assertTrue(Menu::where('menu_name', 'safety_check')->exists());
 
         $tmpl = getModelName('line_flex_template')::withoutGlobalScopes()
-            ->where('value->flex_key', SafetyCheckInstaller::FLEX_KEY)->first();
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of('line_flex_template', 'flex_key'), SafetyCheckInstaller::FLEX_KEY)->first();
         $this->assertNotNull($tmpl);
     }
 
@@ -134,7 +134,7 @@ class SafetyCheckInstallerTest extends FeatureTestBase
         $this->assertEquals(
             1,
             getModelName('line_flex_template')::withoutGlobalScopes()
-                ->where('value->flex_key', SafetyCheckInstaller::FLEX_KEY)->count()
+                ->where(\Exceedone\Exment\Services\Storage\ValueKey::of('line_flex_template', 'flex_key'), SafetyCheckInstaller::FLEX_KEY)->count()
         );
     }
 
@@ -143,14 +143,14 @@ class SafetyCheckInstallerTest extends FeatureTestBase
         SafetyCheckInstaller::ensureAll();
 
         $tmpl = getModelName(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-            ->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->first();
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->first();
         $this->assertNotNull($tmpl);
         $this->assertStringContainsString('${answer_url}', $tmpl->getValue('mail_body'));
         $this->assertStringContainsString('${safety_title}', $tmpl->getValue('mail_subject'));
 
         SafetyCheckInstaller::ensureAll();
         $count = getModelName(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-            ->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->count();
+            ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->count();
         $this->assertEquals(1, $count);
     }
 
@@ -297,12 +297,12 @@ class SafetyCheckInstallerTest extends FeatureTestBase
         $this->assertTrue(Menu::where('menu_name', 'safety_check')->exists(), 'The menu must not be removed by a refused rollback.');
         $this->assertTrue(
             getModelName(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()
-                ->where('value->mail_key_name', \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->exists(),
+                ->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), \Exceedone\Exment\Enums\MailKeyName::SAFETY_CHECK_MAIL)->exists(),
             'The mail template must not be removed by a refused rollback.'
         );
         $this->assertTrue(
             getModelName('line_flex_template')::withoutGlobalScopes()
-                ->where('value->flex_key', SafetyCheckInstaller::FLEX_KEY)->exists(),
+                ->where(\Exceedone\Exment\Services\Storage\ValueKey::of('line_flex_template', 'flex_key'), SafetyCheckInstaller::FLEX_KEY)->exists(),
             'The flex template must not be removed by a refused rollback.'
         );
     }

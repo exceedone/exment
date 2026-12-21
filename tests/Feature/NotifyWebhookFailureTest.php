@@ -85,7 +85,7 @@ class NotifyWebhookFailureTest extends FeatureTestBase
         $this->assertInstanceOf(LoginUser::class, $admin);
         $this->be($admin);
 
-        $user1 = getModelName(SystemTableName::USER)::where('value->user_code', 'user1')->first();
+        $user1 = getModelName(SystemTableName::USER)::where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'user_code'), 'user1')->first();
         $this->assertNotNull($user1);
         $this->user1 = $user1;
     }
@@ -159,10 +159,10 @@ class NotifyWebhookFailureTest extends FeatureTestBase
     {
         $query = CustomTable::getEloquent(SystemTableName::MAIL_SEND_LOG)->getValueModel()->query();
         if ($failed === true) {
-            $query->where('value->send_result', MailChannel::RESULT_FAILED);
+            $query->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_SEND_LOG, 'send_result'), MailChannel::RESULT_FAILED);
         } elseif ($failed === false) {
             $query->where(function ($query) {
-                $query->whereNull('value->send_result')->orWhere('value->send_result', '<>', MailChannel::RESULT_FAILED);
+                $query->whereNull(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_SEND_LOG, 'send_result'))->orWhere(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_SEND_LOG, 'send_result'), '<>', MailChannel::RESULT_FAILED);
             });
         }
         return $query->count();

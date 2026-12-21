@@ -66,7 +66,7 @@ class GuestInviteTest extends FeatureTestBase
         $invitation = GuestInvitation::query()->where('email', 'guest-one@example.invalid')->firstOrFail();
         $this->assertSame('waiting', $invitation->state());
         $this->assertSame(64, strlen($invitation->token_hash));
-        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where('value->mail_key_name', MailKeyName::GUEST_INVITE)->exists());
+        $this->assertTrue(getModelName(SystemTableName::MAIL_TEMPLATE)::withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::MAIL_TEMPLATE, 'mail_key_name'), MailKeyName::GUEST_INVITE)->exists());
 
         // the link (a token made here the same way: the mailed one is not readable back)
         [$again, $token] = GuestInvitations::invite('guest-one@example.invalid', 'Example Co.', 'the project X', Carbon::now()->addMonth()->toDateString(), 1, false);
@@ -103,7 +103,7 @@ class GuestInviteTest extends FeatureTestBase
         // used once
         $this->get(GuestInvitations::url($token))->assertOk()->assertSee('id="guest-invite-unusable"', false);
         $this->post(GuestInvitations::url($token), ['user_name' => 'Again', 'password' => 'Guest-pass-12345', 'password_confirmation' => 'Guest-pass-12345', 'terms' => '1']);
-        $this->assertSame(1, LoginUser::query()->where('user_type', GuestPolicy::GUEST)->whereIn('base_user_id', getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->where('value->email', 'guest-one@example.invalid')->pluck('id'))->count());
+        $this->assertSame(1, LoginUser::query()->where('user_type', GuestPolicy::GUEST)->whereIn('base_user_id', getModelName(SystemTableName::USER)::query()->withoutGlobalScopes()->where(\Exceedone\Exment\Services\Storage\ValueKey::of(\Exceedone\Exment\Enums\SystemTableName::USER, 'email'), 'guest-one@example.invalid')->pluck('id'))->count());
 
         // the guest signs in
         $this->post(admin_url('auth/login'), ['username' => 'guest-one@example.invalid', 'password' => 'Guest-pass-12345']);
