@@ -237,6 +237,14 @@ class Exment
                 return $callback($request, $exception);
             }
 
+            // an xlsx export too large, not started: the list of the table (the URL of the export without its
+            // parameters, the view kept) with the message, also when the URL was opened directly (no referer)
+            if ($exception instanceof \Exceedone\Exment\Exceptions\ExportTooLargeException) {
+                admin_toastr($exception->getMessage(), 'error');
+                $query = array_diff_key($request->query(), array_flip(['_export_', 'action', 'format', 'temp', 'add_comment', 'timezone', 'plugin_uuid', '_pjax']));
+                return redirect($request->url() . (count($query) > 0 ? '?' . http_build_query($query) : ''));
+            }
+
             // a refusal for the user (ErrorCode::ERROR_CODE_VALIDATION_FAILED): its message, back
             if ($exception->getCode() == ErrorCode::ERROR_CODE_VALIDATION_FAILED) {
                 admin_toastr($exception->getMessage(), 'error');

@@ -185,4 +185,30 @@ class ExportXlsxSizeLimitTest extends FeatureTestBase
         $response->assertRedirect($list);
         $response->assertSessionHas('toastr');
     }
+
+    /**
+     * The URL of the export opened directly (no referer): the list of the table, the view kept, with the message.
+     */
+    public function testWithoutAReferrerTheListOfTheTable(): void
+    {
+        config(['exment.export_xlsx_max_cells' => 10]);
+        $list = admin_urls('data', TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
+        $view = \Exceedone\Exment\Model\CustomView::where('custom_table_id', $this->table()->id)
+            ->where('view_kind_type', \Exceedone\Exment\Enums\ViewKindType::DEFAULT)->firstOrFail();
+
+        $level = ob_get_level();
+        try {
+            $response = $this->get($list . '?_export_=all&action=export&format=xlsx');
+            $withView = $this->get($list . '?view=' . $view->suuid . '&_export_=all&action=export&format=xlsx');
+        } finally {
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
+
+        $response->assertRedirect($list);
+        $response->assertSessionHas('toastr');
+        $withView->assertRedirect($list . '?view=' . $view->suuid);
+        $withView->assertSessionHas('toastr');
+    }
 }
