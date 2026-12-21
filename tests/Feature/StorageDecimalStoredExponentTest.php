@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
@@ -173,5 +174,52 @@ class StorageDecimalStoredExponentTest extends ApiTestBase
         $command = $this->artisan('exment:fix-decimal-notation', $arguments);
         $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
         $command->expectsOutputToContain($expected)->assertExitCode(0)->run();
+    }
+
+    /**
+     * --restore-from-revisions on a converted table: the value a save cut to 0 is given back from the revision before
+     * it, in the typed column too (0.00005000), and the public value is the plain text.
+     */
+    public function testTheCommandRestoresAValueCutToZeroOnTheConvertedTable(): void
+    {
+        $table = $this->newTable('hyb_drst_' . substr(md5((string)microtime(true)), 0, 8), [
+            ['text', ColumnType::TEXT, []],
+            ['d2', ColumnType::DECIMAL, ['decimal_digit' => '2']],
+        ]);
+        $model = $table->getValueModel();
+        $model->setValue(['text' => 'cut'])->save();
+        $model->revisionHistory()->delete();
+        $id = (int)$model->id;
+        $old = ['text' => 'cut'];
+        foreach ([['text' => 'cut', 'd2' => '5.0E-5'], ['text' => 'cut', 'd2' => '0']] as $no => $value) {
+            $revision = new Revision();
+            $revision->revisionable_type = $model->getMorphClass();
+            $revision->revisionable_id = $id;
+            $revision->revision_no = $no + 1;
+            $revision->setAttribute('key', 'value');
+            $revision->setAttribute('old_value', json_encode($old));
+            $revision->setAttribute('new_value', json_encode($value));
+            $revision->save();
+            $old = $value;
+        }
+        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($old)]);
+        $this->toPhysicalRead($table);
+        System::clearCache();
+        $table = CustomTable::getEloquent($table->table_name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        $column = CustomColumn::getEloquent('d2', $table);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $pcol = PhysicalNaming::stagingColumn($column);
+        $this->assertSame('0.00000000', (string)DB::table(getDBTableName($table))->where('id', $id)->value($pcol));
+
+        $command = $this->artisan('exment:fix-decimal-notation', ['table' => $table->table_name, '--restore-from-revisions' => true]);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        $command->expectsOutputToContain("id {$id} d2: restore 0.00005 (revision ")
+            ->expectsOutputToContain('Rewritten: 1 rows, 1 values.')
+            ->assertExitCode(0)->run();
+
+        $this->assertSame('0.00005000', (string)DB::table(getDBTableName($table))->where('id', $id)->value($pcol));
+        $this->assertSame('0.00005', array_get($this->reload($table, $id)->value, 'd2'));
+        $this->assertSame('cut', array_get($this->reload($table, $id)->value, 'text'));
     }
 }

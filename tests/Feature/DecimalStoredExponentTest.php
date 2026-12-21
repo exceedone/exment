@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 
@@ -242,5 +243,107 @@ class DecimalStoredExponentTest extends ApiTestBase
         $command = $this->artisan('exment:fix-decimal-notation', $arguments);
         $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
         $command->expectsOutputToContain($expected)->assertExitCode(0)->run();
+    }
+
+    /**
+     * --restore-from-revisions: a 0 that a save cut from "5.0E-5" (the revision before it holds the value) is given
+     * back; a 0 a user set from 0.5 is kept; a row without history is told "cannot restore".
+     */
+    public function testTheCommandRestoresAValueCutToZeroFromTheRevisions(): void
+    {
+        $table = $this->makeTable();
+        $cut = $this->rowWithHistory($table, 'cut', [
+            ['text' => 'cut', 'd2' => '5.0E-5', 'd5' => '1.5E-7'],
+            ['text' => 'cut', 'd2' => '0', 'd5' => '0'],
+        ]);
+        $user = $this->rowWithHistory($table, 'user', [
+            ['text' => 'user', 'd2' => '0.5'],
+            ['text' => 'user', 'd2' => '0'],
+        ]);
+        $none = $this->rowWithHistory($table, 'none', [], ['text' => 'none', 'd2' => '0']);
+        $revisionsBefore = Revision::query()->count();
+        $updatedBefore = DB::table(getDBTableName($table))->where('id', $cut)->value('updated_at');
+        $name = $table->table_name;
+
+        $this->runFixExpecting(['table' => $name, '--restore-from-revisions' => true, '--dry-run' => true], [
+            "{$name} id {$cut} d2: restore 0.00005 (revision ",
+            "{$name} id {$cut} d5: restore 0.00000015 (revision ",
+            "{$name} id {$user} d2: kept 0 (set from \"0.5\" in revision ",
+            "{$name} id {$none} d2: cannot restore (no revision)",
+            'To rewrite: 1 rows, 2 values.',
+            'Restore from revisions: 2 restored, 1 kept',
+        ]);
+        $this->assertSame('0', $this->rawValue($table, $cut, 'd2'));
+
+        $this->runFixExpecting(['table' => $name, '--restore-from-revisions' => true], [
+            'Rewritten: 1 rows, 2 values.',
+            'Restore from revisions: 2 restored, 1 kept',
+        ]);
+        $this->assertSame('0.00005', $this->rawValue($table, $cut, 'd2'));
+        $this->assertSame('0.00000015', $this->rawValue($table, $cut, 'd5'));
+        $this->assertSame('cut', $this->rawValue($table, $cut, 'text'));
+        $this->assertSame('0', $this->rawValue($table, $user, 'd2'));
+        $this->assertSame('0', $this->rawValue($table, $none, 'd2'));
+        // a quiet save: no revision, updated_at kept
+        $this->assertSame($revisionsBefore, Revision::query()->count());
+        $this->assertEquals($updatedBefore, DB::table(getDBTableName($table))->where('id', $cut)->value('updated_at'));
+
+        // run again: nothing left to give back
+        $this->runFixExpecting(['table' => $name, '--restore-from-revisions' => true], [
+            'Rewritten: 0 rows, 0 values.',
+            'Restore from revisions: 0 restored, 1 kept',
+        ]);
+    }
+
+    /**
+     * A row whose history holds the values given (each a revision of the whole value, in order) and whose stored value
+     * is the last of them (or $current); no history at all when $history is empty.
+     *
+     * @param array<int, array<string, string>> $history
+     * @param array<string, string>|null $current
+     */
+    private function rowWithHistory(CustomTable $table, string $text, array $history, ?array $current = null): int
+    {
+        $model = $table->getValueModel();
+        $model->setValue(['text' => $text])->save();
+        $model->revisionHistory()->delete();
+        $old = ['text' => $text];
+        $no = 0;
+        foreach ($history as $value) {
+            $revision = new Revision();
+            $revision->revisionable_type = $model->getMorphClass();
+            $revision->revisionable_id = $model->id;
+            $revision->revision_no = ++$no;
+            $revision->setAttribute('key', 'value');
+            $revision->setAttribute('old_value', json_encode($old));
+            $revision->setAttribute('new_value', json_encode($value));
+            $revision->save();
+            $old = $value;
+        }
+        DB::table(getDBTableName($table))->where('id', $model->id)->update(['value' => json_encode($current ?? $old)]);
+        return (int)$model->id;
+    }
+
+    /**
+     * @return mixed
+     */
+    private function rawValue(CustomTable $table, int $id, string $column)
+    {
+        $raw = json_decode((string)DB::table(getDBTableName($table))->where('id', $id)->value('value'), true);
+        return $raw[$column] ?? null;
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @param array<int, string> $expected
+     */
+    private function runFixExpecting(array $arguments, array $expected): void
+    {
+        $command = $this->artisan('exment:fix-decimal-notation', $arguments);
+        $this->assertInstanceOf(\Illuminate\Testing\PendingCommand::class, $command);
+        foreach ($expected as $text) {
+            $command->expectsOutputToContain($text);
+        }
+        $command->assertExitCode(0)->run();
     }
 }
