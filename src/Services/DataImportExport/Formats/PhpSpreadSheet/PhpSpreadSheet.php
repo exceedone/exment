@@ -80,7 +80,8 @@ abstract class PhpSpreadSheet extends FormatBase
 
             // in the workbook before it is filled: the style of a cell (the number format of a small decimal,
             // smallDecimalAsNumber) needs the workbook of its sheet
-            $sheet = new Worksheet($spreadsheet, $sheet_name);
+            // the widths of its auto-sized columns worked out once for each text (ExportWorksheet)
+            $sheet = new ExportWorksheet($spreadsheet, $sheet_name);
             $spreadsheet->addSheet($sheet);
             $this->fillSheet($sheet, $outputs);
 
