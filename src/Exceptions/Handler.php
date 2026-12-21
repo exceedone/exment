@@ -40,6 +40,14 @@ class Handler extends ExceptionHandler
             $exception = $exception->getPrevious();
         }
 
+        // an xlsx export too large to be made, not started: expected, the user is told to use CSV (one warning line)
+        if ($exception instanceof ExportTooLargeException) {
+            if ($this->shouldReport($exception)) {
+                $this->newLogger()->warning($exception->logMessage());
+            }
+            return;
+        }
+
         // a table being prepared for a few seconds (created as physical): not a server error, the user is asked to try again
         if ($exception instanceof TableInitializingException) {
             if ($this->shouldReport($exception)) {
