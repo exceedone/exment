@@ -151,7 +151,7 @@ class FormReadOnlyFileColumnsTest extends FeatureTestBase
     /**
      * @param array<string, mixed> $values
      * @param array<string, mixed> $others the other inputs of the request
-     * @return TestResponse
+     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
      */
     protected function edit(CustomValue $record, array $values, array $others = [])
     {
@@ -164,7 +164,7 @@ class FormReadOnlyFileColumnsTest extends FeatureTestBase
     /**
      * The page of an error has the status 200 here: a record saved gives a redirect.
      *
-     * @param TestResponse $response
+     * @param TestResponse<\Symfony\Component\HttpFoundation\Response> $response
      */
     protected function assertSaved($response): void
     {
@@ -272,10 +272,12 @@ class FormReadOnlyFileColumnsTest extends FeatureTestBase
         $before = array_get($this->reload($record)->value, $name);
 
         $this->edit($record, ['text' => 'after', $name => null]);
-        $this->assertSame($before, array_get($this->reload($record)->value, $name));
+        $after = array_get($this->reload($record)->value, $name);
+        $this->assertSame($before, $after);
 
         $this->edit($record, ['text' => 'again', $name => []], ['_file_del_' => $name, 'key' => '0']);
-        $this->assertSame($before, array_get($this->reload($record)->value, $name));
+        $again = array_get($this->reload($record)->value, $name);
+        $this->assertSame($before, $again);
         $this->assertStored($before);
     }
 
@@ -313,7 +315,7 @@ class FormReadOnlyFileColumnsTest extends FeatureTestBase
     {
         $this->readOnly($name);
         $form = CustomForm::getDefault($this->table());
-        /** @var PublicForm $public */
+        /** @var PublicForm|null $public */
         $public = PublicForm::query()->where('custom_form_id', $form->id)->where('active_flg', 1)->orderBy('id')->first();
         $this->assertNotNull($public);
         $model = $this->table()->getValueModel();
