@@ -61,7 +61,7 @@ class LazyRecordsTest extends UnitTestBase
         if ($use) {
             // a request before keeps the records in the store
             foreach (static::classes() as $class) {
-                $class::allRecordsCache();
+                call_user_func([$class, 'allRecordsCache']);
             }
         }
         System::clearRequestSession();
@@ -114,7 +114,7 @@ class LazyRecordsTest extends UnitTestBase
         $this->useCache($useCache);
         foreach (static::classes() as $class) {
             $expected = $class::query()->get();
-            $actual = $class::allRecordsCache();
+            $actual = call_user_func([$class, 'allRecordsCache']);
             $this->assertSame($expected->keys()->all(), $actual->keys()->all(), $class);
             $this->assertSame(get_class($expected), get_class($actual), $class);
             foreach ($expected as $key => $model) {
@@ -182,12 +182,13 @@ class LazyRecordsTest extends UnitTestBase
         try {
             $column->column_view_name = 'lazy changed';
             $column->save();
-            $this->assertSame('lazy changed', $name($column->id));
+            $seen = [$name($column->id)];
             // the next request, from the store or the database
             System::clearRequestSession();
             CustomColumn::allRecordsCache();
             System::clearRequestSession();
-            $this->assertSame('lazy changed', $name($column->id));
+            $seen[] = $name($column->id);
+            $this->assertSame(['lazy changed', 'lazy changed'], $seen);
         } finally {
             $column->column_view_name = $before;
             $column->save();
