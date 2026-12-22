@@ -252,10 +252,14 @@ class StorageTransitions
     /** cleaning -> cleaned: the cleanup run of this generation passed (every row without the copy, nothing pending). */
     public function finishCleanup(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
-        return $this->transition($table, [StorageState::CLEANING], StorageMode::PHYSICAL, StorageState::CLEANED, StorageMode::PHYSICAL, false, $actorUserId,
+        $cleaned = $this->transition($table, [StorageState::CLEANING], StorageMode::PHYSICAL, StorageState::CLEANED, StorageMode::PHYSICAL, false, $actorUserId,
             ['operation' => 'cleanup_finish'], function (TableStorage $locked) {
                 $this->assertRunPassed($locked, StorageCleanup::KIND, 'cleanup');
             });
+        // the index columns of the long texts were made from the JSON that is gone: from the typed columns now, to sort by.
+        // A failure is logged and changes no answer (exment:storage-reindex makes them).
+        app(StorageAutoIndexer::class)->ensureSearchIndexes($table);
+        return $cleaned;
     }
 
     /**
@@ -265,6 +269,10 @@ class StorageTransitions
      */
     public function startRehydrate(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
+        // the index columns made from the typed columns: from the JSON again, first (a refusal leaves the table as it is)
+        if (in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true)) {
+            $this->schema->restoreIndexColumns($table);
+        }
         return $this->transition($table, [StorageState::CLEANING, StorageState::CLEANED], StorageMode::PHYSICAL, StorageState::REHYDRATING, StorageMode::PHYSICAL, true, $actorUserId,
             ['operation' => 'rehydrate_start'], function (TableStorage $locked) use ($table) {
                 $this->assertSchemaComplete($table, 'rehydrate');

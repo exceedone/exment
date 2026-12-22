@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Storage\TypedComparison;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomValue;
@@ -106,6 +107,13 @@ trait ApiDataTrait
                 'searchColumns' => collect([$column_name]),
             /** @phpstan-ignore-next-line */
             ])->pluck($column_name)->unique()->toArray();
+            // read from a typed column: the text a JSON table gives ("12.5", "1"), not "12.50000000" and 1
+            $type = TypedComparison::typeOf($column_name);
+            if ($type !== null) {
+                $list = array_map(function ($value) use ($type) {
+                    return TypedComparison::text($type, $value);
+                }, $list);
+            }
         }
         return json_encode($list);
     }

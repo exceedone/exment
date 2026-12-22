@@ -9,6 +9,7 @@ use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\ConditionItems\ConditionItemBase;
+use Exceedone\Exment\Services\Storage\KeyLookup;
 use Illuminate\Support\Collection;
 
 /**
@@ -213,8 +214,7 @@ class ApiTableController extends AdminControllerTableBase
         // Re-using a row that already carries this label is the behaviour somebody
         // expects from a master list; creating a second "画面・UI" would quietly
         // split every report that groups by it.
-        $existing = $this->custom_table->getValueModel()->newQuery()
-            ->where($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $label)
+        $existing = KeyLookup::where($this->custom_table->getValueModel()->newQuery(), $column, $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $label)
             ->first();
 
         if (isset($existing)) {

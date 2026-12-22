@@ -8,4 +8,5 @@ use Exceedone\Exment\Database\ExtendedBuilderTrait;
 class JoinClause extends JoinClauseBase
 {
     use ExtendedBuilderTrait;
+    use ComparesTypedColumns;
 }

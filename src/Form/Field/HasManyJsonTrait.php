@@ -27,7 +27,7 @@ trait HasManyJsonTrait
         $input = parent::prepare($input);
 
         $values =  collect($input)->reject(function ($item) {
-            return $item[NestedForm::REMOVE_FLAG_NAME] == 1;
+            return array_get($item, NestedForm::REMOVE_FLAG_NAME) == 1;
         })->map(function ($item) {
             unset($item[NestedForm::REMOVE_FLAG_NAME]);
 
@@ -93,7 +93,7 @@ trait HasManyJsonTrait
         if ($values = old($this->column)) {
             $index = 0;
             foreach ($values as $key => $data) {
-                if ($data[NestedForm::REMOVE_FLAG_NAME] == 1) {
+                if (array_get($data, NestedForm::REMOVE_FLAG_NAME) == 1) {
                     continue;
                 }
 

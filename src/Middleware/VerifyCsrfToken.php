@@ -27,4 +27,17 @@ class VerifyCsrfToken extends BaseVerifier
 
         parent::__construct($app, $encrypter);
     }
+
+    /**
+     * The token is always needed. Laravel 13 also takes a request without one when the browser says that it
+     * comes from the same site. The token is one of the last fields of a form, so a form of which PHP dropped
+     * the end (max_input_vars) was run with what was left of it, instead of being refused.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return bool
+     */
+    protected function hasValidOrigin($request)
+    {
+        return false;
+    }
 }

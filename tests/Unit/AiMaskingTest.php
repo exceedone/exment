@@ -64,6 +64,9 @@ class AiMaskingTest extends UnitTestBase
             'birth date' => ['生年月日は1990年1月2日', "生年月日は$m", 'birth_date'],
             'passport' => ['パスポート番号 TK1234567', "パスポート番号 $m", 'id_number'],
             'address keeps the region' => ['東京都千代田区丸の内1丁目2-3', "東京都千代田区$m", 'address'],
+            'postal code' => ['〒123-4567', $m, 'address'],
+            'postal code beginning with 0' => ['〒060-0001', $m, 'address'],
+            'postal code after its label' => ['郵便番号: 060-0001', "郵便番号: $m", 'address'],
         ];
     }
 
@@ -88,8 +91,7 @@ class AiMaskingTest extends UnitTestBase
             'date in Japanese' => ['2024年12月9日'],
             'zero-padded id' => ['ID 0000012345'],
             'id with a date' => ['ORDER-20241209-0001'],
-            'postal code' => ['〒123-4567'],
-            'postal code beginning with 0' => ['〒060-0001'],
+            'a number like a postal code' => ['123-4567'],
             'number of 10 digits' => ['No.1234567890'],
             'amount' => ['1,234,567,890円'],
             'card failing Luhn' => ['4111 1111 1111 1112'],
@@ -258,6 +260,41 @@ class AiMaskingTest extends UnitTestBase
             $this->assertContains($name, $columns);
         }
         $this->assertNotContains('terms', \Exceedone\Exment\Middleware\LogOperation::getHideColumnsByPath(trim(admin_base_path('data/x'), '/')));
+    }
+
+    public function testAPostalCodeIsToldByTheNameOfItsField(): void
+    {
+        $m = AiMasking::MASK;
+        $this->assertSame(['zip' => $m, 'code' => '100-0000', 'rows' => [['postal_code' => $m]]], AiMasking::maskValue(['zip' => '100-0000', 'code' => '100-0000', 'rows' => [['postal_code' => '1000000']]]));
+        $this->assertSame(['address' => 2], AiMasking::takeCounts());
+        // the name and the label of a column
+        $this->assertSame($m, AiMasking::maskValue('100-0000', 'zip01 郵便番号'));
+        $this->assertSame('100-0000', AiMasking::maskValue('100-0000', 'code 商品コード'));
+        AiMasking::save(true, [AiMasking::ADDRESS], []);
+        $this->assertSame(['zip' => '100-0000'], AiMasking::maskValue(['zip' => '100-0000']));
+    }
+
+    public function testALongTextIsMaskedFirstAndCutAfter(): void
+    {
+        $m = AiMasking::MASK;
+        // the phone number is at the place of the cut: never a part of it
+        foreach ([0, 1, 5, 11, 12, 13] as $before) {
+            $text = str_repeat('あ', 100 - $before) . '03-0000-0000' . str_repeat('い', 1000);
+            foreach ([AiMasking::maskStart($text, 100), AiMasking::maskStart($text, 300, true)] as $start) {
+                $this->assertDoesNotMatchRegularExpression('/[0-9]/', $start, "$before");
+                $this->assertStringStartsWith(str_repeat('あ', 87), $start);
+            }
+            $this->assertSame(100, mb_strlen(AiMasking::maskStart($text, 100)));
+        }
+        // the end of what is read (more than asked) is not given either, however much is masked before it
+        $text = str_repeat('taro.yamada.0123456789@example.com ', 40) . '03-0000-0000';
+        for ($length = 20; $length < 60; $length += 7) {
+            $this->assertDoesNotMatchRegularExpression('/[0-9a-z]/', AiMasking::maskStart($text, $length));
+        }
+        $this->assertSame("a $m", AiMasking::maskStart('a 03-0000-0000', 100));
+        $this->assertSame('abc', AiMasking::maskStart('abcdef', 3));
+        AiMasking::save(false, [], []);
+        $this->assertSame(str_repeat('あ', 50), AiMasking::maskStart(str_repeat('あ', 1000), 50));
     }
 
     public function testAFailedCheckMasksTheWholeText(): void

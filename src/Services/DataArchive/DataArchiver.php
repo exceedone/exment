@@ -160,10 +160,16 @@ class DataArchiver
         // the size: a sample of the rows as they are written
         $bytes = 0;
         if ($count > 0) {
-            $sample = (clone $query)->select(static::columnsOf($source))->limit(200)->get();
+            $sample = (clone $query)->select(static::columnsOf($source))->limit(200)->get()->map(function ($row) {
+                return (array)$row;
+            })->all();
+            $table = TableRows::tableOf($source);
+            if (isset($table) && \Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table)) {
+                $sample = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($table, strval(Sources::table($source)), $sample);
+            }
             $length = 0;
             foreach ($sample as $row) {
-                $length += strlen(strval(json_encode((array)$row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) + 1;
+                $length += strlen(strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) + 1;
             }
             $bytes = intval($length / max(1, count($sample)) * $count);
         }

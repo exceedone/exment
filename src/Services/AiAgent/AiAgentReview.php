@@ -222,8 +222,7 @@ class AiAgentReview
         } elseif (!is_scalar($value)) {
             $value = '';
         }
-        $text = mb_substr(strval($value), 0, $length);
-        return $mask ? AiMasking::mask($text) : $text;
+        return $mask ? AiMasking::maskStart(strval($value), $length) : mb_substr(strval($value), 0, $length);
     }
 
     protected static function agentName(AiAgentRun $run): string

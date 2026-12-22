@@ -90,7 +90,7 @@ class SensitiveDataMaskerTest extends TestCase
             'date and time, 12 digits' => ['202412090930'],
             'zero-padded id' => ['ID 0000012345'],
             'id with a date' => ['ORDER-20241209-0001'],
-            'postal code alone' => ['〒123-4567'],
+            'a number like a postal code' => ['123-4567'],
             'number of 10 digits' => ['No.1234567890'],
             'amount' => ['1,234,567,890円'],
             'card failing Luhn' => ['4111 1111 1111 1112'],
@@ -121,6 +121,231 @@ class SensitiveDataMaskerTest extends TestCase
         $this->assertTrue($vault->isEmpty());
     }
 
+    /**
+     * More forms of postal codes, phone numbers and addresses, as people type them.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function moreFormsProvider(): array
+    {
+        return [
+            'postal code without its mark' => ['住所 100-0000 東京都千代田区千代田1-1', '住所 ＊＊＊ 東京都千代田区＊＊＊'],
+            'postal code after its label' => ['郵便番号：100-0000、住所：東京都千代田区千代田1-1', '郵便番号：＊＊＊、住所：東京都千代田区＊＊＊'],
+            'postal code after its label, 7 digits' => ['郵便番号は1000000', '郵便番号は＊＊＊'],
+            'postal code after its mark, 7 digits' => ['〒1000000 東京都千代田区千代田1-1', '＊＊＊ 東京都千代田区＊＊＊'],
+            'postal code, a line break before the address' => ["〒100-0000\n東京都千代田区千代田1-1", "＊＊＊\n東京都千代田区＊＊＊"],
+            'postal code alone, with its mark' => ['お届け先は〒100-0000です', 'お届け先は＊＊＊です'],
+            'postal code, full width' => ['１００－００００ 東京都千代田区千代田１－１', '＊＊＊ 東京都千代田区＊＊＊'],
+            'postal code, the long vowel mark' => ['100ー0000 東京都千代田区', '＊＊＊ 東京都千代田区'],
+            'postal code before a town in hiragana' => ['100-0000 埼玉県さいたま市大宮区', '＊＊＊ 埼玉県さいたま市大宮区'],
+            'postal code, keys of json' => ['{"zip_code": "100-0000", "postalCode":"1000000","tel":"03-0000-0000"}', '{"zip_code": "＊＊＊", "postalCode":"＊＊＊","tel":"＊＊＊"}'],
+            'postal code, csv' => ['山田太郎,03-0000-0000,taro@example.com,100-0000,東京都千代田区千代田1-1', '山田太郎,＊＊＊,＊＊＊,＊＊＊,東京都千代田区＊＊＊'],
+            'postal code, quoted csv' => ['"100-0000","東京都千代田区千代田1-1"', '"＊＊＊","東京都千代田区＊＊＊"'],
+            'phone, the long vowel mark' => ['電話 03ー0000ー0000', '電話 ＊＊＊'],
+            'phone, other hyphens' => ['03‐0000‐0000 と 03–0000–0000 と 03−0000−0000 と 03—0000—0000', '＊＊＊ と ＊＊＊ と ＊＊＊ と ＊＊＊'],
+            'phone, dots' => ['03.0000.0000 と 090.0000.0000 と 0120.000.000 と 011.200.0000 と ０３．００００．００００', '＊＊＊ と ＊＊＊ と ＊＊＊ と ＊＊＊ と ＊＊＊'],
+            'phone, +81(0)' => ['+81(0)3-0000-0000 と +81 (0)90 0000 0000 と ＋８１（０）３－００００－００００', '＊＊＊ と ＊＊＊ と ＊＊＊'],
+            'email, spaces around the at sign' => ['taro @ example.com です', '＊＊＊ です'],
+            'address, the long vowel mark' => ['東京都千代田区千代田1ー1', '東京都千代田区＊＊＊'],
+            'address, kanji numbers' => ['東京都千代田区千代田一丁目二番三号', '東京都千代田区＊＊＊'],
+            'address, kanji and digits' => ['東京都千代田区千代田一丁目2番3号', '東京都千代田区＊＊＊'],
+            'address, kanji, 番 and 号' => ['東京都千代田区千代田十二番三号', '東京都千代田区＊＊＊'],
+            'address, kanji, 番地' => ['東京都千代田区千代田三番地の二', '東京都千代田区＊＊＊'],
+            'address, 番地' => ['東京都千代田区千代田100番地', '東京都千代田区＊＊＊'],
+            'address, 号' => ['東京都千代田区千代田1号', '東京都千代田区＊＊＊'],
+            'address, no prefecture' => ['千代田区千代田100番地', '千代田区＊＊＊'],
+            'address, a number alone after 住所' => ['住所：東京都千代田区千代田100', '住所：東京都千代田区＊＊＊'],
+            'address, a number alone after a postal code' => ['604-0000 京都府京都市中京区寺町通御池上る上本能寺前町488', '＊＊＊ 京都府京都市中京区＊＊＊'],
+            'address, a number alone, json' => ['{"address":"京都府京都市中京区寺町通御池上る上本能寺前町488"}', '{"address":"京都府京都市中京区＊＊＊"}'],
+            'address, divided by spaces' => ['東京都 千代田区 千代田 1-1', '東京都 千代田区＊＊＊'],
+            'address, divided by full-width spaces' => ['東京都　千代田区　千代田　１ー１　サンプルハイツ　１０１', '東京都　千代田区＊＊＊'],
+            'building, floor and room' => ['東京都千代田区千代田1-1 サンプルビル 5F 501号室', '東京都千代田区＊＊＊'],
+            'building and room, nothing between' => ['東京都千代田区千代田1-1サンプルマンション302', '東京都千代田区＊＊＊'],
+            'building on its own line' => ["東京都千代田区千代田1-1\nサンプルビル 5F\n山田太郎", "東京都千代田区＊＊＊\n山田太郎"],
+            'building in parentheses' => ['東京都千代田区千代田1-1（サンプルビル3階）です', '東京都千代田区＊＊＊です'],
+            'building, a wing and a room, then a name' => ['東京都千代田区千代田1-1 サンプルビル A棟 302号室 山田様', '東京都千代田区＊＊＊ 山田様'],
+            'room as the last number, then a phone' => ['東京都千代田区千代田1-1-302 03-0000-0000', '東京都千代田区＊＊＊ ＊＊＊'],
+            'the name of a town with a number' => ['東京都千代田区一番町1-1', '東京都千代田区＊＊＊'],
+            'the name of a town with 丁目' => ['東京都新宿区四谷三丁目1-2', '東京都新宿区＊＊＊'],
+        ];
+    }
+
+    #[DataProvider('moreFormsProvider')]
+    public function testMoreFormsAreMaskedAndComeBackAsTheyWere(string $text, string $redacted): void
+    {
+        $masker = new SensitiveDataMasker();
+        $this->assertSame($redacted, $masker->redactText($text, '＊＊＊'));
+
+        // with placeholders: the same places, and each value back character for character
+        $vault = new ArrayPlaceholderVault();
+        $masked = $masker->maskText($text, $vault);
+        $this->assertSame($redacted, preg_replace('/\[[A-Z_]+_\d+\]/', '＊＊＊', $masked));
+        $this->assertSame($text, $masker->restoreText($masked, $vault));
+    }
+
+    /**
+     * Sentences of every day at work that have numbers like those of phones, postal codes and addresses.
+     *
+     * @return array<int, array{0: string}>
+     */
+    public static function businessTextProvider(): array
+    {
+        return array_map(static fn (string $text) => [$text], [
+            '2026-12-22 に東京都で会議',
+            '2026.12.22 発売',
+            'バージョン 8.0.0 と 10.5.29',
+            '1,234,567 円',
+            '1234567 円です',
+            'AB-1234-5678 を発注',
+            'ISS03195 を確認',
+            '10:00-12:00 の会議室',
+            '100-200 件の問い合わせ',
+            '第1号議案を可決',
+            '1号機と2号機を点検',
+            '3番目の項目',
+            '二番目に大きい店舗',
+            '伝票番号 1234567890',
+            'シリアル 0012-3456-7890',
+            'ID 123456789012',
+            '一番町駅の近く',
+            '四谷三丁目駅で待ち合わせ',
+            '1ー2 の範囲で選ぶ',
+            '第三条の二を改正',
+            '部品番号 012.345.6789',
+            '部品番号 03.1234.5678',
+            '型番 1.23.456.7890',
+            'A100-0000 の在庫',
+            '注文番号 123-4567 東京都千代田区の倉庫',
+            '東京都の 100-200 件',
+            '東京都港区の店舗は10-20件',
+            '大阪府大阪市の会議は2026-12-22です',
+            '大阪府大阪市の会議は10:00-12:00です',
+            '東京都港区の1号機を点検',
+            '東京都港区の第1号議案',
+            '東京都港区で一番の店',
+            '東京都港区の2番目の支店',
+            '東京都新宿区四谷三丁目駅',
+            '東京都 売上 100-200',
+            '東京都 港区 売上 10-20',
+            '東京都千代田区一番町の会社',
+            '東京都千代田区の売上100',
+            '東京都千代田区の人口は67000人',
+            '北海道から沖縄県まで47都道府県',
+            '比率は 1.5-2.0 です',
+            '東京都港区の気温は1.5-2.0度',
+            '大阪市の製品A100-2を出荷',
+            '大阪市の SKU-100-20 を出荷',
+            '請求書 INV-2026-0012 を送付',
+            '2026年12月22日 13時30分',
+            '03:00-05:00 はメンテナンス',
+            '0.1234.5678 の係数',
+            '部屋は 3-2 会議室',
+            '座席 12-34 番',
+            '国道1号線を北へ',
+            '京都府京都市の国道1号線',
+            '大阪府大阪市の地下鉄1番線',
+            '1-2-3 の順に押す',
+            '100-2000 円の商品',
+            '郵便番号を入力してください',
+            '〒マークのボタン',
+            'zip ファイルを添付',
+            'code 123-4567 東京都千代田区',
+            '担当者 @ 会議室',
+            '単価 @ 1.50 で 3 個',
+            '4 @ 100.00',
+            'IPv4 と v1.2.3.4',
+            '2026-12-22T10:00:00+09:00',
+            '+0900 の時差',
+            '三人で二十三番教室へ',
+            '百貨店の一階',
+            '1丁目から3丁目まで配達',
+            '東京都港区の1ー2 の範囲',
+            '売上 0312 と 3456',
+            'JIS Z 8401-1999',
+            'ISO 9001:2015',
+            '0-100 の値',
+            '12-34-56 の鍵',
+            '2026-12 の売上',
+            '東京都港区の 1-2月の予定',
+            '郵便番号は入力しない',
+            '商品コード：100-0000',
+            'No.100-0000 東京都千代田区の案件',
+            '東京都千代田区千代田',
+            '千代田区役所の三階',
+            '三丁目の夕日',
+            '10.5.29 と 192-168',
+            '1丁目と二丁目の間',
+            '工程表 1ー2ー3',
+            '在庫 3 個 @ 倉庫',
+            'ロット 2026.0012.0034',
+            '東京都港区の会議室 1-2 件目',
+            '大阪市で第三条を説明',
+        ]);
+    }
+
+    #[DataProvider('businessTextProvider')]
+    public function testNumbersOfEveryDayStay(string $text): void
+    {
+        $this->assertSame($text, (new SensitiveDataMasker())->redactText($text, '＊＊＊'));
+    }
+
+    public function testAPostalCodeIsToldByTheNameOfItsField(): void
+    {
+        $masker = new SensitiveDataMasker();
+        $row = ['zip' => '100-0000', 'postal_code' => ['1000000', '〒100-0000'], '郵便番号' => '１００ー００００', 'code' => '100-0000', 'zip_note' => 'なし', 'n' => 1000000];
+
+        $this->assertSame(
+            ['zip' => '＊＊＊', 'postal_code' => ['＊＊＊', '＊＊＊'], '郵便番号' => '＊＊＊', 'code' => '100-0000', 'zip_note' => 'なし', 'n' => 1000000],
+            $masker->redact($row, '＊＊＊')
+        );
+        $vault = new ArrayPlaceholderVault();
+        $masked = $masker->mask($row, $vault);
+        $this->assertSame('[POSTAL_CODE_1]', $masked['zip']);
+        $this->assertSame($row, $masker->restore($masked, $vault));
+        // turned off with the addresses
+        $this->assertSame($row, (new SensitiveDataMasker(['EMAIL']))->redact($row, '＊＊＊'));
+    }
+
+    public function testMoreFormsWithoutTheRegionKept(): void
+    {
+        $masker = new SensitiveDataMasker(null, ['keep_region' => false]);
+
+        $this->assertSame('住所 ＊＊＊ 山田', $masker->redactText('住所 100-0000 東京都 千代田区 千代田 1-1 サンプルビル 山田', '＊＊＊'));
+        $this->assertSame('住所 ＊＊＊', $masker->redactText('住所 東京都千代田区千代田一丁目二番三号', '＊＊＊'));
+    }
+
+    /**
+     * A long text of what the patterns look for, again and again: four times the text takes about four times the time
+     * (the best of three; 16 times would be a time that grows with the square), and it is never masked whole because
+     * a pattern gave up.
+     */
+    public function testTheTimeGrowsWithTheLengthOfTheText(): void
+    {
+        $masker = new SensitiveDataMasker();
+        foreach ([
+            '昨日の会議で東京都港区の店舗について話しました。売上は1,234,567円、期間は2026-12-01からです。',
+            "山田太郎,03-0000-0000,taro@example.com,100-0000,東京都千代田区千代田1-1 サンプルビル 5F\n",
+            '東京都新宿区市町村合併区市町村地域', '東京都港区一二三四五番', '東京都 港区 芝の芝の芝の', '東京都千代田区千代田1-1サンプル', '0120ー', '1-', '市', 'a @ ',
+            'password: Abc12345! (token=Zz9Yy8Xx7) ',
+        ] as $unit) {
+            $seconds = [50 => 0.0, 200 => 0.0];
+            $masked = '';
+            foreach ([50, 200] as $size) {
+                $text = mb_strcut(str_repeat($unit, intdiv($size * 1024, strlen($unit)) + 1), 0, $size * 1024, 'UTF-8');
+                $times = [];
+                for ($i = 0; $i < 3; $i++) {
+                    $start = hrtime(true);
+                    $masked = $masker->redactText($text, '＊＊＊');
+                    $times[] = (hrtime(true) - $start) / 1e9;
+                }
+                $seconds[$size] = min($times);
+            }
+            // a few milliseconds are not compared (the noise of the machine)
+            $this->assertLessThan(max($seconds[50], 0.03) * 10, $seconds[200], mb_substr($unit, 0, 20));
+            $this->assertNotSame('＊＊＊', $masked);
+        }
+    }
+
     public function testTheSameValueGetsTheSamePlaceholderAndComesBackWithoutItsLabel(): void
     {
         $masker = new SensitiveDataMasker();
@@ -130,6 +355,156 @@ class SensitiveDataMaskerTest extends TestCase
         // the next turn: the value is known, also where nothing tells it is a password
         $masker->maskText('password: Abc12345!', $vault);
         $this->assertSame('前の [SECRET_1] で', $masker->maskText('前の Abc12345! で', $vault));
+    }
+
+    /**
+     * What is said in a conversation, and what the AI is given of the last text.
+     *
+     * @return array<string, array{0: string[], 1: string}>
+     */
+    public static function longerValueProvider(): array
+    {
+        return [
+            'an address, then with its building' => [
+                ['東京都千代田区丸の内1-2-3', '東京都千代田区丸の内1-2-3 サンプルビル 5F 501号室 です'], '東京都千代田区[ADDRESS_2] です',
+            ],
+            'a longer street number' => [['東京都千代田区丸の内1-2', '東京都千代田区丸の内1-2-3'], '東京都千代田区[ADDRESS_2]'],
+            'the shorter one again' => [
+                ['東京都千代田区丸の内1-2-3', '東京都千代田区丸の内1-2-3 サンプルビル 5F', '東京都千代田区丸の内1-2-3 です'], '東京都千代田区[ADDRESS_1] です',
+            ],
+            'the longer one again, without its region' => [
+                ['東京都千代田区丸の内1-2-3', '東京都千代田区丸の内1-2-3 サンプルビル 5F', '丸の内1-2-3 サンプルビル 5F へ'], '[ADDRESS_2] へ',
+            ],
+            'the longer one first' => [['東京都千代田区丸の内1-2-3 サンプルビル 5F', '東京都千代田区丸の内1-2-3'], '東京都千代田区[ADDRESS_2]'],
+            'both in one text' => [
+                ['東京都千代田区丸の内1-2-3', '東京都千代田区丸の内1-2-3 と 東京都千代田区丸の内1-2-3 サンプルビル 5F'],
+                '東京都千代田区[ADDRESS_1] と 東京都千代田区[ADDRESS_2]',
+            ],
+            'a pin that is a part of a phone' => [['PIN: 1234', '電話 03-1234-5678 と 1234'], '電話 [PHONE_1] と [SECRET_1]'],
+            'a phone, then with its country' => [['TEL 90-1234-5678 の password: 90-1234-5678', '+81 90-1234-5678'], '[PHONE_1]'],
+            'a postal code, then with its mark' => [['郵便番号 100-0005', '〒100-0005 です'], '[POSTAL_CODE_2] です'],
+            'an email that goes on' => [['taro@example.co', 'x.taro@example.co.jp へ'], '[EMAIL_2] へ'],
+            'two remembered in one' => [['password: abcd1', 'password: 2efgh', 'password: abcd1-xx-2efgh'], 'password: [SECRET_3]'],
+            // one ends in the middle of the other: one placeholder for both, nothing of them stays
+            'two that overlap' => [['password: abcd12', 'password: 12efgh', 'これは abcd12efgh です'], 'これは [SECRET_3] です'],
+            'found now, going on where the remembered one ends' => [
+                ['password: xx03-1234', '番号 xx03-1234-5678 まで'], '番号 [PHONE_1] まで',
+            ],
+            // the street number goes on, with nothing else that says it is an address
+            'a longer street number without its region' => [['東京都千代田区丸の内1-2', '丸の内1-2-3 です'], '[ADDRESS_2] です'],
+            'two more numbers' => [['東京都千代田区丸の内1-2', '丸の内1-2-3-405 です'], '[ADDRESS_2] です'],
+            'another hyphen' => [['東京都千代田区丸の内1-2', '丸の内1-2−3 です'], '[ADDRESS_2] です'],
+            'a long vowel mark' => [['東京都千代田区丸の内1-2', '丸の内1-2ー3 です'], '[ADDRESS_2] です'],
+            'in full width' => [['東京都千代田区丸の内1-2', '丸の内1-2－３です'], '[ADDRESS_2]です'],
+            'not over a space' => [['東京都千代田区丸の内1-2', '丸の内1-2 -3'], '[ADDRESS_1] -3'],
+            'not into a word' => [['東京都千代田区丸の内1-2', '丸の内1-2-A棟、丸の内1-2-'], '[ADDRESS_1]-A棟、[ADDRESS_1]-'],
+            'not after another type' => [['password: abcd12', 'abcd12-3 です'], '[SECRET_1]-3 です'],
+            'side by side' => [['password: abcd12', 'password: efgh34', 'abcd12efgh34'], '[SECRET_1][SECRET_2]'],
+            'a floor in full width' => [['東京都千代田区丸の内１-２-３ サンプルビル ５Ｆ です'], '東京都千代田区[ADDRESS_1] です'],
+            'a floor in full width without a building' => [['東京都千代田区丸の内1-2-3 ５Ｆ です'], '東京都千代田区[ADDRESS_1] です'],
+        ];
+    }
+
+    /**
+     * @param string[] $texts
+     */
+    #[DataProvider('longerValueProvider')]
+    public function testNothingIsLeftOfAValueLongerThanTheOneRemembered(array $texts, string $masked): void
+    {
+        $masker = new SensitiveDataMasker();
+        $vault = new ArrayPlaceholderVault();
+        $sent = [];
+        foreach ($texts as $text) {
+            $sent[] = $masker->maskText($text, $vault);
+        }
+
+        $this->assertSame($masked, end($sent));
+        // every turn comes back as it was, also the ones before, whole or in parts
+        foreach ($texts as $i => $text) {
+            $this->assertSame($text, $masker->restoreText($sent[$i], $vault));
+            $stream = $masker->restoringStream($vault);
+            $shown = '';
+            foreach (mb_str_split($sent[$i], 3) as $part) {
+                $shown .= $stream->push($part);
+            }
+            $this->assertSame($text, $shown . $stream->finish());
+        }
+        // the same text again gets the same placeholders
+        $this->assertSame($masked, $masker->maskText(strval(end($texts)), $vault));
+    }
+
+    /**
+     * A conversation begun when only the remembered part was masked: its placeholders come back as before.
+     */
+    public function testAConversationBegunBeforeKeepsItsPlaceholders(): void
+    {
+        $masker = new SensitiveDataMasker();
+        $vault = new ArrayPlaceholderVault();
+        $this->assertSame('[ADDRESS_1]', $vault->placeholderFor('ADDRESS', '丸の内1-2-3'));
+        $earlier = '東京都千代田区[ADDRESS_1] サンプルビル 5F';
+        $full = '東京都千代田区丸の内1-2-3 サンプルビル 5F';
+
+        $this->assertSame($full, $masker->restoreText($earlier, $vault));
+        $this->assertSame('東京都千代田区[ADDRESS_2]', $masker->maskText($full, $vault));
+        $this->assertSame($full . ' / ' . $full, $masker->restoreText($earlier . ' / 東京都千代田区[ADDRESS_2]', $vault));
+        // a placeholder in the text (history written by the AI or by an earlier version) is not taken into a value
+        $this->assertSame('東京都千代田区[ADDRESS_1] と[ADDRESS_1]', $masker->maskText('東京都千代田区[ADDRESS_1] と丸の内1-2-3', $vault));
+        $this->assertSame($earlier, $masker->maskText($earlier, $vault));
+    }
+
+    /**
+     * Any texts, one after the other: each comes back as it was, and no value found alone is left in what is sent.
+     */
+    public function testAnyConversationComesBackAsItWas(): void
+    {
+        mt_srand(20261222);
+        $parts = ['東京都千代田区丸の内1-2', '-3', ' サンプルビル', ' 5F', ' 501号室', '03-1234', '-5678', 'password: ', 'abcd12', '12efgh', 'taro@example', '.co', '.jp',
+            '〒100-0005 ', '100-0005', '丸の内1-2', ' ', '、', '[ADDRESS_1]', '[EMAIL_9]', '４１１１', '4111 1111 1111 1111', 'です'];
+        for ($conversation = 0; $conversation < 300; $conversation++) {
+            $masker = new SensitiveDataMasker();
+            $vault = new ArrayPlaceholderVault();
+            for ($turn = 0; $turn < 5; $turn++) {
+                $text = '';
+                for ($i = mt_rand(1, 7); $i > 0; $i--) {
+                    $text .= $parts[mt_rand(0, count($parts) - 1)];
+                }
+                $alone = $masker->maskText($text, new ArrayPlaceholderVault());
+                $sent = $masker->maskText($text, $vault);
+                // a placeholder that was in the text itself may mean a value of the conversation: it comes back too
+                $expected = $masker->restoreText($text, $vault);
+                $this->assertSame($expected, $masker->restoreText($sent, $vault), $text);
+                // what is left readable is a part of what is left readable without a conversation
+                $left = preg_split('/\[[A-Z_]+_\d+\]/', $sent) ?: [];
+                foreach (array_filter($left, static fn ($piece) => $piece !== '') as $piece) {
+                    $this->assertStringContainsString($piece, $alone, $text);
+                }
+            }
+        }
+    }
+
+    /**
+     * Many values remembered and many in the text: four times as many take about four times the time for each value
+     * remembered (the text is searched once for each), not a square of the values in the text.
+     */
+    public function testManyRememberedValuesInALongText(): void
+    {
+        $masker = new SensitiveDataMasker();
+        $vault = new ArrayPlaceholderVault();
+        for ($i = 0; $i < 50; $i++) {
+            $vault->placeholderFor('EMAIL', "user$i@example.com");
+        }
+        $seconds = [];
+        foreach ([2000, 8000] as $count) {
+            $text = '';
+            for ($i = 0; $i < $count; $i++) {
+                $text .= 'x.user' . ($i % 50) . '@example.com, ';
+            }
+            $start = hrtime(true);
+            $masked = $masker->maskText($text, $vault);
+            $seconds[$count] = (hrtime(true) - $start) / 1e9;
+            $this->assertStringNotContainsString('user', $masked);
+        }
+        $this->assertLessThan(max($seconds[2000], 0.05) * 12, $seconds[8000]);
     }
 
     /**
@@ -345,6 +720,10 @@ class SensitiveDataMaskerTest extends TestCase
             'reference definition, a relative url and a title' => ['[r]: /send?to=[EMAIL_1] "送る"'],
             'reference definition, indented' => ['   [r]: /send?to=[EMAIL_1]'],
             'reference definition, the label' => ['[EMAIL_1]: https://example.com/'],
+            'reference definition, the label, a relative url' => ['[EMAIL_1]: /send?to=[EMAIL_1]'],
+            'reference definition, the label, angle brackets' => ['[EMAIL_1]: <send?to=[EMAIL_1]>'],
+            // a placeholder nobody knows stays as it is, so the line stays a definition
+            'reference definition, an unknown placeholder' => ['[EMAIL_99]: send?to=[EMAIL_1]'],
             // 3. parentheses in the URL
             'url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y)?q=[EMAIL_1]'],
             'url with parentheses, in them' => ['https://ja.wikipedia.org/wiki/X_([EMAIL_1])'],
@@ -393,6 +772,13 @@ class SensitiveDataMaskerTest extends TestCase
             'reference link, the text' => ["[[EMAIL_1]][r]\n\n[r]: https://example.com/?q=[EMAIL_1]", "[taro@example.com][r]\n\n[r]: https://example.com/?q=[EMAIL_1]"],
             'not a reference definition: in the middle of a line' => ['宛先 [r]: [EMAIL_1]', '宛先 [r]: taro@example.com'],
             'a placeholder at the start of a line, then a colon' => ['[EMAIL_1] : 宛先', 'taro@example.com : 宛先'],
+            'a placeholder at the start of a line, right before a colon' => ['[EMAIL_1]: 担当者です', 'taro@example.com: 担当者です'],
+            'one after the other' => ["一覧\n[EMAIL_1]: [PHONE_1]\n  [PHONE_1]: [EMAIL_1]", "一覧\ntaro@example.com: 090-1234-5678\n  090-1234-5678: taro@example.com"],
+            // the line is no definition any more, so an image that refers to it loads nothing
+            'before a colon, with an image that refers to it' => ["![x][EMAIL_1]\n[EMAIL_1]: a?q=[PHONE_1]", "![x]taro@example.com\ntaro@example.com: a?q=090-1234-5678"],
+            'before a colon, a url later on the line' => [
+                '[EMAIL_1]: 詳細は https://example.com/?q=[EMAIL_1] です', 'taro@example.com: 詳細は https://example.com/?q=[EMAIL_1] です',
+            ],
             // 3.
             'after a url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y) の [EMAIL_1]', 'https://ja.wikipedia.org/wiki/X_(Y) の taro@example.com'],
             'right after a link to a url with parentheses' => ['[t](https://ja.wikipedia.org/wiki/X_(Y))[EMAIL_1]', '[t](https://ja.wikipedia.org/wiki/X_(Y))taro@example.com'],
