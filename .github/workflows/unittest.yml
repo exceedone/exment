@@ -1,6 +1,6 @@
 name: phpunit
-# a run by hand on another MariaDB says so in the list of runs (empty: the title GitHub gives)
-run-name: ${{ inputs.mariadb && inputs.mariadb != '10.11' && format('phpunit, MariaDB {0}', inputs.mariadb) || '' }}
+# a run by hand says in the list of runs what it tests (empty: the title GitHub gives)
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('phpunit {0}, {1} (MySQL {2}, MariaDB {3}) {4}', inputs.scope, inputs.database, inputs.mysql, inputs.mariadb, inputs.ref || github.ref_name) || '' }}
 
 # Pull requests run the jobs that catch most (MySQL, the PHP of docker-exment: unit, feature in 3
 # parts side by side, browser, the system tables, the skeleton). The conversion tests of the hybrid
@@ -80,6 +80,17 @@ on:
           - '10.11'
           - '11.4'
           - '11.8'
+      mysql:
+        description: 'the MySQL (8.4 is the one of every other run)'
+        type: choice
+        default: '8.4'
+        options:
+          - '8.4'
+          - '8.0'
+      ref:
+        description: 'the commit or branch of Exment to test, with this workflow file (empty: the branch chosen above)'
+        type: string
+        default: ''
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -378,15 +389,16 @@ jobs:
       - name: Docker Compose Version
         run: docker compose --version
 
-      # docker-exment names the image in docker-compose.mariadb.yml itself; changed in this checkout only
-      - name: MariaDB ${{ inputs.mariadb }}
-        if: matrix.db == 'mariadb' && inputs.mariadb && inputs.mariadb != '10.11'
+      # docker-exment names the image in its compose files, without a variable; changed in this checkout only
+      - name: The image of ${{ matrix.db }}
+        if: inputs.mysql || inputs.mariadb
         working-directory: docker-exment
         env:
-          MARIADB: ${{ inputs.mariadb }}
+          DB: ${{ matrix.db }}
+          VERSION: ${{ matrix.db == 'mysql' && inputs.mysql || inputs.mariadb }}
         run: |
-          sed -i -E "s/^( *image: *\"?mariadb:)[0-9.]+/\1$MARIADB/" docker-compose.mariadb.yml
-          grep -E "image: *\"?mariadb:$MARIADB(\"|$)" docker-compose.mariadb.yml
+          sed -i -E "s/^( *image: *\"?$DB:)[0-9.]+/\1$VERSION/" "docker-compose.$DB.yml"
+          grep -E "image: *\"?$DB:$VERSION(\"|$)" "docker-compose.$DB.yml"
 
       - name: Make ${{ matrix.db }} up
         working-directory: docker-exment
@@ -460,11 +472,11 @@ jobs:
       - name: The version of the database
         working-directory: docker-exment
         env:
-          MARIADB: ${{ matrix.db == 'mariadb' && (inputs.mariadb || '10.11') || '' }}
+          WANT: ${{ matrix.db == 'mysql' && inputs.mysql || matrix.db == 'mariadb' && inputs.mariadb || '' }}
         run: |
           version=$(docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT VERSION()"')
           echo "${{ matrix.db }} $version"
-          case "$version" in "$MARIADB"*) ;; *) echo "::error::MariaDB $MARIADB was asked for"; exit 1 ;; esac
+          case "$version" in "$WANT"*) ;; *) echo "::error::${{ matrix.db }} $WANT was asked for"; exit 1 ;; esac
 
       # The conversion tests wipe their database and leave tables behind: they get a database of their
       # own, named with "test" (a guard of IsolatedConversionExecutionProvider), never the one of the
