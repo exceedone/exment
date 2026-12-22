@@ -69,30 +69,6 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
-     * Two columns compared (whereColumn, the ON of a join): a text column without the search index, whose key is compared
-     * as binary (PhysicalTextSearch::binary()), against one with it. On a JSON table the collation of the index column
-     * decides there (`column_x = value->y`); an explicit COLLATE would, so it is left out.
-     *
-     * @param array{first: mixed, operator: string, second: mixed} $where
-     * @return string
-     */
-    protected function whereColumn(\Illuminate\Database\Query\Builder $query, $where)
-    {
-        $keys = [];
-        foreach (['first', 'second'] as $side) {
-            $segments = is_string($where[$side]) ? explode('.', $where[$side]) : [];
-            $last = strval(array_pop($segments));
-            $binary = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::splitBinary($last);
-            $keys[$side] = [$binary !== null, $binary === null ? $where[$side] : implode('.', array_merge($segments, [$binary[0]])),
-                \Exceedone\Exment\Services\Storage\PhysicalNaming::isStagingName($last)];
-        }
-        if (($keys['first'][0] && $keys['second'][2]) || ($keys['second'][0] && $keys['first'][2])) {
-            $where = array_merge($where, ['first' => $keys['first'][1], 'second' => $keys['second'][1]]);
-        }
-        return parent::whereColumn($query, $where);
-    }
-
-    /**
      * Whether support wherein multiple column.
      *
      * @return bool
@@ -351,5 +327,29 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     public function wrapJsonExtract($column, $path = '$')
     {
         return "json_extract({$this->wrap($column)}, '{$path}')";
+    }
+
+    /**
+     * Two columns compared (whereColumn, the ON of a join): a text column without the search index, whose key is compared
+     * as binary (PhysicalTextSearch::binary()), against one with it. On a JSON table the collation of the index column
+     * decides there (`column_x = value->y`); an explicit COLLATE would, so it is left out.
+     *
+     * @param array{first: mixed, operator: string, second: mixed} $where
+     * @return string
+     */
+    protected function whereColumn(\Illuminate\Database\Query\Builder $query, $where)
+    {
+        $keys = [];
+        foreach (['first', 'second'] as $side) {
+            $segments = is_string($where[$side]) ? explode('.', $where[$side]) : [];
+            $last = strval(array_pop($segments));
+            $binary = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::splitBinary($last);
+            $keys[$side] = [$binary !== null, $binary === null ? $where[$side] : implode('.', array_merge($segments, [$binary[0]])),
+                \Exceedone\Exment\Services\Storage\PhysicalNaming::isStagingName($last)];
+        }
+        if (($keys['first'][0] && $keys['second'][2]) || ($keys['second'][0] && $keys['first'][2])) {
+            $where = array_merge($where, ['first' => $keys['first'][1], 'second' => $keys['second'][1]]);
+        }
+        return parent::whereColumn($query, $where);
     }
 }
