@@ -88,8 +88,11 @@ class InputCut
         if ($urlencoded) {
             return static::sentFields($request) > $limit;
         }
-        // PHP keeps no copy of a multipart request: as many as PHP reads, so it was cut, or is just as
-        // large as it may be. A name sent twice counts once here: the last field tells it then
+        // PHP keeps no copy of a multipart request, but it leaves a warning
+        if (static::hasWarning()) {
+            return true;
+        }
+        // as many as PHP reads: it was cut, or is just as large as it may be
         $count = 0;
         array_walk_recursive($input, function () use (&$count) {
             $count++;
@@ -194,6 +197,22 @@ class InputCut
     {
         $limits = \Exment::isPublicFormEndpoint() ? ' data-form-limit="' . e(strval(json_encode(static::scriptConfig()))) . '"' : '';
         return '<input type="hidden" name="' . static::BEGIN . '" value="1"' . $limits . '>';
+    }
+
+    /**
+     * Whether PHP says that it dropped a part of this request (the warning of its start, kept for
+     * error_get_last() also when it is not shown). A name sent twice counts once in what arrived, so the
+     * number alone does not tell it.
+     */
+    protected static function hasWarning(): bool
+    {
+        $error = error_get_last();
+        if (!is_array($error) || !preg_match('/Input variables exceeded|Multipart body parts limit exceeded/', strval($error['message']))) {
+            return false;
+        }
+        // for this request only, also when one process runs many
+        error_clear_last();
+        return true;
     }
 
     /**
