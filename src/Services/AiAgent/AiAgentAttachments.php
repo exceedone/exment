@@ -119,14 +119,11 @@ class AiAgentAttachments
                 continue;
             }
             $cut = strlen($text) > static::MAX_TEXT_BYTES;
-            if ($cut) {
-                $text = mb_strcut($text, 0, static::MAX_TEXT_BYTES, 'UTF-8');
-            }
             $files[] = [
                 'file' => strval($file->uuid),
                 'name' => $name,
                 'column' => $one['column'],
-                'text' => AiMasking::mask($text) . ($cut ? static::CUT_MARK : ''),
+                'text' => AiMasking::maskStart($text, static::MAX_TEXT_BYTES, true) . ($cut ? static::CUT_MARK : ''),
                 'cut' => $cut,
             ];
             // a file given to AI counts as a row (the daily limits too); its size is in the bytes of the answer
