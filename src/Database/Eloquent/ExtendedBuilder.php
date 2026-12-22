@@ -206,8 +206,8 @@ class ExtendedBuilder extends Builder
     }
 
     /**
-     * The ids of a page of a converted table on MariaDB do not read the index of deleted_at alone
-     * (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
+     * The ids of a page of a converted table do not read the index of deleted_at alone: with a filter on MariaDB, and
+     * sorted by a column on MySQL too (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
      */
     protected function hintThePage(\Illuminate\Database\Query\Builder $inner): void
     {
