@@ -109,6 +109,23 @@ class FormReadOnlyNewRecordTest extends FeatureTestBase
         $this->assertSame('the source', $made->getValue('text'));
     }
 
+    public function testACopyKeepsTheResultOfAFormulaThePageShowed(): void
+    {
+        $column = CustomColumn::getEloquent('integer', $this->table());
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $column->setOption('calc_formula', '${value:decimal} * 2');
+        $column->save();
+        $this->readOnly('integer');
+        // not the result of now (20)
+        $source = $this->record(['decimal' => 10, 'integer' => 7]);
+
+        $same = $this->create(['readonly_copy_id' => strval($source->id), 'value' => ['text' => 'copy', 'decimal' => '10', 'integer' => '7']]);
+        $changed = $this->create(['readonly_copy_id' => strval($source->id), 'value' => ['text' => 'copy', 'decimal' => '11', 'integer' => '22']]);
+
+        $this->assertEquals(7, $same->value['integer']);
+        $this->assertEquals(22, $changed->value['integer']);
+    }
+
     public function testANewRecordNotFromACopyKeepsTheDefault(): void
     {
         $this->readOnly('text');
