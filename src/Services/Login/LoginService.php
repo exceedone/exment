@@ -545,7 +545,7 @@ class LoginService
             && static::takesAvatar($custom_login_user->login_setting)) {
             // the provider of the login, given on: "$socialiteProvider = null" here gave always
             // null, and a provider that reads the avatar itself was never asked (ISS02869)
-            $avatar = static::getAvatar($custom_login_user, $socialiteProvider);
+            $avatar = static::getAvatar($custom_login_user, $socialiteProvider, $login_user->avatar);
             if (isset($avatar)) {
                 $login_user->avatar = $avatar;
             }
@@ -586,11 +586,15 @@ class LoginService
      *   Exment may reach (WebhookUrlGuard, private addresses refused), in a short time,
      *   without following a redirect.
      * - Only an image of AVATAR_MAX_BYTES at most is taken. A failure does not stop the login.
+     * - Another picture is a new file, with a new address: the browsers keep an avatar a day
+     *   (FileController::AVATAR_CACHE_SECONDS). The same picture as before keeps its file. The
+     *   file of the picture before is left.
      *
      * @param \Exceedone\Exment\Auth\ProviderAvatar|mixed $socialiteProvider
+     * @param string|null $currentAvatar the avatar the login user has (its path)
      */
     // @phpstan-ignore-next-line
-    public static function getAvatar(CustomLoginUserBase $custom_login_user, $socialiteProvider = null)
+    public static function getAvatar(CustomLoginUserBase $custom_login_user, $socialiteProvider = null, $currentAvatar = null)
     {
         try {
             $stream = null;
@@ -602,8 +606,14 @@ class LoginService
                 $stream = static::downloadAvatar($url);
             }
             if (isset($stream) && isset($custom_login_user->id)) {
+                $hash = hash('sha256', $stream);
+                $current = is_nullorempty($currentAvatar) ? null : ExmentFile::getData($currentAvatar);
+                if (isset($current) && array_get($current->options, static::AVATAR_HASH) === $hash
+                    && \Storage::disk(config('admin.upload.disk'))->exists($current->path)) {
+                    return $current->path;
+                }
                 $file = ExmentFile::put(FileType::AVATAR, path_join("avatar", $custom_login_user->id), $stream, [
-                    'override' => true,
+                    'options' => [static::AVATAR_HASH => $hash],
                 ]);
                 return $file->path;
             }
@@ -612,6 +622,9 @@ class LoginService
         }
         return null;
     }
+
+    /** The option of the file of an avatar taken from a provider: the hash of the picture. */
+    protected const AVATAR_HASH = 'avatar_hash';
 
     /**
      * An avatar URL of a profile, fetched when Exment may reach it; null when not taken.
