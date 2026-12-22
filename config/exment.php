@@ -938,8 +938,9 @@ return [
     | File download inline
     |--------------------------------------------------------------------------
     |
-    | The extensions of the files shown in the page, not downloaded ("png,jpg,pdf,txt"). Only when the
-    | content is of that kind; svg, html and xml are always downloaded.
+    | The extensions of the files shown in the page, not downloaded ("png,jpg,pdf,txt"). Pictures, pdf,
+    | text, sound and video only, each sent with one fixed type of its extension. Any other extension,
+    | and svg, html and xml, are always downloaded, also when they are written here.
     |
     */
     'file_download_inline_extensions' => env('EXMENT_FILE_DOWNLOAD_INLINE_EXTENSIONS', ''),
