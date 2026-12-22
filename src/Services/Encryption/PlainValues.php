@@ -5,7 +5,6 @@ namespace Exceedone\Exment\Services\Encryption;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DeletedArchive;
-use Exceedone\Exment\Model\System;
 
 /**
  * The values of the encrypted columns that are not in the encrypted form yet (e.g. written by an SQL). For
@@ -14,9 +13,6 @@ use Exceedone\Exment\Model\System;
  */
 class PlainValues
 {
-    /** Rows and entries of the history an update looks at each time. */
-    public const ALWAYS_LOOKED = 200000;
-
     /**
      * The tables with an encrypted column.
      *
@@ -44,16 +40,23 @@ class PlainValues
      * stopped, and run again. Nothing else of the row is touched (the date of the update, the history, a notification).
      *
      * @param string|null $column only this one
+     * @param float|null $until stop then (microtime(true); each part is written for itself), null: to the end
+     * @param int|null $left how many are left when it stopped, -1: not all was looked at; 0: done
      * @return array<string, array{rows: int, revisions: int}> "table.column" => how many
      * @throws \RuntimeException when $write and there is no key, or it does not fit the values: nothing is changed then
      */
-    public static function run(?CustomTable $only, ?string $column, bool $write): array
+    public static function run(?CustomTable $only, ?string $column, bool $write, ?float $until = null, ?int &$left = null): array
     {
+        $left = 0;
         $found = [];
         $samples = [];
         $tables = [];
         foreach (static::tables($only) as $table) {
-            foreach (static::count($table, $samples) as $name => $counts) {
+            if ($until !== null && microtime(true) >= $until) {
+                $left = -1;
+                break;
+            }
+            foreach (static::count($table, $samples, $until, $left) as $name => $counts) {
                 if ((isset($column) && $column !== $name) || array_sum($counts) === 0) {
                     continue;
                 }
@@ -64,7 +67,13 @@ class PlainValues
         if ($write && count($tables) > 0) {
             static::assertKey($samples);
             foreach ($tables as [$table, $name]) {
-                ColumnConverter::all($table, $name, true, ColumnConverter::CHUNK, true);
+                $counts = $found[$table->table_name . '.' . $name];
+                $converted = $until !== null && microtime(true) >= $until
+                    ? ['converted' => 0, 'done' => false]
+                    : ColumnConverter::all($table, $name, true, ColumnConverter::CHUNK, true, $until);
+                if (!$converted['done'] && $left >= 0) {
+                    $left += max(1, array_sum($counts) - $converted['converted']);
+                }
             }
         }
         return $found;
@@ -78,55 +87,11 @@ class PlainValues
     {
         try {
             if (count(static::tables($table)) > 0) {
-                static::forgetChecked();
                 static::run($table, null, true);
             }
         } catch (\Throwable $e) {
             \Log::warning("[Exment] the encrypted columns of {$table->table_name} were not checked after the restore: " . $e->getMessage());
         }
-    }
-
-    /**
-     * Whether an update has to look: not again with the same version and the same encrypted columns when a look before
-     * left nothing plain (looking reads every row and the history of the tables). Small tables: always.
-     */
-    public static function updateLooks(): bool
-    {
-        if (strval(System::encrypted_values_checked()) !== static::checkedMark()) {
-            return true;
-        }
-        $rows = 0;
-        foreach (static::tables() as $table) {
-            $rows += \DB::table(getDBTableName($table))->count()
-                + \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->count();
-        }
-        return $rows <= static::ALWAYS_LOOKED;
-    }
-
-    /** Remember that nothing plain is left. */
-    public static function rememberChecked(): void
-    {
-        System::encrypted_values_checked(static::checkedMark());
-    }
-
-    public static function forgetChecked(): void
-    {
-        if (!is_nullorempty(System::encrypted_values_checked())) {
-            System::encrypted_values_checked(null);
-        }
-    }
-
-    /** The version, and the encrypted columns: a column encrypted later is looked at. */
-    protected static function checkedMark(): string
-    {
-        $columns = [];
-        foreach (static::tables() as $table) {
-            foreach (EncryptedColumns::namesOf($table) as $name) {
-                $columns[] = $table->id . '.' . $name;
-            }
-        }
-        sort($columns);
-        return strval(\Exment::getExmentCurrentVersion()) . ':' . md5(implode(',', $columns));
     }
 
     /**
@@ -156,9 +121,10 @@ class PlainValues
      * How many rows (deleted ones too) and entries of the history have a plain value, for each encrypted column.
      *
      * @param array<string, string> $samples key id => a value encrypted with it (added)
+     * @param int|null $left -1 when it stopped at $until
      * @return array<string, array{rows: int, revisions: int}>
      */
-    public static function count(CustomTable $table, array &$samples = []): array
+    public static function count(CustomTable $table, array &$samples = [], ?float $until = null, ?int &$left = null): array
     {
         $names = EncryptedColumns::namesOf($table);
         $inRows = $inRevisions = array_fill_keys($names, 0);
@@ -186,6 +152,10 @@ class PlainValues
                     }
                 }
             }
+            if ($until !== null && microtime(true) >= $until) {
+                $left = -1;
+                break;
+            }
         } while (count($rows) === ColumnConverter::CHUNK);
 
         $after = 0;
@@ -201,6 +171,10 @@ class PlainValues
                 foreach (array_unique($plain) as $name) {
                     $inRevisions[$name]++;
                 }
+            }
+            if ($until !== null && microtime(true) >= $until) {
+                $left = -1;
+                break;
             }
         } while (count($revisions) === ColumnConverter::CHUNK);
         $counts = [];

@@ -17,9 +17,10 @@ use Illuminate\Console\Command;
  *
  *   php artisan exment:encrypt-column table_name column_name
  *
- * Find the values of the encrypted columns that are in the database as plain text, and encrypt them (the rows, the
- * deleted ones too, and their history), whoever wrote them: also a program that wrote the JSON itself (DB::table()). The archive of the rows deleted for good and the logs of the operations are
- * counted by --check, and changed only when asked for:
+ * Find the values of the encrypted columns that are not in the encrypted form yet, and convert them (the rows, the
+ * deleted ones too, and their history), whoever wrote them: also a program that writes the JSON itself (DB::table()).
+ * Restart the queue workers and PHP-FPM after an update. The archive of the rows deleted for good and the logs of the
+ * operations are counted by --check, and changed only when asked for:
  *
  *   php artisan exment:encrypt-column --all --check
  *   php artisan exment:encrypt-column --all
