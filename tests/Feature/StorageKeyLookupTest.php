@@ -160,7 +160,8 @@ class StorageKeyLookupTest extends ApiTestBase
             $this->assertNotNull($result);
             $found['v' . $row['parent_id']] = $result['found'] ? $this->rowName($result['id'] ?? 0) : null;
         }
-        $log = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], getDBTableName($parent)));
+        // the reads of the rows (the list of the columns of the table is read once, and kept)
+        $log = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], getDBTableName($parent)) && !str_contains($query['query'], 'information_schema'));
         DB::disableQueryLog();
         $this->assertCount(1, $log);
         $this->assertSame(['v10' => 'P10', 'v10A' => null, 'vabc' => null, 'v0' => 'P0', 'v12' => 'P12', 'v1,000' => null, 'v010' => null, 'v１０' => null, 'v10 ' => 'P10'], $found);
