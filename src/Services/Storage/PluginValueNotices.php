@@ -167,8 +167,11 @@ final class PluginValueNotices
 
     /** @var bool the notice itself is being written */
     private static $telling = false;
-    /** @var array<string, bool> what this process told already */
+    /** @var array<string, bool> what this process told, or is about to tell, by the day */
     private static $told = [];
+
+    /** A text of SQL: '...' or "...". */
+    private const TEXT = '(?:\'(?:[^\'\\\\]|\\\\.|\'\')*+\'|"(?:[^"\\\\]|\\\\.)*+")';
 
     /**
      * Look at SQL that is about to run: a plugin asking the JSON of a table without the copy for a value that is not
@@ -180,77 +183,150 @@ final class PluginValueNotices
             return;
         }
         try {
-            // `value`, '$.code' or value->'$.code' (what ValuePath writes names value_original)
-            if (preg_match_all('/\bvalue`?\s*(?:,|->>?)\s*\\\\?[\'"]\$\.\\\\?"?([^"\'\\\\.\[\]]+)/iu', $sql, $names) < 1 || preg_match_all('/\bexm__\w+/', $sql, $tables) < 1) {
-                return;
-            }
-            foreach (array_unique($tables[0]) as $dbTable) {
-                $table = ValuePath::withoutCopy($dbTable);
-                // a write Exment splits itself takes an old key out of the JSON
-                if ($table === null || StorageBulkWrite::isRunning($table)) {
-                    continue;
-                }
-                foreach (array_unique($names[1]) as $name) {
-                    if (StorageBulkWrite::typedColumn($table, $name) !== null) {
-                        static::tell($table, $name);
-                    } elseif (!isset(array_flip(array_map('strval', $table->custom_columns_cache->pluck('column_name')->all()))[$name])) {
-                        static::log($table, $name);
-                    }
-                }
+            foreach (static::pathsOf($sql) as [$qualifier, $name]) {
+                static::look($sql, $qualifier, $name);
             }
         } catch (\Throwable $ex) {
             \Log::warning('[Exment] the check of a query of a plugin did not run: ' . $ex->getMessage());
         }
     }
 
+    /**
+     * The names a query asks `value` for, each with the table or the alias written in front of it (null: none):
+     * json_extract(b.value, '$.code'), json_contains(value, '"A"', '$.code'), value->>'$.code'. What ValuePath writes
+     * reads value_original, which is not one of them.
+     *
+     * @return array<int, array{0: string|null, 1: string}>
+     */
+    public static function pathsOf(string $sql): array
+    {
+        $value = '(?<![\w`.])(?:`?(\w+)`?\.)?`?(?<!\w)value`?';
+        $path = '\s*[\'"]\$\.(?:\\\\?"([^"\\\\]+)|([^"\'\\\\.\[\s]+))';
+        // the arguments between the JSON and the path: a text, a number, a "?", null
+        $between = '(?:\s*(?:' . self::TEXT . '|[\w?.:]+)\s*,)*?';
+        $found = [];
+        foreach (["/\\bjson_\\w+\\s*\\(\\s*$value\\s*,$between$path/iu", "/$value\\s*->>?$path/iu"] as $pattern) {
+            preg_match_all($pattern, $sql, $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($all as $m) {
+                $name = strval($m[2] ?? $m[3] ?? '');
+                $found[($m[1] ?? '') . '.' . $name] = [$m[1] ?? null, $name];
+            }
+        }
+        return array_values($found);
+    }
+
+    /**
+     * The value tables a query reads, by the name each is used under (its alias, or its own name). An alias used for two
+     * tables (in two subqueries) has both.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public static function namesOf(string $sql): array
+    {
+        preg_match_all('/`?\b(exm__\w+)`?(?:\s+(?:as\s+)?`?(\w+)`?)?/iu', $sql, $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+        $names = [];
+        foreach ($all as $m) {
+            $table = strval($m[1]);
+            $names[$table][$table] = $table;
+            // `exm__a` as `a`; not the word after a table without an alias
+            if (isset($m[2]) && preg_match('/^(?:where|on|using|set|inner|left|right|cross|join|natural|straight_join|order|group|having|limit|union|for|force|use|ignore|partition|window|lateral|values|and|or|as|is|not|in|like|between)$/i', $m[2]) !== 1) {
+                $names[$m[2]][$table] = $table;
+            }
+        }
+        return array_map('array_values', $names);
+    }
+
+    /** One name a query asks `value` for. */
+    private static function look(string $sql, ?string $qualifier, string $name): void
+    {
+        $names = static::namesOf($sql);
+        $known = $qualifier !== null && count($names[$qualifier] ?? []) === 1;
+        $dbTables = $known ? $names[$qualifier] : array_values(array_unique(array_merge([], ...array_values($names))));
+        $typed = null;
+        $certain = count($dbTables) > 0;
+        $first = null;
+        foreach ($dbTables as $dbTable) {
+            $table = ValuePath::withoutCopy($dbTable);
+            // a write Exment splits itself takes an old key out of the JSON
+            if ($table !== null && StorageBulkWrite::isRunning($table)) {
+                return;
+            }
+            if ($table === null) {
+                // the JSON of this table may be the one that is asked
+                $certain = false;
+                continue;
+            }
+            $first ??= $table;
+            if (StorageBulkWrite::typedColumn($table, $name) !== null) {
+                $typed ??= $table;
+            } elseif (in_array($name, array_map('strval', $table->custom_columns_cache->pluck('column_name')->all()), true)) {
+                // a column that stays in the JSON here
+                $certain = false;
+            }
+        }
+        if ($typed !== null) {
+            $certain ? static::tell($typed, $name) : static::log($typed, $name, 'which it may keep in a typed column only (the query reads several tables)');
+        } elseif ($first !== null && $certain) {
+            // it may be a key of the plugin itself
+            static::log($first, $name, 'which is no column of it');
+        }
+    }
+
     /** A plugin read or wrote a single-valued column of a table around Exment: the log and the bell, once a day. */
     public static function tell(CustomTable $table, string $column): void
     {
-        $caller = static::caller('seen');
-        if ($caller === null) {
-            return;
-        }
-        [$name, $place] = $caller;
-        $values = ['plugin' => $name, 'table' => strval($table->table_view_name), 'column' => $column, 'place' => $place];
-        \Log::warning("[Exment] the plugin $name asks the JSON of the table {$table->table_name} for the column $column, which that table keeps in a typed column only ($place)");
-        // not taken back with the work of the plugin, and not written into it
-        DB::afterCommit(function () use ($values) {
+        static::once('seen', function (string $plugin, string $place) use ($table, $column) {
+            \Log::warning("[Exment] the plugin $plugin asks the JSON of the table {$table->table_name} for the column $column, which that table keeps in a typed column only ($place)");
+            $values = ['plugin' => $plugin, 'table' => strval($table->table_view_name), 'column' => $column, 'place' => $place];
             static::bell(strval(exmtrans('plugin.value_notice.title', $values)), strval(exmtrans('plugin.value_notice.seen', $values)) . "\n" . strval(exmtrans('plugin.value_notice.todo')));
         });
     }
 
-    /** A name that is no column of the table: it may be a key of the plugin itself, so only the log. */
-    private static function log(CustomTable $table, string $key): void
+    /** What is not sure to be a fault: only the log. */
+    private static function log(CustomTable $table, string $name, string $what): void
     {
-        $caller = static::caller('unknown');
-        if ($caller !== null) {
-            \Log::info("[Exment] the plugin {$caller[0]} asks the JSON of the table {$table->table_name} for \"$key\", which is no column of it ({$caller[1]})");
-        }
+        static::once('unknown', function (string $plugin, string $place) use ($table, $name, $what) {
+            \Log::info("[Exment] the plugin $plugin asks the JSON of the table {$table->table_name} for \"$name\", $what ($place)");
+        });
     }
 
     /**
-     * The plugin whose code runs now and its file and line: null when it is not a plugin, or it was told of today.
+     * Tell of the plugin whose code runs now, once a day (nothing when it is not a plugin). While a transaction of the
+     * plugin runs, only this process remembers it: the cache may be a table of the same database, and a row of it written
+     * there would stay locked until the plugin is done. The cache and the notice are written after the commit; after a
+     * rollback nothing is, and the next time is told.
      *
-     * @return array{0: string, 1: string}|null
+     * @param \Closure(string, string): void $tell given the plugin and its file and line
      */
-    private static function caller(string $kind): ?array
+    private static function once(string $kind, \Closure $tell): void
     {
-        $namespace = NewTableStorage::callingPluginNamespace();
-        if ($namespace === null || isset(self::$told["$kind $namespace"])) {
-            return null;
+        $plugin = NewTableStorage::callingPluginNamespace();
+        $mark = $kind . '_' . $plugin . '_' . date('Ymd');
+        if ($plugin === null || isset(self::$told[$mark])) {
+            return;
         }
-        self::$told["$kind $namespace"] = true;
-        if (!Cache::add(self::CACHE_KEY . $kind . '_' . $namespace, 1, 86400)) {
-            return null;
-        }
-        $at = null;
+        self::$told[$mark] = true;
+        $place = '';
         foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 64) as $frame) {
             if (str_starts_with(strval($frame['class'] ?? ''), 'App\\Plugins\\')) {
                 break;
             }
-            $at = isset($frame['file']) ? basename($frame['file']) . ':' . ($frame['line'] ?? 0) : $at;
+            $place = isset($frame['file']) ? basename($frame['file']) . ':' . ($frame['line'] ?? 0) : $place;
         }
-        return [$namespace, strval($at)];
+        if (DB::transactionLevel() > 0) {
+            DB::afterRollBack(function () use ($mark) {
+                unset(self::$told[$mark]);
+            });
+        }
+        DB::afterCommit(function () use ($mark, $plugin, $place, $tell) {
+            try {
+                if (Cache::add(self::CACHE_KEY . $mark, 1, 86400)) {
+                    $tell($plugin, $place);
+                }
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] the notice of the plugin ' . $plugin . ': ' . $ex->getMessage());
+            }
+        });
     }
 
     private static function bell(string $subject, string $body): void

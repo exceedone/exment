@@ -34,9 +34,9 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         parent::setUp();
         $this->isolatedStorageSetUp();
         config(['queue.default' => 'sync']);
-        foreach (['ZzNoticeA', 'ZzNoticeB', 'ZzNoticeC', 'ZzNoticeF'] as $plugin) {
+        foreach (range('A', 'L') as $letter) {
             foreach (['seen', 'unknown'] as $kind) {
-                Cache::forget('exment_plugin_value_notice_' . $kind . '_' . $plugin);
+                Cache::forget('exment_plugin_value_notice_' . $kind . '_ZzNotice' . $letter . '_' . date('Ymd'));
             }
         }
         PluginValueNotices::forget();
@@ -115,6 +115,80 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         $table = $this->table();
         $this->assertSame(0, $this->plugin('ZzNoticeF', "\\DB::query()->fromSub(\\DB::table(\$db), 's')->where('value->code', 'A-1')->count()")(getDBTableName($table)));
         $this->assertNotEmpty($this->bell('ZzNoticeF'));
+    }
+
+    /** A query on two tables: the table in front of `value` says which one is asked. */
+    public function testATableWithJsonInTheSameQueryIsNotTold(): void
+    {
+        $table = $this->table();
+        $json = $this->newTable('hyb_pvj_' . strtolower(\Illuminate\Support\Str::random(6)), [['code', ColumnType::TEXT, []]]);
+        $other = getDBTableName($json);
+        DB::table($other)->insert(['suuid' => 'j1', 'value' => '{"code":"A-1"}']);
+        $db = getDBTableName($table);
+        $join = "\\DB::table(\$db . ' as a')->crossJoin('$other as b')";
+        $path = fn (string $of) => "whereRaw(\"json_unquote(json_extract({$of}value, '\\$.code')) = 'A-1'\")->count()";
+        $this->assertSame(1, $this->plugin('ZzNoticeG', "[{$join}->where('b.value->code', 'A-1')->count(), {$join}->" . $path('b.') . '][1]')($db));
+        $this->assertSame([], $this->bell('ZzNoticeG'), 'the table with JSON is asked');
+        $this->assertSame(0, $this->plugin('ZzNoticeH', "{$join}->" . $path('a.'))($db));
+        $this->assertNotEmpty($this->bell('ZzNoticeH'), 'the table without the copy is asked');
+        // not said which: the other table may be meant
+        $this->plugin('ZzNoticeI', "\\DB::select(\"select 1 from \$db where id in (select id from $other where json_extract(value, '\\$.code') = 'A-1')\")")($db);
+        $this->assertSame([], $this->bell('ZzNoticeI'));
+    }
+
+    /** Nothing is written to the cache in the transaction of the plugin (a cache in the same database). */
+    public function testInATransactionTheCacheAndTheBellComeAfterTheCommit(): void
+    {
+        $db = getDBTableName($this->table());
+        \Schema::dropIfExists('zz_notice_cache');
+        \Schema::create('zz_notice_cache', function ($table) {
+            $table->string('key')->primary();
+            $table->mediumText('value');
+            $table->integer('expiration');
+        });
+        $default = config('cache.default');
+        config(['cache.stores.zz_notice' => ['driver' => 'database', 'table' => 'zz_notice_cache', 'connection' => null], 'cache.default' => 'zz_notice']);
+        $levels = [];
+        DB::listen(function ($query) use (&$levels) {
+            if (str_contains($query->sql, 'zz_notice_cache') && str_contains(strval(json_encode($query->bindings)), 'plugin_value_notice')) {
+                $levels[] = DB::transactionLevel();
+            }
+        });
+        try {
+            $plugin = $this->plugin('ZzNoticeJ', "\\DB::table(\$db)->whereRaw(\"json_extract(value, '\\$.code') = 'A-1'\")->count()");
+            DB::beginTransaction();
+            $plugin($db);
+            $this->assertSame([], $levels, 'the cache is not asked in the transaction');
+            DB::rollBack();
+            $this->assertSame([], $levels);
+            $this->assertSame([], $this->bell('ZzNoticeJ'), 'rolled back: nothing told');
+
+            DB::transaction(function () use ($plugin, $db, &$levels) {
+                $plugin($db);
+                $plugin($db);
+                $this->assertSame([], $levels, 'the cache is not asked in the transaction');
+            });
+            $this->assertNotEmpty($levels);
+            $this->assertSame(1, DB::table('zz_notice_cache')->where('key', 'like', '%plugin_value_notice%')->count());
+            $this->assertNotEmpty($this->bell('ZzNoticeJ'), 'told after the commit, also after the rollback before');
+        } finally {
+            config(['cache.default' => $default]);
+            \Schema::dropIfExists('zz_notice_cache');
+        }
+    }
+
+    /** A cache that does not answer: the query and the upsert of the plugin run. */
+    public function testABrokenCacheDoesNotStopThePlugin(): void
+    {
+        $db = getDBTableName($this->table());
+        $default = config('cache.default');
+        config(['cache.stores.zz_broken' => ['driver' => 'database', 'table' => 'zz_no_such_table', 'connection' => null], 'cache.default' => 'zz_broken']);
+        try {
+            $this->assertSame(0, $this->plugin('ZzNoticeK', "\\DB::table(\$db)->whereRaw(\"json_extract(value, '\\$.code') = 'A-1'\")->count()")($db));
+            $this->assertSame(1, $this->plugin('ZzNoticeL', "\\DB::table(\$db)->upsert([['id' => 9001, 'suuid' => 'zz', 'value' => '{\"code\":\"u\"}']], ['id'])")($db));
+        } finally {
+            config(['cache.default' => $default]);
+        }
     }
 
     public function testWhatFindsItsValuesIsNotTold(): void

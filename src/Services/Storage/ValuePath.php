@@ -633,18 +633,23 @@ final class ValuePath
      */
     public static function noticeUpsert(Builder $query, array $values): void
     {
-        $table = is_string($query->from) ? static::withoutCopy($query->from) : null;
-        if ($table === null || StorageBulkWrite::isRunning($table)) {
-            return;
-        }
-        foreach (is_array(reset($values)) ? $values : [$values] as $row) {
-            $json = is_array($row) && is_string($row['value'] ?? null) ? Projection::decode($row['value']) : null;
-            foreach (array_column(Projection::plan($table), 1) as $name) {
-                if (array_key_exists($name, $json ?? [])) {
-                    PluginValueNotices::tell($table, $name);
-                    return;
+        try {
+            $table = is_string($query->from) ? static::withoutCopy($query->from) : null;
+            if ($table === null || StorageBulkWrite::isRunning($table)) {
+                return;
+            }
+            foreach (is_array(reset($values)) ? $values : [$values] as $row) {
+                $json = is_array($row) && is_string($row['value'] ?? null) ? Projection::decode($row['value']) : null;
+                foreach (array_column(Projection::plan($table), 1) as $name) {
+                    if (array_key_exists($name, $json ?? [])) {
+                        PluginValueNotices::tell($table, $name);
+                        return;
+                    }
                 }
             }
+        } catch (\Throwable $ex) {
+            // the upsert runs whatever happens here
+            \Log::warning('[Exment] the check of an upsert did not run: ' . $ex->getMessage());
         }
     }
 

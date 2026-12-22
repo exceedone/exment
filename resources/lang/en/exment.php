@@ -1752,7 +1752,7 @@ return [
     'plugin' => [
         'value_notice' => [
             'title' => 'The plugin ":plugin" may not find the values of some tables',
-            'code' => 'Code that reads or writes the values with its own SQL or from the JSON itself: :places',
+            'code' => 'Code that may read or write the values with its own SQL or from the JSON itself: :places',
             'tables' => 'It uses these tables, which keep their values in columns only, and does not say that it supports them. Please ask its author whether it works with them: :tables',
             'seen' => 'At :place it asked the table ":table" for the column ":column" in the JSON of the rows. The table keeps this column only as a column, so nothing was found there.',
             'todo' => 'On a table that keeps its values in columns only (the default for new tables from 8.0), such code finds nothing. A write with an SQL expression, such as increment(), is refused, also on a table converted to columns. The plugin can use getValue(), setValue(), findValue() or getQueryKey() instead. Please ask its author.',

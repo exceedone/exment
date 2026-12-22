@@ -74,4 +74,33 @@ CODE;
         $this->assertSame(['Plugin.php:3', 'views/list.blade.php:3'], PluginValueNotices::scan($this->folder));
         $this->assertSame([], PluginValueNotices::scan($this->folder . '/none'));
     }
+
+    /** The names a query asks `value` for, with the table or the alias in front. */
+    public function testThePathsOfAQuery(): void
+    {
+        $cases = [
+            'json_extract(value, \'$.code\') = 1' => [[null, 'code']],
+            'json_unquote(json_extract(`b`.`value`, \'$."code"\')) = ?' => [['b', 'code']],
+            'json_extract(exm__a.value, "$.code[0].x")' => [['exm__a', 'code']],
+            'b.value->>\'$.code\' = 1 and value->"$.day" > 2' => [['b', 'code'], [null, 'day']],
+            'json_contains(value, \'"A"\', \'$.code\')' => [[null, 'code']],
+            'json_contains(value, ?, \'$.code\')' => [[null, 'code']],
+            'json_search(a.value, \'one\', \'x, (y)\', null, \'$.code\')' => [['a', 'code']],
+            'json_contains_path(value, \'one\', \'$.code\')' => [[null, 'code']],
+            'json_extract(`value_original`, \'$."code"\')' => [],
+            'json_extract(options, \'$.value\')' => [],
+            'json_contains_path(`value_original`, \'one\', \'$."code"\') then json_extract(`value_original`, \'$."code"\')' => [],
+            'json_length(value) > 1' => [],
+        ];
+        foreach ($cases as $sql => $paths) {
+            $this->assertSame($paths, PluginValueNotices::pathsOf("select * from exm__a where $sql"), $sql);
+        }
+    }
+
+    public function testTheTablesOfAQuery(): void
+    {
+        $this->assertSame(['exm__a' => ['exm__a'], 'a' => ['exm__a'], 'exm__b' => ['exm__b'], 'b' => ['exm__b']], PluginValueNotices::namesOf('select * from `exm__a` as `a` inner join `exm__b` as `b` on `a`.`id` = `b`.`id` where `a`.`id` > 1'));
+        $this->assertSame(['exm__a' => ['exm__a'], 'exm__b' => ['exm__b'], 'x' => ['exm__b']], PluginValueNotices::namesOf('select * from exm__a left join exm__b x on x.id = exm__a.id order by x.id'));
+        $this->assertSame(['exm__a' => ['exm__a'], 't' => ['exm__a', 'exm__b'], 'exm__b' => ['exm__b']], PluginValueNotices::namesOf('select * from exm__a t where t.id in (select t.id from exm__b as t where 1 = 1)'));
+    }
 }

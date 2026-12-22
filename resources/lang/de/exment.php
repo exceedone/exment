@@ -1711,7 +1711,7 @@ return [
     'plugin' => [
         'value_notice' => [
             'title' => 'Das Plugin „:plugin“ findet die Werte einiger Tabellen möglicherweise nicht',
-            'code' => 'Code, der die Werte mit eigenem SQL oder direkt aus dem JSON liest oder schreibt: :places',
+            'code' => 'Code, der die Werte möglicherweise mit eigenem SQL oder direkt aus dem JSON liest oder schreibt: :places',
             'tables' => 'Es verwendet diese Tabellen, die ihre Werte nur in Spalten speichern, und erklärt nicht, dass es sie unterstützt. Bitte fragen Sie den Autor, ob es damit funktioniert: :tables',
             'seen' => 'Bei :place hat es die Spalte „:column“ der Tabelle „:table“ im JSON der Zeilen gesucht. Die Tabelle speichert diese Spalte nur als Spalte, daher steht dort kein Wert.',
             'todo' => 'Bei einer Tabelle, die ihre Werte nur in Spalten speichert (Standard für neue Tabellen ab 8.0), findet solcher Code nichts. Ein Schreiben mit einem SQL-Ausdruck wie increment() wird abgelehnt, auch bei einer in Spalten umgewandelten Tabelle. Das Plugin kann stattdessen getValue(), setValue(), findValue() oder getQueryKey() verwenden. Bitte fragen Sie den Autor.',
