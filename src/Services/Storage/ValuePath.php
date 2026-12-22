@@ -458,6 +458,8 @@ final class ValuePath
         $out = [];
         /** @var array<string, array{path: self, set: array<string, string>, remove: array<int, string>}> $rows by qualifier */
         $rows = [];
+        $typedCells = [];
+        $given = [];
         foreach ($values as $key => $value) {
             $path = is_string($key) && str_contains($key, 'value->') ? static::findIn($key, [$query], fn (string $dbTable) => static::withTypedColumns($dbTable)) : null;
             if ($path === null || StorageBulkWrite::isRunning($path->table)) {
@@ -482,7 +484,14 @@ final class ValuePath
             if ($copy) {
                 $out[$key] = $value;
             }
-            $out[$path->typedKey()] = $projection->typed()[PhysicalNaming::stagingColumn($path->column)];
+            $typed = $projection->typed()[PhysicalNaming::stagingColumn($path->column)];
+            foreach ([$path->typedKey(), PhysicalNaming::stagingColumn($path->column)] as $named) {
+                if (array_key_exists($named, $values) && !static::sameTyped($path->type, $values[$named], $typed)) {
+                    throw $path->refused("the same update gives another value for its typed column $named");
+                }
+                $given[$named] = true;
+            }
+            $typedCells[$path->typedKey()] = $typed;
             $of = $path->qualifier ?? '';
             $rows[$of] ??= ['path' => $path, 'set' => [], 'remove' => []];
             $rows[$of]['remove'][] = static::pathOf($name);
@@ -494,6 +503,7 @@ final class ValuePath
         if ($table === null) {
             return static::updateWhole($query, $values);
         }
+        $out = array_merge(array_diff_key($out, $given), $typedCells);
         foreach (array_keys($values) as $key) {
             if ($key === 'value' || (is_string($key) && str_ends_with($key, '.value'))) {
                 throw static::refusedWhole($table, 'one update gives the whole value and a column of it.');
@@ -552,22 +562,26 @@ final class ValuePath
                 return null;
             }
             $row = ['value' => $json];
-            foreach ([PhysicalNaming::VALUE_ORIGINAL => true] + array_flip(array_column(Projection::plan($table), 0)) as $name => $ignored) {
-                if (array_key_exists($of . $name, $values)) {
-                    $row[$name] = $values[$of . $name];
+            $out = $values;
+            $typedNames = array_column(Projection::plan($table), 1, 0);
+            foreach ([PhysicalNaming::VALUE_ORIGINAL => null] + $typedNames as $name => $ignored) {
+                foreach (array_unique([$of . $name, $name, getDBTableName($table) . '.' . $name]) as $named) {
+                    if (array_key_exists($named, $values)) {
+                        $row[$name] = $values[$named];
+                        unset($out[$named]);
+                    }
                 }
             }
-            $split = static::splitRows($table, [$row], $json === null);
+            $split = static::splitRows($table, [$row], true);
             if ($split === null) {
                 return null;
             }
-            $out = $values;
             foreach ($split[0] as $name => $cell) {
                 $out[$of . $name] = $cell;
             }
             // null for the whole value empties every column, as on a JSON table
             $check = $json !== null && ShadowlessQuery::appliesTo($table) && !array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)
-                ? fn () => static::assertNothingLost($query, $table, $of, Projection::decode($json) ?? []) : null;
+                ? fn () => static::assertNothingLost($query, $table, $of, (Projection::decode($json) ?? []) + array_flip(array_intersect_key($typedNames, $row))) : null;
             return [$table, $out, $check];
         }
         return null;
@@ -755,13 +769,14 @@ final class ValuePath
      * The rows with `value` split into the typed columns and the JSON that stays, or null when there is nothing to do.
      *
      * A row read whole (`select *`) and put back or copied has its typed columns: without the JSON copy they stay, but
-     * for the ones its JSON names (changed by the caller); with the copy, the JSON says every value.
+     * for the ones its JSON names (changed by the caller); with the copy, the JSON says every value. A row that names
+     * some typed columns itself: see withNamedColumns().
      *
      * @param array<int, array<string, mixed>> $rows
-     * @param bool $empty a null for the whole value empties the columns (an update)
+     * @param bool $update an update: a null for the whole value empties the columns
      * @return array<int, array<string, mixed>>|null
      */
-    private static function splitRows(CustomTable $table, array $rows, bool $empty = false): ?array
+    private static function splitRows(CustomTable $table, array $rows, bool $update = false): ?array
     {
         $dbTable = getDBTableName($table);
         $names = array_flip(array_column(Projection::plan($table), 1));
@@ -785,11 +800,17 @@ final class ValuePath
         }
         $copy = !ShadowlessQuery::appliesTo($table);
         // without the copy, a JSON without these columns is what the table stores already
-        if (!$found && !$copy && !$empty) {
+        if (!$found && !$copy && !($update && $rows[0]['value'] === null)) {
             return null;
         }
         $out = [];
+        $typedColumns = array_flip(array_column(Projection::plan($table), 0)) + [PhysicalNaming::VALUE_ORIGINAL => true];
         foreach ($rows as $i => $row) {
+            $whole = count(array_diff_key($typedColumns, $row)) === 0;
+            if (!$whole && count(array_intersect_key($typedColumns, $row)) > 0) {
+                $out[$i] = static::withNamedColumns($table, $row, $values[$i], $copy, $update);
+                continue;
+            }
             $stored = StorageBulkWrite::storedColumns($table, $dbTable, $values[$i]);
             if ($copy) {
                 unset($stored['value']);
@@ -825,6 +846,78 @@ final class ValuePath
         }
         $stored[PhysicalNaming::VALUE_ORIGINAL] = count($original) === 0 ? null : json_encode($original);
         return $stored;
+    }
+
+    /**
+     * What to store for a row that names some typed columns itself, next to its `value` (`['value' => '{}', 'pcol_x' =>
+     * 12]`): a column the JSON does not name has the value given for its typed column, in the JSON too where the table
+     * keeps the copy; a column both name is refused when they say two things.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed>|null $given the JSON of the row
+     * @return array<string, mixed>
+     * @throws StorageConversionException
+     */
+    private static function withNamedColumns(CustomTable $table, array $row, ?array $given, bool $copy, bool $update): array
+    {
+        $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
+        $all = $given ?? [];
+        $untouched = [];
+        foreach (Projection::plan($table) as [$pcol, $name, $type]) {
+            if (array_key_exists($name, $all) || array_key_exists($name, $kept)) {
+                $cell = $all[$name] ?? (array_key_exists($name, $all) ? null : $kept[$name]);
+                $typed = $cell === null ? null : CellConverter::convertAs($type, $cell)->typed();
+                if (array_key_exists($pcol, $row) && !static::sameTyped($type, $row[$pcol], $typed)) {
+                    throw static::refusedWhole($table, "the JSON and the typed column $pcol give two values for $name.");
+                }
+                $all[$name] = $cell;
+            } elseif (isset($row[$pcol])) {
+                $typed = static::typedOf($type, $row[$pcol]);
+                if ($typed === null) {
+                    throw static::refusedWhole($table, "the value given for the typed column $pcol of $name is an SQL expression or does not fit the column.");
+                }
+                $all[$name] = $type === PhysicalColumnType::DECIMAL ? CellConverter::decimalCanonical(strval($typed)) : strval($typed);
+                static::of($table, (string)$name, null)?->assertNotPlain($all[$name]);
+            } elseif (!$copy && $update && !array_key_exists($pcol, $row) && array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)) {
+                // neither named: as it is in the row
+                $untouched[$pcol] = true;
+            }
+        }
+        $stored = array_diff_key(StorageBulkWrite::storedColumns($table, getDBTableName($table), count($all) === 0 ? $given : $all), $untouched);
+        if ($copy) {
+            $stored['value'] = count($all) === count($given ?? []) ? $row['value'] : Projection::encodeObject($all);
+        }
+        return array_merge($row, $stored);
+    }
+
+    /**
+     * The value of a typed column as it is stored, or null: nothing, an SQL expression, or a value it cannot hold.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function typedOf(string $type, $value)
+    {
+        if ($value instanceof \DateTimeInterface) {
+            $value = $value->format('Y-m-d H:i:s');
+        } elseif ($value instanceof \Stringable) {
+            $value = (string)$value;
+        }
+        return is_scalar($value) ? CellConverter::convertAs($type, $value)->typed() : null;
+    }
+
+    /**
+     * Whether a value given for a typed column is the one made from the JSON (12.5 and "12.50000000" are the same).
+     *
+     * @param mixed $given
+     * @param mixed $typed
+     */
+    private static function sameTyped(string $type, $given, $typed): bool
+    {
+        if ($given === null || $typed === null) {
+            return $given === $typed;
+        }
+        return static::typedOf($type, $given) === $typed;
     }
 
     /**

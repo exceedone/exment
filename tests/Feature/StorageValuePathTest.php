@@ -519,6 +519,7 @@ class StorageValuePathTest extends FeatureTestBase
             foreach ([
                 fn () => DB::table($db)->where('id', 1)->update(['value->code-h' => 'plain']),
                 fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"code-h":"plain"}']),
+                fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"text":"t"}', PhysicalNaming::stagingColumn($column) => 'plain']),
             ] as $write) {
                 try {
                     $write();
@@ -702,6 +703,73 @@ class StorageValuePathTest extends FeatureTestBase
                     DB::table($db)->where('id', $new)->delete();
                 }
             }
+        }
+    }
+
+    /** `value` and typed columns named in one write: nothing given is emptied, two different values are refused. */
+    public function testATypedColumnNamedNextToTheValueIsKept(): void
+    {
+        foreach (['copy', 'only'] as $kind) {
+            $table = $this->tables()[$kind];
+            $db = getDBTableName($table);
+            $pcol = fn (string $name) => PhysicalNaming::stagingColumn(CustomColumn::getEloquent($name, $table));
+            $shown = fn (int $id) => array_filter(array_intersect_key($this->shown($table)[$id], array_flip(['text', 'qty', 'price', 'day', 'sel', 'code'])), fn ($v) => $v !== null);
+            $json = fn (int $id) => json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true) ?? [];
+            $now = ['created_at' => now(), 'updated_at' => now()];
+            $insert = fn (array $row) => (int)DB::table($db)->insertGetId(['suuid' => short_uuid()] + $row + $now);
+
+            // in an insert: the JSON does not name them
+            foreach (['{}', '{"text":"t"}'] as $value) {
+                $id = $insert(['value' => $value, $pcol('qty') => '12', $pcol('price') => '12.50000000', $pcol('day') => \Carbon\Carbon::parse('2024-01-02')]);
+                $expected = (array)json_decode($value, true) + ['qty' => '12', 'price' => '12.5', 'day' => '2024-01-02'];
+                $this->assertEquals($expected, $shown($id), "$kind $value");
+                $this->assertEquals($kind === 'copy' ? $expected : [], array_filter(array_intersect_key($json($id), $expected)), "$kind $value: the JSON");
+                $this->assertSame(1, DB::table($db)->where('id', $id)->where($pcol('qty'), '12')->count());
+                $table->getValueModel()->query()->find($id)->setValue('code', 'saved')->save();
+                $this->assertEquals($expected + ['code' => 'saved'], $shown($id));
+            }
+            // two rows at once, one with the column and one with a null
+            DB::table($db)->insert([
+                ['suuid' => 'zzn1' . $kind, 'value' => '{"text":"a"}', $pcol('qty') => 5] + $now,
+                ['suuid' => 'zzn2' . $kind, 'value' => '{"text":"b"}', $pcol('qty') => null] + $now,
+            ]);
+            $two = array_map('intval', DB::table($db)->whereIn('suuid', ['zzn1' . $kind, 'zzn2' . $kind])->orderBy('id')->pluck('id')->all());
+            $this->assertEquals([['text' => 'a', 'qty' => '5'], ['text' => 'b']], array_map($shown, $two), $kind);
+
+            // in an update, also with the name of the table in front
+            foreach (['', "$db."] as $of) {
+                $id = $insert(['value' => '{"text":"t","qty":"1"}']);
+                DB::table($db)->where('id', $id)->update(['value' => '{"text":"u"}', $of . $pcol('qty') => 13]);
+                $this->assertEquals(['text' => 'u', 'qty' => '13'], $shown($id), "$kind update $of");
+                DB::table($db)->where('id', $id)->update(['value' => '{"text":"u"}', $of . $pcol('qty') => null]);
+                $this->assertEquals(['text' => 'u'], $shown($id), "$kind emptied by name");
+            }
+            // both say the same
+            $id = $insert(['value' => '{"price":"12.50","qty":"12"}', $pcol('price') => 12.5, $pcol('qty') => '12']);
+            $this->assertEquals(['price' => '12.50', 'qty' => '12'], $shown($id), $kind);
+            DB::table($db)->where('id', $id)->update([$pcol('qty') => '14', 'value->qty' => '14']);
+            $this->assertEquals(['price' => '12.50', 'qty' => '14'], $shown($id), $kind);
+
+            // two values, or a value that cannot be known or does not fit: refused, and nothing is changed
+            $before = [DB::table($db)->count(), $shown($id)];
+            foreach ([
+                fn () => $insert(['value' => '{"qty":"12"}', $pcol('qty') => '13']),
+                fn () => $insert(['value' => '{"qty":"12"}', $pcol('qty') => null]),
+                fn () => $insert(['value' => '{"text":"t"}', $pcol('qty') => DB::raw('1 + 1')]),
+                fn () => $insert(['value' => '{"text":"t"}', $pcol('qty') => '10A']),
+                fn () => DB::table($db)->where('id', $id)->update(['value' => '{"qty":"12","price":"1"}', $pcol('qty') => '13']),
+                fn () => DB::table($db)->where('id', $id)->update(['value->qty' => '12', $pcol('qty') => '13']),
+                fn () => DB::table($db)->where('id', $id)->update([$pcol('qty') => '13', 'value->qty' => '12']),
+                fn () => DB::table($db)->upsert([['id' => $id, 'suuid' => 'x', 'value' => '{}', $pcol('qty') => '13']], ['id']),
+            ] as $i => $write) {
+                try {
+                    $write();
+                    $this->fail("$kind $i: not refused");
+                } catch (StorageConversionException $ex) {
+                    $this->assertStringContainsString('write refused', $ex->getMessage());
+                }
+            }
+            $this->assertSame($before, [DB::table($db)->count(), $shown($id)], $kind);
         }
     }
 
