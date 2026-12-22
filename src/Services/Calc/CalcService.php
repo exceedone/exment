@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Calc;
 
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -144,11 +145,61 @@ class CalcService
      * Whether the server works out a calc column of a form when it is saved, whatever the page sends
      * (DefaultForm::keepReadOnlyValues): shown read-only, not filled by the data linkage of another
      * column, and with a formula the server reads (in a row of a child table not one that reads the
-     * rows of that table's own child tables).
+     * rows of that table's own child tables). Not a total of rows that a column the server does not work
+     * out is calculated from (isTotalReadByPage).
      *
      * @param object $form_column a CustomFormColumn
      */
     public static function isWorkedOutByServer($form_column, CustomFormBlock $custom_form_block): bool
+    {
+        if (!static::canServerWorkOut($form_column, $custom_form_block)) {
+            return false;
+        }
+        $custom_column = data_get($form_column, 'custom_column');
+        return !CalcEvaluator::readsChildren($custom_column, $custom_column->custom_table_cache) || !static::isTotalReadByPage($custom_column, $custom_form_block);
+    }
+
+    /**
+     * Whether a column of the form that only the page works out (not read-only, round(), ...) is
+     * calculated from this total of rows, directly or through other columns, or a row reads it
+     * (${parent:...}). The page's total is kept then, so that the numbers fit together: the server's may
+     * be another one (rows the user does not see).
+     */
+    protected static function isTotalReadByPage(CustomColumn $total, CustomFormBlock $custom_form_block): bool
+    {
+        $names = [$total->column_name];
+        $blocks = $custom_form_block->custom_form->custom_form_blocks ?? [];
+        for ($i = 0; $i < count($names); $i++) {
+            foreach ($blocks as $block) {
+                $isDefault = isMatchString($block->form_block_type, FormBlockType::DEFAULT);
+                if (!$isDefault && !$block->available) {
+                    continue;
+                }
+                foreach ($block->custom_form_columns as $form_column) {
+                    $custom_column = $form_column->form_column_type == FormColumnType::COLUMN ? data_get($form_column, 'custom_column') : null;
+                    if (!isset($custom_column) || !CalcEvaluator::hasFormula($custom_column) || in_array($custom_column->column_name, $isDefault ? $names : [], true)) {
+                        continue;
+                    }
+                    $table = $custom_column->custom_table_cache;
+                    if (!in_array($names[$i], $isDefault ? CalcEvaluator::columnsRead($custom_column, $table) : CalcEvaluator::parentColumnsRead($custom_column, $table), true)) {
+                        continue;
+                    }
+                    if (!$isDefault || !static::canServerWorkOut($form_column, $block)) {
+                        return true;
+                    }
+                    $names[] = $custom_column->column_name;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether the server can work out a calc column of a form by itself (isWorkedOutByServer).
+     *
+     * @param object $form_column a CustomFormColumn
+     */
+    protected static function canServerWorkOut($form_column, CustomFormBlock $custom_form_block): bool
     {
         $options = data_get($form_column, 'options') ?? [];
         if (!array_boolval($options, 'read_only') && array_get($options, 'field_showing_type') != 'read_only') {

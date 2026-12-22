@@ -731,6 +731,55 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
         }
     }
 
+    /**
+     * A tax only the page works out (round()) is calculated from the total: both are saved as the page
+     * has them, so they fit together; the server's total would count the row the user does not see.
+     */
+    public function testATotalThatThePageCalculatesWithStaysThePagesOne(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        $this->newChild($parent, ['decimal' => 1, 'currency' => 50]);
+        $save = function (array $values) use ($parent, $row, $price): array {
+            $this->login();
+            $this->put(admin_url('data/' . $this->parent->table_name . '/' . $parent->id), [
+                'value' => array_merge(['text' => 'memo'], $values),
+                $this->relation->getRelationName() => [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3', 'currency' => '450'])],
+            ])->assertStatus(302);
+            $value = $this->parentValues($parent->id);
+            return [floatval($value['currency'] ?? 0), floatval($value['decimal'] ?? 0)];
+        };
+
+        // the row as it was
+        $before = function () use ($row): void {
+            $stored = $this->reload($this->child, $row->id);
+            $this->assertNotNull($stored);
+            $stored->setValue(['decimal' => 2, 'currency' => 200])->save();
+        };
+        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
+        $this->assertEquals([450, 45], $save(['currency' => '450', 'decimal' => '45']));
+        // a tax that is not read-only
+        $before();
+        $this->parentFormula('decimal', '${value:currency} / 10', false);
+        $this->assertEquals([450, 45], $save(['currency' => '450', 'decimal' => '45']));
+        // through another column: total, subtotal (the server), tax (the page)
+        $this->parentFormula('integer', '${value:currency} * 1');
+        $this->parentFormula('decimal', 'round(${value:integer} / 10)');
+        $before();
+        $this->assertEquals([450, 45], $save(['currency' => '450', 'integer' => '450', 'decimal' => '45']));
+        $this->assertEquals(450, $this->parentValues($parent->id)['integer']);
+        // the server works out both
+        $this->parentFormula('decimal', '${value:currency} / 10');
+        $before();
+        $this->assertEquals([500, 50], $save(['currency' => '450', 'decimal' => '45']));
+
+        // a copy as it is: the numbers of the page
+        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
+        $source = $this->reload($this->parent, $parent->id);
+        $this->assertNotNull($source);
+        $source->setValue(['currency' => 80, 'decimal' => 8])->save();
+        $this->assertEquals([80, [450]], $this->saveCopy($source, '80', [$row->id => $this->copiedPriceRow($row, $price, '3', '450')], ['decimal' => '8']));
+    }
+
     public function testTheTotalOfACopyIsTheOneOfItsRows(): void
     {
         [$source, $row, $price, $other] = $this->rowWithAPrice();
@@ -817,7 +866,7 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
     {
         $this->rowWithAPrice();
         $this->parentFormula('integer', '${count:child_table}');
-        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
+        $this->parentFormula('decimal', '${value:currency} / 10');
         $flags = function (): array {
             $flags = [];
             foreach ($this->adminForm()->custom_form_blocks as $block) {
@@ -831,7 +880,18 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
             return $flags;
         };
 
-        $this->assertSame(['parent.currency' => true, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => true], $flags());
+        $this->assertSame(['parent.currency' => true, 'parent.decimal' => true, 'parent.integer' => true, 'row.currency' => true], $flags());
+        // a total that a column of the page is calculated from: a function, a column that is not read-only
+        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
+        $this->assertSame(['parent.currency' => false, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => true], $flags());
+        $this->parentFormula('decimal', '${value:currency} / 10', false);
+        $this->assertSame(['parent.currency' => false, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => true], $flags());
+        // through a column the server works out: what the page waits for leads to the tax
+        $this->parentFormula('integer', '${value:currency} * 1');
+        $this->parentFormula('decimal', 'round(${value:integer} / 10)');
+        $this->assertSame(['parent.currency' => false, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => true], $flags());
+        $this->parentFormula('integer', '${count:child_table}');
+        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
         $this->parentFormula('currency', '${sum:child_table.currency}', false);
         $this->showChildColumns($this->adminForm(), []);
         $this->assertSame(['parent.currency' => false, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => false], $flags());

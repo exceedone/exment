@@ -568,6 +568,8 @@ EOT;
         }
         $model = $form->model();
         $calc_columns = [];
+        /** @var array<int, string> $totals_by_page the totals of rows saved as sent (readOnlyTotals) */
+        $totals_by_page = [];
         /** @var array<string, mixed>|false|null $start the values a new record starts from (readOnlyStartValues) */
         $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
@@ -593,6 +595,9 @@ EOT;
                 // a calc column: its value comes from the other columns (below)
                 if (CalcEvaluator::hasFormula($column)) {
                     $calc_columns[] = $column;
+                    if (CalcEvaluator::readsChildren($column, $this->custom_table) && !CalcService::isWorkedOutByServer($form_column, $custom_form_block)) {
+                        $totals_by_page[] = $column->column_name;
+                    }
                     continue;
                 }
                 $name = $column->column_name;
@@ -638,7 +643,7 @@ EOT;
             $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
         }
         $input = $this->keepReadOnlyChildValues($model, $input);
-        return $this->readOnlyTotals($model, $input, $calc_columns, $sent);
+        return $this->readOnlyTotals($model, $input, $calc_columns, $totals_by_page, $sent);
     }
 
     /**
@@ -647,20 +652,21 @@ EOT;
      * user does not see, or the form does not show), when a row was added or removed or a value summed
      * is another one now. Otherwise the stored total stays, as the other read-only calc columns do. A
      * new record (also a copy) always has the total of the rows it gets. The columns that read a total
-     * are worked out with it.
+     * are worked out with it. A total the server does not sum, or that a column only the page works out
+     * is calculated from (CalcService::isWorkedOutByServer), is left as sent.
      *
      * @param \Illuminate\Database\Eloquent\Model $model the record of the form
      * @param array<mixed> $input the values with the other read-only columns and the rows worked out
      * @param array<int, CustomColumn> $calc_columns
+     * @param array<int, string> $totals_by_page the names of the totals left as sent
      * @param array<mixed> $sent the values as the page sent them
      * @return array<mixed>
      */
-    protected function readOnlyTotals($model, array $input, array $calc_columns, array $sent): array
+    protected function readOnlyTotals($model, array $input, array $calc_columns, array $totals_by_page, array $sent): array
     {
         $tables = [];
         foreach ($calc_columns as $column) {
-            // rows the server does not sum (an n:n relation): the column is left as sent
-            if (!CalcEvaluator::readsChildren($column, $this->custom_table) || !CalcEvaluator::canWorkOut($column, $this->custom_table)) {
+            if (in_array($column->column_name, $totals_by_page, true)) {
                 continue;
             }
             foreach (CalcEvaluator::childrenRead($column, $this->custom_table) as [$child_table]) {
@@ -684,6 +690,9 @@ EOT;
                 array_forget($input, $key);
             }
         }
+        $calc_columns = array_filter($calc_columns, function (CustomColumn $column) use ($totals_by_page) {
+            return !in_array($column->column_name, $totals_by_page, true);
+        });
         return $this->readOnlyCalcValues($model, $input, $calc_columns, null, null, null, null, $children);
     }
 
@@ -1106,7 +1115,7 @@ EOT;
         }, $children);
         foreach ($calc_columns as $column) {
             $reads_children = CalcEvaluator::readsChildren($column, $table);
-            if ($reads_children && (count($children) === 0 || !CalcEvaluator::canWorkOut($column, $table))) {
+            if ($reads_children && count($children) === 0) {
                 continue;
             }
             $name = $column->column_name;
