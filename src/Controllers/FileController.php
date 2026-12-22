@@ -472,17 +472,23 @@ class FileController extends AdminControllerBase
             return $checkParentPermission;
         }
 
-        $path = $data->path;
+        // the rows and the value of the record together; the file goes once they are committed
+        return \ExmentDB::transaction(function () use ($uuid, $data, $options) {
+            return static::deleteFileRows($uuid, $data, $options);
+        });
+    }
 
-        // try to delete file from storage; ignore errors if file not found on disk (e.g. S3 missing)
-        try {
-            $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
-            if ($exists) {
-                Storage::disk(config('admin.upload.disk'))->delete($path);
-            }
-        } catch (\Exception $e) {
-            \Log::warning("FileController::deleteFile - could not delete from storage (continuing): " . $e->getMessage(), ['path' => $path]);
-        }
+    /**
+     * Delete the rows of a file, take it out of the column of its record (api), and delete the file.
+     *
+     * @param string $uuid
+     * @param File $data
+     * @param array<string, mixed> $options
+     * @return mixed
+     */
+    protected static function deleteFileRows($uuid, $data, array $options)
+    {
+        File::deletePathsAfterCommit([$data->path]);
 
         // if has document, remove document info
         if (boolval($options['removeDocumentInfo'])) {
@@ -491,8 +497,7 @@ class FileController extends AdminControllerBase
 
         // delete file info
         if (boolval($options['removeFileInfo'])) {
-            $file = File::getData($uuid);
-            File::deleteFileInfo($file);
+            File::getData($uuid)?->delete();
         }
 
         if ($options['asApi']) {

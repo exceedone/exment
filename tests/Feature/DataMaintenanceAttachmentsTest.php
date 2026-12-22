@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
 use Exceedone\Exment\Services\DocumentVersionService;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
 class DataMaintenanceAttachmentsTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE = 'all_columns_table';
 
@@ -36,6 +38,7 @@ class DataMaintenanceAttachmentsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         Notification::fake();
