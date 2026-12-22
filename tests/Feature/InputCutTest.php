@@ -380,6 +380,45 @@ class InputCutTest extends FeatureTestBase
         $this->assertSame([], $without);
     }
 
+    /**
+     * PHP warns already for an input without a file after the last file it takes. The page says how many
+     * files it sends: refused only when fewer arrived. Without the number the warning counts.
+     */
+    public function testTheWarningWithoutAMissingFile(): void
+    {
+        $file = function (int $error = UPLOAD_ERR_OK): UploadedFile {
+            return new UploadedFile(__FILE__, 'a.txt', 'text/plain', $error, true);
+        };
+        // nested, in rows, with inputs without a file before, between and after
+        $files = function (int $count) use ($file): array {
+            $none = ['name' => '', 'type' => '', 'tmp_name' => '', 'error' => UPLOAD_ERR_NO_FILE, 'size' => 0];
+            $docs = [];
+            for ($i = 0; $i < $count; $i++) {
+                $docs[] = $file($i === 0 ? UPLOAD_ERR_INI_SIZE : UPLOAD_ERR_OK);
+            }
+            return ['value' => ['first' => $none], 'rows' => ['new_1' => ['value' => ['doc' => $none]], 'new_2' => ['value' => ['docs' => $docs]], 'new_3' => ['value' => ['doc' => $none]]], 'last' => $none];
+        };
+        $cause = function (string $end, int $arrived) use ($files): ?string {
+            $request = Request::create('/x', 'POST', [InputCut::BEGIN => '1', 'a' => '1', InputCut::END => $end], [], [], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+            $request->files->replace($files($arrived));
+            $this->phpWarns('Maximum number of allowable file uploads has been exceeded');
+            return InputCut::cause($request);
+        };
+        foreach ([19, 20] as $count) {
+            $this->assertNull($cause('files:' . $count, $count));
+        }
+        $this->assertSame(InputCut::FILES, $cause('files:21', 20));
+        $this->assertSame(InputCut::FILES, $cause('files:25', 20));
+        // a page opened before the update, another form
+        $this->assertSame(InputCut::FILES, $cause('1', 20));
+        $this->assertSame(InputCut::FILES, $cause('files:', 20));
+        // the number is for the files only: the fields are judged as always
+        $request = Request::create('/x', 'POST', [InputCut::BEGIN => '1', InputCut::END => 'files:0'], [], [], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+        $this->phpWarns('Input variables exceeded 1000.');
+        $this->assertSame(InputCut::FIELDS, InputCut::cause($request));
+        error_clear_last();
+    }
+
     /** A form written by hand: the token first, no first or last field of ours, the end cut off. */
     public function testAFormWithTheTokenFirstIsRefusedToo(): void
     {

@@ -95,7 +95,7 @@ class InputCut
         }
         // PHP keeps no copy of a multipart request, but it leaves a warning. First: without some of its
         // files, a form has all its fields, also the last one
-        if (!$urlencoded && !is_null($cause = static::warning())) {
+        if (!$urlencoded && !is_null($cause = static::warning()) && !($cause === static::FILES && static::haveAllFilesArrived($request))) {
             return $cause;
         }
 
@@ -238,6 +238,26 @@ class InputCut
     {
         $limits = \Exment::isPublicFormEndpoint() ? ' data-form-limit="' . e(strval(json_encode(static::scriptConfig()))) . '"' : '';
         return '<input type="hidden" name="' . static::BEGIN . '" value="1"' . $limits . '>';
+    }
+
+    /**
+     * Whether as many files arrived as the page said it sends (the last field, form_limit.js). PHP warns
+     * already when an input without a file follows the last file it takes: nothing is missing then. False
+     * when the page did not say it: the warning counts.
+     */
+    protected static function haveAllFilesArrived(Request $request): bool
+    {
+        $end = $request->request->all()[static::END] ?? null;
+        if (!is_string($end) || !preg_match('/^files:(\d+)$/', $end, $matches)) {
+            return false;
+        }
+        // an input without a file is null here; a file with an error (too large ...) is one that arrived
+        $files = $request->files->all();
+        $arrived = 0;
+        array_walk_recursive($files, function ($file) use (&$arrived) {
+            $arrived += is_null($file) ? 0 : 1;
+        });
+        return $arrived >= intval($matches[1]);
     }
 
     /**

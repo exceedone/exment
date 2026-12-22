@@ -134,6 +134,20 @@ test('files chosen just before are sent while the plugin has their input disable
     assert.ok(!sent[0].includes('hidden') && !sent[0].includes('plain'), 'hidden by its condition: stays disabled');
 });
 
+test('the last field says how many files are sent, for this time only', { skip }, async () => {
+    let form = null;
+    let value = null;
+    const empty = '<input type="file" name="a[]"><input type="file" name="b">';
+    send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }), fields: empty, before: (window, el) => {
+        withFiles(20)(window);
+        form = el;
+        el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
+    } });
+    assert.equal(value, 'files:20');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(form.querySelector('[name=_exment_end]').value, '1');
+});
+
 test('a form that is too large is not sent', { skip }, () => {
     const { sent, told } = send({ n: 6, value: 'x'.repeat(2000) });
     assert.equal(sent.length, 0);

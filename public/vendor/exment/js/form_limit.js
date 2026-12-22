@@ -206,6 +206,15 @@
             ev.preventDefault();
             ev.stopImmediatePropagation();
             tell(text, limit);
+            return;
+        }
+        // how many files the server has to get. For this sending only: the files can be others the next time
+        if (end) {
+            var before = end.value;
+            end.value = 'files:' + measure(form, ev.submitter).files;
+            setTimeout(function () {
+                end.value = before;
+            }, 0);
         }
     }, true);
 })();
