@@ -2,12 +2,9 @@
 
 namespace Exceedone\Exment\Tests\Support;
 
-use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
-use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
-use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Illuminate\Support\Facades\DB;
 
@@ -40,33 +37,20 @@ trait StoredValues
     }
 
     /**
-     * Write values into the database without Exment (no event, no rule, no revision).
+     * Write values into the database without the model (no event, no rule, no revision): each column by its path, as a
+     * plugin writes it. On a table without the JSON copy it reaches the typed column (Database\Query\WritesValuePaths); a
+     * value the column cannot hold is refused there. Never the whole "value" read and written back: on such a table it
+     * does not hold the single-valued columns, and a write that leaves them out is refused (#3395).
      *
      * @param array<string, mixed> $values column name => value as the JSON holds it
      */
     protected function writeStoredValues(CustomTable $table, int $id, array $values): void
     {
-        $query = DB::table(getDBTableName($table))->where('id', $id);
-        $row = (array)(clone $query)->first();
-        if (!TableStorage::fromModel($table)->readsPhysical()) {
-            $query->update(['value' => json_encode(array_merge((array)json_decode(strval($row['value'] ?? ''), true), $values))]);
-            return;
-        }
-        $this->assertTrue(ShadowlessQuery::appliesTo($table), 'a JSON table, or one without the JSON copy');
         $update = [];
-        $json = (array)json_decode(strval($row['value'] ?? ''), true);
         foreach ($values as $name => $value) {
-            $column = CustomColumn::getEloquent($name, $table);
-            $this->assertInstanceOf(CustomColumn::class, $column, $name);
-            $projection = Projection::ofColumn($column, [$name => $value]);
-            $this->assertSame([], $projection->original(), "$name: the typed column holds the value as it is");
-            if ($projection->typed() === []) {
-                $json[$name] = $value; // a column of several values stays in the JSON
-                $update['value'] = json_encode($json);
-            }
-            $update = array_merge($update, $projection->typed());
+            $update["value->$name"] = $value;
         }
-        $query->update($update);
+        DB::table(getDBTableName($table))->where('id', $id)->update($update);
     }
 
     /** The key to compare a column with a stored value in a query (value->name, or the typed column). */
