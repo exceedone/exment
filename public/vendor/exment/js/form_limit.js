@@ -194,36 +194,82 @@
         });
     }
 
-    /** The form sent last: its files are looked at when nothing was sent. */
-    var sent = null;
+    /** The page is being left: what was asked ends without an answer then. */
+    var leaving = false;
+    window.addEventListener('beforeunload', function () {
+        leaving = true;
+        // it stays: a download, or the user did not leave after all
+        setTimeout(function () { leaving = false; }, 5000);
+    });
+    // left for good, also when the next page took longer than that; shown again: from the cache of the browser
+    window.addEventListener('pagehide', function () { leaving = true; });
+    window.addEventListener('pageshow', function () { leaving = false; });
 
     /**
-     * The browser sends nothing when a chosen file was moved, removed or changed meanwhile, and says nothing.
-     * Only after such a failure: ask for the files that cannot be read, and name them.
+     * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
+     * (nginx: 502, 504; Cloudflare: 520, 524). Not when it was given up here, nor an answer of Exment.
      */
-    function tellMissingFiles(xhr) {
-        var form = sent;
-        var limit = form && form.isConnected ? limitOf(form) : null;
-        if (!xhr || xhr.status !== 0 || limit === null || !limit.textGone) {
-            return;
+    function isUnanswered(xhr, textStatus) {
+        if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
+            return false;
         }
-        sent = null;
+        return xhr.status === 0 || ([502, 504, 520, 524].indexOf(xhr.status) !== -1 && !(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment')));
+    }
+
+    /**
+     * What the page says when the login is over, else null. A save after that is sent on to the login, and with
+     * a login of another site (SSO) the browser stops there: it looks like no answer, and nothing was saved.
+     */
+    function askLoggedOut() {
+        var base = document.getElementById('admin_uri');
+        var text = document.getElementById('exment_expired_error');
+        if (!base || !text || !window.fetch) {
+            return Promise.resolve(null);
+        }
+        // as a script: otherwise Laravel keeps this address as the page before (back() after a refused form)
+        var asked = window.fetch(base.value.replace(/\/+$/, '') + '/webapi/version', { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) { return response.status === 401 ? text.value : null; }, function () { return null; });
+        // the server does not answer this either
+        var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });
+        return Promise.race([asked, late]);
+    }
+
+    /**
+     * Something was saved and there is no answer: the server may still save it, so the user is told to look
+     * before saving again. The browser also sends nothing, and says nothing, when a chosen file was moved,
+     * removed or changed meanwhile: only after such a failure ask for the files of the form that cannot be
+     * read, and name them instead. True: told here, and the caller says nothing of its own.
+     */
+    function tellNoAnswer(xhr, textStatus, form) {
+        var limit = (form ? limitOf(form) : null) || window.exmentFormLimit;
+        if (!limit || !limit.textNoAnswer || !isUnanswered(xhr, textStatus)) {
+            return false;
+        }
         var names = [];
         var asked = [];
-        inputsWithFiles(form).forEach(function (input) {
-            Array.prototype.forEach.call(input.files, function (file) {
-                asked.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+        if (xhr.status === 0 && form && form.elements) {
+            inputsWithFiles(form).forEach(function (input) {
+                Array.prototype.forEach.call(input.files, function (file) {
+                    asked.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+                });
             });
-        });
+        }
         Promise.all(asked).then(function () {
-            if (names.length > 0) {
-                tell(fill(limit.textGone, { name: names.join(', ') }), {});
+            return names.length > 0 || xhr.status !== 0 ? null : askLoggedOut();
+        }).then(function (loggedOut) {
+            tell(names.length > 0 ? fill(limit.textGone, { name: names.join(', ') }) : loggedOut || limit.textNoAnswer, {});
+        });
+        return true;
+    }
+    // the windows and the buttons that save by themselves (modal.ts, common.ts, the kanban)
+    window.exmentTellNoAnswer = tellNoAnswer;
+    if (window.jQuery) {
+        // the form of the page (PJAX); a page that is only opened (GET) saves nothing
+        window.jQuery(document).on('pjax:error', function (ev, xhr, textStatus, error, options) {
+            if (options && String(options.type).toUpperCase() !== 'GET') {
+                tellNoAnswer(xhr, textStatus, ev.relatedTarget);
             }
         });
-    }
-    if (window.jQuery) {
-        window.jQuery(document).on('ajaxError', function (ev, xhr) { tellMissingFiles(xhr); });
-        window.jQuery(document).on('pjax:error', function (ev, xhr) { tellMissingFiles(xhr); });
     }
 
     // before every other handler of the submit (the question, PJAX, the calculations)
@@ -262,7 +308,6 @@
             return;
         }
         clearNotice();
-        sent = form;
         // how many files the server has to get. For this sending only: the files can be others the next time
         if (end) {
             end.value = 'files:' + measure(form, ev.submitter).files;
