@@ -51,14 +51,16 @@ abstract class ExmentRouteServiceProvider extends ServiceProvider
 
             $this->loadRoutes();
 
-            self::$refreshes ??= new \WeakMap();
-            self::$refreshes[$this->app] = (self::$refreshes[$this->app] ?? 0) + 1;
-            $this->app->booted(function () {
-                self::$refreshes[$this->app] = self::$refreshes[$this->app] - 1;
-                if (self::$refreshes[$this->app] > 0) {
+            $refreshes = self::$refreshes ??= new \WeakMap();
+            $app = $this->app;
+            $refreshes->offsetSet($app, ($refreshes->offsetExists($app) ? $refreshes->offsetGet($app) : 0) + 1);
+            $app->booted(function () use ($refreshes, $app) {
+                $left = $refreshes->offsetGet($app) - 1;
+                $refreshes->offsetSet($app, $left);
+                if ($left > 0) {
                     return;
                 }
-                $routes = $this->app['router']->getRoutes();
+                $routes = $app->make('router')->getRoutes();
                 $routes->refreshNameLookups();
                 $routes->refreshActionLookups();
             });
