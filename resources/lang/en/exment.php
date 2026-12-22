@@ -3014,6 +3014,7 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'custom_column' => [
+        'storage_multiple_change_refused' => 'The column ":column" already has data, so "Approval Multiple Select" cannot be changed. Please create a new column and move the data to it.',
         'storage_type_change_refused' => 'The type of the column ":column" cannot change on a table stored in columns (:old → :new).',
         'storage_type_change_refused_import' => 'Nothing else of the template was imported (nothing was changed).',
         'column_type_not_allowed' => 'A new column of this column type cannot be made (the column types of plugins only while "Column types (plugins)" is on in Feature management).',

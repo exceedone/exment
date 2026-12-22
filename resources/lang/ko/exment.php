@@ -2921,6 +2921,7 @@ IP 주소: :ip
         ],
     ],
     'custom_column' => [
+        'storage_multiple_change_refused' => '열 ":column"에는 이미 데이터가 있으므로 "다중 선택 허용"을 바꿀 수 없습니다. 새 열을 만들고 데이터를 옮겨 주세요.',
         'storage_type_change_refused' => '물리 열 테이블에서는 열 ":column"의 종류를 바꿀 수 없습니다(:old → :new).',
         'storage_type_change_refused_import' => '템플릿의 다른 내용도 가져오지 않았습니다(아무것도 바꾸지 않았습니다).',
         'column_type_not_allowed' => '이 열 종류로는 새 열을 만들 수 없습니다(플러그인의 열 종류는 기능 관리에서 "열 종류(플러그인)"를 켰을 때만 만들 수 있습니다).',

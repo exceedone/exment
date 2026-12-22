@@ -1700,7 +1700,8 @@ class KanbanGrid extends GridBase
             return;
         }
 
-        $query->whereRaw($expr . ' = ?', [$lane]);
+        // by the query builder: a typed column is compared with a value of its type
+        $query->where($this->columnKey($lane_column), $lane);
     }
 
 

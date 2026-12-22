@@ -11,6 +11,7 @@ use Illuminate\Database\Query\Builder;
 class ExtendedBuilder extends Builder
 {
     use ExtendedBuilderTrait;
+    use ComparesTypedColumns;
 
     /**
      * Get a new join clause.
