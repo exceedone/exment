@@ -104,6 +104,9 @@ env:
   # the shards the conversion tests of the hybrid storage are run in, side by side (about 60 files, each on a
   # fresh database, which is made once in a shard and put back from a dump for each file)
   STORAGE_PARTS: 2
+  # the same tests with a database made from nothing for each file, once a night (fresh-storage-N): what the dump could
+  # hide (a file that only works on what the dump holds) is seen there
+  FRESH_STORAGE_PARTS: 4
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -256,6 +259,10 @@ jobs:
               print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}, physical only: {physonly}")
           if scope == 'physonly':
               jobs = []
+          # the whole matrix (every night): the storage tests once without the dump, on MySQL
+          if full:
+              for i in range(1, int(os.environ['FRESH_STORAGE_PARTS']) + 1):
+                  add('default', default, 'mysql', f'fresh-storage-{i}')
           # physical only: the tables of the tests keep no JSON copy of their single-valued columns, as the tables a user
           # makes in 8.0. unit and feature: every custom table (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1, the test data too).
           # storage: the tables are made as a new site makes them (EXMENT_STORAGE_PHYSICAL_ONLY=1), because most of
@@ -278,7 +285,7 @@ jobs:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
           if scope == 'storage':
-              jobs = [j for j in jobs if 'storage-' in j['test']]
+              jobs = [j for j in jobs if 'storage-' in j['test'] and not j['test'].startswith('fresh-')]
           database = os.environ.get('DATABASE') or 'both'
           if database != 'both':
               jobs = [j for j in jobs if j['db'] == database]
@@ -510,7 +517,7 @@ jobs:
       # other jobs' data. The root account and the app user come from the environment of the database
       # container, so no password is written here.
       - name: Create the database of the conversion tests
-        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
+        if: contains(matrix.test, 'storage-')
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -518,7 +525,7 @@ jobs:
       # MariaDB: the app user may read the histograms (mysql.column_stats), so the tests of the statistics check
       # the histogram itself, not only what ANALYZE reported (ISS00064). Read only; nothing else of mysql.
       - name: Let the conversion tests read the histograms (MariaDB)
-        if: (startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')) && matrix.db == 'mariadb'
+        if: contains(matrix.test, 'storage-') && matrix.db == 'mariadb'
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.mariadb.yml exec -T mariadb sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -e "GRANT SELECT ON mysql.column_stats TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -529,8 +536,8 @@ jobs:
       # one shard of STORAGE_PARTS (the script deals the files out by weight; a file that would only skip on this
       # database, such as StorageLargeScaleTest without EXMENT_TEST_LARGE_ROWS, is left out before its database).
       - name: PHPUnit Test (the conversion of the hybrid storage)
-        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
-        timeout-minutes: 60
+        if: contains(matrix.test, 'storage-')
+        timeout-minutes: ${{ startsWith(matrix.test, 'fresh-') && 90 || 60 }}
         working-directory: docker-exment
         run: |
           set -o pipefail
@@ -538,24 +545,31 @@ jobs:
           db="${{ matrix.db }}"
           # the fresh database is made once and dumped with the program of the database itself; each file starts from
           # the dump (made with exment:inittest for each file, 9 minutes of 10 went into it)
-          docker compose -f docker-compose.yml exec -T -e APP_ENV=testing -e DB_DATABASE=exment_test -e CACHE_STORE=file -e CACHE_DRIVER=file \
-            ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
-            php php artisan exment:inittest --yes
-          docker compose -f docker-compose.yml -f "docker-compose.$db.yml" exec -T "$db" sh -c '
-            if command -v mysqldump > /dev/null && ! mysqldump --version | grep -qi mariadb; then
-              exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --set-gtid-purged=OFF exment_test
-            fi
-            exec mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces exment_test' \
-            | docker compose -f docker-compose.yml exec -T php sh -c 'cat > /tmp/storage-tests.sql && ls -l /tmp/storage-tests.sql'
+          dump=/tmp/storage-tests.sql
+          parts=$STORAGE_PARTS
+          if [ "${{ startsWith(matrix.test, 'fresh-') }}" = true ]; then
+            dump=
+            parts=$FRESH_STORAGE_PARTS
+          else
+            docker compose -f docker-compose.yml exec -T -e APP_ENV=testing -e DB_DATABASE=exment_test -e CACHE_STORE=file -e CACHE_DRIVER=file \
+              ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
+              php php artisan exment:inittest --yes
+            docker compose -f docker-compose.yml -f "docker-compose.$db.yml" exec -T "$db" sh -c '
+              if command -v mysqldump > /dev/null && ! mysqldump --version | grep -qi mariadb; then
+                exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --set-gtid-purged=OFF exment_test
+              fi
+              exec mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces exment_test' \
+              | docker compose -f docker-compose.yml exec -T php sh -c 'cat > /tmp/storage-tests.sql && ls -l /tmp/storage-tests.sql'
+          fi
           # physonly-storage-*: a new typed table has no JSON copy, as on a new site (EXMENT_STORAGE_PHYSICAL_ONLY; without it
           # the tests keep the copy: PhysicalOnlyDefault::keepCopyInTests)
           docker compose -f docker-compose.yml exec -T \
             ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
-            -e STORAGE_TEST_DUMP=/tmp/storage-tests.sql \
+            -e STORAGE_TEST_DUMP="$dump" \
             ${{ inputs.scope == 'storage' && '-e STORAGE_TEST_SKIP= -e W4_MYSQL_DIR=/usr/bin' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
-            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
+            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$parts" 2>&1 | tee "$RUNNER_TEMP/storage.log"
           # the script ends with "files run: n, failed: 0" when every file passed: without that line, it did not
           if ! grep -qE '^files run: [1-9][0-9]*, failed: 0,' "$RUNNER_TEMP/storage.log"; then
             echo "::error::the conversion tests ended without their summary line, or with a failure"
