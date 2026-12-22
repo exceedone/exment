@@ -20,7 +20,7 @@ class TypedComparisonTest extends UnitTestBase
             [Type::BIGINT, '1 000', null], [Type::BIGINT, '１２', null], [Type::BIGINT, '+5', null], [Type::BIGINT, '10.5', null],
             [Type::BIGINT, 10.5, null], [Type::BIGINT, "10\n", 10], [Type::BIGINT, '12345678901234567890', null],
             [Type::BIGINT, '123456789012345678', 123456789012345678], [Type::BIGINT, '[]', null], [Type::BIGINT, INF, null],
-            [Type::UINT, '3', 3], [Type::UINT, '3000000000', null], [Type::UINT, '-1', null],
+            [Type::UINT, '3', 3], [Type::UINT, '1,2', null], [Type::UINT, '1,2,3', null], [Type::UINT, '1,', null], [Type::UINT, '3000000000', null], [Type::UINT, '-1', null],
             [Type::DECIMAL, '12.5', '12.50000000'], [Type::DECIMAL, '12.50', '12.50000000'], [Type::DECIMAL, '12.', '12.00000000'],
             [Type::DECIMAL, '.5', '0.50000000'], [Type::DECIMAL, '1,234.5', '1234.50000000'], [Type::DECIMAL, '-0', '0.00000000'],
             [Type::DECIMAL, '-0.0', '0.00000000'], [Type::DECIMAL, '1e3', '1000.00000000'], [Type::DECIMAL, '1.0E-8', '0.00000001'],
@@ -59,7 +59,7 @@ class TypedComparisonTest extends UnitTestBase
             [Type::BIGINT, '>', '10.5', '> 10'], [Type::BIGINT, '>=', '10.5', '> 10'], [Type::BIGINT, '<', '10.5', '<= 10'], [Type::BIGINT, '<=', '10.5', '<= 10'],
             [Type::BIGINT, '<', '-10.5', '<= -11'], [Type::BIGINT, '>=', '-10.5', '> -11'], [Type::BIGINT, '>=', '10.0', '>= 10'], [Type::BIGINT, '>', 'abc', 'none'],
             [Type::BIGINT, '<', '1e30', 'filled'], [Type::BIGINT, '>', '1e30', 'none'], [Type::BIGINT, '<', '-1e30', 'none'], [Type::BIGINT, '>', '-1e30', 'filled'],
-            [Type::UINT, '>', '-1', '> -1'],
+            [Type::UINT, '>', '-1', '> -1'], [Type::UINT, '=', '1,2', 'none'], [Type::UINT, '<>', '1,2', 'filled'], [Type::UINT, '>', '1,2', 'none'],
             [Type::DECIMAL, '>', '12.345', '> 12.345'], [Type::DECIMAL, '<=', '1,000', '<= 1000.0'], [Type::DECIMAL, '=', '12.5', '= 12.50000000'],
             [Type::DATE, '<=', '2026-02-31', '<= 2026-02-28'], [Type::DATE, '>=', '2026-02-31', '> 2026-02-28'], [Type::DATE, '<', '2026-02-10 10:00:00', '<= 2026-02-10'],
             [Type::DATE, '>=', '2026-02-10 10:00:00', '> 2026-02-10'], [Type::DATE, '>', '2026-02-10 00:00:00', '> 2026-02-10'], [Type::DATE, '>', 'x', 'none'],
@@ -104,7 +104,12 @@ class TypedComparisonTest extends UnitTestBase
         $wrong = [];
         foreach ($texts as $type => $values) {
             foreach ($words as $word) {
-                $expected = array_values(array_filter($values, fn (string $value) => str_starts_with($value, $word)));
+                $expected = array_values(array_filter($values, function (string $value) use ($type, $word): bool {
+                    // "12.50" also finds 12.5 in a decimal column: a value stored with that text is shown so
+                    $zeros = $type === Type::DECIMAL && preg_match('/^(-?)\d+\.\d{0,7}0$/D', $word) === 1 && !in_array($word, ['-0.0'], true)
+                        && rtrim(rtrim($word, '0'), '.') === $value;
+                    return $zeros || str_starts_with($value, $word);
+                }));
                 $found = array_values(array_filter($values, fn (string $value) => $this->passes($type, $value, TypedComparison::condition($type, 'like', $word . '%'))));
                 if ($found !== $expected) {
                     $wrong[] = "$type '$word%': " . json_encode($found) . ', expected ' . json_encode($expected);

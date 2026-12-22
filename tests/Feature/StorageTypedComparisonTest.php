@@ -533,6 +533,24 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([], $this->rows($new()->where($amount, '12345678901234.12345677')));
         $this->assertSame([0], $this->rows($new()->where($amount, '12345678901234.12345678')));
 
+        // a list of ids given as one text is not an id: "1,2" is not the row of 12
+        $refs = $this->makeTable($kind, 'hyb_tcr_', [['ref', ColumnType::SELECT_TABLE, ['index_enabled' => '1', 'select_target_table_name' => $table->table_name]]]);
+        $ref = 'pcol_' . $this->column($refs, 'ref')->suuid;
+        foreach (['1', '2', '12', '123'] as $value) {
+            DB::table(getDBTableName($refs))->insert(['suuid' => short_uuid(), 'value' => '{}', $ref => $value, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        foreach (['1,2', '1,2,3', '12,'] as $value) {
+            $this->assertSame(0, DB::table(getDBTableName($refs))->where($ref, $value)->delete(), "delete $value");
+            $this->assertSame(0, DB::table(getDBTableName($refs))->whereIn($ref, [$value])->update(['updated_at' => now()]), "update $value");
+        }
+        $this->assertSame(1, DB::table(getDBTableName($refs))->where($ref, '12')->delete());
+
+        // a decimal stored with the text "12.50" is found by the word it shows
+        $third = array_search(3, $this->rowOf, true);
+        $new()->where('id', $third)->update([$amount => '12.5', 'value_original' => json_encode(['amount' => '12.50'])]);
+        $this->assertSame([3], $this->rows($new()->where($amount, 'like', '12.50%')));
+        $this->assertSame([3], $this->rows($new()->where($amount, 'like', '12.5%')));
+
         // a change or a delete touches only the row of the value
         foreach (['10A', 'abc', ''] as $value) {
             $this->assertSame(0, $new()->where($code, $value)->update(['updated_at' => '2020-01-01 00:00:00']), "update $value");

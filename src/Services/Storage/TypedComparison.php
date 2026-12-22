@@ -27,6 +27,7 @@ use Illuminate\Database\Query\Expression;
  *  - a decimal is never rounded to the places of the column: 12.345 is not in a column of 2 places;
  *  - a date: Y-m-d or Y/m/d, with or without a time; a day that does not exist, or a text after it, is none;
  *    In < <= > >= the beginning of one ("2026-12", "12:3") is before every value that begins so;
+ *  - an id: digits only; "1,2" is a list of ids, not 12;
  *  - yes/no: 1 and 0.
  * Text columns are not touched.
  */
@@ -193,6 +194,9 @@ final class TypedComparison
             case PhysicalColumnType::UINT:
                 if (is_int($value)) {
                     return $value;
+                }
+                if (self::isListOfIds($type, $value)) {
+                    return null;
                 }
                 return self::typed($type, self::numberText($value));
             case PhysicalColumnType::DECIMAL:
@@ -415,14 +419,14 @@ final class TypedComparison
             if (strlen($fraction) > CellConverter::DECIMAL_FRACTION_DIGITS) {
                 return [];
             }
-            // from "12.5" up to the last value that begins so: 12.59999999. A word that ends with a point or a zero is
-            // not the text of a value itself: "12." begins 12.5, not 12
-            $ends = $fraction === '' || str_ends_with($fraction, '0');
+            // from "12.5" up to the last value that begins so: 12.59999999. "12." begins 12.5, not 12. "12.50" also finds
+            // 12.5: a value stored with that text (by a plugin, an old import) is shown so
+            $after = $fraction === '' || ($negative && trim($int . $fraction, '0') === '');
             $last = str_pad($fraction, CellConverter::DECIMAL_FRACTION_DIGITS, '9');
-            if ($ends && $fraction !== '' && $last === $fraction) {
+            if ($after && $fraction !== '' && $last === $fraction) {
                 return [];
             }
-            return [$range($negative, $ends ? '>' : '>=', $int . '.' . ($fraction === '' ? '0' : $fraction), '<=', $int . '.' . $last)];
+            return [$range($negative, $after ? '>' : '>=', $int . '.' . ($fraction === '' ? '0' : $fraction), '<=', $int . '.' . $last)];
         }
         $nines = str_repeat('9', CellConverter::DECIMAL_FRACTION_DIGITS);
         if ($int === '0') {
@@ -511,7 +515,7 @@ final class TypedComparison
             return $bound === null ? [self::NONE] : [self::COMPARE, $bound[1] ? $operator : self::afterFloor($operator), $bound[0]];
         }
 
-        $parts = self::numberParts(self::numberText($value));
+        $parts = self::isListOfIds($type, $value) ? null : self::numberParts(self::numberText($value));
         if ($parts === null) {
             return [self::NONE];
         }
@@ -563,6 +567,17 @@ final class TypedComparison
         }
         $typed = CellConverter::convertAs($type, $value)->typed();
         return is_int($typed) || is_string($typed) ? $typed : null;
+    }
+
+    /**
+     * Whether a value for a column of ids (a row of another table, a user, an organization) has a comma: "1,2" is a list
+     * of two ids, not the id 12.
+     *
+     * @param mixed $value
+     */
+    private static function isListOfIds(string $type, $value): bool
+    {
+        return $type === PhysicalColumnType::UINT && is_string($value) && str_contains($value, ',');
     }
 
     /** @param bool|float|int|string $value */
