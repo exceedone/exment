@@ -9,8 +9,9 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Services\UserTimezone;
-use Exceedone\Exment\Services\Storage\CellConverter;
+use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\PhysicalQueryRouting;
+use Exceedone\Exment\Services\Storage\TypedComparison;
 
 abstract class ViewFilterBase
 {
@@ -190,12 +191,14 @@ abstract class ViewFilterBase
      * The search value of a filter that compares it with the column (static::$comparesSearchValue), on a column that
      * a table reading its typed columns reads from its typed column (PhysicalQueryRouting: numbers, dates, times,
      * ids, yes/no): null when neither (nothing changes), else
-     *  - fits true:  every value converts to the type (CellConverter, as a save converts it); 'value' is the typed
+     *  - fits true:  every value converts to the type (TypedComparison::equalTo); 'value' is the typed
      *                value (one, or the list of an "in" condition), compared with the typed column;
      *  - fits false: a value does not ('0' or 'x' for a time, '2026-02-30' for a date, 'abc' for a number, ''):
      *                the condition reads the JSON key of the column instead, the column a JSON table reads, so it
      *                finds what a JSON table finds. Compared with the typed column, the database would cast the text
      *                ('0' as the time 00:00:00, 'abc' as the number 0) and find other rows.
+     *                On a table without the JSON copy that key is the typed column too: the query builder leaves
+     *                out the values that do not fit (Query\ComparesTypedColumns).
      * A null value (no value: "= null" is the empty check) is left as it is.
      *
      * @param mixed $query_value
@@ -211,8 +214,9 @@ abstract class ViewFilterBase
             || PhysicalQueryRouting::typedKeyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
             return null;
         }
+        $type = PhysicalColumnType::of($custom_column);
         $values = $this->searchValues($query_value);
-        if (count($values) === 0) {
+        if (count($values) === 0 || $type === null) {
             return null;
         }
         $typed = [];
@@ -220,12 +224,11 @@ abstract class ViewFilterBase
             if (is_null($value) || !is_scalar($value)) {
                 return ['fits' => false, 'value' => null];
             }
-            // a number of the screen comes as text; CellConverter takes the text form of a value
-            $converted = CellConverter::convert($custom_column, is_string($value) ? $value : (is_bool($value) ? strval((int)$value) : strval($value)));
-            if (is_null($converted->typed())) {
+            $converted = TypedComparison::equalTo($type, $value);
+            if (is_null($converted)) {
                 return ['fits' => false, 'value' => null];
             }
-            $typed[] = $converted->typed();
+            $typed[] = $converted;
         }
         return ['fits' => true, 'value' => is_array($query_value) || $this->searchValuesAreList() ? $typed : $typed[0]];
     }

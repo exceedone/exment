@@ -1,0 +1,379 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\ConditionType;
+use Exceedone\Exment\Enums\FilterOption;
+use Exceedone\Exment\Enums\ViewKindType;
+use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\Model\ColumnQueryKey;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Model\CustomViewFilter;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\Dashboard\ColumnOptions;
+use Exceedone\Exment\Services\Dashboard\FilterValue;
+use Exceedone\Exment\Services\Search\SearchService;
+use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * Values are compared with a column in the type of the column, on the three kinds of tables: JSON ('json'), typed
+ * columns with the JSON copy ('copy', a converted table) and typed columns only ('only', a new table of 8.0). "10A" is
+ * not the number 10, "abc" is not 0, "x" is no date, and 12.5 is found in a column holding 12.50000000.
+ *
+ * ISOLATED test database only (DDL, not transactional): run by tests/Support/run-storage-tests.sh.
+ */
+class StorageTypedComparisonTest extends ApiTestBase
+{
+    use TablesOfEveryStorage;
+
+    /** [code, num, amount, day, moment, at, flag, name] */
+    private const ROWS = [
+        ['10', '10', '12.5', '2026-02-28', '2026-02-28 00:00:00', '00:00:00', '1', 'ten'],
+        ['0', '0', '0', '2026-03-01', '2026-03-01 09:30:00', '09:30:00', '0', 'zero'],
+        ['1', '1', '50', '2026-12-31', '2026-12-31 23:59:59', '23:59:59', '1', 'one'],
+        ['1000', '-3', '-2.25', '2026-01-15', '2026-01-15 12:00:00', '12:00:00', '0', 'thousand'],
+        [null, null, null, null, null, null, '0', 'empty'],
+    ];
+    private const NAMES = ['code', 'num', 'amount', 'day', 'moment', 'at', 'flag', 'name'];
+
+    /** @var array<int, int> id => row index */
+    private array $rowOf = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpTablesOfEveryStorage();
+    }
+
+    private function filled(string $kind): CustomTable
+    {
+        $index = ['index_enabled' => '1'];
+        $table = $this->makeTable($kind, 'hyb_tcm_', [
+            ['code', ColumnType::INTEGER, $index],
+            ['num', ColumnType::INTEGER, $index],
+            ['amount', ColumnType::DECIMAL, $index + ['decimal_digit' => '2']],
+            ['day', ColumnType::DATE, $index],
+            ['moment', ColumnType::DATETIME, $index],
+            ['at', ColumnType::TIME, $index],
+            ['flag', ColumnType::YESNO, $index],
+            ['name', ColumnType::TEXT, $index],
+        ]);
+        $this->rowOf = [];
+        foreach (self::ROWS as $k => $row) {
+            $model = $table->getValueModel();
+            foreach (self::NAMES as $i => $name) {
+                if ($row[$i] !== null) {
+                    $model->setValue($name, $row[$i]);
+                }
+            }
+            $model->save();
+            $this->rowOf[intval($model->id)] = $k;
+        }
+        return $this->fresh($table->table_name);
+    }
+
+    /**
+     * @param mixed $query
+     * @return array<int, int> row indexes
+     */
+    private function rows($query): array
+    {
+        return $this->indexes($query->pluck('id')->all());
+    }
+
+    /**
+     * @param array<mixed> $ids
+     * @return array<int, int>
+     */
+    private function indexes(array $ids): array
+    {
+        $rows = array_map(function ($id) {
+            return $this->rowOf[intval($id)];
+        }, array_values($ids));
+        sort($rows);
+        return $rows;
+    }
+
+    // ------------------------------------------------------------------ the unique check
+
+    #[DataProvider('kinds')]
+    public function testTheUniqueCheckComparesTheValue(string $kind): void
+    {
+        $table = $this->filled($kind);
+        foreach (['code', 'amount', 'day', 'moment', 'at'] as $name) {
+            $this->column($table, $name)->setOption('unique', '1')->save();
+        }
+        $table = $this->fresh($table->table_name);
+        $wrong = [];
+        $check = function (string $name, string $value, bool $expected) use ($table, &$wrong) {
+            try {
+                $found = array_keys($table->validatorUniques(['value.' . $name => $value]));
+            } catch (\Throwable $ex) {
+                $found = [mb_substr($ex->getMessage(), 0, 120)];
+            }
+            if ($found !== ($expected ? [$name] : [])) {
+                $wrong[] = "$name $value: " . json_encode($found);
+            }
+        };
+        $check('code', '10', true);
+        $check('code', '11', false);
+        $check('code', '10A', false);
+        $check('code', 'abc', false);
+        $check('code', '2,000', false);
+        // 1,000 is saved as 1000: found on a typed column, missed by the text of a JSON table (as 7.3)
+        $check('code', '1,000', $kind === 'only');
+        $check('amount', '12.5', true);
+        $check('amount', '12.51', false);
+        $check('day', '2026-02-28', true);
+        $check('day', 'abc', false);
+        $check('moment', 'abc', false);
+        $check('at', 'abc', false);
+        $this->assertSame([], $wrong, implode("\n", $wrong));
+
+        // a value the rules of the column refuse: an error of the value, not of the server
+        $errors = $table->validateValue(['day' => 'abc'], null, ['asApi' => true]);
+        $this->assertNotEmpty($errors);
+    }
+
+    // ------------------------------------------------------------------ the API
+
+    /** @return array{0: int, 1: mixed} status, body */
+    private function api(CustomTable $table, string $path, string $query): array
+    {
+        $token = $this->getAdminAccessToken([ApiScope::VALUE_READ]);
+        $response = $this->withHeaders(['Authorization' => "Bearer $token"])
+            ->get(exment_api_urls('api', 'data', $table->table_name, $path) . '?' . $query);
+        return [$response->baseResponse->getStatusCode(), json_decode(strval($response->baseResponse->getContent()), true)];
+    }
+
+    #[DataProvider('kinds')]
+    public function testTheApiQueryColumnFindsTheValueOnly(string $kind): void
+    {
+        $table = $this->filled($kind);
+        $filled = [0, 1, 2, 3];
+        $cases = [
+            'code eq 10' => [0], 'code eq 10A' => [], 'code eq abc' => [], 'code ne 10' => [1, 2, 3], 'code ne abc' => $filled, 'code ne 10A' => $filled,
+            'num gt 0' => [0, 2], 'num gte 1' => [0, 2], 'num lt 0' => [3],
+            'amount eq 12.5' => [0], 'amount eq 12.5A' => [], 'amount like 12.5' => [0], 'amount like 12%' => [0], 'amount like %50%' => [2], 'amount like %00%' => [],
+            'code like 10%' => [0, 3], 'code like 10' => [0], 'code like 1' => [2],
+            'day eq 2026-02-28' => [0], 'day eq abc' => [], 'day ne abc' => $filled, 'day eq 2026-02-30' => [], 'day gte 2026-03-01' => [1, 2],
+            'day lte 2026-02-31' => [0, 3], 'day gt 2026-02-31' => [1, 2], 'day like 2026-0%' => [0, 1, 3], 'day like x%' => [],
+            'moment eq abc' => [], 'moment eq 2026-03-01 09:30:00' => [1], 'moment like 2026-03%' => [1], 'moment gt 2026-03-01 09:30:00' => [2],
+            'at eq 0' => [], 'at eq x' => [], 'at ne 0' => $filled, 'at eq 00:00:00' => [0], 'at like 09%' => [1],
+            'flag eq 1' => [0, 2], 'flag eq 0' => [1, 3, 4], 'flag eq x' => [], 'flag ne x' => [0, 1, 2, 3, 4],
+            'name eq ten' => [0], 'name eq 0' => [],
+        ];
+        $wrong = [];
+        foreach ($cases as $q => $expected) {
+            [$status, $body] = $this->api($table, 'query-column', 'count=100&orderby=id&q=' . rawurlencode($q));
+            $found = $status === 200 ? $this->indexes(array_map(fn ($row) => data_get($row, 'id'), (array)data_get($body, 'data', []))) : $status;
+            if ($found !== $expected) {
+                $wrong[] = "$q: " . json_encode($found) . ', expected ' . json_encode($expected);
+            }
+        }
+        // no value of the type: nothing on a typed column (the text of a JSON table has an order of its own)
+        foreach (['code gt abc', 'code lt abc', 'day gt abc', 'day lt abc', 'moment lte x'] as $q) {
+            [$status, $body] = $this->api($table, 'query-column', 'count=100&q=' . rawurlencode($q));
+            if ($status !== 200 || ($kind === 'only' && data_get($body, 'data') !== [])) {
+                $wrong[] = "$q: $status " . json_encode(data_get($body, 'data'));
+            }
+        }
+        $this->assertSame([], $wrong, implode("\n", $wrong));
+    }
+
+    #[DataProvider('kinds')]
+    public function testTheApiListsTheValuesAsText(string $kind): void
+    {
+        $table = $this->filled($kind);
+        foreach ([['amount', '12', ['12.5']], ['amount', '5', ['50']], ['code', '10', ['10', '1000']], ['flag', '1', ['1']], ['day', '2026-02', ['2026-02-28']]] as [$name, $q, $expected]) {
+            [$status, $body] = $this->api($table, "column/$name", 'query=' . rawurlencode($q));
+            $this->assertSame(200, $status);
+            $body = array_values((array)$body);
+            sort($body, SORT_STRING);
+            $this->assertSame($expected, $body, "$name: $q");
+        }
+    }
+
+    // ------------------------------------------------------------------ the public form
+
+    /** a public form: the unique check of a submission, the choices of the view of a column, and the values listed */
+    #[DataProvider('kinds')]
+    public function testAPublicFormComparesTheValue(string $kind): void
+    {
+        $target = $this->filled($kind);
+        // the choices: the rows of an amount of 12.5
+        $view = CustomView::create(['custom_table_id' => $target->id, 'view_view_name' => 'tcm', 'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::DEFAULT]);
+        CustomViewFilter::create([
+            'custom_view_id' => $view->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $target->id,
+            'view_column_target_id' => $this->column($target, 'amount')->id, 'view_filter_condition' => FilterOption::EQ, 'view_filter_condition_value_text' => '12.5',
+        ]);
+        $table = $this->makeTable($kind, 'hyb_tcp_', [
+            ['number', ColumnType::INTEGER, ['index_enabled' => '1', 'unique' => '1']],
+            ['price', ColumnType::DECIMAL, ['index_enabled' => '1', 'decimal_digit' => '2']],
+            ['ref', ColumnType::SELECT_TABLE, ['index_enabled' => '1', 'select_target_table_name' => $target->table_name, 'select_target_view' => strval($view->id)]],
+        ]);
+        $this->column($table, 'ref')->setOption('select_target_view', strval($view->id))->save();
+        $table = $this->fresh($table->table_name);
+        $form = PublicForm::create([
+            'custom_form_id' => CustomForm::getDefault($table)->id, 'public_form_view_name' => 'tcm', 'active_flg' => 1,
+            'proxy_user_id' => LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id, 'options' => ['use_confirm' => '0'],
+        ]);
+        $table->getValueModel()->setValue(['number' => '1', 'price' => '12.5'])->save();
+        $this->fresh($table->table_name);
+        \Auth::guard('admin')->logout();
+
+        $submit = function (string $number) use ($form, $table): int {
+            $this->post($form->getUrl() . '/create', ['value' => ['number' => $number, 'price' => '3.5']]);
+            return DB::table(getDBTableName($table))->count();
+        };
+        $this->assertSame(1, $submit('1'), 'the same number: refused');
+        $this->assertSame(2, $submit('1,000'), '1,000 is not 1');
+        $this->assertSame('1000', strval(array_get($this->fresh($table->table_name)->getValueModel()->query()->orderByDesc('id')->first()?->value, 'number')));
+        // 1000 is there now: found by its value, on every kind (saved as 1000)
+        $this->assertSame(2, $submit('1000'), 'the same number: refused');
+
+        $url = "publicformapi/{$form->uuid}/data/{$target->table_name}";
+        $ids = array_column((array)$this->get("$url/select?q=t")->assertStatus(200)->json('data'), 'id');
+        $this->assertSame([0], $this->indexes($ids), 'only the row of 12.5 has a choice');
+        // (the values of a column are listed by the same code as in the API: testTheApiListsTheValuesAsText)
+        $html = strval($this->get($form->getUrl())->assertStatus(200)->baseResponse->getContent());
+        $this->assertStringNotContainsString('.50000000', $html);
+    }
+
+    // ------------------------------------------------------------------ the services
+
+    #[DataProvider('kinds')]
+    public function testTheServicesFindTheValueOnly(string $kind): void
+    {
+        $table = $this->filled($kind);
+        $search = function (string $name, string $value) use ($table): array {
+            $service = new SearchService($table);
+            $service->where($this->column($table, $name), $value);
+            return $this->indexes($service->query()->get()->pluck('id')->all());
+        };
+        $this->assertSame([0], $search('code', '10'));
+        $this->assertSame([], $search('code', '10A'));
+        $this->assertSame([], $search('day', 'x'));
+        // the filter of a plugin that reads its values from the url (the list of ExmentPM): the key of the column
+        // with its table, one value or a list
+        $plugin = function (string $name, $value) use ($table): array {
+            $key = getDBTableName($table) . '.' . $this->column($table, $name)->getQueryKey();
+            $query = $table->getValueQuery();
+            is_array($value) ? $query->whereIn($key, $value) : $query->where($key, $value);
+            return $this->rows($query);
+        };
+        $this->assertSame([], $plugin('code', '10A'));
+        $this->assertSame([], $plugin('flag', 'x'));
+        $this->assertSame([], $plugin('day', 'x'));
+        $this->assertSame([0], $plugin('code', ['10', 'abc']));
+        $this->assertSame([], $plugin('day', ['x', '']));
+
+        // the dashboard: its options and its filter
+        $options = ColumnOptions::distinct($table, $this->column($table, 'amount'))['options'];
+        $this->assertSame(['-2.25', '0', '12.5', '50'], array_column($options, 'id'));
+        $this->assertSame(['-2.25', '0', '12.5', '50'], array_column($options, 'name'));
+        foreach (['amount' => [[['12.5'], [0]], [['12.5', '50'], [0, 2]], [['x'], []], [['x', '50'], [2]]], 'day' => [[['2026-02-30'], []], [['x', '2026-02-28'], [0]]]] as $name => $cases) {
+            foreach ($cases as [$in, $expected]) {
+                $column = $this->column($table, $name);
+                $query = $table->getValueQuery();
+                FilterValue::apply($query, $column, ['in' => $in]);
+                $this->assertSame($expected, $this->rows($query), "$name in " . json_encode($in));
+                $query = $table->getValueQuery();
+                FilterValue::applyExpr($query, FilterValue::columnExpr($column), ['in' => $in], FilterValue::kind($column), $column);
+                $this->assertSame($expected, $this->rows($query), "expression: $name in " . json_encode($in));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ the query builder
+
+    /** every way to write a condition, on the typed columns of a table */
+    #[DataProvider('kinds')]
+    public function testEveryFormOfACondition(string $kind): void
+    {
+        $table = $this->filled($kind);
+        if ($kind === 'json') {
+            // the key of a JSON table is not touched: the text, as it was given
+            $key = ColumnQueryKey::index($this->column($table, 'code'))->expression();
+            $query = DB::table(getDBTableName($table))->where($key, '1,000')->where('value->code', '10A');
+            $this->assertSame(['1,000', '10A'], $query->getBindings());
+            return;
+        }
+        $db = getDBTableName($table);
+        [$code, $amount, $day] = array_map(fn ($name) => 'pcol_' . $this->column($table, $name)->suuid, ['code', 'amount', 'day']);
+        $new = fn () => DB::table($db);
+        $this->assertSame([], $this->rows($new()->where($code, '10A')));
+        $this->assertSame([], $this->rows($new()->where([[$code, '=', '10A']])));
+        $this->assertSame([], $this->rows($new()->where([$code => '10A'])));
+        $this->assertSame([2], $this->rows($new()->where($code, 'abc')->orWhere($code, '1')));
+        $this->assertSame([0, 1, 2, 3], $this->rows($new()->whereNot($code, 'abc')));
+        $this->assertSame([], $this->rows($new()->whereNot($code, '<>', 'abc')));
+        $this->assertSame([1, 2, 3], $this->rows($new()->whereNot($code, '10')));
+        $this->assertSame([0, 2], $this->rows($new()->whereIn($code, ['10', 'abc', '1'])));
+        $this->assertSame([], $this->rows($new()->whereIn($code, ['abc'])));
+        $this->assertSame([], $this->rows($new()->whereIn($code, [])));
+        $this->assertSame([1, 2, 3], $this->rows($new()->whereNotIn($code, collect(['10', 'abc']))));
+        $this->assertSame([0, 1, 2, 3], $this->rows($new()->whereNotIn($code, ['abc'])));
+        $this->assertSame([0, 1, 2, 3, 4], $this->rows($new()->whereNotIn($code, [])));
+        $this->assertSame([0, 2], $this->rows($new()->whereBetween($code, ['1', '10'])));
+        $this->assertSame([], $this->rows($new()->whereBetween($code, ['a', '10'])));
+        $this->assertSame([1, 3], $this->rows($new()->whereNotBetween($code, ['1', '10'])));
+        $this->assertSame([4], $this->rows($new()->where($code, null)));
+        $this->assertSame([0, 2, 3], $this->rows($new()->where($code, '>', '0.5')));
+        $this->assertSame([1], $this->rows($new()->where($code, '<', '0.5')));
+        $this->assertSame([1], $this->rows($new()->where($code, '<=', '0.5')));
+        $this->assertSame([0, 1, 2, 3], $this->rows($new()->where($code, '<', '99999999999999999999')));
+        $this->assertSame([0], $this->rows($new()->from("$db as t")->where("t.$code", '10')));
+        $this->assertSame([], $this->rows($new()->where(DB::raw(DB::getQueryGrammar()->wrap("$db.$code")), '10A')));
+        $this->assertSame([0], $this->rows($new()->where($amount, 12.5)));
+        $this->assertSame([0], $this->rows($new()->where($amount, '12.500')));
+        $this->assertSame([], $this->rows($new()->where($amount, '12.501')));
+        $this->assertSame([3], $this->rows($new()->where($day, '<', \Carbon\Carbon::parse('2026-02-28'))));
+        $this->assertSame([0, 3], $this->rows($new()->where($day, '<', \Carbon\Carbon::parse('2026-02-28 10:00'))));
+        $this->assertSame([0], $this->rows($new()->where($day, '2026/2/28')));
+        $this->assertSame([2, 3], $this->rows($new()->where($code, '1')->union(DB::table($db)->where($code, '1000'))));
+        $this->assertSame(0, $new()->join("$db as j", fn ($join) => $join->on('j.id', "$db.id")->where("j.$code", '10A'))->count());
+        $this->assertSame(0, $table->getValueQuery()->where($code, '10A')->paginate(10)->total());
+        $this->assertSame([0], $this->rows($table->getValueQuery()->where(fn ($query) => $query->where($code, '10A')->orWhere($code, '10'))));
+
+        // two numbers that are the same as floating point numbers
+        $first = array_search(0, $this->rowOf, true);
+        $this->assertSame(1, $new()->where('id', $first)->update([$amount => '12345678901234.12345678']));
+        $this->assertSame([], $this->rows($new()->where($amount, '12345678901234.12345677')));
+        $this->assertSame([0], $this->rows($new()->where($amount, '12345678901234.12345678')));
+
+        // a change or a delete touches only the row of the value
+        foreach (['10A', 'abc', ''] as $value) {
+            $this->assertSame(0, $new()->where($code, $value)->update(['updated_at' => '2020-01-01 00:00:00']), "update $value");
+            $this->assertSame(0, $new()->where($code, $value)->delete(), "delete $value");
+        }
+        $this->assertSame(0, $new()->where($day, 'x')->update(['updated_at' => '2020-01-01 00:00:00']));
+        $this->assertSame(0, $new()->whereIn($day, ['x', ''])->delete());
+        $this->assertSame(0, $table->getValueQuery()->where($code, 'abc')->update(['updated_at' => '2020-01-01 00:00:00']));
+        $this->assertSame(1, $new()->where($code, '10')->update(['updated_at' => '2020-01-01 00:00:00']));
+        $this->assertSame(5, $new()->count());
+    }
+
+    /** a column whose type is changed (while it is empty) is compared in its new type in the same request */
+    public function testAChangedColumnIsComparedInItsNewType(): void
+    {
+        $table = $this->makeTable('only', 'hyb_tcy_', [['c', ColumnType::INTEGER, ['index_enabled' => '1']]]);
+        $key = $this->column($table, 'c')->getQueryKey();
+        $db = getDBTableName($table);
+        $this->assertSame(0, DB::table($db)->where($key, '2026-01-02')->count());
+        $column = $this->column($table, 'c');
+        $column->column_type = ColumnType::DATE;
+        $column->save();
+        $model = $this->fresh($table->table_name)->getValueModel();
+        $model->setValue('c', '2026-01-02')->save();
+        $this->assertSame(1, DB::table($db)->where($key, '2026-01-02')->count());
+    }
+}

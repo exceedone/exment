@@ -1,0 +1,367 @@
+<?php
+
+namespace Exceedone\Exment\Services\Storage;
+
+use Exceedone\Exment\Model\CustomColumn;
+use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
+use Illuminate\Database\Query\Expression;
+
+/**
+ * A value compared with a typed column (`pcol_<suuid>`: a number, a date, a time, an id, yes/no) as a value of the
+ * type of the column.
+ *
+ * On a table keeping its values as JSON a text is compared with a text: "10A" is not "10". Against a typed column the
+ * database converts the text itself: it reads the digits it starts with ("10A" is 10, "abc" is 0, "1,000" is 1), and
+ * refuses the query for a text that is no date (error 1525). So the value is converted here, before the query, and a
+ * value the type cannot hold matches nothing.
+ *
+ * The query builder of Exment asks this class for every condition on a typed column (Query\ComparesTypedColumns), so
+ * the callers write `where($key, $value)` as for a JSON table. SQL written by hand (whereRaw, selectRaw) is not seen by
+ * the builder: there, use equalTo() / bind().
+ *
+ * What a value is:
+ *  - a number: without the commas between the digits and the spaces around, as a save takes it; "007" is 7 and "12.50"
+ *    is 12.5 (the value counts, not the text); "10A", "+5", "１２" and "1 000" are none (a save refuses them);
+ *  - a decimal is never rounded to the places of the column: 12.345 is not in a column of 2 places;
+ *  - a date: Y-m-d or Y/m/d, with or without a time; a day that does not exist, or a text after it, is none;
+ *  - yes/no: 1 and 0.
+ * Text columns are not touched.
+ */
+final class TypedComparison
+{
+    /** the condition as it is, with the operator and the value given back */
+    public const COMPARE = 'compare';
+    /** no row */
+    public const NONE = 'none';
+    /** every row with a value */
+    public const FILLED = 'filled';
+    /** a text search on the text of the column (textExpression) */
+    public const TEXT = 'text';
+
+    /** fraction digits written in the SQL for a decimal bound */
+    private const MAX_FRACTION = 30;
+
+    private const LIKES = ['like', 'not like', 'like binary', 'not like binary', 'rlike', 'not rlike', 'regexp', 'not regexp'];
+
+    /**
+     * The physical type of the typed column a key names, or null when the key is anything else (the JSON path, an index
+     * column, a text column, a system column): `pcol_x`, `table.pcol_x`, or the same quoted by the grammar in an
+     * expression (`t`.`pcol_x`), not a function around it.
+     *
+     * @param mixed $key
+     */
+    public static function typeOf($key): ?string
+    {
+        if ($key instanceof ExpressionContract) {
+            $key = $key->getValue(\DB::connection()->getQueryGrammar());
+        }
+        // this runs for every condition of every query: a plain search in the text first
+        if (!is_string($key) || !str_contains($key, PhysicalNaming::STAGING_PREFIX)) {
+            return null;
+        }
+        if (preg_match('/^(?:[^()>]*\.)?[`"\[]?' . PhysicalNaming::STAGING_PREFIX . '([0-9a-z]{1,40})[`"\]]?$/', $key, $m) !== 1) {
+            return null;
+        }
+        // the cache of the columns of this request, made again when a column is saved
+        $column = CustomColumn::firstRecordCacheBy(['suuid'], [$m[1]]);
+        if (!($column instanceof CustomColumn)) {
+            return null;
+        }
+        $type = PhysicalColumnType::of($column);
+        return $type !== null && PhysicalQueryRouting::isRoutedType($type) ? $type : null;
+    }
+
+    /**
+     * The condition to use for `<column of $type> $operator $value`.
+     *
+     * @param mixed $value not null
+     * @return array{0: string, 1?: string, 2?: mixed} [COMPARE, operator, value], [TEXT, operator, value], [NONE] or [FILLED]
+     */
+    public static function condition(string $type, string $operator, $value): array
+    {
+        $name = strtolower($operator);
+        if ($value instanceof \DateTimeInterface) {
+            if (!in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME], true)) {
+                return [self::COMPARE, $operator, $value];
+            }
+            $value = $value->format('Y-m-d H:i:s');
+        }
+        if (!is_scalar($value)) {
+            return [self::COMPARE, $operator, $value];
+        }
+        if (in_array($name, self::LIKES, true)) {
+            return self::like($type, $operator, $name, (string)$value);
+        }
+        switch ($name) {
+            case '=':
+            case '<=>':
+                $typed = self::equalTo($type, $value);
+                return $typed === null ? [self::NONE] : [self::COMPARE, $operator, self::bind($type, $typed)];
+            case '<>':
+            case '!=':
+                $typed = self::equalTo($type, $value);
+                return $typed === null ? [self::FILLED] : [self::COMPARE, $operator, self::bind($type, $typed)];
+            case '<':
+            case '<=':
+            case '>':
+            case '>=':
+                return self::range($type, $name, $value);
+        }
+        return [self::COMPARE, $operator, $value];
+    }
+
+    /**
+     * The value as the typed value equal to it, or null when no value of the type is equal to it.
+     *
+     * @param mixed $value
+     * @return int|string|null
+     */
+    public static function equalTo(string $type, $value)
+    {
+        if (!is_scalar($value)) {
+            return null;
+        }
+        switch ($type) {
+            case PhysicalColumnType::BIGINT:
+            case PhysicalColumnType::UINT:
+                if (is_int($value)) {
+                    return $value;
+                }
+                return self::typed($type, self::numberText($value));
+            case PhysicalColumnType::DECIMAL:
+                if (is_float($value)) {
+                    // a float is not exact (0.1 + 0.2): to the digits the column holds
+                    return self::typed($type, self::numberText($value));
+                }
+                $parts = self::numberParts(self::numberText($value));
+                if ($parts === null || $parts[0] === '+' || strlen($parts[1]) > CellConverter::DECIMAL_INTEGER_DIGITS
+                    || strlen(rtrim($parts[2], '0')) > CellConverter::DECIMAL_FRACTION_DIGITS) {
+                    return null;
+                }
+                return self::typed($type, $parts[0] . ($parts[1] === '' ? '0' : $parts[1]) . '.' . str_pad(rtrim($parts[2], '0'), 1, '0'));
+            case PhysicalColumnType::TINYINT:
+                return self::typed($type, is_float($value) ? strval($value) : $value);
+            case PhysicalColumnType::DATE:
+            case PhysicalColumnType::DATETIME:
+            case PhysicalColumnType::TIME:
+                $bound = self::timeBound($type, strval($value));
+                return $bound !== null && $bound[1] ? $bound[0] : null;
+        }
+        return null;
+    }
+
+    /**
+     * The values as typed values; the ones that do not fit are left out, a null is kept.
+     *
+     * @param iterable<mixed> $values
+     * @return array<int, mixed> to give to a query (bind)
+     */
+    public static function list(string $type, iterable $values): array
+    {
+        $typed = [];
+        foreach ($values as $value) {
+            if (is_int($value) && ($type === PhysicalColumnType::UINT || $type === PhysicalColumnType::BIGINT)) {
+                $typed[] = $value;
+                continue;
+            }
+            $condition = is_null($value) ? [self::COMPARE, '=', null] : self::condition($type, '=', $value);
+            if ($condition[0] === self::COMPARE) {
+                $typed[] = $condition[2] ?? null;
+            }
+        }
+        return $typed;
+    }
+
+    /**
+     * A typed value (equalTo) as a query takes it. A decimal is written in the SQL as a number: given as a text, the
+     * database compares it with the column as floating point numbers, and two numbers of more than 15 digits are equal.
+     *
+     * @param int|string $typed
+     * @return mixed
+     */
+    public static function bind(string $type, $typed)
+    {
+        if ($type !== PhysicalColumnType::DECIMAL) {
+            return $typed;
+        }
+        $typed = strval($typed);
+        // only digits, a sign and a point ever get here
+        if (preg_match('/^-?\d{1,65}(?:\.\d{1,30})?$/', $typed) !== 1) {
+            throw new \InvalidArgumentException('not a decimal: ' . $typed);
+        }
+        // @phpstan-ignore argument.type (only digits, a sign and a point: checked above)
+        return new Expression($typed);
+    }
+
+    /**
+     * A value read from a typed column as the text a JSON table gives ("12.5", "1").
+     *
+     * @param mixed $value
+     */
+    public static function text(string $type, $value): ?string
+    {
+        if (is_null($value) || (!is_scalar($value) && !($value instanceof \DateTimeInterface))) {
+            return null;
+        }
+        return PublicValueRenderer::renderSupported($type, is_bool($value) ? (int)$value : $value);
+    }
+
+    /**
+     * The SQL giving the text a JSON table holds, for a text search: a decimal without the zeros at its end. Null: the
+     * column itself (the database gives the same text), or SQL Server (kept as it is).
+     *
+     * @param string $wrapped the column, quoted
+     */
+    public static function textExpression(string $type, string $wrapped): ?string
+    {
+        if ($type !== PhysicalColumnType::DECIMAL || PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            return null;
+        }
+        return "trim(trailing '.' from trim(trailing '0' from cast({$wrapped} as char)))";
+    }
+
+    // ------------------------------------------------------------------ internals
+
+    /**
+     * @return array{0: string, 1?: string, 2?: mixed}
+     */
+    private static function like(string $type, string $operator, string $name, string $pattern): array
+    {
+        // no wildcard: the text is the text of one value, found by the index
+        if (($name === 'like' || $name === 'not like') && strpbrk($pattern, '%_\\[') === false) {
+            $typed = self::equalTo($type, $pattern);
+            $same = $typed !== null && self::text($type, $typed) === $pattern;
+            if ($name === 'like') {
+                return $same ? [self::COMPARE, '=', self::bind($type, $typed)] : [self::NONE];
+            }
+            return $same ? [self::COMPARE, '<>', self::bind($type, $typed)] : [self::FILLED];
+        }
+        return [self::TEXT, $operator, $pattern];
+    }
+
+    /**
+     * A bound at its place in the order of the column, also when no value of the type is equal to it: 10.5 for an
+     * integer, a time for a date, 2026-02-31.
+     *
+     * @param bool|float|int|string $value
+     * @return array{0: string, 1?: string, 2?: mixed}
+     */
+    private static function range(string $type, string $operator, $value): array
+    {
+        if (in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME, PhysicalColumnType::TIME], true)) {
+            $bound = self::timeBound($type, strval($value));
+            return $bound === null ? [self::NONE] : [self::COMPARE, $bound[1] ? $operator : self::afterFloor($operator), $bound[0]];
+        }
+
+        $parts = self::numberParts(self::numberText($value));
+        if ($parts === null) {
+            return [self::NONE];
+        }
+        [$sign, $int, $fraction] = $parts;
+        $negative = $sign === '-';
+        $decimal = $type === PhysicalColumnType::DECIMAL;
+        if (strlen($int) > ($decimal ? CellConverter::DECIMAL_INTEGER_DIGITS : CellConverter::BIGINT_MAX_DIGITS)) {
+            // larger (or smaller) than every value of the column
+            return ($operator[0] === '<') !== $negative ? [self::FILLED] : [self::NONE];
+        }
+        $int = $int === '' ? '0' : $int;
+        $fraction = rtrim($fraction, '0');
+        if ($decimal) {
+            $number = ($negative ? '-' : '') . $int . '.' . str_pad(substr($fraction, 0, self::MAX_FRACTION), 1, '0');
+            return [self::COMPARE, $operator, self::bind($type, $number)];
+        }
+        $floor = $negative ? -(int)$int : (int)$int;
+        if ($fraction === '') {
+            return [self::COMPARE, $operator, $floor];
+        }
+        return [self::COMPARE, self::afterFloor($operator), $negative ? $floor - 1 : $floor];
+    }
+
+    /** The operator to use with the value just below a bound that is not a value of the type. */
+    private static function afterFloor(string $operator): string
+    {
+        return $operator[0] === '<' ? '<=' : '>';
+    }
+
+    /**
+     * @param mixed $value
+     * @return int|string|null
+     */
+    private static function typed(string $type, $value)
+    {
+        if (is_null($value)) {
+            return null;
+        }
+        $typed = CellConverter::convertAs($type, $value)->typed();
+        return is_int($typed) || is_string($typed) ? $typed : null;
+    }
+
+    /** @param bool|float|int|string $value */
+    private static function numberText($value): string
+    {
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        if (is_float($value)) {
+            if (!is_finite($value)) {
+                return '';
+            }
+            return floor($value) === $value && abs($value) < 1e15 ? strval((int)$value) : (string)json_encode($value);
+        }
+        // as a save takes a number: rmcomma(), and the spaces around do not count
+        return is_int($value) ? strval($value) : trim(str_replace(',', '', $value));
+    }
+
+    /**
+     * [sign, integer digits without the zeros in front, fraction digits], or null when the text is no number.
+     *
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private static function numberParts(string $text): ?array
+    {
+        $text = CellConverter::expandExponent($text) ?? $text;
+        if (preg_match('/^([-+]?)(\d*)(?:\.(\d*))?$/D', $text, $m) !== 1 || $m[2] . ($m[3] ?? '') === '') {
+            return null;
+        }
+        return [$m[1], ltrim($m[2], '0'), $m[3] ?? ''];
+    }
+
+    /**
+     * [the value of the type at or just below the text, whether it is equal to the text], or null: no date, no time.
+     *
+     * @return array{0: string, 1: bool}|null
+     */
+    private static function timeBound(string $type, string $text): ?array
+    {
+        $text = trim($text);
+        if ($type === PhysicalColumnType::TIME) {
+            if (preg_match('/^(\d{2}):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,9}))?)?$/D', $text, $m) !== 1) {
+                return null;
+            }
+            // after the last time of the day ("24:00")
+            return (int)$m[1] > 23 ? ['23:59:59', false] : ["{$m[1]}:{$m[2]}:" . ($m[3] ?? '00'), trim($m[4] ?? '', '0') === ''];
+        }
+
+        if (preg_match('/^(\d{4})([-\/])(\d{1,2})\2(\d{1,2})(?:[ T](\d{2}):([0-5]\d)(?::([0-5]\d)(?:\.(\d{1,9}))?)?)?$/D', $text, $m) !== 1) {
+            return null;
+        }
+        [$year, $month, $day] = [(int)$m[1], (int)$m[3], (int)$m[4]];
+        $hour = $m[5] ?? '00';
+        if ($year < 1000 || $month < 1 || $month > 12 || $day < 1 || $day > 31 || (int)$hour > 23) {
+            return null;
+        }
+        if (!checkdate($month, $day, $year)) {
+            // 2026-02-31: after the last moment of February, no day itself
+            $last = (int)date('t', (int)mktime(0, 0, 0, $month, 1, $year));
+            $date = sprintf('%04d-%02d-%02d', $year, $month, $last);
+            return [$type === PhysicalColumnType::DATE ? $date : $date . ' 23:59:59', false];
+        }
+        $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
+        $time = $hour . ':' . ($m[6] ?? '00') . ':' . ($m[7] ?? '00');
+        $whole = trim($m[8] ?? '', '0') === '';
+        if ($type === PhysicalColumnType::DATE) {
+            return [$date, $whole && $time === '00:00:00'];
+        }
+        return ["$date $time", $whole];
+    }
+}
