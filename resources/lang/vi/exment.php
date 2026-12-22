@@ -260,6 +260,7 @@ return [
         'input_too_large' => 'Biểu mẫu quá lớn nên chưa có gì được lưu (khoảng :size MB, máy chủ này nhận tối đa :max MB mỗi lần). Hãy dùng tệp nhỏ hơn hoặc lưu thành nhiều lần. Giới hạn là post_max_size của PHP.',
         'input_files_cut' => 'Một số tệp không đến nơi nên không có gì được lưu (máy chủ này nhận tối đa :max tệp mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên. Vui lòng chọn lại các tệp.',
         'input_too_many_files' => 'Có quá nhiều tệp nên không thể lưu như vậy (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên.',
+        'input_file_gone' => 'Không đọc được tệp đã chọn nên không có gì được lưu (:name). Nếu tệp đã được chuyển, xóa hoặc thay đổi, vui lòng chọn lại.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
         'header' => 'Đã xảy ra lỗi',
         'description' => 'Đã xảy ra lỗi. Vui lòng kiểm tra nội dung lỗi.',

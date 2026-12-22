@@ -21,7 +21,7 @@ const LIMIT = { vars: 10, parts: 12, size: 5000, files: 20, recommendedFiles: 50
 /**
  * A form with n fields, and what happens when it is sent.
  */
-function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {} }) {
+function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {}, jquery = null }) {
     const begin = '<input type="hidden" name="_exment_form" value="1"' + (own ? " data-form-limit='" + JSON.stringify(limit) + "'" : '') + '>';
     const inputs = Array.from({ length: n - 2 }, (x, i) => '<input name="f[' + i + ']" value="' + value + '">').join('');
     const dom = new JSDOM('<form ' + attributes + '>' + begin + inputs + '<input type="hidden" name="_exment_end" value="1">' + fields + '<button type="submit">x</button></form>', { runScripts: 'outside-only' });
@@ -30,6 +30,9 @@ function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', val
     window.toastr = { error: (text) => told.push(text) };
     if (!own) {
         window.exmentFormLimit = limit;
+    }
+    if (jquery) {
+        window.jQuery = () => ({ on: (name, selector, handler) => jquery(name, handler || selector), data: () => null });
     }
     window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
     const sent = [];
@@ -144,8 +147,45 @@ test('the last field says how many files are sent, for this time only', { skip }
         el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
     } });
     assert.equal(value, 'files:20');
+    // sent again at once (held and sent on by another script): not the number of the time before
+    form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(form.querySelector('[name=_exment_end]').value, '1');
+});
+
+test('a file of a field its condition hides is not sent, also when it was hidden while it was read', { skip }, () => {
+    const field = (name, box, attributes) => '<div class="form-group" style="display:none"><div class="file-input' + box + '"><input type="file" name="' + name + '" ' + attributes + '></div></div>';
+    const { sent } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: field('reading', ' is-locked', 'data-filter="{}"') + field('read', '', 'data-filter="{}"') + field('other_tab', '', ''), before: (window, form) => {
+        for (const name of ['reading', 'read', 'other_tab']) {
+            choose(window, form.querySelector('[name="' + name + '"]'), 1);
+        }
+        form.querySelector('[name="reading"]').disabled = true;
+    } });
+    const files = sent[0].filter((name) => ['reading', 'read', 'other_tab'].includes(name));
+    assert.deepEqual(files, ['other_tab'], 'hidden for another reason: sent');
+});
+
+test('a file that is gone is named after the save failed, also when another request broke off before', { skip }, async () => {
+    const handlers = {};
+    const limit = Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0, textGone: 'gone :name' });
+    let notices = null;
+    let gone = false;
+    send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', own: true, before: (window, form) => {
+        const file = { name: 'a$&b.txt', size: 1, slice: () => ({ arrayBuffer: () => (gone ? Promise.reject(new Error('NotFound')) : Promise.resolve()) }) };
+        Object.defineProperty(form.querySelector('[name=doc]'), 'files', { value: [file] });
+        notices = [];
+        window.toastr = { error: (text) => { notices.push(text); } };
+    }, jquery: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); } });
+    const fail = async (xhr) => {
+        ['ajaxError', 'pjax:error'].forEach((name) => handlers[name].forEach((handler) => handler({}, xhr)));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+    };
+    await fail({ status: 500 });
+    await fail({ status: 0 });
+    assert.deepEqual(notices, [], 'every file can be read: nothing is said');
+    gone = true;
+    await fail({ status: 0 });
+    assert.deepEqual(notices, ['gone a$&amp;b.txt']);
 });
 
 test('a form that is too large is not sent', { skip }, () => {

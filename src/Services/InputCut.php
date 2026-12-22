@@ -224,6 +224,7 @@ class InputCut
             'recommendedFiles' => static::RECOMMENDED_FILES,
             'textVars' => exmtrans('error.input_too_many', $names),
             'textFiles' => exmtrans('error.input_too_many_files', $names),
+            'textGone' => exmtrans('error.input_file_gone', ['name' => ':name']),
             'textSize' => exmtrans('error.input_too_large', $names),
             'help' => \Exment::isPublicFormEndpoint() ? null : getManualUrl('additional_php_ini'),
             'helpText' => exmtrans('common.manual'),
