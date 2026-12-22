@@ -79,6 +79,15 @@
             if (!jqXHR || typeof jqXHR.always !== 'function') {
                 return;
             }
+            // the updated time the page has: when another person saved the record since, the server deletes nothing and says so
+            // (DefaultShow::filedelete). Without this the answer would bring the time of the other person's save into the page,
+            // and the next save would go over it without a word.
+            var opened = $(input).closest('form').find('input[type="hidden"]').filter(function() {
+                return this.name === 'updated_at';
+            }).val();
+            if (opened) {
+                jqXHR.setRequestHeader('X-Exment-Updated-At', opened);
+            }
             $.data(input, RUNNING, ($.data(input, RUNNING) || 0) + 1);
             settleLater(input);
             waitOthers(input, true);

@@ -1207,24 +1207,18 @@ EOT;
         $custom_column = CustomColumn::getEloquent($del_column_name, $this->custom_table);
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
+        // the record of the page: the parent when the file is one of a row on the page of the parent
+        $page_value = $this->valueOfThePage($request);
+        // another person saved the record since the page was opened: nothing is deleted
+        if ($this->isChangedSincePage($request, $page_value)) {
+            return getAjaxResponse(['result' => false, 'error' => exmtrans('custom_value.help.lock_error')]);
+        }
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
             $custom_item->setCustomValue($this->custom_value)->deleteFile($del_key);
         }
 
-        // Reget custom value and updated_at
-        $updated_at = null;
-        $parent_value = $this->custom_value->getParentValue();
-        $referer = $request->header('referer');
-        
-        if ($parent_value && $referer && Str::contains($referer, '/' . $parent_value->custom_table->table_name . '/')) {
-            $updated_value = $parent_value->custom_table->getValueQuery()
-                ->select(['updated_at'])
-                ->find($parent_value->id);
-            $updated_at = $updated_value->updated_at ?? null;
-        } else {
-            $updated_value = getModelName($this->custom_table)::find($this->custom_value->id);
-            $updated_at = $updated_value->updated_at ?? null;
-        }
+        // Reget updated_at
+        $updated_at = $this->updatedAtOf($page_value);
 
         return getAjaxResponse([
             'result'  => true,
@@ -1256,6 +1250,45 @@ EOT;
 
         admin_toastr(trans('admin.save_succeeded'));
         return redirect($url);
+    }
+
+    /**
+     * The record whose edit page asks for the deletion of a file: the parent when the page is the one of the parent (a file
+     * of a row there), else the record of the file.
+     */
+    protected function valueOfThePage(Request $request): CustomValue
+    {
+        $parent_value = $this->custom_value->getParentValue();
+        $referer = $request->header('referer');
+        if ($parent_value instanceof CustomValue && $referer && Str::contains($referer, '/' . $parent_value->custom_table->table_name . '/')) {
+            return $parent_value;
+        }
+        return $this->custom_value;
+    }
+
+    /**
+     * The updated time of a record in the database now.
+     *
+     * @return \Carbon\Carbon|null
+     */
+    protected function updatedAtOf(CustomValue $custom_value)
+    {
+        return $custom_value->custom_table->getValueModel()->query()->select(['updated_at'])->find($custom_value->id)->updated_at ?? null;
+    }
+
+    /**
+     * Whether the record was saved since the page was opened: the page sends the updated time it has (file-required.js),
+     * compared as when the page is saved (CustomTable::validatorLock). A page that sends none (an old script in the
+     * browser): no.
+     */
+    protected function isChangedSincePage(Request $request, CustomValue $custom_value): bool
+    {
+        $opened = $request->header('X-Exment-Updated-At');
+        if (!is_string($opened) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $opened) !== 1) {
+            return false;
+        }
+        $updated_at = $this->updatedAtOf($custom_value);
+        return !is_null($updated_at) && $opened !== $updated_at->format('Y-m-d H:i:s');
     }
 
 
