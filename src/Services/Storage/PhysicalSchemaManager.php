@@ -1059,7 +1059,7 @@ class PhysicalSchemaManager
             if (DdlLockTimeout::isLockWait($ex)) {
                 throw static::busyRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
             }
-            throw static::columnRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
+            throw self::columnRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
@@ -1134,7 +1134,7 @@ class PhysicalSchemaManager
             if (DdlLockTimeout::isLockWait($ex)) {
                 throw static::busyRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
             }
-            throw static::columnRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
+            throw self::columnRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
