@@ -1173,6 +1173,9 @@ return [
     | File download inline
     |--------------------------------------------------------------------------
     |
+    | The extensions of the files shown in the page, not downloaded ("png,jpg,pdf,txt"). Only when the
+    | content is of that kind; svg, html and xml are always downloaded.
+    |
     */
     'file_download_inline_extensions' => env('EXMENT_FILE_DOWNLOAD_INLINE_EXTENSIONS', ''),
 
