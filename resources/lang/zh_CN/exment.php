@@ -8228,6 +8228,7 @@ IP 地址: :ip
         'message_unavailable' => '当前无法执行转换，未进行任何操作。',
         'message_refused' => '操作被拒绝。',
         'message_row_changed_outside' => '无法保存表 :table 的第 :id 行：:columns 的值已在 Exment 之外（通过 SQL 或程序）被更改，与画面上显示的值不同。保存会覆盖该更改，因此未保存。',
+        'message_value_lacks_columns' => '写入的 value 中没有 :columns 的键，而 ID 为 :id 的行在这些列中有值：写入后会被清空。在这里，去掉键不会清空列；要清空，请在该键写入 null。要保留，请只写要更改的列：update([\'value->column\' => ...])，或 getValueModel(:id)->setValue(\'column\', ...)->save()。自己编写的 SQL（DB::select）读取的 value 不包含这些列：请用 DB::table() 或模型读取。',
         'message_row_changed_outside_repair' => '请系统管理员确定哪个值正确，并在服务器上执行：php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run（保留画面上显示的值）或 --take=json（使用被更改的值）。确认结果后，去掉 --dry-run 再执行同一命令。',
         'cells_repaired_short' => '已修复值（exment:storage-clean --repair）',
         'message_cancelled' => '已取消转换。表现在为「物理列已准备」（读写仍使用 JSON，数据不会丢失）。表尚未恢复为 JSON。要恢复为 JSON，请执行 1「删除暂存数据」，完成后再执行 2「删除物理列并返回 JSON」。',

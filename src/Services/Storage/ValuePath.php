@@ -814,7 +814,9 @@ final class ValuePath
         }
         $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
         $lost = array_keys(array_filter($missing, fn ($pcol, $name) => $row[$pcol] !== null || array_key_exists($name, $kept), ARRAY_FILTER_USE_BOTH));
-        throw static::refusedWhole($table, 'the JSON leaves out ' . implode(', ', $lost) . ", which would be emptied (row {$row['id']}). The value read from this table does not contain these columns.");
+        $columns = array_map('strval', $lost);
+        $text = strval(exmtrans('storage_conversion.message_value_lacks_columns', ['columns' => implode(', ', $columns), 'id' => strval($row['id'])]));
+        throw new StorageConversionException("write refused: value of the table {$table->table_name}: $text", ['table' => (string)$table->table_name, 'id' => (string)$row['id'], 'missing' => $columns]);
     }
 
     /**
