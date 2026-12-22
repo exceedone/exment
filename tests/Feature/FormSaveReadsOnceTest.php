@@ -210,6 +210,150 @@ class FormSaveReadsOnceTest extends FeatureTestBase
     }
 
     /**
+     * A deadlock of a nested transaction that somebody catches: the database rolled back all of it and
+     * its locks are gone, Laravel has no event of that, and the connection may have a transaction again.
+     */
+    public function testTheLockIsNotKeptAfterADeadlockThatIsCaught(): void
+    {
+        $this->assertTheStateIsReadAgain(function () {
+            $pdo = \DB::connection()->getPdo();
+            try {
+                \DB::transaction(function () use ($pdo) {
+                    $pdo->rollBack();
+                    \DB::unprepared("SIGNAL SQLSTATE '40001' SET MYSQL_ERRNO = 1213, MESSAGE_TEXT = 'Deadlock found when trying to get lock; try restarting transaction'");
+                });
+                $this->fail('no deadlock');
+            } catch (\Illuminate\Database\DeadlockException $ex) {
+                $pdo->beginTransaction();
+                \DB::table('custom_tables')->count();
+            }
+        });
+    }
+
+    /**
+     * A plugin changes a table and begins a transaction in SQL: the connection has one again, without the locks.
+     */
+    public function testTheLockIsNotKeptAfterATransactionBegunInSql(): void
+    {
+        try {
+            $this->assertTheStateIsReadAgain(function () {
+                \Schema::create('zz_form_save_reads_once', function ($blueprint) {
+                    $blueprint->integer('id');
+                });
+                \DB::unprepared('START TRANSACTION');
+            });
+        } finally {
+            \Schema::dropIfExists('zz_form_save_reads_once');
+        }
+    }
+
+    /**
+     * Only a statement that reads or writes rows leaves the locks kept.
+     */
+    public function testTheStatementsThatKeepTheLock(): void
+    {
+        if (!TableStorage::installed() || !in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('MySQL / MariaDB with the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        foreach ([
+            'select 1' => 1, " \n(SELECT 1) union (select 2)" => 1, 'with a as (select 1) select * from a' => 1,
+            'show tables' => 2, '/* a remark */ select 1' => 2, 'set @zz = 1' => 2,
+        ] as $sql => $times) {
+            $this->assertSame($times, $this->queries('storage_generation', function () use ($table, $sql) {
+                StorageWriteGate::keepLocks(function () use ($table, $sql) {
+                    \DB::transaction(function () use ($table, $sql) {
+                        StorageWriteGate::lock($table);
+                        \DB::select($sql);
+                        StorageWriteGate::lock($table);
+                    });
+                });
+            }), $sql);
+        }
+    }
+
+    /**
+     * A connection for the reads and one for the writes, savepoints, and a connection made again.
+     */
+    public function testTheLockWithTwoConnectionsSavepointsAndAReconnect(): void
+    {
+        if (!TableStorage::installed() || !in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('MySQL / MariaDB with the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $was = TableStorage::fresh($table)->generation();
+        $name = strval(config('database.default'));
+        $config = (array)config('database.connections.' . $name);
+        config(['database.connections.read_and_write' => ['read' => ['host' => $config['host']], 'write' => ['host' => $config['host']]] + $config]);
+        foreach ([$name, 'read_and_write'] as $connection) {
+            config(['database.default' => $connection]);
+            \DB::setDefaultConnection($connection);
+            try {
+                $lock = function () use ($table): ?int {
+                    $storage = StorageWriteGate::lock($table);
+                    return isset($storage) ? $storage->generation() : null;
+                };
+                StorageWriteGate::keepLocks(function () use ($table, $lock) {
+                    $this->assertSame(1, $this->queries('storage_generation', function () use ($lock) {
+                        \DB::transaction(function () use ($lock) {
+                            $first = $lock();
+                            \DB::transaction(function () use ($first, $lock) {
+                                $this->assertSame($first, $lock());
+                            });
+                            $this->assertSame($first, $lock());
+                        });
+                    }));
+                    // back to the savepoint: the lock may be of after it
+                    $this->assertSame(2, $this->queries('storage_generation', function () use ($lock) {
+                        \DB::transaction(function () use ($lock) {
+                            \DB::beginTransaction();
+                            $lock();
+                            \DB::rollBack();
+                            $lock();
+                        });
+                    }));
+                    \DB::beginTransaction();
+                    $lock();
+                    \DB::reconnect();
+                    $now = $this->changedByAnother($table);
+                    $this->assertSame($now, \DB::transaction($lock));
+                });
+            } finally {
+                \DB::table('custom_tables')->where('id', $table->id)->update(['storage_generation' => $was]);
+                config(['database.default' => $name]);
+                \DB::setDefaultConnection($name);
+            }
+        }
+        \DB::purge('read_and_write');
+    }
+
+    /**
+     * The transaction of a save ended in $work, and another one is open: the state of now is read.
+     */
+    protected function assertTheStateIsReadAgain(\Closure $work): void
+    {
+        if (!TableStorage::installed() || !in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('MySQL / MariaDB with the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $was = TableStorage::fresh($table)->generation();
+        try {
+            StorageWriteGate::keepLocks(function () use ($table, $work) {
+                \DB::transaction(function () use ($table, $work) {
+                    StorageWriteGate::lock($table);
+                    $work();
+                    $this->assertTrue(\DB::connection()->getPdo()->inTransaction());
+                    $now = $this->changedByAnother($table);
+                    $storage = StorageWriteGate::lock($table);
+                    $this->assertSame($now, isset($storage) ? $storage->generation() : null);
+                });
+            });
+        } finally {
+            \DB::table('custom_tables')->where('id', $table->id)->update(['storage_generation' => $was]);
+        }
+    }
+
+    /**
      * Inside of another form: what was forgotten stays forgotten.
      */
     public function testWhatAnInnerSaveForgotIsNotKeptByTheOuterOne(): void

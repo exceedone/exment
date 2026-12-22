@@ -83,6 +83,14 @@ final class StorageWriteGate
     private static $kept = null;
 
     /**
+     * Whether keepLocks() runs.
+     */
+    public static function keepsLocks(): bool
+    {
+        return static::$kept !== null;
+    }
+
+    /**
      * Lock each table once in a transaction while this runs: a form saves many rows of the same table
      * in one transaction. The shared lock is held until that transaction ends, so the state cannot
      * change before; forgetLocks() is called when one begins (what runs after a commit comes before the
