@@ -182,7 +182,7 @@ for file in $FILES; do
     elif grep -qE '^(FAILURES!|ERRORS!)' "$LOG/$name.out" || grep -qE '^(There w(as|ere) [0-9]+ (failure|error|risky))' "$LOG/$name.out"; then
         echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1) $took"
         # the failures with their message and line (the log stays on the runner only)
-        sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | head -80
+        sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | head -400
         failed=$((failed + 1))
     else
         summary=$(grep -E '^(OK|Tests: )' "$LOG/$name.out" | tail -1)

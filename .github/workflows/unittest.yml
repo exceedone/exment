@@ -53,6 +53,7 @@ on:
           - full
           - pr-physonly
           - physonly
+          - physonly-storage
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -62,7 +63,7 @@ env:
   # the shards the conversion tests of the hybrid storage are run in, side by side (about 60 files, each on a
   # fresh database: 60-120 s a file on MySQL, and up to 150-270 s on a slow runner; in 3 shards of 21 files two
   # shards went over 60 minutes on 2026-12-21)
-  STORAGE_PARTS: 5
+  STORAGE_PARTS: 4
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -137,7 +138,7 @@ jobs:
           storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           scope = os.environ.get('SCOPE') or ('full' if full else 'pr')
-          if scope in ('pr-physonly', 'physonly'):
+          if scope in ('pr-physonly', 'physonly', 'physonly-storage'):
               full = False
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -195,8 +196,12 @@ jobs:
               add('default', default, 'mysql', 'skeleton')
           if changed is not None:
               print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}")
-          if scope == 'physonly':
+          if scope in ('physonly', 'physonly-storage'):
               jobs = []
+          # survey: the storage tests on tables made as a new site makes them (EXMENT_STORAGE_PHYSICAL_ONLY=1)
+          if scope == 'physonly-storage':
+              for i in range(1, storage_parts + 1):
+                  add('default', default, 'mysql', f'physonly-storage-{i}')
           # physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1): every custom table the tests create keeps no JSON copy of
           # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts, on MySQL
           # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
@@ -448,7 +453,7 @@ jobs:
           part="${{ matrix.test }}"; part="${part##*storage-}"
           # physonly-storage-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)
           docker compose -f docker-compose.yml exec -T \
-            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=${{ startsWith(matrix.test, 'physonly-') && '1' || '' }} \
+            ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
