@@ -24,6 +24,50 @@ use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvi
 abstract class ExmentRouteServiceProvider extends ServiceProvider
 {
     /**
+     * The route providers of Exment whose refresh of the lookups of the routes is still to come, for
+     * each application (the tests make several in one process).
+     *
+     * @var \WeakMap<object, int>|null
+     */
+    private static $refreshes;
+
+    /**
+     * As the parent, but the names and the actions of the routes are looked up again once for all the
+     * route providers of Exment, not once for each: the lookups read every route of the application (a
+     * thousand), and only the last time counts. It is done where the last provider did it, after the
+     * routes of all of them are made.
+     *
+     * @return void
+     */
+    public function register()
+    {
+        $this->booted(function () {
+            $this->setRootControllerNamespace();
+
+            if ($this->routesAreCached()) {
+                $this->loadCachedRoutes();
+                return;
+            }
+
+            $this->loadRoutes();
+
+            $refreshes = self::$refreshes ??= new \WeakMap();
+            $app = $this->app;
+            $refreshes->offsetSet($app, ($refreshes->offsetExists($app) ? $refreshes->offsetGet($app) : 0) + 1);
+            $app->booted(function () use ($refreshes, $app) {
+                $left = $refreshes->offsetGet($app) - 1;
+                $refreshes->offsetSet($app, $left);
+                if ($left > 0) {
+                    return;
+                }
+                $routes = $app->make('router')->getRoutes();
+                $routes->refreshNameLookups();
+                $routes->refreshActionLookups();
+            });
+        });
+    }
+
+    /**
      * Load the routes of this provider, without re-running the application route files.
      *
      * The application loader is hidden from the parent implementation for the time it
