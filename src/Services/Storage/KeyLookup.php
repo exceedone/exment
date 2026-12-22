@@ -11,8 +11,9 @@ use Illuminate\Database\Query\Expression;
  *
  * On a table keeping its values as JSON the key is a text and the database compares two texts. On a typed column
  * (`pcol_<suuid>`: a number, a date, a time, an id, yes/no) it would convert the text and find another record, or refuse
- * the query. There, the value is converted first (no value of the type: no record), the record is found by its typed
- * value with the index of the column, and its stored text (value_original when the value was saved in another form, else
+ * the query. There, the value is converted first, the record is found by its typed
+ * value with the index of the column (a text that is not of the type: among the records whose value the column could not
+ * hold, kept in value_original), and its stored text (value_original when the value was saved in another form, else
  * the text of the typed value: "12.5", not "12.50000000") must be the text given. As the database compares two texts,
  * the spaces at the end do not count. A number that is not a text (the JSON of the API) is compared as a number.
  *
@@ -20,6 +21,9 @@ use Illuminate\Database\Query\Expression;
  */
 final class KeyLookup
 {
+    /** the text of a value kept in value_original (MySQL / MariaDB); bound: the path of the column */
+    private const STORED_TEXT = 'json_unquote(json_extract(' . PhysicalNaming::VALUE_ORIGINAL . ', ?))';
+
     /**
      * The physical type of $column when $key is its typed column and is not a text; null: compared as it is.
      */
@@ -46,16 +50,20 @@ final class KeyLookup
             $query->where($key, $value);
             return $query;
         }
+        /** @var CustomColumn $column */
         $typed = static::typed($type, $value);
         if ($typed === null) {
-            $query->whereRaw('1 = 0');
+            if (is_string($value) && rtrim($value, ' ') !== '' && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
+                static::whereKept($query, $column, $key, [rtrim($value, ' ')]);
+            } else {
+                $query->whereRaw('1 = 0');
+            }
             return $query;
         }
         $query->where($key, '=', static::bind($type, $typed));
         if (is_string($value) && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
-            /** @var CustomColumn $column */
             $text = rtrim($value, ' ');
-            $stored = 'json_unquote(json_extract(' . PhysicalNaming::VALUE_ORIGINAL . ', ?))';
+            $stored = self::STORED_TEXT;
             $path = '$."' . $column->column_name . '"';
             if (PublicValueRenderer::renderSupported($type, $typed) === $text) {
                 $query->whereRaw("($stored is null or $stored = ?)", [$path, $path, $text]);
@@ -80,14 +88,38 @@ final class KeyLookup
             $query->whereIn($key, $values);
             return;
         }
+        /** @var CustomColumn $column */
         $typed = [];
+        $texts = [];
         foreach ($values as $value) {
             $one = is_null($value) ? null : static::typed($type, $value);
             if ($one !== null) {
                 $typed['v' . $one] = static::bind($type, $one);
+            } elseif (is_string($value) && rtrim($value, ' ') !== '') {
+                $texts['v' . rtrim($value, ' ')] = rtrim($value, ' ');
             }
         }
-        $query->whereIn($key, array_values($typed));
+        if (count($texts) === 0 || PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            $query->whereIn($key, array_values($typed));
+            return;
+        }
+        $query->where(function ($query) use ($key, $typed, $texts, $column) {
+            $query->whereIn($key, array_values($typed))->orWhere(function ($query) use ($key, $texts, $column) {
+                static::whereKept($query, $column, $key, array_values($texts));
+            });
+        });
+    }
+
+    /**
+     * The rows whose value the typed column could not hold (it is NULL) and is kept in value_original as one of the texts.
+     *
+     * @param mixed $query
+     * @param non-empty-array<int, string> $texts
+     */
+    private static function whereKept($query, CustomColumn $column, string $key, array $texts): void
+    {
+        $query->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
+            ->whereRaw(self::STORED_TEXT . ' in (' . implode(', ', array_fill(0, count($texts), '?')) . ')', array_merge(['$."' . $column->column_name . '"'], $texts));
     }
 
     /**

@@ -293,6 +293,15 @@ class StorageKeyLookupTest extends ApiTestBase
         $this->assertTrue($lookup->resolve($table, 'ki', '0012')['found'] ?? null);
         $this->assertFalse($lookup->resolve($table, 'ki', '12')['found'] ?? null);
 
+        // a text the column cannot hold (a plugin wrote a date in another form): kept, and found by the same text
+        $date = $this->column($table, 'kdt')->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP);
+        DB::table($db)->where('id', $id)->update([$date => null, 'value_original' => json_encode(['kdt' => '2026/01/12'])]);
+        $this->assertSame('P12', $this->rowName($table->findValue('kdt', '2026/01/12')?->id));
+        $this->assertNull($table->findValue('kdt', '2026/01/13'));
+        $this->assertNull($table->findValue('kdt', '2026-01-12'));
+        $lookup = new ImportParentLookup(array_map(fn ($text) => ['parent_id' => $text, 'parent_type' => $table->table_name], ['2026/01/12', 'abc', '2026-01-10']));
+        $this->assertSame([true, false, true], array_map(fn ($text) => $lookup->resolve($table, 'kdt', $text)['found'] ?? null, ['2026/01/12', 'abc', '2026-01-10']));
+
         // numbers of more than 15 digits are not mixed up
         $kd = $this->column($table, 'kd')->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP);
         DB::table($db)->where('id', $id)->update([$kd => '12345678901234.12345678', 'value_original' => null]);

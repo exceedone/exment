@@ -224,19 +224,20 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->fresh($table->table_name);
         \Auth::guard('admin')->logout();
 
-        $submit = function (string $number) use ($form, $table): int {
-            $this->post($form->getUrl() . '/create', ['value' => ['number' => $number, 'price' => '3.5']]);
-            return DB::table(getDBTableName($table))->count();
+        // the unique check of a submission, by the value
+        $refused = function (string $number) use ($form): bool {
+            $response = $this->post($form->getUrl() . '/create', ['value' => ['number' => $number, 'price' => '3.5']]);
+            return $response->baseResponse->isRedirect() && str_contains(strval(json_encode(session('errors'))), 'value.number');
         };
-        $this->assertSame(1, $submit('1'), 'the same number: refused');
-        $this->assertSame(2, $submit('1,000'), '1,000 is not 1');
-        $this->assertSame('1000', strval(array_get($this->fresh($table->table_name)->getValueModel()->query()->orderByDesc('id')->first()?->value, 'number')));
-        // 1000 is there now: found by its value, on every kind (saved as 1000)
-        $this->assertSame(2, $submit('1000'), 'the same number: refused');
+        $this->assertTrue($refused('1'), 'the number of the row');
+        $this->assertFalse($refused('1000'), 'another number');
+        $this->assertFalse($refused('10'), 'another number');
 
         $url = "publicformapi/{$form->uuid}/data/{$target->table_name}";
-        $ids = array_column((array)$this->get("$url/select?q=t")->assertStatus(200)->json('data'), 'id');
-        $this->assertSame([0], $this->indexes($ids), 'only the row of 12.5 has a choice');
+        // the form offers the rows of the view of the column: the one of 12.5
+        foreach ($this->rowOf as $id => $k) {
+            $this->assertSame($k === 0 ? 200 : 403, $this->get("$url/$id")->baseResponse->getStatusCode(), "row $k");
+        }
         // (the values of a column are listed by the same code as in the API: testTheApiListsTheValuesAsText)
         $html = strval($this->get($form->getUrl())->assertStatus(200)->baseResponse->getContent());
         $this->assertStringNotContainsString('.50000000', $html);
@@ -285,6 +286,52 @@ class StorageTypedComparisonTest extends ApiTestBase
                 $this->assertSame($expected, $this->rows($query), "expression: $name in " . json_encode($in));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ a value the typed column cannot hold
+
+    /** a value its typed column cannot hold is kept and shown: the filters "is empty" and "is not empty" see it */
+    #[DataProvider('kinds')]
+    public function testAValueTheTypedColumnCannotHoldIsNotEmpty(string $kind): void
+    {
+        $table = $this->makeTable($kind, 'hyb_tce_', [
+            ['num', ColumnType::INTEGER, ['index_enabled' => '1']],
+            ['amount', ColumnType::DECIMAL, ['index_enabled' => '1']],
+            ['at', ColumnType::TIME, ['index_enabled' => '1']],
+            ['mail', ColumnType::EMAIL, ['index_enabled' => '1']],
+        ]);
+        $values = ['num' => '9223372036854775807', 'amount' => '123456789012345', 'at' => '25:00:00', 'mail' => str_repeat('a', 260) . '@example.com'];
+        $good = ['num' => '0', 'amount' => '0', 'at' => '00:00:00', 'mail' => 'a@example.com'];
+        $this->rowOf = [];
+        $db = getDBTableName($table);
+        foreach ([$good, $values, []] as $k => $row) {
+            // as a plugin that writes around the rules of the columns stores it
+            $id = DB::table($db)->insertGetId(['suuid' => short_uuid(), 'created_at' => now(), 'updated_at' => now(), 'value' => json_encode($kind === 'only' ? new \stdClass() : (object)$row)]);
+            $this->rowOf[intval($id)] = $k;
+            if ($kind !== 'json' && count($row) > 0) {
+                $typed = [];
+                foreach ($row as $name => $value) {
+                    $typed['pcol_' . $this->column($table, $name)->suuid] = $k === 0 ? $value : null;
+                }
+                DB::table($db)->where('id', $id)->update($typed + ['value_original' => $k === 0 ? null : json_encode($row)]);
+            }
+        }
+        $wrong = [];
+        foreach (array_keys($values) as $name) {
+            foreach ([[FilterOption::NULL, [2]], [FilterOption::NOT_NULL, [0, 1]]] as [$option, $expected]) {
+                $query = $table->getValueQuery();
+                $item = $this->column($table, $name)->column_item;
+                $filter = \Exceedone\Exment\Services\ViewFilter\ViewFilterBase::make($option, $item);
+                $this->assertNotNull($filter);
+                /** @phpstan-ignore argument.type (a view gives the query of the model) */
+                $filter->setFilter($query, null);
+                $found = $this->rows($query);
+                if ($found !== $expected) {
+                    $wrong[] = "$name " . FilterOption::getFilterOptionText($option) . ': ' . json_encode($found);
+                }
+            }
+        }
+        $this->assertSame([], $wrong, implode("\n", $wrong));
     }
 
     // ------------------------------------------------------------------ the query builder

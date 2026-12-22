@@ -10,7 +10,9 @@ use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Services\UserTimezone;
 use Exceedone\Exment\Services\Storage\PhysicalColumnType;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalQueryRouting;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\TypedComparison;
 
 abstract class ViewFilterBase
@@ -272,6 +274,30 @@ abstract class ViewFilterBase
             return $this->column_item->getContainsTableColumn();
         }
         return static::$isAppendDatabaseTable ? $this->column_item->getTableColumn() : $this->column_item->sqlname();
+    }
+
+    /**
+     * On a typed column, the condition of a cell whose value the column cannot hold (an e-mail address of more than 255
+     * characters, a number of 19 digits, "25:00:00"): the typed column is NULL and the value is kept in value_original,
+     * and shown. [the SQL that is true when a value is kept there, its bindings]; null when the column is not read from
+     * its typed column. Never NULL. Read only for the rows whose typed column is NULL (the caller asks that first).
+     *
+     * @param string $query_column the column of the filter (getQueryColumn())
+     * @return array{0: string, 1: array<int, string>}|null
+     */
+    protected function keptOriginal(string $query_column): ?array
+    {
+        if (!($this->column_item instanceof CustomItem) || PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            return null;
+        }
+        $custom_column = $this->column_item->getCustomColumn();
+        if (!($custom_column instanceof CustomColumn) || PhysicalColumnType::of($custom_column) === null
+            || !str_contains($query_column, PhysicalNaming::stagingColumn($custom_column))) {
+            return null;
+        }
+        $original = \DB::getQueryGrammar()->wrap($this->column_item->getTableColumn(PhysicalNaming::VALUE_ORIGINAL));
+        // an empty text, or a JSON null, is no value
+        return ["coalesce(json_unquote(json_extract({$original}, ?)), '') not in ('', 'null')", ['$."' . $custom_column->column_name . '"']];
     }
 
     /**
