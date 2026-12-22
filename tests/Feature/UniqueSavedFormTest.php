@@ -30,6 +30,8 @@ class UniqueSavedFormTest extends ApiTestBase
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         Notification::fake();
+        // the validator of the test data refuses an integer without a currency: not the subject here
+        DB::table('plugins')->where('plugin_name', 'TestPluginValidator')->update(['active_flg' => 0]);
         // unique for this test only (rolled back); two decimal places
         foreach (['integer' => [], 'decimal' => ['decimal_digit' => '2'], 'currency' => ['decimal_digit' => '2']] as $name => $options) {
             $column = $this->column($name);
