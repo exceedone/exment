@@ -253,7 +253,7 @@ class File extends CustomItem
      * Delete attachment's file
      *
      * @param string $del_key
-     * @return void
+     * @return bool false: the column does not have that file, nothing is done
      */
     public function deleteFile(string $del_key)
     {
@@ -264,6 +264,12 @@ class File extends CustomItem
         $value = $this->getOriginalForDeleteFile();
         $field->setOriginal($value);
         $fileValue = array_get($value, $del_column_name);
+
+        // the key is of a file this column does not have
+        $file = ExmentFile::getData($del_key);
+        if (isset($file) && !in_array($file->path, toArray($fileValue) ?? [], true)) {
+            return false;
+        }
 
         $path = $this->isMultipleEnabled() ? array_get($fileValue, $del_key) : $fileValue;
         // not a file another record shows
@@ -283,6 +289,7 @@ class File extends CustomItem
         $this->custom_value->setValue($this->custom_column->column_name, $updatedValue)
             ->remove_file_columns($del_column_name)
             ->save();
+        return true;
     }
 
     /**
