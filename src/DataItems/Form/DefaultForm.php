@@ -18,6 +18,7 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -345,7 +346,8 @@ EOT;
     /**
      * The columns this form shows as read-only: their values are the record's (an edit) or the
      * default (a new record), not the ones sent. A column filled by the data linkage of another
-     * column (changedata) is left as sent, as its value comes from the page.
+     * column (changedata) is left as sent, as its value comes from the page. A file or an image
+     * is left out: nothing sent is used, and the record keeps the files it has.
      *
      * @param Form $form
      * @param array<mixed> $input
@@ -378,6 +380,12 @@ EOT;
                     continue;
                 }
                 $name = $column->column_name;
+                // a file or an image: nothing sent is used, and the file the record has stays as
+                // it is (the input of a file takes an upload, not the path of the stored file)
+                if (ColumnType::isAttachment($column->column_type)) {
+                    array_forget($input, 'value.' . $name);
+                    continue;
+                }
                 if ($model->exists) {
                     $value = array_get($model->value, $name);
                 } else {
