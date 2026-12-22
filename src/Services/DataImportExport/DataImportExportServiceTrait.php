@@ -191,29 +191,34 @@ trait DataImportExportServiceTrait
             return $this->pluginExportAction->execute();
         }
 
-        // a file in the Excel format too large to be made: not started, the list tells why
-        $this->checkExportSize(
-            ($action == 'view_export' && isset($this->viewExportAction)) ? $this->viewExportAction : $this->exportAction,
-            $formatObj
-        );
+        try {
+            // a file in the Excel format too large to be made: not started, the list tells why
+            $this->checkExportSize(
+                ($action == 'view_export' && isset($this->viewExportAction)) ? $this->viewExportAction : $this->exportAction,
+                $formatObj
+            );
 
-        // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
-        // The rows are read while the file is written (exportDatalist), so the file is made inside.
-        $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
-            if ($action == 'view_export' && isset($this->viewExportAction)) {
-                $datalist = $this->exportDatalist($this->viewExportAction);
-            } else {
-                $datalist = $this->exportDatalist($this->exportAction);
-            }
+            // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
+            // The rows are read while the file is written (exportDatalist), so the file is made inside.
+            $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
+                if ($action == 'view_export' && isset($this->viewExportAction)) {
+                    $datalist = $this->exportDatalist($this->viewExportAction);
+                } else {
+                    $datalist = $this->exportDatalist($this->exportAction);
+                }
 
-            return $formatObj
-                ->datalist($datalist)
-                ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
-                ->createFile();
-        });
+                return $formatObj
+                    ->datalist($datalist)
+                    ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
+                    ->createFile();
+            });
 
-        /** @phpstan-ignore-next-line  */
-        $formatObj->sendResponse($files);
+            /** @phpstan-ignore-next-line  */
+            $formatObj->sendResponse($files);
+        } finally {
+            // also after a refusal or an exception: the process can go on with other work
+            ExportMemory::end();
+        }
     }
 
     /**
@@ -235,7 +240,6 @@ trait DataImportExportServiceTrait
      */
     protected function checkExportSize($exportAction, FormatBase $formatObj): void
     {
-        ExportMemory::end();
         if (!in_array($formatObj->getFormat(), ['xlsx', 'excel'], true)) {
             return;
         }
@@ -494,37 +498,41 @@ trait DataImportExportServiceTrait
         \Exment::setTimeLimitLong();
         $formatObj = $this->getFormatClass(ExportImportLibrary::PHP_SPREAD_SHEET, true);
 
-        // a file in the Excel format too large to be made: not started (the command prints why)
-        $this->checkExportSize($this->exportAction, $formatObj);
+        try {
+            // a file in the Excel format too large to be made: not started (the command prints why)
+            $this->checkExportSize($this->exportAction, $formatObj);
 
-        $datalist = $this->exportDatalist($this->exportAction);
+            $datalist = $this->exportDatalist($this->exportAction);
 
-        $files = $formatObj
-            ->output_aszip(false)
-            ->background()
-            ->datalist($datalist)
-            ->filebasename($this->filebasename() ?? $this->exportAction->filebasename())
-            ->createFile();
+            $files = $formatObj
+                ->output_aszip(false)
+                ->background()
+                ->datalist($datalist)
+                ->filebasename($this->filebasename() ?? $this->exportAction->filebasename())
+                ->createFile();
 
-        // the rows are read while the file is written: the count is known now
-        $datacount = $this->exportAction->getCount();
+            // the rows are read while the file is written: the count is known now
+            $datacount = $this->exportAction->getCount();
 
-        if ($datacount == 0 && boolval(array_get($options, 'breakIfEmpty', false))) {
+            if ($datacount == 0 && boolval(array_get($options, 'breakIfEmpty', false))) {
+                return [
+                    'status' => 1,
+                    'message' => exmtrans('common.message.notfound'),
+                ];
+            }
+
+            /** @phpstan-ignore-next-line */
+            $formatObj->saveAsFile($options['dirpath'], $files);
+
             return [
-                'status' => 1,
-                'message' => exmtrans('common.message.notfound'),
+                'status' => 0,
+                'message' => exmtrans('command.export.success_message', $options['dirpath']),
+                'dirpath' => $options['dirpath'],
             ];
+        } finally {
+            // also after a refusal or an exception: the process can go on with other work
+            ExportMemory::end();
         }
-
-        /** @phpstan-ignore-next-line */
-        $formatObj->saveAsFile($options['dirpath'], $files);
-        ExportMemory::end();
-
-        return [
-            'status' => 0,
-            'message' => exmtrans('command.export.success_message', $options['dirpath']),
-            'dirpath' => $options['dirpath'],
-        ];
     }
 
     /**

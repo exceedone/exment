@@ -188,6 +188,61 @@ class ExportXlsxSizeLimitTest extends FeatureTestBase
         }
     }
 
+    /**
+     * What is kept for the case that the memory runs out (ExportMemory) ends with the export: after a refusal, an
+     * exception and a file. The process can go on with other work (a queue worker).
+     */
+    public function testNothingIsKeptAfterTheExport(): void
+    {
+        config(['exment.export_xlsx_max_cells' => 10]);
+        $error = new \RuntimeException('Allowed memory size of 1 bytes exhausted');
+        foreach (['export', 'exportBackground'] as $method) {
+            // 100 rows: refused; 1 row: started, and the rows cannot be read
+            foreach ([100 => ExportTooLargeException::class, 1 => \LogicException::class] as $rows => $class) {
+                $action = new class ($rows, $error) {
+                    /** @var string|null */
+                    public $during;
+
+                    public function __construct(protected int $rows, protected \Throwable $error)
+                    {
+                    }
+
+                    /** @return array<int, int> */
+                    public function estimateSize(): array
+                    {
+                        $this->during = DataImportExport\ExportMemory::message($this->error);
+                        return [$this->rows, 2];
+                    }
+
+                    public function filebasename(): string
+                    {
+                        return 'test';
+                    }
+
+                    /** @return array<int, mixed> */
+                    public function datalist(): array
+                    {
+                        throw new \LogicException('the rows');
+                    }
+                };
+                $service = (new DataImportExport\DataImportExportService())->exportAction($action)->format('xlsx');
+                $thrown = null;
+                try {
+                    $method === 'export' ? $service->export() : $service->exportBackground(['dirpath' => 'not-used']);
+                } catch (\Exception $e) {
+                    $thrown = $e;
+                }
+                $this->assertInstanceOf($class, $thrown, "$method $rows");
+                $this->assertStringContainsString('CSV', strval($action->during), "$method $rows");
+                $this->assertNull(DataImportExport\ExportMemory::message($error), "$method $rows");
+            }
+        }
+
+        config(['exment.export_xlsx_max_cells' => 0]);
+        $this->assertSame(0, $this->exportBackground($this->table(), 'xlsx')['status']);
+        $this->assertNull(DataImportExport\ExportMemory::message($error));
+    }
+
     public function testAnXlsxUnderTheLimitIsExported(): void
     {
         $result = $this->exportBackground($this->table(), 'xlsx');
