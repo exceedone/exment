@@ -144,6 +144,8 @@ test('the last field says how many files are sent, for this time only', { skip }
         el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
     } });
     assert.equal(value, 'files:20');
+    // sent again at once (held and sent on by another script): not the number of the time before
+    form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(form.querySelector('[name=_exment_end]').value, '1');
 });
