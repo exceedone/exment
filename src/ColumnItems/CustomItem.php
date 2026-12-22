@@ -964,7 +964,12 @@ abstract class CustomItem implements ItemInterface
      */
     protected function getOriginalValue()
     {
-        return array_get($this->custom_value->getOriginal(), 'value.' . $this->custom_column->column_name);
+        $name = $this->custom_column->column_name;
+        // a table without the JSON copy of the single-valued columns: from its typed columns (CustomValue::loadedValue)
+        if ($this->custom_value instanceof CustomValue && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_value->custom_table)) {
+            return array_get($this->custom_value->loadedValue(), $name);
+        }
+        return array_get($this->custom_value->getOriginal(), 'value.' . $name);
     }
 
     // @phpstan-ignore-next-line
