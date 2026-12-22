@@ -476,7 +476,7 @@ final class ValuePath
                 continue;
             }
             if ($copy) {
-                $out[$key] = static::normalDate($path->type, $value);
+                $out[$key] = $value;
             }
             $out[$path->typedKey()] = $projection->typed()[PhysicalNaming::stagingColumn($path->column)];
             $of = $path->qualifier ?? '';
@@ -681,7 +681,6 @@ final class ValuePath
             // as PDO sends it
             $value = (string)$value;
         }
-        $value = static::normalDate($this->type, $value);
         $this->assertNotPlain($value);
         $name = (string)$this->column->column_name;
         $projection = Projection::ofColumn($this->column, [$name => $value]);
@@ -796,22 +795,6 @@ final class ValuePath
             $out[$i] = array_merge($row, $stored);
         }
         return $out;
-    }
-
-    /**
-     * A date written in another way (2027/2/1, 2027/02/01 10:00) in the form a save gives it, when the typed column would
-     * not hold it as it is. For `value-><column>`; in a whole `value` it is kept as it is written (value_original), so a
-     * value read and written back is the same.
-     *
-     * @param mixed $value
-     * @return mixed
-     */
-    private static function normalDate(string $type, $value)
-    {
-        if (!is_string($value) || !in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME], true) || CellConverter::convertAs($type, $value)->typed() !== null) {
-            return $value;
-        }
-        return TypedComparison::equalTo($type, $value) ?? $value;
     }
 
     /**
