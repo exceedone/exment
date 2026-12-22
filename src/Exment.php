@@ -167,18 +167,20 @@ class Exment
         // the form of a record that exists, cut (max_input_vars): the field that says it is an update is
         // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
         $message = null;
+        $isEndMissing = false;
         if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException) {
             $message = function () use ($request) {
                 return \Exceedone\Exment\Services\InputCut::messageTooLarge($request);
             };
         } elseif ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && !is_null($cause = \Exceedone\Exment\Services\InputCut::cause($request))) {
+            $isEndMissing = $cause === \Exceedone\Exment\Services\InputCut::FIELDS;
             $message = function () use ($request, $cause) {
                 return \Exceedone\Exment\Services\InputCut::message($request, $cause);
             };
         }
         if (!is_null($message)) {
-            $answer = function ($request) use ($message) {
-                return $this->inputCutResponse($request, $message);
+            $answer = function ($request) use ($message, $isEndMissing) {
+                return $this->inputCutResponse($request, $message, $isEndMissing);
             };
             if ($this->isApiEndpoint()) {
                 return $answer($request);
@@ -292,9 +294,10 @@ class Exment
      *
      * @param \Illuminate\Http\Request $request
      * @param \Closure(): string $message made when the language of the user is set
+     * @param bool $isEndMissing whether fields are missing in what arrived
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
-    public function inputCutResponse($request, \Closure $message)
+    public function inputCutResponse($request, \Closure $message, bool $isEndMissing = false)
     {
         $isApi = $this->isApiEndpoint();
         if (!$isApi) {
@@ -304,17 +307,23 @@ class Exment
         if ($isApi || (!$request->pjax() && ($request->ajax() || $request->expectsJson()))) {
             return response()->json(['result' => false, 'message' => $message, 'toastr' => $message, 'errors' => []], 413);
         }
-        admin_error(exmtrans('common.error'), $message);
         $input = static::inputToKeep(\Exceedone\Exment\Services\InputCut::inputToKeep($request->all()));
         if ($this->isPublicFormEndpoint()) {
             $public_form = PublicForm::getPublicFormByRequest();
-            return ($public_form ? redirect($public_form->getUrl()) : back())->withInput($input);
+            $response = ($public_form ? redirect($public_form->getUrl()) : back())->withInput($input);
+        } else {
+            // another form (permissions, settings) is shown as it is saved: with a part of what was sent, the
+            // next save would take away the rest
+            $form = \Exceedone\Exment\Services\InputCut::formUrl($request);
+            // the login is checked after this: what somebody else sends is not kept
+            $response = $form && $this->isLoggedIn() ? redirect($form)->withInput($input) : null;
         }
-        // another form (permissions, settings) is shown as it is saved: with a part of what was sent, the
-        // next save would take away the rest
-        $form = \Exceedone\Exment\Services\InputCut::formUrl($request);
-        // the login is checked after this: what somebody else sends is not kept
-        return $form && $this->isLoggedIn() ? redirect($form)->withInput($input) : back();
+        if (isset($response) && $isEndMissing) {
+            $space = in_array(app()->getLocale(), ['ja', 'zh_CN'], true) ? '' : ' ';
+            $message .= $space . exmtrans('error.input_cut_kept');
+        }
+        admin_error(exmtrans('common.error'), $message);
+        return $response ?? back();
     }
 
     /**

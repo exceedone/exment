@@ -20,6 +20,6 @@ class RefuseCutInput
         $cause = InputCut::cause($request);
         return is_null($cause) ? $next($request) : \Exment::inputCutResponse($request, function () use ($request, $cause) {
             return InputCut::message($request, $cause);
-        });
+        }, $cause === InputCut::FIELDS);
     }
 }
