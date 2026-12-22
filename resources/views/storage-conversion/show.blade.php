@@ -307,7 +307,11 @@
     </div>
     <div class="box-body sc-actions">
         {{-- advice, not a condition: the saves stay right during a conversion; a plugin that writes the database itself may not --}}
-        <p class="text-muted" id="sc-convert-when-quiet"><i class="fa fa-clock-o"></i> {{ exmtrans('storage_conversion.convert_when_quiet') }}</p>
+        {{-- while the table can still be converted; the maintenance mode stops the queue by default (MaintenanceMode stop_queue), and the steps run on the queue --}}
+        @if(!in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true))
+        <p class="text-muted" id="sc-convert-when-quiet"><i class="fa fa-clock-o"></i> {{ exmtrans('storage_conversion.convert_when_quiet') }}
+            {{ exmtrans('storage_conversion.convert_when_quiet_queue', ['label' => exmtrans('maintenance.stop_queue')]) }}</p>
+        @endif
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}
