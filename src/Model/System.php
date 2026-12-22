@@ -542,7 +542,7 @@ class System extends ModelBase
      *
      * @param string $key
      * @param string $class
-     * @return array{class: class-string<\Illuminate\Support\Collection<int|string, \Illuminate\Database\Eloquent\Model>>, rows: array<int|string, array<string, mixed>>}|null
+     * @return array{class: class-string, rows: array<int|string, array<string, mixed>>}|null
      */
     public static function cachedModelRows(string $key, string $class): ?array
     {

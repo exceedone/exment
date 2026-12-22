@@ -32,7 +32,7 @@ class LazyRecords
     /**
      * The class of the collection of all the records.
      *
-     * @var class-string<Collection<int|string, Model>>
+     * @var class-string
      */
     protected $collectionClass;
 
@@ -56,7 +56,7 @@ class LazyRecords
     /**
      * @param Model $model a model of the class of the records
      * @param array<int|string, array<string, mixed>> $rows the attributes as the database gave them
-     * @param class-string<Collection<int|string, Model>> $collectionClass
+     * @param class-string $collectionClass
      */
     public function __construct(Model $model, array $rows, string $collectionClass)
     {
@@ -132,7 +132,9 @@ class LazyRecords
             foreach (array_keys($this->rows) as $key) {
                 $models[$key] = $this->model($key);
             }
-            $this->all = new $this->collectionClass($models);
+            /** @var Collection<int|string, Model> $all */
+            $all = new $this->collectionClass($models);
+            $this->all = $all;
         }
         return $this->all;
     }

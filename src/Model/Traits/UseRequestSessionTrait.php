@@ -127,13 +127,15 @@ trait UseRequestSessionTrait
         // the rows are read, and only the records asked for are made models
         $lazy = static::lazyRecords($func, $key);
         if (isset($lazy) && $lazy->canIndex($fields)) {
-            return collect($lazy->find($fields, static::recordIndexValue(null, $fields, $values), function (array $row) use ($fields) {
+            /** @var array<int, static> $found */
+            $found = $lazy->find($fields, static::recordIndexValue(null, $fields, $values), function (array $row) use ($fields) {
                 $rowValues = [];
                 foreach ($fields as $field) {
                     $rowValues[] = $row[$field] ?? null;
                 }
                 return static::recordIndexValue(null, $fields, $rowValues);
-            }));
+            });
+            return collect($found);
         }
 
         $getRecords = function () use ($lazy) {

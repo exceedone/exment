@@ -277,10 +277,13 @@ class RelationTable
 
         // get select tables custom columns.
         // (found by their type: the other columns of the site are not read as models)
-        $custom_columns = collect(ColumnType::COLUMN_TYPE_SELECT_TABLE())->reduce(function ($columns, $column_type) {
-            return $columns->union(CustomColumn::recordsBy(['column_type'], [$column_type]));
-        }, collect())->sortKeys()
-        ->filter(function ($custom_column) use ($custom_table, $options) {
+        $select_columns = [];
+        foreach (ColumnType::COLUMN_TYPE_SELECT_TABLE() as $column_type) {
+            $select_columns += CustomColumn::recordsBy(['column_type'], [$column_type])->all();
+        }
+        // in the order of all the columns
+        ksort($select_columns);
+        $custom_columns = collect($select_columns)->filter(function ($custom_column) use ($custom_table, $options) {
             if (!ColumnType::isSelectTable($custom_column)) {
                 return false;
             }

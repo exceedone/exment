@@ -178,19 +178,21 @@ class LazyRecordsTest extends UnitTestBase
         $this->useCache($useCache);
         $column = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->custom_columns_cache->first();
         $before = $column->column_view_name;
+        $name = fn ($id): string => strval(CustomColumn::getEloquent($id)->column_view_name);
         try {
             $column->column_view_name = 'lazy changed';
             $column->save();
-            $this->assertSame('lazy changed', CustomColumn::getEloquent($column->id)->column_view_name);
+            $this->assertSame('lazy changed', $name($column->id));
             // the next request, from the store or the database
             System::clearRequestSession();
             CustomColumn::allRecordsCache();
             System::clearRequestSession();
-            $this->assertSame('lazy changed', CustomColumn::getEloquent($column->id)->column_view_name);
+            $this->assertSame('lazy changed', $name($column->id));
         } finally {
-            CustomColumn::query()->findOrFail($column->id)->update(['column_view_name' => $before]);
+            $column->column_view_name = $before;
+            $column->save();
         }
-        $this->assertSame($before, CustomColumn::getEloquent($column->id)->column_view_name);
+        $this->assertSame($before, $name($column->id));
 
         // one key forgotten: the rows with it
         System::clearCache(sprintf(Define::SYSTEM_KEY_SESSION_ALL_RECORDS, CustomColumn::getTableName()));
