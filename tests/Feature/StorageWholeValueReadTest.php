@@ -185,4 +185,44 @@ class StorageWholeValueReadTest extends FeatureTestBase
         $this->assertCount(5, $queries);
         $this->assertStringNotContainsString('json_merge_patch', implode("\n", $queries));
     }
+
+    /** `*` gives a row of the shape it has on a JSON table; a typed column is given when it is named. */
+    public function testEveryColumnIsTheOnesOfAJsonTable(): void
+    {
+        $tables = $this->tables();
+        $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('code', $tables['only']));
+        // the names of the index columns are of each table
+        $keys = '$k = fn ($r) => array_values(array_filter(array_keys((array)$r), fn ($n) => !str_starts_with($n, "column_")));';
+        $reads = [
+            'first' => $keys . 'return $k(\DB::table($db)->where("id", 1)->first());',
+            'get' => $keys . 'return $k(\DB::table($db)->select("*")->get()->first());',
+            'alias' => $keys . 'return $k(\DB::table("$db as t")->select("t.*")->first());',
+            'join' => $keys . 'return $k(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->select("a.*", "b.suuid as other")->first());',
+            'join of both' => $keys . 'return $k(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->select("a.*", "b.*")->first());',
+            'cursor' => $keys . 'foreach (\DB::table($db)->cursor() as $r) { return $k($r); } return null;',
+            'join value' => 'return json_decode(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->where("a.id", 1)->select("a.*")->first()->value, true)["code"];',
+            'whole row written back' => '$r = array_filter((array)\DB::table($db)->where("id", 1)->first(), fn ($n) => !str_starts_with($n, "column_"), ARRAY_FILTER_USE_KEY); $v = json_decode($r["value"], true); $v["code"] = "back"; $r["value"] = json_encode($v); \DB::table($db)->where("id", 1)->update($r); $r["id"] = 20; $r["suuid"] = "c20"; \DB::table($db)->insert($r); $d = json_decode(\DB::table($db)->where("id", 20)->value("value"), true); ksort($d); return $d;',
+        ];
+        foreach ($reads as $label => $body) {
+            $json = $this->asPlugin($body, getDBTableName($tables['json']));
+            $this->assertNotEmpty($json, $label);
+            foreach (['copy', 'only'] as $kind) {
+                $this->assertSame($json, $this->asPlugin($body, getDBTableName($tables[$kind])), "$label ($kind)");
+            }
+        }
+        $shown = array_map(fn ($table) => $this->shown($table), $tables);
+        $this->assertEquals($shown['json'], $shown['copy']);
+        $this->assertEquals($shown['json'], $shown['only']);
+
+        $db = getDBTableName($tables['only']);
+        $row = (array)$this->asPlugin('return \DB::table($db)->select("*", "' . $pcol . '")->where("id", 2)->first();', $db);
+        $this->assertSame('B "q" \\ 日😀', $row[$pcol]);
+        // a column added while the plugin runs
+        $name = $this->asPlugin('\DB::table($db)->first(); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->string("zz_added")->nullable()); $r = array_key_exists("zz_added", (array)\DB::table($db)->first()); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->dropColumn("zz_added")); return $r;', $db);
+        $this->assertTrue($name);
+        // Exment itself, a model, a subquery and an "insert ... select": as before
+        $this->assertArrayHasKey($pcol, (array)DB::table($db)->first());
+        $this->assertArrayHasKey($pcol, $this->asPlugin('return \Exceedone\Exment\Model\CustomTable::getEloquent("' . $tables['only']->table_name . '")->getValueModel()->query()->first()->getAttributes();', $db));
+        $this->assertSame(1, $this->asPlugin('return \DB::query()->fromSub(\DB::table($db)->select("*"), "s")->where("' . $pcol . '", "back")->where("id", 1)->count();', $db));
+    }
 }

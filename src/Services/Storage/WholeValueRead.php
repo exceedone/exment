@@ -18,6 +18,8 @@ use Illuminate\Database\Query\Expression;
  * that is stored, with each typed column as the text the JSON copy would have (ValuePath::text()) and value_original. An
  * encrypted column stays encrypted, as in the copy.
  *
+ * A `*` (or `a.*`) of a table with typed columns, with the JSON copy or without, gives the columns of Exment 7.
+ *
  * Not completed: `value` in an expression or in a subquery, with group by or union, `*` of a query with a join (name
  * `a.value`), the query of a model by getQuery() (toBase() is), and code without a class (tinker). MySQL / MariaDB. Off with EXMENT_STORAGE_VALUE_PATH=false.
  */
@@ -45,18 +47,45 @@ final class WholeValueRead
         $out = [];
         foreach ($columns as $i => $column) {
             [, $qualifier, $as, $all] = $at[$i] ?? [null, null, null, null];
-            // two tables may have `value` in a `*`
-            $table = !isset($at[$i]) || ($all !== null && !empty($query->joins)) ? null : ValuePath::tableIn($query, $qualifier);
-            if ($table === null || $all !== null) {
+            if (!isset($at[$i])) {
                 $out[] = $column;
-            }
-            if ($table !== null) {
-                $found = true;
-                // after a `*`: the last column of a name is the one of the row
-                $out[] = self::expression($query, $table, $qualifier, $as ?? 'value');
+            } elseif ($all === null) {
+                $table = ValuePath::tableIn($query, $qualifier);
+                $found = $found || $table !== null;
+                $out[] = $table === null ? $column : self::expression($query, $table, $qualifier, $as ?? 'value');
+            } else {
+                // two tables may have columns of the same name in a `*`
+                $table = $qualifier === null && !empty($query->joins) ? null : ValuePath::tableIn($query, $qualifier, true);
+                $found = $found || $table !== null;
+                array_push($out, ...($table === null ? [$column] : self::everyColumn($query, $table, $qualifier)));
             }
         }
         return $found && self::askedByTheSite() ? $out : null;
+    }
+
+    /**
+     * The columns of a `*` as Exment 7 has them: by name, without the typed columns and value_original (the values are in
+     * `value`; named in a select they are given as any other). They made a row about 1.7 times as large.
+     *
+     * @return array<int, mixed>
+     */
+    private static function everyColumn(Builder $query, CustomTable $table, ?string $qualifier): array
+    {
+        $of = $qualifier === null ? '' : $qualifier . '.';
+        $names = SchemaColumns::listing(getDBTableName($table));
+        if (count($names) === 0) {
+            return [$of . '*'];
+        }
+        $whole = ShadowlessQuery::appliesTo($table);
+        $columns = [];
+        foreach ($names as $name) {
+            if ($whole && strtolower($name) === 'value') {
+                $columns[] = self::expression($query, $table, $qualifier, 'value');
+            } elseif (!PhysicalNaming::isInternalAttribute($name)) {
+                $columns[] = $of . $name;
+            }
+        }
+        return $columns;
     }
 
     /** Whether the code that made the query is a class of the site: the first on the stack behind the query builder. */
