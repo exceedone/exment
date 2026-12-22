@@ -1091,7 +1091,7 @@ class PhysicalSchemaManager
      *
      * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
      */
-    public function addIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    public function addIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column, bool $fromJson = false): void
     {
         $db_table_name = getDBTableName($table);
         $name = PhysicalNaming::virtualColumn($column);
@@ -1103,6 +1103,10 @@ class PhysicalSchemaManager
         }
         $prefixed = $connection->getTablePrefix() . $db_table_name;
         $sqls = array_values($grammar->compileAlterIndexColumn($prefixed, $name, $index, (string)$column->column_name, $column));
+        if (!$fromJson && self::sortColumnFromTyped($table, $column)) {
+            // a long text of a table without the JSON copy: from its typed column, to sort by (PhysicalTextSearch::sortKey)
+            $sqls[0] = "alter table {$prefixed} add " . PhysicalTextSearch::sortColumnDefinition($column);
+        }
         try {
             foreach ($sqls as $i => $sql) {
                 // the first statement adds the column, the next ones its index (MySQL / MariaDB)
@@ -1122,6 +1126,77 @@ class PhysicalSchemaManager
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
+    }
+
+    /**
+     * Whether the index column of $column is to be made from its typed column: a long text with the search index
+     * (PhysicalTextSearch::sortsByIndexColumn) of a table without the JSON copy, on MySQL / MariaDB.
+     */
+    private static function sortColumnFromTyped(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        if (!PhysicalTextSearch::sortsByIndexColumn($column) || !in_array(static::driverFamily(), ['mysql', 'mariadb'], true)) {
+            return false;
+        }
+        return in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true);
+    }
+
+    /**
+     * The index column of a long text column made from its typed column where it is still made from the JSON (a table whose
+     * JSON copy was taken out, a table made before). Idempotent. Returns whether it was made now.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function ensureSortColumn(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        if (!self::sortColumnFromTyped($table, $column)) {
+            return false;
+        }
+        $db_table_name = getDBTableName($table);
+        $name = PhysicalNaming::virtualColumn($column);
+        $live = $this->liveColumn($db_table_name, $name);
+        if ($this->liveColumn($db_table_name, PhysicalNaming::stagingColumn($column)) === null || ($live !== null && empty($live['generation']))) {
+            return false;
+        }
+        if ($live !== null && PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+            // stopped between the column and its index (a lock wait that ended, a killed process): the index alone
+            if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, "index_$name")) {
+                return false;
+            }
+        } else {
+            $this->dropIndexColumnDdl($table, $column);
+        }
+        $this->addIndexColumnDdl($table, $column);
+        return true;
+    }
+
+    /**
+     * The index columns made from a typed column made from the JSON again, before the JSON is written back and the typed
+     * columns can go (StorageTransitions::startRehydrate). Nothing sorts by them until then (the typed column does). One
+     * that is not there (stopped between the drop and the add) is made too: a JSON table would make it when a user asks.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function restoreIndexColumns(CustomTable $table): void
+    {
+        $db_table_name = getDBTableName($table);
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            if (!boolval($column->index_enabled)) {
+                continue;
+            }
+            $live = $this->liveColumn($db_table_name, PhysicalNaming::virtualColumn($column));
+            if ($live !== null && self::madeFromTyped($live)) {
+                $this->dropIndexColumnDdl($table, $column);
+            }
+            // each statement is skipped when its object is there
+            $this->addIndexColumnDdl($table, $column, true);
+        }
+    }
+
+    /** @param array<string, mixed> $live a column of the schema builder */
+    private static function madeFromTyped(array $live): bool
+    {
+        return strpos(strval($live['generation']['expression'] ?? ''), PhysicalNaming::STAGING_PREFIX) !== false;
     }
 
     /**
@@ -1185,6 +1260,17 @@ class PhysicalSchemaManager
         $index = PhysicalNaming::STAGING_INDEX_PREFIX . $suuid;
         try {
             $schema = DB::connection()->getSchemaBuilder();
+            // the index column made from it first: the database refuses to drop a column another one is made from. A column
+            // that stays gets a new one after its save (CustomColumn::alterColumn).
+            $virtual = PhysicalNaming::VIRTUAL_PREFIX . $suuid;
+            $made = $this->liveColumn($db_table_name, $virtual);
+            if ($made !== null && self::madeFromTyped($made)) {
+                DdlLockTimeout::run(function () use ($schema, $db_table_name, $virtual) {
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($virtual) {
+                        $blueprint->dropColumn($virtual);
+                    });
+                });
+            }
             foreach ($schema->getIndexes($db_table_name) as $i) {
                 if ((string)$i['name'] === $index) {
                     DdlLockTimeout::run(function () use ($schema, $db_table_name, $index) {
