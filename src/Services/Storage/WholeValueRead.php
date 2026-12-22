@@ -88,6 +88,21 @@ final class WholeValueRead
         return $columns;
     }
 
+    /**
+     * The database does not know a column of the select made here: read the columns of the tables again (they were
+     * changed by another process while this one runs).
+     *
+     * @return bool whether a list is another one now, so that the select is worth making again
+     */
+    public static function readColumnsAgain(Builder $query): bool
+    {
+        $changed = false;
+        foreach (ValuePath::typedTablesOf($query) as $dbTable) {
+            $changed = SchemaColumns::readAgain($dbTable) || $changed;
+        }
+        return $changed;
+    }
+
     /** Whether the code that made the query is a class of the site: the first on the stack behind the query builder. */
     private static function askedByTheSite(): bool
     {
@@ -101,7 +116,7 @@ final class WholeValueRead
         return false;
     }
 
-    /** @var \WeakMap<object, array<string, string>>|null the SQL by the collection of columns of the table (as Projection::plan) */
+    /** @var \WeakMap<object, array<string, array{0: array<int, string>, 1: string}>>|null the SQL, with the columns of the database it was made for, by the collection of columns of the table (as Projection::plan) */
     private static $sql = null;
 
     /** @return Expression<float|int|literal-string> */
@@ -111,12 +126,13 @@ final class WholeValueRead
         $columns = $table->custom_columns_cache;
         $kept = self::$sql[$columns] ?? [];
         $of = $qualifier === null ? '' : $qualifier . '.';
-        if (!isset($kept[$of])) {
-            $kept[$of] = self::sql($query, $table, $of);
+        $listing = SchemaColumns::listing(getDBTableName($table));
+        if (($kept[$of][0] ?? null) !== $listing) {
+            $kept[$of] = [$listing, self::sql($query, $table, $of)];
             self::$sql[$columns] = $kept;
         }
         /** @phpstan-ignore argument.type (names quoted by the grammar, the names of the columns as literals) */
-        return new Expression($kept[$of] . ' as ' . $query->getGrammar()->wrap($as));
+        return new Expression($kept[$of][1] . ' as ' . $query->getGrammar()->wrap($as));
     }
 
     private static function sql(Builder $query, CustomTable $table, string $of): string

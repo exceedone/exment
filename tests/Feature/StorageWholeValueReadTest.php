@@ -225,4 +225,62 @@ class StorageWholeValueReadTest extends FeatureTestBase
         $this->assertArrayHasKey($pcol, $this->asPlugin('return \Exceedone\Exment\Model\CustomTable::getEloquent("' . $tables['only']->table_name . '")->getValueModel()->query()->first()->getAttributes();', $db));
         $this->assertSame(1, $this->asPlugin('return \DB::query()->fromSub(\DB::table($db)->select("*"), "s")->where("' . $pcol . '", "back")->where("id", 1)->count();', $db));
     }
+
+    /** A column dropped by another process while a job runs: read again, once, not an error. */
+    public function testAListOfColumnsThatIsOldIsReadAgain(): void
+    {
+        $table = $this->tables()['only'];
+        $db = getDBTableName($table);
+        $config = DB::connection()->getConfig();
+        $other = new \PDO("mysql:host={$config['host']};port={$config['port']};dbname={$config['database']}", $config['username'], $config['password'], [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        $empty = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('empty', $table));
+        $decode = '$c = fn ($v) => json_decode($v, true)["code"];';
+        $reads = [
+            'get(*)' => 'return $c(\DB::table($db)->where("id", 1)->get(["*"])->first()->value);',
+            'get(value)' => 'return $c(\DB::table($db)->where("id", 1)->get(["value"])->first()->value);',
+            'cursor' => '$o = []; foreach (\DB::table($db)->orderBy("id")->cursor() as $r) { $o[] = $r->id; } return [$o, $c(\DB::table($db)->where("id", 1)->cursor()->first()->value)];',
+            'in a transaction' => 'return \DB::transaction(fn () => $c(\DB::table($db)->where("id", 1)->lockForUpdate()->first()->value));',
+        ];
+        try {
+            // a column of the table that is no typed column, and a typed column without values
+            foreach (['zz_gone' => 'varchar(10) null', $empty => 'mediumtext null'] as $name => $type) {
+                foreach ($reads as $label => $body) {
+                    if ($name === 'zz_gone') {
+                        $other->exec("alter table `$db` add `$name` $type");
+                    }
+                    \Exceedone\Exment\Services\SchemaColumns::changed();
+                    $before = $this->asPlugin($decode . $body, $db);
+                    $this->assertContains($name, \Exceedone\Exment\Services\SchemaColumns::listing($db));
+                    $other->exec("alter table `$db` drop column `$name`");
+                    $this->assertContains($name, \Exceedone\Exment\Services\SchemaColumns::listing($db), 'the list of this process is old');
+                    $this->assertSame($before, $this->asPlugin($decode . $body, $db), "$label, $name");
+                    if ($label !== 'get(value)' || $name === $empty) {
+                        $this->assertNotContains($name, \Exceedone\Exment\Services\SchemaColumns::listing($db), "$label, $name");
+                    }
+                    if ($name !== 'zz_gone') {
+                        $other->exec("alter table `$db` add `$name` $type");
+                    }
+                }
+            }
+            // a mistake of the query itself is its own error, once
+            \Exceedone\Exment\Services\SchemaColumns::changed();
+            $this->asPlugin('return \DB::table($db)->first();', $db);
+            try {
+                $this->asPlugin('return \DB::table($db)->where("no_such_column", 1)->get();', $db);
+                $this->fail('the error of the query');
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $this->assertStringContainsString('no_such_column', $ex->getMessage());
+                $this->assertStringNotContainsString('json_merge_patch', $ex->getMessage(), 'as it was written');
+            }
+        } finally {
+            foreach (["drop column `zz_gone`", "add `$empty` mediumtext null"] as $change) {
+                try {
+                    $other->exec("alter table `$db` $change");
+                } catch (\PDOException $ex) {
+                    // as it should be already
+                }
+            }
+            \Exceedone\Exment\Services\SchemaColumns::changed();
+        }
+    }
 }

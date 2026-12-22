@@ -175,6 +175,16 @@ final class ValuePath
         return static::tableOf($qualifier, [$query], fn (string $dbTable) => $orWithCopy ? static::withTypedColumns($dbTable) : static::withoutCopy($dbTable));
     }
 
+    /**
+     * The names of the value tables with typed columns a query reads (its from and its joins).
+     *
+     * @return array<int, string>
+     */
+    public static function typedTablesOf(Builder $query): array
+    {
+        return array_values(array_unique(array_filter(array_column(static::namesOf($query), 1), fn ($name) => static::withTypedColumns($name) !== null)));
+    }
+
     /** The value table of the from of a query (`exm__x`, `exm__x as a`), or null. */
     public static function fromTable(Builder $query): ?CustomTable
     {
