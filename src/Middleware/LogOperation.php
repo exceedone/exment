@@ -128,6 +128,10 @@ class LogOperation extends BaseLogOperation
         if ($request->is(ltrim(admin_base_path('safety/answer'), '/'))) {
             return true;
         }
+        // the signed urls of the files when they are off: a 404 as an address that is not there
+        if (!\Exceedone\Exment\Controllers\FileController::fileUrlsBatchOn() && $request->is(ltrim(admin_base_path('files/urls'), '/'))) {
+            return true;
+        }
         // the log of the browsers is a log itself (ISS02904)
         if ($request->is(ltrim(admin_base_path('webapi/browser_log'), '/'))) {
             return true;

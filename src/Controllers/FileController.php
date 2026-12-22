@@ -1040,14 +1040,25 @@ class FileController extends AdminControllerBase
 
         return in_array(strtolower($ext), $inlines);
     }
+
+    /**
+     * Whether POST <admin>/files/urls answers: exment.file_urls_batch (EXMENT_FILE_URLS_BATCH; its
+     * default is in config/exment.php only). Off: a plain 404 (nothing read, signed or logged), and
+     * the pages ask /files/<uuid> as before. "false", "0" and "off" written as text are off too.
+     */
+    public static function fileUrlsBatchOn(): bool
+    {
+        return filter_var(config('exment.file_urls_batch'), FILTER_VALIDATE_BOOLEAN);
+    }
+
     /**
      * POST <admin>/files/urls (exment.files_urls): the signed urls of many pictures in one request.
      *
-     * Request {"files": ["<uuid>", "<table>/<file name>", ...]}, at most exment.file_urls_max.
+     * Request {"files": ["<uuid>", ...]} ("<uuid>.<extension>" too), at most exment.file_urls_max.
      * Answer 200 {"urls": {"<as asked>": {"url": "https://...", "expires_in": <seconds>}}}.
      *
-     * Each file is checked as on /files/<uuid> (authorizeFileView()). A file that is not there,
-     * that the user may not see, that is asked under another table, that is not a picture, that is
+     * Each file is checked as on /files/<uuid> (authorizeFileView()). A file that is not there (or
+     * asked in another form than a uuid), that the user may not see, that is not a picture, that is
      * only sent from here (FileSending, batchKeepsHere()) or whose disk does not sign urls is left out of
      * the answer, the same for all of these: the page uses /files/<uuid> for it as before.
      * The rows are read from the database for this request only; nothing is kept between requests.
@@ -1057,7 +1068,7 @@ class FileController extends AdminControllerBase
      */
     public function urls(Request $request)
     {
-        if (!boolval(config('exment.file_urls_batch', true))) {
+        if (!static::fileUrlsBatchOn()) {
             abort(404);
         }
 
@@ -1068,7 +1079,7 @@ class FileController extends AdminControllerBase
         }
         foreach ($asked as $one) {
             if (!is_string($one) || $one === '' || strlen($one) > static::FILE_URLS_KEY_MAX) {
-                return static::noStore(response()->json(['message' => 'files: each one a uuid or "<table>/<file name>"'], 422));
+                return static::noStore(response()->json(['message' => 'files: each one the uuid of a file'], 422));
             }
         }
         $asked = array_values(array_unique($asked));
@@ -1094,7 +1105,7 @@ class FileController extends AdminControllerBase
         return static::noStore(response()->json(['urls' => (object) $urls]));
     }
 
-    /** The longest file asked (a table name, a slash and a file name). */
+    /** The longest value of the list (a uuid and an extension, with room). */
     protected const FILE_URLS_KEY_MAX = 300;
 
     /**
@@ -1109,9 +1120,9 @@ class FileController extends AdminControllerBase
 
     /**
      * The File rows of the files asked, in one query, read from the database (never from a cache:
-     * a deleted or replaced file is seen at once). "<uuid>" (or "<uuid>.<extension>") is the file
-     * of that uuid; "<table>/<name>" is the file of that table only, by its stored name or its uuid
-     * (/files/<table>/<name> finds a file of another table by its uuid; this does not).
+     * a deleted or replaced file is seen at once). Only "<uuid>" or "<uuid>.<extension>": the file
+     * of that uuid. Anything else (a path, a name, "<table>/<name>") is not looked for, as a uuid
+     * that is not there.
      *
      * @param array<int, string> $asked
      * @return array<string, File> as asked => file
@@ -1119,54 +1130,29 @@ class FileController extends AdminControllerBase
     protected static function filesForUrls(array $asked): array
     {
         $wanted = [];
-        $uuids = [];
-        $names = [];
         foreach ($asked as $key) {
-            $parts = explode('/', $key);
-            if (count($parts) > 2) {
+            if (!preg_match('/^([0-9a-fA-F\-]{36})(\.[0-9A-Za-z]{1,16})?$/', $key, $m)) {
                 continue;
             }
-            $table = count($parts) === 2 ? $parts[0] : null;
-            $name = count($parts) === 2 ? $parts[1] : $parts[0];
-            if ($table === '' || !preg_match('/^[0-9a-fA-F\-]{36}(\.[0-9A-Za-z]{1,16})?$/', $name)) {
-                continue;
-            }
-            $uuid = strtolower(substr($name, 0, 36));
-            if (!is_uuid($uuid)) {
-                continue;
-            }
-            $wanted[$key] = [$table, $name, $uuid];
-            $uuids[] = $uuid;
-            if (isset($table)) {
-                $names[] = $name;
+            $uuid = strtolower($m[1]);
+            if (is_uuid($uuid)) {
+                $wanted[$key] = $uuid;
             }
         }
         if (empty($wanted)) {
             return [];
         }
 
-        $rows = File::query()
-            ->where(function ($query) use ($uuids, $names) {
-                $query->whereIn('uuid', array_values(array_unique($uuids)));
-                if (!empty($names)) {
-                    $query->orWhereIn('local_filename', array_values(array_unique($names)));
-                }
-            })
-            ->get();
+        $rows = File::query()->whereIn('uuid', array_values(array_unique($wanted)))->get();
+        $byUuid = [];
+        foreach ($rows as $row) {
+            $byUuid[strtolower(strval($row->uuid))] = $row;
+        }
 
         $found = [];
-        foreach ($wanted as $key => [$table, $name, $uuid]) {
-            foreach ($rows as $row) {
-                if (isset($table)) {
-                    $match = strval($row->local_dirname) === $table
-                        && (strval($row->local_filename) === $name || strtolower(strval($row->uuid)) === $uuid);
-                } else {
-                    $match = strtolower(strval($row->uuid)) === $uuid;
-                }
-                if ($match) {
-                    $found[$key] = $row;
-                    break;
-                }
+        foreach ($wanted as $key => $uuid) {
+            if (isset($byUuid[$uuid])) {
+                $found[$key] = $byUuid[$uuid];
             }
         }
         return $found;

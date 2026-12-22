@@ -883,7 +883,7 @@ class RouteServiceProvider extends ServiceProvider
 
             // the signed urls of many pictures in one request: before files/{uuid}
             $router->post('files/urls', 'FileController@urls')->name('exment.files_urls')
-                ->middleware('throttle:' . max(1, intval(config('exment.file_urls_per_minute', 60))) . ',1,files_urls');
+                ->middleware('throttle:' . max(1, intval(config('exment.file_urls_per_minute', 30))) . ',1,files_urls');
             $router->get('files/{uuid}', 'FileController@download');
             $router->get('files/{tableKey}/{uuid}', 'FileController@downloadTable');
 

@@ -109,12 +109,12 @@ class FileUrlsBatchTest extends FeatureTestBase
         $record = $this->record(static::TABLE_ALL, 'pictures');
         $a = $this->picture($record, 'a.png');
         $b = $this->picture($record, 'b.jpg');
-        $byTable = static::TABLE_ALL . '/' . $b->local_filename;
+        $withExtension = $b->uuid . '.jpg';
 
-        $answer = $this->urls([$a->uuid, $byTable])->assertOk();
+        $answer = $this->urls([$a->uuid, $withExtension])->assertOk();
         $this->assertStringContainsString('no-store', strval($answer->headers->get('Cache-Control')));
         $urls = $answer->json('urls');
-        $this->assertSame([$a->uuid, $byTable], array_keys($urls));
+        $this->assertSame([$a->uuid, $withExtension], array_keys($urls));
         foreach ($urls as $one) {
             $this->assertStringStartsWith('https://storage.example.com/', $one['url']);
             $this->assertSame(FileController::redirectCacheSeconds(), $one['expires_in']);
@@ -149,7 +149,7 @@ class FileUrlsBatchTest extends FeatureTestBase
         $file = $this->picture($open, 'open.png');
         $this->actAs(static::USER_NO_ROLE);
 
-        $this->assertSame([], $this->urls([$file->uuid, static::TABLE_ALL . '/' . $file->local_filename])->assertOk()->json('urls'));
+        $this->assertSame([], $this->urls([$file->uuid, $file->uuid . '.png'])->assertOk()->json('urls'));
         $this->assertFilesGives($file, false);
         $this->assertSame([], $this->storage->signed);
     }
@@ -213,7 +213,7 @@ class FileUrlsBatchTest extends FeatureTestBase
     public function testAFileOfAnotherSiteIsLeftOut(): void
     {
         $other = make_uuid();
-        $this->assertSame([], $this->urls([$other, static::TABLE_ALL . '/' . $other . '.png'])->assertOk()->json('urls'));
+        $this->assertSame([], $this->urls([$other, $other . '.png'])->assertOk()->json('urls'));
         $this->get(admin_url("files/{$other}"))->assertNotFound();
     }
 
@@ -228,17 +228,24 @@ class FileUrlsBatchTest extends FeatureTestBase
     }
 
     /**
-     * "<table>/<name>" is only a file of that table. /files/<table>/<name> finds a file of another
-     * table by its uuid; the entry does not (stricter).
+     * Only uuids: "<table>/<name>" (right or wrong table), the stored name of the file (its own
+     * uuid is another one) and a path are left out, as a uuid that is not there. /files/<table>/<name>
+     * gives the file; the entry does not (stricter).
      */
-    public function testAFileAskedUnderAnotherTableIsLeftOut(): void
+    public function testAnythingButAUuidIsLeftOut(): void
     {
         $file = $this->picture($this->record(static::TABLE_ALL, 'open'), 'open.png');
-        $wrong = static::TABLE_SHARED . '/' . $file->local_filename;
-        $right = static::TABLE_ALL . '/' . $file->local_filename;
-
-        $urls = $this->urls([$wrong, $right, 'no_such_table/' . $file->local_filename])->assertOk()->json('urls');
-        $this->assertSame([$right], array_keys($urls));
+        $asked = [
+            static::TABLE_ALL . '/' . $file->local_filename,
+            static::TABLE_SHARED . '/' . $file->local_filename,
+            static::TABLE_ALL . '/' . $file->uuid,
+            $file->local_filename,
+            $file->path,
+        ];
+        $this->assertNotSame($file->uuid, pathinfo($file->local_filename, PATHINFO_FILENAME));
+        $this->assertSame([], $this->urls($asked)->assertOk()->json('urls'));
+        $this->assertSame([], $this->storage->signed);
+        $this->assertSame([$file->uuid], array_keys($this->urls(array_merge($asked, [$file->uuid]))->json('urls')));
     }
 
     /**
@@ -344,14 +351,35 @@ class FileUrlsBatchTest extends FeatureTestBase
         $this->assertSame("inline; filename*=UTF-8''open.png", last($this->storage->signed)['ResponseContentDisposition']);
     }
 
+    /**
+     * exment.file_urls_batch off: a plain 404, as an address that is not there. No file row read,
+     * nothing signed, no row in the operation log. It is read on each request (the route is there
+     * either way), so a cached config (config:cache) and cached routes keep working.
+     */
     public function testTheSwitchOff(): void
     {
         $file = $this->picture($this->record(static::TABLE_ALL, 'open'), 'open.png');
-        config(['exment.file_urls_batch' => false]);
-        $this->urls([$file->uuid])->assertNotFound();
+        $before = OperationLog::query()->max('id') ?? 0;
+        foreach ([false, 'false', '0', 'off'] as $off) {
+            config(['exment.file_urls_batch' => $off]);
+            $this->assertFalse(FileController::fileUrlsBatchOn());
+            \DB::enableQueryLog();
+            \DB::flushQueryLog();
+            $this->urls([$file->uuid])->assertNotFound();
+            $fileQueries = array_filter(\DB::getQueryLog(), fn ($q) => preg_match('/ from [`"]?files[`"]?/i', $q['query']) === 1);
+            \DB::disableQueryLog();
+            $this->assertSame([], array_values($fileQueries), 'no file row read');
+        }
         $this->assertSame([], $this->storage->signed);
+        $this->assertSame(0, OperationLog::query()->where('id', '>', $before)->count(), 'no row in the operation log');
+        $this->assertNotNull($this->app['router']->getRoutes()->getByName('exment.files_urls'));
         // the pages go on with /files
         $this->assertFilesGives($file, true);
+
+        config(['exment.file_urls_batch' => true]);
+        $this->urls([$file->uuid])->assertOk();
+        // the default is in config/exment.php only (on): changing it there is enough
+        $this->assertStringContainsString("'file_urls_batch' => env('EXMENT_FILE_URLS_BATCH', true),", strval(file_get_contents(dirname(__DIR__, 2) . '/config/exment.php')));
     }
 
     public function testALocalDiskGivesNothing(): void
@@ -414,7 +442,7 @@ class FileUrlsBatchTest extends FeatureTestBase
 
         $without = fn (array $m) => array_values(array_filter($m, fn ($one) => !str_starts_with(strval($one), 'throttle')));
         $this->assertSame($without($files->gatherMiddleware()), $without($urls->gatherMiddleware()));
-        $this->assertContains('throttle:' . max(1, intval(config('exment.file_urls_per_minute', 60))) . ',1,files_urls', $urls->gatherMiddleware());
+        $this->assertContains('throttle:' . max(1, intval(config('exment.file_urls_per_minute', 30))) . ',1,files_urls', $urls->gatherMiddleware());
         $this->assertContains('adminweb', $urls->gatherMiddleware());
         $this->assertContains('admin', $urls->gatherMiddleware());
         $groups = $this->app['router']->getMiddlewareGroups();
@@ -462,7 +490,7 @@ class FileUrlsBatchTest extends FeatureTestBase
 
     public function testTheThrottle(): void
     {
-        $limit = max(1, intval(config('exment.file_urls_per_minute', 60)));
+        $limit = max(1, intval(config('exment.file_urls_per_minute', 30)));
         for ($i = 0; $i < $limit; $i++) {
             $this->urls([])->assertOk();
         }
