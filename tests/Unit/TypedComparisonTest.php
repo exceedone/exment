@@ -20,7 +20,7 @@ class TypedComparisonTest extends UnitTestBase
             [Type::BIGINT, '1 000', null], [Type::BIGINT, '１２', null], [Type::BIGINT, '+5', null], [Type::BIGINT, '10.5', null],
             [Type::BIGINT, 10.5, null], [Type::BIGINT, "10\n", 10], [Type::BIGINT, '12345678901234567890', null],
             [Type::BIGINT, '123456789012345678', 123456789012345678], [Type::BIGINT, '[]', null], [Type::BIGINT, INF, null],
-            [Type::UINT, '3', 3], [Type::UINT, '1,2', null], [Type::UINT, '1,2,3', null], [Type::UINT, '1,', null], [Type::UINT, '3000000000', null], [Type::UINT, '-1', null],
+            [Type::UINT, '3', 3], [Type::UINT, '1,2', null], [Type::UINT, '01', null], [Type::UINT, ' 3', null], [Type::UINT, '3 ', 3], [Type::UINT, '3.0', null], [Type::UINT, 3, 3], [Type::UINT, '1,2,3', null], [Type::UINT, '1,', null], [Type::UINT, '3000000000', null], [Type::UINT, '-1', null],
             [Type::DECIMAL, '12.5', '12.50000000'], [Type::DECIMAL, '12.50', '12.50000000'], [Type::DECIMAL, '12.', '12.00000000'],
             [Type::DECIMAL, '.5', '0.50000000'], [Type::DECIMAL, '1,234.5', '1234.50000000'], [Type::DECIMAL, '-0', '0.00000000'],
             [Type::DECIMAL, '-0.0', '0.00000000'], [Type::DECIMAL, '1e3', '1000.00000000'], [Type::DECIMAL, '1.0E-8', '0.00000001'],

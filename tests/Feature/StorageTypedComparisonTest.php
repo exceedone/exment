@@ -127,8 +127,8 @@ class StorageTypedComparisonTest extends ApiTestBase
         $check('code', '10A', false);
         $check('code', 'abc', false);
         $check('code', '2,000', false);
-        // 1,000 is saved as 1000: found on a typed column, missed by the text of a JSON table (as 7.3)
-        $check('code', '1,000', $kind === 'only');
+        // 1,000 is saved as 1000
+        $check('code', '1,000', true);
         $check('amount', '12.5', true);
         $check('amount', '12.51', false);
         $check('day', '2026-02-28', true);
@@ -337,6 +337,116 @@ class StorageTypedComparisonTest extends ApiTestBase
         }
     }
 
+    // ------------------------------------------------------------------ a reference to one record
+
+    /** the id of a reference is found by its text only ("01" is not 1), in the API and in a filter of a view */
+    #[DataProvider('kinds')]
+    public function testAReferenceIsFoundByItsIdOnly(string $kind): void
+    {
+        [$table, $ids] = $this->references($kind);
+        [$one, $ten] = [$ids[0], $ids[9]];
+        $this->rowOf = [];
+        foreach ([$one, $ten, null] as $k => $id) {
+            $model = $table->getValueModel();
+            $model->setValue(['title' => 'a'] + ($id === null ? [] : ['ref' => $id, 'person' => $k === 0 ? '1' : '10', 'team' => $k === 0 ? '1' : '2']))->save();
+            $this->rowOf[intval($model->id)] = $k;
+        }
+        $table = $this->fresh($table->table_name);
+        $wrong = [];
+        foreach (['ref' => [$one, $ten], 'person' => ['1', '10'], 'team' => ['1', '2']] as $name => [$first, $second]) {
+            foreach ([[$first, [0], [1]], [$second, [1], [0]], ["0$first", [], [0, 1]], ["00$second", [], [0, 1]], ["$first.0", [], [0, 1]], ["$first,$second", [], [0, 1]], ['x', [], [0, 1]]] as [$word, $equal, $not]) {
+                foreach (['eq' => $equal, 'ne' => $not] as $op => $expected) {
+                    [$status, $body] = $this->api($table, 'query-column', 'count=100&q=' . rawurlencode("$name $op " . str_replace(',', ' ', $word)));
+                    $found = $status === 200 ? $this->indexes(array_map(fn ($row) => data_get($row, 'id'), (array)data_get($body, 'data', []))) : $status;
+                    if ($found !== $expected) {
+                        $wrong[] = "$name $op $word: " . json_encode($found) . ', expected ' . json_encode($expected);
+                    }
+                }
+                foreach ([FilterOption::SELECT_EXISTS => $equal, FilterOption::SELECT_NOT_EXISTS => $not] as $option => $expected) {
+                    $query = $table->getValueQuery();
+                    $filter = \Exceedone\Exment\Services\ViewFilter\ViewFilterBase::make($option, $this->column($table, $name)->column_item);
+                    $this->assertNotNull($filter);
+                    /** @phpstan-ignore argument.type (a view gives the query of the model) */
+                    $filter->setFilter($query, [$word]);
+                    if (($found = $this->rows($query)) !== $expected) {
+                        $wrong[] = "$name filter $option $word: " . json_encode($found) . ', expected ' . json_encode($expected);
+                    }
+                }
+            }
+        }
+        $this->assertSame([], $wrong, implode("\n", $wrong));
+    }
+
+    /** several ids in one text are refused for a typed column of one reference, with its name; a value that is there already stays; a JSON table takes them as before */
+    #[DataProvider('kinds')]
+    public function testSeveralIdsAreRefusedForOneReference(string $kind): void
+    {
+        [$table, $ids] = $this->references($kind);
+        $two = $ids[0] . ',' . $ids[1];
+        $url = exment_api_urls('api', 'data', $table->table_name);
+        $headers = ['Authorization' => 'Bearer ' . $this->getAdminAccessToken([ApiScope::VALUE_WRITE])];
+        $db = getDBTableName($table);
+        foreach (['ref' => $two, 'person' => '1,2', 'team' => '1,2'] as $name => $value) {
+            $response = $this->withHeaders($headers)->postJson($url, ['value' => ['title' => 'a', $name => $value]]);
+            if ($kind === 'json') {
+                $response->assertStatus(201);
+                continue;
+            }
+            $this->assertSame(400, $response->baseResponse->getStatusCode(), $name);
+            $body = strval($response->baseResponse->getContent());
+            $message = strval(json_encode(json_decode($body, true)['errors'] ?? null, JSON_UNESCAPED_UNICODE));
+            $this->assertStringContainsString($value, $message);
+            $this->assertStringContainsString("$name", $message);
+        }
+        $this->assertSame($kind === 'json' ? 3 : 0, DB::table($db)->count());
+        // one id, one id in a list, several in a column that takes several
+        foreach ([['ref' => $ids[0]], ['ref' => $ids[0] . ','], ['many' => $two], ['many' => [$ids[0], $ids[1]]]] as $value) {
+            $this->withHeaders($headers)->postJson($url, ['value' => ['title' => 'a'] + $value])->assertStatus(201);
+        }
+
+        $import = function (string $value) use ($table): bool {
+            $table = $this->fresh($table->table_name);
+            $result = (new \Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction(['custom_table' => $table]))->import([$table->table_name => [['id', 'value.title', 'value.ref'], ['ID', 't', 'r'], ['', 'b', $value]]]);
+            return is_array($result) && ($result['result'] ?? false) === true;
+        };
+        $this->assertTrue($import($ids[0]));
+        $this->assertSame($kind === 'json', $import($two));
+
+        // stored before (an earlier version, a plugin): the record is saved with its value unchanged, not with another list
+        $model = $this->fresh($table->table_name)->getValueModel();
+        $model->setValue(['title' => 'old', 'ref' => $two])->save();
+        $put = fn (array $value) => $this->withHeaders($headers)->putJson("$url/{$model->id}", ['value' => $value])->baseResponse->getStatusCode();
+        $this->assertSame(200, $put(['title' => 'new']));
+        $this->assertSame(200, $put(['title' => 'newer', 'ref' => $two]));
+        if ($kind !== 'json') {
+            $this->assertSame(400, $put(['ref' => $ids[1] . ',' . $ids[2]]));
+        }
+        $value = $this->fresh($table->table_name)->getValueModel($model->id)->value;
+        $this->assertSame(['newer', $two], [$value['title'], $value['ref']]);
+        $this->assertSame(200, $put(['ref' => $ids[2]]));
+    }
+
+    /** @return array{0: CustomTable, 1: array<int, string>} a table with references, and the ids of the 12 rows they can refer to */
+    private function references(string $kind): array
+    {
+        $target = $this->makeTable($kind, 'hyb_tct_', [['title', ColumnType::TEXT, ['index_enabled' => '1']]]);
+        $ids = [];
+        for ($i = 0; $i < 12; $i++) {
+            $model = $target->getValueModel();
+            $model->setValue(['title' => "name $i"])->save();
+            $ids[] = strval($model->id);
+        }
+        $index = ['index_enabled' => '1'];
+        $table = $this->makeTable($kind, 'hyb_tcf_', [
+            ['title', ColumnType::TEXT, []],
+            ['ref', ColumnType::SELECT_TABLE, $index + ['select_target_table_name' => $target->table_name]],
+            ['many', ColumnType::SELECT_TABLE, $index + ['select_target_table_name' => $target->table_name, 'multiple_enabled' => '1']],
+            ['person', ColumnType::USER, $index],
+            ['team', ColumnType::ORGANIZATION, $index],
+        ]);
+        return [$table, $ids];
+    }
+
     // ------------------------------------------------------------------ the search by words
 
     /** the search box: a word finds the records with a value whose text begins with it, or has it in it */
@@ -502,6 +612,12 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([0, 2], $this->rows($new()->whereIn($code, ['10', 'abc', '1'])));
         $this->assertSame([], $this->rows($new()->whereIn($code, ['abc'])));
         $this->assertSame([], $this->rows($new()->whereIn($code, [])));
+        // a null in an "in" finds nothing more and hides nothing; in a "not in" SQL answers no row
+        $at = 'pcol_' . $this->column($table, 'at')->suuid;
+        foreach ([[$at, ['12:00:00', null], [3]], [$at, [null, '12:00:00', '00:00:00'], [0, 3]], [$code, ['10', null], [0]], [$day, ['2026-02-28', null], [0]], [$amount, ['12.5', null], [0]], [$at, [null], []]] as [$column, $list, $found]) {
+            $this->assertSame($found, $this->rows($new()->whereIn($column, $list)), json_encode($list) ?: '');
+            $this->assertSame([], $this->rows($new()->whereNotIn($column, $list)));
+        }
         $this->assertSame([1, 2, 3], $this->rows($new()->whereNotIn($code, collect(['10', 'abc']))));
         $this->assertSame([0, 1, 2, 3], $this->rows($new()->whereNotIn($code, ['abc'])));
         $this->assertSame([0, 1, 2, 3, 4], $this->rows($new()->whereNotIn($code, [])));
