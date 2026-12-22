@@ -8193,6 +8193,8 @@ IP 주소: :ip
         'unfit_range_datetime' => ':year 년부터의 일시가 들어갑니다.',
         'unfit_effect' => '들어가지 않는 값은 물리 열의 비교, 정렬, 집계에 사용되지 않습니다. 값 자체는 남아 화면과 API에 표시됩니다.',
         'actions' => '작업',
+        'convert_when_quiet' => '테이블 변환은 아무도 사용하지 않는 시간이나 유지 보수 중에 하는 것이 좋습니다(플러그인이 동작하는 사이트에서는 특히).',
+        'convert_when_quiet_queue' => '유지보수 모드를 사용할 때는 “:label”의 체크를 해제하십시오. 큐가 멈춰 있으면 변환이 진행되지 않습니다.',
         'action_provision' => '물리 열 준비',
         'action_dualwrite' => '이중 쓰기 시작',
         'action_backfill' => '백필 시작',
