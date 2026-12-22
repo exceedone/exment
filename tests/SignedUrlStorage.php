@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests;
 
+use Exceedone\Exment\Model\File;
 use Illuminate\Filesystem\FilesystemAdapter as Disk;
 use League\Flysystem\Config;
 use League\Flysystem\FileAttributes;
@@ -36,6 +37,12 @@ class SignedUrlStorage implements FilesystemAdapter
     public function disk(): Disk
     {
         return new Disk(new Filesystem($this), $this);
+    }
+
+    /** the address of a file here, as the disks of Exment give it (AdapterTrait::getUrl()) */
+    public function getUrl(string $path): ?string
+    {
+        return File::getUrl($path);
     }
 
     /**

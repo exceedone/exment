@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Auth\ProviderAvatar;
+use Exceedone\Exment\Enums\FileType;
+use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\LoginSetting;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Login\LoginService;
@@ -126,6 +128,45 @@ class OAuthAvatarTest extends UnitTestBase
         $this->assertSame('token-avatar_provider', $this->askedToken);
         $this->assertNotNull($login_user->avatar);
         $this->assertTrue(Storage::disk(config('admin.upload.disk', 'admin'))->exists($login_user->avatar));
+    }
+
+    /**
+     * The browsers keep an avatar a day, so another picture has another address; the same picture
+     * keeps its file, and the file of the picture before is deleted.
+     */
+    public function testAnotherPictureHasAnotherAddress(): void
+    {
+        $disk = Storage::disk(config('admin.upload.disk', 'admin'));
+        $user = $this->oauthUser(null, 'avatar_changed');
+        $first = LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)));
+        $path = strval($first->avatar);
+        $address = File::getUrl($path);
+        $this->assertStringContainsString('files/', strval($address));
+
+        // the same picture: the same file, no other row
+        $rows = File::where('file_type', FileType::AVATAR)->count();
+        $same = LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)));
+        $this->assertSame($path, $same->avatar);
+        $this->assertSame($address, File::getUrl(strval($same->avatar)));
+        $this->assertSame($rows, File::where('file_type', FileType::AVATAR)->count());
+
+        // another picture
+        $other = strval(base64_decode('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'));
+        $changed = LoginService::executeLogin(request(), $user, $this->provider($other));
+        $this->assertNotSame($path, $changed->avatar);
+        $this->assertNotSame($address, File::getUrl(strval($changed->avatar)));
+        $this->assertSame($other, $disk->get(strval($changed->avatar)));
+        $this->assertFalse($disk->exists($path));
+        $this->assertNull(File::getData($path));
+        $this->assertSame($rows, File::where('file_type', FileType::AVATAR)->count());
+
+        // the picture saved by the user in the personal settings is not deleted
+        $own = File::storeAs(FileType::AVATAR, base64_decode(static::PNG), 'avatar', 'own.png');
+        $changed->avatar = $own->path;
+        $changed->save();
+        $back = LoginService::executeLogin(request(), $user, $this->provider($other));
+        $this->assertNotSame($own->path, $back->avatar);
+        $this->assertTrue($disk->exists($own->path));
     }
 
     /**

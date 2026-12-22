@@ -261,7 +261,9 @@ class FileController extends AdminControllerBase
         // Disposition is attachment because inline is SVG XSS.
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
-        $response = static::responseStream($disk, $path, $type, $name, $disposition);
+        $response = $browserCache && static::sendsAvatarHere($disk, $data, $type)
+            ? static::avatarResponse($disk, $path, strval($type), $name, $disposition)
+            : static::responseStream($disk, $path, $type, $name, $disposition);
         $timing->mark('fsend');
         if ($browserCache && $response->getStatusCode() === 200) {
             $response->headers->add($cacheHeaders);
@@ -403,11 +405,70 @@ class FileController extends AdminControllerBase
     /**
      * How long the browser keeps a user's avatar: a day. The avatars are on many pages (the
      * menu, the comments, the members of a project) and each asking again is a request of its
-     * own. A new picture saved in the personal settings is a new file (a new address), so it
-     * shows at once; a picture taken again from the login's provider keeps its address and
-     * shows within the day. Private too, and an asking after that still checks the login.
+     * own. A new picture is a new file (a new address), so it shows at once: one saved in the
+     * personal settings, and one taken from the login's provider (LoginService::getAvatar()).
+     * Private too, and an asking after that still checks the login.
      */
     public const AVATAR_CACHE_SECONDS = 86400;
+
+    /** The largest avatar sent from here when the storage signs urls (a larger one is redirected). */
+    public const AVATAR_SEND_MAX_BYTES = 2097152;
+
+    /**
+     * Whether a file is the avatar of a user (it has no record: any signed-in user may see it).
+     *
+     * @param File $data
+     */
+    protected static function isUserAvatar($data): bool
+    {
+        return (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id);
+    }
+
+    /**
+     * Whether an avatar is sent from here, not by a redirect to a signed url of the storage: the url
+     * lives some minutes, so the browser asked for each avatar again every ten minutes, and each
+     * asking starts the application. The picture itself is kept a day, as on a local disk. Only a
+     * small picture of a type that cannot have a script in it; another (an svg) stays on the address
+     * of the storage, as before.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param File $data
+     * @param string|false $type
+     */
+    protected static function sendsAvatarHere($disk, $data, $type): bool
+    {
+        if (!static::isUserAvatar($data) || !static::signsUrls($disk) || !in_array(strtolower(strval($type)), static::PICTURE_TYPES, true)) {
+            return false;
+        }
+        try {
+            return $disk->size($data->path) <= static::AVATAR_SEND_MAX_BYTES;
+        } catch (\Throwable $e) {
+            // not there: avatarResponse() answers 404
+            return true;
+        }
+    }
+
+    /**
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected static function avatarResponse($disk, string $path, string $type, string $name, string $disposition)
+    {
+        try {
+            $content = $disk->get($path);
+        } catch (\Throwable $e) {
+            $content = null;
+        }
+        if (!is_string($content)) {
+            return response('', 404);
+        }
+
+        return response($content, 200, [
+            'Content-Type' => $type,
+            'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
     /**
      * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
@@ -418,9 +479,7 @@ class FileController extends AdminControllerBase
      */
     public static function browserCacheHeaders($data): array
     {
-        $seconds = (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id)
-            ? static::AVATAR_CACHE_SECONDS
-            : static::BROWSER_CACHE_SECONDS;
+        $seconds = static::isUserAvatar($data) ? static::AVATAR_CACHE_SECONDS : static::BROWSER_CACHE_SECONDS;
 
         return [
             'Cache-Control' => 'private, max-age=' . $seconds,
