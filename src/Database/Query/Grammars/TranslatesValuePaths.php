@@ -22,13 +22,21 @@ trait TranslatesValuePaths
     /** @var array<int, array<string, ValuePath|null>> the paths looked up already in each of those queries */
     private $lookedUp = [];
 
+    /** @var bool the query being written changes or removes rows */
+    private $changesRows = false;
+
+    /** @var bool the strings of the JSON are compared as they are written (ValuePath::comparesAsWritten) */
+    private $asSaved = false;
+
     /**
      * @template T
      * @param \Closure(): T $write
      * @return T
      */
-    protected function inQuery(Builder $query, \Closure $write)
+    protected function inQuery(Builder $query, \Closure $write, bool $changesRows = false)
     {
+        $before = $this->changesRows;
+        $this->changesRows = $before || $changesRows;
         $this->writtenQueries[] = $query;
         $this->lookedUp[] = [];
         try {
@@ -36,6 +44,7 @@ trait TranslatesValuePaths
         } finally {
             array_pop($this->writtenQueries);
             array_pop($this->lookedUp);
+            $this->changesRows = $before;
         }
     }
 
@@ -58,13 +67,13 @@ trait TranslatesValuePaths
      */
     public function compileUpdate(Builder $query, array $values)
     {
-        return $this->inQuery($query, fn () => parent::compileUpdate($query, $values));
+        return $this->inQuery($query, fn () => parent::compileUpdate($query, $values), true);
     }
 
     /** @return string */
     public function compileDelete(Builder $query)
     {
-        return $this->inQuery($query, fn () => parent::compileDelete($query));
+        return $this->inQuery($query, fn () => parent::compileDelete($query), true);
     }
 
     /**
@@ -109,9 +118,40 @@ trait TranslatesValuePaths
         $parts = parent::wrapJsonFieldAndPath($column);
         $path = $this->valuePath($column);
         if ($path !== null) {
-            $parts[0] = $path->document($this->wrap($path->typedKey()), $this->wrap($path->originalKey()));
+            $parts[0] = $path->document($this->wrap($path->typedKey()), $this->wrap($path->originalKey()), $this->asSaved);
         }
         return $parts;
+    }
+
+    /**
+     * @param string $column
+     * @param string $value
+     * @return string
+     */
+    protected function compileJsonContains($column, $value)
+    {
+        return $this->comparingStrings(fn () => parent::compileJsonContains($column, $value));
+    }
+
+    /**
+     * @param string $column
+     * @param string $value
+     * @return string
+     */
+    protected function compileJsonOverlaps($column, $value)
+    {
+        return $this->comparingStrings(fn () => parent::compileJsonOverlaps($column, $value));
+    }
+
+    /** @param \Closure(): string $write */
+    private function comparingStrings(\Closure $write): string
+    {
+        $this->asSaved = ValuePath::comparesAsWritten();
+        try {
+            return $write();
+        } finally {
+            $this->asSaved = false;
+        }
     }
 
     /**
@@ -218,9 +258,12 @@ trait TranslatesValuePaths
      */
     protected function compileOrders(Builder $query, $orders)
     {
+        // the first rows (limit) of a list: read by the index
+        $first = isset($query->limit) && empty($query->groups) && !$query->distinct;
         foreach ($orders as $i => $order) {
             if (isset($order['column'])) {
-                $orders[$i]['column'] = $this->indexed($order['column']);
+                $path = $first && !$this->changesRows ? $this->valuePath($order['column']) : null;
+                $orders[$i]['column'] = $path?->sortsAsTyped() === true ? $path->typedKey() : $this->indexed($order['column']);
             }
         }
         return parent::compileOrders($query, $orders);

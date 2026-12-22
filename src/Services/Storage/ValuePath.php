@@ -224,12 +224,33 @@ final class ValuePath
      *
      * @param string $typed the typed column, quoted
      * @param string $original value_original, quoted
+     * @param bool $asSaved the letters written as a save writes them (savedText())
      */
-    public function document(string $typed, string $original): string
+    public function document(string $typed, string $original, bool $asSaved = false): string
     {
-        $name = static::literal((string)$this->column->column_name);
-        return "(case when json_contains_path($original, 'one', {$this->path()}) then $original"
-            . " when $typed is null then json_object() else json_object($name, {$this->text($typed)}) end)";
+        $name = (string)$this->column->column_name;
+        $object = $asSaved
+            ? 'concat(' . static::literal('{"' . $name . '":') . ', ' . static::savedText($this->text($typed)) . ", '}')"
+            : 'json_object(' . static::literal($name) . ', ' . $this->text($typed) . ')';
+        return "(case when json_contains_path($original, 'one', {$this->path()}) then $original when $typed is null then json_object() else $object end)";
+    }
+
+    /**
+     * A text as a JSON string the way PHP writes it when a record is saved. MariaDB compares the strings of
+     * json_contains() and json_overlaps() as they are written, not the letters they stand for: `\/` is found by `\/`
+     * only, and a text saved with `\u65e5` is not found by the letter Laravel sends. Here such a text gets a mark that
+     * nothing sent is equal to. (MySQL compares the letters.)
+     */
+    private static function savedText(string $text): string
+    {
+        $quoted = "replace(json_quote($text), '/', '\\\\/')";
+        return "case when length($text) = char_length($text) then $quoted else concat('\"\\\\u0000', substr($quoted, 2)) end";
+    }
+
+    /** MariaDB: see savedText(). */
+    public static function comparesAsWritten(): bool
+    {
+        return PhysicalSchemaManager::driverFamily() === 'mariadb';
     }
 
     /**
@@ -244,6 +265,30 @@ final class ValuePath
         }
         $collation = PhysicalTextSearch::collationFor(getDBTableName($this->table), PhysicalNaming::virtualColumn($this->column));
         return preg_match('/^\w+$/', $collation) === 1 ? $collation : null;
+    }
+
+    /**
+     * Whether the first rows sorted by the text are read by the index of the typed column (sorted by it instead): MySQL,
+     * a column with the search index, whose index gives that order on a JSON table too, and a type whose values sort as
+     * their texts (a choice, an address, a number made by Exment; a date or a time, written in one form). Not a number
+     * (10 is before 9), and not a long text (only its first characters are in the index). A value its typed column
+     * cannot hold has its place among the empty ones there.
+     */
+    public function sortsAsTyped(): bool
+    {
+        if ($this->deeper || !PhysicalTextSearch::jsonPathComparesAsIndex($this->column)) {
+            return false;
+        }
+        $pcol = PhysicalNaming::stagingColumn($this->column);
+        $dbTable = getDBTableName($this->table);
+        if ($this->type === PhysicalColumnType::VARCHAR255) {
+            if (strtolower(SchemaColumns::collations($dbTable)[$pcol] ?? '') !== strtolower((string)$this->indexCollation())) {
+                return false;
+            }
+        } elseif (!in_array($this->type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME, PhysicalColumnType::TIME], true)) {
+            return false;
+        }
+        return SchemaColumns::leadsIndex($dbTable, $pcol);
     }
 
     /**

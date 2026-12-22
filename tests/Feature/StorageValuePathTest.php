@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageBulkWrite;
 use Exceedone\Exment\Services\Storage\ValuePath;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
@@ -51,9 +52,9 @@ class StorageValuePathTest extends FeatureTestBase
 
     /** @var array<string, array<int, mixed>> the values the columns are compared with */
     private const VALUES = [
-        'text' => ['Alpha', 'alpha', 'Alpha ', '10', 10, 'true', '', 'été', 'ete'],
-        'code' => ['A-1', 'a-1', '10', 10, 'true', true, 'ete', '1'],
-        'code-h' => ['x', '', 'X'],
+        'text' => ['日本/東京', '日本', 'Alpha', 'alpha', 'Alpha ', '10', 10, 'true', '', 'été', 'ete'],
+        'code' => ['a/b"c', 'a/b', 'A-1', 'a-1', '10', 10, 'true', true, 'ete', '1'],
+        'code-h' => ["t\ta\\b", 'x', '', 'X'],
         'qty' => ['10', 10, '9', '007', 7, '', '10A', -5, true],
         'num' => ['10', 10, '007', 7, '7', '10 ', '123456789012345678'],
         'price' => ['12.5', 12.5, '12.50', '0', 0, 3.14, 'abc', '-12.5'],
@@ -64,7 +65,7 @@ class StorageValuePathTest extends FeatureTestBase
         'sel' => ['a', 'A', ''],
         'usr' => ['1', 1, '01', '99999999999'],
         'tags' => ['a', '["a"]'],
-        'memo' => ['', 'null', "l1\nl2 \"q\" 'x' \\ é日😀"],
+        'memo' => ['http://e.com/x?a=1&b=<b>', '', 'null', "l1\nl2 \"q\" 'x' \\ é日😀"],
         'unknown' => ['u'],
     ];
 
@@ -78,6 +79,13 @@ class StorageValuePathTest extends FeatureTestBase
         config(['queue.default' => 'sync', 'exment.storage_value_path' => true]);
     }
 
+    private function freshTable(string $name): CustomTable
+    {
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        return CustomTable::getEloquent($name);
+    }
+
     /** @return array<int, array<string, mixed>> the JSON of the rows, as a JSON table holds it */
     private function rows(): array
     {
@@ -89,6 +97,7 @@ class StorageValuePathTest extends FeatureTestBase
             ['text' => 'été', 'code' => 'ETE', 'qty' => '10A', 'num' => '10 ', 'price' => 'abc', 'day' => '2024-02-31', 'at' => ['date' => '2024-05-06 07:08:09.000000', 'timezone' => 'Asia/Tokyo'], 'tags' => ['c', 'a'], 'usr' => '99999999999'],
             ['text' => 5, 'code' => true, 'qty' => '', 'num' => '', 'price' => '', 'day' => '', 'memo' => ['x' => 1, 'y' => [1, 2]]],
             [],
+            ['text' => '日本/東京', 'code' => 'a/b"c', 'code-h' => "t\ta\\b", 'sel' => 'b', 'day' => '2024-01-02', 'memo' => 'http://e.com/x?a=1&b=<b>'],
             ['text' => str_repeat('長', 300), 'code' => str_repeat('k', 300), 'sel' => str_repeat('z', 300), 'qty' => '-5', 'num' => '-5', 'price' => '-12.5'],
             ['unknown' => 'u', 'text' => 'true', 'code' => 'true', 'qty' => '1', 'num' => '123456789012345678'],
         ];
@@ -113,6 +122,15 @@ class StorageValuePathTest extends FeatureTestBase
                 if ($kind !== 'json') {
                     $this->toPhysicalRead($table);
                 }
+                if ($kind !== 'json') {
+                    // the indexes of the search columns, as a site has them
+                    $table = $this->freshTable($names[$kind]);
+                    foreach ($table->custom_columns_cache as $column) {
+                        if (boolval($column->index_enabled)) {
+                            app(StorageAutoIndexer::class)->ensureSearchIndex($table, $column);
+                        }
+                    }
+                }
                 if ($kind === 'only') {
                     DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::CLEANED]);
                 }
@@ -129,9 +147,8 @@ class StorageValuePathTest extends FeatureTestBase
         foreach ($tables as $kind => $table) {
             $db = getDBTableName($table);
             DB::table($db)->delete();
-            // the letters as they are: MariaDB keeps the text it is given, and its json_contains() does not find é in "\u00e9"
             foreach ($this->rows() as $i => $row) {
-                DB::table($db)->insert(['id' => $i + 1, 'suuid' => 'vp' . $i, 'value' => json_encode((object)$row, JSON_UNESCAPED_UNICODE), 'created_at' => '2024-01-01', 'updated_at' => '2024-01-01']);
+                DB::table($db)->insert(['id' => $i + 1, 'suuid' => 'vp' . $i, 'value' => json_encode((object)$row), 'created_at' => '2024-01-01', 'updated_at' => '2024-01-01']);
                 if ($kind === 'copy') {
                     StorageBulkWrite::projectRow($table, $db, $i + 1);
                 }
@@ -211,6 +228,7 @@ class StorageValuePathTest extends FeatureTestBase
             $cases["$column null"] = fn ($q) => self::ids($q->whereNull($key));
             $cases["$column not null"] = fn ($q) => self::ids($q->whereNotNull($key));
             $cases["$column has the key"] = fn ($q) => self::ids($q->whereJsonContainsKey($key));
+            $cases["$column json without"] = fn ($q) => self::ids($q->whereJsonDoesntContain($key, $texts[0]));
             $cases["$column length"] = fn ($q) => self::ids($q->whereJsonLength($key, '>', 0));
             $cases["$column of a day"] = fn ($q) => self::ids($q->whereDate($key, '2024-01-02'));
             $cases["$column or"] = fn ($q) => self::ids($q->where('id', 1)->orWhere($key, $texts[0])->orWhereNull($key));
@@ -269,6 +287,29 @@ class StorageValuePathTest extends FeatureTestBase
         $first = fn (string $kind) => $tables[$kind]->getValueModel()->query()->where('value->code', 'A-1')->orderBy('value->qty')->pluck('id')->all();
         $this->assertNotEmpty($first('json'));
         $this->assertSame($first('json'), $first('only'));
+    }
+
+    /** The first rows of a list sorted by a choice or a date with the search index: read by the index (MySQL). */
+    public function testTheFirstRowsOfASortUseTheIndex(): void
+    {
+        $tables = $this->tables();
+        // without the two values a typed column cannot hold (a text of 300 letters, a list): they are not in its order
+        foreach ($tables as $table) {
+            DB::table(getDBTableName($table))->whereIn('id', [5, 9])->delete();
+        }
+        foreach (['sel', 'at', 'day', 'num', 'code', 'text'] as $column) {
+            foreach (['asc', 'desc'] as $direction) {
+                $first = fn (string $kind) => DB::table(getDBTableName($tables[$kind]))->orderBy("value->$column", $direction)->orderBy('id')->limit(4)->pluck('id')->all();
+                $this->assertSame($first('json'), $first('only'), "$column $direction");
+            }
+        }
+        $query = fn (string $column) => DB::table(getDBTableName($tables['only']))->orderBy("value->$column")->limit(4);
+        $mysql = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'mysql';
+        foreach (['sel' => $mysql, 'at' => $mysql, 'day' => false, 'num' => false, 'code' => false] as $column => $typed) {
+            $this->assertSame($typed, !str_contains($query($column)->toSql(), 'json_'), $column);
+        }
+        // the rows a delete takes are the ones of the text
+        $this->assertStringContainsString('json_unquote', $query('sel')->getGrammar()->compileDelete($query('sel')));
     }
 
     /**
@@ -346,6 +387,10 @@ class StorageValuePathTest extends FeatureTestBase
         $writes['write the first two'] = fn ($q) => $q->orderByDesc('value->qty')->orderBy('id')->limit(2)->update(['value->text' => 'top']);
         $writes['write with a join'] = fn ($q, $db) => DB::table("$db as a")->join("$db as b", 'a.value->qty', '=', 'b.value->num')->where('b.value->sel', 'a')->update(['a.value->text' => 'j']);
         $writes['delete with a join'] = fn ($q, $db) => DB::table("$db as a")->join("$db as b", 'a.value->qty', '=', 'b.value->num')->where('b.value->sel', 'b')->delete();
+        $writes['delete by a JSON condition'] = fn ($q) => $q->whereJsonContains('value->text', '日本/東京')->delete();
+        $writes['delete by its opposite'] = fn ($q) => $q->whereJsonDoesntContain('value->text', '日本/東京')->delete();
+        $writes['delete the last choice'] = fn ($q) => $q->orderByDesc('value->sel')->orderBy('id')->limit(2)->delete();
+        $writes['delete the last date'] = fn ($q) => $q->orderByDesc('value->at')->orderBy('id')->limit(2)->delete();
         $writes['write the column of the condition'] = fn ($q) => $q->where('value->qty', '10')->update(['value->qty' => '11', 'value->price' => 7]);
         $this->assertSameWrites($writes);
     }
