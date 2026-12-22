@@ -248,11 +248,7 @@ final class PhysicalOnlyTests
     public static function knownFaults(): array
     {
         return [
-            self::FORCED => [
-                'since #3381: a write of the whole "value" with the query builder empties the columns its JSON does not name' => [
-                    'Feature\\ValueWriteObservationTest' => ['testQuietSavesAndQueryBuilderWritesAreNotObserved'],
-                ],
-            ],
+            self::FORCED => [],
             self::NEW_SITE => [],
         ];
     }
