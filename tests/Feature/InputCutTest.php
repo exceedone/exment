@@ -278,6 +278,21 @@ class InputCutTest extends FeatureTestBase
         Mail::assertNothingSent();
     }
 
+    /** The settings: an update of which "_method" was cut off too goes back to its page with the message. */
+    public function testTheSettingsSayWhyNothingWasSaved(): void
+    {
+        $fields = [['_token', 'x']];
+        for ($i = 0; $i < 120; $i++) {
+            $fields[] = ['x[' . $i . ']', '1'];
+        }
+        $table = $this->parent->table_name;
+        foreach (['workflow/1?action=2', 'view/' . $table . '/1', 'form/' . $table . '/1', 'column/' . $table . '/1', 'notify/' . $table . '/1', 'table/1'] as $path) {
+            $back = admin_url('') . '/' . $path;
+            $this->from($back)->sendForm($back, $fields)->assertRedirect($back);
+            $this->assertStringContainsString('max_input_vars', $this->message(), $path);
+        }
+    }
+
     /** The members of a role group: the ones at the end of the list were taken away. */
     public function testTheMembersOfARoleGroupStay(): void
     {
@@ -355,7 +370,7 @@ class InputCutTest extends FeatureTestBase
     {
         $router = app('router');
         $without = [];
-        foreach ($router->getRoutes() as $route) {
+        foreach ($router->getRoutes()->getRoutes() as $route) {
             $writes = count(array_intersect($route->methods(), ['POST', 'PUT', 'PATCH'])) > 0;
             $isExment = strpos($route->getActionName(), 'Exceedone\\Exment\\') === 0;
             if ($writes && $isExment && !preg_match('#(dav/\{path\?\}|line/webhook|template/search)$#', $route->uri()) && !in_array(RefuseCutInput::class, $router->gatherRouteMiddleware($route), true)) {
