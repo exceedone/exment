@@ -190,7 +190,7 @@ class PublicForm extends ModelBase
             return '';
         }
         $query = [];
-        foreach (request()->query->all() as $key => $value) {
+        foreach (request()->query() as $key => $value) {
             if (is_string($key) && strpos($key, 'value_') === 0 && is_string($value)) {
                 $query[$key] = $value;
             }
