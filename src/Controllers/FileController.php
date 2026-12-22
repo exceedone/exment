@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\FileSending;
 use Exceedone\Exment\Services\FileTiming;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
@@ -208,10 +209,13 @@ class FileController extends AdminControllerBase
             return $accessResponse;
         }
 
+        // a file that is sent from here only (FileSending): no signed url, and kept by nobody
+        $fromHere = FileSending::fromHere($data);
+
         // The browser keeps the file a while, and after that asks whether it changed: the answer
         // "not changed" (304) needs no read of the storage. With S3 each sending read it three
         // or four times (2.7 s on a SaaS tenant, for every avatar on every page).
-        $browserCache = !$options['asApi'] && !$options['asBase64'];
+        $browserCache = !$fromHere && !$options['asApi'] && !$options['asBase64'];
         if ($browserCache) {
             $cacheHeaders = static::browserCacheHeaders($data);
             if (in_array($cacheHeaders['ETag'], request()->getETags(), true)) {
@@ -225,7 +229,7 @@ class FileController extends AdminControllerBase
         try {
             $disk = Storage::disk(config('admin.upload.disk'));
             $timing->mark('fdisk');
-            if (static::signsUrls($disk)) {
+            if (!$fromHere && static::signsUrls($disk)) {
                 $type = static::typeToSign($disk, $data, $browserCache && static::isPictureOfPage());
                 $exists = isset($type);
             } else {
@@ -251,21 +255,31 @@ class FileController extends AdminControllerBase
         $name = rawurlencode($data->filename);
 
         if ($options['asBase64']) {
-            return response([
+            $response = response([
                 'type' => $type,
                 'name' => $data->filename,
                 'base64' => base64_encode($disk->get($path)),
             ]);
+            return $fromHere ? static::keptByNobody($response) : $response;
         }
 
         // Disposition is attachment because inline is SVG XSS.
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
+        if ($fromHere) {
+            $response = static::keptByNobody(static::streamFromHere($disk, $path, $type, $name, $disposition));
+            $timing->mark('fsend');
+
+            return $timing->send($response);
+        }
+
         $response = $browserCache && static::sendsAvatarHere($disk, $data, $type)
             ? static::avatarResponse($disk, $path, strval($type), $name, $disposition)
             : static::responseStream($disk, $path, $type, $name, $disposition);
         $timing->mark('fsend');
-        if ($browserCache && $response->getStatusCode() === 200) {
+        if ($browserCache && $response->headers->hasCacheControlDirective('no-store')) {
+            // a controller that extends this one said that nobody keeps it
+        } elseif ($browserCache && $response->getStatusCode() === 200) {
             $response->headers->add($cacheHeaders);
         } elseif ($browserCache && $response->isRedirection()) {
             // a redirect to a signed url of the storage (S3): kept by the browser for less time
@@ -287,7 +301,8 @@ class FileController extends AdminControllerBase
      * disk) or the file is not there: use the address of the file here (File::getUrl()) then.
      *
      * The rights are NOT checked here: call it only for a file the user may view
-     * (authorizeFileView()), and do not keep the url longer than redirectCacheSeconds().
+     * (authorizeFileView()), and do not keep the url longer than redirectCacheSeconds(). Null also
+     * for a file that is sent from here only (FileSending).
      *
      * @param File $file
      * @param bool $pictureOfPage for an <img>: the storage is not asked first for a picture with a
@@ -296,6 +311,9 @@ class FileController extends AdminControllerBase
      */
     public static function signedUrl(File $file, bool $pictureOfPage = false): ?string
     {
+        if (FileSending::fromHere($file)) {
+            return null;
+        }
         try {
             $disk = Storage::disk(config('admin.upload.disk'));
             if (!static::signsUrls($disk)) {
@@ -566,6 +584,45 @@ class FileController extends AdminControllerBase
 
         if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
             return redirect()->away(static::makeSignedUrl($disk, $path, $headers['Content-Type'], $name, $disposition));
+        }
+
+        return static::streamFromHere($disk, $path, $type, $name, $disposition);
+    }
+
+    /**
+     * Nobody keeps the answer: no copy in the browser, nothing to ask again with.
+     *
+     * @template T of \Symfony\Component\HttpFoundation\Response
+     * @param T $response
+     * @return T
+     */
+    protected static function keptByNobody($response)
+    {
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+
+        return $response;
+    }
+
+    /**
+     * Send a file by PHP, whatever its size and its disk, without reading it into memory.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param string|false $type mime type
+     * @param string $name url encoded file name
+     * @param string $disposition "inline" or "attachment"
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected static function streamFromHere($disk, string $path, $type, string $name, string $disposition)
+    {
+        $headers = [
+            'Content-Type' => $type ?: 'application/octet-stream',
+            'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+        ];
+
+        if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
+            return response()->file($disk->path($path), $headers);
         }
 
         // let the browser show the progress, and allow the download to be resumed

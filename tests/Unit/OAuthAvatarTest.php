@@ -132,7 +132,7 @@ class OAuthAvatarTest extends UnitTestBase
 
     /**
      * The browsers keep an avatar a day, so another picture has another address; the same picture
-     * keeps its file, and the file of the picture before is deleted.
+     * keeps its file. The file of the picture before is left.
      */
     public function testAnotherPictureHasAnotherAddress(): void
     {
@@ -156,17 +156,50 @@ class OAuthAvatarTest extends UnitTestBase
         $this->assertNotSame($path, $changed->avatar);
         $this->assertNotSame($address, File::getUrl(strval($changed->avatar)));
         $this->assertSame($other, $disk->get(strval($changed->avatar)));
-        $this->assertFalse($disk->exists($path));
-        $this->assertNull(File::getData($path));
-        $this->assertSame($rows, File::where('file_type', FileType::AVATAR)->count());
+        $this->assertTrue($disk->exists($path));
+        $this->assertSame(base64_decode(static::PNG), $disk->get($path), 'not written over');
+        $this->assertSame($rows + 1, File::where('file_type', FileType::AVATAR)->count());
 
-        // the picture saved by the user in the personal settings is not deleted
+        // a picture saved by the user in the personal settings: replaced at the next login (the login
+        // updates the user), as before, and its file is left
         $own = File::storeAs(FileType::AVATAR, base64_decode(static::PNG), 'avatar', 'own.png');
         $changed->avatar = $own->path;
         $changed->save();
         $back = LoginService::executeLogin(request(), $user, $this->provider($other));
         $this->assertNotSame($own->path, $back->avatar);
         $this->assertTrue($disk->exists($own->path));
+    }
+
+    /**
+     * An avatar taken before the hash was kept: one new file at the first login, none after.
+     */
+    public function testAnAvatarFromBeforeIsTakenOnceMore(): void
+    {
+        $user = $this->oauthUser(null, 'avatar_before');
+        $login_user = LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)));
+        $file = File::getData(strval($login_user->avatar));
+        $this->assertNotNull($file);
+        $file->options = [];
+        $file->save();
+
+        $rows = File::where('file_type', FileType::AVATAR)->count();
+        $first = strval(LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)))->avatar);
+        $this->assertSame($rows + 1, File::where('file_type', FileType::AVATAR)->count());
+        $this->assertSame($first, strval(LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)))->avatar));
+        $this->assertSame($rows + 1, File::where('file_type', FileType::AVATAR)->count());
+    }
+
+    /**
+     * A login that does not update the user leaves the picture saved in the personal settings, as before.
+     */
+    public function testALoginThatDoesNotUpdateTheUserLeavesThePicture(): void
+    {
+        $user = $this->oauthUser(null, 'avatar_own', ['update_user_info' => '0']);
+        $login_user = LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)));
+        $own = File::storeAs(FileType::AVATAR, base64_decode(static::PNG), 'avatar', 'own.png');
+        $login_user->avatar = $own->path;
+        $login_user->save();
+        $this->assertSame($own->path, LoginService::executeLogin(request(), $user, $this->provider(base64_decode(static::PNG)))->avatar);
     }
 
     /**
