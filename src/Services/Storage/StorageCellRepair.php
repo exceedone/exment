@@ -203,7 +203,10 @@ final class StorageCellRepair
                             unset($json[$name]);
                         }
                     }
-                    return DB::table($db)->where('id', $id)->update(['value' => Projection::encodeObject($json)]);
+                    // the copy itself: the cells to write again are projected below
+                    return ValuePath::asItIs(function () use ($db, $id, $json) {
+                        return DB::table($db)->where('id', $id)->update(['value' => Projection::encodeObject($json)]);
+                    });
                 }, null, function ($storageTable) use ($db, $id, $write, $toJson, $chosen, $table, $select, &$before) {
                     foreach ($write as $name) {
                         StorageBulkWrite::projectKey($storageTable, $db, $id, (string)$name);

@@ -6,8 +6,8 @@ use Exceedone\Exment\Services\Storage\ValuePath;
 
 /**
  * The writes of a query that name a single-valued column by its JSON path (`update(['value->code' => 'A-1'])`), or give
- * the whole `value` as a JSON text, on a table whose JSON keeps no copy of the single-valued columns: written to the
- * typed columns (ValuePath). Every other write is the one of Laravel. An upsert is not looked at.
+ * the whole `value` as a JSON text, on a table with typed columns: written to the typed columns too, and to the JSON when
+ * the table keeps the copy there (ValuePath). Every other write is the one of Laravel.
  *
  * @mixin \Illuminate\Database\Query\Builder
  */
@@ -19,11 +19,49 @@ trait WritesValuePaths
      */
     public function update(array $values)
     {
-        $split = $this->writesValue($values) ? ValuePath::update($this, $values) : null;
+        if (!$this->writesValue($values)) {
+            return parent::update($values);
+        }
+        // a copy: the check may hold an update of the first rows to the rows it looked at
+        $target = clone $this;
+        $split = ValuePath::update($target, $values);
         if ($split === null) {
             return parent::update($values);
         }
-        return (int)ValuePath::write($split[0], fn () => parent::update($values), fn () => parent::update($split[1]));
+        return (int)ValuePath::write($split[0], fn () => parent::update($values), fn () => $target->updateAsItIs($split[1]), $split[2]);
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private function updateAsItIs(array $values): int
+    {
+        return parent::update($values);
+    }
+
+    /** @var bool the query of the UPDATE of a save (CustomValue::setKeysForSaveQuery) */
+    public $ofSave = false;
+
+    /**
+     * @param array<mixed> $columns
+     * @param mixed $query
+     * @return int
+     */
+    public function insertUsing(array $columns, $query)
+    {
+        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+        return parent::insertUsing($columns, $query);
+    }
+
+    /**
+     * @param array<mixed> $columns
+     * @param mixed $query
+     * @return int
+     */
+    public function insertOrIgnoreUsing(array $columns, $query)
+    {
+        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+        return parent::insertOrIgnoreUsing($columns, $query);
     }
 
     /**
@@ -52,6 +90,23 @@ trait WritesValuePaths
     public function insertGetId(array $values, $sequence = null)
     {
         return $this->insertSplit($values, fn (array $row) => parent::insertGetId($row, $sequence));
+    }
+
+    /**
+     * An upsert decides row by row whether it writes a new row or changes one, so a whole `value` in it cannot be split
+     * without the risk to empty a column: refused on a table with typed columns.
+     *
+     * @param array<mixed> $values
+     * @param array<int, string>|string $uniqueBy
+     * @param array<mixed>|null $update
+     * @return int
+     */
+    public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
+    {
+        $first = reset($values);
+        ValuePath::assertNoValue($this, array_merge(array_keys(is_array($first) ? $first : $values), array_values($update ?? []), array_keys($update ?? [])), 'an upsert');
+        /** @phpstan-ignore argument.type (the arguments of the caller) */
+        return parent::upsert($values, $uniqueBy, $update);
     }
 
     /**
@@ -85,7 +140,7 @@ trait WritesValuePaths
             return true;
         }
         foreach ($values as $key => $value) {
-            if (is_string($key) && str_contains($key, 'value->')) {
+            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value'))) {
                 return true;
             }
         }
