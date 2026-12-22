@@ -1,4 +1,6 @@
 name: phpunit
+# a run by hand says in the list of runs what it tests (empty: the title GitHub gives)
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('phpunit {0}, {1} (MySQL {2}, MariaDB {3}) {4}', inputs.scope, inputs.database, inputs.mysql, inputs.mariadb, inputs.ref || github.ref_name) || '' }}
 
 # Pull requests run the jobs that catch most (MySQL, the PHP of docker-exment: unit, feature in 3
 # parts side by side, browser, the system tables, the skeleton). The conversion tests of the hybrid
@@ -65,6 +67,33 @@ on:
           - merge
           - pr-physonly
           - physonly
+      database:
+        description: 'only the jobs of one database'
+        type: choice
+        default: both
+        options:
+          - both
+          - mysql
+          - mariadb
+      mariadb:
+        description: 'the MariaDB (10.11 is the oldest one the manual allows, and the one of every other run; 11 and later plan queries otherwise)'
+        type: choice
+        default: '10.11'
+        options:
+          - '10.11'
+          - '11.4'
+          - '11.8'
+      mysql:
+        description: 'the MySQL (8.4 is the one of every other run)'
+        type: choice
+        default: '8.4'
+        options:
+          - '8.4'
+          - '8.0'
+      ref:
+        description: 'the commit or branch of Exment to test, with this workflow file (empty: the branch chosen above)'
+        type: string
+        default: ''
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -123,6 +152,8 @@ jobs:
         id: plan
         env:
           FULL: ${{ github.event_name != 'pull_request' }}
+          # workflow_dispatch: only the jobs of one database (mysql, mariadb); empty or both: all of them
+          DATABASE: ${{ inputs.database || '' }}
           # the other versions of PHP of the whole matrix (unit and feature, MySQL), and those
           # that do not block (their failure is shown, the run stays green): 8.0 runs on PHP 8.3 to
           # 8.5; 8.5 does not block until the dependencies of 8.0 (Laravel 13) are in
@@ -245,6 +276,11 @@ jobs:
               for v in more + optional:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
+          database = os.environ.get('DATABASE') or 'both'
+          if database != 'both':
+              jobs = [j for j in jobs if j['db'] == database]
+          if not jobs:
+              sys.exit('no job is left: this scope has none on ' + database)
           php = sorted({j['phpv'] for j in jobs})
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('matrix=' + json.dumps({'include': jobs}) + '\n')
@@ -377,6 +413,17 @@ jobs:
       - name: Docker Compose Version
         run: docker compose --version
 
+      # docker-exment names the image in its compose files, without a variable; changed in this checkout only
+      - name: The image of ${{ matrix.db }}
+        if: inputs.mysql || inputs.mariadb
+        working-directory: docker-exment
+        env:
+          DB: ${{ matrix.db }}
+          VERSION: ${{ matrix.db == 'mysql' && inputs.mysql || inputs.mariadb }}
+        run: |
+          sed -i -E "s/^( *image: *\"?$DB:)[0-9.]+/\1$VERSION/" "docker-compose.$DB.yml"
+          grep -E "image: *\"?$DB:$VERSION(\"|$)" "docker-compose.$DB.yml"
+
       - name: Make ${{ matrix.db }} up
         working-directory: docker-exment
         run: |
@@ -445,6 +492,15 @@ jobs:
           echo "::error::the database did not accept the app user in 120 seconds"
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml logs ${{ matrix.db }} | tail -50
           exit 1
+
+      - name: The version of the database
+        working-directory: docker-exment
+        env:
+          WANT: ${{ matrix.db == 'mysql' && inputs.mysql || matrix.db == 'mariadb' && inputs.mariadb || '' }}
+        run: |
+          version=$(docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -N -e "SELECT VERSION()"')
+          echo "${{ matrix.db }} $version"
+          case "$version" in "$WANT"*) ;; *) echo "::error::${{ matrix.db }} $WANT was asked for"; exit 1 ;; esac
 
       # The conversion tests wipe their database and leave tables behind: they get a database of their
       # own, named with "test" (a guard of IsolatedConversionExecutionProvider), never the one of the
