@@ -67,11 +67,11 @@ var Exment;
             calculating[key] = (calculating[key] || 0) + 1;
             try {
                 await Exment.WebApi.track(_a.calculate(calc_formula, $tos, columns, depth, no));
-                // not a failure after this one started
-                fields.filter(field => failed.has(field) && failed.get(field).at < no).forEach(field => failed.delete(field));
+                // not when a later one of the field was started: that one counts
+                fields.filter(field => _a.latest.get(field) === no).forEach(field => failed.delete(field));
             }
             catch (e) {
-                fields.forEach(field => failed.set(field, { key: key, at: _a.started }));
+                fields.filter(field => _a.latest.get(field) === no).forEach(field => failed.set(field, key));
                 throw e;
             }
             finally {
@@ -360,10 +360,10 @@ var Exment;
         /** The columns with a field whose calculation failed (not of a row removed since). */
         static failedKeys() {
             const keys = [];
-            _a.failed.forEach((failure, field) => {
+            _a.failed.forEach((key, field) => {
                 const row = $(field).closest('.has-many-table-row,.has-many-form').get(0);
-                if (document.contains(field) && !(row && row.style.display === 'none') && keys.indexOf(failure.key) < 0) {
-                    keys.push(failure.key);
+                if (document.contains(field) && !(row && row.style.display === 'none') && keys.indexOf(key) < 0) {
+                    keys.push(key);
                 }
             });
             return keys;
@@ -538,7 +538,7 @@ var Exment;
     /** The number of the last calculation started, and the last one of each field. */
     CalcEvent.started = 0;
     CalcEvent.latest = new WeakMap();
-    /** The fields whose calculation failed: the column, and the number of the last calculation started then. */
+    /** The fields whose last calculation failed, and their column. */
     CalcEvent.failed = new Map();
     /** How many calculations led to the one going on (a value it sets starts the next one). */
     CalcEvent.depth = 0;
