@@ -300,6 +300,28 @@ class MailInfo
      * @param mixed $value
      * @return array<int, mixed>
      */
+    /**
+     * Change the users in To, Cc and Bcc into their addresses (strings), when the mail is put in
+     * the queue: the worker sends it later, when the user may not be read any more (e.g. a
+     * restore that stopped midway). A value that cannot be read is kept as it is.
+     *
+     * @return self
+     */
+    public function resolveAddresses()
+    {
+        try {
+            $to = $this->getTo();
+            $cc = $this->getCc();
+            $bcc = $this->getBcc();
+        } catch (\Throwable $e) {
+            return $this;
+        }
+        $this->to = $to;
+        $this->cc = $cc;
+        $this->bcc = $bcc;
+        return $this;
+    }
+
     protected function convertArray($value)
     {
         if ($value instanceof \Illuminate\Database\Eloquent\Model || $value instanceof \Exceedone\Exment\Model\NotifyTarget) {
