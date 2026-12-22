@@ -97,6 +97,15 @@ class Date extends CustomItem
         return (new \Carbon\Carbon($v))->format($format) ?? null;
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    protected function urlValueShown($value, \Encore\Admin\Form\Field $field)
+    {
+        // the calendar of the page reads dates and times only, no words (e.g. "tomorrow")
+        return is_string($value) && preg_match('/^\s*\d/', $value) === 1 ? $value : null;
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {
