@@ -198,7 +198,9 @@ final class TypedComparison
                 if (self::isListOfIds($type, $value)) {
                     return null;
                 }
-                return self::typed($type, self::numberText($value));
+                $typed = self::typed($type, self::numberText($value));
+                // an id is no amount: "01" is not the record 1, as the text of a JSON table (the spaces at the end do not count)
+                return $type === PhysicalColumnType::UINT && is_string($value) && strval($typed) !== rtrim($value, ' ') ? null : $typed;
             case PhysicalColumnType::DECIMAL:
                 if (is_float($value)) {
                     // a float is not exact (0.1 + 0.2): to the digits the column holds
@@ -222,15 +224,19 @@ final class TypedComparison
     }
 
     /**
-     * The values as typed values; the ones that do not fit are left out, a null is kept.
+     * The values as typed values; the ones that do not fit are left out. A null is kept for "not in" only (no row, as SQL
+     * answers): in an "in" it finds nothing, and MySQL finds no row at all for a list of times with a null.
      *
      * @param iterable<mixed> $values
      * @return array<int, mixed> to give to a query (bind)
      */
-    public static function list(string $type, iterable $values): array
+    public static function list(string $type, iterable $values, bool $not = false): array
     {
         $typed = [];
         foreach ($values as $value) {
+            if (is_null($value) && !$not) {
+                continue;
+            }
             if (is_int($value) && ($type === PhysicalColumnType::UINT || $type === PhysicalColumnType::BIGINT)) {
                 $typed[] = $value;
                 continue;

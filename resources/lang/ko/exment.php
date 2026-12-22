@@ -423,6 +423,7 @@ return [
         'password_history' => '과거에 등록한 비밀번호와 같습니다. 다른 비밀번호를 입력하십시오.',
         'complex_password' => '비밀번호는 12자 이상이어야 하며, 세 종류 이상의 문자(영문 대문자, 영문 소문자, 숫자, 기호)를 포함해야 합니다.',
         'not_has_custom_value' => ':attribute 열에 입력한 값 :value이(가) 테이블 ":table_view_name"에 존재하지 않습니다. 데이터를 확인하십시오.',
+        'single_reference' => ':attribute 열에는 값을 하나만 넣을 수 있습니다. 입력한 값 ":value"에는 쉼표로 구분된 값이 여러 개 있습니다.',
         'init_only' => ':attribute 열의 값은 :original_value에서 변경할 수 없습니다.',
         'organization_parent_loop' => '자기 자신 또는 하위 조직을 상위 조직으로 지정할 수 없습니다.',
         'empty' => ':attribute의 값에는 빈 값만 지정할 수 있습니다.',

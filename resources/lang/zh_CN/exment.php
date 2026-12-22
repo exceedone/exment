@@ -423,6 +423,7 @@ return [
         'password_history' => '该密码与过去注册过的密码相同。请输入其他密码。',
         'complex_password' => '密码长度至少为 12 个字符，且必须包含三种字符类型（大写字母、小写字母、数字、符号）。',
         'not_has_custom_value' => '列 :attribute 中输入的值 :value 在表“:table_view_name”中不存在。请检查数据。',
+        'single_reference' => '列 :attribute 只能选择一个值。输入的值“:value”中有多个以逗号分隔的值。',
         'init_only' => '列 :attribute 的值不能从 :original_value 更改。',
         'organization_parent_loop' => '不能将组织自身或其下级组织指定为上级组织。',
         'empty' => ':attribute 的值只能为空。',
