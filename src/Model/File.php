@@ -370,30 +370,33 @@ class File extends ModelBase
     // @phpstan-ignore-next-line
     public static function deleteDocumentModel($file, bool $isDeleteFile = true)
     {
-        if ($isDeleteFile) {
-            $file = static::deleteFileInfo($file);
-        } else {
-            $file = static::getData($file);
-        }
+        // the attachment, its older versions and the rows of their files, all or nothing
+        \ExmentDB::transaction(function () use ($file, $isDeleteFile) {
+            if ($isDeleteFile) {
+                $file = static::deleteFileInfo($file);
+            } else {
+                $file = static::getData($file);
+            }
 
-        if (!$file) {
-            return;
-        }
+            if (!$file) {
+                return;
+            }
 
-        // the index column, or the typed column of a table without the JSON copy (getIndexQueryKey)
-        $column_name = CustomColumn::getEloquent('file_uuid', SystemTableName::DOCUMENT)->getIndexQueryKey();
-        $query = getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid);
+            // the index column, or the typed column of a table without the JSON copy (getIndexQueryKey)
+            $column_name = CustomColumn::getEloquent('file_uuid', SystemTableName::DOCUMENT)->getIndexQueryKey();
+            $query = getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid);
 
-        // the older versions of the attachment (replaced files) go with it
-        if (\Exceedone\Exment\Services\DocumentVersionService::available()) {
-            // @phpstan-ignore-next-line the query of the document model
-            \Exceedone\Exment\Services\DocumentVersionService::deleteFor((clone $query)->pluck('id')->all());
-            // the file may be an older version itself
-            \Exceedone\Exment\Services\DocumentVersionService::forgetFile(strval($file->uuid));
-        }
+            // the older versions of the attachment (replaced files) go with it
+            if (\Exceedone\Exment\Services\DocumentVersionService::available()) {
+                // @phpstan-ignore-next-line the query of the document model
+                \Exceedone\Exment\Services\DocumentVersionService::deleteFor((clone $query)->pluck('id')->all());
+                // the file may be an older version itself
+                \Exceedone\Exment\Services\DocumentVersionService::forgetFile(strval($file->uuid));
+            }
 
-        // delete document info
-        $query->delete();
+            // delete document info
+            $query->delete();
+        });
     }
 
     /**

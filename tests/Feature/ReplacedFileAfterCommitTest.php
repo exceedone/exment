@@ -12,10 +12,12 @@ use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\DocumentVersion;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\FileColumnProvider;
+use Exceedone\Exment\Services\DocumentVersionService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
@@ -49,6 +51,10 @@ class ReplacedFileAfterCommitTest extends FeatureTestBase
     /** The class of the records whose save fails, after they are written. */
     protected ?string $refuse = null;
 
+    /** When it fails (an event of the model), and with what. */
+    protected string $refuseOn = 'saved';
+    protected ?\Throwable $refuseWith = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -58,9 +64,9 @@ class ReplacedFileAfterCommitTest extends FeatureTestBase
 
         $this->runAfterCommit();
         $this->before = $this->filesOnDisk();
-        Event::listen('eloquent.saved: *', function ($event, array $data) {
-            if (isset($this->refuse) && get_class($data[0]) === $this->refuse) {
-                throw new \RuntimeException('refused');
+        Event::listen(['eloquent.saving: *', 'eloquent.saved: *', 'eloquent.deleting: *', 'eloquent.deleted: *'], function ($event, array $data) {
+            if (isset($this->refuse) && get_class($data[0]) === $this->refuse && str_starts_with($event, "eloquent.{$this->refuseOn}:")) {
+                throw $this->refuseWith ?? new \RuntimeException('refused');
             }
         });
     }
@@ -415,5 +421,275 @@ class ReplacedFileAfterCommitTest extends FeatureTestBase
         $this->refuse = null;
 
         $this->assertSame([], $this->newFiles());
+    }
+
+    /**
+     * An error of a plugin before the record is written, and an error of PHP after it.
+     */
+    public function testAnErrorBeforeTheRecordIsWrittenAndAnErrorOfPhp(): void
+    {
+        $value = $this->record();
+        $path = strval($this->path($value));
+        $this->refuse = get_class($value);
+
+        foreach (['saving' => new \Exception('a plugin'), 'saved' => new \TypeError('a bug')] as $on => $error) {
+            $this->refuseOn = $on;
+            $this->refuseWith = $error;
+            $this->submit($value, ['value' => ['text' => 'after', 'file' => $this->upload()]]);
+            $this->assertKeepsFile($value, $path);
+        }
+    }
+
+    /**
+     * The save succeeds, and the transaction around it (an import, a plugin) is rolled back later.
+     */
+    #[DataProvider('waysToReplace')]
+    public function testATransactionAroundTheSaveIsRolledBack(string $way): void
+    {
+        $value = $this->record();
+        $path = strval($this->path($value));
+
+        DB::beginTransaction();
+        $this->replace($way, $value);
+        $this->assertNotSame($path, $this->path($value));
+        $this->assertTrue($this->disk()->exists($path), 'nothing is deleted before the commit');
+        DB::rollBack();
+        $this->assertKeepsFile($value, $path);
+
+        DB::transaction(function () use ($way, $value) {
+            $this->replace($way, $value);
+        });
+        $this->assertHasNewFile($value, $path);
+        $this->assertCount(1, $this->newFiles());
+    }
+
+    /**
+     * One save of many fails and is left out, the others are committed.
+     */
+    public function testASaveLeftOutOfATransactionThatCommits(): void
+    {
+        $value = $this->record();
+        $other = $this->record();
+        $path = strval($this->path($value));
+        $otherPath = strval($this->path($other));
+
+        DB::transaction(function () use ($value, $other) {
+            try {
+                DB::transaction(function () use ($value) {
+                    $this->import($value);
+                    throw new \RuntimeException('the next step');
+                });
+            } catch (\RuntimeException $e) {
+                $this->assertSame('the next step', $e->getMessage());
+            }
+            $this->import($other);
+        });
+
+        $this->assertSame($path, $this->path($value));
+        $this->assertSame('before', $this->disk()->get($path));
+        $this->assertNotNull(ExmentFile::getData($path));
+        $this->assertHasNewFile($other, $otherPath);
+    }
+
+    /**
+     * The storage (S3) refuses to delete the file before: the save is committed all the same.
+     */
+    public function testAStorageThatDoesNotDelete(): void
+    {
+        $value = $this->record();
+        $path = strval($this->path($value));
+        $real = $this->disk();
+        $name = strval(config('admin.upload.disk'));
+        $disk = \Mockery::mock($real)->makePartial();
+        $disk->shouldReceive('delete')->once()->andThrow(new \RuntimeException('the storage does not answer'));
+        Storage::set($name, $disk);
+        try {
+            $this->submit($value, ['value' => ['text' => 'after', 'file' => $this->upload()]]);
+        } finally {
+            Storage::set($name, $real);
+        }
+
+        $new = $this->path($value);
+        $this->assertNotSame($path, $new);
+        $this->assertSame('after', $this->disk()->get(strval($new)));
+        $this->assertNull(ExmentFile::getData($path));
+    }
+
+    /** An image column: its field saves the file in a way of its own. */
+    public function testAnImageColumn(): void
+    {
+        DB::table('custom_columns')->where('id', $this->column()->id)->update(['column_type' => 'image']);
+        System::clearRequestSession();
+        System::clearCache();
+        $this->assertSame('image', $this->column()->column_type);
+        $value = $this->record();
+        $path = strval($this->path($value));
+        $png = strval(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+        $data = function () use ($png) {
+            return ['value' => ['text' => 'after', 'file' => UploadedFile::fake()->createWithContent('after.png', $png)]];
+        };
+
+        $this->refuse = get_class($value);
+        $this->submit($value, $data());
+        $this->refuse = null;
+        $this->assertKeepsFile($value, $path);
+
+        $this->submit($value, $data());
+        $this->assertSame($png, $this->disk()->get(strval($this->path($value))));
+        $this->assertFalse($this->disk()->exists($path));
+        $this->assertNull(ExmentFile::getData($path));
+        $this->assertCount(1, $this->newFiles());
+    }
+
+    /** An attachment of the record. */
+    protected function attach(CustomValue $value, string $body): ExmentFile
+    {
+        $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $body, $value->custom_table->table_name, "$body.txt")
+            ->saveCustomValue($value->id, null, $value->custom_table);
+        $file->saveDocumentModel($value, "$body.txt");
+        return $file;
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function waysToDeleteForGood(): array
+    {
+        return ['at once' => [true], 'from the trash' => [false]];
+    }
+
+    /**
+     * A record deleted for good whose delete fails at its end keeps its files, those of its rows
+     * and its attachments.
+     */
+    #[DataProvider('waysToDeleteForGood')]
+    public function testADeleteForGoodThatFailsKeepsEveryFile(bool $atOnce): void
+    {
+        $value = $this->record();
+        $child = $this->record($value);
+        $attached = $this->attach($value, 'attached');
+        $paths = [strval($this->path($value)), strval($this->path($child)), $attached->path];
+        config(['exment.delete_force_custom_value' => $atOnce]);
+        if (!$atOnce) {
+            $this->reload($value)->delete();
+        }
+        $delete = function () use ($value) {
+            System::clearRequestSession();
+            $this->login();
+            try {
+                $this->reload($value)->forceDelete();
+            } catch (\RuntimeException $e) {
+                $this->assertSame('refused', $e->getMessage());
+            }
+        };
+
+        $this->refuse = get_class($value);
+        $this->refuseOn = 'deleted';
+        $delete();
+        $this->refuse = null;
+        foreach ($paths as $path) {
+            $this->assertTrue($this->disk()->exists($path), "$path is still there");
+            $this->assertNotNull(ExmentFile::getData($path));
+        }
+        $this->assertSame($paths[0], $this->path($value));
+        $this->assertSame($paths[1], $this->path($child));
+
+        $delete();
+        foreach ($paths as $path) {
+            $this->assertFalse($this->disk()->exists($path), "$path is gone");
+            $this->assertNull(ExmentFile::getData($path));
+        }
+    }
+
+    /** The same by the button of the page, where the records are deleted at once. */
+    public function testTheDeleteButtonThatFailsKeepsEveryFile(): void
+    {
+        $value = $this->record();
+        $path = strval($this->path($value));
+        config(['exment.delete_force_custom_value' => true]);
+        $url = admin_url('data/' . static::TABLE . '/' . $value->id);
+
+        $this->refuse = get_class($value);
+        $this->refuseOn = 'deleted';
+        $this->login();
+        $this->delete($url);
+        $this->refuse = null;
+        $this->assertKeepsFile($value, $path);
+
+        $this->login();
+        $this->delete($url);
+        $this->assertSame([], $this->newFiles());
+        $this->assertNull(ExmentFile::getData($path));
+    }
+
+    /** A row taken out of the form and deleted at once, and the save fails after it. */
+    public function testARowTakenOutOfTheFormKeepsItsFile(): void
+    {
+        config(['exment.delete_force_custom_value' => true]);
+        $relation = CustomRelation::getRelationByParentChild($this->table(), $this->table(static::CHILD), RelationType::ONE_TO_MANY, true);
+        $this->assertNotNull($relation);
+        $this->showFileOfTheRows();
+        $value = $this->record();
+        $out = $this->record($value);
+        $outPath = strval($this->path($out));
+        $data = [
+            'value' => ['text' => 'after'],
+            $relation->getRelationName() => [
+                $out->id => ['id' => $out->id, 'value' => ['text' => 'before'], '_remove_' => 1],
+            ],
+        ];
+
+        $this->refuse = get_class($out);
+        $this->refuseOn = 'deleted';
+        $this->submit($value, $data);
+        $this->refuse = null;
+        $this->assertKeepsFile($out, $outPath, 2);
+        $this->assertSame('before', array_get($this->reload($value)->value, 'text'));
+
+        $this->submit($value, $data);
+        $this->assertFalse($this->disk()->exists($outPath));
+        $this->assertNull(ExmentFile::getData($outPath));
+    }
+
+    /** The file of an attachment replaced: the file before stays as an older version, or as the attachment. */
+    public function testAnAttachmentWhoseReplaceFailsKeepsItsFile(): void
+    {
+        if (!DocumentVersionService::available()) {
+            $this->markTestSkipped('the older versions of attachments are not available');
+        }
+        $value = $this->record();
+        $first = $this->attach($value, 'attached');
+        $document = $this->reload($value)->getDocuments()->first();
+        $this->assertInstanceOf(CustomValue::class, $document);
+        $files = $this->newFiles();
+        $rows = ExmentFile::query()->count();
+        $replace = function () use ($value, $document) {
+            $this->login();
+            $this->post(admin_url('data/' . static::TABLE . '/' . $value->id . '/documents/' . $document->id . '/replace'), ['file_data' => $this->upload()]);
+        };
+
+        $this->refuse = get_class($document);
+        $replace();
+        $this->refuse = null;
+        $this->assertSame($first->uuid, array_get($this->reload($document)->value, 'file_uuid'));
+        $this->assertSame('attached', $this->disk()->get($first->path));
+        $this->assertSame(0, DocumentVersion::where('document_id', $document->id)->count());
+        $this->assertSame($files, $this->newFiles(), 'the new file does not stay');
+        $this->assertSame($rows, ExmentFile::query()->count());
+
+        // the limit of older versions: none, and the older version cannot be deleted
+        config(['exment.document_version_limit' => 0]);
+        $this->refuse = DocumentVersion::class;
+        $this->refuseOn = 'deleting';
+        $replace();
+        $this->refuse = null;
+        $this->assertSame(1, DocumentVersion::where('document_id', $document->id)->count());
+        $this->assertSame('attached', $this->disk()->get($first->path));
+        $this->assertNotNull(ExmentFile::getData($first->uuid));
+
+        $replace();
+        $this->assertSame(0, DocumentVersion::where('document_id', $document->id)->count());
+        $this->assertFalse($this->disk()->exists($first->path));
+        $this->assertNull(ExmentFile::getData($first->uuid));
     }
 }
