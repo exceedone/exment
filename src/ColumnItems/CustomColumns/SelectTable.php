@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
+use Exceedone\Exment\Services\Storage\KeyLookup;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\ColumnItems\CustomItem;
@@ -604,7 +605,7 @@ class SelectTable extends CustomItem
                 // get target value
                 $target_custom_column = CustomColumn::getEloquent($target_column_name, $this->target_table);
                 if (isset($target_custom_column)) {
-                    $target_value = $this->target_table->getValueModel()->where($target_custom_column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $v)->select(['id'])->first();
+                    $target_value = KeyLookup::where($this->target_table->getValueModel()->newQuery(), $target_custom_column, $target_custom_column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $v)->select(['id'])->first();
                 }
 
                 if (!isset($target_value)) {
@@ -661,7 +662,9 @@ class SelectTable extends CustomItem
                 $indexName = ($target_custom_column->index_enabled
                     ? ColumnQueryKey::index($target_custom_column)
                     : ValueKey::of($this->target_table, $key));
-                $values = $this->target_table->getValueModel()->whereIn($indexName, $keyValueList)
+                $query = $this->target_table->getValueModel()->newQuery();
+                KeyLookup::whereIn($query, $target_custom_column, $indexName, $keyValueList);
+                $values = $query
                     // a table without the JSON copy of the single-valued columns: their typed columns too (ShadowlessQuery)
                     ->select(array_merge(['value', 'id'], \Exceedone\Exment\Services\Storage\ShadowlessQuery::valueSelectColumns($this->target_table)))
                     ->get()->mapWithKeys(function ($v) use ($key) {

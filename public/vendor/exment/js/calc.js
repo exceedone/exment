@@ -9,27 +9,105 @@ var Exment;
      * $targetBox : Set calc result field.
      */
     class CalcEvent {
+        /** The key of a column of a block of the form. */
+        static columnKey(block, column) {
+            return (hasValue(block) ? block : 'default') + '/' + column;
+        }
+        /**
+         * Calculate, counted as something the fields wait for (WebApi.isWaiting) until it has ended.
+         *
+         * What is calculated from all the rows, or in all the rows, is calculated once for the changes made
+         * together (rows pasted, added or copied), when all of them are in.
+         */
+        static setCalc(calc_formula, $trigger = null, columns = []) {
+            if (!hasValue(calc_formula)) {
+                return Promise.resolve();
+            }
+            const depth = _a.depth + 1;
+            const ofRow = ['sum', 'summary', 'count'].indexOf(calc_formula.type) < 0 && hasValue($trigger) && hasValue($trigger.closest('.has-many-table-row,.has-many-form'));
+            if (ofRow) {
+                return _a.start(calc_formula, $trigger, columns, depth, true);
+            }
+            const totals = _a.totals;
+            const key = _a.columnKey(calc_formula.target_block, calc_formula.target_column);
+            if (!totals[key]) {
+                totals[key] = Exment.WebApi.track(new Promise((resolve) => { setTimeout(resolve, 0); }).then(() => {
+                    delete totals[key];
+                    // another form is shown since (setCalcEvent)
+                    if (totals !== _a.totals) {
+                        return;
+                    }
+                    return _a.start(calc_formula, $trigger, columns, depth);
+                }));
+            }
+            return totals[key];
+        }
+        /**
+         * Start a calculation: count it, and keep in mind the fields it could not calculate.
+         */
+        static async start(calc_formula, $trigger, columns, depth, ofRow = false) {
+            const key = _a.columnKey(calc_formula.target_block, calc_formula.target_column);
+            // of this form: another one may be shown when the answer comes (setCalcEvent)
+            const { calculating, failed } = _a;
+            const no = ++_a.started;
+            const $tos = _a.getTargetFields($trigger, Exment.CommonEvent.getBlockElement(calc_formula.target_block), calc_formula);
+            const fields = $tos.toArray();
+            fields.forEach(field => _a.latest.set(field, no));
+            // two formulas of a row that lead to a third, and back: more of them each time
+            if (ofRow) {
+                if (!Exment.WebApi.isWaiting()) {
+                    _a.resetLoopConnt();
+                }
+                fields.forEach(field => {
+                    const count = (_a.counts.get(field) || 0) + 1;
+                    _a.counts.set(field, count);
+                    depth = Math.max(depth, count);
+                });
+            }
+            calculating[key] = (calculating[key] || 0) + 1;
+            try {
+                await Exment.WebApi.track(_a.calculate(calc_formula, $tos, columns, depth, no));
+                // not a failure after this one started
+                fields.filter(field => failed.has(field) && failed.get(field).at < no).forEach(field => failed.delete(field));
+            }
+            catch (e) {
+                fields.forEach(field => failed.set(field, { key: key, at: _a.started }));
+                throw e;
+            }
+            finally {
+                calculating[key]--;
+            }
+        }
+        /**
+         * The record of another table a formula reads. The same record asked for by many rows at once is
+         * read once.
+         */
+        static findModel(table_name, value) {
+            const models = _a.models;
+            const key = table_name + '/' + value;
+            if (!models[key]) {
+                models[key] = Exment.CommonEvent.findModel(table_name, value);
+                const ended = () => { delete models[key]; };
+                models[key].then(ended, ended);
+            }
+            return models[key];
+        }
         /**
          * set calc
          * data : has "to" and "options". options has properties "val" and "type"
          *
          */
-        static async setCalc(calc_formula, $trigger = null, columns = []) {
-            if (!hasValue(calc_formula)) {
-                return;
-            }
-            if (_a.loopcount > 100) {
+        static async calculate(calc_formula, $tos, columns, depth, no) {
+            // a formula that leads to itself: each calculation sets a value that starts the next one
+            if (depth > 100) {
                 if (!_a.showLoopError) {
                     alert('calc loop count is over 100. Please check calc setting.');
                     _a.showLoopError = true;
                 }
                 throw 'calc loop count is over 100. Please check calc setting.';
             }
-            _a.loopcount++;
             // console.log("---------------------------");
             let $targetBoxs = Exment.CommonEvent.getBlockElement(calc_formula.target_block);
-            // get to list. if 1:n form and target is n, $tos is multiple.
-            let $tos = _a.getTargetFields($trigger, $targetBoxs, calc_formula);
             let force_caculate = false;
             // loop for calc target.
             for (let j = 0; j < $tos.length; j++) {
@@ -48,14 +126,23 @@ var Exment;
                     if (!hasValue(formula_string)) {
                         continue;
                     }
-                    // console.log("loopcount : " + CalcEvent.loopcount + ", target_block : " + calc_formula.target_block);
-                    // console.log("loopcount : " + CalcEvent.loopcount + ", target_column : " + calc_formula.target_column);
                     // console.log($to);
                     // get options 
                     let options = formula.params;
                     let $targetBox = _a.getBlockByField($to, $targetBoxs);
                     let precision = await _a.executeCalc(formula_string, options, $targetBox, force_caculate);
-                    Exment.CommonEvent.setValue($to, precision);
+                    // a later calculation of this field was started meanwhile: its result counts
+                    if (_a.latest.get($to[0]) !== no) {
+                        continue;
+                    }
+                    const before = _a.depth;
+                    _a.depth = depth;
+                    try {
+                        Exment.CommonEvent.setValue($to, precision);
+                    }
+                    finally {
+                        _a.depth = before;
+                    }
                 }
             }
         }
@@ -66,13 +153,11 @@ var Exment;
          * @param $targetBox triggered box
          */
         static async executeCalc(formula_string, params, $targetBox, force_caculate = false) {
-            // console.log("loopcount : " + CalcEvent.loopcount + ", formula_string : " + formula_string);
             let notCalc = false;
             for (let j = 0; j < params.length; j++) {
                 let val = 0;
                 // calc option
                 let param = params[j];
-                // console.log("loopcount : " + CalcEvent.loopcount + ", j : " + j + ", formula_column : " + param.formula_column + ", type : " + param.type);
                 // when dynamic value, get value
                 if (param.type == 'dynamic') {
                     val = rmcomma($targetBox.find(Exment.CommonEvent.getClassKey(param.formula_column)).val());
@@ -113,7 +198,7 @@ var Exment;
                     let $select = $targetBox.find(Exment.CommonEvent.getClassKey(param.select_pivot_column));
                     let table_name = $select.data('target_table_name');
                     // get selected table model
-                    let model = await Exment.CommonEvent.findModel(table_name, $select.val());
+                    let model = await _a.findModel(table_name, $select.val());
                     // get value
                     if (hasValue(model)) {
                         val = model['value'][param.formula_column];
@@ -145,7 +230,7 @@ var Exment;
                     if (hasValue($select)) {
                         let table_name = $select.data('target_table_name');
                         // get selected table model
-                        let model = await Exment.CommonEvent.findModel(table_name, $select.val());
+                        let model = await _a.findModel(table_name, $select.val());
                         // get value
                         if (hasValue(model)) {
                             val = model['value'][param.formula_column];
@@ -247,19 +332,149 @@ var Exment;
                 return false;
             }
         }
+        /** A person changed a field: the calculations of each field are counted from here. */
         static resetLoopConnt() {
-            _a.loopcount = 0;
+            _a.counts = new WeakMap();
+        }
+        /**
+         * Look at the submit of the form of this page when it has calculated columns, before every other
+         * handler (the question, PJAX, the format of the numbers). Nothing is added to another form.
+         */
+        static setHoldSubmit() {
+            const has = _a.allFormulas().length > 0;
+            _a.calcForm = has ? Exment.CommonEvent.getDefaultBox().closest('form').get(0) : null;
+            document.removeEventListener('submit', _a.holdSubmit, true);
+            if (_a.calcForm) {
+                document.addEventListener('submit', _a.holdSubmit, true);
+            }
+        }
+        /** The formulas of every block of the form (setCalcEvent). */
+        static allFormulas() {
+            const formulas = [];
+            for (let block_name in _a.calcDataList) {
+                const blockData = _a.calcDataList[block_name] || {};
+                formulas.push(...Object.values(blockData.calc_formulas || {}), ...Object.values(blockData.calc_counts || {}));
+            }
+            return formulas;
+        }
+        /** The columns with a field whose calculation failed (not of a row removed since). */
+        static failedKeys() {
+            const keys = [];
+            _a.failed.forEach((failure, field) => {
+                const row = $(field).closest('.has-many-table-row,.has-many-form').get(0);
+                if (document.contains(field) && !(row && row.style.display === 'none') && keys.indexOf(failure.key) < 0) {
+                    keys.push(failure.key);
+                }
+            });
+            return keys;
+        }
+        /**
+         * Whether a calculation that failed, or has not ended, leaves an old number that is saved: in a
+         * column the server does not work out itself ("by_server", CalcService::isWorkedOutByServer), or
+         * in one calculated from it.
+         */
+        static leavesOldNumber() {
+            const formulas = _a.allFormulas();
+            const keys = _a.failedKeys().concat(Object.keys(_a.calculating).filter(key => _a.calculating[key] > 0));
+            // only a value another column fills in is waited for: every column may be calculated from it
+            if (keys.length === 0) {
+                return Exment.WebApi.isWaiting() && formulas.some(formula => !formula.by_server);
+            }
+            for (let i = 0; i < keys.length; i++) {
+                for (const formula of formulas) {
+                    const target = _a.columnKey(formula.target_block, formula.target_column);
+                    if (target === keys[i] && !formula.by_server) {
+                        return true;
+                    }
+                    if (hasValue(formula.trigger_column) && _a.columnKey(formula.trigger_block, formula.trigger_column) === keys[i] && keys.indexOf(target) < 0) {
+                        keys.push(target);
+                    }
+                }
+            }
+            return false;
+        }
+        /**
+         * A form sent while a calculation is still going on (the save button right after a number was
+         * typed): it is held until the calculations have ended, and then sent once, with the same button.
+         * When one failed or takes too long, the user is told, unless the server works the numbers out
+         * itself; pressed once more, the form is sent as it is. Nothing changes for a form with no
+         * calculation going on.
+         */
+        static holdSubmit(ev) {
+            const form = ev.target;
+            if (form !== _a.calcForm || _a.sendingForm === form) {
+                return;
+            }
+            const waits = _a.waitingForm === form;
+            const open = Exment.WebApi.isWaiting() || _a.failedKeys().length > 0;
+            if (!waits && !open) {
+                return;
+            }
+            // told already, and nothing was calculated since
+            if (!waits && _a.toldForm === form && _a.toldAt === Exment.WebApi.tracked) {
+                _a.toldForm = null;
+                return;
+            }
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            // pressed again while it waits: sent once
+            if (waits) {
+                return;
+            }
+            _a.waitingForm = form;
+            const submitter = ev.submitter;
+            const buttons = $(form).find(':submit:enabled').prop('disabled', true);
+            const start = Date.now();
+            const send = () => {
+                if (form.isConnected && Exment.WebApi.isWaiting() && Date.now() - start < _a.SUBMIT_WAIT) {
+                    setTimeout(send, 20);
+                    return;
+                }
+                _a.waitingForm = null;
+                buttons.prop('disabled', false);
+                // another page was opened meanwhile
+                if (!form.isConnected) {
+                    return;
+                }
+                if (_a.leavesOldNumber()) {
+                    _a.toldForm = form;
+                    _a.toldAt = Exment.WebApi.tracked;
+                    toastr.warning(_a.notEnded, '', { timeOut: 10000 });
+                    return;
+                }
+                _a.sendingForm = form;
+                try {
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit(submitter && form.contains(submitter) ? submitter : undefined);
+                    }
+                    else {
+                        $(form).trigger('submit');
+                    }
+                }
+                finally {
+                    _a.sendingForm = null;
+                }
+            };
+            setTimeout(send, 20);
         }
     }
     _a = CalcEvent;
     CalcEvent.calcDataList = [];
-    CalcEvent.loopcount = 0;
     CalcEvent.showLoopError = false;
     /**
      * Set calc event
+     *
+     * notEnded: what the user is told when a form is sent and a calculation has not ended (holdSubmit)
      */
-    CalcEvent.setCalcEvent = (datalist, columns = []) => {
+    CalcEvent.setCalcEvent = (datalist, columns = [], notEnded = '') => {
         _a.calcDataList = datalist;
+        _a.failed = new Map();
+        _a.totals = {};
+        _a.models = {};
+        _a.calculating = {};
+        Exment.WebApi.forgetWaiting();
+        _a.notEnded = notEnded;
+        _a.setHoldSubmit();
         // reset calc event
         $(document).off('change.exment_calc').off('click.exment_calc_plusminus');
         // +/- buttons of a number field (bootstrapNumber): they set the value from the script, so the
@@ -318,5 +533,31 @@ var Exment;
             }
         }
     };
+    /** The columns being calculated (with how many times). */
+    CalcEvent.calculating = {};
+    /** The number of the last calculation started, and the last one of each field. */
+    CalcEvent.started = 0;
+    CalcEvent.latest = new WeakMap();
+    /** The fields whose calculation failed: the column, and the number of the last calculation started then. */
+    CalcEvent.failed = new Map();
+    /** How many calculations led to the one going on (a value it sets starts the next one). */
+    CalcEvent.depth = 0;
+    /** How many times each field of a row was calculated since the last change of a person. */
+    CalcEvent.counts = new WeakMap();
+    /** The totals about to be calculated (setCalc). */
+    CalcEvent.totals = {};
+    /** The records of other tables being read (findModel). */
+    CalcEvent.models = {};
+    /** The form with calculated columns on this page: only its submit is looked at (holdSubmit). */
+    CalcEvent.calcForm = null;
+    /** The longest time a form waits for its calculations before it is sent, in milliseconds. */
+    CalcEvent.SUBMIT_WAIT = 10000;
+    /** The form that waits to be sent, and the one sent now after it waited. */
+    CalcEvent.waitingForm = null;
+    CalcEvent.sendingForm = null;
+    /** The form whose user was told that a calculation has not ended, and WebApi.tracked then. */
+    CalcEvent.toldForm = null;
+    CalcEvent.toldAt = 0;
+    CalcEvent.notEnded = '';
     Exment.CalcEvent = CalcEvent;
 })(Exment || (Exment = {}));
