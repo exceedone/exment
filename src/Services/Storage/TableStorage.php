@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\SchemaColumns;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -37,7 +38,9 @@ final class TableStorage
 
     /**
      * Whether the storage columns exist on custom_tables (the migration has run).
-     * Checked against the schema, not the cached column listing.
+     * "Yes" may come from the listing of the columns kept between requests (SchemaColumns, under the version
+     * of the schema): the columns are only ever added, and every page asks. "No" is always checked against
+     * the schema: the migration may have run since.
      */
     public static function installed(): bool
     {
@@ -49,7 +52,11 @@ final class TableStorage
         // asked the schema, one query each (ISS00064 H-16). Not longer: the migration may run later in the
         // same process, and it forgets the answer (forgetInstalled()).
         $installed = (bool)System::requestSession(static::INSTALLED_SESSION_KEY, function () {
-            return DB::connection()->getSchemaBuilder()->hasColumns('custom_tables', ['storage_mode', 'storage_state', 'storage_generation']);
+            $columns = ['storage_mode', 'storage_state', 'storage_generation'];
+            if (count(array_diff($columns, array_map('strtolower', SchemaColumns::listing('custom_tables')))) === 0) {
+                return true;
+            }
+            return DB::connection()->getSchemaBuilder()->hasColumns('custom_tables', $columns);
         });
         return static::$installed = $installed;
     }
