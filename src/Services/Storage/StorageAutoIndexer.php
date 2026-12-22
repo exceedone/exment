@@ -491,7 +491,7 @@ class StorageAutoIndexer
         foreach ($table->custom_columns()->get() as $column) {
             /** @var CustomColumn $column */
             $name = PhysicalNaming::virtualColumn($column);
-            if (PhysicalTextSearch::sortsByIndexColumn($column)
+            if (PhysicalTextSearch::sortsByIndexColumn($column) && app(PhysicalSchemaManager::class)->hasRoomForSortColumn($table, $column)
                 && !(in_array($name, $made, true) && \Exceedone\Exment\Services\SchemaColumns::leadsIndex($db_table_name, $name))) {
                 return true;
             }

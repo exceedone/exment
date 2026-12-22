@@ -97,6 +97,9 @@ class PhysicalSchemaManager
         return $plan;
     }
 
+    /** What a STORED sort column may take of the page of a record: 40 bytes of its text, and its share of the header. */
+    private const SORT_COLUMN_IN_ROW_BYTES = 41;
+
     private function planAs(CustomTable $table, bool $allAsText): PhysicalSchemaPlan
     {
         $db_table_name = getDBTableName($table);
@@ -215,6 +218,22 @@ class PhysicalSchemaManager
         if ($valueOriginal['action'] === 'add') {
             $newRowBytes += 12;
             $newInRowBytes += 40;
+        }
+
+        // the columns the long texts are sorted by keep their text on MariaDB (PhysicalTextSearch::sortColumnStored()): they
+        // are made after the typed columns, or when the JSON copy goes, and a full record must have room for them too
+        if (PhysicalTextSearch::sortColumnStored() && count(array_filter($columns, fn ($c) => $c['action'] === 'add')) > 0) {
+            $longTexts = [];
+            foreach ($columns as $entry) {
+                $live = $schemaColumns[(string)$entry['staging_column']] ?? null;
+                $isLongText = $live === null ? $entry['creation_type'] === PhysicalColumnType::MEDIUMTEXT : strtolower($live['type_name']) === PhysicalColumnType::MEDIUMTEXT;
+                $made = $schemaColumns[strval($entry['virtual_column']['name'] ?? '')] ?? null;
+                if ($entry['staging_column'] !== null && $isLongText && ($made === null || static::isVirtualGenerated($made))) {
+                    $longTexts[] = (int)$entry['column_id'];
+                }
+            }
+            $newInRowBytes += self::SORT_COLUMN_IN_ROW_BYTES
+                * $table->custom_columns_cache->filter(fn ($column) => boolval($column->index_enabled) && in_array((int)$column->id, $longTexts, true))->count();
         }
 
         // staging columns that no current column owns (e.g. left by an earlier run): reported, kept
@@ -1069,7 +1088,11 @@ class PhysicalSchemaManager
         $name = PhysicalNaming::stagingColumn($column);
         try {
             $this->addValueOriginalColumn($db_table_name);
-            $this->refuseOverThePage($table, $name, PhysicalColumnType::inRowBytes((string)PhysicalColumnType::creationType($column)), (string)$column->column_name);
+            // with its sort column, made right after it (addIndexColumnDdl())
+            $creationType = (string)PhysicalColumnType::creationType($column);
+            $sorted = $creationType === PhysicalColumnType::MEDIUMTEXT && boolval($column->index_enabled) && PhysicalTextSearch::sortColumnStored()
+                && TableStorage::fresh($table)->state() === StorageState::CLEANED;
+            $this->refuseOverThePage($table, $name, PhysicalColumnType::inRowBytes($creationType) + ($sorted ? self::SORT_COLUMN_IN_ROW_BYTES : 0), (string)$column->column_name);
             $this->withRoom($table, function () use ($db_table_name, $name, $type, $column) {
                 $this->addStagingColumn($db_table_name, $name, $type, (string)PhysicalColumnType::creationType($column));
             });
@@ -1094,19 +1117,39 @@ class PhysicalSchemaManager
      */
     private function refuseOverThePage(CustomTable $table, string $name, int $bytes, string $column): void
     {
-        if (static::driverFamily() !== 'mariadb') {
-            return;
-        }
-        $live = DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table));
-        if (in_array($name, array_column($live, 'name'), true)) {
-            return;
-        }
-        $stored = array_filter($live, fn ($c) => !static::isVirtualGenerated($c));
-        $all = (int)ceil(array_sum(array_map(fn ($c) => static::innodbInRowBytesOf($c), $stored)) + $bytes + (count($stored) + 1) * 0.5);
-        if ($all > static::innodbInRowLimit()) {
-            throw new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['column' => $column,
+        $all = $this->bytesOverThePage($table, [$name => $bytes]);
+        if ($all !== null) {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['column' => $column, 'over_the_page' => $all,
                 'technical' => "a full record would have $all bytes in its page, the limit is " . static::innodbInRowLimit()]);
         }
+    }
+
+    /**
+     * The bytes a full record of the table would have in its page with these new columns, when they are more than it may have;
+     * null when they fit, are all there already, or on another database than MariaDB (MySQL refuses the column itself).
+     *
+     * @param array<string, int> $new name => bytes in the page
+     */
+    private function bytesOverThePage(CustomTable $table, array $new): ?int
+    {
+        if (static::driverFamily() !== 'mariadb') {
+            return null;
+        }
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table)), null, 'name');
+        // a virtual column of that name is replaced by the new one: it is not in the record
+        $new = array_filter($new, fn ($name) => !isset($live[$name]) || static::isVirtualGenerated($live[$name]), ARRAY_FILTER_USE_KEY);
+        if (count($new) === 0) {
+            return null;
+        }
+        $stored = array_filter($live, fn ($c) => !static::isVirtualGenerated($c));
+        $all = (int)ceil(array_sum(array_map(fn ($c) => static::innodbInRowBytesOf($c), $stored)) + array_sum($new) + (count($stored) + count($new)) * 0.5);
+        return $all > static::innodbInRowLimit() ? $all : null;
+    }
+
+    /** Whether a full record has room for the sort column of $column (STORED on MariaDB), or it needs none. */
+    public function hasRoomForSortColumn(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        return !PhysicalTextSearch::sortColumnStored() || $this->bytesOverThePage($table, [PhysicalNaming::virtualColumn($column) => self::SORT_COLUMN_IN_ROW_BYTES]) === null;
     }
 
     /**
@@ -1167,6 +1210,9 @@ class PhysicalSchemaManager
         $prefixed = $connection->getTablePrefix() . $db_table_name;
         $sqls = array_values($grammar->compileAlterIndexColumn($prefixed, $name, $index, (string)$column->column_name, $column));
         if (!$fromJson && self::sortColumnFromTyped($table, $column)) {
+            if (PhysicalTextSearch::sortColumnStored()) {
+                $this->refuseOverThePage($table, $name, self::SORT_COLUMN_IN_ROW_BYTES, (string)$column->column_name);
+            }
             // a long text of a table without the JSON copy: from its typed column, to sort by (PhysicalTextSearch::sortKey)
             $sqls[0] = "alter table {$prefixed} add " . PhysicalTextSearch::sortColumnDefinition($column);
         }
@@ -1228,6 +1274,15 @@ class PhysicalSchemaManager
                 return false;
             }
         } else {
+            // no room for it: the typed column sorts, slower, with the same order. A virtual one of a release candidate stays,
+            // one made from the JSON goes: it is empty, and nothing reads it.
+            if (!$this->hasRoomForSortColumn($table, $column)) {
+                if ($live !== null && !PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+                    $this->dropIndexColumnDdl($table, $column);
+                }
+                \Illuminate\Support\Facades\Log::info("storage: no room in a full record of table {$table->id} for the sort column of {$column->column_name}; it is sorted by its typed column");
+                return false;
+            }
             $this->dropIndexColumnDdl($table, $column);
         }
         $this->addIndexColumnDdl($table, $column);
@@ -1249,6 +1304,7 @@ class PhysicalSchemaManager
         $live = array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), null, 'name');
         $drop = [];
         $add = [];
+        $names = [];
         foreach ($table->custom_columns()->get() as $column) {
             /** @var \Exceedone\Exment\Model\CustomColumn $column */
             $name = PhysicalNaming::virtualColumn($column);
@@ -1261,11 +1317,15 @@ class PhysicalSchemaManager
                 }
                 $drop[] = $name;
             }
+            $names[] = $name;
             $add[] = 'ADD COLUMN ' . PhysicalTextSearch::sortColumnDefinition($column);
             $add[] = 'ADD INDEX ' . $grammar->wrap("index_$name") . ' (' . $grammar->wrap($name) . ')';
         }
         if (count($add) < 4) {
             return;
+        }
+        if ($this->bytesOverThePage($table, array_fill_keys($names, self::SORT_COLUMN_IN_ROW_BYTES)) !== null) {
+            return; // not all of them have room: one after the other, as many as fit (ensureSortColumn())
         }
         try {
             if (count($drop) > 0) {
@@ -1300,11 +1360,23 @@ class PhysicalSchemaManager
         }
         $db_table_name = getDBTableName($table);
         $schema = DB::connection()->getSchemaBuilder();
+        // The state now, not the one the caller read: on the way back to JSON (rehydrating) they are filled again and needed.
+        // Empty are they without the copy, or in a table that is about to be made so (no record yet).
+        $state = TableStorage::fresh($table)->state();
+        if (!in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)
+            && !(in_array($state, [StorageState::JSON, StorageState::INITIALIZING], true) && !DB::table($db_table_name)->exists())) {
+            return false;
+        }
         $live = array_column($schema->getColumns($db_table_name), null, 'name');
         $names = [];
         foreach ($table->custom_columns()->get() as $column) {
             /** @var \Exceedone\Exment\Model\CustomColumn $column */
             $name = PhysicalNaming::virtualColumn($column);
+            // the numeric index column of a number (made from the JSON, read on a JSON table only)
+            $numeric = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($column);
+            if (!empty($live[$numeric]['generation']) && !$column->isMultipleEnabled() && in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)) {
+                $names[] = $numeric;
+            }
             if (!empty($live[$name]['generation']) && PhysicalColumnType::of($column) !== null && !$column->isMultipleEnabled()
                 && !PhysicalTextSearch::sortsByIndexColumn($column)) {
                 $names[] = $name;
@@ -1375,7 +1447,9 @@ class PhysicalSchemaManager
         try {
             $change();
         } catch (\Illuminate\Database\QueryException $ex) {
-            if (static::dbErrorCode($ex) !== 'mysql:1118' || DB::table(getDBTableName($table))->offset(self::MAKE_ROOM_ROWS)->limit(1)->exists()
+            // over the page of a record ("(> 8126)"), not over the 65,535 bytes: a mediumtext takes as much of it as a varchar
+            $overThePage = preg_match('/\(> \d+\)/', $ex->getMessage()) === 1;
+            if (static::dbErrorCode($ex) !== 'mysql:1118' || $overThePage || DB::table(getDBTableName($table))->offset(self::MAKE_ROOM_ROWS)->limit(1)->exists()
                 || !$this->typedColumnsAsText($table, false)) {
                 throw $ex;
             }
