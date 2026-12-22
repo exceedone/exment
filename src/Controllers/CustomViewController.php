@@ -595,7 +595,7 @@ class CustomViewController extends AdminControllerTableBase
 
             if (!is_null($form->custom_view_filters)) {
                 $cnt = collect($form->custom_view_filters)->filter(function ($value) {
-                    return $value[Form::REMOVE_FLAG_NAME] != 1;
+                    return array_get($value, Form::REMOVE_FLAG_NAME) != 1;
                 })->count();
                 if ($cnt > 5) {
                     admin_toastr(exmtrans('custom_view.message.over_filters_max'), 'error');
@@ -604,7 +604,7 @@ class CustomViewController extends AdminControllerTableBase
             }
             if (!is_null($form->custom_view_sorts)) {
                 $cnt = collect($form->custom_view_sorts)->filter(function ($value) {
-                    return $value[Form::REMOVE_FLAG_NAME] != 1;
+                    return array_get($value, Form::REMOVE_FLAG_NAME) != 1;
                 })->count();
                 if ($cnt > 5) {
                     admin_toastr(exmtrans('custom_view.message.over_sorts_max'), 'error');

@@ -292,7 +292,7 @@ class CustomCopyController extends AdminControllerTableBase
             if (!is_null($form->custom_copy_columns)) {
                 $columns = collect($form->custom_copy_columns)
                     ->filter(function ($value) {
-                        return $value[Form::REMOVE_FLAG_NAME] != 1;
+                        return array_get($value, Form::REMOVE_FLAG_NAME) != 1;
                     })
                     ->pluck('to_column_target');
             } else {
@@ -301,7 +301,7 @@ class CustomCopyController extends AdminControllerTableBase
             if (!is_null($form->custom_copy_input_columns)) {
                 $columns = $columns->merge(collect($form->custom_copy_input_columns)
                     ->filter(function ($value) {
-                        return $value[Form::REMOVE_FLAG_NAME] != 1;
+                        return array_get($value, Form::REMOVE_FLAG_NAME) != 1;
                     })->pluck('to_column_target'));
             }
             $columns = $columns->map(function ($column) {
