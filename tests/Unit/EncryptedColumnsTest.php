@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\SystemRequire\Security\DataKeyBackupSecurity;
 use Exceedone\Exment\Services\SystemRequire\Security\DataKeyReadSecurity;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Validator\EncryptedColumnRule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -26,6 +27,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
  */
 class EncryptedColumnsTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_EDIT;
@@ -72,8 +74,7 @@ class EncryptedColumnsTest extends UnitTestBase
 
     protected function raw(int $id): ?string
     {
-        $json = \DB::table(getDBTableName($this->table()))->where('id', $id)->value('value');
-        return array_get(json_decode(strval($json), true) ?: [], 'text');
+        return array_get($this->storedValues($this->table(), $id), 'text');
     }
 
     protected function record(string $text): CustomValue
@@ -143,7 +144,7 @@ class EncryptedColumnsTest extends UnitTestBase
 
         $raw = (string) $this->raw($record->id);
         $this->assertStringStartsWith(EncryptedValue::PREFIX, $raw, 'the database has the encrypted value');
-        $this->assertStringNotContainsString('Yamada', (string) \DB::table(getDBTableName($this->table()))->where('id', $record->id)->value('value'));
+        $this->assertStringNotContainsString('Yamada', $this->storedRowText($this->table(), $record->id), 'the plain text is in no column of the row');
 
         /** @var CustomValue $fresh */
         $fresh = $this->table()->getValueModel($record->id);

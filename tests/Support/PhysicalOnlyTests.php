@@ -16,7 +16,7 @@ use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
  *
  *  - jsonOnly(): the test is about JSON tables themselves (the SQL text of their keys, their index columns): skipped.
  *  - toAdapt(): the test reads or writes the JSON column by itself, so it proves nothing here: skipped until it is
- *    written for both kinds of tables. Take it off when it is. No new entries.
+ *    written for both kinds of tables. Empty, and it should stay so: write such a test with the trait StoredValues.
  *  - knownFaults(): the test is right, Exment is not: it runs, and is shown as incomplete with its issue. When it
  *    passes it FAILS with "take it off the list", so nothing stays here after the correction.
  *
@@ -28,7 +28,6 @@ final class PhysicalOnlyTests
     public const NEW_SITE = 'new_site';
 
     private const SQL_OF_JSON = 'the SQL of a JSON table (its index columns, value->column) is what the test is about';
-    private const READS_JSON = 'the test reads or writes the JSON column itself, which holds no single value here';
 
     /**
      * @return array<string, array<string, array<string, array<int, string>>>> form => reason => class (after
@@ -182,57 +181,8 @@ final class PhysicalOnlyTests
     public static function toAdapt(): array
     {
         return [
-            self::FORCED => [
-                self::READS_JSON => [
-                'Unit\\AutomationEngineTest' => ['testTheActionsRunAsTheMakerAndThePersonOfTheRequestIsPutBack'],
-                'Unit\\ChildRowOrderTest' => [
-                    'testSavingWritesTheOrderOfTheRowsForTheTableStyle',
-                    'testSavingWritesTheOrderOfTheRowsForTheBlockStyle',
-                ],
-                'Unit\\CustomOperationTest' => ['testOperationByUpdate'],
-                'Unit\\CustomViewGridFilterTest' => [
-                    'testFuncFilterText',
-                    'testFuncFilterEmail',
-                    'testFuncFilterDate',
-                    'testFuncFilterTime',
-                    'testFuncFilterDateTime',
-                    'testFuncSummaryFilterUpdatedUser',
-                    'testFuncSummaryFilterInteger',
-                    'testFuncSummaryFilterSelectVal',
-                    'testFuncSummaryFilterReferColumn',
-                ],
-                'Unit\\EncryptedColumnsTest' => [
-                    'testARowIsSavedEncryptedAndReadPlain',
-                    'testTheValuesThereAreConvertedAndBack',
-                    'testARotationAndAMissingKey',
-                    'testTheCheckOfTheKeys',
-                    'testANewKeyIsNotGivenTheIdOfStoredValues',
-                ],
-                'Unit\\ImportParentLookupTest' => ['testNumericInputsOnMixedTextColumnThroughTheImportCaller'],
-                'Unit\\ImportStep2CompatibilityTest' => ['testPipelineGivesIdenticalResultsWithAndWithoutDescriptors'],
-                'Unit\\KanbanFixTest' => [
-                    'testCardTextIsNotEscapedTwice',
-                    'testBoardWritesCarryTheEditLock',
-                ],
-                'Unit\\ReadAccessContractTest' => ['testChildrenThroughAnIndexedSelectTableColumn'],
-                'Unit\\SyncEngineTest' => ['testARunWritesAndLinksTheItems'],
-                'Unit\\UserTimezoneScreensTest' => ['testInlineEditOfADatetimeForAUserInAnotherTimezone'],
-                'Unit\\ValueWriteLifecycleTest' => [
-                    'testApiUpdateKeepsOmittedKeysClearsExplicitNullAndNormalizes',
-                    'testPartialUpdateTakesOmittedKeysFromTheOriginal',
-                    'testFullAssignmentIsMergedWithTheOriginalOnSave',
-                    'testForgetIfNullAndExplicitNull',
-                    'testCreateRunsTheSameMergeAndEvents',
-                    'testDisableSavingEventSkipsTheMerge',
-                    'testSaveQuietlySkipsEventsAndTheMerge',
-                    'testRestoreRevisionReplacesTheWholeValue',
-                ],
-                'Unit\\WorkflowReadConditionQueryTest' => [
-                    'testColumnAuthorityMatchesTheUserColumnThroughItsIndexColumn',
-                    'testKeywordSearchIndexedAndJsonForMatchingAndNonMatchingUsers',
-                ],
-                ],
-            ],
+            self::FORCED => [],
+            self::NEW_SITE => [],
         ];
     }
 

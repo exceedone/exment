@@ -8,9 +8,11 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Workflow\WorkflowTaskService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Support\DriverSql;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -31,6 +33,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class WorkflowReadConditionQueryTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
     use DriverSql;
 
@@ -171,10 +174,7 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
 
     protected function setValueKey(CustomTable $table, int $id, string $key, $value): void
     {
-        $db = getDBTableName($table);
-        $json = (array)json_decode(\DB::table($db)->where('id', $id)->value('value'), true);
-        $json[$key] = $value;
-        \DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]);
+        $this->writeStoredValues($table, $id, [$key => $value]);
     }
 
     /**
@@ -357,7 +357,7 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         $this->assertNotContains($b, $tasks, 'non-matching: the record names someone else');
 
         $sql = $this->joinedSql($log);
-        $this->assertStringContainsString(static::q('authority_related_id') . ' = ? and ' . static::q('authority_related_type') . ' = ? and ' . static::q("$db.column_{$userColumn->suuid}") . ' = ?', $sql);
+        $this->assertStringContainsString(static::q('authority_related_id') . ' = ? and ' . static::q('authority_related_type') . ' = ? and ' . static::q("$db." . $userColumn->getQueryKey()) . ' = ?', $sql);
         $bindings = $this->allBindings($log);
         $this->assertContains(strval($userColumn->id), $bindings);
         $this->assertContains('column', $bindings);
@@ -381,6 +381,7 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
         $this->assertNotContains($b, $tasks);
         $sql = $this->joinedSql($log);
         $this->assertStringNotContainsString(static::q("$db.column_{$userColumn->suuid}") . ' = ?', $sql);
+        $this->assertStringNotContainsString(static::q("$db." . $userColumn->getQueryKey()) . ' = ?', $sql);
         $this->assertStringNotContainsString(static::jsonExtract(static::q("$db.value"), 'user'), $sql);
     }
 
@@ -406,7 +407,7 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
             }
         }
         $this->assertNotNull($login, 'precondition: a login with a visible task');
-        $label = strval(array_get(json_decode(\DB::table($db)->where('id', $record)->value('value'), true), 'index_text'));
+        $label = strval($this->storedValues($table, $record)['index_text'] ?? '');
         $this->assertNotSame('', $label);
         $labelColumn = CustomColumn::getEloquent('index_text', $table);
 
@@ -418,9 +419,14 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
             $mode = $json ? 'json' : 'indexed';
             [$hits, $log] = $this->tasks($table, $label, ' LIKE ');
             $this->assertContains($record, $hits, "$mode: the label finds its task");
-            $key = $json
-                ? static::jsonText(static::q("$db.value"), 'index_text')
-                : static::q("$db.column_{$labelColumn->suuid}");
+            if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table)) {
+                // without the JSON copy: the typed column, compared as binary when it has no search index
+                $key = static::q("$db." . PhysicalNaming::stagingColumn($labelColumn)) . ($json ? ' COLLATE utf8mb4_bin' : '');
+            } else {
+                $key = $json
+                    ? static::jsonText(static::q("$db.value"), 'index_text')
+                    : static::q("$db.column_{$labelColumn->suuid}");
+            }
             $this->assertStringContainsString("$key LIKE ?", $this->joinedSql($log), $mode);
             // the product escapes the wildcard characters the way the engine reads them: a backslash on MySQL / MariaDB,
             // brackets on SQL Server (WorkflowTaskService::containsPattern)

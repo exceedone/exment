@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\Automation\Template;
 use Exceedone\Exment\Services\Automation\WebhookResponseTooLarge;
 use Exceedone\Exment\Services\Automation\WebhookSender;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -26,6 +27,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AutomationEngineTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     /** A public address written as an IP (no name to ask), as a destination of the tests. */
@@ -207,7 +209,8 @@ class AutomationEngineTest extends UnitTestBase
         ]), 'f', TestDefine::TESTDATA_USER_LOGINID_ADMIN, new RunContext($record));
         $this->assertSame('success', $result['status'], strval(json_encode($result)));
         $this->assertSame('Updated by ' . $record->id, $this->fresh($record)->getValue('index_text'));
-        $made = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->getValueModel()->query()->where('value->text', 'Made after ' . $record->id)->first();
+        $editAll = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
+        $made = $editAll->getValueModel()->query()->where($this->storedKey($editAll, 'text'), 'Made after ' . $record->id)->first();
         $this->assertNotNull($made);
         $this->assertSame('updated', $made->getValue('odd_even'));
         $this->assertSame(TestDefine::TESTDATA_USER_LOGINID_USER2, strval(\Exment::user()->id), 'the person of the request is put back');

@@ -6,6 +6,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\DefaultTableProvider;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Event;
  */
 class ImportStep2CompatibilityTest extends UnitTestBase
 {
+    use StoredValues;
+
     protected const VOLATILE = ['id', 'suuid', 'created_at', 'updated_at', 'deleted_at', 'created_user_id', 'updated_user_id', 'auto_number'];
 
     /**
@@ -166,7 +169,8 @@ class ImportStep2CompatibilityTest extends UnitTestBase
                 DB::unprepared("SET IDENTITY_INSERT [$viewTable] ON");
             }
             for ($i = 0; $i < 12; $i++) {
-                DB::table($viewTable)->insert(['id' => $nextId + $i, 'suuid' => 's2probe' . $i . substr(md5((string)$nextId), 0, 8), 'value' => json_encode(['integer' => 1]), 'created_at' => now(), 'updated_at' => now()]);
+                DB::table($viewTable)->insert(['id' => $nextId + $i, 'suuid' => 's2probe' . $i . substr(md5((string)$nextId), 0, 8), 'value' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+                $this->writeStoredValues(CustomTable::getEloquent('custom_value_view_all'), $nextId + $i, ['integer' => 1]);
             }
             if ($identity) {
                 DB::unprepared("SET IDENTITY_INSERT [$viewTable] OFF");
@@ -198,14 +202,15 @@ class ImportStep2CompatibilityTest extends UnitTestBase
             }
 
             foreach ([TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL] as $tableName) {
-                $rows = CustomTable::getEloquent($tableName)->getValueModel()->query()
-                    ->where('value->text', 'like', 's2-%')->get()
-                    ->map(fn ($m) => $this->normalize($m->getAttributes()['value'] ? json_decode($m->getAttributes()['value'], true) : null))
+                $saved = CustomTable::getEloquent($tableName);
+                $rows = $saved->getValueModel()->query()
+                    ->where($this->storedKey($saved, 'text'), 'like', 's2-%')->pluck('id')
+                    ->map(fn ($id) => $this->normalize($this->storedValues($saved, intval($id))))
                     ->sortBy(fn ($v) => json_encode($v))->values()->all();
                 $result['saved'][$tableName] = $rows;
             }
             $result['saved']['plugin_effect'] = DB::table($viewTable)->where('id', '>=', $nextId)->where('id', '<', $nextId + 12)
-                ->orderBy('id')->pluck('value')->map(fn ($v) => json_decode($v, true)['integer'] ?? null)->all();
+                ->orderBy('id')->pluck('id')->map(fn ($id) => $this->storedValues(CustomTable::getEloquent('custom_value_view_all'), intval($id))['integer'] ?? null)->all();
         } finally {
             DB::rollBack();
             Event::forget('eloquent.*: *');
