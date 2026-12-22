@@ -165,6 +165,12 @@ final class ValuePath
         return $names;
     }
 
+    /** The table without the copy that `value` of a query is of, by the name in front of it (null: the from). */
+    public static function tableIn(Builder $query, ?string $qualifier): ?CustomTable
+    {
+        return static::tableOf($qualifier, [$query], fn (string $dbTable) => static::withoutCopy($dbTable));
+    }
+
     /** The value table of the from of a query (`exm__x`, `exm__x as a`), or null. */
     public static function fromTable(Builder $query): ?CustomTable
     {
@@ -209,7 +215,7 @@ final class ValuePath
     }
 
     /** A text of Exment (the name of a column) as a literal. */
-    private static function literal(string $text): string
+    public static function literal(string $text): string
     {
         return "'" . str_replace(['\\', "'"], ['\\\\', "''"], $text) . "'";
     }
@@ -227,11 +233,17 @@ final class ValuePath
      */
     public function text(string $typed): string
     {
-        if (PhysicalTextSearch::isTextType($this->type)) {
+        return static::textOf($this->type, $typed);
+    }
+
+    /** text() of a typed column of the type $type. */
+    public static function textOf(string $type, string $typed): string
+    {
+        if (PhysicalTextSearch::isTextType($type)) {
             return $typed;
         }
         $text = "cast($typed as char)";
-        return $this->type === PhysicalColumnType::DECIMAL
+        return $type === PhysicalColumnType::DECIMAL
             ? "trim(trailing '.' from trim(trailing '0' from $text))" : $text;
     }
 
