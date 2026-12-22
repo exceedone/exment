@@ -174,7 +174,9 @@ class WorkflowReadConditionQueryTest extends UnitTestBase
 
     protected function setValueKey(CustomTable $table, int $id, string $key, $value): void
     {
-        $this->writeStoredValues($table, $id, [$key => $value]);
+        // the column by its path, as a plugin writes it: it reaches the typed column of a table without the JSON copy.
+        // The whole `value` read and written back would leave the other columns out there, and is refused (#3395)
+        \DB::table(getDBTableName($table))->where('id', $id)->update(["value->$key" => $value]);
     }
 
     /**

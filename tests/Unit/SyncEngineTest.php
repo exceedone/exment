@@ -34,8 +34,6 @@ use Illuminate\Support\Facades\Cache;
  */
 class FakeSyncConnector implements SyncConnector
 {
-    use StoredValues;
-
     /** @var array<int, RemoteItem> */
     public static array $items = [];
 
@@ -173,6 +171,7 @@ class FakeWriterConnector extends FakeSyncConnector implements \Exceedone\Exment
  */
 class SyncEngineTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     protected function setUp(): void
