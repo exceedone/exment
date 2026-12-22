@@ -1848,6 +1848,7 @@ return [
                 'stalled' => ':minutes분 이상 진행이 없어 멈춘 것으로 보았습니다. 다시 실행할 수 있습니다.',
                 'stalled_queued' => ':minutes분 이상 큐에서 기다렸지만 시작되지 않았습니다. 큐 워커가 실행 중인지 확인해 주세요.',
                 'stalled_restored' => '복원한 백업을 만들 때 실행 중이던 기록입니다.',
+                'restored_from_this' => '이 실행으로 만든 백업을 이 사이트에 복원했습니다(백업 시점에는 실행 중이었습니다).',
                 'cli_started' => ':kind을(를) 시작했습니다(:uuid)',
                 'cli_log' => '로그: :path',
                 'verify_sha256' => '백업 파일이 만들었을 때와 다릅니다(sha256이 맞지 않습니다). 손상되었거나 다른 파일입니다. 복원하지 않았습니다.',
@@ -2112,6 +2113,7 @@ IP 주소: :ip
             'key_unreadable' => '2단계 인증 키를 읽을 수 없습니다. 관리자에게 2단계 인증을 다시 설정해 달라고 요청하세요.',
             'key_unreadable_subject' => '2단계 인증 키를 읽을 수 없는 사용자가 있습니다',
             'key_unreadable_body' => ':user 님의 2단계 인증 키를 읽을 수 없습니다(APP_KEY 또는 암호화 키가 바뀌었을 수 있습니다). 다시 설정하게 해 주세요(등록 화면에서 새 키가 만들어집니다).',
+            'google_unavailable' => '이 사이트에는 Google OTP를 사용하기 위한 라이브러리(pragmarx/google2fa)가 설치되어 있지 않습니다. 대신 이메일로 인증 코드를 보냅니다.',
             'google' => [
                 'resend' => 'Google 2단계 인증 시스템 등록 메일 재전송',
                 'message_available' => 'Google 2단계 인증 시스템 설정을 등록해야 합니다. 등록된 메일 주소로 Google 2단계 인증용 링크를 보내드리니 등록을 진행하십시오.',
@@ -2127,6 +2129,7 @@ IP 주소: :ip
             'submit_verify_code' => '메일이 정상적으로 발송되는지 확인하기 위해 현재 로그인한 사용자의 메일 주소로 인증 코드를 보냅니다.',
             'login_2factor_provider' => '기본으로 사용할 2단계 인증 방식을 선택하십시오. 이 설정은 사용자가 개별적으로 변경할 수 있습니다.',
             'login_2factor_provider_user' => '2단계 인증 방식을 선택하십시오.',
+            'google_unavailable' => 'Google OTP를 선택하려면 서버에서 composer require pragmarx/google2fa 를 실행하세요(현재 이 사이트에 설치되어 있지 않아 선택할 수 없습니다).',
             'login_2factor_verify_code' => '받은 인증 코드를 이 폼에 입력하십시오.',
         ],
         '2factor_provider_options' => [

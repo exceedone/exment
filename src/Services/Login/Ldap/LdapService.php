@@ -59,7 +59,7 @@ class LdapService implements LoginServiceInterface
      * @throws SsoLoginErrorException
      */
     // @phpstan-ignore-next-line
-    public static function retrieveByCredential(array $credentials)
+    public static function retrieveByCredential(#[\SensitiveParameter] array $credentials)
     {
         list($result, $message, $adminMessage, $custom_login_user) = static::loginCallback(request(), array_get($credentials, 'login_setting') ?? LoginSetting::getLdapSetting(array_get($credentials, 'provider_name')));
 
@@ -85,7 +85,7 @@ class LdapService implements LoginServiceInterface
      * @return boolean
      */
     // @phpstan-ignore-next-line
-    public static function validateCredential(Authenticatable $login_user, array $credentials)
+    public static function validateCredential(Authenticatable $login_user, #[\SensitiveParameter] array $credentials)
     {
         // always true.
         return true;

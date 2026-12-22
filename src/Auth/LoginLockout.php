@@ -72,6 +72,23 @@ class LoginLockout
     }
 
     /**
+     * Count a failure. The stop lasts the minutes of the setting from the failure that reaches the
+     * limit, as the message then tells ("try again after N minutes"): the counts start again at
+     * that failure. Without this, the minutes were counted from the first failure of the series.
+     *
+     * @return int the failures counted
+     */
+    public static function hit(RateLimiter $limiter, string $key, int $maxAttempts, int $decaySeconds): int
+    {
+        $hits = intval($limiter->hit($key, $decaySeconds));
+        if ($hits === $maxAttempts) {
+            $limiter->clear($key);
+            $hits = intval($limiter->increment($key, $decaySeconds, $hits));
+        }
+        return $hits;
+    }
+
+    /**
      * Clear the counts of all the users.
      */
     public static function clearAll(): void

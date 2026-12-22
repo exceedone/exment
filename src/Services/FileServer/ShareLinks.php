@@ -331,7 +331,7 @@ class ShareLinks
         return 'exment_file_share_fail_' . $link->id;
     }
 
-    public static function unlock(FileShareLink $link, string $password): bool
+    public static function unlock(FileShareLink $link, #[\SensitiveParameter] string $password): bool
     {
         if (!$link->hasPassword()) {
             return true;

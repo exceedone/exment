@@ -28,7 +28,7 @@ class PublicFormUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param  string  $token
      * @return \Illuminate\Contracts\Auth\Authenticatable|null
      */
-    public function retrieveByToken($identifier, $token)
+    public function retrieveByToken($identifier, #[\SensitiveParameter] $token)
     {
     }
 
@@ -39,7 +39,7 @@ class PublicFormUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param  string  $token
      * @return void
      */
-    public function updateRememberToken(Authenticatable $user, $token)
+    public function updateRememberToken(Authenticatable $user, #[\SensitiveParameter] $token)
     {
     }
 
@@ -49,7 +49,7 @@ class PublicFormUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param  array<string, mixed>  $credentials
      * @return \Illuminate\Contracts\Auth\Authenticatable|null
      */
-    public function retrieveByCredentials(array $credentials)
+    public function retrieveByCredentials(#[\SensitiveParameter] array $credentials)
     {
         /** @var string|null $uuid */
         $uuid = array_get($credentials, 'uuid');
@@ -67,7 +67,7 @@ class PublicFormUserProvider extends \Illuminate\Auth\EloquentUserProvider
      * @param array<string, mixed> $credentials
      * @return void|bool
      */
-    public function validateCredentials(Authenticatable $user, array $credentials)
+    public function validateCredentials(Authenticatable $user, #[\SensitiveParameter] array $credentials)
     {
     }
 }

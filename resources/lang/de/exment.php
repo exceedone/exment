@@ -1848,6 +1848,7 @@ return [
                 'stalled' => 'Seit :minutes Minuten oder länger gab es keinen Fortschritt; der Vorgang gilt als angehalten. Sie können ihn erneut ausführen.',
                 'stalled_queued' => 'Der Vorgang hat :minutes Minuten oder länger in der Warteschlange gewartet und nicht begonnen. Prüfen Sie, ob der Queue-Worker läuft.',
                 'stalled_restored' => 'Dieser Vorgang lief, als die wiederhergestellte Sicherung erstellt wurde.',
+                'restored_from_this' => 'Die von diesem Vorgang erstellte Sicherung wurde auf dieser Website wiederhergestellt (der Vorgang lief noch, als die Sicherung erstellt wurde).',
                 'cli_started' => ':kind gestartet (:uuid)',
                 'cli_log' => 'Protokoll: :path',
                 'verify_sha256' => 'Die Sicherungsdatei unterscheidet sich von der bei ihrer Erstellung (sha256 stimmt nicht überein). Sie ist beschädigt oder eine andere Datei. Es wurde nichts wiederhergestellt.',
@@ -2112,6 +2113,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'key_unreadable' => 'Der Schlüssel der 2-Schritt-Verifizierung kann nicht gelesen werden. Bitten Sie den Administrator, die 2-Schritt-Verifizierung neu einzurichten.',
             'key_unreadable_subject' => 'Der 2-Schritt-Schlüssel eines Benutzers kann nicht gelesen werden',
             'key_unreadable_body' => 'Der 2-Schritt-Schlüssel von :user kann nicht gelesen werden (APP_KEY oder die Verschlüsselungsschlüssel haben sich evtl. geändert). Lassen Sie ihn neu einrichten (die Registrierung erzeugt einen neuen Schlüssel).',
+            'google_unavailable' => 'Die Bibliothek für Google Authenticator (pragmarx/google2fa) ist auf dieser Website nicht installiert. Stattdessen wird ein Code per E-Mail gesendet.',
             'google' => [
                 'resend' => 'Registrierungs-E-Mail für die Google-Zwei-Faktor-Authentifizierung erneut senden',
                 'message_available' => 'Sie müssen die Google-Zwei-Faktor-Authentifizierung einrichten. Ein Link für die Google-Zwei-Faktor-Authentifizierung wird an Ihre registrierte E-Mail-Adresse gesendet. Bitte führen Sie die Registrierung durch.',
@@ -2127,6 +2129,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'submit_verify_code' => 'Um zu prüfen, ob E-Mails korrekt gesendet werden können, wird ein Authentifizierungscode an die E-Mail-Adresse des aktuell angemeldeten Benutzers gesendet.',
             'login_2factor_provider' => 'Wählen Sie die standardmäßig verwendete Methode der Zwei-Faktor-Authentifizierung. Diese Einstellung kann jeder Benutzer individuell ändern.',
             'login_2factor_provider_user' => 'Bitte wählen Sie eine Methode der Zwei-Faktor-Authentifizierung.',
+            'google_unavailable' => 'Um Google Authenticator auszuwählen, führen Sie auf dem Server composer require pragmarx/google2fa aus (es ist auf dieser Website nicht installiert und kann daher jetzt nicht ausgewählt werden).',
             'login_2factor_verify_code' => 'Bitte geben Sie den empfangenen Authentifizierungscode in dieses Formular ein.',
         ],
         '2factor_provider_options' => [

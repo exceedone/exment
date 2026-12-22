@@ -37,9 +37,12 @@ trait ThrottlesLogins
      */
     protected function incrementLoginAttempts(Request $request)
     {
-        // RateLimiter::hit() takes seconds; decayMinutes() is in minutes
-        $this->limiter()->hit(
+        // RateLimiter::hit() takes seconds; decayMinutes() is in minutes. The stop lasts the minutes
+        // from the failure that reaches the limit
+        \Exceedone\Exment\Auth\LoginLockout::hit(
+            $this->limiter(),
             $this->throttleKey($request),
+            $this->maxAttempts(),
             $this->decayMinutes() * 60
         );
     }

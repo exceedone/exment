@@ -37,7 +37,7 @@ class Secrets
      * @param bool $appPrefix false: with APP_KEY, the bare payload of encrypt() (as the settings kept it)
      * @throws \RuntimeException the keys are set but cannot be read now
      */
-    public static function encrypt(string $plain, bool $appPrefix = true): string
+    public static function encrypt(#[\SensitiveParameter] string $plain, bool $appPrefix = true): string
     {
         if (DataKeys::configured()) {
             return EncryptedValue::encrypt($plain);

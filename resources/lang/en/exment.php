@@ -1895,6 +1895,7 @@ return [
                 'stalled' => 'There was no progress for :minutes minutes or more, so the run is considered stopped. You can run it again.',
                 'stalled_queued' => 'It waited in the queue for :minutes minutes or more and did not start. Check that the queue worker is running.',
                 'stalled_restored' => 'This run was in progress when the restored backup was taken.',
+                'restored_from_this' => 'The backup this run made was restored to this site (the run was still in progress when the backup was taken).',
                 'cli_started' => ':kind started (:uuid)',
                 'cli_log' => 'Log: :path',
                 'verify_sha256' => 'The backup file differs from when it was made (the sha256 does not match). It is broken or another file. Nothing was restored.',
@@ -2185,6 +2186,7 @@ If it was not you, change your password and tell the administrators.",
             'key_unreadable' => 'The key of the 2-step verification cannot be read. Ask the administrator to set up the 2-step verification again.',
             'key_unreadable_subject' => 'A user\'s 2-step verification key cannot be read',
             'key_unreadable_body' => 'The 2-step verification key of :user cannot be read (APP_KEY or the encryption keys may have changed). Have it set up again (the registration makes a new key).',
+            'google_unavailable' => 'The library for Google Authenticator (pragmarx/google2fa) is not installed on this site. A code is sent by email instead.',
 
             'google' => [
                 'resend' => 'Resend Google 2-Step Verification System Registration Email.',
@@ -2202,6 +2204,7 @@ If it was not you, change your password and tell the administrators.",
             'submit_verify_code' => 'We will send an authorization code to the email address of the currently logged-in user to verify if the email can be sent successfully.',
             'login_2factor_provider' => 'Select the 2-step authentication method to use by default. This setting can be changed individually by the user.',
             'login_2factor_provider_user' => 'Please select a 2-step authentication method.',
+            'google_unavailable' => 'To choose Google Authenticator, run composer require pragmarx/google2fa on the server (it is not installed on this site, so it cannot be chosen now).',
             'login_2factor_verify_code' => 'Please enter the received authorization code in this form.',
         ],
 
