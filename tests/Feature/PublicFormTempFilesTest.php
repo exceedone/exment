@@ -138,7 +138,7 @@ class PublicFormTempFilesTest extends FeatureTestBase
         // without the cache: the session alone
         $this->browser('a');
         $second = $this->putInForm();
-        \Cache::forget('exment_public_form_temp:' . basename($second));
+        \Cache::forget('exment_temp_file:' . hash('sha256', str_repeat('a', 40) . '|' . basename($second)));
         $this->get($second)->assertOk();
     }
 
