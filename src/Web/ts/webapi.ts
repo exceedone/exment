@@ -17,6 +17,9 @@ namespace Exment {
         /** How many answers the fields of a form wait for: a request, or a calculation that reads one. */
         private static waiting = 0;
 
+        /** The number of the form shown (forgetWaiting()). */
+        private static page = 0;
+
         /** How many were counted since the page was opened (track()). */
         public static tracked = 0;
 
@@ -27,9 +30,26 @@ namespace Exment {
         public static track<T extends { then: any }>(promise: T): T {
             WebApi.waiting++;
             WebApi.tracked++;
-            const ended = () => { setTimeout(() => { WebApi.waiting--; }, 0); };
+            const page = WebApi.page;
+            const ended = () => {
+                setTimeout(() => {
+                    // not one of the page before (forgetWaiting)
+                    if (page === WebApi.page) {
+                        WebApi.waiting--;
+                    }
+                }, 0);
+            };
             promise.then(ended, ended);
             return promise;
+        }
+
+        /**
+         * A new form is shown (PJAX): what the fields of the one before waited for is not waited for any
+         * more, also when it never ends (a request with no answer).
+         */
+        public static forgetWaiting() {
+            WebApi.page++;
+            WebApi.waiting = 0;
         }
 
         /**
