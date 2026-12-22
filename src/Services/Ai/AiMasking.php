@@ -61,6 +61,9 @@ class AiMasking
     public const MAX_TERM_LENGTH = 100;
     public const MAX_LABELS = 30;
 
+    /** What maskStart() leaves out at the end of what it reads (characters): more than the longest address or number. */
+    protected const CUT_MARGIN = 300;
+
     /** @var array<string, int> what was masked since the last takeCounts(), by name */
     protected static array $counts = [];
 
@@ -364,32 +367,54 @@ class AiMasking
 
     /**
      * A text with what was found masked (as it is when the masking is off).
+     *
+     * @param int|string|null $name the name of the field the text is the value of (see maskValue())
      */
-    public static function mask(string $text): string
+    public static function mask(string $text, $name = null): string
     {
         if ($text === '' || !static::enabled()) {
             return $text;
         }
-        return static::masker()->redactText($text, static::MASK, static function (string $name): void {
+        return static::masker()->redactField($name, $text, static::MASK, static function (string $name): void {
             static::$counts[$name] = (static::$counts[$name] ?? 0) + 1;
             static::$total++;
         });
     }
 
     /**
+     * The start of a long text, masked: masked first, then cut. A value at the place of the cut is never given in
+     * part ("03-1234-"): a little more than asked is masked, and its end left out (the marks are shorter than the
+     * values, so with many of them the start is a little shorter than asked).
+     *
+     * @param int $length the most characters (bytes with $bytes)
+     */
+    public static function maskStart(string $text, int $length, bool $bytes = false): string
+    {
+        $size = $bytes ? strlen($text) : mb_strlen($text);
+        $cut = fn (string $text, int $length): string => $bytes ? mb_strcut($text, 0, $length, 'UTF-8') : mb_substr($text, 0, $length);
+        $more = static::CUT_MARGIN * ($bytes ? 8 : 2);
+        if ($size <= $length + $more) {
+            return $cut(static::mask($text), $length);
+        }
+        $masked = static::mask($cut($text, $length + $more));
+        return $cut(mb_substr($masked, 0, max(0, mb_strlen($masked) - static::CUT_MARGIN)), $length);
+    }
+
+    /**
      * The strings of a value masked (also inside arrays; numbers and the rest as they are).
      *
      * @param mixed $value
+     * @param int|string|null $name the name of the field (a column, a key): it tells a postal code written alone
      * @return mixed
      */
-    public static function maskValue($value)
+    public static function maskValue($value, $name = null)
     {
         if (is_string($value)) {
-            return static::mask($value);
+            return static::mask($value, $name);
         }
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = static::maskValue($item);
+                $value[$key] = static::maskValue($item, is_int($key) ? $name : $key);
             }
         }
         return $value;

@@ -334,6 +334,20 @@ class ByoAiChatTest extends FeatureTestBase
         $this->assertSame(ByoAiChat::MAX_HISTORY, $row->masked);
     }
 
+    public function testALongTurnIsMaskedBeforeItIsCut(): void
+    {
+        $this->model('claude-sonnet-5-5');
+        $client = $this->client([$this->message('end_turn', 'ok')]);
+        $this->login();
+        // the phone number is where the answer is cut
+        $this->post($this->url(), ['question' => 'now', 'history' => [
+            ['question' => 'q', 'answer' => str_repeat('あ', ByoAiChat::MAX_TURN_TEXT - 8) . '03-0000-0000' . str_repeat('い', 5000)],
+        ]], static::AJAX)->assertOk();
+
+        $answer = $client->messages->calls[0]['messages'][1]['content'];
+        $this->assertSame(str_repeat('あ', ByoAiChat::MAX_TURN_TEXT - 8) . AiMasking::MASK . str_repeat('い', 5), $answer);
+    }
+
     public function testTheErrors(): void
     {
         $this->model('claude-sonnet-5-5');
