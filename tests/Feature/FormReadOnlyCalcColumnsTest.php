@@ -309,19 +309,24 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         $this->formula('currency', '${select_table:parent_select_table.integer} * ${value:decimal}', false, $table);
         $this->showAs('currency', 'read_only', $table);
 
-        $made = [];
-        foreach ([100, 30] as $price) {
-            $record = $prices->getValueModel();
-            $record->setValue(['text' => 'price', 'integer' => $price]);
-            $record->save();
-            $made[] = $record;
-        }
+        $price = $this->makeRecord($prices, ['text' => 'price', 'integer' => 100]);
+        $other = $this->makeRecord($prices, ['text' => 'another price', 'integer' => 30]);
+        $record = $this->makeRecord($table, ['text' => 'before', 'parent_select_table' => $price->id, 'decimal' => 2, 'currency' => 200]);
+        $price->setValue('integer', 150);
+        $price->save();
+        return [$table, $record, $other];
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    protected function makeRecord(CustomTable $table, array $values): CustomValue
+    {
         $record = $table->getValueModel();
-        $record->setValue(['text' => 'before', 'parent_select_table' => $made[0]->id, 'decimal' => 2, 'currency' => 200]);
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $record->setValue($values);
         $record->save();
-        $made[0]->setValue('integer', 150);
-        $made[0]->save();
-        return [$table, $record, $made[1]];
+        return $record;
     }
 
     /**
