@@ -248,25 +248,112 @@ final class PluginValueNotices
      */
     private static function lookAtWhole(string $sql): void
     {
-        $column = '(?<![\w`.>])(?:`?\w+`?\.)?`?(?<!\w)value`?';
-        $like = preg_match("/$column\\s+(?:not\\s+)?like\\b/iu", $sql) === 1;
-        $write = preg_match('/^\s*(?:update|insert|replace)\b/i', $sql) === 1;
-        $hand = !$like && preg_match($write ? "/$column\\s*[=,)]/iu" : "/^\\s*select\\b[^;]*?$column\\s*(?:,|as\\b|from\\b)/iu", $sql) === 1;
-        if ((!$like && !$hand) || !static::askedByAPlugin($hand)) {
+        $dbTable = static::wholeValueOf($sql);
+        if ($dbTable === null || !static::askedByAPlugin(!$dbTable['search'])) {
             return;
         }
-        $dbTables = array_unique(array_merge([], ...array_values(static::namesOf($sql))));
-        $tables = array_map(fn ($dbTable) => $write ? ValuePath::withTypedColumns($dbTable) : ValuePath::withoutCopy($dbTable), $dbTables);
-        // another table of the query may be the one that is meant
-        if (count($tables) === 0 || in_array(null, $tables, true)) {
+        $table = $dbTable['write'] ? ValuePath::withTypedColumns($dbTable['table']) : ValuePath::withoutCopy($dbTable['table']);
+        if ($table === null) {
             return;
         }
-        $table = reset($tables);
         static::once('seen', function (string $plugin, string $place) use ($table) {
             \Log::warning("[Exment] the plugin $plugin uses the whole JSON value of the table {$table->table_name} in SQL of its own, which does not reach the typed columns ($place)");
             $values = ['plugin' => $plugin, 'table' => strval($table->table_view_name), 'place' => $place];
             static::bell(strval(exmtrans('plugin.value_notice.title', $values)), strval(exmtrans('plugin.value_notice.seen_whole', $values)) . "\n" . strval(exmtrans('plugin.value_notice.todo')));
         });
+    }
+
+    /**
+     * The value table whose whole `value` a query searches in, reads or writes, or null: none, or it is not sure which
+     * table is meant (another table may have a column of that name).
+     *
+     * @return array{table: string, search: bool, write: bool}|null
+     */
+    public static function wholeValueOf(string $sql): ?array
+    {
+        $bare = static::withoutTexts($sql);
+        $value = '(?<![\w`.>])(?:`?(\w+)`?\.)?`?(?<!\w)value`?';
+        if (preg_match('/^\s*(?:update|insert|replace)\b/i', $bare) === 1) {
+            // only the table that is written
+            if (preg_match('/^\s*(?:update|insert|replace)\s+(?:(?:low_priority|high_priority|delayed|ignore|into)\s+)*`?(exm__\w+)`?(?:\s+(?:as\s+)?`?(?!set\b|values?\b|select\b)(\w+)`?)?(.*)$/isu', $bare, $m) !== 1) {
+                return null;
+            }
+            $rest = $m[3];
+            if (preg_match('/^\s*update\b/i', $bare) !== 1) {
+                $names = preg_match('/^\s*\(([^()]*)\)/su', $rest, $list) === 1 ? preg_split('/\s*,\s*/', trim(str_replace('`', '', $list[1]))) : [];
+                return in_array('value', (array)$names, true) ? ['table' => $m[1], 'search' => false, 'write' => true] : null;
+            }
+            $set = preg_match('/\bset\b(.*?)(?:\bwhere\b|$)/isu', $rest, $parts) === 1 ? $parts[1] : '';
+            preg_match_all("/$value\\s*=/iu", $set, $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+            foreach ($all as $found) {
+                $of = $found[1] ?? null;
+                if ($of === null ? static::readsOnlyExment($bare) : in_array($of, [$m[1], $m[2]], true)) {
+                    return ['table' => $m[1], 'search' => false, 'write' => true];
+                }
+            }
+            return null;
+        }
+        $search = preg_match_all("/$value\\s+(?:not\\s+)?like\\b/iu", $bare, $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL) > 0;
+        if (!$search) {
+            // the columns of the select
+            if (preg_match('/^\s*select\b(.*?)\bfrom\b/isu', $bare, $select) !== 1) {
+                return null;
+            }
+            preg_match_all("/$value\\s*(?=,|as\\b|$)/iu", trim($select[1]), $all, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL);
+        }
+        foreach ($all as $found) {
+            $tables = static::tablesNamed($bare, $found[1] ?? null);
+            if (count($tables) > 0) {
+                foreach ($tables as $dbTable) {
+                    if (ValuePath::withoutCopy($dbTable) === null) {
+                        continue 2;
+                    }
+                }
+                return ['table' => $tables[0], 'search' => $search, 'write' => false];
+            }
+        }
+        return null;
+    }
+
+    /** SQL without the texts in it: a table or a column named in one is none. */
+    private static function withoutTexts(string $sql): string
+    {
+        return strval(preg_replace('/' . self::TEXT . '/su', "''", $sql) ?? $sql);
+    }
+
+    /** Whether every table a query names behind from, join and update is a value table of Exment. */
+    private static function readsOnlyExment(string $bare): bool
+    {
+        // from a, b: not looked into
+        if (preg_match('/\b(?:from|update)\s+`?\w+`?(?:\s+(?:as\s+)?`?\w+`?)?\s*,/iu', $bare) === 1) {
+            return false;
+        }
+        preg_match_all('/\b(?:from|join|update)\s+`?(\w+)`?/iu', $bare, $all);
+        foreach ($all[1] as $name) {
+            if (!str_starts_with($name, 'exm__')) {
+                return false;
+            }
+        }
+        return count($all[1]) > 0;
+    }
+
+    /**
+     * The value tables a name in front of `value` may mean: the table or the alias it is; every table when there is no
+     * name, or the one of a subquery, and the query reads only tables of Exment. Empty: another table, or not sure.
+     *
+     * @return array<int, string>
+     */
+    private static function tablesNamed(string $bare, ?string $qualifier): array
+    {
+        $names = static::namesOf($bare);
+        if ($qualifier !== null && isset($names[$qualifier])) {
+            return count($names[$qualifier]) === 1 ? $names[$qualifier] : [];
+        }
+        $ofSubquery = $qualifier !== null && preg_match('/\)\s*(?:as\s+)?`?' . preg_quote($qualifier, '/') . '`?(?!\w)/iu', $bare) === 1;
+        if (($qualifier !== null && !$ofSubquery) || !static::readsOnlyExment($bare)) {
+            return [];
+        }
+        return array_values(array_unique(array_merge([], ...array_values($names))));
     }
 
     /**
@@ -292,9 +379,7 @@ final class PluginValueNotices
     /** One name a query asks `value` for. */
     private static function look(string $sql, ?string $qualifier, string $name): void
     {
-        $names = static::namesOf($sql);
-        $known = $qualifier !== null && count($names[$qualifier] ?? []) === 1;
-        $dbTables = $known ? $names[$qualifier] : array_values(array_unique(array_merge([], ...array_values($names))));
+        $dbTables = static::tablesNamed(static::withoutTexts($sql), $qualifier);
         $typed = null;
         $certain = count($dbTables) > 0;
         $first = null;

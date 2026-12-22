@@ -34,7 +34,7 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         parent::setUp();
         $this->isolatedStorageSetUp();
         config(['queue.default' => 'sync']);
-        foreach (array_merge(array_map(fn ($letter) => 'ZzNotice' . $letter, range('A', 'L')), array_map(fn ($i) => 'ZzForm' . $i, range(1, 20))) as $name) {
+        foreach (array_merge(array_map(fn ($letter) => 'ZzNotice' . $letter, range('A', 'L')), array_map(fn ($i) => 'ZzForm' . $i, range(1, 40))) as $name) {
             foreach (['seen', 'unknown'] as $kind) {
                 Cache::forget('exment_plugin_value_notice_' . $kind . '_' . $name . '_' . date('Ymd'));
             }
@@ -129,6 +129,42 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
             $this->plugin($name, $body)($db);
             $bell = NotifyNavbar::withoutGlobalScopes()->where('notify_subject', 'like', "%「{$name}」%")->orWhere('notify_subject', 'like', "%\"$name\"%")->get();
             $this->assertNotEmpty($bell, $label);
+        }
+    }
+
+    /** Another table of the query has a column named value: it is the one that is meant, or may be. */
+    public function testTheValueOfAnotherTableIsNotTold(): void
+    {
+        $db = getDBTableName($this->table());
+        \Schema::dropIfExists('zz_options');
+        \Schema::create('zz_options', function ($table) {
+            $table->increments('id');
+            $table->integer('rec')->nullable();
+            $table->string('name')->nullable();
+            $table->text('value')->nullable();
+        });
+        $forms = [
+            'where on the other table' => "\\DB::table(\$db . ' as a')->join('zz_options as o', 'o.rec', '=', 'a.id')->where('o.value', 'like', '%x%')->count()",
+            'by hand' => "\\DB::select(\"select a.id from \$db as a inner join zz_options as o on o.rec = a.id where o.value like ?\", ['%x%'])",
+            'select of the other table' => "\\DB::select(\"select o.value from \$db a join zz_options o on o.rec = a.id\")",
+            'without a name' => "\\DB::select(\"select name, value from zz_options where rec in (select id from \$db)\")",
+            'from two tables' => "\\DB::select(\"select o.value from \$db a, zz_options o where o.rec = a.id\")",
+            'a path in the other table' => "\\DB::select(\"select json_extract(o.value, '\\$.code') c from \$db a join zz_options o on o.rec = a.id\")",
+            'insert select' => "\\DB::insert(\"insert into zz_options (rec, value) select id, 1 from \$db\")",
+            'the name of the table as a text' => "\\DB::insert(\"insert into zz_options (name, value) values ('\$db', ?)\", ['x'])",
+            'update of the other table' => "\\DB::update(\"update zz_options set value = ? where rec in (select id from \$db)\", ['x'])",
+            'update of another column' => "\\DB::update(\"update \$db set suuid = suuid where id in (select rec from zz_options where value = ?)\", ['x'])",
+            'a table of Exment without typed columns' => "\\DB::select(\"select value from \" . getDBTableName('user'))",
+        ];
+        $count = 20;
+        try {
+            foreach ($forms as $label => $body) {
+                $name = 'ZzForm' . (++$count);
+                $this->plugin($name, $body)($db);
+                $this->assertSame([], $this->bell($name), $label);
+            }
+        } finally {
+            \Schema::dropIfExists('zz_options');
         }
     }
 
