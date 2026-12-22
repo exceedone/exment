@@ -379,6 +379,8 @@ class File extends CustomItem
         // required
         if ($this->required()) {
             $field->removeRule('required');
+            // with a stored file the input is drawn without "required": file-required.js puts it back when the last one is deleted
+            $field->attribute(['data-file-required' => '1']);
         }
 
         // if not has value "old", and $custom_value has file path value, set again
