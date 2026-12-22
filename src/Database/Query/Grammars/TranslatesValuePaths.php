@@ -53,11 +53,15 @@ trait TranslatesValuePaths
     {
         $this->writtenQueries[] = $query;
         $this->lookedUp[] = [];
+        // a subquery in a whereNot(): its own conditions are not turned round
+        [$negated, $antiJoined] = [$this->negated, $this->antiJoined];
+        [$this->negated, $this->antiJoined, $this->antiJoins] = [false, $this->antiJoins, false];
         try {
             return parent::compileSelect($query);
         } finally {
             array_pop($this->writtenQueries);
             array_pop($this->lookedUp);
+            [$this->negated, $this->antiJoined] = [$negated, $antiJoined];
         }
     }
 
@@ -284,6 +288,37 @@ trait TranslatesValuePaths
         }
     }
 
+    /** @var bool the next subquery written is in a "not exists" */
+    private $antiJoins = false;
+
+    /** @var bool the query being written is one in a "not exists": MySQL joins it, and reads no index column for its conditions */
+    private $antiJoined = false;
+
+    /**
+     * @param array<string, mixed> $where
+     * @return string
+     */
+    protected function whereExists(Builder $query, $where)
+    {
+        $this->antiJoins = $this->isNegated($where) && !$this->hasOr($query);
+        return parent::whereExists($query, $where);
+    }
+
+    /**
+     * @param array<string, mixed> $where
+     * @return string
+     */
+    protected function whereNotExists(Builder $query, $where)
+    {
+        $this->antiJoins = !$this->isNegated($where) && !$this->hasOr($query);
+        return parent::whereNotExists($query, $where);
+    }
+
+    private function hasOr(Builder $query): bool
+    {
+        return count(array_filter(array_slice($query->wheres, 1), fn ($where) => str_starts_with(strval($where['boolean'] ?? ''), 'or'))) > 0;
+    }
+
     /** @var bool the conditions being written are in an odd number of whereNot() */
     private $negated = false;
 
@@ -357,7 +392,7 @@ trait TranslatesValuePaths
     {
         $texts = array_filter($values, fn ($value) => is_string($value) || is_float($value) || $value instanceof \DateTimeInterface || $value instanceof \Stringable);
         $condition = $equal ? $path->indexCondition($this->wrap($path->typedKey()), array_values($values)) : null;
-        if ($index && count($values) > 0 && count($texts) === count($values)) {
+        if ($index && !$this->antiJoined && count($values) > 0 && count($texts) === count($values)) {
             $where['column'] = $this->indexed($where['column']);
         }
         $sql = $write($where);
