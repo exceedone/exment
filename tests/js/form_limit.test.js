@@ -197,7 +197,7 @@ const answered = async ({ status, textStatus = 'error', mark = null, type = 'POS
         form = el;
         if (login !== null) {
             el.insertAdjacentHTML('afterend', '<input id="admin_uri" value="https://example.com/admin/"><input id="exment_expired_error" value="expired">');
-            window.fetch = (url) => (login === 0 ? Promise.reject(new Error('off')) : Promise.resolve({ status: url === 'https://example.com/admin/webapi/version' ? login : 404 }));
+            window.fetch = (url, options) => (login === 0 ? Promise.reject(new Error('off')) : Promise.resolve({ status: url === 'https://example.com/admin/webapi/version' && options.headers['X-Requested-With'] === 'XMLHttpRequest' ? login : 404 }));
         }
         if (files.length > 0) {
             Object.defineProperty(el.querySelector('[name=doc]'), 'files', { configurable: true, value: files.map((ok) => ({ name: ok ? 'here.txt' : 'gone.txt', slice: () => ({ arrayBuffer: () => (ok ? Promise.resolve() : Promise.reject(new Error('gone'))) }) })) });

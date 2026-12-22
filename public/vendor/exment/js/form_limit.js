@@ -226,7 +226,8 @@
         if (!base || !text || !window.fetch) {
             return Promise.resolve(null);
         }
-        var asked = window.fetch(base.value.replace(/\/+$/, '') + '/webapi/version', { credentials: 'same-origin', cache: 'no-store' })
+        // as a script: otherwise Laravel keeps this address as the page before (back() after a refused form)
+        var asked = window.fetch(base.value.replace(/\/+$/, '') + '/webapi/version', { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (response) { return response.status === 401 ? text.value : null; }, function () { return null; });
         // the server does not answer this either
         var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });
