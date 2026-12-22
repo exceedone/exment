@@ -535,11 +535,14 @@ EOT;
                     }
                     $item->setFormColumnOptions($form_column);
                     // a public form with "use URL values as defaults": the values of the URL,
-                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery)
+                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery),
+                    // as the page showed them
                     if ($this->enableDefaultQuery) {
-                        $item->options(['enable_default_query' => true]);
+                        $this->setColumnItemOption($item, $custom_form_block->custom_form_columns);
+                        $value = $item->getDefaultValueShown($form_column);
+                    } else {
+                        $value = $item->getDefaultValue();
                     }
-                    $value = $item->getDefaultValue();
 
                     // a copy: the value of the record it was made from (the default when that is
                     // empty, as the form shows it)
