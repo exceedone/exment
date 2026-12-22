@@ -152,10 +152,11 @@ class CustomColumnController extends AdminControllerTableBase
             return;
         }
         // The delete buttons of the page (the list, the form) ask with this text: the question, and below it, smaller, the
-        // notice. It is the title of the box, which takes HTML, in a string between double quotes.
+        // notice. It is the title of the box, which takes HTML (one element: the title is a flex box),
+        // in a string between double quotes.
         $confirm = strval(trans('admin.delete_confirm'));
-        app('translator')->addLines(['admin.delete_confirm' => $confirm . "<span style='display:block;margin-top:.8em;font-size:.5em;font-weight:normal;line-height:1.6'>"
-            . str_replace(['\\', "\n"], '', esc_html($message)) . '</span>'], app()->getLocale());
+        app('translator')->addLines(['admin.delete_confirm' => '<span>' . $confirm . "<span style='display:block;margin-top:.8em;font-size:.5em;font-weight:normal;line-height:1.6'>"
+            . str_replace(['\\', "\n"], '', esc_html($message)) . '</span></span>'], app()->getLocale());
     }
 
     /**

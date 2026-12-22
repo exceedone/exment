@@ -105,7 +105,7 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         }
         $this->assertStringContainsString('id="exment-alter-wait-template"', strval($this->get(admin_url('template'))->assertOk()->getContent()));
         $message = AlterWaitNotice::message($table);
-        $this->assertStringContainsString(esc_html($message) . '</span>"', $list, 'the delete button asks with it');
+        $this->assertStringContainsString(esc_html($message) . '</span></span>"', $list, 'the delete button asks with it');
         $this->assertStringContainsString('data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title')) . '"', $create, 'the words of the question (alter-wait.js)');
         $this->assertStringContainsString('js/alter-wait.js', $create);
         $this->assertSame($state === StorageState::PHYSICAL_READ, strpos(strval($message), strval(exmtrans('storage_conversion.alter_wait_copy'))) !== false);
