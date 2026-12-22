@@ -258,19 +258,31 @@ trait DataImportExportServiceTrait
             return;
         }
 
-        throw new ExportTooLargeException(exmtrans('custom_value.export_xlsx_too_large', [
+        $message = strval(exmtrans('custom_value.export_xlsx_too_large', [
             'rows' => number_format($rows),
             'columns' => number_format($columns),
             'excel_rows' => number_format(ExportTooLargeException::XLSX_MAX_ROWS),
-        ]), $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
+        ]));
+        // how to raise the limit: to who can (an administrator, a command), and only when it is the limit of the site
+        $user = \Exment::user();
+        if ($overCells && $rows <= ExportTooLargeException::XLSX_MAX_ROWS && (is_null($user) || $user->isAdministrator())) {
+            $message .= "\n" . strval(exmtrans('custom_value.export_xlsx_too_large_admin', ['max' => number_format($max)]));
+        }
+
+        throw new ExportTooLargeException($message, $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
     }
 
-    /** the cells of an xlsx export for each MB of the memory limit of PHP (a test server: 10,000 rows x 40 columns in about 390 MB) */
-    public const XLSX_CELLS_PER_MB = 600;
+    /**
+     * The cells of an xlsx export for each MB of the memory limit of PHP: more than the most that can be made, so only
+     * an export that is sure to stop on the limit is refused. What a cell needs depends on the data: measured with
+     * 512M and 1G, 1,250 to 1,800 cells for each MB with numbers and choices, 570 to 680 with texts of 200
+     * characters, 1,650 to 2,000 with most of the columns empty.
+     */
+    public const XLSX_CELLS_PER_MB = 2200;
 
     /**
      * The most cells of an xlsx export made in memory ("exment.export_xlsx_max_cells"; 0: no limit). Not set: from
-     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 614,400 for 1G), no limit when PHP has none.
+     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 2,252,800 for 1G), no limit when PHP has none.
      */
     public static function xlsxMaxCells(): int
     {

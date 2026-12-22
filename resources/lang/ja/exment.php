@@ -5259,6 +5259,7 @@ IPアドレス: :ip
         'import_export' => 'インポート・エクスポート',
         'export' => 'エクスポート',
         'export_xlsx_too_large' => 'データが多すぎるため、Excel 形式ではエクスポートできません（約 :rows 行 × :columns 列）。CSV 形式でエクスポートするか、ビューや絞り込みで行を減らしてください。Excel の 1 シートに入るのは :excel_rows 行までです。',
+        'export_xlsx_too_large_admin' => '管理者の方へ：上限は今 :max セル（行 × 列）です。.env の EXMENT_EXPORT_XLSX_MAX_CELLS で変えられます（0：上限なし）。PHP の memory_limit を上げると、上限も上がります。',
         'default_export' => 'エクスポート(すべてのシステム列・カスタム列)',
         'export_all_comment' => '全件(コメント付き)',
         'view_export' => 'エクスポート(ビュー形式)',

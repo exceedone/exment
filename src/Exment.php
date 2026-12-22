@@ -266,7 +266,7 @@ class Exment
             // an xlsx export too large, not started: the list of the table (the URL of the export without its
             // parameters, the view kept) with the message, also when the URL was opened directly (no referer)
             if ($exception instanceof \Exceedone\Exment\Exceptions\ExportTooLargeException) {
-                admin_toastr($exception->getMessage(), 'error');
+                admin_toastr($exception->getMessage(), 'error', ['timeOut' => 20000]);
                 $query = array_diff_key($request->query(), array_flip(['_export_', 'action', 'format', 'temp', 'add_comment', 'timezone', 'plugin_uuid', '_pjax']));
                 return redirect($request->url() . (count($query) > 0 ? '?' . http_build_query($query) : ''));
             }
