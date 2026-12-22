@@ -148,7 +148,8 @@ class SelectTable extends CustomItem
 
             $model = $this->target_table->getValueModel($v);
             if (is_null($model)) {
-                if ($this->target_table->hasCustomValueInDB($v)) {
+                // the same id in many cells of a list: asked once for the request
+                if ($this->target_table->hasCustomValueInDBForDisplay($v)) {
                     $result[] = exmtrans('common.message.no_permission');
                 }
 
