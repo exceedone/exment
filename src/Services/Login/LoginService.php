@@ -639,6 +639,8 @@ class LoginService
             'http_errors' => false,
             'timeout' => 10,
             'connect_timeout' => 5,
+            // a stream doesn't follow 'timeout' while it is read (60 seconds by default)
+            'read_timeout' => static::AVATAR_READ_SECONDS,
             'allow_redirects' => false,
             'stream' => true,
         ]);
