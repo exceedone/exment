@@ -21,6 +21,8 @@ class InstallerKeyKeptTest extends UnitTestBase
     {
         parent::setUp();
         $this->keptConfig = [config('app.key'), config('exment.shipped_app_key_sha256')];
+        // a site whose .env has no key yet (the .env of the tests has one)
+        AppKey::$fileKeyReader = fn () => '';
     }
 
     protected function tearDown(): void
@@ -29,6 +31,7 @@ class InstallerKeyKeptTest extends UnitTestBase
         AppKey::$envWriter = null;
         AppKey::$installed = null;
         AppKey::$notWritten = null;
+        AppKey::$fileKeyReader = null;
         parent::tearDown();
     }
 
