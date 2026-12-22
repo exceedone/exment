@@ -28,7 +28,9 @@ class EnvService
                 throw new \RuntimeException('cannot lock the .env file');
             }
             $content = strval(stream_get_contents($fp));
-            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove));
+            // the end of the last line kept as the file had it (an empty file: none added)
+            $endsWithNewLine = substr($content, -1) === "\n";
+            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove), $endsWithNewLine);
             fflush($fp);
             flock($fp, LOCK_UN);
         } finally {
@@ -95,10 +97,14 @@ class EnvService
      *
      * @param resource $fp
      * @param string[] $lines
+     * @param bool $endsWithNewLine the last line ends with a new line, as in the file before
      */
-    protected static function writeLines($fp, array $lines): bool
+    protected static function writeLines($fp, array $lines, bool $endsWithNewLine = false): bool
     {
         $text = implode("\n", $lines);
+        if ($endsWithNewLine && $text !== '') {
+            $text .= "\n";
+        }
         if (!rewind($fp) || !ftruncate($fp, 0)) {
             return false;
         }
