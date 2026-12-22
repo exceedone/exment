@@ -91,6 +91,9 @@
         return null;
     }
 
+    /** The notice on the page now. */
+    var shown = null;
+
     function tell(text, limit) {
         if (!window.toastr) {
             window.alert(text);
@@ -108,7 +111,11 @@
             box.appendChild(document.createElement('br'));
             box.appendChild(link);
         }
-        window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: true });
+        // one at a time, and again each time the form is stopped
+        if (shown && shown.remove) {
+            shown.remove();
+        }
+        shown = window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: false });
     }
 
     /**
