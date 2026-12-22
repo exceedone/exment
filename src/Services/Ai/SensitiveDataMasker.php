@@ -251,6 +251,8 @@ class SensitiveDataMasker
      * - left as it is: the target of a Markdown link or image "(url)", also "(<url>)", with parentheses inside and a
      *   title; a reference definition "[ref]: url" (the whole line); an autolink "<https://...>"; a URL written as it is
      *   ("https://...", "www...", "//host/..."); the value of href / src (and the like) of HTML.
+     * - put back also at the start of a line before a colon ("[EMAIL_1]: the person in charge"), unless an address
+     *   comes after the colon: that is a reference definition.
      *
      * What is put back on a line never depends on another line (see restoringStream() for an answer read in parts).
      *
@@ -261,7 +263,17 @@ class SensitiveDataMasker
         if ($vault->isEmpty() || $text === '') {
             return $text;
         }
-        $links = $this->linkSpans($text);
+        // "[EMAIL_1]: ..." at the start of a line is text, not a reference definition, when the placeholder is known and
+        // no address comes after it: once it is put back, the line does not start with "[" any more. The bytes stay.
+        $links = $this->linkSpans(preg_replace_callback(
+            '/(?<![^\n])(\h{0,3})\[([A-Z][A-Z_]*_\d+)\](?=:(?!\h*(?:<|\/|\\\\|www\.|[A-Za-z][A-Za-z0-9+.\-]*:\\\\?\/)))/u',
+            static function (array $m) use ($vault) {
+                $value = $vault->valueOf('[' . $m[2] . ']');
+
+                return $value === null || str_starts_with(ltrim($value), '[') ? $m[0] : $m[1] . "\x01" . $m[2] . "\x01";
+            },
+            $text
+        ) ?? $text);
         if ($links === null) {
             // the links cannot be told: nothing is put back
             return $text;
@@ -386,44 +398,63 @@ class SensitiveDataMasker
             return [['start' => 0, 'end' => strlen($text), 'type' => self::UNCHECKED, 'name' => $e->name]];
         }
 
-        // Spans already taken, by byte offset: earlier detectors win over later ones. A span without a type is kept.
-        $taken = [];
-        // Text that already looks like a placeholder (e.g. history the AI wrote) is never masked again.
+        // Text that already looks like a placeholder (e.g. history the AI wrote) is never masked again: nothing that
+        // has a byte of one is masked with it.
+        $occupied = '';
         if (preg_match_all('/[\[［][A-Z][A-Z_]*_\d+[\]］]/u', $text, $m, PREG_OFFSET_CAPTURE)) {
             foreach ($m[0] as [$match, $offset]) {
-                $taken[] = ['start' => $offset, 'end' => $offset + strlen($match), 'type' => null, 'name' => ''];
+                $occupied .= str_repeat("\0", $offset - strlen($occupied)) . str_repeat("\1", strlen($match));
             }
         }
 
         // A value masked earlier in the conversation is masked wherever it comes back (history, a draft, the AI's
         // own wording), also without the label that first gave it away.
+        $candidates = [];
         foreach ($vault?->known() ?? [] as [$type, $value]) {
-            for ($offset = 0; ($start = strpos($text, $value, $offset)) !== false; $offset = $start + strlen($value)) {
-                if (!$this->overlaps($taken, $start, $start + strlen($value))) {
-                    $taken[] = ['start' => $start, 'end' => $start + strlen($value), 'type' => $type, 'name' => strtolower($type)];
+            for ($offset = 0; $value !== '' && ($start = strpos($text, $value, $offset)) !== false; $offset = $start + strlen($value)) {
+                $end = $start + strlen($value);
+                // the street number of an address goes on right after it: "丸の内1-2", then "丸の内1-2-3"
+                if ($type === 'ADDRESS' && preg_match('/\A(?:' . self::SEP . self::D . '+){1,2}/u', mb_strcut($text, $end, 64, 'UTF-8'), $m) === 1) {
+                    $end += strlen($m[0]);
                 }
+                $candidates[] = ['start' => $start, 'end' => $end, 'type' => $type, 'name' => strtolower($type)];
             }
         }
+        $candidates = array_filter(array_merge($candidates, $found), static fn (array $span) => $span['end'] > $span['start']
+            && ($occupied === '' || !str_contains(substr($occupied, $span['start'], $span['end'] - $span['start']), "\1")));
 
-        // the found spans never overlap each other (detect()); only the ones above are checked, by byte
-        $occupied = '';
-        $sorted = $taken;
-        usort($sorted, static fn (array $a, array $b) => $a['start'] <=> $b['start']);
-        foreach ($sorted as $span) {
-            $occupied .= str_repeat("\0", $span['start'] - strlen($occupied)) . str_repeat("\1", $span['end'] - $span['start']);
-        }
-        $occupied .= str_repeat("\0", strlen($text) - strlen($occupied));
-        foreach ($found as $span) {
-            if ($span['end'] <= $span['start'] || str_contains(substr($occupied, $span['start'], $span['end'] - $span['start']), "\1")) {
+        return $this->join($candidates);
+    }
+
+    /**
+     * One span for the ones that overlap, so that no part of any of them is left in the text: a value found now is
+     * often longer than the one remembered ("丸の内1-2-3", then "丸の内1-2-3 サンプルビル 5F"), or goes on where another
+     * one ends. The span has the type of the longest of them; of two of the same bytes the first given counts (a value
+     * remembered keeps its placeholder). Spans side by side stay apart.
+     *
+     * @param array<int, array{start: int, end: int, type: string, name: string}> $candidates
+     * @return array<int, array{start: int, end: int, type: string, name: string}> in order
+     */
+    protected function join(array $candidates): array
+    {
+        usort($candidates, static fn (array $a, array $b) => [$a['start'], $b['end']] <=> [$b['start'], $a['end']]);
+        $spans = [];
+        $last = -1;
+        $longest = 0;
+        foreach ($candidates as $span) {
+            $length = $span['end'] - $span['start'];
+            if ($last < 0 || $span['start'] >= $spans[$last]['end']) {
+                $spans[++$last] = $span;
+                $longest = $length;
                 continue;
             }
-            $taken[] = $span;
+            $spans[$last]['end'] = max($spans[$last]['end'], $span['end']);
+            if ($length > $longest) {
+                $spans[$last] = ['type' => $span['type'], 'name' => $span['name']] + $spans[$last];
+                $longest = $length;
+            }
         }
 
-        $spans = array_values(array_filter($taken, static fn (array $span) => $span['type'] !== null));
-        usort($spans, static fn (array $a, array $b) => $a['start'] <=> $b['start']);
-
-        /** @var array<int, array{start: int, end: int, type: string, name: string}> $spans */
         return $spans;
     }
 
@@ -729,10 +760,10 @@ class SensitiveDataMasker
         $city = '(?:[' . self::KANJI . 'ヶケ]{1,6}?市(?:[' . self::KANJI . 'ヶケ]{1,5}?区)?|[' . self::KANJI . 'ヶケ]{1,6}?[区郡])';
         $space = '[ \x{3000}]';
         // the building and the room after the street number: "サンプルビル 5F 501号室", "サンプルマンション302"
-        $room = "(?:\\s?(?:[A-Za-z]\\s?棟?\\s?)?$d{1,4}(?!$d|$h$d|[:：.．,，]$d|\\s*(?:" . self::COUNTERS . '))(?:\s?(?:号室|号|階|F|室))?)';
+        $room = "(?:\\s?(?:[A-Za-z]\\s?棟?\\s?)?$d{1,4}(?!$d|$h$d|[:：.．,，]$d|\\s*(?:" . self::COUNTERS . '))(?:\s?(?:号室|号|階|[FＦ]|室))?)';
         $name = '(?![ぁ-ん])' . $n . '{0,20}?(?:ビル(?:ディング)?|マンション|ハイツ|コーポ|アパート|タワー|荘|ハウス|レジデンス|メゾン|パレス|プラザ|テラス|会館|号館|団地|寮)';
         $building = "(?:\\s?(?:[（(]$name{$room}{0,2}[)）]|$name{$room}{0,2}))?";
-        $rooms = "(?:\\s?$d{1,4}(?:号室|階|F|室)){0,2}";
+        $rooms = "(?:\\s?$d{1,4}(?:号室|階|[FＦ]|室)){0,2}";
         $tail = '(?:' . $building . $rooms . ')';
         // a pattern is read only when the text has what it needs
         $hasPrefecture = preg_match('/[都道府県]/u', $text) === 1;
@@ -740,7 +771,7 @@ class SensitiveDataMasker
             // digits: 丸の内1丁目2-3, 千代田1-1
             '/(?<area>' . self::PREFECTURE . $municipality . '?|' . $city . ')'
                 . '(?<rest>' . $c . '{0,30}?(?<num>' . $d . '+(?:\s*(?:丁目|番地|番|号|' . $h . ')\s*' . $d . '*)+)'
-                . '(?:\s?' . $c . '{0,30}?\s?' . $d . '+(?:号室|階|F))?' . $tail . ')/u',
+                . '(?:\s?' . $c . '{0,30}?\s?' . $d . '+(?:号室|階|[FＦ]))?' . $tail . ')/u',
             // kanji numbers: 千代田一丁目一番一号 (never "一番" alone)
             preg_match("/$k(?:丁目|番)/u", $text) !== 1 ? null : '/(?<area>' . self::PREFECTURE . $municipality . '?|' . $city . ')'
                 . "(?<rest>$c{0,30}?(?<num>(?:$k{1,4}丁目(?:\\s?(?:$k{1,5}|$d{1,4})番地?(?:の?(?:$k{1,5}|$d{1,4})号?)?)?|$k{1,5}番地(?:の$k{1,4})?|$k{1,5}番$k{1,4}号))$tail)/u",
@@ -924,20 +955,6 @@ class SensitiveDataMasker
 
         // Single-case tokens such as hex digests switch less often, so they must be longer.
         return $length >= 32 && $digit >= 6 && ($upper + $lower) >= 6 && $ratio >= 0.25;
-    }
-
-    /**
-     * @param array<int, array{start: int, end: int, type: ?string, name: string}> $taken
-     */
-    protected function overlaps(array $taken, int $start, int $end): bool
-    {
-        foreach ($taken as $span) {
-            if ($start < $span['end'] && $span['start'] < $end) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     protected function digits(string $value): string

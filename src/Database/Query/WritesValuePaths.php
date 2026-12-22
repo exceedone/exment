@@ -1,0 +1,94 @@
+<?php
+
+namespace Exceedone\Exment\Database\Query;
+
+use Exceedone\Exment\Services\Storage\ValuePath;
+
+/**
+ * The writes of a query that name a single-valued column by its JSON path (`update(['value->code' => 'A-1'])`), or give
+ * the whole `value` as a JSON text, on a table whose JSON keeps no copy of the single-valued columns: written to the
+ * typed columns (ValuePath). Every other write is the one of Laravel. An upsert is not looked at.
+ *
+ * @mixin \Illuminate\Database\Query\Builder
+ */
+trait WritesValuePaths
+{
+    /**
+     * @param array<mixed> $values
+     * @return int
+     */
+    public function update(array $values)
+    {
+        $split = $this->writesValue($values) ? ValuePath::update($this, $values) : null;
+        if ($split === null) {
+            return parent::update($values);
+        }
+        return (int)ValuePath::write($split[0], fn () => parent::update($values), fn () => parent::update($split[1]));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return bool
+     */
+    public function insert(array $values)
+    {
+        return (bool)$this->insertSplit($values, fn (array $rows) => parent::insert($rows));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return int
+     */
+    public function insertOrIgnore(array $values)
+    {
+        return (int)$this->insertSplit($values, fn (array $rows) => parent::insertOrIgnore($rows));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param string|null $sequence
+     * @return int
+     */
+    public function insertGetId(array $values, $sequence = null)
+    {
+        return $this->insertSplit($values, fn (array $row) => parent::insertGetId($row, $sequence));
+    }
+
+    /**
+     * @param array<mixed> $values one row, or a list of rows
+     * @param \Closure $insert
+     * @return mixed
+     */
+    private function insertSplit(array $values, \Closure $insert)
+    {
+        $list = is_array(reset($values));
+        if (!is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
+            return $insert($values);
+        }
+        /** @var array<int, array<string, mixed>> $rows */
+        $rows = $list ? $values : [$values];
+        $split = ValuePath::insert($this, $rows);
+        if ($split === null) {
+            return $insert($values);
+        }
+        return ValuePath::write($split[0], fn () => $insert($values), fn () => $insert($list ? $split[1] : $split[1][0]));
+    }
+
+    /**
+     * Whether an update names `value` (every update comes here: only the names are looked at).
+     *
+     * @param array<mixed> $values
+     */
+    private function writesValue(array $values): bool
+    {
+        if (array_key_exists('value', $values)) {
+            return true;
+        }
+        foreach ($values as $key => $value) {
+            if (is_string($key) && str_contains($key, 'value->')) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

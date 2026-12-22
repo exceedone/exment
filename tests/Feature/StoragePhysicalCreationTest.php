@@ -677,7 +677,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $column->setOption('multiple_enabled', '1');
         $this->refused(function () use ($column) {
             $column->save();
-        }, 'holds values');
+        }, strval(exmtrans('custom_column.storage_multiple_change_refused', ['column' => 'kind'])));
         $this->assertTrue(Schema::hasColumn($db, $pcol), 'the typed column is still there');
         $this->assertFalse(CustomColumn::getEloquent('kind', $this->fresh('hyb_pc_multi'))->isMultipleEnabled(), 'the metadata did not change');
 
@@ -687,7 +687,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $column->setOption('multiple_enabled', '1');
         $this->refused(function () use ($column) {
             $column->save();
-        }, 'holds values');
+        }, strval(exmtrans('custom_column.storage_multiple_change_refused', ['column' => 'kind'])));
 
         // the column is empty: allowed, the typed column is dropped
         DB::table($db)->delete();

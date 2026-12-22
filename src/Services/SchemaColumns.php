@@ -96,6 +96,26 @@ final class SchemaColumns
     }
 
     /**
+     * The generated columns of a table made from a typed column of the storage (pcol_<suuid>), not from the JSON
+     * (PhysicalTextSearch::sortsRight), kept as listing() is. Default connection only.
+     *
+     * @return array<int, string>
+     */
+    public static function generatedFromTyped(string $table): array
+    {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'generated_typed:' . $table);
+        return static::kept($key, 'generated_typed:' . $table, null, function () use ($table) {
+            $out = [];
+            foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
+                if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
+                    $out[] = strval($c['name']);
+                }
+            }
+            return $out;
+        });
+    }
+
+    /**
      * Whether a column of a table is the first column of one of its indexes (case aside).
      */
     public static function leadsIndex(string $table, string $column): bool

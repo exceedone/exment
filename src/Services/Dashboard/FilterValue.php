@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Dashboard;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Services\Storage\TypedComparison;
 
 /**
  * One filter value, as the dashboard filter bar (df_{column}) and the chart-level filter
@@ -341,6 +342,12 @@ final class FilterValue
     public static function applyExpr($query, string $expr, array $spec, string $kind = 'text', $column = null): void
     {
         if (isset($spec['in'])) {
+            if (TypedComparison::typeOf($expr) !== null) {
+                // a typed column: compared with values of its type (the query builder converts them)
+                // @phpstan-ignore argument.type (the quoted name of the column, checked by typeOf())
+                $query->whereIn(\DB::raw($expr), $spec['in']);
+                return;
+            }
             if (count($spec['in']) === 1) {
                 $query->whereRaw("{$expr} = ?", [$spec['in'][0]]);
             } else {
