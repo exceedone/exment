@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\TypedComparison;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
@@ -238,10 +239,12 @@ final class ColumnOptions
         if ($stored->count() > $read) {
             return ['values' => [], 'capped' => true];
         }
+        // read from a typed column: the text a JSON table gives ("12.5"), not "12.50000000"
+        $type = TypedComparison::typeOf($expr);
         // a list column's values are the items of the lists it holds
         $values = $stored
-            ->flatMap(function ($v) use ($multiple) {
-                return $multiple ? FilterValue::listItems($v) : [(string) $v];
+            ->flatMap(function ($v) use ($multiple, $type) {
+                return $multiple ? FilterValue::listItems($v) : [$type === null ? (string) $v : (string) TypedComparison::text($type, $v)];
             })
             ->unique()
             ->values()

@@ -14,6 +14,39 @@ var Exment;
             return null;
         }
         /**
+         * Count this as something the fields wait for, until it has ended (also with an error) and what
+         * follows it at once has run (e.g. the calculation a value just set starts).
+         */
+        static track(promise) {
+            WebApi.waiting++;
+            WebApi.tracked++;
+            const page = WebApi.page;
+            const ended = () => {
+                setTimeout(() => {
+                    // not one of the page before (forgetWaiting)
+                    if (page === WebApi.page) {
+                        WebApi.waiting--;
+                    }
+                }, 0);
+            };
+            promise.then(ended, ended);
+            return promise;
+        }
+        /**
+         * A new form is shown (PJAX): what the fields of the one before waited for is not waited for any
+         * more, also when it never ends (a request with no answer).
+         */
+        static forgetWaiting() {
+            WebApi.page++;
+            WebApi.waiting = 0;
+        }
+        /**
+         * Whether a field still waits for a value (track()).
+         */
+        static isWaiting() {
+            return WebApi.waiting > 0;
+        }
+        /**
          * find table data
          * @param table_name
          * @param value
@@ -37,7 +70,7 @@ var Exment;
                     $d.reject();
                 });
             }
-            return $d.promise();
+            return WebApi.track($d.promise());
         }
         select2Option(uri, $target) {
             // get url, join prefix
@@ -157,5 +190,11 @@ var Exment;
             return uri.indexOf('http://') === 0 || uri.indexOf('https://') === 0;
         }
     }
+    /** How many answers the fields of a form wait for: a request, or a calculation that reads one. */
+    WebApi.waiting = 0;
+    /** The number of the form shown (forgetWaiting()). */
+    WebApi.page = 0;
+    /** How many were counted since the page was opened (track()). */
+    WebApi.tracked = 0;
     Exment.WebApi = WebApi;
 })(Exment || (Exment = {}));

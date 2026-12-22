@@ -1,0 +1,170 @@
+// A form with more than the server reads at once (public/vendor/exment/js/form_limit.js), in jsdom:
+// node --test tests/js
+// PHP drops the fields after max_input_vars without an error. The page stops such a form and says why.
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+let JSDOM = null;
+try {
+    ({ JSDOM } = require('jsdom'));
+} catch (e) {
+    JSDOM = null;
+}
+const skip = JSDOM ? false : 'jsdom is not installed (cd tests/js && npm ci)';
+
+const LIMIT = { vars: 10, parts: 12, size: 5000, files: 20, recommendedFiles: 50, textFiles: 'files :count :max :recommend', recommended: 3000, textVars: 'too many :count :max :recommend', textSize: 'too large :size :max', help: 'https://example.com/m', helpText: 'manual' };
+
+/**
+ * A form with n fields, and what happens when it is sent.
+ */
+function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {} }) {
+    const begin = '<input type="hidden" name="_exment_form" value="1"' + (own ? " data-form-limit='" + JSON.stringify(limit) + "'" : '') + '>';
+    const inputs = Array.from({ length: n - 2 }, (x, i) => '<input name="f[' + i + ']" value="' + value + '">').join('');
+    const dom = new JSDOM('<form ' + attributes + '>' + begin + inputs + '<input type="hidden" name="_exment_end" value="1">' + fields + '<button type="submit">x</button></form>', { runScripts: 'outside-only' });
+    const { window } = dom;
+    const told = [];
+    window.toastr = { error: (text) => told.push(text) };
+    if (!own) {
+        window.exmentFormLimit = limit;
+    }
+    window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
+    const sent = [];
+    const form = window.document.querySelector('form');
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); sent.push([...new window.FormData(form).keys()]); });
+    before(window, form);
+    window.document.querySelector('button').click();
+    return { sent, told };
+}
+
+test('a form with as many fields as the server reads is sent', { skip }, () => {
+    const { sent, told } = send({ n: 10 });
+    assert.deepEqual([sent.length, told], [1, []]);
+});
+
+test('one field more: not sent, and the user is told the numbers', { skip }, () => {
+    for (const own of [false, true]) {
+        const { sent, told } = send({ n: 11, own });
+        assert.equal(sent.length, 0);
+        assert.equal(told.length, 1);
+        assert.match(told[0], /^too many 11 10 3000<br><a href="https:\/\/example.com\/m"/);
+    }
+});
+
+test('the value recommended has room for the form', { skip }, () => {
+    const { told } = send({ n: 4000 });
+    assert.match(told[0], /^too many 4000 10 5000/);
+});
+
+test('files count as parts, and by their size', { skip }, () => {
+    const multipart = 'method="post" enctype="multipart/form-data"';
+    const files = (count) => Array.from({ length: count }, (x, i) => '<input type="file" name="file' + i + '">').join('');
+    assert.equal(send({ n: 10, attributes: multipart, fields: files(2) }).sent.length, 1);
+    assert.match(send({ n: 10, attributes: multipart, fields: files(3) }).told[0], /^too many 13 10 3000/);
+});
+
+/** The form sends n files with a content (an input of jsdom cannot be given a file). */
+const withFiles = (n) => (window) => {
+    const { FormData } = window;
+    window.FormData = function (form) {
+        const data = new FormData(form);
+        for (let i = 0; i < n; i++) {
+            data.append('chosen[]', new window.File(['x'], 'a' + i + '.txt'));
+        }
+        return data;
+    };
+};
+
+test('as many files as the server takes are sent, one more is not; an empty input is not a file', { skip }, () => {
+    const form = { n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }) };
+    const empty = Array.from({ length: 25 }, (x, i) => '<input type="file" name="row[' + i + '][file]">').join('');
+    assert.equal(send({ ...form, before: withFiles(20) }).sent.length, 1);
+    assert.equal(send({ ...form, before: withFiles(5), fields: empty }).sent.length, 1);
+    for (const [n, recommend] of [[21, 50], [25, 50], [100, 120]]) {
+        const { sent, told } = send({ ...form, before: withFiles(n), fields: empty });
+        assert.equal(sent.length, 0);
+        assert.match(told[0], new RegExp('^files ' + n + ' 20 ' + recommend + '<br>'));
+    }
+});
+
+/** Give an input files, as when they are chosen. */
+const choose = (window, input, n) => {
+    Object.defineProperty(input, 'files', { configurable: true, value: Array.from({ length: n }, (x, i) => new window.File(['x'], 'a' + i + '.txt')) });
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+};
+
+test('too many files are told when they are chosen, also in an input its plugin disabled meanwhile', { skip }, async () => {
+    const told = async (counts, attributes, locked = ' is-locked') => {
+        let notices = 0;
+        const fields = counts.map((n, i) => '<div class="file-input' + locked + '"><input type="file" name="row[' + i + '][file][]" multiple></div>').join('');
+        send({ n: 5, attributes, limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }), fields, before: (window, form) => {
+            form.querySelectorAll('[type=file]').forEach((input, i) => {
+                choose(window, input, counts[i]);
+                input.disabled = true;
+            });
+            // not the notice of the button, pressed after this
+            setTimeout(() => { window.toastr.error = () => notices++; }, 0);
+        } });
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return notices > 0;
+    };
+    const post = 'method="post" enctype="multipart/form-data"';
+    assert.equal(await told([20], post), false);
+    assert.equal(await told([21], post), true);
+    assert.equal(await told([5, 5, 5, 5], post), false);
+    assert.equal(await told([5, 5, 5, 5, 5], post), true);
+    assert.equal(await told([21], 'method="get"'), false);
+    // disabled on purpose, not by the plugin: not sent, so not counted
+    assert.equal(await told([21], post, ''), false);
+});
+
+test('files chosen just before are sent while the plugin has their input disabled, not the ones of a hidden field', { skip }, () => {
+    const field = (name, locked) => '<div class="file-input' + locked + '"><input type="file" name="' + name + '" multiple></div>';
+    const { sent, told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: field('doc', ' is-locked') + field('hidden', '') + '<input type="file" name="plain">', before: (window, form) => {
+        for (const [name, n] of [['doc', 2], ['hidden', 21], ['plain', 21]]) {
+            choose(window, form.querySelector('[name="' + name + '"]'), n);
+            form.querySelector('[name="' + name + '"]').disabled = true;
+        }
+    } });
+    assert.deepEqual([sent.length, told], [1, []]);
+    assert.ok(sent[0].includes('doc'));
+    assert.ok(!sent[0].includes('hidden') && !sent[0].includes('plain'), 'hidden by its condition: stays disabled');
+});
+
+test('the last field says how many files are sent, for this time only', { skip }, async () => {
+    let form = null;
+    let value = null;
+    const empty = '<input type="file" name="a[]"><input type="file" name="b">';
+    send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }), fields: empty, before: (window, el) => {
+        withFiles(20)(window);
+        form = el;
+        el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
+    } });
+    assert.equal(value, 'files:20');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(form.querySelector('[name=_exment_end]').value, '1');
+});
+
+test('a form that is too large is not sent', { skip }, () => {
+    const { sent, told } = send({ n: 6, value: 'x'.repeat(2000) });
+    assert.equal(sent.length, 0);
+    assert.match(told[0], /^too large /);
+});
+
+test('the last field stays the last one', { skip }, () => {
+    const { sent } = send({ n: 5, before: (window, form) => {
+        const added = window.document.createElement('input');
+        added.name = 'added';
+        form.appendChild(added);
+    } });
+    assert.equal(sent[0][sent[0].length - 1], '_exment_end');
+});
+
+test('a search (GET), and a page without the limits, are left alone', { skip }, () => {
+    assert.equal(send({ n: 50, attributes: 'method="get"' }).sent.length, 1);
+    assert.equal(send({ n: 50, limit: null }).sent.length, 1);
+    assert.equal(send({ n: 50, limit: Object.assign({}, LIMIT, { vars: 0, size: 0 }) }).sent.length, 1);
+});

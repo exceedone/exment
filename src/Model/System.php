@@ -758,6 +758,19 @@ class System extends ModelBase
     }
 
     /**
+     * Forget the generation of the cache read in this process: the next cacheGeneration() reads it from the database.
+     * For a process that runs long, at the start of each job of a queue worker: a job that starts within a second of
+     * the one before read the generation that one read, and on a store that keeps the values of a generation before
+     * (redis, memcached: dropKept() removes them only for files and the database) the definitions and the settings of
+     * before a change made meanwhile (one query more for a job).
+     */
+    public static function forgetCacheGeneration(): void
+    {
+        static::$cacheGeneration = null;
+        static::$cacheGenerationReadAt = 0.0;
+    }
+
+    /**
      * A new generation of the cache, for every server of the site (see cacheGeneration).
      * Inside a transaction that is rolled back, the generation of before stays.
      */

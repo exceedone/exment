@@ -15,6 +15,10 @@ abstract class NotNullBase extends ViewFilterBase
                 $query->whereNotNull($query_column);
                 $query->where($query_column, '<>', '[]');
             });
+        } elseif (!is_null($kept = $this->keptOriginal($query_column))) {
+            $query->{$method_name}(function ($query) use ($query_column, $kept) {
+                $query->whereNotNull($query_column)->orWhereRaw($kept[0], $kept[1]);
+            });
         } else {
             $query->{$method_name. 'NotNull'}($query_column);
         }
