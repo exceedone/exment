@@ -136,6 +136,7 @@ test('a request of the form before that never ends does not hold the next form',
     let late;
     answer = () => new Promise((resolve) => { late = resolve; });
     p.type('5');
+    await sleep(5);
     p.Exment.CalcEvent.setCalcEvent(formulas(false), [], 'not ended');
     answer = later(100);
     p.type('6');
