@@ -131,12 +131,18 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         $this->assertSame(7, intval($found->getValue('amount')));
     }
 
-    /** @return array<int, array<int, mixed>> 22 file columns: varchar(768) typed columns, 22 x 3074 bytes > 65535 */
+    /**
+     * 22 searched file columns: 22 x 3,074 bytes > 65,535 as varchar(768), so without the mediumtext of a full row (with
+     * it, only about 190 columns are over the limit).
+     *
+     * @return array<int, array<int, mixed>>
+     */
     private function overTheRowSize(): array
     {
+        config(['exment.storage_unsearched_as_text' => false]);
         $columns = [];
         for ($i = 1; $i <= 22; $i++) {
-            $columns[] = ["f$i", ColumnType::FILE];
+            $columns[] = ["f$i", ColumnType::FILE, ['index_enabled' => '1']];
         }
         return $columns;
     }
@@ -189,6 +195,8 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         }
         config(['exment.storage_new_table_mode' => 'column']);
         NewTableStorage::takeNotes();
+        // a blank form has no searched files: files of varchar(768), as a searched one, so that 22 are over the limit
+        config(['exment.storage_unsearched_as_text' => false]);
         $fields = function (int $files) {
             $out = [['type' => ColumnType::TEXT, 'label' => 'title', 'column_name' => 'title']];
             for ($i = 1; $i <= $files; $i++) {

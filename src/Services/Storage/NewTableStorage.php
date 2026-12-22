@@ -405,8 +405,16 @@ final class NewTableStorage
             return null;
         }
 
+        // the columns of a table made at once (a template, a copy) have their index columns of the JSON already: the ones a
+        // table without the copy does not need are taken away first, they count toward the size of its row
+        $schema = app(PhysicalSchemaManager::class);
+        $without = $physicalOnly && !$system && !\DB::table(getDBTableName($table))->exists() && $schema->dropNeedlessIndexColumns($table);
+
         // M3: over a limit of the database (or a column type without a typed column): JSON, and say so
         $blockers = $initializer->blockers($table, $system);
+        if ($without && !empty($blockers)) {
+            $schema->restoreIndexColumns($table);
+        }
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
         }, $blockers)));
@@ -435,6 +443,9 @@ final class NewTableStorage
         try {
             $initializer->initialize($table, $actorUserId, false, $physicalOnly);
         } catch (\Throwable $ex) {
+            if ($without) {
+                $schema->restoreIndexColumns($table);
+            }
             // a table this request has just created is not left closed to its data: back to a JSON table that takes
             // rows (the reason goes on); any other stays initializing, resumed on the page of the conversion
             static::release([(string)$table->table_name]);

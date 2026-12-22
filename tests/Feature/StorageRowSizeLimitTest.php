@@ -257,7 +257,7 @@ class StorageRowSizeLimitTest extends ApiTestBase
         // nothing of the refused column is kept
         $table = $fresh();
         $this->assertSame($made, CustomColumn::where('custom_table_id', $table->id)->count());
-        // the search index of other columns turned off makes room (one frees 2,306 bytes, a searched file column takes 5,380)
+        // the search index of other columns turned off makes room (the next change makes their typed columns a mediumtext)
         foreach (['f0', 'f1', 'f2'] as $column) {
             /** @var CustomColumn $other */
             $other = CustomColumn::getEloquent($column, $fresh());
@@ -266,22 +266,26 @@ class StorageRowSizeLimitTest extends ApiTestBase
         }
         $this->assertNull($add('after_index_off'));
         // and so does a column deleted
-        $this->assertNotNull($add('full_again'));
+        for ($more = 0, $full = null; $more < 10 && is_null($full); $more++) {
+            $full = $add("again$more");
+        }
+        $this->assertNotNull($full, 'full again');
         CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f5')->firstOrFail()->delete();
         $this->assertNull($add('after_delete'));
     }
 
     /**
-     * A table made JSON in place of typed columns (22 file columns: typed columns of varchar(768), over the limit on
+     * A table made JSON in place of typed columns (22 searched file columns: typed columns of varchar(768), over the limit on
      * every database) shows why on the table screen and on the page of its storage, in the language of the reader,
      * as long as it stays so; a table made with typed columns shows nothing.
      */
     public function testTheScreensSayWhyATableWasMadeJson(): void
     {
         $name = 'hyb_rsn_' . substr(md5(uniqid('', true)), 0, 6);
+        config(['exment.storage_unsearched_as_text' => false]); // else they fit
         $columns = [];
         for ($i = 1; $i <= 22; $i++) {
-            $columns[] = ['column_name' => "f$i", 'column_view_name' => "f$i", 'column_type' => ColumnType::FILE, 'options' => []];
+            $columns[] = ['column_name' => "f$i", 'column_view_name' => "f$i", 'column_type' => ColumnType::FILE, 'options' => ['index_enabled' => '1']];
         }
         (new TemplateImporter())->setStorageMode(StorageMode::PHYSICAL)->import(['custom_tables' => [[
             'table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => [], 'custom_columns' => $columns,

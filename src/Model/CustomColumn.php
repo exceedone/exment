@@ -660,6 +660,10 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
             System::clearCache();
         }
+        // a table without the JSON copy: a single-valued column needs no index column (its typed column has the index)
+        elseif (!$exists && \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::needsNoIndexColumn($table, $this)) {
+            return;
+        }
         // if index_enabled = true, not exists, then create index
         elseif ($index_enabled && !$exists) {
             \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);

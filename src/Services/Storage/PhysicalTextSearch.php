@@ -162,7 +162,17 @@ final class PhysicalTextSearch
     /** Whether a column is sorted by its index column (sortKey()): a single-valued long text with the search index. */
     public static function sortsByIndexColumn(CustomColumn $column): bool
     {
-        return boolval($column->index_enabled) && !$column->isMultipleEnabled() && PhysicalColumnType::of($column) === PhysicalColumnType::MEDIUMTEXT;
+        if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+            return false;
+        }
+        $type = PhysicalColumnType::of($column);
+        if ($type === PhysicalColumnType::MEDIUMTEXT) {
+            return true;
+        }
+        // a choice, a file ... made without the search index is a mediumtext too (PhysicalColumnType::creationType)
+        $table = $column->custom_table_cache;
+        return static::isTextType($type) && $table instanceof CustomTable
+            && in_array(PhysicalNaming::stagingColumn($column), SchemaColumns::mediumtexts(getDBTableName($table)), true);
     }
 
     /**
@@ -213,7 +223,9 @@ final class PhysicalTextSearch
             return false;
         }
         $table = $column->custom_table_cache;
-        return $table instanceof CustomTable && hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column));
+        // a table without the JSON copy may have no generated column (PhysicalSchemaManager::needsNoIndexColumn): the same comparison
+        return $table instanceof CustomTable
+            && (ShadowlessQuery::appliesTo($table) || hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column)));
     }
 
     /**
@@ -326,6 +338,7 @@ final class PhysicalTextSearch
         $collations = SchemaColumns::collations($db_table_name);
         $grammar = DB::connection()->getQueryGrammar();
         $out = [];
+        $live = null;
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
             if (!static::isTextType($type)) {
@@ -341,6 +354,9 @@ final class PhysicalTextSearch
             if (strtolower($has) === strtolower($wants) || preg_match('/^[a-z0-9_]+$/', $wants) !== 1) {
                 continue;
             }
+            // the type the column has (PhysicalColumnType::creationType): only the collation is changed
+            $live = $live ?? array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), 'type_name', 'name');
+            $type = strtolower(strval($live[$pcol] ?? '')) === 'mediumtext' ? PhysicalColumnType::MEDIUMTEXT : $type;
             $out[] = [
                 'column' => strval($column->column_name),
                 'staging_column' => $pcol,
