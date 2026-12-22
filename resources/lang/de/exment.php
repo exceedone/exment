@@ -5299,6 +5299,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'relation_error' => 'Diese Tabelle kann nicht gelöscht werden, da eine Eltern-Kind-Beziehung festgelegt ist.',
             'multiple_uniques' => 'Dieser Wert für %s ist bereits registriert.',
             'lock_error' => 'Die betreffenden Daten wurden von einem anderen Benutzer aktualisiert. Bitte laden Sie die Seite neu und geben Sie die Daten erneut ein.',
+            'file_deleting' => 'Eine Datei wird gerade gelöscht. Bitte warten Sie einen Moment und speichern Sie erneut.',
             'lock_error_api' => 'Die betreffenden Daten wurden von einem anderen Benutzer aktualisiert.',
             'lock_error_if_match' => 'Der Datensatz wurde nach der Version von If-Match geändert. Lesen Sie ihn erneut und senden Sie dann.',
             'lock_error_cell' => ':user hat diesen Wert um :at geändert. Der aktuelle Wert wird angezeigt; bearbeiten Sie ihn erneut.',
@@ -5329,6 +5330,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'conflict' => [
             'who_when' => ':user hat diesen Datensatz um :at aktualisiert. Es wurde nicht gespeichert.',
             'kept' => 'Ihre Eingaben sind noch da.',
+            'kept_files' => 'Bitte wählen Sie die Dateien erneut aus.',
             'column' => 'Spalte',
             'before' => 'Als Sie ihn geöffnet haben',
             'now' => 'Jetzt',

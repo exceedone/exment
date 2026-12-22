@@ -1293,6 +1293,11 @@ EOT;
         $custom_column = CustomColumn::getEloquent($del_column_name, $this->custom_table);
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
+        // the edit page sends the version it opened (EditConflict): another person saved since, nothing is deleted
+        $version = \Exceedone\Exment\Services\EditConflict::ofFileDelete($request, $this->custom_value);
+        if (is_null($version)) {
+            return getAjaxResponse(['result' => false, 'error' => exmtrans('custom_value.help.lock_error')]);
+        }
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
             $custom_item->setCustomValue($this->custom_value)->deleteFile($del_key);
         }
@@ -1318,7 +1323,7 @@ EOT;
             'reload' => false,
             'updateValue' => [
                 'updated_at' => $updated_at ? $updated_at->format('Y-m-d H:i:s') : null,
-            ],
+            ] + $version(),
         ]);
     }
     /**

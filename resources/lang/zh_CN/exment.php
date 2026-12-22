@@ -5299,6 +5299,7 @@ IP 地址: :ip
             'relation_error' => '此表设置了父子关系，无法删除。',
             'multiple_uniques' => '该%s已被登记。',
             'lock_error' => '目标数据已被其他用户更新。请刷新页面后重新输入。',
+            'file_deleting' => '正在删除文件。请稍等片刻，然后重新保存。',
             'lock_error_api' => '目标数据已被其他用户更新。',
             'lock_error_if_match' => '该数据在 If-Match 的版本之后已更新。请重新读取后再发送。',
             'lock_error_cell' => ':user 于 :at 更改了此值。已显示当前值，请重新编辑。',
@@ -5329,6 +5330,7 @@ IP 地址: :ip
         'conflict' => [
             'who_when' => ':user 于 :at 更新了这条数据。尚未保存。',
             'kept' => '您输入的内容仍保留在这里。',
+            'kept_files' => '文件请重新选择。',
             'column' => '列',
             'before' => '您打开时',
             'now' => '现在',

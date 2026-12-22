@@ -5299,6 +5299,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'relation_error' => 'Không thể xóa bảng này vì đã được thiết lập quan hệ cha-con.',
             'multiple_uniques' => '%s này đã được đăng ký.',
             'lock_error' => 'Dữ liệu này đã được người dùng khác cập nhật. Vui lòng tải lại trang rồi nhập lại.',
+            'file_deleting' => 'Đang xóa tệp. Vui lòng đợi một chút rồi lưu lại.',
             'lock_error_api' => 'Dữ liệu này đã được người dùng khác cập nhật.',
             'lock_error_if_match' => 'Bản ghi đã thay đổi sau phiên bản của If-Match. Hãy đọc lại rồi gửi.',
             'lock_error_cell' => ':user đã đổi giá trị này lúc :at. Đã hiển thị giá trị hiện tại; hãy sửa lại.',
@@ -5329,6 +5330,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'conflict' => [
             'who_when' => ':user đã cập nhật bản ghi này lúc :at. Chưa lưu.',
             'kept' => 'Nội dung bạn đã nhập vẫn còn.',
+            'kept_files' => 'Vui lòng chọn lại các tệp.',
             'column' => 'Cột',
             'before' => 'Khi bạn mở',
             'now' => 'Hiện tại',
