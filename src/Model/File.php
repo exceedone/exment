@@ -329,6 +329,14 @@ class File extends ModelBase
 
         $diskName = config('admin.upload.disk');
         \DB::afterCommit(function () use ($paths, $diskName) {
+            try {
+                // shown by another record since the delete looked for them
+                $paths = array_diff($paths, \Exceedone\Exment\Services\SharedFiles::kept($paths));
+            } catch (\Throwable $e) {
+                // not known: a file too many does no harm
+                \Log::warning('[Exment] the files of deleted data stay, who shows them could not be read: ' . $e->getMessage());
+                return;
+            }
             foreach ($paths as $path) {
                 try {
                     Storage::disk($diskName)->delete($path);
