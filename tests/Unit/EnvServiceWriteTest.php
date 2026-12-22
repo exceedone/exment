@@ -76,6 +76,50 @@ class EnvServiceWriteTest extends UnitTestBase
         $this->assertSame($old, file_get_contents($this->path), 'the old text, byte for byte');
     }
 
+    /** A write that fails, and the old text cannot be put back either: its own message (check .env, a backup). */
+    public function testAFailedWriteThatCannotPutTheOldTextBackSaysSo(): void
+    {
+        file_put_contents($this->path, "APP_KEY=base64:abc\nDB_HOST=db\n");
+        FailingEnvService::$fails = 2;
+        try {
+            FailingEnvService::setEnv(['DB_HOST' => 'another host'], false, $this->path);
+            $this->fail('no exception');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('the old text could not be put back: check .env, or restore it from a backup', $e->getMessage());
+        } finally {
+            FailingEnvService::$fails = 0;
+        }
+    }
+
+    /**
+     * Windows: the lock is taken on a file of its own under storage/framework (a lock there is mandatory: a reader of a
+     * locked .env gets nothing), never on .env; the same file for the same .env. Tried here on any system.
+     */
+    public function testTheLockOnAFileOfItsOwn(): void
+    {
+        file_put_contents($this->path, "APP_KEY=base64:abc\n");
+        $lockFile = EnvService::lockFilePath($this->path);
+        @unlink($lockFile);
+        EnvService::$lockOnItsOwnFile = true;
+        try {
+            EnvService::setEnv(['DB_HOST' => 'db'], false, $this->path);
+            $this->assertFileExists($lockFile, 'the lock file is made');
+            $this->assertNotSame(realpath($this->path), realpath($lockFile));
+            $this->assertSame(storage_path('framework'), dirname($lockFile));
+            $this->assertSame($lockFile, EnvService::lockFilePath($this->path), 'the same file for the same .env');
+            $this->assertSame("APP_KEY=base64:abc\nDB_HOST=db", file_get_contents($this->path));
+            // a lock held on that file (another writer) waits; on .env itself nothing is locked
+            $other = fopen($lockFile, 'c');
+            $this->assertNotFalse($other);
+            $this->assertTrue(flock($other, LOCK_EX | LOCK_NB), 'free once the write is done');
+            flock($other, LOCK_UN);
+            fclose($other);
+        } finally {
+            EnvService::$lockOnItsOwnFile = null;
+            @unlink($lockFile);
+        }
+    }
+
     /**
      * Another process reads .env all the time (as Dotenv does, without a lock) while this one writes it, longer
      * and shorter in turn: it never reads an empty file nor one without APP_KEY (the 500 of a visitor). With the
