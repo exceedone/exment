@@ -15,6 +15,7 @@ use Exceedone\Exment\Notifications\Mail\MailHistory;
 use Exceedone\Exment\Notifications\Mail\MailInfoTrait;
 use Exceedone\Exment\Notifications\Mail\MailHistoryTrait;
 use Exceedone\Exment\Services\NotifyService;
+use Exceedone\Exment\Services\ReplaceFormat\ReplaceFormatService;
 use Illuminate\Notifications\Notifiable;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -368,9 +369,14 @@ class MailSender extends SenderBase
      */
     protected function getBodyAndBodyType($body, array $prms = [], array $replaceOptions = [])
     {
+        $is_plain = isMatchString(System::system_mail_body_type(), Enums\MailBodyType::PLAIN);
+        // the body is HTML, the values put in it are not (the subject and a text mail have them as they are)
+        if (!$is_plain) {
+            $replaceOptions = array_merge(['escapeValueCallback' => [ReplaceFormatService::class, 'escapeForMail']], $replaceOptions);
+        }
         $body = NotifyService::replaceWord($body, $this->getCustomValue(), $prms, $replaceOptions);
 
-        if (isMatchString(System::system_mail_body_type(), Enums\MailBodyType::PLAIN)) {
+        if ($is_plain) {
             return [replaceBrTag($body), 'text/plain'];
         } else {
             return [replaceBreak($body, false), 'text/html'];
