@@ -523,13 +523,16 @@ class SensitiveDataMasker
         }
         $add($this->labeledValues($work));
 
+        // "taro @ example.com": spaces on both sides, and a domain that ends in letters
+        $spacedEmail = preg_match('/[ \x{3000}][@＠][ \x{3000}]/u', $work) === 1 ? [
+            ['EMAIL', '/(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}[ \x{3000}]{1,2}[@＠][ \x{3000}]{1,2}[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){0,4}\.[A-Za-z]{2,24}(?![A-Za-z0-9])/u', null],
+        ] : [];
         $later = [
             // the form of BYO AI (ISS03067), with the full-width at sign
             // or typed in full width ("ｔａｒｏ＠ｅｘａｍｐｌｅ．ｃｏｍ"); the two are not mixed, so a value right after it is its own
             ['EMAIL', '/[A-Za-z0-9._%+\-]+[@＠][A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+'
                 . '|[Ａ-Ｚａ-ｚ０-９．＿－＋]+＠[Ａ-Ｚａ-ｚ０-９－]+(?:．[Ａ-Ｚａ-ｚ０-９－]+)+/u', null],
-            // "taro @ example.com": spaces on both sides, and a domain that ends in letters
-...(preg_match('/[ \x{3000}][@＠][ \x{3000}]/u', $work) === 1 ? [            ['EMAIL', '/(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}[ \x{3000}]{1,2}[@＠][ \x{3000}]{1,2}[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){0,4}\.[A-Za-z]{2,24}(?![A-Za-z0-9])/u', null]] : []),
+            ...$spacedEmail,
             // 13 to 19 digits, in groups of 3 to 6 when separated, that pass the Luhn check
             // (one separator through the number: "5555-5555-5555-4444 99-9999-9999" is two numbers)
             ['CREDIT_CARD', "/$notBeforeNumber(?<v>[2-6２-６]$d{12,18}|[2-6２-６]$d{2,5}(?<s>[ \\-－])$d{3,6}(?:\\k<s>$d{3,6}){1,5})$afterNumber/u",
