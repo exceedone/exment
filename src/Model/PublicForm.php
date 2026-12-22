@@ -7,7 +7,9 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Form\PublicContent;
@@ -697,7 +699,7 @@ class PublicForm extends ModelBase
         $header_logo = $this->getOption('header_logo');
         if (isset($header_logo)) {
             $data = File::getData($header_logo);
-            $header_logo = $data ? File::getUrl($data, ['asPublicForm' => true, 'publicFormKey' => $this->uuid]) : null;
+            $header_logo = $data ? File::getUrl($data, $this->fileUrlOptions()) : null;
         }
         $content->setBackgroundColor($this->getOption('background_color') ?? '#FFFFFF')
             ->setBackgroundColorOuter($this->getOption('background_color_outer') ?? '#FFFFFF')
@@ -781,6 +783,170 @@ class PublicForm extends ModelBase
         return true;
     }
 
+
+    /**
+     * Whether this is the preview of the settings, for a user signed in to the admin pages.
+     *
+     * @var bool
+     */
+    public $isPreview = false;
+
+    /**
+     * The options of File::getUrl() for a file of this form: at the address of the form; in the
+     * preview at the address of the admin pages (the form may be switched off, and may use another
+     * custom form than the saved one).
+     *
+     * @return array<string, mixed>
+     */
+    public function fileUrlOptions(): array
+    {
+        return $this->isPreview ? [] : ['asPublicForm' => true, 'publicFormKey' => $this->uuid];
+    }
+
+    /**
+     * The file asked for at the address of a public form, or null when it is not given there: the
+     * form is not open (a wrong key, switched off, out of its period), the file is not there, or no
+     * open public form shows it at this address. The caller answers null as a file that is not there.
+     *
+     * The rights of the user who runs the form are not checked here (FileController::downloadFile()
+     * does).
+     *
+     * @param PublicForm|string|null $form the form or its key
+     * @param File|string|null $uuid the file or its uuid (with or without an extension)
+     */
+    public static function fileOfForm($form, $uuid): ?File
+    {
+        $public_form = static::getPublicFormByUuid($form instanceof PublicForm ? $form->uuid : $form);
+        if (!isset($public_form) || is_nullorempty($uuid)) {
+            return null;
+        }
+        $file = $uuid instanceof File ? $uuid : File::getData([$uuid, pathinfo(strval($uuid), PATHINFO_FILENAME)]);
+        if (!isset($file)) {
+            return null;
+        }
+        if ($public_form->ownsFile($file) || $public_form->isFileOfAnotherForm($file)) {
+            return $file;
+        }
+
+        // for the administrators of the site: someone asked here for a file that is there and is of no
+        // form (a few lines a minute at most; nothing of it is told to the visitor)
+        try {
+            RateLimiter::attempt('exment_public_form_file:' . $public_form->uuid, 10, function () use ($public_form, $file) {
+                \Log::warning('[Exment] public form ' . $public_form->uuid . ': a file that is not of the form was asked for and refused (' . substr(strval($file->uuid), 0, 8) . '...).');
+            });
+        } catch (\Throwable $e) {
+            // no log
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether a file belongs to this form: what its pages show at the address of the form
+     * (File::getUrl() with asPublicForm).
+     *
+     * - the logo of the header;
+     * - an image of the custom form the form uses;
+     * - a file whose address at this form ("<key>/files/<uuid>") is written by hand in the settings of
+     *   the form, of the items of its custom form, or of the columns these items show (an HTML item,
+     *   the custom CSS, the help or the default value of a column ...).
+     */
+    public function ownsFile(File $file): bool
+    {
+        $logo = $this->getOption('header_logo');
+        if (!is_nullorempty($logo) && isMatchString(File::getData($logo)->uuid ?? null, $file->uuid)) {
+            return true;
+        }
+
+        $custom_form_blocks = CustomFormBlock::where('custom_form_id', $this->custom_form_id)->pluck('id');
+        $columns = CustomFormColumn::whereIn('custom_form_block_id', $custom_form_blocks)->toBase()->get(['id', 'form_column_type', 'form_column_target_id', 'options']);
+        if (!is_nullorempty($file->custom_form_column_id) && $columns->contains('id', $file->custom_form_column_id)) {
+            return true;
+        }
+
+        $custom_columns = CustomColumn::whereIn('id', static::customColumnIds($columns))->toBase()->pluck('options');
+
+        return static::isAddressIn(static::textOf($this, $columns, $custom_columns), $this->uuid, $file, true);
+    }
+
+    /**
+     * Whether another public form of the site that is open shows the file at the address of this one: a
+     * copied form whose texts have the key of the first one, an image used by several forms. Who writes
+     * these texts may edit the forms. Asked only for a file that is there and is not of this form; the
+     * forms are narrowed by the uuid in the database.
+     */
+    protected function isFileOfAnotherForm(File $file): bool
+    {
+        $has = function ($query) use ($file) {
+            $query->where('options', 'like', '%' . strtolower(strval($file->uuid)) . '%')
+                ->orWhere('options', 'like', '%' . strtoupper(strval($file->uuid)) . '%');
+        };
+        $custom_columns = CustomColumn::where($has)->toBase()->pluck('options', 'id');
+        $columns = CustomFormColumn::where($has)
+            ->orWhere(function ($query) use ($custom_columns) {
+                $query->where('form_column_type', FormColumnType::COLUMN)->whereIn('form_column_target_id', $custom_columns->keys());
+            })
+            ->when(!is_nullorempty($file->custom_form_column_id), function ($query) use ($file) {
+                $query->orWhere('id', $file->custom_form_column_id);
+            })->toBase()->get(['id', 'custom_form_block_id', 'form_column_type', 'form_column_target_id', 'options']);
+        $custom_forms = CustomFormBlock::whereIn('id', $columns->pluck('custom_form_block_id'))->pluck('custom_form_id', 'id');
+
+        foreach (PublicForm::where($has)->orWhereIn('custom_form_id', $custom_forms->unique()->values())->get() as $form) {
+            if (is_null(static::getPublicFormByUuid($form->uuid))) {
+                continue;
+            }
+            $of_form = $columns->filter(function ($column) use ($custom_forms, $form) {
+                return isMatchString($custom_forms->get($column->custom_form_block_id), $form->custom_form_id);
+            });
+            if (!is_nullorempty($file->custom_form_column_id) && $of_form->contains('id', $file->custom_form_column_id)) {
+                return true;
+            }
+            if (static::isAddressIn(static::textOf($form, $of_form, $custom_columns->only(static::customColumnIds($of_form))), $this->uuid, $file, false)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The columns that items of a form show.
+     *
+     * @param Collection<int, \stdClass> $columns rows of custom_form_columns
+     * @return array<int, mixed>
+     */
+    protected static function customColumnIds(Collection $columns): array
+    {
+        return $columns->filter(function ($column) {
+            return isMatchString($column->form_column_type, FormColumnType::COLUMN);
+        })->pluck('form_column_target_id')->unique()->values()->all();
+    }
+
+    /**
+     * What is written by hand in the settings of a form, of its items and of the columns they show.
+     *
+     * @param PublicForm $form
+     * @param Collection<int, \stdClass> $columns rows of custom_form_columns
+     * @param Collection<int, mixed> $custom_columns the options of the custom columns
+     */
+    protected static function textOf(PublicForm $form, Collection $columns, Collection $custom_columns): string
+    {
+        return strval(json_encode($form->options, JSON_UNESCAPED_UNICODE)) . "\n"
+            . $columns->pluck('options')->implode("\n") . "\n" . $custom_columns->implode("\n");
+    }
+
+    /**
+     * Whether the address of a file at a form is in a text, in any way a page takes it: with the host or
+     * without, "\/" (JSON, JavaScript), encoded, in capitals. $relative: "files/<uuid>" alone too (it is
+     * read under the form on its confirm page).
+     */
+    protected static function isAddressIn(string $text, ?string $key, File $file, bool $relative): bool
+    {
+        $text = html_entity_decode(rawurldecode(str_replace('\\', '', $text)), ENT_QUOTES | ENT_HTML5);
+        $before = preg_quote(strval($key), '~') . '/' . ($relative ? '|(?<![\w/.%-])(?:\./)?' : '');
+
+        return preg_match('~(?:' . $before . ')files/' . preg_quote(strval($file->uuid), '~') . '~i', $text) === 1;
+    }
 
     /**
      * Get css and js plugins
