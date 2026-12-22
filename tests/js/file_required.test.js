@@ -130,24 +130,46 @@ test('after "cancel" the form is sent', options, async () => {
     assert.equal(p.request, undefined, 'nothing is deleted');
 });
 
-test('while the server deletes the file the form is not sent, after it (or after an error) it is', options, async () => {
-    for (const end of ['resolve', 'reject']) {
-        const $ = await page(field('a', false, ['f1', 'f2']));
-        const p = plugin($, 'a');
-        p.click();
-        await wait(20);
-        p.confirm();
-        await wait(20);
-        assert.equal(p.started, true, 'the request goes out');
-        assert.equal(p.stops(), true);
-        const first = p.request;
-        // the button of the second file, answered with "cancel", while the first one runs
-        p.click();
-        await wait(20);
-        assert.equal(p.stops(), true);
-        first[end]({});
+const start = async (body) => {
+    const $ = await page('<input type="hidden" name="updated_at" class="updated_at" value="before">' + body
+        + '<input type="hidden" name="rows[3][updated_at]" class="updated_at" value="of the row">');
+    $('body').append('<form><input type="hidden" name="updated_at" class="updated_at" value="of another form"></form>');
+    const p = plugin($, 'a');
+    p.press = async () => { p.click(); await wait(20); p.confirm(); await wait(20); assert.equal(p.started, true, 'the request goes out'); return { request: p.request }; };
+    p.times = () => Array.from($('.updated_at').get(), (e) => e.value);
+    return [$, p];
+};
+
+test('while the server deletes the file the form is not sent; with the answer it has the new time of the record', options, async () => {
+    const [, p] = await start(field('a', false, ['f1', 'f2']));
+    const { request: first } = await p.press();
+    assert.equal(p.stops(), true);
+    // the button of the second file, answered with "cancel", while the first one runs
+    p.click();
+    await wait(20);
+    assert.equal(p.stops(), true);
+    first.resolve({ result: true, updateValue: { updated_at: 'after' } });
+    // at once: not with "filedeleted", which comes when the picture has faded
+    assert.deepEqual(p.times(), ['after', 'of the row', 'of another form'], 'only the field of the record of the page');
+    await wait(20);
+    assert.equal(p.stops(), false);
+
+    // the second file
+    const { request: second } = await p.press();
+    assert.equal(p.stops(), true);
+    second.resolve({ result: true, updateValue: { updated_at: 'after the second' } });
+    assert.equal(p.times()[0], 'after the second');
+    await wait(20);
+    assert.equal(p.stops(), false);
+});
+
+test('a deletion that failed lets the form go and changes no field', options, async () => {
+    for (const answer of [(r) => r.reject({ status: 500 }), (r) => r.resolve({ error: 'x', updateValue: { updated_at: 'x' } }), (r) => r.resolve({ result: false, updateValue: { updated_at: 'x' } }), (r) => r.resolve('<html>')]) {
+        const [, p] = await start(field('a', false, ['f1']));
+        answer((await p.press()).request);
         await wait(20);
         assert.equal(p.stops(), false);
+        assert.deepEqual(p.times(), ['before', 'of the row', 'of another form']);
     }
 });
 

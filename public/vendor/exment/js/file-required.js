@@ -26,6 +26,22 @@
         }, 0);
     }
 
+    // The deletion saved the record: its new updated time goes into the form with the answer. The plugin tells "filedeleted"
+    // only when the picture has faded (about 0.6 seconds); a save before that was stopped as a change of another person.
+    function renew(input, res) {
+        if (!res || res.error || res.result !== true || !res.updateValue) {
+            return;
+        }
+        // the hidden field of the form itself (the record of the page: also for a file of a child row, whose answer has the
+        // time of the parent), by its whole name
+        var $form = $(input).closest('form');
+        $.each(res.updateValue, function(name, value) {
+            $form.find('input[type="hidden"]').filter(function() {
+                return this.name === name;
+            }).val(value);
+        });
+    }
+
     $(document).off('.exment_file_delete')
         // the question is asked
         .on('filebeforedelete.exment_file_delete', 'input[type="file"]', function() {
@@ -39,7 +55,9 @@
             }
             $.data(input, RUNNING, ($.data(input, RUNNING) || 0) + 1);
             settle(input);
-            jqXHR.always(function() {
+            jqXHR.done(function(res) {
+                renew(input, res);
+            }).always(function() {
                 $.data(input, RUNNING, $.data(input, RUNNING) - 1);
                 settle(input);
             });
