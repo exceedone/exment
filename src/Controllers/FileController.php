@@ -239,7 +239,6 @@ class FileController extends AdminControllerBase
         $response = Response::make($file, 200);
         // attachment, else (a setting) inline only with a type that has no script in it
         [$disposition, $type] = static::dispositionAndType($name, $type);
-        // @phpstan-ignore-next-line
         $response->header("Content-Type", $type);
         $response->header('Content-Disposition', "$disposition; filename*=UTF-8''$name");
         $response->header('X-Content-Type-Options', 'nosniff');
@@ -586,7 +585,13 @@ class FileController extends AdminControllerBase
             abort(404);
         }
 
-        return static::downloadTemp($uuid);
+        // of this visitor only: not kept by a browser or a proxy
+        $response = static::downloadTemp($uuid);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+
+        return $response;
     }
 
 

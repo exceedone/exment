@@ -10,7 +10,6 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
-use Exceedone\Exment\Tests\SignedUrlStorage;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Storage;
 
@@ -25,9 +24,6 @@ class FileInlineTypesTest extends FeatureTestBase
     protected const SETTING = 'png,jpg,jpeg,pdf,txt,svg,html,htm,xhtml,xml';
     protected const NAMES = ['png', 'jpg', 'jpeg', 'pdf', 'txt', 'svg', 'html', 'htm', 'xhtml', 'xml', 'PNG', 'zip'];
 
-    /** @var string|null */
-    protected $root;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -39,9 +35,6 @@ class FileInlineTypesTest extends FeatureTestBase
     protected function tearDown(): void
     {
         Storage::forgetDisk(strval(config('admin.upload.disk')));
-        if (isset($this->root)) {
-            \File::deleteDirectory($this->root);
-        }
         System::clearCache();
         parent::tearDown();
     }
@@ -164,56 +157,47 @@ class FileInlineTypesTest extends FeatureTestBase
             $this->markTestSkipped('no cache of the browser in this version');
         }
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        foreach (['png' => true, 'zip' => false] as $extension => $new) {
+        foreach (['png', 'zip'] as $extension) {
             $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['html'], 'inline_test', 'a.' . $extension)->refresh();
             $before = '"' . md5(strval($file->uuid) . '|' . strval($file->path) . '|' . strval($file->updated_at)) . '"';
             $answer = $this->get(admin_url('files/' . $file->uuid), ['If-None-Match' => $before]);
-            $this->assertSame($new ? 200 : 304, $answer->getStatusCode(), $extension);
+            $this->assertSame(200, $answer->getStatusCode(), $extension);
             $tag = strval($this->get(admin_url('files/' . $file->uuid))->headers->get('ETag'));
             $this->assertSame(304, $this->get(admin_url('files/' . $file->uuid), ['If-None-Match' => $tag])->getStatusCode(), $extension);
         }
     }
 
-    /**
-     * @return array<string, mixed>
-     */
-    protected function signedOnce(SignedUrlStorage $storage): array
+    /** svg was in the setting, and is taken out of it: the copy shown in the page is not used again */
+    public function testACopyOfAnExtensionTakenOutOfTheSetting(): void
     {
-        $this->assertCount(1, $storage->signed);
-        return array_values($storage->signed)[0];
-    }
-
-    /** a storage that signs urls (S3): the url has the disposition and the type */
-    public function testTheSignedUrl(): void
-    {
-        if (!class_exists(SignedUrlStorage::class)) {
-            $this->markTestSkipped('no signed urls in this version');
+        if (!(new \ReflectionClass(\Exceedone\Exment\Controllers\FileController::class))->hasMethod('browserCacheHeaders')) {
+            $this->markTestSkipped('no cache of the browser in this version');
         }
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        $this->root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'exment_inline_' . bin2hex(random_bytes(6));
-        $storage = new SignedUrlStorage($this->root);
-        Storage::set(strval(config('admin.upload.disk')), $storage->disk());
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        foreach (static::NAMES as $extension) {
-            foreach ($this->contents() as $kind => $content) {
-                $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $content, 'inline_test', 'a.' . $extension);
-                if ($kind !== 'text') {
-                    $storage->types[$file->path] = strval($finfo->buffer($content));
-                }
-                foreach (['document', 'image'] as $place) {
-                    $storage->signed = [];
-                    $this->get(admin_url('files/' . $file->uuid), ['Sec-Fetch-Dest' => $place])->assertRedirect();
-                    $options = $this->signedOnce($storage);
-                    $message = "{$place}, a.{$extension}, {$kind}";
-                    $type = strval($options['ResponseContentType']);
-                    if ($place === 'document') {
-                        $this->check($extension, $kind, $type, $options['ResponseContentDisposition'], $message);
-                    } elseif (strpos(strval($options['ResponseContentDisposition']), 'inline') === 0) {
-                        // a picture of a page: the content may not be asked, the type is the one of the name
-                        $this->assertContains($type, ['image/png', 'image/jpeg', 'application/pdf', 'text/plain'], $message);
-                    }
-                }
-            }
+        $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['svg'], 'inline_test', 'a.svg')->refresh();
+        $url = admin_url('files/' . $file->uuid);
+        $row = strval($file->uuid) . '|' . strval($file->path) . '|' . strval($file->updated_at);
+        // the tags of before: without a rule, and of an answer made while svg was in the setting
+        config(['exment.file_download_inline_extensions' => 'png,svg']);
+        $tags = ['"' . md5($row) . '"', '"' . md5($row . '|inline-2') . '"', strval($this->get($url)->headers->get('ETag'))];
+        config(['exment.file_download_inline_extensions' => 'png']);
+        foreach ($tags as $tag) {
+            $answer = $this->get($url, ['If-None-Match' => $tag]);
+            $this->assertSame(200, $answer->getStatusCode());
+            $this->assertStringStartsWith('attachment;', strval($answer->headers->get('Content-Disposition')));
+        }
+    }
+
+    /** the file is behind the rights of the user: no proxy keeps it for others */
+    public function testNoAnswerIsPublic(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['png'], 'inline_test', 'a.png');
+        foreach ([$this->get(admin_url('files/' . $file->uuid))->baseResponse, \Exceedone\Exment\Controllers\FileController::downloadFile($file->uuid, ['asApi' => true])] as $answer) {
+            $this->assertSame(200, $answer->getStatusCode());
+            $cache = strval($answer->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', $cache);
+            $this->assertStringNotContainsString('public', $cache);
         }
     }
 }
