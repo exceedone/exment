@@ -120,7 +120,10 @@ Và còn rất nhiều chức năng khác.
 ~~~
 composer create-project "laravel/laravel=13.*" exment
 cd exment
+composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
+
+- Lệnh `composer config audit.ignore PKSA-2q83-1815-s24b` cần khi dùng Composer 2.9 trở lên. Bước kiểm tra bảo mật các gói phụ thuộc của Composer 2.9 trở lên chặn thư viện PDF cũ mà Exment dùng (tecnickcom/tcpdf 6) vì cảnh báo `PKSA-2q83-1815-s24b`, nên lệnh `composer require exceedone/exment` ở sau dừng với lỗi. Cảnh báo này liên quan đến việc tải tệp từ Internet vào PDF; Exment không dùng chức năng đó. Lệnh này chỉ bỏ qua đúng cảnh báo này.
 
 - Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite. Trong project Laravel mới, các dòng DB_ đang là chú thích: hãy xóa dấu # ở đầu các dòng đó.
 
