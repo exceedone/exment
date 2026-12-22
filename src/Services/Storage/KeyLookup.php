@@ -118,8 +118,9 @@ final class KeyLookup
      */
     private static function whereKept($query, CustomColumn $column, string $key, array $texts): void
     {
-        $query->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
-            ->whereRaw(self::STORED_TEXT . ' in (' . implode(', ', array_fill(0, count($texts), '?')) . ')', array_merge(['$."' . $column->column_name . '"'], $texts));
+        $marks = implode(', ', array_fill(0, count($texts), '?'));
+        $bindings = array_merge(['$."' . $column->column_name . '"'], $texts);
+        $query->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)->whereRaw(self::STORED_TEXT . " in ($marks)", $bindings);
     }
 
     /**
