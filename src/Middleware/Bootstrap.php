@@ -232,6 +232,8 @@ class Bootstrap
             'vendor/exment/js/common.js',
             // many YES/NO switches on one page: sized with one measurement per kind (after common.js)
             'vendor/exment/js/switch_init.js',
+            // before every other handler of a submit
+            'vendor/exment/js/form_limit.js',
             'vendor/exment/js/confirm_submit.js',
             'vendor/exment/js/grid_tools.js',
             'vendor/exment/js/cellstyle_preset.js',
@@ -318,6 +320,8 @@ class Bootstrap
             'backButton' => exmtrans('common.back_button'),
             // the cancel button of the confirm dialogs (confirm_submit.js) in the language of the user
             'exmentCancelLabel' => strval($cancel),
+            // how much a form may send (form_limit.js)
+            'exmentFormLimit' => \Exceedone\Exment\Services\InputCut::scriptConfig(),
             // the key of the bodies of the dashboard boxes the browser keeps (dashboard.js): a hash
             // of the user and the language, so that none of them is given back to another
             'exmentBoxCacheKey' => substr(hash('sha256', strval(\Exment::user()?->base_user_id) . '|' . app()->getLocale() . '|' . strval(config('app.key'))), 0, 16),
