@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\Encryption;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DeletedArchive;
+use Exceedone\Exment\Model\System;
 
 /**
  * The values of the encrypted columns that are not in the encrypted form yet (e.g. written by an SQL). For
@@ -36,47 +37,80 @@ class PlainValues
 
     /**
      * Count the values not converted yet of the rows and of their history, or convert them: only one that is so when it is
-     * written, a part of the rows at a time (ColumnConverter), so no table is locked long and no save is lost. It may be
-     * stopped, and run again. Nothing else of the row is touched (the date of the update, the history, a notification).
+     * written. A part of the rows is looked at, then repaired (ColumnConverter), then the next part: no table is locked
+     * long, no save is lost, and it may be stopped anywhere and go on there. Nothing else of the row is touched (the date
+     * of the update, the history, a notification).
      *
      * @param string|null $column only this one
-     * @param float|null $until stop then (microtime(true); each part is written for itself), null: to the end
-     * @param int|null $left how many are left when it stopped, -1: not all was looked at; 0: done
+     * @param float|null $until stop after the part that ends later (microtime(true)); null: to the end
+     * @param string|null $position in: where to go on (null: from the beginning); out: where it stopped, null: at the end
      * @return array<string, array{rows: int, revisions: int}> "table.column" => how many
      * @throws \RuntimeException when $write and there is no key, or it does not fit the values: nothing is changed then
      */
-    public static function run(?CustomTable $only, ?string $column, bool $write, ?float $until = null, ?int &$left = null): array
+    public static function run(?CustomTable $only, ?string $column, bool $write, ?float $until = null, ?string &$position = null): array
     {
-        $left = 0;
+        $start = explode(':', strval($position)) + ['', '', ''];
+        $position = null;
         $found = [];
-        $samples = [];
-        $tables = [];
+        $keyFits = false;
         foreach (static::tables($only) as $table) {
-            if ($until !== null && microtime(true) >= $until) {
-                $left = -1;
-                break;
+            if ($start[0] !== '' && intval($table->id) < intval($start[0])) {
+                continue;
             }
-            foreach (static::count($table, $samples, $until, $left) as $name => $counts) {
-                if ((isset($column) && $column !== $name) || array_sum($counts) === 0) {
+            $here = $start[0] !== '' && intval($table->id) === intval($start[0]);
+            $names = array_values(array_filter(EncryptedColumns::namesOf($table), fn ($name) => $column === null || $column === $name));
+            foreach ([ColumnConverter::PHASE_ROWS, ColumnConverter::PHASE_REVISIONS] as $phase) {
+                if ($here && $start[1] === ColumnConverter::PHASE_REVISIONS && $phase === ColumnConverter::PHASE_ROWS) {
                     continue;
                 }
-                $found[$table->table_name . '.' . $name] = $counts;
-                $tables[] = [$table, $name];
-            }
-        }
-        if ($write && count($tables) > 0) {
-            static::assertKey($samples);
-            foreach ($tables as [$table, $name]) {
-                $counts = $found[$table->table_name . '.' . $name];
-                $converted = $until !== null && microtime(true) >= $until
-                    ? ['converted' => 0, 'done' => false]
-                    : ColumnConverter::all($table, $name, true, ColumnConverter::CHUNK, true, $until);
-                if (!$converted['done'] && $left >= 0) {
-                    $left += max(1, array_sum($counts) - $converted['converted']);
-                }
+                $after = $here && $start[1] === $phase ? intval($start[2]) : 0;
+                do {
+                    $part = static::look($table, $names, $phase, $after);
+                    foreach (array_filter($part['plain']) as $name => $count) {
+                        $key = $table->table_name . '.' . $name;
+                        $found[$key] = $found[$key] ?? ['rows' => 0, 'revisions' => 0];
+                        $found[$key][$phase] += $count;
+                        if ($write) {
+                            if (!$keyFits) {
+                                static::assertKey();
+                                $keyFits = true;
+                            }
+                            ColumnConverter::step($table, $name, true, $phase, $after, ColumnConverter::CHUNK, true);
+                        }
+                    }
+                    $after = $part['after'];
+                    if ($until !== null && microtime(true) >= $until && !($part['last'] && $phase === ColumnConverter::PHASE_REVISIONS)) {
+                        // the rows are done: the history next
+                        $position = $table->id . ':' . ($part['last'] ? ColumnConverter::PHASE_REVISIONS . ':0' : $phase . ':' . $after);
+                        return $found;
+                    }
+                } while (!$part['last']);
             }
         }
         return $found;
+    }
+
+    /**
+     * Where the last update stopped, for the next one; kept with the encrypted columns there were (others now: from the
+     * beginning again).
+     */
+    public static function position(): ?string
+    {
+        $kept = explode('@', strval(System::encrypted_values_position()));
+        return count($kept) === 2 && $kept[1] === static::columnsHash() ? $kept[0] : null;
+    }
+
+    public static function keepPosition(?string $position): void
+    {
+        $kept = $position === null ? null : $position . '@' . static::columnsHash();
+        if (strval(System::encrypted_values_position()) !== strval($kept)) {
+            System::encrypted_values_position($kept);
+        }
+    }
+
+    protected static function columnsHash(): string
+    {
+        return md5(implode(',', array_map(fn ($table) => $table->id . '=' . implode('+', EncryptedColumns::namesOf($table)), static::tables())));
     }
 
     /**
@@ -95,15 +129,26 @@ class PlainValues
     }
 
     /**
-     * There is a key, and it is the one of the values that are encrypted already: with another one, some values would be
-     * readable with the one and some with the other.
-     *
-     * @param array<string, string> $samples key id => an encrypted value
+     * There is a key, and it is the one of the values that are encrypted already (the first and the last rows of the
+     * tables are tried): with another one, some values would be readable with the one and some with the other.
      */
-    protected static function assertKey(array $samples): void
+    protected static function assertKey(): void
     {
         if (!DataKeys::hasKey()) {
             throw new \RuntimeException('No key: set DATA_ENCRYPTION_KEYS first (php artisan exment:data-key generate).');
+        }
+        $samples = [];
+        foreach (static::tables() as $table) {
+            foreach (['asc', 'desc'] as $direction) {
+                foreach (static::rows($table, fn ($query) => $query->orderBy('id', $direction)) as $values) {
+                    foreach (is_array($values) ? EncryptedColumns::namesOf($table) : [] as $name) {
+                        $id = EncryptedValue::keyId($values[$name] ?? null);
+                        if (isset($id)) {
+                            $samples[$id] = $samples[$id] ?? strval($values[$name]);
+                        }
+                    }
+                }
+            }
         }
         $current = DataKeys::currentId();
         $try = isset($samples[$current]) ? [$samples[$current]] : array_values($samples);
@@ -120,62 +165,66 @@ class PlainValues
     /**
      * How many rows (deleted ones too) and entries of the history have a plain value, for each encrypted column.
      *
-     * @param array<string, string> $samples key id => a value encrypted with it (added)
-     * @param int|null $left -1 when it stopped at $until
      * @return array<string, array{rows: int, revisions: int}>
      */
-    public static function count(CustomTable $table, array &$samples = [], ?float $until = null, ?int &$left = null): array
+    public static function count(CustomTable $table): array
     {
-        $names = EncryptedColumns::namesOf($table);
-        $inRows = $inRevisions = array_fill_keys($names, 0);
-        $select = ['id', 'value'];
-        $read = fn (\stdClass $row) => json_decode(strval($row->value), true);
-        $after = 0;
-        do {
-            $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->orderBy('id')->limit(ColumnConverter::CHUNK)->get($select);
-            foreach ($rows as $row) {
-                $after = intval($row->id);
-                $values = $read($row);
-                foreach (static::plainNames($values, $names) as $name) {
-                    $inRows[$name]++;
-                }
-                foreach (is_array($values) ? $names : [] as $name) {
-                    $id = EncryptedValue::keyId($values[$name] ?? null);
-                    if (isset($id)) {
-                        $samples[$id] = $samples[$id] ?? strval($values[$name]);
-                    }
-                }
-            }
-            if ($until !== null && microtime(true) >= $until) {
-                $left = -1;
-                break;
-            }
-        } while (count($rows) === ColumnConverter::CHUNK);
-
-        $after = 0;
-        do {
-            $revisions = \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->where('key', 'value')
-                ->where('id', '>', $after)->orderBy('id')->limit(ColumnConverter::CHUNK)->get(['id', 'old_value', 'new_value']);
-            foreach ($revisions as $revision) {
-                $after = intval($revision->id);
-                $plain = array_merge(
-                    static::plainNames(json_decode(strval($revision->old_value), true), $names),
-                    static::plainNames(json_decode(strval($revision->new_value), true), $names)
-                );
-                foreach (array_unique($plain) as $name) {
-                    $inRevisions[$name]++;
-                }
-            }
-            if ($until !== null && microtime(true) >= $until) {
-                $left = -1;
-                break;
-            }
-        } while (count($revisions) === ColumnConverter::CHUNK);
-        $counts = [];
-        foreach ($names as $name) {
-            $counts[$name] = ['rows' => $inRows[$name], 'revisions' => $inRevisions[$name]];
+        $counts = array_fill_keys(EncryptedColumns::namesOf($table), ['rows' => 0, 'revisions' => 0]);
+        foreach (static::run($table, null, false) as $key => $found) {
+            $counts[substr($key, strlen($table->table_name) + 1)] = $found;
         }
         return $counts;
+    }
+
+    /**
+     * One part of the rows, or of the history: in how many each column is plain.
+     *
+     * @param array<int, string> $names
+     * @return array{plain: array<string, int>, after: int, last: bool}
+     */
+    protected static function look(CustomTable $table, array $names, string $phase, int $after): array
+    {
+        $plain = array_fill_keys($names, 0);
+        $read = 0;
+        if ($phase === ColumnConverter::PHASE_ROWS) {
+            foreach (static::rows($table, fn ($query) => $query->where('id', '>', $after)->orderBy('id')) as $id => $values) {
+                $after = $id;
+                $read++;
+                foreach (static::plainNames($values, $names) as $name) {
+                    $plain[$name]++;
+                }
+            }
+            return ['plain' => $plain, 'after' => $after, 'last' => $read < ColumnConverter::CHUNK];
+        }
+        $revisions = \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->where('key', 'value')
+            ->where('id', '>', $after)->orderBy('id')->limit(ColumnConverter::CHUNK)->get(['id', 'old_value', 'new_value']);
+        foreach ($revisions as $revision) {
+            $after = intval($revision->id);
+            $found = array_merge(
+                static::plainNames(json_decode(strval($revision->old_value), true), $names),
+                static::plainNames(json_decode(strval($revision->new_value), true), $names)
+            );
+            foreach (array_unique($found) as $name) {
+                $plain[$name]++;
+            }
+        }
+        return ['plain' => $plain, 'after' => $after, 'last' => count($revisions) < ColumnConverter::CHUNK];
+    }
+
+    /**
+     * The values of a part of the rows, as they are in the database.
+     *
+     * @param \Closure $order the order, and where it begins
+     * @return array<int, mixed> id => the values
+     */
+    protected static function rows(CustomTable $table, \Closure $order): array
+    {
+        $values = [];
+        foreach ($order(\DB::table(getDBTableName($table)))->limit(ColumnConverter::CHUNK)->get(['id', 'value']) as $row) {
+            /** @var \stdClass $row */
+            $values[intval($row->id)] = json_decode(strval($row->value), true);
+        }
+        return $values;
     }
 
     /**
@@ -192,11 +241,7 @@ class PlainValues
             return 0;
         }
         if ($write) {
-            $samples = [];
-            foreach (static::tables() as $table) {
-                static::count($table, $samples);
-            }
-            static::assertKey($samples);
+            static::assertKey();
         }
         $count = 0;
         $query = DeletedArchive::query();

@@ -219,17 +219,17 @@ class UpdateCommand extends Command
                 return;
             }
             DataKeys::reset();
-            $left = 0;
-            $found = PlainValues::run(null, null, true, microtime(true) + $this->secondsForPlainValues(), $left);
+            $position = PlainValues::position();
+            $found = PlainValues::run(null, null, true, microtime(true) + $this->secondsForPlainValues(), $position);
+            PlainValues::keepPosition($position);
             if (count($found) > 0) {
                 $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
-                $line = 'Encrypted columns: values that were not encrypted yet ' . ($left === 0 ? 'are encrypted now' : 'were found') . ' (' . implode('; ', $counts) . ')';
+                $line = 'Encrypted columns: values that were not encrypted yet are encrypted now (' . implode('; ', $counts) . ')';
                 $this->info($line);
                 \Illuminate\Support\Facades\Log::info('exment:update ' . $line);
             }
-            if ($left !== 0) {
-                $line = ($left > 0 ? "Encrypted columns: about {$left} values are left." : 'Encrypted columns: not all rows were looked at.')
-                    . " The update took no more time for it: run \"{$byHand}\" (the next update goes on too).";
+            if ($position !== null) {
+                $line = "Encrypted columns: not all rows were looked at, to keep the update short. Run \"{$byHand}\" (or the next update goes on where this one stopped).";
                 $this->warn($line);
                 \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
             }

@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Encryption;
 
 use Exceedone\Exment\Model\CustomTable;
+use Illuminate\Database\DetectsConcurrencyErrors;
 
 /**
  * The values already there of a column converted when its option "encrypted" is turned on or
@@ -15,6 +16,8 @@ use Exceedone\Exment\Model\CustomTable;
  */
 class ColumnConverter
 {
+    use DetectsConcurrencyErrors;
+
     public const PHASE_ROWS = 'rows';
     public const PHASE_REVISIONS = 'revisions';
 
@@ -46,11 +49,11 @@ class ColumnConverter
                 }
             }
             if (count($ids) > 0) {
-                \DB::transaction(function () use ($dbTable, $select, $ids, $convert) {
+                static::again(fn () => \DB::transaction(function () use ($dbTable, $select, $ids, $convert) {
                     foreach (static::locked($dbTable, $select, $ids, $convert) as $id => $json) {
                         \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
                     }
-                });
+                }));
             }
             if (count($rows) < $limit) {
                 // the rows are done: the revisions next
@@ -81,6 +84,26 @@ class ColumnConverter
     }
 
     /**
+     * Write a part, up to three times when the database broke it off for the save of somebody else (a deadlock): nothing
+     * of it was written then. Inside a transaction of the caller only once: that one is broken off as a whole.
+     */
+    protected static function again(\Closure $write): void
+    {
+        $level = \DB::transactionLevel();
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                $write();
+                return;
+            } catch (\Throwable $e) {
+                if ($level > 0 || $attempt >= 3 || !(new self())->causedByConcurrencyError($e)) {
+                    throw $e;
+                }
+                usleep(100000 * $attempt);
+            }
+        }
+    }
+
+    /**
      * The rows to convert, locked and read again: a save made since they were read is not lost. Inside a transaction.
      *
      * @param array<int, string> $select
@@ -104,12 +127,11 @@ class ColumnConverter
     /**
      * Convert the whole column (the command, the tests).
      *
-     * @param float|null $until stop after the part that ends later (microtime(true)); null: to the end
-     * @return array{converted: int, unreadable: int, done: bool}
+     * @return array{converted: int, unreadable: int}
      */
-    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false, ?float $until = null): array
+    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false): array
     {
-        $total = ['converted' => 0, 'unreadable' => 0, 'done' => true];
+        $total = ['converted' => 0, 'unreadable' => 0];
         $phase = static::PHASE_ROWS;
         $after = 0;
         do {
@@ -118,10 +140,6 @@ class ColumnConverter
             $total['unreadable'] += $step['unreadable'];
             $phase = $step['phase'];
             $after = $step['after'];
-            if (!$step['done'] && $until !== null && microtime(true) >= $until) {
-                $total['done'] = false;
-                break;
-            }
         } while (!$step['done']);
         return $total;
     }

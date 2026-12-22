@@ -348,6 +348,8 @@ class Define
         'log_retention_performance_log' => ['type' => 'int', 'group' => 'log_management'],
         'data_access_summarized_until' => [],
         'log_privacy_notice_shown' => ['type' => 'boolean', 'default' => '0'],
+        // where an update stopped looking for plain values in the encrypted columns (Encryption\PlainValues)
+        'encrypted_values_position' => [],
 
         // 2factor ----------------------------------
         'login_use_2factor' => ['type' => 'boolean', 'default' => '0', 'group' => '2factor'],
