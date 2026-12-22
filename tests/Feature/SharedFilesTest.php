@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\CustomValueAuthoritable;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\SharedFiles;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\DefaultTableProvider;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\RunsAfterCommit;
@@ -453,5 +454,140 @@ class SharedFilesTest extends FeatureTestBase
 
         $this->assertSame($path, array_get($model->value, 'file'));
         $this->assertSame($files, $this->newFiles());
+    }
+
+    /** The transaction around a copy is rolled back after the copy is done: its new file does not stay. */
+    public function testACopyRolledBackLaterLeavesNoFile(): void
+    {
+        $value = $this->record();
+        $copy = $this->copySetting();
+        $before = $this->newFiles();
+
+        DB::beginTransaction();
+        $this->pressCopy($value, $copy);
+        $this->assertCount(count($before) + 1, $this->newFiles());
+        DB::rollBack();
+
+        $this->assertSame($before, $this->newFiles());
+        $this->assertSame('body', $this->disk()->get($this->file($value)));
+    }
+
+    /**
+     * @return array<string, array{int}>
+     */
+    public static function numbersOfRecords(): array
+    {
+        return ['the names are in the query' => [3], 'the names of the column are read' => [21]];
+    }
+
+    /**
+     * Records deleted for good together: the other records that show their files are looked for once,
+     * before the transaction.
+     */
+    #[DataProvider('numbersOfRecords')]
+    public function testManyRecordsAreLookedForTogetherBeforeTheTransaction(int $number): void
+    {
+        $this->copySetting();
+        $values = $copies = $paths = [];
+        for ($i = 0; $i < $number; $i++) {
+            $values[$i] = $this->record();
+            $paths[$i] = $this->file($values[$i]);
+        }
+        // the first is shown by a copy that stays, and by one in the trash; the second by one deleted with it
+        $trashed = $this->oldCopy($values[0]);
+        $trashed->delete();
+        $stays = $this->oldCopy($values[0]);
+        $goes = $this->oldCopy($values[1]);
+        $values[] = $goes;
+        foreach ($values as $value) {
+            $value->custom_table->getValueModel()->query()->findOrFail($value->id)->delete();
+        }
+
+        $this->login();
+        $level = DB::transactionLevel();
+        $searches = [];
+        $table = getDBTableName(static::TABLE);
+        DB::listen(function ($query) use (&$searches, $table) {
+            $one = preg_match('/[`"]id[`"] = \?/', $query->sql) === 1;
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, $table) && !$one
+                && (str_contains(strtolower($query->sql), ' like ') || str_contains($query->sql, 'shown_files'))) {
+                $searches[] = DB::transactionLevel();
+            }
+        });
+        $this->deleteTogether($values);
+        $this->assertSame([$level, $level], $searches, 'one search before the transaction, and one before the files leave the disk');
+
+        foreach ($values as $value) {
+            $this->assertFalse(DB::table($table)->where('id', $value->id)->exists());
+        }
+        $this->assertSame($paths[0], $this->file($stays));
+        $this->assertOwnFile($stays, $paths[0]);
+        for ($i = 1; $i < $number; $i++) {
+            $this->assertFalse($this->disk()->exists($paths[$i]), "file {$i} is gone");
+            $this->assertNull(ExmentFile::getData($paths[$i]));
+        }
+        $this->assertCount(1, $this->newFiles());
+    }
+
+    /**
+     * @param array<int, CustomValue> $values
+     */
+    protected function deleteTogether(array $values): void
+    {
+        $ids = implode(',', array_map(fn (CustomValue $value) => $value->id, $values));
+        $this->delete(admin_url('webapi/data/' . static::TABLE . '/' . $ids . '?force=1'))->assertNoContent();
+    }
+
+    /** Not found before the transaction, and there before the files leave the disk: the files stay. */
+    public function testARecordThatShowsTheFileSinceKeepsIt(): void
+    {
+        $this->copySetting();
+        $values = [$this->record(), $this->record(), $this->record()];
+        $paths = array_map(fn (CustomValue $value) => $this->file($value), $values);
+        $rows = array_map(fn (string $path) => ExmentFile::getData($path)?->uuid, $paths);
+        $this->login();
+
+        $since = [];
+        SharedFiles::ahead($values, function () use ($values, &$since) {
+            DB::transaction(function () use ($values, &$since) {
+                foreach ($values as $i => $value) {
+                    if ($i < 2) {
+                        // another user saves records with the same path in between
+                        $since[$i] = $this->oldCopy($value);
+                    }
+                    $value->custom_table->getValueModel()->query()->findOrFail($value->id)->forceDelete();
+                }
+            });
+        });
+
+        foreach ($since as $i => $copy) {
+            $this->assertSame($paths[$i], $this->file($copy));
+            $this->assertOwnFile($copy, $paths[$i]);
+            $this->assertSame($rows[$i], ExmentFile::getData($paths[$i])?->uuid);
+        }
+        $this->assertFalse($this->disk()->exists($paths[2]));
+        $this->assertNull(ExmentFile::getData($paths[2]));
+        // and it goes with the record that has it now
+        $since[0]->custom_table->getValueModel()->query()->findOrFail($since[0]->id)->forceDelete();
+        $this->assertFalse($this->disk()->exists($paths[0]));
+    }
+
+    /** Found before the transaction, and gone when its turn comes: the file goes. */
+    public function testARecordThatNoLongerShowsTheFileDoesNotKeepIt(): void
+    {
+        $this->copySetting();
+        $value = $this->record();
+        $path = $this->file($value);
+        $copy = $this->oldCopy($value);
+        $this->login();
+
+        SharedFiles::ahead([$value], function () use ($value, $copy) {
+            // another user empties the column in between
+            DB::table(getDBTableName(static::TABLE))->where('id', $copy->id)->update(['value->file' => null]);
+            $value->custom_table->getValueModel()->query()->findOrFail($value->id)->forceDelete();
+        });
+
+        $this->assertFalse($this->disk()->exists($path));
+        $this->assertNull(ExmentFile::getData($path));
     }
 }

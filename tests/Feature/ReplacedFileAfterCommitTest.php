@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\FileColumnProvider;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -648,5 +649,96 @@ class ReplacedFileAfterCommitTest extends FeatureTestBase
         $this->submit($value, $data);
         $this->assertFalse($this->disk()->exists($outPath));
         $this->assertNull(ExmentFile::getData($outPath));
+    }
+
+    /**
+     * A page opened before another user put another file: its delete button is for a file that is gone.
+     */
+    public function testThePageOfTheFileBeforeDoesNotDeleteTheFileOfNow(): void
+    {
+        $value = $this->record();
+        $uuid = strval(ExmentFile::getData($this->path($value))?->uuid);
+        $this->api($value);
+        $now = strval($this->path($value));
+        $this->assertNull(ExmentFile::getData($uuid));
+
+        $this->login();
+        $url = admin_url('data/' . static::TABLE . '/' . $value->id . '/filedelete');
+        $answer = $this->put($url, [Field::FILE_DELETE_FLAG => 'file', 'key' => $uuid]);
+        $this->assertSame(404, $answer->getStatusCode());
+        $this->assertNotEmpty($answer->json('toastr'));
+        $this->assertSame($now, $this->path($value));
+        $this->assertSame('after', $this->disk()->get($now));
+        $this->assertNotNull(ExmentFile::getData($now));
+
+        // a file without a row: its button has no uuid, and an old page has the uuid of the row it had
+        foreach (['0', $uuid] as $key) {
+            $this->disk()->put(static::TABLE . '/without-a-row.txt', 'old');
+            DB::table(getDBTableName(static::TABLE))->where('id', $value->id)->update(['value->file' => static::TABLE . '/without-a-row.txt']);
+            System::clearRequestSession();
+            $this->login();
+            $this->put($url, [Field::FILE_DELETE_FLAG => 'file', 'key' => $key])->assertOk();
+            $this->assertNull($this->path($value));
+            $this->assertFalse($this->disk()->exists(static::TABLE . '/without-a-row.txt'));
+        }
+    }
+
+    /**
+     * The plugins of a delete are called once a record is gone for good, and only then; an error of
+     * one of them does not bring the record back.
+     */
+    public function testThePluginsOfADeleteForGoodAreCalledAfterTheCommit(): void
+    {
+        $plugin = Plugin::where('plugin_name', 'TestPluginEventSaved')->firstOrFail();
+        $plugin->setOption('event_triggers', ['deleted'])->setOption('target_tables', [static::TABLE])->save();
+        // the plugin saves the record of this table that has the id of the deleted one
+        $other = $this->table('custom_value_view_all');
+        $calls = new \ArrayObject();
+        $id = 0;
+        Event::listen('eloquent.saving: ' . ltrim(getModelName($other), '\\'), function () use ($calls, &$id) {
+            $calls->append([DB::transactionLevel(), DB::table(getDBTableName(static::TABLE))->where('id', $id)->exists()]);
+            throw new \RuntimeException('the plugin');
+        });
+        $record = function () use (&$id, $other): CustomValue {
+            $value = $this->record();
+            $id = intval($value->id);
+            if (!DB::table(getDBTableName($other))->where('id', $value->id)->exists()) {
+                DB::table(getDBTableName($other))->insert(['id' => $value->id, 'suuid' => short_uuid(), 'value' => '{"integer": 1}']);
+            }
+            System::clearRequestSession();
+            System::clearCache();
+            $this->login();
+            return $value;
+        };
+        $level = DB::transactionLevel();
+
+        // rolled back by what is around it: nobody is told
+        $value = $record();
+        $path = strval($this->path($value));
+        DB::beginTransaction();
+        $this->reload($value)->forceDelete();
+        $this->assertCount(0, $calls);
+        DB::rollBack();
+        $this->assertCount(0, $calls);
+        $this->assertKeepsFile($value, $path);
+
+        // committed: told after it, the record is gone and stays gone
+        DB::transaction(function () use ($value, $calls) {
+            $this->reload($value)->forceDelete();
+            $this->assertCount(0, $calls);
+        });
+        $this->assertSame([[$level, false]], $calls->getArrayCopy());
+        $this->assertFalse(DB::table(getDBTableName(static::TABLE))->where('id', $value->id)->exists());
+        $this->assertFalse($this->disk()->exists($path));
+
+        // the trash is as before: called at once, the row is there
+        $calls->exchangeArray([]);
+        $value = $record();
+        try {
+            $this->reload($value)->delete();
+        } catch (\RuntimeException $e) {
+            $this->assertSame('the plugin', $e->getMessage());
+        }
+        $this->assertSame([[$level, true]], $calls->getArrayCopy());
     }
 }
