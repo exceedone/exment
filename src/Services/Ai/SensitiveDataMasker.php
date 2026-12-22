@@ -251,6 +251,8 @@ class SensitiveDataMasker
      * - left as it is: the target of a Markdown link or image "(url)", also "(<url>)", with parentheses inside and a
      *   title; a reference definition "[ref]: url" (the whole line); an autolink "<https://...>"; a URL written as it is
      *   ("https://...", "www...", "//host/..."); the value of href / src (and the like) of HTML.
+     * - put back also at the start of a line before a colon ("[EMAIL_1]: the person in charge"), unless an address
+     *   comes after the colon: that is a reference definition.
      *
      * What is put back on a line never depends on another line (see restoringStream() for an answer read in parts).
      *
@@ -261,7 +263,17 @@ class SensitiveDataMasker
         if ($vault->isEmpty() || $text === '') {
             return $text;
         }
-        $links = $this->linkSpans($text);
+        // "[EMAIL_1]: ..." at the start of a line is text, not a reference definition, when the placeholder is known and
+        // no address comes after it: once it is put back, the line does not start with "[" any more. The bytes stay.
+        $links = $this->linkSpans(preg_replace_callback(
+            '/(?<![^\n])(\h{0,3})\[([A-Z][A-Z_]*_\d+)\](?=:(?!\h*(?:<|\/|\\\\|www\.|[A-Za-z][A-Za-z0-9+.\-]*:\\\\?\/)))/u',
+            static function (array $m) use ($vault) {
+                $value = $vault->valueOf('[' . $m[2] . ']');
+
+                return $value === null || str_starts_with(ltrim($value), '[') ? $m[0] : $m[1] . "\x01" . $m[2] . "\x01";
+            },
+            $text
+        ) ?? $text);
         if ($links === null) {
             // the links cannot be told: nothing is put back
             return $text;

@@ -464,8 +464,7 @@ class SensitiveDataMaskerTest extends TestCase
             $masker = new SensitiveDataMasker();
             $vault = new ArrayPlaceholderVault();
             for ($turn = 0; $turn < 5; $turn++) {
-                // not at the start of the line: "[EMAIL_1]: ..." there is a reference definition, not put back
-                $text = '・';
+                $text = '';
                 for ($i = mt_rand(1, 7); $i > 0; $i--) {
                     $text .= $parts[mt_rand(0, count($parts) - 1)];
                 }
@@ -721,6 +720,10 @@ class SensitiveDataMaskerTest extends TestCase
             'reference definition, a relative url and a title' => ['[r]: /send?to=[EMAIL_1] "送る"'],
             'reference definition, indented' => ['   [r]: /send?to=[EMAIL_1]'],
             'reference definition, the label' => ['[EMAIL_1]: https://example.com/'],
+            'reference definition, the label, a relative url' => ['[EMAIL_1]: /send?to=[EMAIL_1]'],
+            'reference definition, the label, angle brackets' => ['[EMAIL_1]: <send?to=[EMAIL_1]>'],
+            // a placeholder nobody knows stays as it is, so the line stays a definition
+            'reference definition, an unknown placeholder' => ['[EMAIL_99]: send?to=[EMAIL_1]'],
             // 3. parentheses in the URL
             'url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y)?q=[EMAIL_1]'],
             'url with parentheses, in them' => ['https://ja.wikipedia.org/wiki/X_([EMAIL_1])'],
@@ -769,6 +772,13 @@ class SensitiveDataMaskerTest extends TestCase
             'reference link, the text' => ["[[EMAIL_1]][r]\n\n[r]: https://example.com/?q=[EMAIL_1]", "[taro@example.com][r]\n\n[r]: https://example.com/?q=[EMAIL_1]"],
             'not a reference definition: in the middle of a line' => ['宛先 [r]: [EMAIL_1]', '宛先 [r]: taro@example.com'],
             'a placeholder at the start of a line, then a colon' => ['[EMAIL_1] : 宛先', 'taro@example.com : 宛先'],
+            'a placeholder at the start of a line, right before a colon' => ['[EMAIL_1]: 担当者です', 'taro@example.com: 担当者です'],
+            'one after the other' => ["一覧\n[EMAIL_1]: [PHONE_1]\n  [PHONE_1]: [EMAIL_1]", "一覧\ntaro@example.com: 090-1234-5678\n  090-1234-5678: taro@example.com"],
+            // the line is no definition any more, so an image that refers to it loads nothing
+            'before a colon, with an image that refers to it' => ["![x][EMAIL_1]\n[EMAIL_1]: a?q=[PHONE_1]", "![x]taro@example.com\ntaro@example.com: a?q=090-1234-5678"],
+            'before a colon, a url later on the line' => [
+                '[EMAIL_1]: 詳細は https://example.com/?q=[EMAIL_1] です', 'taro@example.com: 詳細は https://example.com/?q=[EMAIL_1] です',
+            ],
             // 3.
             'after a url with parentheses' => ['https://ja.wikipedia.org/wiki/X_(Y) の [EMAIL_1]', 'https://ja.wikipedia.org/wiki/X_(Y) の taro@example.com'],
             'right after a link to a url with parentheses' => ['[t](https://ja.wikipedia.org/wiki/X_(Y))[EMAIL_1]', '[t](https://ja.wikipedia.org/wiki/X_(Y))taro@example.com'],
