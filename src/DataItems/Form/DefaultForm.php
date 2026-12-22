@@ -701,6 +701,23 @@ EOT;
     }
 
     /**
+     * The rows of this record that a form sends, read with one query.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $rows the rows as sent
+     * @return \Illuminate\Support\Collection<int|string, mixed> id => row
+     */
+    protected function storedRows($model, string $relation_name, array $rows, string $key_name = 'id')
+    {
+        $ids = array_filter(array_map(function ($row) use ($key_name) {
+            return is_array($row) ? array_get($row, $key_name) : null;
+        }, $rows), function ($id) {
+            return is_int($id) || (is_string($id) && ctype_digit($id));
+        });
+        return $model->exists && count($ids) > 0 ? $model->$relation_name()->findMany(array_values($ids))->keyBy($key_name) : collect();
+    }
+
+    /**
      * The read-only columns with a formula over the rows of child tables (sum, count), when the values
      * of the rows are known: worked out from all the rows the record has after this save (also rows the
      * user does not see, or the form does not show), when a row was added or removed or a value summed
@@ -926,13 +943,7 @@ EOT;
                 }
             }
 
-            // the rows of this record that were sent, read at once
-            $ids = array_filter(array_map(function ($row) {
-                return is_array($row) ? array_get($row, 'id') : null;
-            }, $rows), function ($id) {
-                return is_int($id) || (is_string($id) && ctype_digit($id));
-            });
-            $stored = $model->exists && count($ids) > 0 ? $model->$relation_name()->findMany(array_values($ids))->keyBy('id') : collect();
+            $stored = $this->storedRows($model, $relation_name, $rows);
 
             /** @var array<int, CustomValue>|null $copied the rows of the record copied */
             $copied = null;
@@ -1460,11 +1471,15 @@ EOT;
                 // one child per parent: one row at most (ISS02875)
                 $message = $message->merge(\Exceedone\Exment\Services\Relation\OneChild::rowsErrors($custom_relation, $relationValues, $relation_name));
 
+                // the rows of this record, read at once
+                $stored = $this->storedRows($model, $relation_name, $relationValues, $keyName);
+
                 // loop input's value
                 foreach ($relationValues as $relationK => $relationV) {
                     // get the relation again for every row: findOrNew() adds "where id = ?" to the
                     // relation's query, so a reused relation finds only the first row.
-                    $instance = $model->$relation_name()->findOrNew(array_get($relationV, $keyName));
+                    $id = array_get($relationV, $keyName);
+                    $instance = (is_numeric($id) ? $stored->get(intval($id)) : null) ?? $model->$relation_name()->findOrNew($id);
                     // remove self item
                     $uniqueCheckSiblings = array_filter($relationValues, function ($relationValue, $key) use ($relationK) {
                         return !isMatchString($relationK, $key);

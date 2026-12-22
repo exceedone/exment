@@ -62,7 +62,45 @@ final class StorageWriteGate
      */
     public static function lock(CustomTable $table): ?TableStorage
     {
-        return TableStorage::lockedForWrite((int)$table->id);
+        $id = (int)$table->id;
+        if (static::$kept === null) {
+            return TableStorage::lockedForWrite($id);
+        }
+        if (!array_key_exists($id, static::$kept)) {
+            static::$kept[$id] = TableStorage::lockedForWrite($id);
+        }
+        return static::$kept[$id];
+    }
+
+    /** @var array<int, TableStorage|null>|null the locks of the open transaction, while keepLocks() runs */
+    private static $kept = null;
+
+    /**
+     * Lock each table once in a transaction while this runs: a form saves many rows of the same table
+     * in one transaction. The shared lock is held until that transaction ends, so the state cannot
+     * change before; forgetLocks() is called when it ends, and when this process changes a state.
+     *
+     * @return mixed what $work gives
+     */
+    public static function keepLocks(\Closure $work)
+    {
+        $outer = static::$kept;
+        static::$kept = $outer ?? [];
+        try {
+            return $work();
+        } finally {
+            static::$kept = $outer;
+        }
+    }
+
+    /**
+     * The locks read so far do not count any more.
+     */
+    public static function forgetLocks(): void
+    {
+        if (static::$kept !== null) {
+            static::$kept = [];
+        }
     }
 
     /**

@@ -1,0 +1,211 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Revisionable\Revision;
+use Exceedone\Exment\Services\Storage\StorageWriteGate;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Tests\TestDefine;
+
+/**
+ * A save of a form with many rows reads what is the same for all of them once: the state of the table
+ * under its shared lock (StorageWriteGate::keepLocks), the rows it sends, and the number of the last
+ * revision of a row together with the number of its revisions.
+ */
+class FormSaveReadsOnceTest extends FeatureTestBase
+{
+    /** @var array<int, CustomValue> */
+    protected $made = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (array_reverse($this->made) as $value) {
+            Revision::where('revisionable_type', $value->custom_table->table_name)->where('revisionable_id', $value->id)->delete();
+            $value->forceDelete();
+        }
+        parent::tearDown();
+    }
+
+    /**
+     * How many queries have this text while $work runs.
+     */
+    protected function queries(string $text, \Closure $work): int
+    {
+        $count = 0;
+        $state = new \stdClass();
+        $state->on = true;
+        \DB::listen(function ($query) use (&$count, $state, $text) {
+            $count += $state->on && strpos($query->sql, $text) !== false ? 1 : 0;
+        });
+        $work();
+        $state->on = false;
+        return $count;
+    }
+
+    public function testTheLockOfATableIsReadOnceInATransaction(): void
+    {
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('without the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $other = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $twice = function () use ($table, $other): void {
+            foreach ([$table, $other, $table, $other] as $each) {
+                $storage = StorageWriteGate::lock($each);
+                $this->assertNotNull($storage);
+                $this->assertSame(TableStorage::fresh($each)->toArray(), $storage->toArray());
+            }
+        };
+        $count = function (\Closure $work): int {
+            return $this->queries('storage_generation', $work) - 4;
+        };
+
+        $this->assertSame(4, $count(function () use ($twice) {
+            \DB::transaction($twice);
+        }), 'as before outside of a form');
+        $this->assertSame(2, $count(function () use ($twice) {
+            StorageWriteGate::keepLocks(function () use ($twice) {
+                \DB::transaction($twice);
+            });
+        }));
+        // not longer than the transaction that holds the lock
+        $this->assertSame(4, $count(function () use ($table) {
+            StorageWriteGate::keepLocks(function () use ($table) {
+                foreach (range(1, 4) as $ignored) {
+                    \DB::transaction(function () use ($table) {
+                        StorageWriteGate::lock($table);
+                        TableStorage::fresh($table);
+                    });
+                }
+            });
+        }));
+        // a change of the state, a rollback
+        $this->assertSame(3, $this->queries('storage_generation', function () use ($table) {
+            StorageWriteGate::keepLocks(function () use ($table) {
+                \DB::transaction(function () use ($table) {
+                    StorageWriteGate::lock($table);
+                    StorageWriteGate::forgetLocks();
+                    StorageWriteGate::lock($table);
+                    \DB::beginTransaction();
+                    \DB::rollBack();
+                    StorageWriteGate::lock($table);
+                    StorageWriteGate::lock($table);
+                });
+            });
+        }));
+        // an error does not leave the locks for what comes next
+        try {
+            StorageWriteGate::keepLocks(function () {
+                throw new \RuntimeException('no');
+            });
+        } catch (\RuntimeException $ex) {
+            $this->assertSame('no', $ex->getMessage());
+        }
+        $this->expectException(\LogicException::class);
+        StorageWriteGate::lock($table);
+    }
+
+    /**
+     * Show the rows of the child table in the form of the parent.
+     *
+     * @return \Closure puts the form back
+     */
+    protected function showTheRows(CustomTable $parent, CustomTable $child): \Closure
+    {
+        $form = $parent->getPriorityForm();
+        $values = ['custom_form_id' => $form->id, 'form_block_type' => FormBlockType::ONE_TO_MANY, 'form_block_target_table_id' => $child->id];
+        $block = CustomFormBlock::where($values)->first();
+        $isNew = !isset($block);
+        $block = $block ?? CustomFormBlock::create($values + ['form_block_view_name' => 'rows', 'available' => 1]);
+        $was = $isNew ? null : \DB::table('custom_form_blocks')->where('id', $block->id)->value('available');
+        \DB::table('custom_form_blocks')->where('id', $block->id)->update(['available' => 1]);
+        $made = [];
+        foreach (['text', 'integer'] as $order => $name) {
+            $column = CustomColumn::getEloquent($name, $child);
+            $this->assertNotNull($column);
+            if (!CustomFormColumn::where('custom_form_block_id', $block->id)->where('form_column_target_id', $column->id)->exists()) {
+                $made[] = CustomFormColumn::create(['custom_form_block_id' => $block->id, 'form_column_type' => FormColumnType::COLUMN, 'form_column_target_id' => $column->id, 'row_no' => 1, 'column_no' => 1, 'width' => 4, 'order' => 100 + $order]);
+            }
+        }
+        System::clearCache();
+        System::clearRequestSession();
+        return function () use ($block, $isNew, $was, $made): void {
+            foreach ($made as $form_column) {
+                $form_column->delete();
+            }
+            $isNew ? $block->delete() : \DB::table('custom_form_blocks')->where('id', $block->id)->update(['available' => $was]);
+            System::clearCache();
+            System::clearRequestSession();
+        };
+    }
+
+    public function testTheRowsOfAFormAreReadOnceAndSavedWithTheirRevisions(): void
+    {
+        $parent = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $relation = CustomRelation::getRelationByParentChild($parent, $child, RelationType::ONE_TO_MANY, true);
+        $this->assertNotNull($relation);
+        $record = $parent->getValueModel();
+        $record->setValue(['text' => 'reads once', 'integer' => 1])->save();
+        $this->made[] = $record;
+        $rows = [];
+        foreach (range(1, 5) as $number) {
+            $row = $child->getValueModel();
+            $row->parent_id = $record->id;
+            $row->parent_type = $parent->table_name;
+            $row->setValue(['text' => 'row ' . $number, 'integer' => $number])->save();
+            $this->made[] = $row;
+            $rows[$row->id] = $row;
+        }
+        $numbers = function () use ($rows, $child): array {
+            return array_map(function ($row) use ($child) {
+                return Revision::where('revisionable_type', $child->table_name)->where('revisionable_id', $row->id)->orderBy('id')->pluck('revision_no')->map(function ($number) {
+                    return intval($number);
+                })->all();
+            }, $rows);
+        };
+        $before = $numbers();
+        $available = $this->showTheRows($parent, $child);
+        foreach ([10, 20] as $round => $add) {
+            $input = [];
+            foreach ($rows as $id => $row) {
+                $input[$id] = ['id' => $id, 'value' => ['text' => 'row changed ' . $add, 'integer' => strval($add + $id)], '_remove_' => 0];
+            }
+            $locks = $this->queries('storage_generation', function () use ($parent, $record, $relation, $input) {
+                $this->put(admin_url('data/' . $parent->table_name . '/' . $record->id), [
+                    'value' => ['text' => 'reads once', 'integer' => '1'],
+                    $relation->getRelationName() => $input,
+                ])->assertStatus(302);
+            });
+            $this->assertLessThan(count($rows), $locks, 'not once for each row');
+        }
+        $available();
+        foreach ($rows as $id => $row) {
+            $saved = $child->getValueModel()->query()->find($id);
+            $this->assertInstanceOf(CustomValue::class, $saved);
+            $this->assertEquals(['row changed 20', 20 + $id], [$saved->getValue('text'), $saved->getValue('integer')]);
+        }
+        foreach ($numbers() as $id => $now) {
+            $last = count($before[$id]) > 0 ? max($before[$id]) : 0;
+            $this->assertSame(array_merge($before[$id], count($now) > count($before[$id]) ? range($last + 1, $last + count($now) - count($before[$id])) : []), $now, 'the numbers follow each other');
+        }
+    }
+}

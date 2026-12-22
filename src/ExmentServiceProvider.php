@@ -487,6 +487,12 @@ class ExmentServiceProvider extends ServiceProvider
         $this->bootMeilisearch();
         // when the user signed in to the pages (SSO too): a user of SSO makes an API key only soon after
         // "php artisan cache:clear" keeps the restart signal of the queue (ISS02908)
+        // a transaction ended: the locks of its tables too (StorageWriteGate::keepLocks)
+        \Illuminate\Support\Facades\Event::listen([\Illuminate\Database\Events\TransactionCommitted::class, \Illuminate\Database\Events\TransactionRolledBack::class], function ($event) {
+            if ($event instanceof \Illuminate\Database\Events\TransactionRolledBack || $event->connection->transactionLevel() === 0) {
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::forgetLocks();
+            }
+        });
         \Illuminate\Support\Facades\Event::listen('cache:clearing', function () {
             \Exceedone\Exment\Services\QueueWorker::holdSignal();
         });
