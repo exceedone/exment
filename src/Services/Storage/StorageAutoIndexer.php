@@ -430,23 +430,31 @@ class StorageAutoIndexer
             return $left;
         }
         foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
-            $db_table_name = getDBTableName($table);
-            $made = \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped($db_table_name);
-            $missing = false;
-            foreach ($table->custom_columns()->get() as $column) {
-                /** @var CustomColumn $column */
-                $missing = $missing || (PhysicalTextSearch::sortsByIndexColumn($column) && !in_array(PhysicalNaming::virtualColumn($column), $made, true));
+            if ($this->sortColumnsMissing($table) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
+                $this->ensureSearchIndexes($table);
             }
-            if (!$missing) {
-                continue;
-            }
-            if (DB::table($db_table_name)->offset($maxRows)->limit(1)->exists()) {
+            if ($this->sortColumnsMissing($table)) {
+                // too many records, or refused now (the table in use): told
                 $left[] = strval($table->table_name);
-                continue;
             }
-            $this->ensureSearchIndexes($table);
         }
         return $left;
+    }
+
+    /** Whether a long text of a table without the JSON copy has no column to sort by, or one without its index. */
+    private function sortColumnsMissing(CustomTable $table): bool
+    {
+        $db_table_name = getDBTableName($table);
+        $made = \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped($db_table_name);
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            if (PhysicalTextSearch::sortsByIndexColumn($column)
+                && !(in_array($name, $made, true) && \Exceedone\Exment\Services\SchemaColumns::leadsIndex($db_table_name, $name))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

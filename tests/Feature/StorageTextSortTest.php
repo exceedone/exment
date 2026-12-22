@@ -300,4 +300,37 @@ class StorageTextSortTest extends FeatureTestBase
         $this->assertTrue($this->madeFromTyped($table, 'memo'));
         $this->assertSame($order, $this->pages($table, $view, 'asc', 1000));
     }
+
+    /** Stopped between two statements (a lock wait that ended, a killed process): run again, everything is there. */
+    public function testAStoppedChangeIsFinishedByTheNextRun(): void
+    {
+        $table = $this->table(StorageState::CLEANED);
+        $this->fill($table);
+        $db = getDBTableName($table);
+        $wrapped = '`' . DB::getTablePrefix() . $db . '`';
+        $name = PhysicalNaming::virtualColumn($this->column('title', $table));
+        $schema = app(PhysicalSchemaManager::class);
+        $indexer = app(StorageAutoIndexer::class);
+        $stops = [
+            'the column is there, its index not' => "alter table $wrapped drop index `index_$name`",
+            'dropped, not made again' => "alter table $wrapped drop column `$name`",
+        ];
+        foreach ($stops as $what => $sql) {
+            DB::statement($sql);
+            $this->assertContains($table->table_name, $indexer->makeSortColumnsOnUpdate(10), "$what: told");
+            $this->assertNotContains($table->table_name, $indexer->makeSortColumnsOnUpdate(), $what);
+            $this->assertTrue($this->madeFromTyped($table, 'title'), $what);
+            $this->assertTrue(SchemaColumns::leadsIndex($db, $name), $what);
+        }
+        // back to JSON: the index columns from the JSON, also one that a stopped run left dropped, or without its index
+        foreach (['made from the typed column' => null] + $stops as $what => $sql) {
+            if ($sql !== null) {
+                DB::statement($sql);
+            }
+            $schema->restoreIndexColumns($this->fresh($table->table_name));
+            $this->assertFalse($this->madeFromTyped($table, 'title'), $what);
+            $this->assertTrue(hasColumn($db, $name), $what);
+            $this->assertTrue(SchemaColumns::leadsIndex($db, $name), $what);
+        }
+    }
 }

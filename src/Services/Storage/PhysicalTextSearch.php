@@ -166,6 +166,16 @@ final class PhysicalTextSearch
     }
 
     /**
+     * Whether the expression of a generated column is the one of sortColumnDefinition() on this database: made from a typed
+     * column, and on MariaDB with the replacement (a backup of MySQL restored there has the column without it).
+     */
+    public static function sortsRight(string $expression): bool
+    {
+        return strpos($expression, PhysicalNaming::STAGING_PREFIX) !== false
+            && (PhysicalSchemaManager::driverFamily() !== 'mariadb' || stripos($expression, 'regexp_replace') !== false);
+    }
+
+    /**
      * The definition of the index column of a long text column, made from its typed column. Type, collation and content
      * as on a JSON table: nvarchar(768), the first 768 characters, '?' for a character utf8mb3 cannot hold (an emoji). No
      * text stops a save, also not in the strict mode of the database (MariaDB refuses such a character in CONVERT ...

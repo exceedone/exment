@@ -1152,19 +1152,27 @@ class PhysicalSchemaManager
             return false;
         }
         $db_table_name = getDBTableName($table);
-        $live = $this->liveColumn($db_table_name, PhysicalNaming::virtualColumn($column));
-        if ($this->liveColumn($db_table_name, PhysicalNaming::stagingColumn($column)) === null
-            || ($live !== null && (empty($live['generation']) || self::madeFromTyped($live)))) {
+        $name = PhysicalNaming::virtualColumn($column);
+        $live = $this->liveColumn($db_table_name, $name);
+        if ($this->liveColumn($db_table_name, PhysicalNaming::stagingColumn($column)) === null || ($live !== null && empty($live['generation']))) {
             return false;
         }
-        $this->dropIndexColumnDdl($table, $column);
+        if ($live !== null && PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+            // stopped between the column and its index (a lock wait that ended, a killed process): the index alone
+            if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, "index_$name")) {
+                return false;
+            }
+        } else {
+            $this->dropIndexColumnDdl($table, $column);
+        }
         $this->addIndexColumnDdl($table, $column);
         return true;
     }
 
     /**
      * The index columns made from a typed column made from the JSON again, before the JSON is written back and the typed
-     * columns can go (StorageTransitions::startRehydrate). Nothing sorts by them until then (the typed column does).
+     * columns can go (StorageTransitions::startRehydrate). Nothing sorts by them until then (the typed column does). One
+     * that is not there (stopped between the drop and the add) is made too: a JSON table would make it when a user asks.
      *
      * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
      */
@@ -1173,12 +1181,14 @@ class PhysicalSchemaManager
         $db_table_name = getDBTableName($table);
         foreach ($table->custom_columns()->get() as $column) {
             /** @var \Exceedone\Exment\Model\CustomColumn $column */
-            $name = PhysicalNaming::virtualColumn($column);
-            $live = $this->liveColumn($db_table_name, $name);
-            if ($live === null || !self::madeFromTyped($live)) {
+            if (!boolval($column->index_enabled)) {
                 continue;
             }
-            $this->dropIndexColumnDdl($table, $column);
+            $live = $this->liveColumn($db_table_name, PhysicalNaming::virtualColumn($column));
+            if ($live !== null && self::madeFromTyped($live)) {
+                $this->dropIndexColumnDdl($table, $column);
+            }
+            // each statement is skipped when its object is there
             $this->addIndexColumnDdl($table, $column, true);
         }
     }

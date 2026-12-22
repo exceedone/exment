@@ -96,8 +96,8 @@ final class SchemaColumns
     }
 
     /**
-     * The generated columns of a table made from a typed column of the storage (pcol_<suuid>), not from the JSON, kept as
-     * listing() is. Default connection only.
+     * The generated columns of a table made from a typed column of the storage (pcol_<suuid>), not from the JSON
+     * (PhysicalTextSearch::sortsRight), kept as listing() is. Default connection only.
      *
      * @return array<int, string>
      */
@@ -107,7 +107,7 @@ final class SchemaColumns
         return static::kept($key, 'generated_typed:' . $table, null, function () use ($table) {
             $out = [];
             foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
-                if (strpos(strval($c['generation']['expression'] ?? ''), \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX) !== false) {
+                if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
                     $out[] = strval($c['name']);
                 }
             }
