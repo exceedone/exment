@@ -7,6 +7,7 @@ use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 use Exceedone\Exment\Services\Calc\CalcService;
+use Exceedone\Exment\Services\Storage\AlterWaitNotice;
 use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use Exceedone\Exment\ColumnItems\GridCellStyle;
@@ -63,6 +64,7 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTable($this->custom_table, Permission::CUSTOM_TABLE)) {
             return;
         }
+        $this->tellTheWait($content, true);
         return parent::index($request, $content);
     }
 
@@ -84,6 +86,7 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTableAndId(CustomColumn::class, $id, 'column')) {
             return;
         }
+        $this->tellTheWait($content, true);
         return parent::edit($request, $content, $tableKey, $id);
     }
 
@@ -128,7 +131,57 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTable($this->custom_table, Permission::CUSTOM_TABLE)) {
             return;
         }
+        $this->tellTheWait($content, false);
         return parent::create($request, $content);
+    }
+
+    /**
+     * MariaDB, a large table: the others wait with their saves while a column is added or deleted (AlterWaitNotice). Said on
+     * the page and asked before: in the question of the delete buttons, or before the form of a new column is sent.
+     */
+    protected function tellTheWait(Content $content, bool $delete): void
+    {
+        $message = AlterWaitNotice::message($this->custom_table);
+        if ($message === null) {
+            return;
+        }
+        $content->row('<div class="callout callout-warning" id="exment-alter-wait">' . esc_html($message) . '</div>');
+        if ($delete) {
+            // the delete buttons of the page (the list, the menu of the rows, the form) ask with this text
+            $confirm = strval(trans('admin.delete_confirm'));
+            app('translator')->addLines(['admin.delete_confirm' => $confirm . ' ' . str_replace(['"', '\\', "\n"], '', $message)], app()->getLocale());
+            return;
+        }
+        $js = array_map(fn ($text) => json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), [
+            'title' => exmtrans('storage_conversion.alter_wait_title'), 'text' => $message, 'confirm' => trans('admin.confirm'), 'cancel' => trans('admin.cancel'),
+        ]);
+        \ExmentAdminCore\Admin\Facades\Admin::script(<<<JS
+(function () {
+    // before the handlers of the page: once for all pages, it asks only while the notice is on the page
+    if (window.exmentAlterWait) {
+        return;
+    }
+    window.exmentAlterWait = true;
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!document.getElementById('exment-alter-wait') || !form.querySelector('[name="column_name"]')) {
+            return;
+        }
+        if (form.exmentAlterWaitAsked) {
+            form.exmentAlterWaitAsked = false;
+            return;
+        }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        swal({ title: {$js['title']}, text: {$js['text']}, type: 'warning', showCancelButton: true, confirmButtonColor: '#DD6B55', confirmButtonText: {$js['confirm']}, cancelButtonText: {$js['cancel']} }).then(function (result) {
+            if (result.value) {
+                form.exmentAlterWaitAsked = true;
+                $(form).find(':submit').first().trigger('click');
+            }
+        });
+    }, true);
+})();
+JS);
     }
 
     /**
