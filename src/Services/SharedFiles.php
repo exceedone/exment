@@ -44,7 +44,7 @@ class SharedFiles
      */
     protected static array $letGo = [];
 
-    /** @var array<string, bool> the files kept() found somebody for */
+    /** @var array<string, bool> the files kept() found somebody for, until their own turn to leave the disk comes */
     protected static array $keptNow = [];
 
     /** @var array<int, array<int, CustomColumn>> columnsCopiedTo() while in ahead() */
@@ -343,8 +343,7 @@ class SharedFiles
         // the files of all the records at once, with the first of them
         if (!empty(array_intersect_key(static::$letGo, array_flip($paths)))) {
             $letGo = static::$letGo;
-            static::$letGo = static::$keptNow = [];
-            $names = [];
+            $keep = $names = [];
             foreach ($letGo as $path => $file) {
                 foreach ($file['columns'] as $columnId) {
                     $names[$columnId][static::diskName($path)] = $path;
@@ -355,19 +354,28 @@ class SharedFiles
                 $table = isset($column) ? CustomTable::getEloquent($column->custom_table_id) : null;
                 foreach (static::lookFor($columnId, array_map('strval', array_keys($columnNames))) as $name => $ids) {
                     $path = $columnNames[$name];
-                    if (empty($ids) || is_null($table) || isset(static::$keptNow[$path])) {
+                    if (empty($ids) || is_null($table) || isset($keep[$path])) {
                         continue;
                     }
-                    static::$keptNow[$path] = true;
                     $row = $letGo[$path]['row'];
-                    if (isset($row) && is_null(ExmentFile::getData($path))) {
-                        DB::table((new ExmentFile())->getTable())->insert(array_merge($row, ['parent_type' => $table->table_name, 'parent_id' => $ids[0], 'custom_column_id' => $columnId]));
+                    if (isset($row)) {
+                        $files = DB::table((new ExmentFile())->getTable());
+                        // its row is there: that delete was rolled back, the file is not on its way
+                        if ((clone $files)->where('uuid', $row['uuid'])->exists()) {
+                            continue;
+                        }
+                        $files->insert(array_merge($row, ['parent_type' => $table->table_name, 'parent_id' => $ids[0], 'custom_column_id' => $columnId]));
                     }
+                    $keep[$path] = true;
                 }
             }
+            // what is known of the other files stays: their turn comes after what this delete, or a
+            // plugin called by it, deletes in between
+            static::$keptNow = $keep + array_diff_key(static::$keptNow, $letGo);
+            static::$letGo = [];
         }
         $kept = array_values(array_filter($paths, fn ($path) => isset(static::$keptNow[$path])));
-        // told once: a later delete of the same file is another one
+        // told once: the turn of the file has come, and a later delete of it is another one
         static::$keptNow = array_diff_key(static::$keptNow, array_flip($kept));
         return $kept;
     }
