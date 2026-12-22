@@ -205,10 +205,11 @@ class DefaultForm extends FormBase
         if (count($calc_formula_array) > 0) {
             $json = json_encode($calc_formula_array);
             $columns = json_encode($force_caculate_column);
+            $not_ended = json_encode(strval(exmtrans('error.calc_not_ended')), JSON_HEX_TAG | JSON_HEX_AMP);
             $script = <<<EOT
             var json = $json;
             var columns = $columns;
-            Exment.CalcEvent.setCalcEvent(json, columns);
+            Exment.CalcEvent.setCalcEvent(json, columns, $not_ended);
 EOT;
             Admin::script($script);
         }
@@ -615,6 +616,8 @@ EOT;
         }
         $model = $form->model();
         $calc_columns = [];
+        /** @var array<int, string> $totals_by_page the totals of rows saved as sent (readOnlyTotals) */
+        $totals_by_page = [];
         /** @var array<string, mixed>|false|null $start the values a new record starts from (readOnlyStartValues) */
         $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
@@ -640,6 +643,9 @@ EOT;
                 // a calc column: its value comes from the other columns (below)
                 if (CalcEvaluator::hasFormula($column)) {
                     $calc_columns[] = $column;
+                    if (CalcEvaluator::readsChildren($column, $this->custom_table) && !CalcService::isWorkedOutByServer($form_column, $custom_form_block)) {
+                        $totals_by_page[] = $column->column_name;
+                    }
                     continue;
                 }
                 $name = $column->column_name;
@@ -680,10 +686,162 @@ EOT;
                 array_set($input, 'value.' . $name, $value);
             }
         }
+        $sent = $input;
         if (count($calc_columns) > 0) {
             $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
         }
-        return $this->keepReadOnlyChildValues($model, $input);
+        $input = $this->keepReadOnlyChildValues($model, $input);
+        return $this->readOnlyTotals($model, $input, $calc_columns, $totals_by_page, $sent);
+    }
+
+    /**
+     * The read-only columns with a formula over the rows of child tables (sum, count), when the values
+     * of the rows are known: worked out from all the rows the record has after this save (also rows the
+     * user does not see, or the form does not show), when a row was added or removed or a value summed
+     * is another one now. Otherwise the stored total stays, as the other read-only calc columns do. A
+     * new record (also a copy) always has the total of the rows it gets. The columns that read a total
+     * are worked out with it. A total the server does not sum, or that a column only the page works out
+     * is calculated from (CalcService::isWorkedOutByServer), is left as sent.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input the values with the other read-only columns and the rows worked out
+     * @param array<int, CustomColumn> $calc_columns
+     * @param array<int, string> $totals_by_page the names of the totals left as sent
+     * @param array<mixed> $sent the values as the page sent them
+     * @return array<mixed>
+     */
+    protected function readOnlyTotals($model, array $input, array $calc_columns, array $totals_by_page, array $sent): array
+    {
+        $tables = [];
+        foreach ($calc_columns as $column) {
+            if (in_array($column->column_name, $totals_by_page, true)) {
+                continue;
+            }
+            foreach (CalcEvaluator::childrenRead($column, $this->custom_table) as [$child_table]) {
+                $tables[$child_table] = $child_table;
+            }
+        }
+        if (count($tables) === 0) {
+            return $input;
+        }
+
+        $children = [];
+        foreach ($tables as $child_table) {
+            $children[$child_table] = $this->readOnlyChildRows($model, $input, $child_table);
+        }
+        // the page's own results again, to tell what it worked out
+        foreach ($calc_columns as $column) {
+            $key = 'value.' . $column->column_name;
+            if (array_has($sent, $key)) {
+                array_set($input, $key, array_get($sent, $key));
+            } else {
+                array_forget($input, $key);
+            }
+        }
+        $calc_columns = array_filter($calc_columns, function (CustomColumn $column) use ($totals_by_page) {
+            return !in_array($column->column_name, $totals_by_page, true);
+        });
+        return $this->readOnlyCalcValues($model, $input, $calc_columns, null, null, null, null, $children);
+    }
+
+    /**
+     * The values of the rows of a child table (1:n) before and after this save (a new record: none
+     * before). When the form does not send rows of the table, both are the same.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @return array{before: array<int, array<string, mixed>>, after: array<int, array<string, mixed>>}
+     */
+    protected function readOnlyChildRows($model, array $input, string $child_table): array
+    {
+        $relation_name = CustomRelation::getRelationNameByTables($this->custom_table, $child_table);
+        $stored = [];
+        if ($model->exists) {
+            // every row, not only the ones the user may see: the total is the one of the record
+            $rows = getModelName($child_table)::query()->withoutGlobalScopes()->whereNull('deleted_at')
+                ->where('parent_type', $this->custom_table->table_name)->where('parent_id', $model->getKey())->orderBy('id')->get();
+            foreach ($rows as $row) {
+                $stored[intval($row->id)] = is_array($row->value) ? $row->value : [];
+            }
+        }
+        $before = array_values($stored);
+        $sent = isset($relation_name) ? array_get($input, $relation_name) : null;
+        if (!is_array($sent)) {
+            return ['before' => $before, 'after' => $before];
+        }
+
+        $after = $stored;
+        foreach ($sent as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $id = array_get($row, 'id');
+            $id = is_numeric($id) && array_key_exists(intval($id), $stored) ? intval($id) : null;
+            if (array_get($row, Form::REMOVE_FLAG_NAME) == 1) {
+                if (isset($id)) {
+                    unset($after[$id]);
+                }
+                continue;
+            }
+            $value = array_get($row, 'value');
+            $value = is_array($value) ? $value : [];
+            if (isset($id)) {
+                $after[$id] = array_merge($after[$id] ?? [], $value);
+            } else {
+                $after[] = $value;
+            }
+        }
+        return ['before' => $before, 'after' => array_values($after)];
+    }
+
+    /**
+     * Whether a formula reads only the rows of child tables, and there are none.
+     *
+     * @param array<string, array<int, array<string, mixed>>> $rows
+     */
+    protected function isEmptyTotal(CustomColumn $column, array $rows): bool
+    {
+        foreach (CalcEvaluator::childrenRead($column, $this->custom_table) as [$child_table]) {
+            if (count($rows[$child_table] ?? []) > 0) {
+                return false;
+            }
+        }
+        return count(CalcEvaluator::columnsRead($column, $this->custom_table)) === 0 && count(CalcEvaluator::parentColumnsRead($column, $this->custom_table)) === 0;
+    }
+
+    /**
+     * Whether a formula over the rows of child tables reads other values after this save: another
+     * number of rows, or other values in the column it sums.
+     *
+     * @param array<string, array{before: array<int, array<string, mixed>>, after: array<int, array<string, mixed>>}> $children
+     */
+    protected function isChildrenTouched(CustomColumn $column, array $children): bool
+    {
+        foreach (CalcEvaluator::childrenRead($column, $this->custom_table) as [$child_table, $name]) {
+            $before = $children[$child_table]['before'] ?? [];
+            $after = $children[$child_table]['after'] ?? [];
+            if (count($before) !== count($after)) {
+                return true;
+            }
+            if (is_null($name)) {
+                continue;
+            }
+            // the same values in another order are the same
+            $values = function (array $rows) use ($name): array {
+                $values = [];
+                foreach ($rows as $row) {
+                    $value = array_get($row, $name);
+                    $value = is_scalar($value) ? str_replace(',', '', trim(strval($value))) : '';
+                    $values[] = is_numeric($value) ? (string)(0 + $value) : $value;
+                }
+                sort($values, SORT_STRING);
+                return $values;
+            };
+            if ($values($before) !== $values($after)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -954,8 +1112,8 @@ EOT;
      *   page sent something else (it did not work it out);
      * - a formula with something the server does not read (%, a function such as round(),
      *   which math.js on the page reads) takes the number the page sent;
-     * - a formula with the rows of a child table (sum, count) is left as sent: the rows of the
-     *   form are not saved yet.
+     * - a formula with the rows of a child table (sum, count) is left as sent here, until the rows are
+     *   known ($children, readOnlyTotals).
      *
      * @param \Illuminate\Database\Eloquent\Model $model the record of the form (or the row of a child table)
      * @param array<mixed> $input
@@ -965,9 +1123,10 @@ EOT;
      * @param \Illuminate\Database\Eloquent\Model|null $parent_before the parent before this save, for a child row
      *   (a copy: the record copied)
      * @param CustomValue|null $copied the row a new child row was copied from
+     * @param array<string, array{before: array<int, array<string, mixed>>, after: array<int, array<string, mixed>>}> $children the rows of the child tables (readOnlyChildRows)
      * @return array<mixed>
      */
-    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null, $parent_before = null, ?CustomValue $copied = null): array
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null, $parent_before = null, ?CustomValue $copied = null, array $children = []): array
     {
         $table = $table ?? $this->custom_table;
         $record = $table->getValueModel();
@@ -997,12 +1156,25 @@ EOT;
         $columns = [];
         $kept = [];
         $sent_values = [];
+        // the columns whose rows are other ones after this save
+        $children_changed = [];
+        $rows = array_map(function ($child) {
+            return $child['after'];
+        }, $children);
         foreach ($calc_columns as $column) {
-            if (CalcEvaluator::readsChildren($column, $table)) {
+            $reads_children = CalcEvaluator::readsChildren($column, $table);
+            if ($reads_children && count($children) === 0) {
                 continue;
             }
             $name = $column->column_name;
+            // a total of no rows that is empty on the page stays empty, not 0
+            if ($reads_children && is_nullorempty(array_get($start, $name)) && is_nullorempty(array_get($input, 'value.' . $name)) && $this->isEmptyTotal($column, $rows)) {
+                continue;
+            }
             $columns[] = $column;
+            if ($reads_children && (!$model->exists || $this->isChildrenTouched($column, $children))) {
+                $children_changed[] = $name;
+            }
             // a column not sent (or not a value) counts as one the page did not work out
             $sent_value = array_has($input, 'value.' . $name) ? array_get($input, 'value.' . $name) : $this;
             $sent_values[$name] = is_array($sent_value) ? $this : $sent_value;
@@ -1025,7 +1197,7 @@ EOT;
             $changed = false;
             foreach ($columns as $column) {
                 $name = $column->column_name;
-                [$state, $result] = CalcEvaluator::outcome($column, $record, $parent);
+                [$state, $result] = CalcEvaluator::outcome($column, $record, $parent, $rows);
                 if ($state === CalcEvaluator::EMPTY) {
                     // the page leaves it empty when it works it out
                     $result = !is_object($sent_values[$name]) && is_nullorempty($sent_values[$name]) ? null : $kept[$name];
@@ -1034,8 +1206,8 @@ EOT;
                     $result = $this->sentCalcNumber($sent_values[$name], $kept[$name]);
                 }
                 $now = array_get($input, 'value.' . $name);
-                $parent_touched = count(array_intersect(CalcEvaluator::parentColumnsRead($column, $table), $parent_changed)) > 0;
-                if ($this->isSameCalcValue($now, $result) || (!$parent_touched && !$this->isCalcTouched($column, $record, $model, $input, $start, $sent_values[$name]))) {
+                $other_touched = in_array($name, $children_changed, true) || count(array_intersect(CalcEvaluator::parentColumnsRead($column, $table), $parent_changed)) > 0;
+                if ($this->isSameCalcValue($now, $result) || (!$other_touched && !$this->isCalcTouched($column, $record, $model, $input, $start, $sent_values[$name]))) {
                     continue;
                 }
                 $record->setValue($name, $result);

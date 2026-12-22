@@ -293,6 +293,7 @@ return [
         'expired_error' => 'La página ha caducado. Actualice la pantalla.',
         'expired_error_reinput' => 'La página ha caducado. Disculpe las molestias, pero vuelva a introducir los datos.',
         'lazy_relation_load_failed' => 'No se pudieron cargar los datos de la relación. Inténtelo de nuevo.',
+        'calc_not_ended' => 'El cálculo no ha terminado. Compruebe los importes y pulse Guardar de nuevo.',
         'maintenance' => 'El sitio está actualmente en mantenimiento. Esta pantalla se muestra principalmente durante la actualización de Exment.<br />* Si esta pantalla se sigue mostrando indefinidamente, siga el procedimiento de la URL indicada a continuación para desactivar el mantenimiento.',
         'maintenance_id' => 'Desactivar el modo de mantenimiento',
         'check_error_log' => 'Los detalles del error se han escrito en el archivo de registro. Póngase en contacto con el administrador.',
