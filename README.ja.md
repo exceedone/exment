@@ -122,14 +122,7 @@ composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
-- composer で exceedone/exment を追加します。
-
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- .env ファイルを編集します。
+- .env ファイルを編集します。`composer require` の前に行います（新しい Laravel のプロジェクトは sqlite になっていて、Exment は sqlite を使いません）。
 
 ~~~
 ### Database setting
@@ -148,6 +141,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=Asia/Tokyo
 APP_LOCALE=ja
+~~~
+
+- composer で exceedone/exment を追加します。
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 - （推奨）エラーページを追加します。Laravel 13 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。
