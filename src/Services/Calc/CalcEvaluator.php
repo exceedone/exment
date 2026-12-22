@@ -3,7 +3,9 @@
 namespace Exceedone\Exment\Services\Calc;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 
@@ -107,6 +109,46 @@ class CalcEvaluator
     }
 
     /**
+     * What the formula of a column reads of the rows of child tables (${sum:...}, ${count:...}):
+     * [the child table, the column summed (null: the number of rows)].
+     *
+     * @return array<int, array{0: string, 1: string|null}>
+     */
+    public static function childrenRead(CustomColumn $custom_column, CustomTable $custom_table): array
+    {
+        $read = [];
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (in_array(array_get($param, 'type'), ['sum', 'summary', 'count'], true)) {
+                $child_table = explode('.', strval(array_get($param, 'inner_key')))[0];
+                $read[] = [$child_table, array_get($param, 'type') === 'count' ? null : strval(array_get($param, 'formula_column'))];
+            }
+        }
+        return $read;
+    }
+
+    /**
+     * Whether the server reads the formula of a column: numbers, + - * / ^ and brackets, and the rows
+     * of child tables (1:n). Not a formula with % or a function such as round(), which math.js on the
+     * page reads, and not the rows of an n:n relation.
+     */
+    public static function canWorkOut(CustomColumn $custom_column, CustomTable $custom_table): bool
+    {
+        if (!static::hasFormula($custom_column)) {
+            return false;
+        }
+        foreach (static::childrenRead($custom_column, $custom_table) as [$child_table, $name]) {
+            if (is_null(CustomRelation::getRelationByParentChild($custom_table, $child_table, RelationType::ONE_TO_MANY))) {
+                return false;
+            }
+        }
+        $expression = strval($custom_column->getOption('calc_formula'));
+        foreach (CalcService::getCalcParamsFromString($expression, $custom_table) as $param) {
+            $expression = str_replace(strval($param['key']), '(1)', $expression);
+        }
+        return static::compute($expression)[0] !== static::UNSUPPORTED;
+    }
+
+    /**
      * The columns of the record a formula reads: the numbers in it (${value:...}), and the columns
      * that choose the record of another table (${select_table:...}).
      *
@@ -160,11 +202,13 @@ class CalcEvaluator
      *
      * @param CustomValue|null $parent the parent's values for ${parent:...} (a form being sent),
      *   instead of the parent record saved
+     * @param array<string, array<int, array<string, mixed>>> $children the values of the rows of a child
+     *   table (a form being sent), instead of the rows saved
      * @return array{0: string, 1: int|float|null}
      */
-    public static function outcome(CustomColumn $custom_column, CustomValue $custom_value, ?CustomValue $parent = null): array
+    public static function outcome(CustomColumn $custom_column, CustomValue $custom_value, ?CustomValue $parent = null, array $children = []): array
     {
-        [$state, $result] = static::work(strval($custom_column->getOption('calc_formula')), $custom_value, null, static::emptyAsZero($custom_column), $parent);
+        [$state, $result] = static::work(strval($custom_column->getOption('calc_formula')), $custom_value, null, static::emptyAsZero($custom_column), $parent, $children);
         if ($state !== static::RESULT || is_null($result)) {
             return [$state === static::RESULT ? static::UNSUPPORTED : $state, null];
         }
@@ -212,9 +256,10 @@ class CalcEvaluator
     /**
      * The state (RESULT, EMPTY, UNSUPPORTED) and the result of a formula for a record.
      *
+     * @param array<string, array<int, array<string, mixed>>> $children
      * @return array{0: string, 1: float|null}
      */
-    protected static function work(string $formula, CustomValue $custom_value, ?CustomTable $custom_table, bool $empty_as_zero, ?CustomValue $parent = null): array
+    protected static function work(string $formula, CustomValue $custom_value, ?CustomTable $custom_table, bool $empty_as_zero, ?CustomValue $parent = null, array $children = []): array
     {
         $custom_table = $custom_table ?? $custom_value->custom_table;
         if (!isset($custom_table) || trim($formula) === '') {
@@ -222,7 +267,7 @@ class CalcEvaluator
         }
         $expression = $formula;
         foreach (CalcService::getCalcParamsFromString($formula, $custom_table) as $param) {
-            $number = static::paramValue($param, $custom_value, $custom_table, $parent);
+            $number = static::paramValue($param, $custom_value, $custom_table, $parent, $children);
             if (is_null($number)) {
                 // calc.ts: an empty value is 0 with force_caculate, otherwise nothing is worked out
                 if (!$empty_as_zero) {
@@ -239,8 +284,9 @@ class CalcEvaluator
      * The number a part of a formula stands for, or null.
      *
      * @param array<string, mixed> $param one of CalcService::getCalcParamsFromString
+     * @param array<string, array<int, array<string, mixed>>> $children
      */
-    protected static function paramValue(array $param, CustomValue $custom_value, CustomTable $custom_table, ?CustomValue $parent = null): ?float
+    protected static function paramValue(array $param, CustomValue $custom_value, CustomTable $custom_table, ?CustomValue $parent = null, array $children = []): ?float
     {
         $splits = explode('.', strval(array_get($param, 'inner_key')));
         $column_name = strval(array_get($param, 'formula_column'));
@@ -277,19 +323,20 @@ class CalcEvaluator
                     return null;
                 }
                 // a record not saved yet has no children (as an empty list of rows on the form)
-                $children = [];
-                if ($custom_value->exists) {
-                    $found = $custom_value->getChildrenValues($child_table);
+                $rows = $children[$splits[0]] ?? null;
+                if (is_null($rows)) {
+                    $rows = [];
+                    $found = $custom_value->exists ? $custom_value->getChildrenValues($child_table) : [];
                     foreach (is_iterable($found) ? $found : [] as $child) {
-                        $children[] = $child;
+                        $rows[] = $child->value;
                     }
                 }
                 if (array_get($param, 'type') === 'count') {
-                    return floatval(count($children));
+                    return floatval(count($rows));
                 }
                 $sum = 0.0;
-                foreach ($children as $child) {
-                    $number = static::number(array_get($child->value, $column_name));
+                foreach ($rows as $row) {
+                    $number = static::number(array_get($row, $column_name));
                     $sum += $number ?? 0.0;
                 }
                 return $sum;
