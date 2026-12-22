@@ -28,8 +28,7 @@ class EnvService
                 throw new \RuntimeException('cannot lock the .env file');
             }
             $content = strval(stream_get_contents($fp));
-            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove));
-            fflush($fp);
+            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove), $content);
             flock($fp, LOCK_UN);
         } finally {
             fclose($fp);
@@ -91,21 +90,50 @@ class EnvService
     }
 
     /**
-     * Write the lines over the file (locked by the caller).
+     * Write the lines over the file (locked by the caller), so that a reader never sees it empty: Dotenv reads .env
+     * without a lock, and a file emptied first (ftruncate to 0, then the writing) gave a request that read it then no
+     * APP_KEY and no database (500). The new text is written over the old from the top, in one write (going on when
+     * the system writes less); a new text shorter than the old one is first filled with line ends up to the old
+     * length (no line of the old text is left behind it, as a second value of a key or a cut line), and only then cut
+     * to its length. The file itself is written (no temporary file renamed over it): its owner, its rights and a link
+     * to it stay as they are. A write that fails puts the old text back.
      *
      * @param resource $fp
      * @param string[] $lines
+     * @param string $old the text of the file before (to put back when the write fails)
      */
-    protected static function writeLines($fp, array $lines): bool
+    protected static function writeLines($fp, array $lines, string $old = ''): bool
     {
         $text = implode("\n", $lines);
-        if (!rewind($fp) || !ftruncate($fp, 0)) {
+        $length = strlen($text);
+        $oldLength = strlen($old);
+        // the old text is longer: line ends after the new text up to its end, then the file is cut to the new text
+        $padded = $length < $oldLength ? $text . str_repeat("\n", $oldLength - $length) : $text;
+        if (static::writeFromTop($fp, $padded) && fflush($fp) && ($length >= $oldLength || ftruncate($fp, $length))) {
+            return true;
+        }
+        // failed (a full disk): the old text back, as it was
+        if (static::writeFromTop($fp, $old)) {
+            fflush($fp);
+            @ftruncate($fp, $oldLength);
+        }
+        return false;
+    }
+
+    /**
+     * Write the text over the file from its first byte, in one write (and the rest when the system writes less).
+     *
+     * @param resource $fp
+     */
+    protected static function writeFromTop($fp, string $text): bool
+    {
+        if (!rewind($fp)) {
             return false;
         }
         $length = strlen($text);
         $done = 0;
         while ($done < $length) {
-            $n = fwrite($fp, substr($text, $done));
+            $n = fwrite($fp, $done === 0 ? $text : substr($text, $done));
             if ($n === false || $n === 0) {
                 return false;
             }

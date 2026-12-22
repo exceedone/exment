@@ -58,4 +58,78 @@ class EnvServiceWriteTest extends UnitTestBase
             $this->assertFileDoesNotExist($this->path);
         }
     }
+
+    /**
+     * A write that fails (a full disk) puts the old text back, and says so (an exception, as before).
+     */
+    public function testAFailedWritePutsTheOldTextBack(): void
+    {
+        $old = "APP_KEY=base64:abc\n# a comment\r\nDB_HOST=db\n";
+        file_put_contents($this->path, $old);
+        FailingEnvService::$fails = 1;
+        try {
+            FailingEnvService::setEnv(['DB_HOST' => 'a much longer host name than before'], false, $this->path);
+            $this->fail('no exception');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('cannot write the .env file', $e->getMessage());
+        }
+        $this->assertSame($old, file_get_contents($this->path), 'the old text, byte for byte');
+    }
+
+    /**
+     * Another process reads .env all the time (as Dotenv does, without a lock) while this one writes it, longer
+     * and shorter in turn: it never reads an empty file nor one without APP_KEY (the 500 of a visitor). With the
+     * file emptied first and written after (before 8.0.0), the reader saw it empty.
+     */
+    public function testAReaderNeverSeesAnEmptyFile(): void
+    {
+        // a large file: the writing takes long enough for the reader to meet it
+        $filler = '';
+        for ($i = 0; $i < 4000; $i++) {
+            $filler .= '# line ' . $i . ' of a long .env ' . str_repeat('-', 40) . "\n";
+        }
+        file_put_contents($this->path, "APP_KEY=base64:abc\n" . $filler . "VALUE=x\n");
+        $stop = $this->path . '.stop';
+        @unlink($stop);
+        $code = '$p = $argv[1]; $s = $argv[2]; $reads = 0; $bad = 0; $t = microtime(true);'
+            . 'while (!file_exists($s) && microtime(true) - $t < 60) { $c = @file_get_contents($p); $reads++;'
+            . ' if ($c === false || $c === "" || strpos($c, "APP_KEY=base64:abc") === false) { $bad++; } }'
+            . 'echo $reads . " " . $bad;';
+        $reader = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code, $this->path, $stop]);
+        $reader->start();
+        try {
+            // the reader is reading
+            usleep(200000);
+            for ($i = 0; $i < 300; $i++) {
+                EnvService::setEnv(['VALUE' => $i % 2 === 0 ? str_repeat('y', 3000) : 'x'], false, $this->path);
+            }
+        } finally {
+            touch($stop);
+            $reader->wait();
+            @unlink($stop);
+        }
+        [$reads, $bad] = array_map('intval', explode(' ', trim($reader->getOutput())) + [0, 0]);
+        $this->assertGreaterThan(100, $reads, 'the reader read while the file was written: ' . $reader->getOutput() . $reader->getErrorOutput());
+        $this->assertSame(0, $bad, "the reader saw the file empty or without APP_KEY $bad times in $reads reads");
+        $this->assertStringEndsWith("VALUE=x", strval(file_get_contents($this->path)));
+    }
+}
+
+/** A write of .env that fails the first times (a full disk). */
+class FailingEnvService extends EnvService
+{
+    /** @var int */
+    public static $fails = 0;
+
+    protected static function writeFromTop($fp, string $text): bool
+    {
+        if (static::$fails > 0) {
+            static::$fails--;
+            // half of it written, then the disk is full
+            rewind($fp);
+            fwrite($fp, substr($text, 0, intdiv(strlen($text), 2)));
+            return false;
+        }
+        return parent::writeFromTop($fp, $text);
+    }
 }
