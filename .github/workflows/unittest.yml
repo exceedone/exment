@@ -566,7 +566,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T \
             ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
             -e STORAGE_TEST_DUMP="$dump" \
-            ${{ inputs.scope == 'storage' && '-e STORAGE_TEST_SKIP= -e W4_MYSQL_DIR=/usr/bin' || '' }} \
+            ${{ (inputs.scope == 'storage' || inputs.scope == 'full') && '-e STORAGE_TEST_SKIP= -e W4_MYSQL_DIR=/usr/bin' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$parts" 2>&1 | tee "$RUNNER_TEMP/storage.log"
