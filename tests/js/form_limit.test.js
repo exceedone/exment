@@ -119,6 +119,16 @@ test('too many files are told when they are chosen, also in an input its plugin 
     assert.equal(await told([21], 'method="get"'), false);
 });
 
+test('files chosen just before are sent, also while the plugin has their input disabled', { skip }, () => {
+    const { sent } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: '<input type="file" name="doc[]" multiple><input type="file" name="empty" disabled>', before: (window, form) => {
+        choose(window, form.querySelector('[name="doc[]"]'), 2);
+        form.querySelector('[name="doc[]"]').disabled = true;
+    } });
+    assert.equal(sent.length, 1);
+    assert.ok(sent[0].includes('doc[]'));
+    assert.ok(!sent[0].includes('empty'), 'an input that is disabled for another reason stays so');
+});
+
 test('a form that is too large is not sent', { skip }, () => {
     const { sent, told } = send({ n: 6, value: 'x'.repeat(2000) });
     assert.equal(sent.length, 0);

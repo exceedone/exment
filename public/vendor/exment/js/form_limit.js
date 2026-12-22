@@ -155,6 +155,13 @@
         if (!form.querySelector) {
             return;
         }
+        // the plugin of a file input disables it while it reads the files (a moment for each), and a
+        // disabled input is not sent: the record was saved without the files chosen just before
+        if (String(form.getAttribute('method')).toLowerCase() === 'post') {
+            inputsWithFiles(form).forEach(function (input) {
+                input.disabled = false;
+            });
+        }
         // the last field, also after the ones a script added
         var end = form.querySelector('input[name="' + END + '"]');
         if (end && form.lastElementChild !== end) {
