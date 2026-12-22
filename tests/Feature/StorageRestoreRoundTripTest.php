@@ -279,7 +279,7 @@ class StorageRestoreRoundTripTest extends FeatureTestBase
         $state = function () use ($fresh, $names): array {
             $table = $fresh();
             $db = getDBTableName($table);
-            $out = ['records' => $table->getValueModel()->query()->orderBy('id')->get()->map(fn ($record) => array_map(fn ($name) => $record->getValue($name, \Exceedone\Exment\Enums\ValueType::PURE_VALUE), $names))->all()];
+            $out = ['columns' => [], 'indexes' => [], 'records' => $table->getValueModel()->query()->orderBy('id')->get()->map(fn ($record) => array_map(fn ($name) => $record->getValue($name, \Exceedone\Exment\Enums\ValueType::PURE_VALUE), $names))->all()];
             foreach (DB::connection()->getSchemaBuilder()->getColumns($db) as $c) {
                 $out['columns'][$c['name']] = [$c['type'], $c['collation'], $c['nullable'], $c['generation']['expression'] ?? null];
             }

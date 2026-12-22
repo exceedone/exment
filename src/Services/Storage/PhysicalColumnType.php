@@ -93,6 +93,12 @@ final class PhysicalColumnType
         return self::MAP[(string)$column->column_type] ?? null;
     }
 
+    /** @return array<int, string> the column types that are a long text (mediumtext) whatever their options */
+    public static function longTextTypes(): array
+    {
+        return array_keys(self::MAP, self::MEDIUMTEXT, true);
+    }
+
     /**
      * The type a typed column is CREATED with. A choice, an e-mail, an automatic number, a file ... without the search
      * index is a mediumtext: 12 bytes of the row, not 1,022 (varchar 255) or 3,074 (varchar 768) of the 65,535 that a row

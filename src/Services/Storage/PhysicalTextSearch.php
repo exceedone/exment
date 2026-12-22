@@ -198,7 +198,32 @@ final class PhysicalTextSearch
         if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
             $text = "regexp_replace({$text}, '[^\\\\x{0}-\\\\x{FFFF}]', '?')";
         }
-        return $grammar->wrap(PhysicalNaming::virtualColumn($column)) . " nvarchar(768) generated always as (left(convert({$text} using utf8mb3), 768)) virtual";
+        return $grammar->wrap(PhysicalNaming::virtualColumn($column)) . " nvarchar(768) generated always as (left(convert({$text} using utf8mb3), 768)) " . (static::sortColumnStored() ? 'stored' : 'virtual');
+    }
+
+    /**
+     * Whether the column of sortColumnDefinition() keeps its text (STORED): on MariaDB. MariaDB copies a table, and every
+     * save waits (1,000,000 records: half a minute), each time a column is added or dropped while the table has an index on a
+     * virtual column; with a stored one it changes the definition only. The table is a little larger (6 %), and the column
+     * itself is added with a copy: for a new table that is nothing, for a large one it is when the search index of a long
+     * text is turned on. MySQL adds and drops columns at once either way.
+     */
+    public static function sortColumnStored(): bool
+    {
+        return PhysicalSchemaManager::driverFamily() === 'mariadb' && boolval(config('exment.storage_sort_column_stored', true));
+    }
+
+    /**
+     * Whether a live column (Schema::getColumns()) is the one sortColumnDefinition() makes now. One of a release candidate
+     * is virtual on MariaDB: it sorts right (sortsRight()), and is made again by exment:update on a small table and by
+     * exment:storage-reindex.
+     *
+     * @param array<string, mixed> $live
+     */
+    public static function isSortColumnOfNow(array $live): bool
+    {
+        return static::sortsRight(strval($live['generation']['expression'] ?? ''))
+            && !(static::sortColumnStored() && PhysicalSchemaManager::isVirtualGenerated($live));
     }
 
     /**

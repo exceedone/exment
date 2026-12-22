@@ -41,7 +41,7 @@ class StorageReindexCommand extends Command
     /**
      * @var string
      */
-    protected $signature = 'exment:storage-reindex {table? : table name or id of a table reading the typed columns} {--all : every table reading the typed columns} {--make-room : a table without the JSON copy whose row is full: its columns without the search index take less of it (copies the table, writes wait)} {--dry-run : only show what would be done}';
+    protected $signature = 'exment:storage-reindex {table? : table name or id of a table reading the typed columns} {--all : every table reading the typed columns} {--make-room : a table without the JSON copy whose row is full: its columns without the search index take less of it (copies the table, writes wait: about 100 seconds for 1,000,000 records). Best run when nobody uses the table, or during maintenance.} {--dry-run : only show what would be done}';
 
     /**
      * @var string
@@ -82,6 +82,7 @@ class StorageReindexCommand extends Command
             if ($schema->dropNeedlessIndexColumns($table)) {
                 $this->line('  the empty index columns: dropped');
             }
+            $schema->makeSortColumnsAtOnce($table);
             if (boolval($this->option('make-room'))) {
                 $this->line('  the columns without the search index: ' . ($schema->typedColumnsAsText($table, false) ? 'changed to mediumtext' : 'nothing to change'));
             }

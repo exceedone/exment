@@ -7,6 +7,7 @@ use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 use Exceedone\Exment\Services\Calc\CalcService;
+use Exceedone\Exment\Services\Storage\AlterWaitNotice;
 use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use Exceedone\Exment\ColumnItems\GridCellStyle;
@@ -63,6 +64,7 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTable($this->custom_table, Permission::CUSTOM_TABLE)) {
             return;
         }
+        $this->tellTheWait($content, true);
         return parent::index($request, $content);
     }
 
@@ -83,6 +85,11 @@ class CustomColumnController extends AdminControllerTableBase
         }
         if (!$this->validateTableAndId(CustomColumn::class, $id, 'column')) {
             return;
+        }
+        $this->tellTheWait($content, true);
+        $column = CustomColumn::getEloquent($id);
+        if ($column instanceof CustomColumn && AlterWaitNotice::searchAddsColumn($column)) {
+            $this->tellTheWaitOfSearch($content, [strval($column->column_type)]);
         }
         return parent::edit($request, $content, $tableKey, $id);
     }
@@ -128,7 +135,49 @@ class CustomColumnController extends AdminControllerTableBase
         if (!$this->validateTable($this->custom_table, Permission::CUSTOM_TABLE)) {
             return;
         }
+        $this->tellTheWait($content, false);
+        $this->tellTheWaitOfSearch($content, \Exceedone\Exment\Services\Storage\PhysicalColumnType::longTextTypes());
         return parent::create($request, $content);
+    }
+
+    /**
+     * MariaDB, a large table: the others wait with their saves while the search index of a long text is made
+     * (AlterWaitNotice::searchMessage()). Asked when the form is sent with it turned on (alter-wait.js).
+     *
+     * @param array<int, string> $types the column types it is so for
+     */
+    protected function tellTheWaitOfSearch(Content $content, array $types): void
+    {
+        $message = AlterWaitNotice::searchMessage($this->custom_table);
+        if ($message !== null) {
+            $content->row('<div class="callout callout-warning" id="exment-alter-wait-search" data-types="' . esc_html(implode(' ', $types))
+                . '" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title')) . '" data-confirm="' . esc_html(trans('admin.confirm'))
+                . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
+        }
+    }
+
+    /**
+     * MariaDB, a large table: the others wait with their saves while a column is added or deleted (AlterWaitNotice). Said on
+     * the page and asked before: in the question of the delete buttons, or before the form of a new column is sent.
+     */
+    protected function tellTheWait(Content $content, bool $delete): void
+    {
+        $message = AlterWaitNotice::message($this->custom_table);
+        if ($message === null) {
+            return;
+        }
+        // the question before a new column is sent: public/vendor/exment/js/alter-wait.js, with the words of this page
+        $content->row('<div class="callout callout-warning" id="exment-alter-wait" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title'))
+            . '" data-confirm="' . esc_html(trans('admin.confirm')) . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
+        if (!$delete) {
+            return;
+        }
+        // The delete buttons of the page (the list, the form) ask with this text: the question, and below it, smaller, the
+        // notice. It is the title of the box, which takes HTML (one element: the title is a flex box),
+        // in a string between double quotes.
+        $confirm = strval(trans('admin.delete_confirm'));
+        app('translator')->addLines(['admin.delete_confirm' => '<span>' . $confirm . "<span style='display:block;margin-top:.8em;font-size:.5em;font-weight:normal;line-height:1.6'>"
+            . str_replace(['\\', "\n"], '', esc_html($message)) . '</span></span>'], app()->getLocale());
     }
 
     /**

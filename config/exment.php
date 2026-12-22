@@ -1668,12 +1668,16 @@ return [
     | storage_no_index_column - on (the default): a table without the JSON copy gets no generated index column
     | (2,306 bytes) that would be empty in every row. Off: it gets one for each column with the search index.
     |
+    | storage_sort_column_stored - on (the default): on MariaDB the column a long text is sorted by keeps its text
+    | (STORED), so that a column can be added to a large table without copying it. Off: virtual, as on MySQL.
+    |
     | They count for a column made from now on; both forms work side by side in one table, with the same answers.
     | Only to look into a problem.
     |
     */
     'storage_unsearched_as_text' => env('EXMENT_STORAGE_UNSEARCHED_AS_TEXT', true),
     'storage_no_index_column' => env('EXMENT_STORAGE_NO_INDEX_COLUMN', true),
+    'storage_sort_column_stored' => env('EXMENT_STORAGE_SORT_COLUMN_STORED', true),
 
     /*
     | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables

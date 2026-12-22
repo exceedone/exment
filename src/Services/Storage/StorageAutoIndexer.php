@@ -432,7 +432,7 @@ class StorageAutoIndexer
             return $left;
         }
         foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
-            if ($this->sortColumnsMissing($table) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
+            if (($this->sortColumnsMissing($table) || $this->sortColumnsVirtual($table)) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
                 $this->ensureSearchIndexes($table);
             }
             if ($this->sortColumnsMissing($table)) {
@@ -441,6 +441,20 @@ class StorageAutoIndexer
             }
         }
         return $left;
+    }
+
+    /** Whether a sort column of the table is virtual where it is stored now (PhysicalTextSearch::sortColumnStored()). */
+    private function sortColumnsVirtual(CustomTable $table): bool
+    {
+        if (!PhysicalTextSearch::sortColumnStored()) {
+            return false;
+        }
+        foreach (DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table)) as $c) {
+            if (PhysicalSchemaManager::isVirtualGenerated($c) && PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -495,6 +509,7 @@ class StorageAutoIndexer
     public function ensureSearchIndexes(CustomTable $table): array
     {
         $out = [];
+        app(PhysicalSchemaManager::class)->makeSortColumnsAtOnce($table);
         // read now: a table just made has columns its cached list may not have yet
         foreach ($table->custom_columns()->get() as $column) {
             /** @var \Exceedone\Exment\Model\CustomColumn $column */
