@@ -166,7 +166,7 @@ class ReplacedFileAfterCommitTest extends FeatureTestBase
     }
 
     /**
-     * @param array<string, mixed> $data
+     * @param array<int|string, mixed> $data
      */
     protected function submit(CustomValue $value, array $data): void
     {

@@ -17,7 +17,7 @@ trait RunsAfterCommit
     protected function runAfterCommit(): void
     {
         $connection = DB::connection();
-        $manager = new DatabaseTransactionsManager([$connection->getName()]);
+        $manager = new DatabaseTransactionsManager();
         $manager->begin($connection->getName(), $connection->transactionLevel());
         $connection->setTransactionManager($manager);
         // DB::afterCommit() asks the connection, the queue asks the container

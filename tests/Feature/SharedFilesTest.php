@@ -155,7 +155,9 @@ class SharedFilesTest extends FeatureTestBase
     protected function made(int $after, string $table = self::TABLE): CustomValue
     {
         System::clearRequestSession();
-        return $this->table($table)->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $after)->orderBy('id')->firstOrFail();
+        /** @var CustomValue $made */
+        $made = $this->table($table)->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $after)->orderBy('id')->firstOrFail();
+        return $made;
     }
 
     protected function pressCopy(CustomValue $value, CustomCopy $copy): CustomValue
@@ -429,7 +431,9 @@ class SharedFilesTest extends FeatureTestBase
 
         // the same record again: its file stays
         $files = $this->newFiles();
-        $import($this->table()->getValueModel()->query()->where('id', $value->id)->firstOrFail(), $value->id);
+        /** @var CustomValue $same */
+        $same = $this->table()->getValueModel()->query()->where('id', $value->id)->firstOrFail();
+        $import($same, $value->id);
         $this->assertSame($path, $this->file($value));
         $this->assertSame($files, $this->newFiles());
     }

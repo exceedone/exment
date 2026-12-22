@@ -128,7 +128,7 @@ class ReadOnlyFileColumnTest extends FeatureTestBase
 
     /**
      * @param array<string, string> $more
-     * @return TestResponse<\Symfony\Component\HttpFoundation\Response>
+     * @return TestResponse
      */
     protected function filedelete(CustomValue $value, array $more = [], ?string $key = null): TestResponse
     {

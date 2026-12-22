@@ -231,7 +231,7 @@ class SharedFiles
                     if (!isset($column) || !ColumnType::isAttachment($column)) {
                         continue;
                     }
-                    $columns[$column->id] = $column;
+                    $columns[intval($column->id)] = $column;
                     if (!in_array($column->custom_table_id, $seen) && !in_array($column->custom_table_id, $next)) {
                         $next[] = $column->custom_table_id;
                     }
