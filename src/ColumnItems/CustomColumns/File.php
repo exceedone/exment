@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\UrlTagType;
 use Exceedone\Exment\Enums\FileType;
+use Exceedone\Exment\Services\SharedFiles;
 use Exceedone\Exment\Validator;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -157,8 +158,16 @@ class File extends CustomItem
         // set filename rule
         $custom_table = $this->getCustomTable();
         $multiple = $this->isMultipleEnabled();
+        $id = $this->id;
         $field->move($custom_table->table_name)
-        ->callableName(function ($file) use ($custom_table, $multiple) {
+        ->callableName(function ($file, $field) use ($custom_table, $multiple, $id) {
+            // the field deletes the file before: not one another record shows. That of the record
+            // itself is looked at when the new one is given to it (saveCustomValueAndColumn)
+            $path = $multiple ? null : $field->original();
+            $before = is_string($path) && $path !== '' ? ExmentFile::getData($path) : null;
+            if (!is_nullorempty($before->parent_id ?? null) || SharedFiles::keep($before, $path, $custom_table, $id)) {
+                $field->retainable();
+            }
             return \Exment::setFileInfo($this, $file, FileType::CUSTOM_VALUE_COLUMN, $custom_table, !$multiple);
         })->fileIndex(function ($index, $file) {
             $file = ExmentFile::getData($file);
@@ -249,8 +258,12 @@ class File extends CustomItem
         $field->setOriginal($value);
         $fileValue = array_get($value, $del_column_name);
 
-        $field->destroy($del_key); // delete file
-        ExmentFile::deleteFileInfo($del_key); // delete file table
+        $path = $this->isMultipleEnabled() ? array_get($fileValue, $del_key) : $fileValue;
+        // not a file another record shows
+        if (!SharedFiles::keep(is_string($path) ? ExmentFile::getData($path) : null, $path, $this->custom_table, $this->custom_value->id)) {
+            $field->destroy($del_key); // delete file
+            ExmentFile::deleteFileInfo($del_key); // delete file table
+        }
 
         // updated value
         if (!$this->isMultipleEnabled()) {
