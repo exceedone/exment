@@ -76,6 +76,20 @@ class ExpiredFormTokenTest extends FeatureTestBase
         $this->assertSame(0, static::$ran);
     }
 
+    /** Laravel 13 takes it when the browser says that it comes from the same site: the end of a form can be missing. */
+    public function testARequestOfTheSameSiteNeedsTheTokenToo(): void
+    {
+        $back = admin_url('');
+        $this->from($back)->post($this->url(), ['a' => '1'], ['Sec-Fetch-Site' => 'same-origin'])->assertRedirect($back);
+        $this->postJson($this->url(), ['a' => 1], ['Sec-Fetch-Site' => 'same-origin'])->assertStatus(419);
+        $this->assertSame(0, static::$ran);
+
+        $this->app['session']->start();
+        $token = $this->app['session']->token();
+        $this->post($this->url(), ['a' => '1', '_token' => $token], ['Sec-Fetch-Site' => 'same-origin'])->assertOk();
+        $this->assertSame(1, static::$ran);
+    }
+
     public function testAScriptGets419(): void
     {
         $this->post($this->url(), ['a' => '1'], ['X-Requested-With' => 'XMLHttpRequest'])

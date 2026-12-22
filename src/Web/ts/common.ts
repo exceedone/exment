@@ -93,7 +93,30 @@ namespace Exment {
             $(document).on('pjax:error', function(xhr, textStatus, error, options) {
                 CommonEvent.pjaxError(xhr, textStatus, error, options);
             });
+
+            $(document).on('filepredelete', function (event: any, key: any, jqXHR: any) {
+                CommonEvent.sendVersionWithFileDelete(event.target, jqXHR);
+            });
         }
+
+        /**
+         * A file deleted with its button on the edit page saves the record at once: the version the page opened goes
+         * with it, and file-required.js puts the version of the record after it, which the server answers
+         * (EditConflict::ofFileDelete), into the page: so its own deletion is not told as a change of another person.
+         */
+        public static sendVersionWithFileDelete(input: any, jqXHR: any) {
+            const $form = $(input).closest('form');
+            const $version = $form.find('input[name="_exment_version"]');
+            if (!$version.length || !$version.val()) {
+                return;
+            }
+            jqXHR.setRequestHeader('X-Exment-Version', $version.val());
+            const children = $form.find('input[name="_exment_version_children"]').val();
+            if (children) {
+                jqXHR.setRequestHeader('X-Exment-Version-Children', children);
+            }
+        }
+
         /**
          * Take the menus of the autocomplete fields in the container out of the document, before the container is replaced.
          * Removing a field destroys its jQuery UI autocomplete, and the destroy of its menu calls show() on the hidden
@@ -1283,16 +1306,18 @@ namespace Exment {
                         send_data[key] = $elem.val();
                     }
 
-                    // send ajax
-                    $.ajaxSetup({
+                    // send ajax. The token in the header is for this request only: set for all of them
+                    // ($.ajaxSetup), it also let a form through that arrived without its token
+                    const once = ({
                         headers: {
                             'X-CSRF-TOKEN': $('[name="_token"]').val() as string
                         }
                     });
-                    $.ajax({
+                    const request = $.ajax({
                         url: getitem.uri,
                         type: 'POST',
                         data: send_data,
+                        headers: once.headers,
                         context: {
                             target: $target,
                             parent: $parent,
@@ -1306,6 +1331,7 @@ namespace Exment {
                             console.log(data);
                             $d.reject();
                         });
+                    WebApi.track(request);
                 }
             }
 

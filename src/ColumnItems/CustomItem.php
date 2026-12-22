@@ -868,6 +868,10 @@ abstract class CustomItem implements ItemInterface
      */
     public function getSortWrapTableColumn(): string
     {
+        $sortKey = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortKey($this->custom_column);
+        if ($sortKey !== null) {
+            return \Exment::wrapColumn($this->getTableColumn($sortKey));
+        }
         $source = (string)$this->getCastSourceColumnName();
         list($type, , $options) = $this->getCastOptions();
         if ($this->getCastName() !== null
@@ -977,7 +981,12 @@ abstract class CustomItem implements ItemInterface
      */
     protected function getOriginalValue()
     {
-        return array_get($this->custom_value->getOriginal(), 'value.' . $this->custom_column->column_name);
+        $name = $this->custom_column->column_name;
+        // a table without the JSON copy of the single-valued columns: from its typed columns (CustomValue::loadedValue)
+        if ($this->custom_value instanceof CustomValue && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_value->custom_table)) {
+            return array_get($this->custom_value->loadedValue(), $name);
+        }
+        return array_get($this->custom_value->getOriginal(), 'value.' . $name);
     }
 
     // @phpstan-ignore-next-line

@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Controllers;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\KeyLookup;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
@@ -160,7 +161,9 @@ class StudioAppController extends Controller
         $found = $custom_table->getValueQuery()
             ->where(function ($query) use ($columns, $value) {
                 foreach ($columns as $column) {
-                    $query->orWhere($column->getQueryKey(), $value);
+                    $query->orWhere(function ($query) use ($column, $value) {
+                        KeyLookup::where($query, $column, $column->getQueryKey(), $value);
+                    });
                 }
             })
             ->orderBy('id', 'desc')

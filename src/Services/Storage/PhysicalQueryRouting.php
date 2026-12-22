@@ -80,7 +80,9 @@ final class PhysicalQueryRouting
             return null;
         }
         if (!static::isRoutedType($type)) {
-            return static::textKey($column, boolval($column->index_enabled));
+            // a long text is sorted by its index column, as on a JSON table (the index of the typed column cannot sort)
+            return ($purpose === CustomColumn::QUERY_PURPOSE_SORT ? PhysicalTextSearch::sortKey($column) : null)
+                ?? static::textKey($column, boolval($column->index_enabled));
         }
         return $typedPurpose ? PhysicalNaming::stagingColumn($column) : null;
     }
