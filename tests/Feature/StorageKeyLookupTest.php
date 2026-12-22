@@ -251,6 +251,31 @@ class StorageKeyLookupTest extends ApiTestBase
         }
     }
 
+    /** a decimal typed with zeros at its end is stored without them; a text stored with them (a plugin) is found by it */
+    #[DataProvider('kinds')]
+    public function testADecimalWithZerosAtItsEnd(string $kind): void
+    {
+        $table = $this->parentTable($kind);
+        $model = $table->getValueModel();
+        $model->setValue(['nm' => 'typed', 'kd' => '77.00', 'kc' => '7.50'])->save();
+        $id = intval($model->id);
+        $value = $this->fresh($table->table_name)->getValueModel($id)->value;
+        $this->assertSame(['77', '7.5'], [strval($value['kd']), strval($value['kc'])]);
+        $find = fn (string $column, string $text): ?int => ($found = $this->fresh($table->table_name)->findValue($column, $text)) === null ? null : intval($found->id);
+        $this->assertSame([$id, null, $id, null], [$find('kd', '77'), $find('kd', '77.00'), $find('kc', '7.5'), $find('kc', '7.50')]);
+
+        // written around the save of the column, as it is: "10.00" in the JSON, and in value_original of a typed table
+        $db = getDBTableName($table);
+        if ($kind === 'json') {
+            DB::table($db)->where('id', $id)->update(['value->kd' => '88.00']);
+        } else {
+            $pcol = 'pcol_' . $this->column($table, 'kd')->suuid;
+            DB::table($db)->where('id', $id)->update([$pcol => '88', 'value_original' => json_encode(['kd' => '88.00'])] + ($kind === 'copy' ? ['value->kd' => '88.00'] : []));
+        }
+        $this->assertSame([$id, null], [$find('kd', '88.00'), $find('kd', '88')]);
+        $this->assertSame('88.00', strval($this->fresh($table->table_name)->getValueModel($id)->value['kd']), 'what an export writes');
+    }
+
     /** a number that was saved in another form keeps its text, and is found by that text */
     public function testTheStoredTextOfAValueSavedInAnotherForm(): void
     {
