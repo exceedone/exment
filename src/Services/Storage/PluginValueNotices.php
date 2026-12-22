@@ -12,8 +12,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * Tells the administrators of a plugin that reads or writes the values of a table around Exment, in a way that finds
  * nothing on a table whose JSON `value` keeps no copy of the single-valued columns: SQL written by hand
- * (whereRaw('json_extract(value, ...)')), the JSON of a row decoded by the plugin itself, an upsert of the whole JSON.
- * (`where('value->code', ...)` of the query builder is translated: ValuePath.) Without it, the plugin shows an empty
+ * (whereRaw('json_extract(value, ...)'), DB::select('select value ...'), DB::update('update ... set value = ?')), a search
+ * in the whole JSON (`where('value', 'like', ...)`), a path on a subquery. (`where('value->code', ...)` of the query
+ * builder is translated: ValuePath; a `value` read with DB::table() is whole: WholeValueRead.) Without it, the plugin shows an empty
  * list and nobody knows why.
  *
  * Two times:
@@ -33,10 +34,11 @@ final class PluginValueNotices
 
     /** SQL functions on a JSON column (json_encode and json_decode are PHP) and the path operators. */
     private const SQL = '/\bjson_(?:extract|unquote|value|query|contains|contains_path|search|length|keys|set|remove|replace|insert|type|overlaps)\s*\(|->>?\s*\\\\?[\'"]\s*\$/i';
-    /** The JSON of a row decoded by the plugin: json_decode($row->value), json_decode($row['value']). */
-    private const DECODE = '/\bjson_decode\s*\(\s*(?:strval\s*\(\s*|\(string\)\s*)?\$\w+(?:->\w+|\[[^\]]*\]|\?->\w+)*(?:\??->(?:value|getRawOriginal\(\s*[\'"]value[\'"]\s*\))|\[\s*[\'"]value[\'"]\s*\])\s*[,)]/';
     /** What the builder cannot write to a typed column. */
-    private const WRITE = '/->(?:increment|decrement)\s*\(\s*[\'"][\w.]*value->|->upsert\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
+    private const WRITE = '/->(?:increment|decrement)\s*\(\s*[\'"][\w.]*value->|->(?:upsert|insertUsing|insertOrIgnoreUsing)\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
+
+    /** The whole JSON in SQL written by hand: a search in it, a read or a write of it. */
+    private const WHOLE = '/where\w*\s*\(\s*[\'"][\w.]*(?<!\w)value[\'"]\s*,\s*[\'"](?:not\s+)?like\b|\bDB::(?:connection\([^)]*\)->)?(?:select|selectOne|scalar|update|insert|statement|affectingStatement|unprepared)\s*\([^;]*(?<![\w>$])value\b|(?<![\w>$])value`?\s+(?:not\s+)?like\b/i';
 
     // ------------------------------------------------------------------ the code of a plugin
 
@@ -94,7 +96,7 @@ final class PluginValueNotices
                 continue;
             }
             $sql = preg_match(self::SQL, $line) === 1 && preg_match('/\bvalue\b(?!\s*=>)/', $line) === 1;
-            if ($sql || preg_match(self::DECODE, $line) === 1 || preg_match(self::WRITE, $line) === 1) {
+            if ($sql || preg_match(self::WHOLE, $line) === 1 || preg_match(self::WRITE, $line) === 1) {
                 $lines[] = $i + 1;
             }
         }
@@ -179,10 +181,14 @@ final class PluginValueNotices
      */
     public static function watch(string $sql): void
     {
-        if (!str_contains($sql, 'exm__') || (stripos($sql, 'json_') === false && !str_contains($sql, '->')) || self::$telling) {
+        if (!str_contains($sql, 'exm__') || !str_contains($sql, 'value') || self::$telling) {
             return;
         }
         try {
+            static::lookAtWhole($sql);
+            if (stripos($sql, 'json_') === false && !str_contains($sql, '->')) {
+                return;
+            }
             foreach (static::pathsOf($sql) as [$qualifier, $name]) {
                 static::look($sql, $qualifier, $name);
             }
@@ -234,6 +240,53 @@ final class PluginValueNotices
             }
         }
         return array_map('array_values', $names);
+    }
+
+    /**
+     * The whole `value` of a table: a search in it (like), or SQL written by hand that reads or writes it. The query
+     * builder is not looked at but for the search: what it reads is whole, what it writes is split or refused.
+     */
+    private static function lookAtWhole(string $sql): void
+    {
+        $column = '(?<![\w`.>])(?:`?\w+`?\.)?`?(?<!\w)value`?';
+        $like = preg_match("/$column\\s+(?:not\\s+)?like\\b/iu", $sql) === 1;
+        $write = preg_match('/^\s*(?:update|insert|replace)\b/i', $sql) === 1;
+        $hand = !$like && preg_match($write ? "/$column\\s*[=,)]/iu" : "/^\\s*select\\b[^;]*?$column\\s*(?:,|as\\b|from\\b)/iu", $sql) === 1;
+        if ((!$like && !$hand) || !static::askedByAPlugin($hand)) {
+            return;
+        }
+        $dbTables = array_unique(array_merge([], ...array_values(static::namesOf($sql))));
+        $tables = array_map(fn ($dbTable) => $write ? ValuePath::withTypedColumns($dbTable) : ValuePath::withoutCopy($dbTable), $dbTables);
+        // another table of the query may be the one that is meant
+        if (count($tables) === 0 || in_array(null, $tables, true)) {
+            return;
+        }
+        $table = reset($tables);
+        static::once('seen', function (string $plugin, string $place) use ($table) {
+            \Log::warning("[Exment] the plugin $plugin uses the whole JSON value of the table {$table->table_name} in SQL of its own, which does not reach the typed columns ($place)");
+            $values = ['plugin' => $plugin, 'table' => strval($table->table_view_name), 'place' => $place];
+            static::bell(strval(exmtrans('plugin.value_notice.title', $values)), strval(exmtrans('plugin.value_notice.seen_whole', $values)) . "\n" . strval(exmtrans('plugin.value_notice.todo')));
+        });
+    }
+
+    /**
+     * Whether a class of a plugin runs the SQL itself, not Exment called by it.
+     *
+     * @param bool $byHand only SQL given to the connection (DB::select()), not the one of the query builder
+     */
+    private static function askedByAPlugin(bool $byHand): bool
+    {
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 40) as $frame) {
+            $class = strval($frame['class'] ?? '');
+            if ($byHand && ($class === \Illuminate\Database\Query\Builder::class || is_subclass_of($class, \Illuminate\Database\Query\Builder::class))) {
+                return false;
+            }
+            if ($class === '' || $class === self::class || str_starts_with($class, 'Illuminate\\') || str_starts_with($class, 'Exceedone\\Exment\\Database\\')) {
+                continue;
+            }
+            return str_starts_with($class, 'App\\Plugins\\');
+        }
+        return false;
     }
 
     /** One name a query asks `value` for. */

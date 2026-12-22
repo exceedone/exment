@@ -262,6 +262,10 @@ final class CellConverter
     {
         [$text, $fromCarbon] = static::dateText($value);
         if ($text === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $text, $m) || !static::validDate($m)) {
+            $normal = static::otherDateForm(PhysicalColumnType::DATE, $value);
+            if ($normal !== null) {
+                return new ConvertedCell($normal, false, 'text_form');
+            }
             return new ConvertedCell(null, false, $value === '' ? 'empty' : 'invalid');
         }
         $typed = substr($text, 0, 10);
@@ -274,6 +278,10 @@ final class CellConverter
     {
         [$text, $fromCarbon] = static::dateText($value);
         if ($text === null || !preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/', $text, $m) || !static::validDate($m)) {
+            $normal = static::otherDateForm(PhysicalColumnType::DATETIME, $value);
+            if ($normal !== null) {
+                return new ConvertedCell($normal, false, 'text_form');
+            }
             return new ConvertedCell(null, false, $value === '' ? 'empty' : 'invalid');
         }
         $h = $m[4] ?? '00';
@@ -288,6 +296,18 @@ final class CellConverter
         $typed = "{$m[1]}-{$m[2]}-{$m[3]} $h:$i:$s";
         $lossless = !$fromCarbon && $typed === $value;
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($fromCarbon ? 'carbon' : 'text_form'));
+    }
+
+    /**
+     * A date written with slashes or without the zeros (2027/02/01, 2027/2/1 10:00), as a save and a search take it
+     * (TypedComparison): held by the typed column, so a filter and a sort find it; the text stays in value_original.
+     *
+     * @param mixed $value
+     */
+    private static function otherDateForm(string $type, $value): ?string
+    {
+        $normal = is_string($value) ? TypedComparison::equalTo($type, $value) : null;
+        return is_string($normal) ? $normal : null;
     }
 
     /** @param mixed $value */

@@ -33,10 +33,19 @@ class SensitiveDataMasker
     protected const H = '[\-－‐−]';
     /** A hyphen as people type it (the phone, card and account numbers). */
     protected const HYPHEN = '[\-‐‑–－−]';
+    /** What is typed between the numbers of a phone, a postal code or a street number (also the long vowel mark "ー"). */
+    protected const SEP = '[\-‐‑‒–—―－−ーｰ]';
     // Explicit ranges: \p{Han} also matches CJK punctuation such as 、 and 。 (script extensions).
     protected const KANJI = '\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{F900}-\x{FAFF}々';
 
     protected const PREFECTURE = '(?:北海道|東京都|京都府|大阪府|(?:青森|岩手|宮城|秋田|山形|福島|茨城|栃木|群馬|埼玉|千葉|神奈川|新潟|富山|石川|福井|山梨|長野|岐阜|静岡|愛知|三重|滋賀|兵庫|奈良|和歌山|鳥取|島根|岡山|広島|山口|徳島|香川|愛媛|高知|福岡|佐賀|長崎|熊本|大分|宮崎|鹿児島|沖縄)県)';
+
+    /** The names of a field that holds a postal code. */
+    protected const POSTAL_LABELS = '郵便番号|zip(?:[_\- ]?code)?|post(?:al)?[_\- ]?code|postal';
+    /** Kanji numbers. */
+    protected const KN = '[〇一二三四五六七八九十百千]';
+    /** After a range of numbers: a count, an amount, a time ("100-200 件", "1ー2 の範囲"), not a street number. */
+    protected const COUNTERS = 'の?(?:範囲|間)|から|以上|以下|未満|程度|件|個|人|名|台|本|枚|冊|社|店|箇所|か所|カ所|ヶ所|回|倍|点|位|割|円|万|億|千円|ドル|％|%|年|月|日|週|時|分|秒|歳|才|泊|kg|km|cm|mm|㎡|m|g|GB|MB|kW|pt|px';
 
     protected const SECRET_LABELS = 'api[_\- ]?key|secret(?:[_\- ]?key)?|client[_\- ]?secret|access[_\- ]?(?:key|token)|auth[_\- ]?token'
         . '|token|password|passwd|pwd|passphrase|パスワード|パスフレーズ|暗証番号|APIキー|アクセスキー|シークレット(?:キー)?|トークン|認証コード|PIN(?:コード|番号)?';
@@ -134,7 +143,8 @@ class SensitiveDataMasker
      */
     public function mask(mixed $data, PlaceholderVault $vault): mixed
     {
-        return $this->walk($data, fn (string $text) => $this->maskText($text, $vault));
+        return $this->walk($data, fn (string $text, int|string|null $key) => $this->isPostalField($key, $text)
+            ? $vault->placeholderFor('POSTAL_CODE', $text) : $this->maskText($text, $vault));
     }
 
     /**
@@ -153,7 +163,34 @@ class SensitiveDataMasker
      */
     public function redact(mixed $data, string $mark, ?callable $counted = null): mixed
     {
-        return $this->walk($data, fn (string $text) => $this->redactText($text, $mark, $counted));
+        return $this->walk($data, fn (string $text, int|string|null $key) => $this->redactField($key, $text, $mark, $counted));
+    }
+
+    /**
+     * As redactText(), for the value of a field: a postal code alone is told by the name of its field ("zip").
+     *
+     * @param (callable(string): void)|null $counted See redact().
+     */
+    public function redactField(int|string|null $name, string $text, string $mark, ?callable $counted = null): string
+    {
+        if (!$this->isPostalField($name, $text)) {
+            return $this->redactText($text, $mark, $counted);
+        }
+        if ($counted) {
+            $counted('address');
+        }
+
+        return $mark;
+    }
+
+    /**
+     * Whether the name is one of a postal code and the value is nothing but one.
+     */
+    protected function isPostalField(int|string|null $name, string $value): bool
+    {
+        return is_string($name) && $this->typeEnabled('ADDRESS')
+            && preg_match('/(?<![A-Za-z])(?:' . self::POSTAL_LABELS . ')(?![A-Za-z])/iu', $name) === 1
+            && preg_match('/\A\s*〒?\s*' . self::D . '{3}' . self::SEP . '?' . self::D . '{4}\s*\z/u', $value) === 1;
     }
 
     /**
@@ -175,11 +212,16 @@ class SensitiveDataMasker
         return $this->replace($text, $vault, static fn (array $span, string $value): string => $vault->placeholderFor($span['type'], $value));
     }
 
-    protected function walk(mixed $data, callable $apply): mixed
+    /**
+     * @param callable(string, int|string|null): string $apply given each string and the key it is under (of the list,
+     *   for an item of a list)
+     */
+    protected function walk(mixed $data, callable $apply, int|string|null $key = null): mixed
     {
         if (is_array($data) || $data instanceof \stdClass) {
-            foreach (is_array($data) ? $data : get_object_vars($data) as $key => $value) {
-                is_array($data) ? $data[$key] = $this->walk($value, $apply) : $data->{$key} = $this->walk($value, $apply);
+            foreach (is_array($data) ? $data : get_object_vars($data) as $name => $value) {
+                $masked = $this->walk($value, $apply, is_int($name) ? $key : $name);
+                is_array($data) ? $data[$name] = $masked : $data->{$name} = $masked;
             }
 
             return $data;
@@ -197,7 +239,7 @@ class SensitiveDataMasker
             return $after === false || $after === $before ? $data : $after;
         }
 
-        return $apply($data);
+        return $apply($data, $key);
     }
 
     /**
@@ -209,6 +251,8 @@ class SensitiveDataMasker
      * - left as it is: the target of a Markdown link or image "(url)", also "(<url>)", with parentheses inside and a
      *   title; a reference definition "[ref]: url" (the whole line); an autolink "<https://...>"; a URL written as it is
      *   ("https://...", "www...", "//host/..."); the value of href / src (and the like) of HTML.
+     * - put back also at the start of a line before a colon ("[EMAIL_1]: the person in charge"), unless an address
+     *   comes after the colon: that is a reference definition.
      *
      * What is put back on a line never depends on another line (see restoringStream() for an answer read in parts).
      *
@@ -219,7 +263,17 @@ class SensitiveDataMasker
         if ($vault->isEmpty() || $text === '') {
             return $text;
         }
-        $links = $this->linkSpans($text);
+        // "[EMAIL_1]: ..." at the start of a line is text, not a reference definition, when the placeholder is known and
+        // no address comes after it: once it is put back, the line does not start with "[" any more. The bytes stay.
+        $links = $this->linkSpans(preg_replace_callback(
+            '/(?<![^\n])(\h{0,3})\[([A-Z][A-Z_]*_\d+)\](?=:(?!\h*(?:<|\/|\\\\|www\.|[A-Za-z][A-Za-z0-9+.\-]*:\\\\?\/)))/u',
+            static function (array $m) use ($vault) {
+                $value = $vault->valueOf('[' . $m[2] . ']');
+
+                return $value === null || str_starts_with(ltrim($value), '[') ? $m[0] : $m[1] . "\x01" . $m[2] . "\x01";
+            },
+            $text
+        ) ?? $text);
         if ($links === null) {
             // the links cannot be told: nothing is put back
             return $text;
@@ -344,44 +398,63 @@ class SensitiveDataMasker
             return [['start' => 0, 'end' => strlen($text), 'type' => self::UNCHECKED, 'name' => $e->name]];
         }
 
-        // Spans already taken, by byte offset: earlier detectors win over later ones. A span without a type is kept.
-        $taken = [];
-        // Text that already looks like a placeholder (e.g. history the AI wrote) is never masked again.
+        // Text that already looks like a placeholder (e.g. history the AI wrote) is never masked again: nothing that
+        // has a byte of one is masked with it.
+        $occupied = '';
         if (preg_match_all('/[\[［][A-Z][A-Z_]*_\d+[\]］]/u', $text, $m, PREG_OFFSET_CAPTURE)) {
             foreach ($m[0] as [$match, $offset]) {
-                $taken[] = ['start' => $offset, 'end' => $offset + strlen($match), 'type' => null, 'name' => ''];
+                $occupied .= str_repeat("\0", $offset - strlen($occupied)) . str_repeat("\1", strlen($match));
             }
         }
 
         // A value masked earlier in the conversation is masked wherever it comes back (history, a draft, the AI's
         // own wording), also without the label that first gave it away.
+        $candidates = [];
         foreach ($vault?->known() ?? [] as [$type, $value]) {
-            for ($offset = 0; ($start = strpos($text, $value, $offset)) !== false; $offset = $start + strlen($value)) {
-                if (!$this->overlaps($taken, $start, $start + strlen($value))) {
-                    $taken[] = ['start' => $start, 'end' => $start + strlen($value), 'type' => $type, 'name' => strtolower($type)];
+            for ($offset = 0; $value !== '' && ($start = strpos($text, $value, $offset)) !== false; $offset = $start + strlen($value)) {
+                $end = $start + strlen($value);
+                // the street number of an address goes on right after it: "丸の内1-2", then "丸の内1-2-3"
+                if ($type === 'ADDRESS' && preg_match('/\A(?:' . self::SEP . self::D . '+){1,2}/u', mb_strcut($text, $end, 64, 'UTF-8'), $m) === 1) {
+                    $end += strlen($m[0]);
                 }
+                $candidates[] = ['start' => $start, 'end' => $end, 'type' => $type, 'name' => strtolower($type)];
             }
         }
+        $candidates = array_filter(array_merge($candidates, $found), static fn (array $span) => $span['end'] > $span['start']
+            && ($occupied === '' || !str_contains(substr($occupied, $span['start'], $span['end'] - $span['start']), "\1")));
 
-        // the found spans never overlap each other (detect()); only the ones above are checked, by byte
-        $occupied = '';
-        $sorted = $taken;
-        usort($sorted, static fn (array $a, array $b) => $a['start'] <=> $b['start']);
-        foreach ($sorted as $span) {
-            $occupied .= str_repeat("\0", $span['start'] - strlen($occupied)) . str_repeat("\1", $span['end'] - $span['start']);
-        }
-        $occupied .= str_repeat("\0", strlen($text) - strlen($occupied));
-        foreach ($found as $span) {
-            if ($span['end'] <= $span['start'] || str_contains(substr($occupied, $span['start'], $span['end'] - $span['start']), "\1")) {
+        return $this->join($candidates);
+    }
+
+    /**
+     * One span for the ones that overlap, so that no part of any of them is left in the text: a value found now is
+     * often longer than the one remembered ("丸の内1-2-3", then "丸の内1-2-3 サンプルビル 5F"), or goes on where another
+     * one ends. The span has the type of the longest of them; of two of the same bytes the first given counts (a value
+     * remembered keeps its placeholder). Spans side by side stay apart.
+     *
+     * @param array<int, array{start: int, end: int, type: string, name: string}> $candidates
+     * @return array<int, array{start: int, end: int, type: string, name: string}> in order
+     */
+    protected function join(array $candidates): array
+    {
+        usort($candidates, static fn (array $a, array $b) => [$a['start'], $b['end']] <=> [$b['start'], $a['end']]);
+        $spans = [];
+        $last = -1;
+        $longest = 0;
+        foreach ($candidates as $span) {
+            $length = $span['end'] - $span['start'];
+            if ($last < 0 || $span['start'] >= $spans[$last]['end']) {
+                $spans[++$last] = $span;
+                $longest = $length;
                 continue;
             }
-            $taken[] = $span;
+            $spans[$last]['end'] = max($spans[$last]['end'], $span['end']);
+            if ($length > $longest) {
+                $spans[$last] = ['type' => $span['type'], 'name' => $span['name']] + $spans[$last];
+                $longest = $length;
+            }
         }
 
-        $spans = array_values(array_filter($taken, static fn (array $span) => $span['type'] !== null));
-        usort($spans, static fn (array $a, array $b) => $a['start'] <=> $b['start']);
-
-        /** @var array<int, array{start: int, end: int, type: string, name: string}> $spans */
         return $spans;
     }
 
@@ -404,7 +477,9 @@ class SensitiveDataMasker
             throw new MaskingCheckFailed('text');
         }
         $d = self::D;
-        $h = self::HYPHEN;
+        $h = self::SEP;
+        // the same inside a character class
+        $s = trim(self::SEP, '[]');
         // not inside a longer number (nor a number with a hyphen before or after)
         $notBefore = "(?<![0-9０-９]|[0-9０-９]$h)";
         $after = "(?![0-9０-９]|$h$d)";
@@ -422,14 +497,18 @@ class SensitiveDataMasker
         $taken = str_repeat("\0", strlen($text));
         $add = function (array $found, bool $oneRegex = false) use (&$spans, &$work, &$taken): void {
             $accepted = [];
+            // the bytes of the spans accepted here (the matches of one regular expression never overlap each other)
+            $own = $oneRegex || $found === [] ? '' : str_repeat("\0", strlen($taken));
             foreach ($found as $span) {
                 $length = $span['end'] - $span['start'];
-                // the matches of one regular expression never overlap each other
                 if ($length <= 0 || str_contains(substr($taken, $span['start'], $length), "\1")
-                    || (!$oneRegex && $this->overlaps($accepted, $span['start'], $span['end']))) {
+                    || (!$oneRegex && str_contains(substr($own, $span['start'], $length), "\1"))) {
                     continue;
                 }
                 $accepted[] = $span;
+                for ($i = $span['start']; !$oneRegex && $i < $span['end']; $i++) {
+                    $own[$i] = "\1";
+                }
             }
             if ($accepted === []) {
                 return;
@@ -475,11 +554,16 @@ class SensitiveDataMasker
         }
         $add($this->labeledValues($work));
 
+        // "taro @ example.com": spaces on both sides, and a domain that ends in letters
+        $spacedEmail = preg_match('/[ \x{3000}][@＠][ \x{3000}]/u', $work) === 1 ? [
+            ['EMAIL', '/(?<![A-Za-z0-9._%+\-])[A-Za-z0-9._%+\-]{1,64}[ \x{3000}]{1,2}[@＠][ \x{3000}]{1,2}[A-Za-z0-9\-]{1,63}(?:\.[A-Za-z0-9\-]{1,63}){0,4}\.[A-Za-z]{2,24}(?![A-Za-z0-9])/u', null],
+        ] : [];
         $later = [
             // the form of BYO AI (ISS03067), with the full-width at sign
             // or typed in full width ("ｔａｒｏ＠ｅｘａｍｐｌｅ．ｃｏｍ"); the two are not mixed, so a value right after it is its own
             ['EMAIL', '/[A-Za-z0-9._%+\-]+[@＠][A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+'
                 . '|[Ａ-Ｚａ-ｚ０-９．＿－＋]+＠[Ａ-Ｚａ-ｚ０-９－]+(?:．[Ａ-Ｚａ-ｚ０-９－]+)+/u', null],
+            ...$spacedEmail,
             // 13 to 19 digits, in groups of 3 to 6 when separated, that pass the Luhn check
             // (one separator through the number: "5555-5555-5555-4444 99-9999-9999" is two numbers)
             ['CREDIT_CARD', "/$notBeforeNumber(?<v>[2-6２-６]$d{12,18}|[2-6２-６]$d{2,5}(?<s>[ \\-－])$d{3,6}(?:\\k<s>$d{3,6}){1,5})$afterNumber/u",
@@ -491,22 +575,27 @@ class SensitiveDataMasker
                     return static::myNumberCheck($this->digits($v)) && $this->standsAlone($work, $v, $offset);
                 }],
             // 03-1234-5678, 090-1234-5678, 0312345678, (03)1234-5678, 03(1234)5678, +81 3-1234-5678
-            ['PHONE', "/$notBefore(?<v>(?:\\+81[ \\-－]?|[(（]?[0０])$d{1,4}(?:[ \\-－‐−)）(（])?$d{1,4}(?:[ \\-－‐−)）])?$d{3,4})$after/u",
+            // (separated by any kind of hyphen; +81(0)3-1234-5678 too)
+            ['PHONE', "/$notBefore(?<v>(?:[+＋][8８][1１][ (（{$s}]?(?:[(（]?[0０][)）][ {$s}]?)?|[(（]?[0０])$d{1,4}[ )）(（{$s}]?$d{1,4}[ )）{$s}]?$d{3,4})$after/u",
                 fn (string $v) => $this->isJapanesePhone($v)],
+            // 03.1234.5678: three groups as the numbers of Japan are divided, not a part of a longer number with dots
+            ['PHONE', "/(?<![0-9０-９.．,A-Za-z\\-－])(?<v>[0０](?:$d(?<s>[.．])$d{4}\\k<s>$d{4}|$d{2}(?<t>[.．])$d{3,4}\\k<t>$d{4}|$d{3}(?<u>[.．])$d{2,3}\\k<u>$d{3,4}))(?![0-9０-９]|[.．,\\-－]$d)/u",
+                fn (string $v, int $offset) => preg_match('/\A(?!012)0(?:[0-9]\.|[0-9]{2}\.|[0-9]{3}\.[0-9]{2}\.[0-9]{4}\z)|\A(?:0120|0570|0800)\./', mb_convert_kana($v, 'as')) === 1
+                    && $this->isJapanesePhone($v) && !$this->isVersion($text, $offset) && !$this->isOtherNumber($text, $offset)],
             // other countries: +1 415 555 0100
             ['PHONE', '/(?<![0-9A-Za-z+])\+(?!81)\d{1,3}[\s\-]?(?:\(?\d{1,4}\)?[\s\-]?){2,4}\d{2,4}(?!\d)/',
                 fn (string $v) => strlen($this->digits($v)) >= 9 && strlen($this->digits($v)) <= 15],
             // 7 digits near 口座 / 普通 / 当座 / 貯蓄
             ['BANK_ACCOUNT', "/(?:口座|普通|当座|貯蓄)[^0-9０-９\\r\\n]{0,8}?(?<v>$d{7})$after/u", null],
             ['IP_ADDRESS', '/(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?!\d|\.\d)/',
-                // "バージョン 2.10.3.1" is not an address. The window is taken by characters (the match starts on a
-                // character, the text is valid UTF-8: detect() checked it), so that /u can read it.
-                fn (string $v, int $offset) => preg_match('/(?:v|ver\.?|version|バージョン|版)\s*$/iu', mb_substr(substr($text, 0, $offset), -16)) !== 1],
+                // "バージョン 2.10.3.1" is not an address
+                fn (string $v, int $offset) => !$this->isVersion($text, $offset)],
         ];
         foreach ($later as [$type, $regex, $accept]) {
             $add($this->builtIn($type, $regex, $work, $accept), true);
         }
         $add($this->addresses($work));
+        $add($this->postalCodes($work));
 
         // Last, so that every known format keeps its own, more telling type.
         $add($this->builtIn('SECRET', '/(?<![A-Za-z0-9_\-])[A-Za-z0-9_\-]{24,512}(?![A-Za-z0-9_\-])/', $work,
@@ -631,9 +720,27 @@ class SensitiveDataMasker
     }
 
     /**
+     * The text right before an offset (at most $length characters). Taken by bytes first, so that a long text is not
+     * read again for each match; a character cut at the start is left out.
+     */
+    protected function before(string $text, int $offset, int $length): string
+    {
+        $start = max(0, $offset - $length * 4);
+        $window = substr($text, $start, $offset - $start);
+
+        return mb_substr((string) preg_replace('/\A[\x80-\xBF]+/', '', $window), -$length);
+    }
+
+    /** Whether the number at the offset is a version ("バージョン 2.10.3.1"). */
+    protected function isVersion(string $text, int $offset): bool
+    {
+        return preg_match('/(?:v|ver\.?|version|バージョン|版)\s*$/iu', $this->before($text, $offset, 16)) === 1;
+    }
+
+    /**
      * Japanese addresses down to a street number. The street number is what makes it someone's address, so the
      * region before it can stay readable for the AI ("which of these are in Osaka?"). A postal code is masked with
-     * the address it belongs to; alone, it is not someone's address.
+     * the address it belongs to (see postalCodes() for the others).
      *
      * @return array<int, array{start: int, end: int, type: string, name: string}>
      */
@@ -643,38 +750,173 @@ class SensitiveDataMasker
             return [];
         }
         $d = self::D;
-        $h = self::H;
-        $c = '[^\s、。,，「」()（）]';
-        $n = '[^\s\d０-９、。,，「」()（）]';
+        $h = self::SEP;
+        $k = self::KN;
+        $c = '[^\s、。,，「」()（）"]';
+        $n = '[^\s\d０-９、。,，「」()（）"]';
+        // the characters of a name of a town (kanji, katakana, and "の" or "が" between them)
+        $t = '[' . self::KANJI . 'ァ-ヴヵヶー]';
         $municipality = "(?:{$n}{1,6}?市(?:{$n}{1,5}?区)?|{$n}{1,6}?郡{$n}{1,6}?[町村]|{$n}{1,6}?[区町村])";
         $city = '(?:[' . self::KANJI . 'ヶケ]{1,6}?市(?:[' . self::KANJI . 'ヶケ]{1,5}?区)?|[' . self::KANJI . 'ヶケ]{1,6}?[区郡])';
-        $pattern = '/(?<postal>〒\s*' . $d . '{3}' . $h . '?' . $d . '{4})?\s*'
-            . '(?<area>' . self::PREFECTURE . $municipality . '?|' . $city . ')'
-            . '(?<rest>' . $c . '{0,30}?' . $d . '+(?:\s*(?:丁目|番地|番|号|' . $h . ')\s*' . $d . '*)+'
-            . '(?:\s?' . $c . '{0,30}?\s?' . $d . '+(?:号室|階|F))?)/u';
-        $found = @preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
-        if ($found === false) {
-            throw new MaskingCheckFailed('address');
-        }
-        if ($found === 0) {
-            return [];
-        }
+        $space = '[ \x{3000}]';
+        // the building and the room after the street number: "サンプルビル 5F 501号室", "サンプルマンション302"
+        $room = "(?:\\s?(?:[A-Za-z]\\s?棟?\\s?)?$d{1,4}(?!$d|$h$d|[:：.．,，]$d|\\s*(?:" . self::COUNTERS . '))(?:\s?(?:号室|号|階|[FＦ]|室))?)';
+        $name = '(?![ぁ-ん])' . $n . '{0,20}?(?:ビル(?:ディング)?|マンション|ハイツ|コーポ|アパート|タワー|荘|ハウス|レジデンス|メゾン|パレス|プラザ|テラス|会館|号館|団地|寮)';
+        $building = "(?:\\s?(?:[（(]$name{$room}{0,2}[)）]|$name{$room}{0,2}))?";
+        $rooms = "(?:\\s?$d{1,4}(?:号室|階|[FＦ]|室)){0,2}";
+        $tail = '(?:' . $building . $rooms . ')';
+        // a pattern is read only when the text has what it needs
+        $hasPrefecture = preg_match('/[都道府県]/u', $text) === 1;
+        $patterns = array_filter([
+            // digits: 丸の内1丁目2-3, 千代田1-1
+            '/(?<area>' . self::PREFECTURE . $municipality . '?|' . $city . ')'
+                . '(?<rest>' . $c . '{0,30}?(?<num>' . $d . '+(?:\s*(?:丁目|番地|番|号|' . $h . ')\s*' . $d . '*)+)'
+                . '(?:\s?' . $c . '{0,30}?\s?' . $d . '+(?:号室|階|[FＦ]))?' . $tail . ')/u',
+            // kanji numbers: 千代田一丁目一番一号 (never "一番" alone)
+            preg_match("/$k(?:丁目|番)/u", $text) !== 1 ? null : '/(?<area>' . self::PREFECTURE . $municipality . '?|' . $city . ')'
+                . "(?<rest>$c{0,30}?(?<num>(?:$k{1,4}丁目(?:\\s?(?:$k{1,5}|$d{1,4})番地?(?:の?(?:$k{1,5}|$d{1,4})号?)?)?|$k{1,5}番地(?:の$k{1,4})?|$k{1,5}番$k{1,4}号))$tail)/u",
+            // divided by spaces: 東京都 千代田区 千代田 1-1 (only with the prefecture, the municipality and a town)
+            preg_match("/[都道府県市区町村]$space/u", $text) !== 1 ? null : '/(?<area>' . self::PREFECTURE . "$space{0,2}" . $municipality . ')'
+                . "(?<rest>$space{0,2}(?<town>$t(?:$t|[のが](?=$t)){0,14})$space{0,2}(?<num>$d{1,4}(?: ?(?:丁目|番地|番|号|$h) ?$d{0,4}){1,4})$tail)/u",
+            // one number at the end, only where something else says it is an address (checked below):
+            // 住所：東京都千代田区千代田100, 604-0925 京都府…上本能寺前町488
+            !$hasPrefecture || preg_match("/〒|住所|所在地|address|$d{3}$h$d{4}/iu", $text) !== 1 ? null : '/(?<area>' . self::PREFECTURE . $municipality . ')'
+                . "(?<rest>(?<town>$t(?:$t|[のが](?=$t)|[上下]る|[東西]?入る){0,24}(?:(?<=[町村])\\s)?)(?<num>$d{1,4}))(?=\\z|[\\s、。,，)）」\"'\\/]|です|まで|にて|宛)/u",
+        ]);
 
         $spans = [];
-        foreach ($matches as $match) {
-            $end = $match['rest'][1] + strlen($match['rest'][0]);
-            $hasPostal = $match['postal'][1] >= 0 && $match['postal'][0] !== '';
-            if (!$this->keepRegion) {
-                $spans[] = ['start' => $hasPostal ? $match['postal'][1] : $match['area'][1], 'end' => $end, 'type' => 'ADDRESS', 'name' => 'address'];
-                continue;
+        // the bytes taken by the patterns before: an address is found once
+        $taken = [];
+        foreach ($patterns as $i => $pattern) {
+            $found = @preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE | PREG_SET_ORDER);
+            if ($found === false) {
+                throw new MaskingCheckFailed('address');
             }
-            if ($hasPostal) {
-                $spans[] = ['start' => $match['postal'][1], 'end' => $match['postal'][1] + strlen($match['postal'][0]), 'type' => 'POSTAL_CODE', 'name' => 'address'];
+            $new = [];
+            foreach ($matches as $match) {
+                [$rest, $start] = $match['rest'];
+                $rest = rtrim($rest);
+                if (isset($taken[$start]) || isset($taken[$match['num'][1]])
+                    || !$this->isStreetNumber($text, $match['num'][0], $match['num'][1], $match['town'][0] ?? null)
+                    // a number alone: with its postal code, or after 住所
+                    || ($i === 3 && $this->postalBefore($text, $match['area'][1]) === null && preg_match('/(?:住所|所在地|address)["\']?\s*(?:は|[:：=＝,，])?\s*["\'「]?\z/iu', $this->before($text, $match['area'][1], 20)) !== 1)) {
+                    continue;
+                }
+                $new[] = [$start, $match['num'][1]];
+                $end = $start + strlen($rest);
+                $postal = $this->postalBefore($text, $match['area'][1]);
+                if (!$this->keepRegion) {
+                    $spans[] = ['start' => $postal['start'] ?? $match['area'][1], 'end' => $end, 'type' => 'ADDRESS', 'name' => 'address'];
+                    continue;
+                }
+                if ($postal !== null) {
+                    $spans[] = $postal + ['type' => 'POSTAL_CODE', 'name' => 'address'];
+                }
+                $spans[] = ['start' => $start, 'end' => $end, 'type' => 'ADDRESS', 'name' => 'address'];
             }
-            $spans[] = ['start' => $match['rest'][1], 'end' => $end, 'type' => 'ADDRESS', 'name' => 'address'];
+            foreach ($new as [$start, $number]) {
+                $taken[$start] = $taken[$number] = true;
+            }
         }
 
         return $spans;
+    }
+
+    /**
+     * Whether the number found after a region is a street number: not a date, a time, a part of a decimal or of a code
+     * ("A100-2"), a range that is counted ("10-20件"), an order ("第1号", "1号機", "2番目") or the name of a station
+     * ("四谷三丁目駅"); and, where the parts are divided by spaces ($town), not after a word such as 売上 or 店舗.
+     */
+    protected function isStreetNumber(string $text, string $number, int $offset, ?string $town): bool
+    {
+        $h = self::SEP;
+        $digits = trim(mb_convert_kana($number, 'n'));
+        $before = $this->before($text, $offset, 2);
+        // a few characters after it; the last one can be cut in its middle: left out
+        $after = substr($text, $offset + strlen($number), 32);
+        if (strlen($after) === 32) {
+            $after = (string) preg_replace('/[\xC0-\xFF][\x80-\xBF]*\z/', '', $after);
+        }
+        // 2026-12-22, 2026-12; 2026 where only the place tells it
+        if (preg_match("/\\A(?:19|20)[0-9]{2}(?:\\s?$h\\s?(?:0?[1-9]|1[0-2])(?:\\s?$h\\s?(?:0?[1-9]|[12][0-9]|3[01]))?)?\\z/u", $digits)) {
+            return false;
+        }
+        if (preg_match('/[0-9]/', $digits)) {
+            // 10:00-12:00, 1.5-2.0; A100-0000, SKU-100-20
+            if (preg_match("/(?:[:：.．]|[A-Za-z]$h?)\\z/u", $before) || preg_match('/\A[:：.．][0-9０-９]/u', $after)) {
+                return false;
+            }
+        }
+        if (preg_match('/第\z/u', $before)
+            || (preg_match('/号\z/u', $digits) && preg_match('/\A(?:機|車|線|店|艇|炉|議案|議|案|試合|棚|ロット)/u', $after))
+            || (preg_match('/番\z/u', $digits) && preg_match('/\A(?:目|手|線|ホーム|出口|人気|窓口|乗り場|のり場|煎じ|組)/u', $after))
+            || (preg_match('/丁目\z/u', $digits) && preg_match('/\A(?:駅|交差点|バス停|停留所|商店街|公園|ルート)/u', $after))) {
+            return false;
+        }
+        if (preg_match("/\\A[0-9]+\\s?$h\\s?[0-9]+\\z/u", $digits) && preg_match('/\A\s*(?:' . self::COUNTERS . ')/u', $after)) {
+            return false;
+        }
+
+        return $town === null || preg_match('/(?:数|額|計|率|費|量|売上高?|顧客|在庫|人口|件|店舗?|支店|営業所|社員?|価格|金|予算|実績|順位|電話|内線|会議室?|室|第|約|全|度|版|番号?|コード|平均|面積|距離|担当|予定|開催|データ|リスト|グループ|チーム|エリア|ランク|レベル|コース|プラン|フロア|ページ|セット|ケース|サイズ)\z/u', trim($town)) !== 1;
+    }
+
+    /**
+     * The postal code right before a region (its bytes), or null: "〒100-0005 東京都", "100-0005,東京都".
+     *
+     * @return array{start: int, end: int}|null
+     */
+    protected function postalBefore(string $text, int $offset): ?array
+    {
+        [$d, $h] = [self::D, self::SEP];
+        $before = $this->before($text, $offset, 20);
+        if (preg_match("/(?:〒\\s*$d{3}$h?$d{4}|(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ.．]|$h)$d{3}$h$d{4})(?=[\\s、,，\"]{0,4}\\z)/u", $before, $match, PREG_OFFSET_CAPTURE) !== 1) {
+            return null;
+        }
+        $start = $offset - strlen($before) + $match[0][1];
+
+        return $this->isPostalCode($text, $match[0][0], $start) ? ['start' => $start, 'end' => $start + strlen($match[0][0])] : null;
+    }
+
+    /**
+     * Whether a number of 7 digits is a postal code: written with "〒", or not after the name of another number
+     * ("注文番号 123-4567").
+     */
+    protected function isPostalCode(string $text, string $value, int $offset): bool
+    {
+        return str_starts_with($value, '〒') || !$this->isOtherNumber($text, $offset);
+    }
+
+    /**
+     * Whether the number at the offset has the name of another number before it: 注文番号, 品番, コード, No. ... (not
+     * 郵便番号 or 電話番号).
+     */
+    protected function isOtherNumber(string $text, int $offset): bool
+    {
+        return preg_match('/(?:(?<!郵便|電話|携帯|FAX|ファックス)番号|型番|品番|型式|部品|部番|コード|ナンバー|(?<![A-Za-z])(?:No\.?|ID|code|SKU|part)|[#№])["\']?[\s:：=は]*["\']?\z/iu', $this->before($text, $offset, 16)) === 1;
+    }
+
+    /**
+     * The postal codes without a street number after them: after "〒" or the name of the field (郵便番号, zip, postal
+     * code; also as the key of JSON), or right before a prefecture and its municipality.
+     *
+     * @return array<int, array{start: int, end: int, type: string, name: string}>
+     */
+    protected function postalCodes(string $text): array
+    {
+        if (!$this->typeEnabled('ADDRESS')) {
+            return [];
+        }
+        $d = self::D;
+        $h = self::SEP;
+        $end = "(?!$d|$h$d)";
+        $region = '[' . self::KANJI . 'ヶケ]{1,6}?[市区町村郡]|[ぁ-ん]{2,4}市';
+
+        return array_merge(
+            !str_contains($text, '〒') ? [] : $this->find("/(?<v>〒\\s*$d{3}$h?$d{4})$end/u", $text, 'POSTAL_CODE', 'address'),
+            preg_match('/郵便番号|zip|post/iu', $text) !== 1 ? [] : $this->find('/(?<![A-Za-z])(?:' . self::POSTAL_LABELS . ")(?![A-Za-z])[\"']?\\s*(?:は|[:：=＝,，])?\\s*[\"'「]?(?<v>$d{3}$h?$d{4})$end/iu", $text, 'POSTAL_CODE', 'address'),
+            $this->find("/(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ.．]|$h)(?<v>$d{3}$h$d{4})(?=[\\s、,，\"]{0,4}" . self::PREFECTURE . "\\s{0,2}(?:$region))/u", $text, 'POSTAL_CODE', 'address',
+                fn (string $v, int $offset) => $this->isPostalCode($text, $v, $offset))
+        );
     }
 
     /**
@@ -713,20 +955,6 @@ class SensitiveDataMasker
 
         // Single-case tokens such as hex digests switch less often, so they must be longer.
         return $length >= 32 && $digit >= 6 && ($upper + $lower) >= 6 && $ratio >= 0.25;
-    }
-
-    /**
-     * @param array<int, array{start: int, end: int, type: ?string, name: string}> $taken
-     */
-    protected function overlaps(array $taken, int $start, int $end): bool
-    {
-        foreach ($taken as $span) {
-            if ($start < $span['end'] && $span['start'] < $end) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     protected function digits(string $value): string
@@ -790,8 +1018,10 @@ class SensitiveDataMasker
     protected function isJapanesePhone(string $value): bool
     {
         $digits = $this->digits($value);
-        if (str_starts_with($value, '+81')) {
+        if (preg_match('/\A[+＋]/u', $value) === 1) {
+            // +81(0)3-1234-5678: without the 0
             $national = substr($digits, 2);
+            $national = $national !== '' && $national[0] === '0' ? substr($national, 1) : $national;
 
             return strlen($national) === 9 || (strlen($national) === 10 && preg_match('/^(?:[5789]0|800)/', $national) === 1);
         }

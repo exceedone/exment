@@ -88,19 +88,27 @@ trait DriverSql
      * builder: an arrangement that does not depend on a driver's JSON update grammar (SQL Server's Laravel
      * grammar cannot express `value->key = ?`), and still a plain query-builder write (no model, no event).
      *
+     * On a table in typed columns only, the JSON is completed first: `value` does not hold the single-valued columns
+     * there, and a write that leaves them out is refused (ValuePath). A key is removed by a null.
+     *
      * @param array<string, mixed> $changes key => value
      */
     protected static function rawJsonWrite(string $db, $id, array $changes): void
     {
-        $value = json_decode((string)\DB::table($db)->where('id', $id)->value('value'), true) ?? [];
+        $table = \Exceedone\Exment\Services\Storage\StorageBulkWrite::tableOf($db);
+        $typedOnly = \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table);
+        $row = \DB::table($db)->where('id', $id)->first();
+        $value = ($typedOnly ? \Exceedone\Exment\Services\Storage\ShadowFreeRows::storedValue($table, $row) : json_decode((string)$row->value, true)) ?? [];
         foreach ($changes as $k => $v) {
-            if ($v === '__unset__') {
+            if ($v === '__unset__' && $typedOnly) {
+                $value[$k] = null;
+            } elseif ($v === '__unset__') {
                 unset($value[$k]);
             } else {
                 $value[$k] = $v;
             }
         }
-        \DB::table($db)->where('id', $id)->update(['value' => json_encode($value)]);
+        \DB::table($db)->where('id', $id)->update(['value' => json_encode((object)$value)]);
     }
 
     /** The raw JSON extraction of a key (MySQL json_extract; SQL Server json_value reads scalars only). */

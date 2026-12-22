@@ -34,9 +34,9 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         parent::setUp();
         $this->isolatedStorageSetUp();
         config(['queue.default' => 'sync']);
-        foreach (range('A', 'L') as $letter) {
+        foreach (array_merge(array_map(fn ($letter) => 'ZzNotice' . $letter, range('A', 'L')), array_map(fn ($i) => 'ZzForm' . $i, range(1, 20))) as $name) {
             foreach (['seen', 'unknown'] as $kind) {
-                Cache::forget('exment_plugin_value_notice_' . $kind . '_ZzNotice' . $letter . '_' . date('Ymd'));
+                Cache::forget('exment_plugin_value_notice_' . $kind . '_' . $name . '_' . date('Ymd'));
             }
         }
         PluginValueNotices::forget();
@@ -102,11 +102,34 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         $this->assertCount($administrators, $this->bell('ZzNoticeA'), 'once a day');
     }
 
-    public function testAnUpsertOfTheWholeValueIsTold(): void
+    /** Every way 207 found that gives another answer without an error, run by a plugin: told by the bell. */
+    public function testTheFormsThatFindNothingAreTold(): void
     {
         $table = $this->table();
-        $this->plugin('ZzNoticeB', "\\DB::table(\$db)->upsert([['id' => 9000, 'suuid' => 'zz', 'value' => '{\"code\":\"u\"}']], ['id'])")(getDBTableName($table));
-        $this->assertNotEmpty($this->bell('ZzNoticeB'));
+        $db = getDBTableName($table);
+        $forms = [
+            'whereRaw json_extract' => "\\DB::table(\$db)->whereRaw(\"json_extract(value, '\\$.code') = 'A-1'\")->count()",
+            'whereRaw json_unquote' => "\\DB::table(\$db)->whereRaw(\"json_unquote(json_extract(`value`, '\\$.code')) = 'A-1'\")->count()",
+            'whereRaw json_contains' => "\\DB::table(\$db)->whereRaw(\"json_contains(value, '\\\"A-1\\\"', '\\$.code')\")->count()",
+            'orderByRaw' => "\\DB::table(\$db)->orderByRaw(\"json_extract(value, '\\$.code')\")->pluck('id')",
+            'selectRaw' => "\\DB::table(\$db)->selectRaw(\"json_unquote(json_extract(value, '\\$.code')) as c\")->get()",
+            'the model' => "\\Exceedone\\Exment\\Model\\CustomTable::getEloquent('" . $table->table_name . "')->getValueModel()->query()->whereRaw(\"json_extract(value, '\\$.code') = 'A-1'\")->count()",
+            'fromSub' => "\\DB::query()->fromSub(\\DB::table(\$db), 's')->where('value->code', 'A-1')->count()",
+            'like on value' => "\\DB::table(\$db)->where('value', 'like', '%A-1%')->count()",
+            'like on value by alias' => "\\DB::table(\$db . ' as t')->orWhere('t.value', 'like', '%A-1%')->count()",
+            'DB::select of value' => "\\DB::select(\"select id, value from \$db\")",
+            'DB::select of a path' => "\\DB::select(\"select json_extract(value, '\\$.code') c from \$db\")",
+            'DB::update of value' => "\\DB::update(\"update \$db set value = ? where id = 0\", ['{}'])",
+            'DB::update json_set' => "\\DB::update(\"update \$db set value = json_set(value, '\\$.code', 'x') where id = 0\")",
+            'DB::insert of value' => "\\DB::insert(\"insert into \$db (suuid, value) values (?, ?)\", ['raw', '{}'])",
+        ];
+        $count = 0;
+        foreach ($forms as $label => $body) {
+            $name = 'ZzForm' . (++$count);
+            $this->plugin($name, $body)($db);
+            $bell = NotifyNavbar::withoutGlobalScopes()->where('notify_subject', 'like', "%「{$name}」%")->orWhere('notify_subject', 'like', "%\"$name\"%")->get();
+            $this->assertNotEmpty($bell, $label);
+        }
     }
 
     /** The table behind a subquery is not known to the query builder: its path is not translated, so it is told of. */
@@ -177,7 +200,7 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         }
     }
 
-    /** A cache that does not answer: the query and the upsert of the plugin run. */
+    /** A cache that does not answer: the query of the plugin runs. */
     public function testABrokenCacheDoesNotStopThePlugin(): void
     {
         $db = getDBTableName($this->table());
@@ -185,7 +208,6 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         config(['cache.stores.zz_broken' => ['driver' => 'database', 'table' => 'zz_no_such_table', 'connection' => null], 'cache.default' => 'zz_broken']);
         try {
             $this->assertSame(0, $this->plugin('ZzNoticeK', "\\DB::table(\$db)->whereRaw(\"json_extract(value, '\\$.code') = 'A-1'\")->count()")($db));
-            $this->assertSame(1, $this->plugin('ZzNoticeL', "\\DB::table(\$db)->upsert([['id' => 9001, 'suuid' => 'zz', 'value' => '{\"code\":\"u\"}']], ['id'])")($db));
         } finally {
             config(['cache.default' => $default]);
         }
@@ -195,7 +217,7 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
     {
         $table = $this->table();
         $this->plugin('ZzNoticeC', "[\\DB::table(\$db)->where('value->code', 'A-1')->orderBy('value->code')->count(), \\DB::table(\$db)->whereJsonContains('value->tags', 'a')->count(),"
-            . " \\DB::table(\$db)->where('value->no_column', 'x')->count(), \\DB::table(\$db)->update(['value->code' => 'A-2']), \\DB::table(\$db)->insert(['suuid' => 'zz2', 'value' => '{\"code\":\"i\"}']), \\DB::table('custom_tables')->whereRaw(\"json_extract(options, '\$.x') = 1\")->count()]")(getDBTableName($table));
+            . " \\DB::table(\$db)->where('value->no_column', 'x')->count(), \\DB::table(\$db)->update(['value->code' => 'A-2']), \\DB::table(\$db)->insert(['suuid' => 'zz2', 'value' => '{\"code\":\"i\"}']), \\DB::table(\$db)->pluck('value'), \\DB::table(\$db)->update(['value' => json_encode(['code' => 'w'])]), \\DB::table(\$db)->get(), \\Exceedone\\Exment\\Model\\CustomTable::getEloquent('{$table->table_name}')->getValueModel()->query()->first()->setValue('code', 's')->save(), \\DB::table('custom_tables')->whereRaw(\"json_extract(options, '\$.x') = 1\")->count()]")(getDBTableName($table));
         $this->assertSame([], $this->bell('ZzNoticeC'));
 
         // the SQL of Exment itself is not looked into
@@ -235,7 +257,7 @@ class StoragePluginValueNoticesTest extends FeatureTestBase
         $this->table();
         $folder = storage_path('app/zz_notice_folder');
         \File::makeDirectory($folder, 0755, true, true);
-        \File::put($folder . '/Plugin.php', "<?php\n\$a = json_decode(\$row->value, true);\n");
+        \File::put($folder . '/Plugin.php', "<?php\n\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n");
         $plugin = new Plugin();
         $plugin->forceFill(['plugin_name' => 'ZzNoticeE', 'plugin_view_name' => '<b>E</b>', 'uuid' => 'zz-notice-e']);
         $plugin->options = [];

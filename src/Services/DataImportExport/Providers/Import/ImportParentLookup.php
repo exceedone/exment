@@ -3,7 +3,10 @@
 namespace Exceedone\Exment\Services\DataImportExport\Providers\Import;
 
 use Exceedone\Exment\ColumnItems\ParentItem;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\KeyLookup;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
@@ -21,6 +24,9 @@ use Exceedone\Exment\Services\Storage\ValueKey;
  *   - the input is not a string (the original binds numbers differently), or the driver is not MySQL/MariaDB,
  *   - more than one parent row matches the input (the original returns an arbitrary one),
  *   - a returned row satisfies none of the compared inputs.
+ *
+ * A typed column of the parent table (a number, a date, ...): the rows are read by the typed values of the inputs, and an
+ * input finds the row whose stored text it is (KeyLookup), as the per-row query does.
  */
 class ImportParentLookup
 {
@@ -170,6 +176,12 @@ class ImportParentLookup
 
         $builder = $parentTable->getValueModel()->newQuery();
         $jsonKey = ValueKey::of($parentTable, $column);
+        $custom_column = str_starts_with($jsonKey, PhysicalNaming::STAGING_PREFIX) ? CustomColumn::getEloquent($column, $parentTable) : null;
+        $type = KeyLookup::typeOf($custom_column, $jsonKey);
+        if ($type !== null && $custom_column instanceof CustomColumn) {
+            $this->loadTyped($parentTable, $builder, $custom_column, $jsonKey, $type, $key, $batch);
+            return;
+        }
         $expression = $builder->getQuery()->getGrammar()->wrap($jsonKey);
         $builder->select(getDBTableName($parentTable) . '.id');
         foreach ($batch as $i => $batchValue) {
@@ -197,6 +209,45 @@ class ImportParentLookup
             }
         }
 
+        $this->keep($parentTable, $key, $batch, $matches, $consistent);
+    }
+
+    /**
+     * load() on a typed column of the parent table.
+     *
+     * @param mixed $builder a query of the parent table, with its scopes
+     * @param array<int, string> $batch
+     */
+    protected function loadTyped(CustomTable $parentTable, $builder, CustomColumn $column, string $typedKey, string $type, string $key, array $batch): void
+    {
+        $positions = [];
+        foreach ($batch as $i => $batchValue) {
+            // two texts are compared without the spaces at the end
+            $positions['s' . rtrim($batchValue, ' ')][] = $i;
+        }
+        $builder->select([getDBTableName($parentTable) . '.id', $typedKey, PhysicalNaming::VALUE_ORIGINAL]);
+        KeyLookup::whereIn($builder, $column, $typedKey, $batch);
+        $rows = $builder->toBase()->get();
+        $this->batchCount++;
+
+        $matches = array_fill(0, count($batch), []);
+        foreach ($rows as $row) {
+            $text = KeyLookup::textOf($column, $type, $row->{$typedKey}, $row->{PhysicalNaming::VALUE_ORIGINAL});
+            foreach ($text === null ? [] : ($positions['s' . $text] ?? []) as $i) {
+                $matches[$i][] = $row->id;
+            }
+        }
+        $this->keep($parentTable, $key, $batch, $matches, true);
+    }
+
+    /**
+     * Keep what was found for the inputs of a batch.
+     *
+     * @param array<int, string> $batch
+     * @param array<int, array<int, mixed>> $matches position in $batch => ids
+     */
+    protected function keep(CustomTable $parentTable, string $key, array $batch, array $matches, bool $consistent): void
+    {
         // ids are read through a model so that casts/accessors are the same as `$target_value->id` of the original query
         $caster = $parentTable->getValueModel();
         foreach ($batch as $i => $batchValue) {

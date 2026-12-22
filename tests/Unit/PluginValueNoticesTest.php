@@ -33,17 +33,20 @@ class PluginValueNoticesTest extends UnitTestBase
     {
         $code = [
             '<?php',
-            '$q->whereRaw("json_unquote(json_extract(value, \'$.code\')) = ?", [$code]);',                     // 2
-            '$q->orderByRaw(\'JSON_EXTRACT(`value`, "$.day") desc\');',                                         // 3
-            '$rows = DB::select("select value->>\'$.name\' as name from exm__a");',                             // 4
-            '$row = json_decode($record->value, true);',                                                         // 5
-            '$row = json_decode($rows[0][\'value\']);',                                                          // 6
-            '$q->increment(\'value->count\');',                                                                  // 7
-            'DB::table($t)->upsert([\'id\' => 1, \'value\' => $json], [\'id\']);',                              // 8
-            '$a = json_decode(strval($this->row->value), true);',                                                // 9
-            '$q->update([\'value->qty\' => \DB::raw("qty + 1")]);',                                             // 10
+            '$q->whereRaw("json_unquote(json_extract(value, \'$.code\')) = ?", [$code]);',
+            '$q->orderByRaw(\'JSON_EXTRACT(`value`, "$.day") desc\');',
+            '$q->selectRaw("value->>\'$.name\' as name");',
+            '$rows = DB::select("select value->>\'$.name\' as name from exm__a");',
+            '$rows = DB::select("select id, value from " . $table);',
+            '\DB::update("update $table set value = ? where id = ?", [$json, $id]);',
+            '$q->where(\'value\', \'like\', "%$word%");',
+            '$q->orWhere("t.value", "LIKE", $word);',
+            '$q->whereRaw("t.value like ?", [$word]);',
+            '$q->increment(\'value->count\');',
+            'DB::table($t)->upsert([\'id\' => 1, \'value\' => $json], [\'id\']);',
+            '$q->update([\'value->qty\' => \DB::raw("qty + 1")]);',
         ];
-        $this->assertSame(range(2, 10), PluginValueNotices::linesOf(implode("\n", $code)));
+        $this->assertSame(range(2, count($code)), PluginValueNotices::linesOf(implode("\n", $code)));
     }
 
     public function testOtherCodeIsNotTold(): void
@@ -56,7 +59,8 @@ class PluginValueNoticesTest extends UnitTestBase
  */
 $q->where('value->code', $code)->orderBy('value->day')->update(['value->code' => 'A']);
 $q->whereJsonContains('value->tags', 'a');
-$name = $row->getValue('name'); $all = $row->value; $table->findValue('code', 1);
+$name = $row->getValue('name'); $all = $row->value; $v = json_decode(DB::table($t)->where('id', 1)->value('value'), true); $v = json_decode($row->value, true);
+$q->where('code', 'like', $value); $rows = DB::select('select id from t where a = ?', [$value]); $q->update(['value' => json_encode($v)]); $table->findValue('code', 1);
 $json = json_encode(['value' => $value]); $data = json_decode($response->body(), true)['value'];
 $options = json_decode($plugin->options, true); $x = ['value' => json_decode($text, true)];
 $q->whereRaw("json_extract(options, '$.icon') = ?", ['a']);
@@ -67,9 +71,9 @@ CODE;
 
     public function testAFolderIsScannedWithoutItsLibraries(): void
     {
-        File::put($this->folder . '/Plugin.php', "<?php\n\n\$a = json_decode(\$row->value, true);\n");
+        File::put($this->folder . '/Plugin.php', "<?php\n\n\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n");
         File::put($this->folder . '/views/list.blade.php', "<p>text</p>\n@php \$x = 1; @endphp\n<?php \$rows = DB::select(\"select json_value(value, '\$.a') from exm__b\"); ?>\n");
-        File::put($this->folder . '/vendor/lib/Lib.php', "<?php\n\$a = json_decode(\$row->value, true);\n");
+        File::put($this->folder . '/vendor/lib/Lib.php', "<?php\n\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n");
         File::put($this->folder . '/script.js', "json_extract(value, '$.a')");
         $this->assertSame(['Plugin.php:3', 'views/list.blade.php:3'], PluginValueNotices::scan($this->folder));
         $this->assertSame([], PluginValueNotices::scan($this->folder . '/none'));

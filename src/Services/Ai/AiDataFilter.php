@@ -131,7 +131,8 @@ class AiDataFilter
             if (isset($column) && (in_array($column->column_type, static::NOT_MASKED_TYPES, true) || EncryptedColumns::isEncrypted($column))) {
                 continue;
             }
-            $values[$name] = AiMasking::maskValue($value);
+            // the name and the label of the column tell a postal code written alone
+            $values[$name] = AiMasking::maskValue($value, $name . (isset($column) ? ' ' . $column->column_view_name : ''));
         }
         // how much is given to an AI (never the values)
         AiSent::row(strval($table->table_name), count($values));

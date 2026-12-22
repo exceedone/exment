@@ -189,4 +189,56 @@ class StorageReadOnlyCalcFormTest extends FeatureTestBase
             ['price' => $value['price'] ?? null, 'qty' => $value['qty'] ?? null, 'amount' => $value['amount'] ?? null, 'qty of the row' => $row['qty'] ?? null, 'amount of the row' => $row['amount'] ?? null]
         );
     }
+
+    /**
+     * The total of the rows (sum, count) from the values of the rows as the table keeps them: the page
+     * sends the old total and changes one row of two.
+     *
+     * @dataProvider totalStates
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('totalStates')]
+    public function testTheTotalOfTheRows(string $state): void
+    {
+        [$parent, $child, $relation] = $this->tables($state);
+        $title = CustomColumn::getEloquent('qty', $parent);
+        $amount = CustomColumn::getEloquent('amount', $parent);
+        $this->assertInstanceOf(CustomColumn::class, $title);
+        $this->assertInstanceOf(CustomColumn::class, $amount);
+        $title->setOption('calc_formula', '${count:' . $child->table_name . '}');
+        $title->save();
+        $amount->setOption('calc_formula', '${sum:' . $child->table_name . '.amount}');
+        $amount->save();
+        CustomFormColumn::where('form_column_target_id', $title->id)->update(['options' => json_encode(['field_showing_type' => 'read_only', 'read_only' => '1'])]);
+        $parent = $this->fresh($parent->table_name);
+        $record = $this->row($parent, ['title' => 'before', 'price' => 4, 'qty' => 2, 'amount' => 20]);
+        $lines = [];
+        foreach ([[2, 8], [3, 12]] as [$qty, $result]) {
+            $lines[] = $this->row($child, ['title' => 'line', 'qty' => $qty, 'amount' => $result], $record);
+        }
+        $save = function (string $qty, string $sent) use ($parent, $record, $relation, $lines): array {
+            System::clearRequestSession();
+            $this->put(admin_url('data/' . $parent->table_name . '/' . $record->id), [
+                'value' => ['title' => 'after', 'qty' => '2', 'amount' => $sent],
+                $relation->getRelationName() => [$lines[0]->id => ['id' => $lines[0]->id, '_remove_' => 0, 'value' => ['title' => 'line', 'qty' => $qty, 'amount' => '8']]],
+            ])->assertStatus(302);
+            $value = $this->saved($parent, intval($record->id));
+            return [$value['amount'] ?? null, $value['qty'] ?? null];
+        };
+
+        $this->assertEquals([20, 2], $save('2', '20'), 'only the title');
+        $this->assertEquals([36, 2], $save('6', '20'), 'a row changed, and one the page does not send');
+        // a stored total that is not the sum stays while the rows stay
+        $record = $this->fresh($parent->table_name)->getValueModel()->query()->find($record->id);
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $record->setValue('amount', 99)->save();
+        $this->assertEquals([99, 2], $save('6', '99'));
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function totalStates(): array
+    {
+        return ['with the copy' => [StorageState::PHYSICAL_READ], 'columns only' => [StorageState::CLEANED]];
+    }
 }

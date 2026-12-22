@@ -19,11 +19,49 @@ trait WritesValuePaths
      */
     public function update(array $values)
     {
-        $split = $this->writesValue($values) ? ValuePath::update($this, $values) : null;
+        if (!$this->writesValue($values)) {
+            return parent::update($values);
+        }
+        // a copy: the check may hold an update of the first rows to the rows it looked at
+        $target = clone $this;
+        $split = ValuePath::update($target, $values);
         if ($split === null) {
             return parent::update($values);
         }
-        return (int)ValuePath::write($split[0], fn () => parent::update($values), fn () => parent::update($split[1]));
+        return (int)ValuePath::write($split[0], fn () => parent::update($values), fn () => $target->updateAsItIs($split[1]), $split[2]);
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private function updateAsItIs(array $values): int
+    {
+        return parent::update($values);
+    }
+
+    /** @var bool the query of the UPDATE of a save (CustomValue::setKeysForSaveQuery) */
+    public $ofSave = false;
+
+    /**
+     * @param array<mixed> $columns
+     * @param mixed $query
+     * @return int
+     */
+    public function insertUsing(array $columns, $query)
+    {
+        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+        return parent::insertUsing($columns, $query);
+    }
+
+    /**
+     * @param array<mixed> $columns
+     * @param mixed $query
+     * @return int
+     */
+    public function insertOrIgnoreUsing(array $columns, $query)
+    {
+        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+        return parent::insertOrIgnoreUsing($columns, $query);
     }
 
     /**
@@ -55,8 +93,8 @@ trait WritesValuePaths
     }
 
     /**
-     * An upsert goes to the database as it is given. A plugin that gives the whole `value` of a table without the copy
-     * is told of (PluginValueNotices).
+     * An upsert decides row by row whether it writes a new row or changes one, so a whole `value` in it cannot be split
+     * without the risk to empty a column: refused on a table with typed columns.
      *
      * @param array<mixed> $values
      * @param array<int, string>|string $uniqueBy
@@ -65,9 +103,8 @@ trait WritesValuePaths
      */
     public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
     {
-        if (is_string($this->from) && str_starts_with($this->from, 'exm__')) {
-            ValuePath::noticeUpsert($this, $values);
-        }
+        $first = reset($values);
+        ValuePath::assertNoValue($this, array_merge(array_keys(is_array($first) ? $first : $values), array_values($update ?? []), array_keys($update ?? [])), 'an upsert');
         /** @phpstan-ignore argument.type (the arguments of the caller) */
         return parent::upsert($values, $uniqueBy, $update);
     }
@@ -103,7 +140,7 @@ trait WritesValuePaths
             return true;
         }
         foreach ($values as $key => $value) {
-            if (is_string($key) && str_contains($key, 'value->')) {
+            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value'))) {
                 return true;
             }
         }
