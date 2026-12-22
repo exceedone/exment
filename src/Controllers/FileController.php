@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\SharedFiles;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -381,7 +382,17 @@ class FileController extends AdminControllerBase
         }
 
         $path = $data->path;
-        $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+
+        // a file of a column another record shows too: it stays for that record, this one lets it go
+        $owner = clone $data;
+        $shared = ColumnType::isAttachment(CustomColumn::getEloquent($data->custom_column_id))
+            && SharedFiles::keep($data, $path, CustomTable::getEloquent($data->parent_type), $data->parent_id);
+        if ($shared) {
+            $data = $owner;
+            $options['removeDocumentInfo'] = $options['removeFileInfo'] = false;
+        }
+
+        $exists = !$shared && Storage::disk(config('admin.upload.disk'))->exists($path);
 
         // if exists, delete file
         if ($exists) {
@@ -399,7 +410,7 @@ class FileController extends AdminControllerBase
             File::deleteFileInfo($file);
         }
 
-        if ($options['asApi']) {
+        if ($options['asApi'] || $shared) {
             $custom_table = CustomTable::getEloquent($options['tableKey'] ?? $data->parent_type);
             if ($custom_table) {
                 $custom_column = CustomColumn::getEloquent($data->custom_column_id);
@@ -439,6 +450,8 @@ class FileController extends AdminControllerBase
                 // @phpstan-ignore-next-line
                 $custom_value->save();
             }
+        }
+        if ($options['asApi']) {
             return response(null, 204);
         }
 
