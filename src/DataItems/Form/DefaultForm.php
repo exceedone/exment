@@ -808,7 +808,7 @@ EOT;
                     if (!isset($parent_record)) {
                         $parent_record = $this->readOnlyParentRecord($model, $input);
                     }
-                    $row = $this->readOnlyCalcValues($child ?? $child_table->getValueModel(), $row, $calc, $child_table, $parent_record);
+                    $row = $this->readOnlyCalcValues($child ?? $child_table->getValueModel(), $row, $calc, $child_table, $parent_record, $model);
                 }
                 $rows[$key] = $row;
             }
@@ -926,7 +926,8 @@ EOT;
      * The page works a column out when a value it reads is changed, not when it is opened. So a
      * column that has a value keeps it as long as nothing its formula reads in this record is
      * changed (isCalcTouched): a price changed in another table does not change the records
-     * saved before. Otherwise:
+     * saved before. In a child row this is so for each row, and a value of the parent changed in
+     * the same save counts as changed too. Otherwise:
      * - a formula the page leaves empty (a value it reads is empty, a division by zero) is empty
      *   when the page sent it empty (it worked it out), and keeps the record's value when the
      *   page sent something else (it did not work it out);
@@ -940,9 +941,10 @@ EOT;
      * @param array<int, CustomColumn> $calc_columns
      * @param CustomTable|null $table the table of the record, when it is not the one of the form (a child row)
      * @param CustomValue|null $parent the values of the parent, for a child row
+     * @param \Illuminate\Database\Eloquent\Model|null $parent_before the parent before this save, for a child row
      * @return array<mixed>
      */
-    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null): array
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null, $parent_before = null): array
     {
         $table = $table ?? $this->custom_table;
         $record = $table->getValueModel();
@@ -965,7 +967,7 @@ EOT;
         if ($model->exists) {
             $start = $model->value;
         } else {
-            $start = $record->custom_table->id == $this->custom_table->id ? $this->readOnlyStartValues() : [];
+            $start = isset($parent) ? [] : $this->readOnlyStartValues();
         }
         $start = is_array($start) ? $start : [];
 
@@ -986,6 +988,15 @@ EOT;
             $record->setValue($name, $kept[$name]);
             array_set($input, 'value.' . $name, $kept[$name]);
         }
+        // the values of the parent changed in the same save, for a child row
+        $parent_changed = [];
+        if (isset($parent, $parent_before)) {
+            foreach (is_array($parent->value) ? $parent->value : [] as $name => $value) {
+                if (!$this->isSameCalcValue($value, array_get($parent_before->value, $name))) {
+                    $parent_changed[] = $name;
+                }
+            }
+        }
         // a formula may read the result of another one: again until nothing changes
         for ($pass = 0; $pass <= count($columns); $pass++) {
             $changed = false;
@@ -1000,7 +1011,8 @@ EOT;
                     $result = $this->sentCalcNumber($sent_values[$name], $kept[$name]);
                 }
                 $now = array_get($input, 'value.' . $name);
-                if ($this->isSameCalcValue($now, $result) || !$this->isCalcTouched($column, $record, $model, $input, $start, $sent_values[$name])) {
+                $parent_touched = count(array_intersect(CalcEvaluator::parentColumnsRead($column, $table), $parent_changed)) > 0;
+                if ($this->isSameCalcValue($now, $result) || (!$parent_touched && !$this->isCalcTouched($column, $record, $model, $input, $start, $sent_values[$name]))) {
                     continue;
                 }
                 $record->setValue($name, $result);
