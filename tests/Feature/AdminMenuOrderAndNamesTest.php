@@ -12,27 +12,14 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The order and the names of the menu of the settings (ISS03068): a new site has them from
- * system_template; a site made before gets them from the migration 2027_03_29_000001, only for
- * what is still as Exment made it.
+ * system_template. A site made before keeps its menu (UpgradedSiteKeepsItsMenuTest).
  */
 class AdminMenuOrderAndNamesTest extends FeatureTestBase
 {
     use TestTrait;
     use DatabaseTransactions;
-    use OldAdminMenuTrait;
-
-    protected const MIGRATION = '2027_03_29_000001_admin_menu_order_and_names.php';
 
     protected const LOCALES = ['en', 'ja', 'de', 'es', 'ko', 'vi', 'zh_CN'];
-
-    /** The order of "admin" of the layout before 8.0.0 with the names of before (ja). */
-    protected const OLD_TITLES = [
-        'safety_check_setting' => '安否確認設定',
-        'meili_setting' => '全文検索設定',
-        'login_setting' => 'ログイン設定',
-        'api_setting' => 'API Setting',
-        'version_thinning' => 'バージョンの間引き',
-    ];
 
     protected const NEW_TITLES = [
         'safety_check_setting' => '安否確認の設定',
@@ -47,12 +34,6 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         parent::setUp();
         $this->initAllTest();
         MenuTitle::reset();
-    }
-
-    protected function migrate(): void
-    {
-        $migration = require exment_package_path('database/migrations/' . static::MIGRATION);
-        $migration->up();
     }
 
     protected function groupId(string $name): ?int
@@ -77,65 +58,6 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         return $row instanceof \stdClass ? $row : null;
     }
 
-    protected function systemRow(string $name): \stdClass
-    {
-        $row = $this->row('system', $name);
-        if (!isset($row)) {
-            $id = DB::table('admin_menu')->insertGetId([
-                'parent_id' => 0, 'order' => 99, 'title' => $name, 'icon' => '', 'uri' => Define::MENU_SYSTEM_DEFINITION[$name]['uri'],
-                'menu_type' => 'system', 'menu_name' => $name, 'menu_target' => $name, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $row = DB::table('admin_menu')->where('id', $id)->first();
-        }
-        $this->assertNotNull($row, $name);
-        return $row;
-    }
-
-    /**
-     * @return array<int, array<string, mixed>>
-     */
-    protected function snapshot(): array
-    {
-        return DB::table('admin_menu')->orderBy('id')->get(['id', 'parent_id', 'order', 'title', 'icon'])->map(function ($row) {
-            return (array) $row;
-        })->all();
-    }
-
-    /**
-     * A site with the three groups of the settings before 8.0.0, as Exment left it: "Admin
-     * Setting" in the order before, the names and the icons of before, the trash in "Data &
-     * screens", the safety check in "Admin Setting".
-     */
-    protected function makeSiteBefore800(): void
-    {
-        $this->makeOldAdminMenu();
-        (new MenuArranger(false))->arrange();
-        $this->assertFalse((new MenuArranger())->siteGrouped());
-        $admin = $this->groupId('admin');
-        $this->assertNotNull($admin);
-
-        $order = 1;
-        foreach (array_merge(MenuArranger::ADMIN_ORDER_BEFORE_800, ['appearance']) as $name) {
-            DB::table('admin_menu')->where('id', $this->systemRow($name)->id)->update(['parent_id' => $admin, 'order' => $order++]);
-        }
-        foreach (static::OLD_TITLES as $name => $title) {
-            DB::table('admin_menu')->where('id', $this->systemRow($name)->id)->update(['title' => $title]);
-        }
-        foreach (['guests' => 'fa-user-secret', 'backup' => 'fa-database', 'maintenance' => 'fa-wrench'] as $name => $icon) {
-            DB::table('admin_menu')->where('id', $this->systemRow($name)->id)->update(['icon' => $icon]);
-        }
-        DB::table('admin_menu')->where('id', $this->groupId('admin_user'))->update(['icon' => 'fa-users']);
-
-        $data = $this->groupId('admin_data');
-        $this->assertNotNull($data);
-        DB::table('admin_menu')->where('id', $this->systemRow('trash')->id)->update(['parent_id' => $data, 'order' => 50]);
-
-        SafetyCheckInstaller::ensureMenu();
-        DB::table('admin_menu')->where('menu_type', 'custom')->where('menu_name', 'safety_check')->update(['parent_id' => $admin, 'order' => $order++, 'title' => '安否確認管理']);
-        // a site without the group "hr" (HR & General affairs)
-        DB::table('admin_menu')->where('menu_type', 'parent_node')->where('menu_name', 'hr')->update(['menu_name' => 'hr_of_the_test']);
-    }
-
     public function testANewSiteHasTheOrderAndTheNames(): void
     {
         // the trash at the top, before "Master"; not in a group of the settings
@@ -158,11 +80,6 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
             $this->assertSame($icon, $row->icon, $name);
         }
         $this->assertSame('fa-user-circle', $this->row('parent_node', 'admin_user')->icon ?? null);
-
-        // the migration has nothing to change on a new site
-        $before = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($before, $this->snapshot());
     }
 
     public function testNoTwoMenusHaveTheSameIcon(): void
@@ -281,270 +198,5 @@ class AdminMenuOrderAndNamesTest extends FeatureTestBase
         $this->assertSame('API アプリの設定', trans('exment::exment.menu.system_definitions.api_setting', [], 'ja'));
         $this->assertSame('通知テンプレート', trans('exment::exment.menu.system_definitions.mail_template', [], 'ja'));
         $this->assertSame('安否確認', trans('exment::exment.safety.menu_title', [], 'ja'));
-    }
-
-    public function testASiteBefore800GetsTheOrderAndTheNames(): void
-    {
-        $this->makeSiteBefore800();
-        $this->migrate();
-
-        // "Admin Setting": the ones used most first
-        $expected = [];
-        foreach (MenuArranger::LAYOUT as [$group, $items]) {
-            if ($group === 'admin') {
-                foreach ($items as [$type, $name]) {
-                    $expected[] = $name;
-                }
-            }
-        }
-        $children = $this->children('admin');
-        $this->assertSame(array_values(array_intersect($expected, $children)), array_values(array_intersect($children, $expected)));
-        $this->assertSame(['system', 'feature', 'plugin', 'appearance', 'backup'], array_slice($children, 0, 5));
-
-        foreach (static::NEW_TITLES as $name => $title) {
-            $this->assertSame($title, $this->row('system', $name)->title ?? null, $name);
-        }
-        $this->assertSame('fa-id-card-o', $this->row('system', 'guests')->icon ?? null);
-        $this->assertSame('fa-floppy-o', $this->row('system', 'backup')->icon ?? null);
-        $this->assertSame('fa-pause', $this->row('system', 'maintenance')->icon ?? null);
-        $this->assertSame('fa-user-circle', $this->row('parent_node', 'admin_user')->icon ?? null);
-
-        // the pages of every day out of the settings
-        $trash = $this->row('system', 'trash');
-        $this->assertSame(0, intval($trash->parent_id ?? -1));
-        $this->assertSame(MenuArranger::TOP_ORDERS['trash'], intval($trash->order ?? 0));
-        $safety = $this->row('custom', 'safety_check');
-        $this->assertSame(0, intval($safety->parent_id ?? -1));
-        $this->assertSame(SafetyCheckInstaller::TOP_ORDER, intval($safety->order ?? 0));
-        $this->assertSame('安否確認', $safety->title ?? null);
-
-        // again: nothing more
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-    }
-
-    public function testTheSafetyCheckGoesToTheGroupHr(): void
-    {
-        $this->makeSiteBefore800();
-        $hr = intval(\Exceedone\Exment\Model\Menu::groupParentId('hr'));
-        $this->migrate();
-        $this->assertSame($hr, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
-    }
-
-    public function testWhatTheAdministratorChangedStays(): void
-    {
-        $this->makeSiteBefore800();
-        $admin = $this->groupId('admin');
-        $master = $this->groupId('master');
-
-        // a name and an icon of their own
-        DB::table('admin_menu')->where('id', $this->systemRow('meili_setting')->id)->update(['title' => '検索のサーバー']);
-        DB::table('admin_menu')->where('id', $this->systemRow('guests')->id)->update(['icon' => 'fa-handshake-o']);
-        // "Plugin" before "Feature Management"
-        DB::table('admin_menu')->where('id', $this->systemRow('plugin')->id)->update(['order' => 2]);
-        DB::table('admin_menu')->where('id', $this->systemRow('feature')->id)->update(['order' => 3]);
-        // the trash and the safety check where they wanted them
-        DB::table('admin_menu')->where('id', $this->systemRow('trash')->id)->update(['parent_id' => $master, 'order' => 9]);
-        DB::table('admin_menu')->where('menu_type', 'custom')->where('menu_name', 'safety_check')->update(['parent_id' => $master, 'order' => 10]);
-        $children = DB::table('admin_menu')->where('parent_id', $admin)->orderBy('order')->orderBy('id')->pluck('id')->all();
-
-        $this->migrate();
-
-        $this->assertSame('検索のサーバー', $this->row('system', 'meili_setting')->title ?? null);
-        $this->assertSame('fa-handshake-o', $this->row('system', 'guests')->icon ?? null);
-        $this->assertSame($children, DB::table('admin_menu')->where('parent_id', $admin)->orderBy('order')->orderBy('id')->pluck('id')->all(), 'the order they gave');
-        $this->assertSame($master, intval($this->row('system', 'trash')->parent_id ?? 0));
-        $this->assertSame($master, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
-        // what they did not change has the new name
-        $this->assertSame('ログインの設定', $this->row('system', 'login_setting')->title ?? null);
-    }
-
-    public function testAMenuOfTheSiteAmongTheSettingsKeepsTheOrder(): void
-    {
-        $this->makeSiteBefore800();
-        $admin = $this->groupId('admin');
-        DB::table('admin_menu')->insert([
-            'parent_id' => $admin, 'order' => 2, 'title' => 'Tenant settings', 'icon' => 'fa-building', 'uri' => 'tenant-settings',
-            'menu_type' => 'custom', 'menu_name' => 'tenant-settings', 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
-        ]);
-        DB::table('admin_menu')->where('parent_id', $admin)->where('order', '>=', 2)->where('menu_name', '<>', 'tenant-settings')->update(['order' => DB::raw('`order` + 1')]);
-        $children = DB::table('admin_menu')->where('parent_id', $admin)->where('menu_type', '<>', 'custom')->orderBy('order')->orderBy('id')->pluck('id')->all();
-
-        $this->migrate();
-
-        $this->assertSame($children, DB::table('admin_menu')->where('parent_id', $admin)->where('menu_type', '<>', 'custom')->orderBy('order')->orderBy('id')->pluck('id')->all());
-        // the names still change
-        $this->assertSame('全文検索の設定', $this->row('system', 'meili_setting')->title ?? null);
-    }
-
-    public function testASiteWithTheGroupsOf800MovesOnlyTheTrash(): void
-    {
-        // a site made with 8.0.0 before this: the trash in "Tools"
-        $tools = $this->groupId('admin_tools');
-        $this->assertNotNull($tools);
-        DB::table('admin_menu')->where('id', $this->systemRow('trash')->id)->update(['parent_id' => $tools, 'order' => 5]);
-        $admin = DB::table('admin_menu')->where('parent_id', $this->groupId('admin'))->where('menu_type', 'system')->orderBy('order')->orderBy('id')->pluck('id')->all();
-
-        $this->migrate();
-
-        $this->assertSame(0, intval($this->row('system', 'trash')->parent_id ?? -1));
-        $this->assertSame($admin, DB::table('admin_menu')->where('parent_id', $this->groupId('admin'))->where('menu_type', 'system')->orderBy('order')->orderBy('id')->pluck('id')->all());
-    }
-
-    /**
-     * Puts the menus of a group in this order (ids), numbered from 1.
-     *
-     * @param int[] $ids
-     */
-    protected function putInOrder(array $ids): void
-    {
-        $order = 1;
-        foreach ($ids as $id) {
-            DB::table('admin_menu')->where('id', $id)->update(['order' => $order++]);
-        }
-    }
-
-    /**
-     * @return int[] the ids of the menus of the group, in their order
-     */
-    protected function childIds(int $parent): array
-    {
-        return DB::table('admin_menu')->where('parent_id', $parent)->orderBy('order')->orderBy('id')->pluck('id')->map(function ($id) {
-            return intval($id);
-        })->all();
-    }
-
-    /**
-     * The safety check right after its settings in "Admin Setting" (as on ex1task).
-     */
-    protected function putSafetyCheckNextToItsSettings(int $admin): int
-    {
-        $safety = intval($this->row('custom', 'safety_check')->id ?? 0);
-        $setting = intval($this->systemRow('safety_check_setting')->id);
-        $ids = [];
-        foreach ($this->childIds($admin) as $id) {
-            if ($id === $safety) {
-                continue;
-            }
-            $ids[] = $id;
-            if ($id === $setting) {
-                $ids[] = $safety;
-            }
-        }
-        $this->putInOrder($ids);
-        return $safety;
-    }
-
-    public function testTheSafetyCheckNextToItsSettingsStays(): void
-    {
-        $this->makeSiteBefore800();
-        $admin = intval($this->groupId('admin'));
-        $safety = $this->putSafetyCheckNextToItsSettings($admin);
-        $children = $this->childIds($admin);
-
-        $this->migrate();
-
-        $this->assertSame($admin, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
-        // and "Admin Setting" keeps the order they gave (the two side by side)
-        $this->assertSame($children, $this->childIds($admin));
-        $ids = $this->childIds($admin);
-        $position = array_search(intval($this->systemRow('safety_check_setting')->id), $ids, true);
-        $this->assertIsInt($position);
-        $this->assertSame($safety, $ids[$position + 1] ?? null);
-
-        // again: nothing more
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-    }
-
-    public function testTheSafetyCheckFirstInTheGroupStays(): void
-    {
-        $this->makeSiteBefore800();
-        $admin = intval($this->groupId('admin'));
-        $safety = intval($this->row('custom', 'safety_check')->id ?? 0);
-        $this->putInOrder(array_merge([$safety], array_values(array_diff($this->childIds($admin), [$safety]))));
-
-        $this->migrate();
-
-        $this->assertSame($admin, intval($this->row('custom', 'safety_check')->parent_id ?? 0));
-    }
-
-    /**
-     * A safety check without a menu_name (made again by hand, as on ex1task): found by its page.
-     */
-    public function testASafetyCheckWithoutAMenuName(): void
-    {
-        $this->makeSiteBefore800();
-        $admin = intval($this->groupId('admin'));
-        $safety = $this->putSafetyCheckNextToItsSettings($admin);
-        DB::table('admin_menu')->where('id', $safety)->update(['menu_name' => null, 'title' => '安否確認', 'uri' => 'safety_check']);
-        $children = $this->childIds($admin);
-
-        // next to its settings: it stays, and so does the order of the group
-        $this->migrate();
-        $this->assertSame($admin, intval(DB::table('admin_menu')->where('id', $safety)->value('parent_id')));
-        $this->assertSame($children, $this->childIds($admin));
-
-        // at the end, where Exment puts it: it goes to the top
-        $this->putInOrder(array_merge(array_values(array_diff($this->childIds($admin), [$safety])), [$safety]));
-        $this->migrate();
-        $this->assertSame(0, intval(DB::table('admin_menu')->where('id', $safety)->value('parent_id')));
-        $this->assertSame(SafetyCheckInstaller::TOP_ORDER, intval(DB::table('admin_menu')->where('id', $safety)->value('order')));
-    }
-
-    public function testTheTrashInDataAndScreensArrangedByHandStays(): void
-    {
-        // "Appearance" (of "Admin Setting" in the layout) put in "Data & screens" with the trash (as on ex1task)
-        $this->makeSiteBefore800();
-        $data = intval($this->groupId('admin_data'));
-        DB::table('admin_menu')->where('id', $this->systemRow('appearance')->id)->update(['parent_id' => $data, 'order' => 40]);
-        $children = $this->childIds($data);
-
-        $this->migrate();
-
-        $this->assertSame($data, intval($this->row('system', 'trash')->parent_id ?? 0));
-        $this->assertSame($children, $this->childIds($data));
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-    }
-
-    public function testTheTrashPutBeforeTheMenusOfTheGroupStays(): void
-    {
-        $this->makeSiteBefore800();
-        $data = intval($this->groupId('admin_data'));
-        $trash = intval($this->systemRow('trash')->id);
-        $this->putInOrder(array_merge([$trash], array_values(array_diff($this->childIds($data), [$trash]))));
-
-        $this->migrate();
-
-        $this->assertSame($data, intval($this->row('system', 'trash')->parent_id ?? 0));
-    }
-
-    public function testAdminSettingInAnOrderOfTheirOwnStays(): void
-    {
-        // only menus of Exment, but two of them (not among the first six) swapped
-        $this->makeSiteBefore800();
-        $admin = intval($this->groupId('admin'));
-        $meili = intval($this->systemRow('meili_setting')->id);
-        $setting = intval($this->systemRow('safety_check_setting')->id);
-        $ids = $this->childIds($admin);
-        $i = array_search($meili, $ids, true);
-        $j = array_search($setting, $ids, true);
-        $this->assertIsInt($i);
-        $this->assertIsInt($j);
-        [$ids[$i], $ids[$j]] = [$ids[$j], $ids[$i]];
-        $this->putInOrder($ids);
-        $children = array_values(array_diff($this->childIds($admin), [intval($this->row('custom', 'safety_check')->id ?? 0)]));
-
-        $this->migrate();
-
-        $this->assertSame($children, $this->childIds($admin));
-        // what Exment left as it was still changes
-        $this->assertSame(0, intval($this->row('system', 'trash')->parent_id ?? -1));
-        $this->assertSame(0, intval($this->row('custom', 'safety_check')->parent_id ?? -1));
-        $this->assertSame('全文検索の設定', $this->row('system', 'meili_setting')->title ?? null);
     }
 }

@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Schema;
 return new class extends Migration
 {
     /**
-     * The automations (ISS00165): their menu in "Admin Setting" of an installed site, right after
-     * "Failed mails and queue" (a new site gets it from the system template). Who sees it: the
+     * The automations (ISS00165): their menu in "Admin Setting" of an installed site, at the
+     * end: no other menu moves (a new site gets it from the system template). Who sees it: the
      * system administrators (Auth\Permission, "automations"), and only when the feature is used
      * (Features, "automations": hidden while it is off, as it is at first).
      *
@@ -42,8 +42,6 @@ return new class extends Migration
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        // right after "Failed mails and queue"
-        \Exceedone\Exment\Model\Menu::placeSystemMenuAfter('automations', 'mail_queue');
     }
 
     /**
