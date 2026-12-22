@@ -115,4 +115,42 @@ class StorageLetterCaseTest extends FeatureTestBase
         FilterValue::apply($query, $column, ['in' => ['ABC']]);
         $this->assertSame([0, 1, 2, 8], $this->rows($ids, $query));
     }
+
+    /**
+     * The other ways a plugin uses the key (CustomColumn::getQueryKey()): the answers of a JSON table. Not here: pluck()
+     * of the key of a column without the search index, which Laravel cannot do for `value->column` either (it looks for a
+     * column of the answer with the name of the key).
+     */
+    #[DataProvider('kinds')]
+    public function testTheOtherWaysToUseTheKey(string $kind): void
+    {
+        [$table, $ids] = $this->filled($kind);
+        $db = getDBTableName($table);
+        [$plain, $choice, $searched] = array_map(fn ($name) => $this->column($table, $name)->getQueryKey(), ['plain', 'choice', 'searched']);
+        $query = fn () => $table->getValueModel()->query();
+        $base = fn () => DB::table($db);
+        $this->assertSame('abc', $base()->orderBy('id')->value($plain));
+        $this->assertSame(self::TEXTS, $base()->orderBy('id')->select([$plain])->get()->map(fn ($row) => array_values((array)$row)[0])->all());
+        $this->assertSame(self::TEXTS, $base()->orderBy('id')->pluck("$db.$plain as x")->all());
+        $this->assertSame([8, 7], [$query()->count($plain), $query()->distinct()->count($plain)]);
+        $this->assertSame(['ABC', 'ä'], [$base()->min($plain), $base()->max("$db.$plain")]);
+        $this->assertSame([1, 2, 4], $this->rows($ids, $query()->where($plain, '<', 'a')));
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7], $this->rows($ids, $query()->where(fn ($q) => $q->where($plain, '<>', 'abc')->orWhereNull($plain))));
+        $this->assertSame([1, 2, 3, 4, 5, 6], $this->rows($ids, $query()->whereNotIn($plain, ['abc'])));
+        $this->assertSame([3, 4, 5, 6], $this->rows($ids, $query()->whereNotIn($searched, ['abc'])));
+
+        // two columns: both without the search index, and one with it
+        $this->assertSame([0, 1, 2, 3, 4, 5, 6, 8], $this->rows($ids, $query()->whereColumn($plain, $choice)));
+        $first = intval(array_search(0, $ids, true));
+        $base()->where('id', $first)->update([$searched === 'column_' . $this->column($table, 'searched')->suuid ? 'value->searched' : $searched => 'ABC']);
+        $this->assertSame([0, 1, 2, 3, 4, 5, 6, 8], $this->rows($ids, $query()->whereColumn($searched, $plain)), 'the search index decides');
+        $this->assertSame([0, 1, 2, 3, 4, 5, 6, 8], $this->rows($ids, $query()->whereColumn("$db.$plain", '=', "$db.$searched")), 'the search index decides');
+
+        // a join: abc 2 x 2, the other six once
+        $this->assertSame(10, $base()->join("$db as z", "z.$plain", '=', "$db.$choice")->count());
+        $this->assertSame(1, $base()->join("$db as z", "z.$plain", '=', "$db.$plain")->where("z.$plain", 'ABC')->count());
+        // a subquery
+        $this->assertSame([1], $this->rows($ids, $query()->whereIn($plain, fn ($sub) => $sub->select($choice)->from($db)->where($choice, 'ABC'))));
+        $this->assertSame([0, 8], $this->rows($ids, $query()->whereIn('id', $query()->where($plain, 'abc')->select('id'))));
+    }
 }
