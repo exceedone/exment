@@ -41,11 +41,24 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, (isset($connection) ? $connection . ':' : '') . $table);
         return static::kept($key, 'columns:' . $table, $connection, function () use ($table, $connection) {
-            return static::readWhileAltered(
+            return static::knownOrNull(static::readWhileAltered(
                 fn (): array => DB::connection($connection)->getSchemaBuilder()->getColumnListing($table),
                 fn (): bool => static::hasTable($table, $connection)
-            );
+            ), $table, $connection);
         });
+    }
+
+    /**
+     * $listing, or null (kept(): not remembered) when it is empty although the table is there - the schema did not tell
+     * (readWhileAltered()). Every table of Exment has columns and a primary key, so nothing is asked twice for it.
+     *
+     * @template T
+     * @param array<int, T> $listing
+     * @return array<int, T>|null
+     */
+    private static function knownOrNull(array $listing, string $table, ?string $connection = null): ?array
+    {
+        return count($listing) === 0 && static::hasTable($table, $connection) ? null : $listing;
     }
 
     /** How often a listing that came empty is read again, and the pause between, in milliseconds (readWhileAltered()). */
@@ -97,8 +110,12 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'collations:' . $table);
         $pairs = static::kept($key, 'collations:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
             $out = [];
-            foreach (static::columnsOf($table) as $c) {
+            foreach ($columns as $c) {
                 if (!empty($c['collation'])) {
                     $out[] = strval($c['name']) . '=' . strval($c['collation']);
                 }
@@ -133,7 +150,8 @@ final class SchemaColumns
                     $out[strtolower(strval($first))] = true;
                 }
             }
-            return array_keys($out);
+            // no wait here: "no index" for a moment makes a search slower, nothing fails
+            return static::knownOrNull(array_keys($out), $table);
         });
     }
 
@@ -147,8 +165,12 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'generated_typed:' . $table);
         return static::kept($key, 'generated_typed:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
             $out = [];
-            foreach (static::columnsOf($table) as $c) {
+            foreach ($columns as $c) {
                 if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
                     $out[] = strval($c['name']);
                 }
@@ -205,12 +227,13 @@ final class SchemaColumns
     /**
      * A listing kept for the request and, under the version of the schema, in the cache store.
      *
-     * @param \Closure(): array<mixed> $read
+     * @param \Closure(): (array<mixed>|null) $read null: the schema did not tell, nothing is remembered (knownOrNull())
      * @return array<int, string>
      */
     private static function kept(string $requestKey, string $what, ?string $connection, \Closure $read): array
     {
-        $listing = System::requestSession($requestKey, function () use ($what, $connection, $read) {
+        $known = true;
+        $listing = System::requestSession($requestKey, function () use ($what, $connection, $read, &$known) {
             $version = static::version();
             $storeKey = isset($version) ? static::storeKey($version, $what, $connection) : null;
             if (isset($storeKey)) {
@@ -224,9 +247,11 @@ final class SchemaColumns
                 }
             }
 
-            $listing = array_values(array_map('strval', $read()));
+            $found = $read();
+            $known = is_array($found);
+            $listing = array_values(array_map('strval', $found ?? []));
 
-            if (isset($storeKey)) {
+            if ($known && isset($storeKey)) {
                 try {
                     System::keptStore()->put($storeKey, $listing, Define::CACHE_CLEAR_MINUTE);
                 } catch (\Throwable $e) {
@@ -235,6 +260,9 @@ final class SchemaColumns
             }
             return $listing;
         });
+        if (!$known) {
+            System::clearRequestSession($requestKey);
+        }
         return is_array($listing) ? $listing : [];
     }
 
