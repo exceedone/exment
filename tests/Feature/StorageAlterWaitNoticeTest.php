@@ -113,6 +113,28 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         $this->assertNull(AlterWaitNotice::message($table), 'a small table');
     }
 
+    /** The search index of a long text turned on: its sort column keeps the text, and MariaDB before 11.2 holds the saves for it */
+    public function testTheSearchIndexOfALongTextIsToldWhereItHoldsTheSaves(): void
+    {
+        $table = $this->table(StorageState::CLEANED, false);
+        $column = \Exceedone\Exment\Model\CustomColumn::getEloquent('title', $table);
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $column);
+        $version = strval(DB::selectOne('select version() as v')->v ?? '');
+        $told = PhysicalSchemaManager::driverFamily() === 'mariadb' && version_compare($version, '11.2', '<');
+        $this->assertSame($told, AlterWaitNotice::searchMessage($table) !== null);
+        $edit = strval($this->get(admin_url('column/' . $table->table_name . '/' . $column->id . '/edit'))->assertOk()->getContent());
+        $this->assertSame($told, strpos($edit, 'id="exment-alter-wait-search" data-types="text"') !== false);
+        $this->assertStringNotContainsString('id="exment-alter-wait"', $edit, 'a column is added and deleted at once');
+        $this->assertTrue(AlterWaitNotice::searchAddsColumn($column));
+
+        $column->setOption('index_enabled', '1');
+        $column->save();
+        $table = $this->fresh($table->table_name);
+        $this->assertNull(AlterWaitNotice::of($table), 'also with the sort column: it is stored on MariaDB');
+        $this->assertFalse(AlterWaitNotice::searchAddsColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('title', $table)));
+        $this->assertNull(AlterWaitNotice::searchMessage($this->table(StorageState::PHYSICAL_READ, true)), 'a table with the copy: a virtual column, at once');
+    }
+
     public function testTheSecondsGrowWithTheRecords(): void
     {
         $seconds = new \ReflectionMethod(AlterWaitNotice::class, 'seconds');

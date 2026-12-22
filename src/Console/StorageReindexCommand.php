@@ -82,6 +82,7 @@ class StorageReindexCommand extends Command
             if ($schema->dropNeedlessIndexColumns($table)) {
                 $this->line('  the empty index columns: dropped');
             }
+            $schema->makeSortColumnsAtOnce($table);
             if (boolval($this->option('make-room'))) {
                 $this->line('  the columns without the search index: ' . ($schema->typedColumnsAsText($table, false) ? 'changed to mediumtext' : 'nothing to change'));
             }

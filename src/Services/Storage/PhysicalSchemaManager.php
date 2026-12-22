@@ -1069,6 +1069,7 @@ class PhysicalSchemaManager
         $name = PhysicalNaming::stagingColumn($column);
         try {
             $this->addValueOriginalColumn($db_table_name);
+            $this->refuseOverThePage($table, $name, PhysicalColumnType::inRowBytes((string)PhysicalColumnType::creationType($column)), (string)$column->column_name);
             $this->withRoom($table, function () use ($db_table_name, $name, $type, $column) {
                 $this->addStagingColumn($db_table_name, $name, $type, (string)PhysicalColumnType::creationType($column));
             });
@@ -1082,6 +1083,30 @@ class PhysicalSchemaManager
             $this->forgetColumnListing($db_table_name);
         }
         return $name;
+    }
+
+    /**
+     * MariaDB lets a table have more columns than a record can fill: a record has 8,126 bytes in its page, a text takes up to
+     * 40 of them, and a save with more is refused ("Row size too large", 1118) - after months, when a record is full. MySQL
+     * refuses the column. So the column is refused here too, as when many are made at once (checkLimits()).
+     *
+     * @throws StorageConversionException
+     */
+    private function refuseOverThePage(CustomTable $table, string $name, int $bytes, string $column): void
+    {
+        if (static::driverFamily() !== 'mariadb') {
+            return;
+        }
+        $live = DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table));
+        if (in_array($name, array_column($live, 'name'), true)) {
+            return;
+        }
+        $stored = array_filter($live, fn ($c) => !static::isVirtualGenerated($c));
+        $all = (int)ceil(array_sum(array_map(fn ($c) => static::innodbInRowBytesOf($c), $stored)) + $bytes + (count($stored) + 1) * 0.5);
+        if ($all > static::innodbInRowLimit()) {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['column' => $column,
+                'technical' => "a full record would have $all bytes in its page, the limit is " . static::innodbInRowLimit()]);
+        }
     }
 
     /**
@@ -1197,7 +1222,7 @@ class PhysicalSchemaManager
         if ($this->liveColumn($db_table_name, PhysicalNaming::stagingColumn($column)) === null || ($live !== null && empty($live['generation']))) {
             return false;
         }
-        if ($live !== null && PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+        if ($live !== null && PhysicalTextSearch::isSortColumnOfNow($live)) {
             // stopped between the column and its index (a lock wait that ended, a killed process): the index alone
             if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, "index_$name")) {
                 return false;
@@ -1207,6 +1232,58 @@ class PhysicalSchemaManager
         }
         $this->addIndexColumnDdl($table, $column);
         return true;
+    }
+
+    /**
+     * The sort columns of a table that are not as sortColumnDefinition() makes them now, all in one ALTER TABLE: with STORED
+     * columns (MariaDB) each ALTER TABLE copies the table. Fewer than two: nothing is done, ensureSortColumn() does it. A
+     * refusal is logged, and ensureSortColumn() tries one after the other.
+     */
+    public function makeSortColumnsAtOnce(CustomTable $table): void
+    {
+        if (!PhysicalTextSearch::sortColumnStored()) {
+            return;
+        }
+        $db_table_name = getDBTableName($table);
+        $grammar = DB::connection()->getQueryGrammar();
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), null, 'name');
+        $drop = [];
+        $add = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            if (!self::sortColumnFromTyped($table, $column) || !isset($live[PhysicalNaming::stagingColumn($column)])) {
+                continue;
+            }
+            if (isset($live[$name])) {
+                if (empty($live[$name]['generation']) || PhysicalTextSearch::isSortColumnOfNow($live[$name])) {
+                    continue;
+                }
+                $drop[] = $name;
+            }
+            $add[] = 'ADD COLUMN ' . PhysicalTextSearch::sortColumnDefinition($column);
+            $add[] = 'ADD INDEX ' . $grammar->wrap("index_$name") . ' (' . $grammar->wrap($name) . ')';
+        }
+        if (count($add) < 4) {
+            return;
+        }
+        try {
+            if (count($drop) > 0) {
+                // virtual: at once, the index of a column goes with it
+                DdlLockTimeout::run(function () use ($db_table_name, $drop) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($drop) {
+                        $blueprint->dropColumn($drop);
+                    });
+                });
+            }
+            DdlLockTimeout::run(function () use ($grammar, $db_table_name, $add) {
+                DB::statement('ALTER TABLE ' . $grammar->wrapTable($db_table_name) . ' ' . implode(', ', $add));
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            \Illuminate\Support\Facades\Log::info("storage: the sort columns of table {$table->id} were not made at once (" . static::dbErrorCode($ex) . ')');
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
     }
 
     /**

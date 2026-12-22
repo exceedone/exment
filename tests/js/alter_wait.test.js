@@ -85,3 +85,16 @@ test('no question: a page without the notice, another form, a column that stays 
     assert.equal(w.asked.length, 0);
     assert.equal(w.sent(), 3);
 });
+
+test('the search index of a long text: asked when it is turned on, for the types of the page', options, async () => {
+    const w = start();
+    const search = '<div id="exment-alter-wait-search" data-types="text textarea" data-title="t" data-confirm="OK" data-cancel="Cancel">search</div>';
+    const column = (type, on) => `<form><input type="hidden" name="column_type" value="${type}"><input type="hidden" name="options[index_enabled]" value="${on}"><button type="submit">save</button></form>`;
+    for (const [type, on, asks] of [['text', '1', 1], ['text', '0', 0], ['integer', '1', 0], ['textarea', '1', 1]]) {
+        w.asked.length = 0;
+        w.page(search + column(type, on));
+        await w.save();
+        assert.equal(w.asked.length, asks, type + ' ' + on);
+    }
+    assert.equal(w.sent(), 4);
+});

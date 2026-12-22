@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\SchemaColumns;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StorageDefaults;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -135,6 +136,7 @@ class StorageRowRoomTest extends FeatureTestBase
         $key = $this->column($column, $table)->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
         $out['group'] = $table->getValueQuery()->toBase()->select("$key as g")->selectRaw('count(*) as c')->groupBy($key)->get()->map(fn ($r) => strval($r->g) . ':' . $r->c)->sort()->values()->all();
         $out['import'] = array_keys($table->getMatchedCustomValues(['完了', 'Done', 'なし'], "value.$column"));
+        sort($out['import']); // which are found: the order is the one the database reads them in
         return $out;
     }
 
@@ -301,5 +303,108 @@ class StorageRowRoomTest extends FeatureTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertTrue(hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($this->column('c24', $table))));
         $this->assertSame($expected, [$this->answers($table, 'c1'), $this->answers($table, 'c24')]);
+    }
+
+    /** @return array<string, string> the generated columns of the table => stored or virtual */
+    private function generated(CustomTable $table): array
+    {
+        $out = [];
+        foreach (\Illuminate\Support\Facades\DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table)) as $c) {
+            if (!empty($c['generation'])) {
+                $out[$c['name']] = strval($c['generation']['type']);
+            }
+        }
+        return $out;
+    }
+
+    /** The column a long text is sorted by: stored on MariaDB (a column is added to a large table at once then), virtual on MySQL */
+    public function testTheSortColumnIsStoredOnMariaDb(): void
+    {
+        $kind = PhysicalSchemaManager::driverFamily() === 'mariadb' ? 'stored' : 'virtual';
+        $table = $this->import(StorageMode::PHYSICAL, [['title', ColumnType::TEXT, ['index_enabled' => '1']], ['choice', ColumnType::SELECT, self::CHOICES]]);
+        $name = PhysicalNaming::virtualColumn($this->column('title', $table));
+        $this->assertSame([$name => $kind], $this->generated($table));
+        foreach (['完了', 'Done', null, '作業中 😀', '完了'] as $text) {
+            $table->getValueModel()->setValue(['title' => $text, 'choice' => $text])->save();
+        }
+        $before = $this->answers($table, 'title');
+        if ($kind === 'stored') {
+            // the database refuses this when it would copy the table
+            $db = \Illuminate\Support\Facades\DB::connection()->getQueryGrammar()->wrapTable(getDBTableName($table));
+            \Illuminate\Support\Facades\DB::statement("alter table $db add column zz_try mediumtext null, algorithm=instant");
+            \Illuminate\Support\Facades\DB::statement("alter table $db drop column zz_try, algorithm=instant");
+        }
+
+        // turned off and on again, and a table of a release candidate (virtual): exment:update makes it as now
+        $column = $this->column('title', $table);
+        $column->setOption('index_enabled', '0');
+        $column->save();
+        $this->assertSame([], $this->generated($this->fresh($table->table_name)));
+        config(['exment.storage_sort_column_stored' => false]);
+        $column = $this->column('title', $this->fresh($table->table_name));
+        $column->setOption('index_enabled', '1');
+        $column->save();
+        $table = $this->fresh($table->table_name);
+        $this->assertSame([$name => 'virtual'], $this->generated($table));
+        $this->assertSame($before, $this->answers($table, 'title'));
+        config(['exment.storage_sort_column_stored' => true]);
+        $indexer = app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class);
+        $this->assertNotContains($table->table_name, $indexer->makeSortColumnsOnUpdate(2), 'too large to change by itself: it works on, nobody is told');
+        $this->assertSame([$name => 'virtual'], $this->generated($this->fresh($table->table_name)));
+        $this->assertNotContains($table->table_name, $indexer->makeSortColumnsOnUpdate());
+        $table = $this->fresh($table->table_name);
+        $this->assertSame([$name => $kind], $this->generated($table));
+        $this->assertTrue(SchemaColumns::leadsIndex(getDBTableName($table), $name));
+        $this->assertSame($before, $this->answers($table, 'title'));
+        $this->assertNotContains($table->table_name, $indexer->dropNeedlessIndexColumnsOnUpdate(), 'it is needed');
+    }
+
+    /** Three texts of a table of a release candidate: exment:storage-reindex makes their sort columns in one ALTER TABLE */
+    public function testTheSortColumnsAreMadeAtOnce(): void
+    {
+        config(['exment.storage_sort_column_stored' => false]);
+        $on = ['index_enabled' => '1'];
+        $table = $this->import(StorageMode::PHYSICAL, [['a', ColumnType::TEXT, $on], ['b', ColumnType::TEXTAREA, $on], ['c', ColumnType::URL, $on]]);
+        $table->getValueModel()->setValue(['a' => 'x', 'b' => 'y', 'c' => 'z'])->save();
+        config(['exment.storage_sort_column_stored' => true]);
+        $added = [];
+        \Illuminate\Support\Facades\DB::listen(function ($query) use (&$added) {
+            if (preg_match('/^alter table .*generated always/is', $query->sql) === 1) {
+                $added[] = substr_count(strtolower($query->sql), ' stored');
+            }
+        });
+        $this->assertSame(0, \Artisan::call('exment:storage-reindex', ['table' => $table->table_name]));
+        $isMariaDb = PhysicalSchemaManager::driverFamily() === 'mariadb';
+        $this->assertSame($isMariaDb ? [3] : [], $added);
+        $this->assertSame($isMariaDb ? ['stored'] : ['virtual'], array_values(array_unique($this->generated($this->fresh($table->table_name)))));
+        foreach (['a', 'b', 'c'] as $name) {
+            $this->assertTrue(SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::virtualColumn($this->column($name, $table))), $name);
+        }
+    }
+
+    /** A table takes no more columns than a full record can hold: also on MariaDB, which would add the column and refuse the record */
+    public function testEveryColumnOfAFullTableCanBeFilled(): void
+    {
+        $table = $this->import(StorageMode::PHYSICAL, array_map(fn ($i) => ["c$i", ColumnType::SELECT, self::CHOICES], range(1, 185)));
+        $refused = null;
+        for ($i = 186; $i <= 215 && $refused === null; $i++) {
+            try {
+                CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => "c$i", 'column_view_name' => "c$i", 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES]);
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $refused = $ex;
+            }
+        }
+        $this->assertNotNull($refused, 'more columns than a record can hold');
+        $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused->reason());
+        $table = $this->fresh($table->table_name);
+        $names = $table->custom_columns()->pluck('column_name')->all();
+        $this->assertGreaterThan(185, count($names));
+        // 13 characters: 39 bytes, the most that stays in the page
+        $values = array_fill_keys($names, str_repeat('長', 13));
+        $model = $table->getValueModel();
+        $model->setValue($values)->save();
+        $found = $this->fresh($table->table_name)->getValueQuery()->where('id', $model->id)->first();
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $found);
+        $this->assertSame($values['c1'], $found->getValue($names[count($names) - 1], \Exceedone\Exment\Enums\ValueType::PURE_VALUE));
     }
 }

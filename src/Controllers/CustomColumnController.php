@@ -87,6 +87,10 @@ class CustomColumnController extends AdminControllerTableBase
             return;
         }
         $this->tellTheWait($content, true);
+        $column = CustomColumn::getEloquent($id);
+        if ($column instanceof CustomColumn && AlterWaitNotice::searchAddsColumn($column)) {
+            $this->tellTheWaitOfSearch($content, [strval($column->column_type)]);
+        }
         return parent::edit($request, $content, $tableKey, $id);
     }
 
@@ -132,7 +136,24 @@ class CustomColumnController extends AdminControllerTableBase
             return;
         }
         $this->tellTheWait($content, false);
+        $this->tellTheWaitOfSearch($content, \Exceedone\Exment\Services\Storage\PhysicalColumnType::longTextTypes());
         return parent::create($request, $content);
+    }
+
+    /**
+     * MariaDB, a large table: the others wait with their saves while the search index of a long text is made
+     * (AlterWaitNotice::searchMessage()). Asked when the form is sent with it turned on (alter-wait.js).
+     *
+     * @param array<int, string> $types the column types it is so for
+     */
+    protected function tellTheWaitOfSearch(Content $content, array $types): void
+    {
+        $message = AlterWaitNotice::searchMessage($this->custom_table);
+        if ($message !== null) {
+            $content->row('<div class="callout callout-warning" id="exment-alter-wait-search" data-types="' . esc_html(implode(' ', $types))
+                . '" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title')) . '" data-confirm="' . esc_html(trans('admin.confirm'))
+                . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
+        }
     }
 
     /**
