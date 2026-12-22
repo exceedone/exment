@@ -429,6 +429,10 @@ class StorageValuePathTest extends FeatureTestBase
         $writes['the whole value'] = fn ($q) => $q->where('id', 1)->update(['value' => json_encode(['text' => 'W', 'qty' => 4, 'tags' => ['a'], 'unknown' => 1] + $all)]);
         $writes['the whole value as an array'] = fn ($q) => $q->where('id', 1)->update(['value' => ['text' => '日本', 'qty' => 4] + $all]);
         $writes['the whole value, with the name of the table'] = fn ($q, $db) => $q->where('id', 1)->update(["$db.value" => json_encode(['text' => 'W'] + $all)]);
+        $writes['null for the whole value'] = fn ($q) => $q->where('id', 1)->update(['value' => null]);
+        $writes['null for every row'] = fn ($q) => $q->update(['value' => null]);
+        $writes['a Stringable'] = fn ($q) => $q->where('id', 1)->update(['value' => \Illuminate\Support\Str::of(strval(json_encode(['text' => 'S'] + $all)))]);
+        $writes['a Stringable for a column'] = fn ($q) => $q->where('id', 1)->update(['value->text' => \Illuminate\Support\Str::of('S')]);
         $writes['the whole value of a row without values'] = fn ($q) => $q->where('id', 7)->update(['value' => '{"text":"W"}']);
         $this->assertSameWrites($writes);
 
@@ -540,6 +544,7 @@ class StorageValuePathTest extends FeatureTestBase
             'insertGetId' => function ($q) use ($row) {
                 $this->assertEquals(54, $q->insertGetId(['id' => 54, 'suuid' => 'g', 'value' => $row]));
             },
+            'a Stringable' => fn ($q) => $q->insert(['id' => 56, 'suuid' => 's', 'value' => \Illuminate\Support\Str::of($row)]),
             'insertOrIgnore' => function ($q) {
                 $this->assertSame(1, $q->insertOrIgnore([['id' => 1, 'suuid' => 'x', 'value' => '{"text":"no"}'], ['id' => 55, 'suuid' => 'y', 'value' => '{"text":"yes"}']]));
             },
@@ -700,6 +705,138 @@ class StorageValuePathTest extends FeatureTestBase
         }
     }
 
+    /** On a table with the copy, a whole row read, changed in its JSON and written back changes both sides. */
+    public function testAWholeRowWrittenBackIsNotTakenForASave(): void
+    {
+        foreach ($this->tables() as $kind => $table) {
+            $db = getDBTableName($table);
+            $row = array_filter((array)DB::table($db)->where('id', 1)->first(), fn ($name) => !str_starts_with($name, 'column_'), ARRAY_FILTER_USE_KEY);
+            unset($row['id']);
+            $row['value'] = json_encode((object)array_merge((array)json_decode(strval($row['value']), true), ['text' => 'back', 'qty' => '8']));
+            DB::table($db)->where('id', 1)->update($row);
+            $shown = $this->shown($table)[1];
+            $this->assertSame(['back', '8', 'A-1'], [$shown['text'], strval($shown['qty']), $shown['code']], $kind);
+            $table->getValueModel()->query()->find(1)->setValue('code', 'saved')->save();
+            $this->assertSame('saved', $this->shown($table)[1]['code']);
+        }
+    }
+
+    /** A plugin that writes with the query builder in an event of a save: looked at as any other write. */
+    public function testAWriteInAnEventOfASaveIsLookedAt(): void
+    {
+        foreach ($this->tables() as $kind => $table) {
+            $db = getDBTableName($table);
+            $class = getModelName($table);
+            $refused = 0;
+            $class::updated(function ($row) use ($db, &$refused) {
+                if ($row->id === 1) {
+                    DB::table($db)->where('id', 2)->update(['value->text' => 'by the event']);
+                    try {
+                        DB::table($db)->where('id', 2)->update(['value' => '{"text":"alone"}']);
+                    } catch (StorageConversionException $ex) {
+                        $refused++;
+                    }
+                }
+            });
+            try {
+                $table->getValueModel()->query()->find(1)->setValue('text', 'saved')->save();
+            } finally {
+                $class::flushEventListeners();
+                $class::clearBootedModels();
+            }
+            $shown = $this->shown($table);
+            $this->assertSame('saved', $shown[1]['text'], $kind);
+            $this->assertSame($kind === 'only' ? 1 : 0, $refused, $kind);
+            $this->assertSame($kind === 'only' ? 'by the event' : 'alone', $shown[2]['text'], $kind);
+        }
+    }
+
+    /** The conditions of the caller stay in brackets, and an update of the first rows looks at those only. */
+    public function testTheRowsLookedAtAreTheOnesOfTheUpdate(): void
+    {
+        $table = $this->tables()['only'];
+        $db = getDBTableName($table);
+        $empty = [];
+        for ($i = 0; $i < 700; $i++) {
+            $empty[] = ['id' => 1000 + $i, 'suuid' => 'e' . $i, 'value' => '{}', 'parent_id' => 5];
+        }
+        DB::table($db)->insert($empty);
+        $before = $this->shown($table);
+        // 700 rows that lose nothing, or a row that would
+        try {
+            DB::table($db)->where('parent_id', 5)->orWhere('id', 1)->update(['value' => '{"text":"x"}']);
+            $this->fail('refused');
+        } catch (StorageConversionException $ex) {
+            $this->assertStringContainsString('(row 1)', $ex->getMessage());
+        }
+        $this->assertEquals($before, $this->shown($table));
+        $this->assertSame(700, DB::table($db)->where('parent_id', 5)->orWhere('id', 7)->where('parent_id', 5)->update(['value' => '{"text":"x"}']));
+
+        // the first row of the sort has no value; another row of the condition has
+        $first = fn () => DB::table($db)->whereIn('id', [1, 7])->orderByDesc('id')->limit(1);
+        $this->assertSame(1, $first()->update(['value' => '{"text":"first"}']));
+        $shown = $this->shown($table);
+        $this->assertSame(['first', 'Alpha', 'A-1'], [$shown[7]['text'], $shown[1]['text'], $shown[1]['code']]);
+        try {
+            DB::table($db)->whereIn('id', [1, 7])->orderBy('id')->limit(1)->update(['value' => '{"text":"first"}']);
+            $this->fail('refused');
+        } catch (StorageConversionException $ex) {
+            $this->assertStringContainsString('(row 1)', $ex->getMessage());
+        }
+    }
+
+    /** A date written with slashes, as a save takes it. */
+    public function testADateWithSlashesIsWrittenInTheNormalForm(): void
+    {
+        foreach (['copy', 'only'] as $kind) {
+            $table = $this->tables()[$kind];
+            $db = getDBTableName($table);
+            foreach ([['day', '2027/02/01', '2027-02-01'], ['day', '2027/2/1', '2027-02-01'], ['at', '2027/02/01 10:00', '2027-02-01 10:00:00'], ['at', '2027/2/1', '2027-02-01 00:00:00'], ['day', '2027-2-1', '2027-02-01']] as [$name, $given, $normal]) {
+                DB::beginTransaction();
+                DB::table($db)->where('id', 1)->update(["value->$name" => $given]);
+                $this->assertSame($normal, $this->shown($table)[1][$name], "$given ($kind)");
+                $this->assertSame($normal, DB::table($db)->where('id', 1)->value(PhysicalNaming::stagingColumn(CustomColumn::getEloquent($name, $table))));
+                $this->assertSame([], PublicValueResolver::divergentColumns($table->getValueModel()->query()->find(1)));
+                DB::rollBack();
+            }
+            foreach (['x', '2026-02-30', '2026/13/01', '10:00'] as $no) {
+                try {
+                    DB::table($db)->where('id', 1)->update(['value->day' => $no]);
+                    $this->fail("$no: refused");
+                } catch (StorageConversionException $ex) {
+                    $this->assertStringContainsString('does not fit', $ex->getMessage());
+                }
+            }
+        }
+    }
+
+    /** The JSON copy is being written back: a whole value waits until it is done. */
+    public function testAWholeValueIsRefusedWhileTheCopyIsWrittenBack(): void
+    {
+        $table = $this->tables()['only'];
+        $db = getDBTableName($table);
+        DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::REHYDRATING]);
+        \Exceedone\Exment\Model\System::clearCache();
+        \Exceedone\Exment\Model\System::clearRequestSession();
+        try {
+            foreach ([
+                fn () => DB::table($db)->where('id', 1)->update(['value' => '{"text":"x"}']),
+                fn () => DB::table($db)->insert(['id' => 90, 'suuid' => 'rh', 'value' => '{"text":"x"}']),
+                fn () => DB::table($db)->where('id', 1)->update(['value->text' => 'x']),
+            ] as $write) {
+                try {
+                    $write();
+                    $this->fail('refused');
+                } catch (StorageConversionException $ex) {
+                    $this->assertStringContainsString('being converted', $ex->getMessage());
+                }
+            }
+        } finally {
+            DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::CLEANED]);
+            \Exceedone\Exment\Model\System::clearCache();
+        }
+    }
+
     public function testAnExpressionOrAnUpsertOfTheWholeValueIsRefused(): void
     {
         foreach ($this->tables() as $kind => $table) {
@@ -710,6 +847,10 @@ class StorageValuePathTest extends FeatureTestBase
                 'update' => fn () => DB::table($db)->where('id', 1)->update(['value' => $expression]),
                 'insert' => fn () => DB::table($db)->insert(['id' => 70, 'suuid' => 'ex', 'value' => DB::raw("json_object('text', 'x')")]),
                 'upsert' => fn () => DB::table($db)->upsert([['id' => 1, 'suuid' => 'vp0', 'value' => '{"text":"x"}']], ['id']),
+                'upsert without a single value' => fn () => DB::table($db)->upsert([['id' => 1, 'suuid' => 'vp0', 'value' => '{"tags":["a"]}']], ['id'], ['value']),
+                'upsert of null' => fn () => DB::table($db)->upsert(['id' => 1, 'suuid' => 'vp0', 'value' => null], ['id']),
+                'insertUsing' => fn () => DB::table($db)->insertUsing(['suuid', 'value'], DB::table($db)->where('id', 1)->select('suuid', 'value')),
+                'insertOrIgnoreUsing' => fn () => DB::table($db)->insertOrIgnoreUsing(['suuid', 'value'], DB::table($db)->where('id', 1)->select('suuid', 'value')),
                 'the whole and a column' => fn () => DB::table($db)->where('id', 1)->update(['value->text' => 'x', 'value' => '{"text":"x"}']),
             ] as $label => $write) {
                 if ($kind === 'json') {

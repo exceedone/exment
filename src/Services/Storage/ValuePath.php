@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
+use Exceedone\Exment\Database\Query\ExtendedBuilder;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
@@ -25,7 +26,11 @@ use Illuminate\Database\Query\Expression as RawExpression;
  * and small letters differ. A query that wants the typed column (numbers in the order of numbers, the index) asks for
  * its key: CustomColumn::getQueryKey(), ValueKey::of().
  *
- * Not touched: a table with the copy, a JSON table, any other table, a multi-valued column (it stays in the JSON), a
+ * The rule for writes: on a table with typed columns, a write of `value` or `value-><column>` through the query builder
+ * either changes the JSON and the typed columns to the same thing, or is refused with the reason. None passes and leaves
+ * the two sides different, and none empties a column nobody named (assertNothingLost).
+ *
+ * Not touched: a JSON table, any other table, the reads of a table with the copy, a multi-valued column (it stays in the JSON), a
  * name that is not a column, and SQL written by hand (whereRaw, selectRaw, DB::raw). MySQL / MariaDB only: a table on
  * SQL Server always keeps the copy. Off (EXMENT_STORAGE_VALUE_PATH=false): the SQL as it is written.
  */
@@ -428,7 +433,8 @@ final class ValuePath
      */
     public static function update(Builder $query, array $values): ?array
     {
-        if (self::$asItIs) {
+        // the statement of a save (CustomValue::setKeysForSaveQuery) has its typed columns
+        if (self::$asItIs || ($query instanceof ExtendedBuilder && $query->ofSave)) {
             return null;
         }
         $table = null;
@@ -458,7 +464,7 @@ final class ValuePath
                 continue;
             }
             if ($copy) {
-                $out[$key] = $value;
+                $out[$key] = static::normalDate($path->type, $value);
             }
             $out[$path->typedKey()] = $projection->typed()[PhysicalNaming::stagingColumn($path->column)];
             $of = $path->qualifier ?? '';
@@ -519,16 +525,14 @@ final class ValuePath
             }
             $qualifier = $key === 'value' ? null : str_replace('`', '', substr($key, 0, -6));
             $table = static::tableOf($qualifier, [$query], fn (string $dbTable) => static::withTypedColumns($dbTable));
-            if ($table === null || !static::enabled() || StorageBulkWrite::isRunning($table) || TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
+            if ($table === null || !static::enabled() || StorageBulkWrite::isRunning($table)) {
                 return null;
             }
+            static::assertNotRehydrating($table);
             $of = $qualifier === null ? '' : $qualifier . '.';
-            if ($given instanceof Expression || $given instanceof \Illuminate\Contracts\Database\Query\Builder) {
-                throw static::refusedWhole($table, 'the whole value is an SQL expression, which cannot be split into the columns.');
-            }
-            $given = $given instanceof \Illuminate\Support\Collection ? $given->all() : $given;
-            $json = is_array($given) ? strval(json_encode($given)) : $given;
-            if (!is_string($json)) {
+            $json = $given instanceof \Illuminate\Support\Collection ? $given->all() : static::asSent($table, $given);
+            $json = is_array($json) ? strval(json_encode($json)) : $json;
+            if ($json !== null && !is_string($json)) {
                 return null;
             }
             $row = ['value' => $json];
@@ -537,11 +541,7 @@ final class ValuePath
                     $row[$name] = $values[$of . $name];
                 }
             }
-            // a statement of a save: the typed columns are in it (a whole row written back has its id too)
-            if (array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row) && !ShadowlessQuery::appliesTo($table) && !array_key_exists($of . 'id', $values)) {
-                return null;
-            }
-            $split = static::splitRows($table, [$row]);
+            $split = static::splitRows($table, [$row], $json === null);
             if ($split === null) {
                 return null;
             }
@@ -549,7 +549,8 @@ final class ValuePath
             foreach ($split[0] as $name => $cell) {
                 $out[$of . $name] = $cell;
             }
-            $check = ShadowlessQuery::appliesTo($table) && !array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)
+            // null for the whole value empties every column, as on a JSON table
+            $check = $json !== null && ShadowlessQuery::appliesTo($table) && !array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)
                 ? fn () => static::assertNothingLost($query, $table, $of, Projection::decode($json) ?? []) : null;
             return [$table, $out, $check];
         }
@@ -557,8 +558,37 @@ final class ValuePath
     }
 
     /**
+     * A whole `value` given to a write as Laravel sends it: a text for a Stringable (Str::of()).
+     *
+     * @param mixed $value
+     * @return mixed
+     * @throws StorageConversionException an SQL expression
+     */
+    private static function asSent(CustomTable $table, $value)
+    {
+        if ($value instanceof Expression || $value instanceof \Illuminate\Contracts\Database\Query\Builder) {
+            throw static::refusedWhole($table, 'the whole value is an SQL expression, which cannot be split into the columns.');
+        }
+        return $value instanceof \Stringable ? (string)$value : $value;
+    }
+
+    /** The copy of the table is being written back: the JSON of a row may not say its values yet. */
+    private static function assertNotRehydrating(CustomTable $table): void
+    {
+        if (TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
+            throw static::beingConverted($table);
+        }
+    }
+
+    private static function beingConverted(CustomTable $table): StorageConversionException
+    {
+        return new StorageConversionException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name]);
+    }
+
+    /**
      * Refuse an update with a whole `value` that leaves out a column holding a value in one of its rows. The rows are
-     * looked at with the conditions of the update, locked, in its transaction (write()); a limit is not looked at.
+     * looked at with the conditions of the update, locked, in its transaction (write()). An update of the first rows
+     * (limit) is held to the rows looked at.
      *
      * @param array<string, mixed> $given
      */
@@ -573,31 +603,39 @@ final class ValuePath
         if (count($missing) === 0) {
             return;
         }
-        $names = static::namesOf($query);
-        $of = $of !== '' ? $of : ($names[0][0] ?? getDBTableName($table)) . '.';
-        $grammar = $query->getGrammar();
-        $original = $grammar->wrap($of . PhysicalNaming::VALUE_ORIGINAL);
+        $of = $of !== '' ? $of : (static::namesOf($query)[0][0] ?? getDBTableName($table)) . '.';
+        if (isset($query->limit)) {
+            $query->whereIn($of . 'id', (clone $query)->select([$of . 'id'])->lockForUpdate()->pluck('id')->all());
+        }
         $rows = clone $query;
         $rows->orders = null;
         $rows->limit = null;
         $rows->offset = null;
         $rows->setBindings([], 'order');
-        $rows->where(function ($any) use ($missing, $of, $original) {
-            foreach ($missing as $name => $pcol) {
+        // the conditions of the caller in brackets: they may have an "or"
+        $wheres = $rows->forNestedWhere();
+        $wheres->wheres = $rows->wheres;
+        $wheres->setBindings($rows->getRawBindings()['where'], 'where');
+        $rows->wheres = [];
+        $rows->setBindings([], 'where');
+        $rows->addNestedWhereQuery($wheres);
+        $original = $rows->getGrammar()->wrap($of . PhysicalNaming::VALUE_ORIGINAL);
+        $paths = implode(', ', array_map(fn ($name) => static::pathOf($name), array_map('strval', array_keys($missing))));
+        $rows->where(function ($any) use ($missing, $of, $original, $paths) {
+            foreach ($missing as $pcol) {
                 $any->orWhereNotNull($of . $pcol);
             }
             // a value its typed column cannot hold
-            $any->orWhereRaw("json_length($original) > 0");
+            $any->orWhereRaw("json_contains_path($original, 'one', $paths) = 1");
         });
         $columns = array_merge([$of . 'id', $of . PhysicalNaming::VALUE_ORIGINAL], array_map(fn ($pcol) => $of . $pcol, array_values($missing)));
-        foreach ($rows->lockForUpdate()->select($columns)->lazyById(500, $of . 'id', 'id') as $row) {
-            $row = (array)$row;
-            $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
-            $lost = array_keys(array_filter($missing, fn ($pcol, $name) => $row[$pcol] !== null || array_key_exists($name, $kept), ARRAY_FILTER_USE_BOTH));
-            if (count($lost) > 0) {
-                throw static::refusedWhole($table, 'the JSON leaves out ' . implode(', ', $lost) . ", which would be emptied (row {$row['id']}). The value read from this table does not contain these columns.");
-            }
+        $row = (array)$rows->lockForUpdate()->select($columns)->first();
+        if (count($row) === 0) {
+            return;
         }
+        $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
+        $lost = array_keys(array_filter($missing, fn ($pcol, $name) => $row[$pcol] !== null || array_key_exists($name, $kept), ARRAY_FILTER_USE_BOTH));
+        throw static::refusedWhole($table, 'the JSON leaves out ' . implode(', ', $lost) . ", which would be emptied (row {$row['id']}). The value read from this table does not contain these columns.");
     }
 
     private static function refusedWhole(CustomTable $table, string $reason): StorageConversionException
@@ -631,6 +669,7 @@ final class ValuePath
             // as PDO sends it
             $value = (string)$value;
         }
+        $value = static::normalDate($this->type, $value);
         $this->assertNotPlain($value);
         $name = (string)$this->column->column_name;
         $projection = Projection::ofColumn($this->column, [$name => $value]);
@@ -684,13 +723,13 @@ final class ValuePath
             return null;
         }
         $table = static::withTypedColumns($query->from);
-        // the copy being written back (rehydrating): the JSON holds it
-        if ($table === null || StorageBulkWrite::isRunning($table) || TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
+        if ($table === null || StorageBulkWrite::isRunning($table)) {
             return null;
         }
-        foreach ($rows as $row) {
-            if (($row['value'] ?? null) instanceof Expression) {
-                throw static::refusedWhole($table, 'the whole value is an SQL expression, which cannot be split into the columns.');
+        static::assertNotRehydrating($table);
+        foreach ($rows as $i => $row) {
+            if (array_key_exists('value', $row)) {
+                $rows[$i]['value'] = static::asSent($table, $row['value']);
             }
         }
         $split = static::splitRows($table, $rows);
@@ -704,9 +743,10 @@ final class ValuePath
      * for the ones its JSON names (changed by the caller); with the copy, the JSON says every value.
      *
      * @param array<int, array<string, mixed>> $rows
+     * @param bool $empty a null for the whole value empties the columns (an update)
      * @return array<int, array<string, mixed>>|null
      */
-    private static function splitRows(CustomTable $table, array $rows): ?array
+    private static function splitRows(CustomTable $table, array $rows, bool $empty = false): ?array
     {
         $dbTable = getDBTableName($table);
         $names = array_flip(array_column(Projection::plan($table), 1));
@@ -730,7 +770,7 @@ final class ValuePath
         }
         $copy = !ShadowlessQuery::appliesTo($table);
         // without the copy, a JSON without these columns is what the table stores already
-        if (!$found && !$copy) {
+        if (!$found && !$copy && !$empty) {
             return null;
         }
         $out = [];
@@ -744,6 +784,22 @@ final class ValuePath
             $out[$i] = array_merge($row, $stored);
         }
         return $out;
+    }
+
+    /**
+     * A date written in another way (2027/2/1, 2027/02/01 10:00) in the form a save gives it, when the typed column would
+     * not hold it as it is. For `value-><column>`; in a whole `value` it is kept as it is written (value_original), so a
+     * value read and written back is the same.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function normalDate(string $type, $value)
+    {
+        if (!is_string($value) || !in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME], true) || CellConverter::convertAs($type, $value)->typed() !== null) {
+            return $value;
+        }
+        return TypedComparison::equalTo($type, $value) ?? $value;
     }
 
     /**
@@ -773,27 +829,20 @@ final class ValuePath
     }
 
     /**
-     * Refuse an upsert that gives single-valued columns in the whole `value` of a table with typed columns.
+     * Refuse an upsert or an "insert ... select" that writes `value` of a table with typed columns: which rows it adds and
+     * which it changes, or what it reads, is not known here.
      *
-     * @param array<mixed> $values one row, or a list of rows
+     * @param array<int|string, mixed> $columns the names of the columns it writes
      * @throws StorageConversionException
      */
-    public static function assertUpsert(Builder $query, array $values): void
+    public static function assertNoValue(Builder $query, array $columns, string $what): void
     {
-        $rows = is_array(reset($values)) ? $values : [$values];
-        if (self::$asItIs || !is_string($query->from) || !array_key_exists('value', (array)reset($rows)) || !static::enabled()) {
+        if (self::$asItIs || !is_string($query->from) || !str_starts_with($query->from, 'exm__') || !in_array('value', $columns, true) || !static::enabled()) {
             return;
         }
         $table = static::withTypedColumns($query->from);
-        if ($table === null || StorageBulkWrite::isRunning($table)) {
-            return;
-        }
-        $names = array_flip(array_column(Projection::plan($table), 1));
-        foreach ($rows as $row) {
-            $value = ((array)$row)['value'] ?? null;
-            if ($value instanceof Expression || count(array_intersect_key(is_string($value) ? (Projection::decode($value) ?? []) : [], $names)) > 0) {
-                throw static::refusedWhole($table, 'an upsert cannot write the columns of it: use updateOrInsert() with value->column, or insert() and update().');
-            }
+        if ($table !== null && !StorageBulkWrite::isRunning($table)) {
+            throw static::refusedWhole($table, "$what cannot fill the columns of it: use insert() and update(), or updateOrInsert().");
         }
     }
 
@@ -815,7 +864,7 @@ final class ValuePath
             return ($write->statement)();
         }, function (CustomTable $table) use ($withoutCopy, $write, $translated, $check) {
             if (StorageBulkWrite::writesWithoutShadow($table) !== $withoutCopy) {
-                throw new StorageConversionException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => $table->table_name]);
+                throw static::beingConverted($table);
             }
             $write->statement = $translated;
             if ($check !== null) {
