@@ -187,6 +187,111 @@ class InputCutTest extends FeatureTestBase
         $this->assertTrue(InputCut::isCut($request), 'as many as PHP keeps');
     }
 
+    /** The last field at the end: whole, however many fields there are. In between: the number decides. */
+    public function testTheLastFieldSaysThatTheFormIsWhole(): void
+    {
+        $multipart = ['CONTENT_TYPE' => 'multipart/form-data; boundary=x'];
+        $fields = [InputCut::BEGIN => '1', 'a' => range(1, static::LIMIT - 2)];
+        $this->assertFalse(InputCut::isCut(Request::create('/x', 'POST', $fields + [InputCut::END => '1'], [], [], $multipart)));
+        $this->assertTrue(InputCut::isCut(Request::create('/x', 'POST', $fields + [InputCut::END => '1', '_token' => 'x'], [], [], $multipart)));
+    }
+
+    /**
+     * A form that arrived whole is never refused: below and at the limit, with nested names, a name sent
+     * more than once, empty values, and empty lists.
+     */
+    public function testWhatPhpReadsWholeIsNotRefused(): void
+    {
+        $send = function (array $names, int $count): bool {
+            $pairs = [];
+            for ($i = 0; $i < $count; $i++) {
+                $pairs[] = str_replace('#', strval($i), $names[$i % count($names)]);
+            }
+            $body = implode('&', $pairs);
+            parse_str(implode('&', array_slice($pairs, 0, static::LIMIT)), $kept);
+            return InputCut::isCut(Request::create('/x', 'POST', $kept, [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], $body));
+        };
+        foreach ([['a#=1'], ['a[#][b][c][]=1'], ['same=0', 'same=1'], ['list[]='], ['a#=']] as $names) {
+            $this->assertFalse($send($names, static::LIMIT - 1), $names[0]);
+            $this->assertFalse($send($names, static::LIMIT), $names[0]);
+            $this->assertTrue($send($names, static::LIMIT + 2), $names[0]);
+        }
+        // no limit known, or none
+        InputCut::$limit = 0;
+        $this->assertFalse($send(['a#=1'], 500));
+        InputCut::$limit = -1;
+        $this->assertFalse($send(['a#=1'], 500));
+    }
+
+    /** Pages of plugins, the API and what other systems send: no first field, judged by the number only. */
+    public function testRequestsWithoutTheFirstFieldPass(): void
+    {
+        $this->post(admin_url('saml/login/none/acs'), ['SAMLResponse' => str_repeat('a', 5000)]);
+        $this->assertStringNotContainsString('max_input_vars', $this->message());
+        $this->postJson(admin_url('webapi/data/' . $this->parent->table_name), ['value' => array_fill(0, 300, 1)])->assertStatus(400);
+        // a page opened before the update sends no first field
+        $fields = array_values(array_filter($this->dataFields(10), function ($field) {
+            return $field[0] !== InputCut::BEGIN && $field[0] !== InputCut::END;
+        }));
+        $before = $this->recordsOf($this->parent);
+        $this->sendForm(admin_url('data/' . $this->parent->table_name), $fields);
+        $this->assertSame($before + 1, $this->recordsOf($this->parent));
+    }
+
+    /** A page opened before the update: the number of fields alone, and it goes back where it came from. */
+    public function testACutFormOfAnOldPageIsRefused(): void
+    {
+        $fields = array_values(array_filter($this->dataFields(40), function ($field) {
+            return $field[0] !== InputCut::BEGIN && $field[0] !== InputCut::END;
+        }));
+        $before = $this->recordsOf($this->parent);
+        $url = admin_url('data/' . $this->parent->table_name);
+        $this->from($url . '/create')->sendForm($url, $fields)->assertRedirect($url . '/create');
+        $this->assertStringContainsString('max_input_vars', $this->message());
+        $this->assertSame($before, $this->recordsOf($this->parent));
+    }
+
+    public function testAnApiRequestGets413(): void
+    {
+        $fields = array_map(function ($i) {
+            return ['value[x' . $i . ']', '1'];
+        }, range(1, 150));
+        $this->sendForm(admin_url('webapi/data/' . $this->parent->table_name), $fields)->assertStatus(413)->assertJsonStructure(['message']);
+    }
+
+    /** The preview has no page to go back to with the input. */
+    public function testThePreviewGetsTheMessageOnly(): void
+    {
+        $back = admin_url('data/' . $this->parent->table_name . '/create');
+        $this->from($back)->sendForm(admin_url('data/' . $this->parent->table_name . '/preview'), $this->dataFields(40))->assertRedirect($back);
+        $this->assertStringContainsString('max_input_vars', $this->message());
+        $this->assertEmpty(session()->getOldInput());
+    }
+
+    public function testWhatIsSentWithoutALoginIsNotKept(): void
+    {
+        \Auth::guard('admin')->logout();
+        $this->sendForm(admin_url('data/' . $this->parent->table_name), $this->dataFields(40))->assertStatus(302);
+        $this->assertEmpty(session()->getOldInput());
+    }
+
+    public function testPasswordsAreNotKeptAPassportNumberIs(): void
+    {
+        $kept = \Exment::inputToKeep(['passport_no' => '1', 'compass' => '1', 'pass' => '1', 'db_pass' => '1', 'user_password' => '1', 'accessToken' => '1', 'client_secret' => '1', 'apiKey' => '1']);
+        $this->assertSame(['passport_no', 'compass'], array_keys($kept));
+    }
+
+    /** Larger than post_max_size: nothing of it arrives, not even the token. */
+    public function testAFormThatIsTooLargeSaysSo(): void
+    {
+        $back = admin_url('data/' . $this->parent->table_name . '/create');
+        $size = InputCut::sizeLimit() + 1048576;
+        $server = ['CONTENT_TYPE' => 'multipart/form-data; boundary=x', 'CONTENT_LENGTH' => strval($size), 'HTTP_REFERER' => $back];
+        $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server)->assertRedirect($back);
+        $this->assertStringContainsString('post_max_size', $this->message());
+        $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server + ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'])->assertStatus(413);
+    }
+
     public function testJsonAndGetAreNotCut(): void
     {
         $many = array_fill(0, 500, 1);
