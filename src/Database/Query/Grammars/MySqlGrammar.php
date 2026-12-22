@@ -68,6 +68,22 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
+     * The IGNORE INDEX of a summary (SummaryIndexHint) without the index of a column the query filters by: the
+     * conditions of the screen come after the hint was put. Any other hint is compiled as before.
+     *
+     * @param \Illuminate\Database\Query\IndexHint $indexHint
+     * @return string
+     */
+    protected function compileIndexHint(\Illuminate\Database\Query\Builder $query, $indexHint)
+    {
+        if ($indexHint->type === 'ignore') {
+            $index = \Exceedone\Exment\Services\Search\SummaryIndexHint::withoutFiltered(strval($indexHint->index), $this->compileWheres($query));
+            $indexHint = new \Illuminate\Database\Query\IndexHint('ignore', $index);
+        }
+        return parent::compileIndexHint($query, $indexHint);
+    }
+
+    /**
      * Whether support wherein multiple column.
      *
      * @return bool
