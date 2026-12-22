@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Services\Calc;
 
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
 
 /**
@@ -74,6 +75,8 @@ class CalcService
             }
 
             $params = static::getCalcParamsFromString($option_calc_formula, $custom_column->custom_table_cache, $custom_form_block);
+            // the server works the column out when the form is saved: the page need not have done it
+            $by_server = static::isWorkedOutByServer($form_column, $custom_form_block);
             foreach ($params as $param) {
                 // set column name
                 $formula_column = array_get($param, 'custom_column');
@@ -93,6 +96,7 @@ class CalcService
                         'trigger_column' => $param['trigger_column'],
                         'target_column' => $custom_column->column_name,
                         'target_block' => $target_block,
+                        'by_server' => $by_server,
                         'type' => array_get($param, 'type'),
                         'formulas' => [],
                     ];
@@ -107,7 +111,7 @@ class CalcService
             // if contains type "count", set 'calc_counts'. If set $calc_counts array, execuite click "+Add" Or "-Remove" Button.
             collect($params)->filter(function ($param) {
                 return in_array(array_get($param, 'type'), ['count']);
-            })->each(function ($param) use (&$calc_counts, $custom_column, $params, $option_calc_formula) {
+            })->each(function ($param) use (&$calc_counts, $custom_column, $params, $option_calc_formula, $by_server) {
                 $child_relation_name = array_get($param, 'child_relation_name');
                 if (is_nullorempty($child_relation_name)) {
                     return;
@@ -120,6 +124,7 @@ class CalcService
                         'child_relation_name' => $child_relation_name,
                         'block_key' => 'default',
                         'target_column' => $custom_column->column_name,
+                        'by_server' => $by_server,
                         'type' => array_get($param, 'type'),
                         'formulas' => [],
                     ];
@@ -133,6 +138,30 @@ class CalcService
         }
 
         return ['calc_formulas' => $calc_formulas, 'calc_counts' => $calc_counts];
+    }
+
+    /**
+     * Whether the server works out a calc column of a form when it is saved, whatever the page sends
+     * (DefaultForm::keepReadOnlyValues): shown read-only, not filled by the data linkage of another
+     * column, and with a formula the server reads (in a row of a child table not one that reads the
+     * rows of that table's own child tables).
+     *
+     * @param object $form_column a CustomFormColumn
+     */
+    public static function isWorkedOutByServer($form_column, CustomFormBlock $custom_form_block): bool
+    {
+        $options = data_get($form_column, 'options') ?? [];
+        if (!array_boolval($options, 'read_only') && array_get($options, 'field_showing_type') != 'read_only') {
+            return false;
+        }
+        if (array_key_value_exists('changedata_target_column_id', $options) && array_key_value_exists('changedata_column_id', $options)) {
+            return false;
+        }
+        $custom_column = data_get($form_column, 'custom_column');
+        if (!isset($custom_column) || !CalcEvaluator::canWorkOut($custom_column, $custom_column->custom_table_cache)) {
+            return false;
+        }
+        return isMatchString($custom_form_block->form_block_type, FormBlockType::DEFAULT) || !CalcEvaluator::readsChildren($custom_column, $custom_column->custom_table_cache);
     }
 
 

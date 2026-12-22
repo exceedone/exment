@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
@@ -628,5 +629,238 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
 
         $this->assertEquals([20], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '15'])[1]);
         $this->assertEquals([24], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '12'])[1]);
+    }
+
+    /**
+     * A column of the parent with a formula, shown read-only or not.
+     */
+    protected function parentFormula(string $name, string $formula, bool $readOnly = true): void
+    {
+        $column = CustomColumn::getEloquent($name, $this->parent);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $column->setOption('calc_formula', $formula);
+        $column->setOption('force_caculate', '0');
+        $column->save();
+        foreach (CustomFormColumn::where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $column->id)->get() as $formColumn) {
+            $formColumn->options = array_merge(is_array($formColumn->options) ? $formColumn->options : [], ['field_showing_type' => $readOnly ? 'read_only' : 'default', 'read_only' => $readOnly ? '1' : '0']);
+            $formColumn->save();
+        }
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function parentValues(int $id): array
+    {
+        $saved = $this->reload($this->parent, $id);
+        $this->assertNotNull($saved);
+        return is_array($saved->value) ? $saved->value : [];
+    }
+
+    public function testTheTotalIsWorkedOutFromTheRowsWhenThePageSentTheOldOne(): void
+    {
+        [$parent, $row, $price, $other] = $this->rowWithAPrice();
+
+        // the page was sent before it worked the total out (200): a number, a choice, a row added, a row removed
+        $this->assertEquals([450, [450]], $this->savePrices($parent, '200', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3'])]));
+        $this->assertEquals([90, [90]], $this->savePrices($parent, '450', [$row->id => $this->sentPriceRow($row, $other, ['decimal' => '3', 'currency' => '450'])]));
+        $this->assertEquals([150, [90, 60]], $this->savePrices($parent, '90', [
+            $row->id => $this->sentPriceRow($row, $other, ['decimal' => '3', 'currency' => '90']),
+            'new_1' => ['value' => ['text' => 'added', 'index_text' => strval($other), 'decimal' => '2', 'currency' => ''], '_remove_' => 0],
+        ]));
+        $added = $this->rowsOf($parent->id)[1];
+        $this->assertEquals([90, [90]], $this->savePrices($parent, '150', [
+            $row->id => $this->sentPriceRow($row, $other, ['decimal' => '3', 'currency' => '90']),
+            $added->id => $this->sentPriceRow($added, $other, ['currency' => '60'], 1),
+        ]));
+    }
+
+    public function testATotalSavedBeforeStaysWhileTheRowsStay(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        // a total that is not the one of the rows (saved long ago)
+        $parent = $this->reload($this->parent, $parent->id);
+        $this->assertNotNull($parent);
+        $parent->setValue('currency', 777)->save();
+
+        // only a memo; the same numbers written another way; and a page that sends no rows
+        $this->assertEquals([777, [200]], $this->savePrices($parent, '777', [$row->id => $this->sentPriceRow($row, $price, ['text' => 'row memo'])]));
+        $this->assertEquals([777, [200]], $this->savePrices($parent, '777.00', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '2.00', 'currency' => '200.0'])]));
+        $this->login();
+        $this->put(admin_url('data/' . $this->parent->table_name . '/' . $parent->id), ['value' => ['text' => 'memo', 'currency' => '777']])->assertStatus(302);
+        $this->assertEquals(777, $this->parentValues($parent->id)['currency']);
+        // a total sent that is not the one of the rows is not used
+        $this->assertEquals([200, [200]], $this->savePrices($parent, '1', [$row->id => $this->sentPriceRow($row, $price)]));
+    }
+
+    public function testTheTotalCountsARowThePageDoesNotSend(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        // a row the page does not show (another user may not see it)
+        $this->newChild($parent, ['decimal' => 1, 'currency' => 1000]);
+
+        $this->assertEquals([1450, [450, 1000]], $this->savePrices($parent, '450', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3', 'currency' => '450'])]));
+    }
+
+    /**
+     * A user who may not see every row changes one: the total is the one of all the rows; a memo
+     * leaves it. A copy the user makes has the rows they see, and their total.
+     */
+    public function testTheTotalWithRowsTheUserMayNotSee(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        $hidden = $this->newChild($parent, ['decimal' => 1, 'currency' => 50]);
+        $parent = $this->reload($this->parent, $parent->id);
+        $this->assertNotNull($parent);
+        $parent->setValue('currency', 250)->save();
+        $model = ltrim(strval(getModelName($this->child)), '\\');
+        $scopes = $model::getAllGlobalScopes();
+        try {
+            $model::addGlobalScope('rows of others', function ($query) use ($hidden) {
+                $query->where($query->getModel()->getTable() . '.id', '<>', $hidden->id);
+            });
+            $this->assertEquals([250, [200, 50]], $this->savePrices($parent, '250', [$row->id => $this->sentPriceRow($row, $price)]));
+            // the page sums the rows it has
+            $this->assertEquals([500, [450, 50]], $this->savePrices($parent, '450', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3', 'currency' => '450'])]));
+            // the page of a copy shows the total of the record copied
+            $this->assertEquals([450, [450]], $this->saveCopy($parent, '500', [$row->id => $this->copiedPriceRow($row, $price, '3', '450')]));
+        } finally {
+            $model::setAllGlobalScopes($scopes);
+        }
+    }
+
+    public function testTheTotalOfACopyIsTheOneOfItsRows(): void
+    {
+        [$source, $row, $price, $other] = $this->rowWithAPrice();
+        $source = $this->reload($this->parent, $source->id);
+        $this->assertNotNull($source);
+        // the total of the record copied is not the one of its rows
+        $source->setValue('currency', 80)->save();
+        $this->assertEquals([200, [200]], $this->saveCopy($source, '80', [$row->id => $this->copiedPriceRow($row, $price, '2', '200')]));
+
+        // rows without a result are worked out
+        $empty = $this->newChild($source, ['index_text' => $other, 'decimal' => 1, 'currency' => null]);
+        $this->assertEquals([230, [200, 30]], $this->saveCopy($source, '80', [
+            $row->id => $this->copiedPriceRow($row, $price, '2', '200'),
+            $empty->id => $this->copiedPriceRow($empty, $other, '1', ''),
+        ]));
+    }
+
+    public function testTheNumberOfRowsAndAColumnThatReadsTheTotal(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        $this->parentFormula('integer', '${count:child_table}');
+        $this->parentFormula('decimal', '${value:currency} / 10');
+        $this->login();
+        $this->put(admin_url('data/' . $this->parent->table_name . '/' . $parent->id), [
+            'value' => ['text' => 'memo', 'currency' => '200', 'integer' => '1', 'decimal' => '20'],
+            $this->relation->getRelationName() => [
+                $row->id => $this->sentPriceRow($row, $price),
+                'new_1' => ['value' => ['text' => 'added', 'index_text' => strval($price), 'decimal' => '1', 'currency' => ''], '_remove_' => 0],
+            ],
+        ])->assertStatus(302);
+
+        $value = $this->parentValues($parent->id);
+        $this->assertEquals([350, 2, 35], [$value['currency'], $value['integer'], $value['decimal']]);
+    }
+
+    public function testTheTotalOfANewRecord(): void
+    {
+        [, , $price] = $this->rowWithAPrice();
+        $create = function (array $rows, string $total): array {
+            $this->login();
+            System::clearRequestSession();
+            $max = $this->maxId($this->parent);
+            $this->post(admin_url('data/' . $this->parent->table_name), [
+                'formid' => $this->adminForm()->suuid,
+                'value' => ['text' => 'new', 'currency' => $total],
+                $this->relation->getRelationName() => $rows,
+            ])->assertStatus(302);
+            $id = $this->maxId($this->parent);
+            $this->assertGreaterThan($max, $id);
+            return $this->parentValues($id);
+        };
+
+        $this->assertEquals(450, $create(['new_1' => $this->copiedPriceRow(null, $price, '3', '')], '')['currency']);
+        // no row: empty as on the page, not 0
+        $this->assertNull($create([], '')['currency'] ?? null);
+    }
+
+    public function testTheTotalOfACopyChangedOnThePage(): void
+    {
+        [$source, $row, $price] = $this->rowWithAPrice();
+
+        // the old total sent: a row changed, a row added, no row left
+        $this->assertEquals([450, [450]], $this->saveCopy($source, '200', [$row->id => $this->copiedPriceRow($row, $price, '3', '')]));
+        $this->assertEquals([350, [200, 150]], $this->saveCopy($source, '200', [
+            $row->id => $this->copiedPriceRow($row, $price, '2', '200'),
+            'new_1' => $this->copiedPriceRow(null, $price, '1', ''),
+        ]));
+        $this->assertEquals([0, []], $this->saveCopy($source, '200', [$row->id => array_merge($this->copiedPriceRow($row, $price, '2', '200'), ['_remove_' => 1])]));
+    }
+
+    public function testATotalTheServerDoesNotWorkOutIsSavedAsSent(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        $rows = [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3', 'currency' => '450'])];
+
+        // a function only the page reads, then a total that is not read-only
+        $this->parentFormula('currency', 'round(${sum:child_table.currency})');
+        $this->assertEquals([451, [450]], $this->savePrices($parent, '451', $rows));
+        $this->parentFormula('currency', '${sum:child_table.currency}', false);
+        $this->assertEquals([452, [450]], $this->savePrices($parent, '452', $rows));
+    }
+
+    public function testThePageKnowsWhatTheServerWorksOut(): void
+    {
+        $this->rowWithAPrice();
+        $this->parentFormula('integer', '${count:child_table}');
+        $this->parentFormula('decimal', 'round(${value:currency} / 10)');
+        $flags = function (): array {
+            $flags = [];
+            foreach ($this->adminForm()->custom_form_blocks as $block) {
+                foreach (CalcService::getCalcFormArray($this->parent, $block) as $formulas) {
+                    foreach ($formulas as $formula) {
+                        $flags[($block->form_block_type == FormBlockType::DEFAULT ? 'parent.' : 'row.') . $formula['target_column']] = $formula['by_server'];
+                    }
+                }
+            }
+            ksort($flags);
+            return $flags;
+        };
+
+        $this->assertSame(['parent.currency' => true, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => true], $flags());
+        $this->parentFormula('currency', '${sum:child_table.currency}', false);
+        $this->showChildColumns($this->adminForm(), []);
+        $this->assertSame(['parent.currency' => false, 'parent.decimal' => false, 'parent.integer' => true, 'row.currency' => false], $flags());
+    }
+
+    /**
+     * The rows are read once, not once per row or column; and not at all without such a column.
+     */
+    public function testTheRowsAreReadOnce(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        for ($i = 0; $i < 20; $i++) {
+            $this->newChild($parent, ['index_text' => $price, 'decimal' => 1, 'currency' => 100]);
+        }
+        $table = getDBTableName($this->child);
+        $reads = function () use ($parent, $row, $price, $table): int {
+            $count = 0;
+            \DB::listen(function ($query) use (&$count, $table) {
+                // every row of the parent, without the scopes of the user (readOnlyChildRows)
+                $count += preg_match('/^select \* from .' . $table . '. where .deleted_at. is null and .parent_type. = \? and .parent_id. = \?/', $query->sql) ? 1 : 0;
+            });
+            $this->savePrices($parent, '200', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3'])]);
+            return $count;
+        };
+
+        $this->parentFormula('integer', '${count:child_table}');
+        $this->assertSame(1, $reads());
+        $this->parentFormula('integer', '${value:decimal}');
+        $this->parentFormula('currency', '${value:decimal}');
+        $this->assertSame(0, $reads());
     }
 }

@@ -14,6 +14,23 @@ var Exment;
             return null;
         }
         /**
+         * Count this as something the fields wait for, until it has ended (also with an error) and what
+         * follows it at once has run (e.g. the calculation a value just set starts).
+         */
+        static track(promise) {
+            WebApi.waiting++;
+            WebApi.tracked++;
+            const ended = () => { setTimeout(() => { WebApi.waiting--; }, 0); };
+            promise.then(ended, ended);
+            return promise;
+        }
+        /**
+         * Whether a field still waits for a value (track()).
+         */
+        static isWaiting() {
+            return WebApi.waiting > 0;
+        }
+        /**
          * find table data
          * @param table_name
          * @param value
@@ -37,7 +54,7 @@ var Exment;
                     $d.reject();
                 });
             }
-            return $d.promise();
+            return WebApi.track($d.promise());
         }
         select2Option(uri, $target) {
             // get url, join prefix
@@ -157,5 +174,9 @@ var Exment;
             return uri.indexOf('http://') === 0 || uri.indexOf('https://') === 0;
         }
     }
+    /** How many answers the fields of a form wait for: a request, or a calculation that reads one. */
+    WebApi.waiting = 0;
+    /** How many were counted since the page was opened (track()). */
+    WebApi.tracked = 0;
     Exment.WebApi = WebApi;
 })(Exment || (Exment = {}));
