@@ -13,7 +13,7 @@ class ExportOutOfMemoryTest extends FeatureTestBase
     /**
      * What a process says that uses all its memory while an xlsx export is made (or not).
      */
-    protected function runOutOfMemory(bool $console, bool $export): string
+    protected function runOutOfMemory(bool $console, bool $export, int $size = 3000): string
     {
         $code = <<<'PHP'
         require 'vendor/autoload.php';
@@ -33,11 +33,11 @@ class ExportOutOfMemoryTest extends FeatureTestBase
         ini_set('memory_limit', (string)(memory_get_usage(true) + 8388608));
         $all = null;
         while (true) {
-            $all = [$all, str_repeat('x', 3000)];
+            $all = [$all, str_repeat('x', (int)getenv('SIZE_TEST'))];
         }
         PHP;
         $process = new Process([PHP_BINARY, '-d', 'memory_limit=512M', '-r', $code], base_path(), [
-            'APP_RUNNING_IN_CONSOLE' => $console ? 'true' : 'false', 'EXPORT_TEST' => $export ? '1' : '0', 'APP_DEBUG' => 'false',
+            'APP_RUNNING_IN_CONSOLE' => $console ? 'true' : 'false', 'EXPORT_TEST' => $export ? '1' : '0', 'SIZE_TEST' => strval($size), 'APP_DEBUG' => 'false',
         ]);
         $process->setTimeout(120);
         $process->run();
@@ -46,16 +46,21 @@ class ExportOutOfMemoryTest extends FeatureTestBase
 
     public function testThePageGoesBackToTheListWithTheMessage(): void
     {
-        $output = $this->runOutOfMemory(false, true);
-        $this->assertMatchesRegularExpression('#Redirecting to http[^<"]*/data/information\?view=abc<#', $output);
-        $this->assertMatchesRegularExpression('/TOASTR:.*not enough memory.*CSV/', $output);
+        // 40: to the last bytes
+        foreach ([3000, 300, 40] as $size) {
+            $output = $this->runOutOfMemory(false, true, $size);
+            $this->assertMatchesRegularExpression('#Redirecting to http[^<"]*/data/information\?view=abc<#', $output, "$size");
+            $this->assertMatchesRegularExpression('/TOASTR:.*not enough memory.*CSV/', $output, "$size");
+        }
     }
 
     public function testACommandPrintsTheMessage(): void
     {
-        $output = $this->runOutOfMemory(true, true);
-        $this->assertStringContainsString('Allowed memory size of', $output);
-        $this->assertStringContainsString('Export it as CSV', $output);
+        foreach ([3000, 300, 40] as $size) {
+            $output = $this->runOutOfMemory(true, true, $size);
+            $this->assertStringContainsString('Allowed memory size of', $output, "$size");
+            $this->assertStringContainsString('Export it as CSV', $output, "$size");
+        }
     }
 
     public function testAnotherErrorOfTheMemoryIsAnsweredAsBefore(): void

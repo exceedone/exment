@@ -19,6 +19,9 @@ class ExportMemory
     public static function start(): void
     {
         static::$running = true;
+        // the first call of a method needs memory: call it now (no error: it only gives the reserve back), so that the
+        // call at the end needs none before the reserve is given back
+        (new HandleExceptions())->handleShutdown();
         HandleExceptions::$reservedMemory = str_repeat('x', static::RESERVE);
     }
 
