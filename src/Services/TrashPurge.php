@@ -242,7 +242,7 @@ class TrashPurge
         }
 
         try {
-            DB::transaction(function () use ($value, $table, $children, $files, $now) {
+            SharedFiles::ahead([$value], fn () => DB::transaction(function () use ($value, $table, $children, $files, $now) {
                 DeletedArchive::create([
                     'custom_table_id' => $table->id,
                     'custom_table_name' => $table->table_name,
@@ -261,7 +261,7 @@ class TrashPurge
                 // no mails for each row of the night
                 $value->saved_notify(false);
                 $value->forceDelete();
-            });
+            }));
         } catch (\Throwable $e) {
             // the copies are removed only when the files of the row are still there
             $source = static::sourceDisk();

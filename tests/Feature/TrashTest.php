@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\TablePolicy;
 use Exceedone\Exment\Services\Trash;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Notification;
 class TrashTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE_A = TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL;
     protected const TABLE_B = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
@@ -35,6 +37,7 @@ class TrashTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         Notification::fake();
         config(['exment.features_locked' => '', 'exment.delete_force_custom_value' => false]);

@@ -622,15 +622,21 @@ class ApiDataController extends AdminControllerTableBase
             ], ErrorCode::VALIDATION_ERROR());
         }
 
-        \ExmentDB::transaction(function () use ($custom_values, $forceDelete) {
-            foreach ($custom_values as $custom_value) {
-                if ($forceDelete) {
-                    $custom_value->forceDelete();
-                } else {
-                    $custom_value->delete();
+        $delete = function () use ($custom_values, $forceDelete) {
+            \ExmentDB::transaction(function () use ($custom_values, $forceDelete) {
+                foreach ($custom_values as $custom_value) {
+                    if ($forceDelete) {
+                        $custom_value->forceDelete();
+                    } else {
+                        $custom_value->delete();
+                    }
                 }
-            }
-        });
+            });
+        };
+        // for good: who shows the files of the records is looked for before the transaction
+        $forceDelete || boolval(config('exment.delete_force_custom_value', false))
+            ? \Exceedone\Exment\Services\SharedFiles::ahead($custom_values, $delete)
+            : $delete();
 
         if (boolval($request->input('webresponse'))) {
             return response([
