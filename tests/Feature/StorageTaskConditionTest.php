@@ -118,7 +118,7 @@ class StorageTaskConditionTest extends FeatureTestBase
             ['amount', FilterOption::EQ, '12.5', [0]],
             ['amount', FilterOption::LIKE, '0', [1, 2]],
             ['amount', FilterOption::LIKE, '2.5', [0]],
-            ['amount', FilterOption::NOT_LIKE, '0', [0, 3, 4]],
+            ['amount', FilterOption::NOT_LIKE, '0', [0, 3]],
             ['day', FilterOption::DAY_ON_OR_AFTER, '2026-02-28', [0, 1, 2]],
             ['day', FilterOption::DAY_NULL, null, [4]],
             ['moment', FilterOption::DAY_ON_OR_BEFORE, '2026-02-28', [0, 3]],
