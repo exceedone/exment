@@ -328,7 +328,7 @@ class SensitiveDataMaskerTest extends TestCase
             '東京都新宿区市町村合併区市町村地域', '東京都港区一二三四五番', '東京都 港区 芝の芝の芝の', '東京都千代田区千代田1-1サンプル', '0120ー', '1-', '市', 'a @ ',
             'password: Abc12345! (token=Zz9Yy8Xx7) ',
         ] as $unit) {
-            $seconds = [];
+            $seconds = [50 => 0.0, 200 => 0.0];
             $masked = '';
             foreach ([50, 200] as $size) {
                 $text = mb_strcut(str_repeat($unit, intdiv($size * 1024, strlen($unit)) + 1), 0, $size * 1024, 'UTF-8');
