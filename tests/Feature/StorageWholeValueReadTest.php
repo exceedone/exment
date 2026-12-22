@@ -239,4 +239,62 @@ class StorageWholeValueReadTest extends FeatureTestBase
             }
         }
     }
+
+    /** A plugin that writes the key of a column (getQueryKey(): `value->x` on a JSON table, the typed column on another). */
+    public function testAWriteByTheKeyOfAColumnIsTheSame(): void
+    {
+        $tables = $this->tables();
+        $columns = ['qty' => ['8', '009', 10, null], 'code' => ['by key', ''], 'empty' => ['1']];
+        foreach ($tables as $kind => $table) {
+            $db = getDBTableName($table);
+            foreach ($columns as $name => $values) {
+                $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent($name, $table));
+                $key = $kind === 'json' ? "value->$name" : $pcol;
+                foreach ($values as $value) {
+                    foreach (['', "$db."] as $of) {
+                        if ($kind === 'json' && $of !== '') {
+                            continue;
+                        }
+                        // a text in another form is there before
+                        DB::table($db)->where('id', 1)->update(['value->qty' => '007']);
+                        $this->assertContains($this->asPlugin('return \DB::table($db)->where("id", 1)->update([' . var_export($of . $key, true) . ' => ' . var_export($value, true) . ']);', $db), [0, 1]);
+                        $label = "$kind $of$name " . json_encode($value);
+                        $shown = $this->shown($table)[1];
+                        $this->assertSame($value === null ? '' : strval($value), strval($shown[$name] ?? ''), $label);
+                        if ($name !== 'qty') {
+                            $this->assertSame('007', $shown['qty'], $label);
+                        }
+                        if ($kind === 'copy') {
+                            $this->assertSame([], \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($table->getValueModel()->query()->find(1)), $label);
+                        }
+                        $table->getValueModel()->query()->find(1)->setValue('empty', 'saved')->save();
+                    }
+                }
+            }
+            if ($kind === 'json') {
+                continue;
+            }
+            $qty = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('qty', $table));
+            DB::table($db)->where('id', 1)->update(['value->qty' => '007']);
+            foreach (["increment('$qty', 2.5)", "update(['$qty' => \\DB::raw('$qty * 2')])", "update(['$qty' => '10A'])", "update(['value->qty' => '1', '$qty' => '2'])"] as $write) {
+                try {
+                    $this->asPlugin('return \DB::table($db)->where("id", 1)->' . $write . ';', $db);
+                    $this->fail("$kind $write");
+                } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                    $this->assertStringContainsString('write refused', $ex->getMessage());
+                }
+            }
+            $this->assertSame('007', $this->shown($table)[1]['qty'], $kind);
+            // a number added to: 8, 10, 15 (the text "007" goes)
+            foreach (["increment('$qty')" => '8', "increment('$db.$qty', 2)" => '10', "update(['$qty' => \\DB::raw('$qty + 5')])" => '15'] as $write => $sum) {
+                $this->assertSame(1, $this->asPlugin('return \DB::table($db)->where("id", 1)->' . $write . ';', $db));
+                $this->assertSame(strval($sum), $this->shown($table)[1]['qty'], "$kind $write");
+                $table->getValueModel()->query()->find(1)->setValue('empty', 'after')->save();
+            }
+            // the code of Exment, and an update that writes value_original itself: as they are
+            DB::table($db)->where('id', 1)->update([$qty => 7]);
+            $this->asPlugin("return \\DB::table(\$db)->where('id', 1)->update(['$qty' => 7, 'value_original' => '{\"qty\":\"0007\"}']);", $db);
+            $this->assertSame('{"qty": "0007"}', str_replace('":"', '": "', strval(DB::table($db)->where('id', 1)->value('value_original'))));
+        }
+    }
 }

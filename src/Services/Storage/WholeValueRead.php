@@ -89,11 +89,11 @@ final class WholeValueRead
     }
 
     /** Whether the code that made the query is a class of the site: the first on the stack behind the query builder. */
-    private static function askedByTheSite(): bool
+    public static function askedByTheSite(): bool
     {
         foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 40) as $frame) {
             $class = strval($frame['class'] ?? '');
-            if ($class === '' || $class === self::class || str_starts_with($class, 'Illuminate\\') || str_starts_with($class, 'Exceedone\\Exment\\Database\\')) {
+            if ($class === '' || $class === self::class || $class === ValuePath::class || str_starts_with($class, 'Illuminate\\') || str_starts_with($class, 'Exceedone\\Exment\\Database\\')) {
                 continue;
             }
             return str_starts_with($class, 'App\\');

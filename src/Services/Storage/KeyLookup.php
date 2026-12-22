@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\System;
 use Illuminate\Database\Query\Expression;
 
 /**
@@ -101,7 +102,7 @@ final class KeyLookup
             if ($one !== null) {
                 $typed['v' . $one] = static::bind($type, $one);
             }
-            if ($one !== null && !static::isOtherDateForm($type, $one, $value)) {
+            if ($one !== null && (!static::isOtherDateForm($type, $one, $value) || !static::hasDatesNotTyped($column, $key))) {
                 continue;
             }
             if (is_string($value) && rtrim($value, ' ') !== '') {
@@ -131,6 +132,19 @@ final class KeyLookup
     {
         return is_string($value) && in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME], true)
             && PublicValueRenderer::renderSupported($type, $typed) !== rtrim($value, ' ');
+    }
+
+    /**
+     * Whether a record of the table has a date its typed column does not hold: one converted by a release candidate of
+     * 8.0, or a text that is no date. Asked once a request: a list of keys (an import) read every record without a
+     * date for each 100 keys, and a record of that kind is not made any more.
+     */
+    private static function hasDatesNotTyped(CustomColumn $column, string $key): bool
+    {
+        return boolval(System::requestSession('key_lookup_dates_not_typed:' . $key, function () use ($column, $key) {
+            return \DB::table(getDBTableName($column->custom_table_cache))->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
+                ->whereRaw('json_contains_path(' . PhysicalNaming::VALUE_ORIGINAL . ", 'one', ?) = 1", ['$."' . $column->column_name . '"'])->exists();
+        }));
     }
 
     /**
