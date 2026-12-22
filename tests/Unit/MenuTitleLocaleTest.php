@@ -260,23 +260,35 @@ class MenuTitleLocaleTest extends UnitTestBase
     }
 
     /**
-     * A menu that still has a title of the wording before 8.0.0 ("LoginUser", "System Setting", the
-     * group "マスタ") is read in the language of the user as before.
+     * A menu that still has a title of the wording before 8.0.0 (a site updated keeps it): the
+     * stored title to a user of that language, to the others the title of before in their
+     * language, or the one of now where the wording did not change.
      */
-    public function testATitleOfTheWordingBeforeIsStillRead(): void
+    public function testATitleOfTheWordingBeforeStaysAndIsReadInEachLanguage(): void
     {
-        $this->assertNotEmpty(MenuTitle::RENAMED);
-        foreach (MenuTitle::RENAMED as $name => $before) {
-            foreach ($before as $stored) {
+        $this->assertNotEmpty(MenuTitle::BEFORE_800);
+        $templates = $this->templateTitles();
+        foreach (MenuTitle::BEFORE_800 as $key => $before) {
+            [$type, $name] = explode('|', $key);
+            $lang = ['safety_check' => 'safety.menu_title', 'master' => 'menu.arrange.title_master'][$name] ?? 'menu.system_definitions.' . $name;
+            foreach ($before as $installed => $stored) {
                 foreach (static::LOCALES as $reader) {
-                    $expected = trans('exment::exment.menu.system_definitions.' . $name, [], $reader);
-                    $this->assertNotSame($stored, $expected, "$name: the title of $reader is not the one of before");
-                    $this->assertSame($expected, MenuTitle::localize($this->row(MenuType::SYSTEM, $name, $stored), $reader), "$name ($stored) read in $reader");
+                    $now = trans('exment::exment.' . $lang, [], $reader);
+                    $this->assertNotSame($stored, $templates[$key][$reader] ?? null, "$key: a new site does not have the title of before");
+                    $shown = MenuTitle::localize($this->row($type, $name, $stored), $reader);
+                    if (isset($before[$reader])) {
+                        $this->assertSame($before[$reader], $shown, "$key ($stored) read in $reader");
+                    } else {
+                        $this->assertContains($shown, [$now, $templates[$key][$reader] ?? $now], "$key ($stored) read in $reader");
+                        $this->assertNotSame($stored, $shown, "$key ($stored) read in $reader");
+                    }
                 }
+                $this->assertSame($stored, MenuTitle::localize($this->row($type, $name, $stored), $installed), "$key: the stored title stays");
             }
         }
-        $this->assertSame(trans('exment::exment.menu.arrange.title_master', [], 'en'), MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'マスタ'), 'en'));
-        $this->assertSame('マスター', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'マスタ'), 'ja'));
+        // a new site has the names of 8.0.0
+        $this->assertSame('マスター', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'Master'), 'ja'));
+        $this->assertSame('マスタ', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'master', 'マスタ'), 'ja'));
     }
 
     public function testATitleSomebodyChangedStays(): void

@@ -37,8 +37,7 @@ class RestoreOldBackupFormatsTest extends UnitTestBase
      * the record of such a migration stays in the restored table "migrations" and does nothing.
      */
     public const REPLACED = [
-        // 7.3.10 only: replaced in 8.0 by 2027_03_30_000001_admin_menu_distinct_icons and
-        // 2027_03_31_000001_admin_menu_icons_guest_and_logs (the icons of the menu)
+        // 7.3 only (the icons of the menu): a site updated to 8.0 keeps the icons it has
         '2027_03_16_000001_admin_menu_distinct_icons_before_800',
     ];
 
