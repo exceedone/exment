@@ -180,4 +180,146 @@ class ZipService
 
         return false;
     }
+
+    /**
+     * The name of a zip entry with "/" between its folders. Some tools on Windows
+     * (Compress-Archive of PowerShell 5.1) write "\" instead, which the zip format does
+     * not allow; on Linux such a name would become one file with "\" in its name.
+     *
+     * @param string $entryName
+     * @return string
+     */
+    public static function normalizeEntryName(string $entryName): string
+    {
+        return str_replace('\\', '/', $entryName);
+    }
+
+    /**
+     * Is this opened zip broken? It has no entry, or the data of an entry does not match the
+     * CRC the zip keeps for it (ZipArchive::extractTo() writes such data without an error).
+     * Every entry is read once, in parts.
+     *
+     * @param ZipArchive $zip opened archive
+     * @return bool
+     */
+    public static function isBrokenZip(ZipArchive $zip): bool
+    {
+        if ($zip->numFiles < 1) {
+            return true;
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $stat = $zip->statIndex($i);
+            if ($stat === false) {
+                return true;
+            }
+            // a folder has no data
+            if (substr($stat['name'], -1) === '/' && intval($stat['size']) === 0) {
+                continue;
+            }
+
+            try {
+                $in = $zip->getStream($stat['name']);
+                if ($in === false) {
+                    return true;
+                }
+                $hash = hash_init('crc32b');
+                $size = 0;
+                while (!feof($in)) {
+                    // a CRC error is also a warning of the read
+                    $part = @fread($in, 65536);
+                    if ($part === false) {
+                        break;
+                    }
+                    $size += strlen($part);
+                    hash_update($hash, $part);
+                }
+                fclose($in);
+            } catch (\Throwable $ex) {
+                return true;
+            }
+
+            if ($size !== intval($stat['size']) || hexdec(hash_final($hash)) !== (intval($stat['crc']) & 0xFFFFFFFF)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Does any entry of this opened zip use "\" between its folders?
+     *
+     * @param ZipArchive $zip opened archive
+     * @return bool
+     */
+    public static function hasBackslashEntries(ZipArchive $zip): bool
+    {
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entryName = $zip->getNameIndex($i);
+            if ($entryName !== false && strpos($entryName, '\\') !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Extract an opened zip into $dir, with "\" in the entry names read as "/"
+     * (see normalizeEntryName()). A zip without such names is extracted by
+     * ZipArchive::extractTo() as before. Check the entries with validateZipEntries() first.
+     *
+     * @param ZipArchive $zip opened archive
+     * @param string $dir the folder to extract into
+     * @return bool false when an entry could not be written
+     */
+    public static function extractNormalized(ZipArchive $zip, string $dir): bool
+    {
+        if (!static::hasBackslashEntries($zip)) {
+            return $zip->extractTo($dir);
+        }
+
+        $dir = rtrim($dir, '/\\');
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $entryName = $zip->getNameIndex($i);
+            if ($entryName === false) {
+                continue;
+            }
+            $normalized = static::normalizeEntryName($entryName);
+            if ($normalized === '' || strpos($normalized, "\0") !== false || static::isUnsafeZipEntryName($normalized)) {
+                return false;
+            }
+
+            $target = $dir . '/' . rtrim($normalized, '/');
+            // a folder
+            if (substr($normalized, -1) === '/') {
+                if (!is_dir($target) && !@mkdir($target, 0777, true) && !is_dir($target)) {
+                    return false;
+                }
+                continue;
+            }
+
+            $parent = dirname($target);
+            if (!is_dir($parent) && !@mkdir($parent, 0777, true) && !is_dir($parent)) {
+                return false;
+            }
+            $in = $zip->getStream($entryName);
+            if ($in === false) {
+                return false;
+            }
+            $out = @fopen($target, 'wb');
+            if ($out === false) {
+                fclose($in);
+                return false;
+            }
+            $copied = stream_copy_to_stream($in, $out);
+            fclose($in);
+            fclose($out);
+            if ($copied === false) {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
