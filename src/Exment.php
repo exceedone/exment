@@ -111,8 +111,9 @@ class Exment
                 if ($this->isPublicFormEndpoint()) {
                     $public_form = PublicForm::getPublicFormByRequest();
                     return $public_form ? redirect($public_form->getUrl()) : back();
-                } else {
-                    back();
+                } elseif ($request->pjax() || !($request->ajax() || $request->expectsJson())) {
+                    // a page: back to it, with the message
+                    return back();
                 }
             }
 
