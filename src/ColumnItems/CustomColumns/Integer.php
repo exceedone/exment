@@ -55,6 +55,14 @@ class Integer extends CustomItem
         return strlen(ltrim(trim($number), '-0')) > 18 ? $value : strval(intval($number));
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    protected function urlValueShown($value, \ExmentAdminCore\Admin\Form\Field $field)
+    {
+        return $this->urlNumberShown($value);
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {
