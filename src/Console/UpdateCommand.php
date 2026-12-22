@@ -298,8 +298,15 @@ class UpdateCommand extends Command
                 return;
             }
             DataKeys::reset();
-            $position = PlainValues::position();
-            $found = PlainValues::run(null, null, true, microtime(true) + $this->secondsForPlainValues(), $position);
+            $until = microtime(true) + $this->secondsForPlainValues();
+            $start = $position = PlainValues::position();
+            $found = PlainValues::run(null, null, true, $until, $position);
+            if ($start !== null && $position === null) {
+                // from the beginning too: rows before that place may have to be converted again (another version was in use for a while)
+                foreach (PlainValues::run(null, null, true, $until, $position) as $name => $count) {
+                    $found[$name] = ['rows' => ($found[$name]['rows'] ?? 0) + $count['rows'], 'revisions' => ($found[$name]['revisions'] ?? 0) + $count['revisions']];
+                }
+            }
             PlainValues::keepPosition($position);
             if (count($found) > 0) {
                 $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
