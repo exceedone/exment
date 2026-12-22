@@ -410,7 +410,8 @@ class StorageTypedComparisonTest extends ApiTestBase
             return is_array($result) && ($result['result'] ?? false) === true;
         };
         $this->assertTrue($import($ids[0]));
-        $this->assertSame($kind === 'json', $import($two));
+        // an import has always refused it ("enter an integer"), on every kind of table
+        $this->assertFalse($import($two));
 
         // stored before (an earlier version, a plugin): the record is saved with its value unchanged, not with another list
         $model = $this->fresh($table->table_name)->getValueModel();
