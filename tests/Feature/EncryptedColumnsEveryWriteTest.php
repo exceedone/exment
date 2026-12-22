@@ -543,8 +543,13 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
         $this->assertNull(PlainValues::position());
-        // an update that comes to the end forgets it
-        $this->update();
+        // not converted before that place: found all the same
+        $record = $this->plainRecord();
+        $last = intval(collect(PlainValues::tables())->max('id'));
+        PlainValues::keepPosition($last . ':revisions:' . intval(DB::table('revisions')->max('id')));
+        $this->assertStringContainsString('.text: 1 rows', $this->update());
+        $this->assertCount(1, $this->stored($record));
+        // an update that comes to the end forgets the place
         $this->assertEmpty(System::encrypted_values_position());
     }
 
