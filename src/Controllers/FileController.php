@@ -858,6 +858,42 @@ class FileController extends AdminControllerBase
     }
 
     /**
+     * Keep who put a temporary file of a public form. The session has its uuid too, but two files put
+     * at the same time write the whole session one after the other, and one uuid may be lost.
+     */
+    protected static function keepTempOwner(Request $request, string $uuid): void
+    {
+        try {
+            \Cache::put('exment_public_form_temp:' . $uuid, hash('sha256', $request->session()->getId()), now()->addDay());
+        } catch (\Throwable $e) {
+            // the session has it
+        }
+    }
+
+    /**
+     * Whether a temporary file of a public form was put in this session.
+     *
+     * @param Request $request
+     * @param mixed $uuid
+     */
+    protected static function isTempOwner(Request $request, $uuid): bool
+    {
+        if (!is_string($uuid) || !is_uuid($uuid)) {
+            return false;
+        }
+        if ($request->session()->has($uuid)) {
+            return true;
+        }
+        try {
+            $owner = \Cache::get('exment_public_form_temp:' . $uuid);
+        } catch (\Throwable $e) {
+            return false;
+        }
+
+        return is_string($owner) && hash_equals($owner, hash('sha256', $request->session()->getId()));
+    }
+
+    /**
      *  upload file as temporary
      */
     // @phpstan-ignore-next-line
@@ -892,6 +928,7 @@ class FileController extends AdminControllerBase
 
         // If this request is as public_form, return as url
         if ($public_form) {
+            static::keepTempOwner($request, $uuid);
             // @phpstan-ignore-next-line
             $localtion = $public_form->getUrl('tmpfiles', basename($filename));
         } else {
@@ -921,6 +958,11 @@ class FileController extends AdminControllerBase
     {
         // delete old temporary files
         $this->removeTempFiles();
+
+        // for the visitor who put it only; another one is told what a file that is not there tells
+        if (!static::isTempOwner($request, $uuid)) {
+            abort(404);
+        }
 
         return static::downloadTemp($uuid);
     }
