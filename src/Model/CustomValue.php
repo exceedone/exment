@@ -640,42 +640,22 @@ abstract class CustomValue extends ModelBase
         });
 
         static::deleted(function ($model) {
-            $plugins = function (bool $forceDelete) use ($model) {
-                Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
-                    'custom_table' => $model->custom_table,
-                    'custom_value' => $model,
-                    'force_delete' => $forceDelete,
-                ]);
-            };
+            // call deleted event plugins
+            Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
+                'custom_table' => $model->custom_table,
+                'custom_value' => $model,
+                'force_delete' => $model->isForceDeleting(),
+            ]);
 
             // Delete file hard delete
             if ($model->isForceDeleting()) {
-                $model->postForceDelete();
                 // Execute notify if delete_force_custom_value is true
-                $notify = $model->saved_notify && boolval(config('exment.delete_force_custom_value', false));
-                // told once the record is gone for good (the transaction has committed): an error of
-                // one of them stops neither the others nor the delete
-                foreach (array_filter([
-                    function () use ($plugins) {
-                        $plugins(true);
-                    },
-                    $notify ? function () use ($model) {
-                        $model->notify(NotifySavedType::DELETE);
-                    } : null,
-                ]) as $tell) {
-                    \DB::afterCommit(function () use ($tell, $model) {
-                        try {
-                            $tell();
-                        } catch (\Throwable $e) {
-                            \Log::error('[Exment] an error after a record was deleted for good: ' . $model->custom_table->table_name . ':' . $model->id . ' ' . $e->getMessage(), ['exception' => $e]);
-                        }
-                    });
+                if ($model->saved_notify && boolval(config('exment.delete_force_custom_value', false))) {
+                    $model->notify(NotifySavedType::DELETE);
                 }
+                $model->postForceDelete();
                 return;
             }
-
-            // call deleted event plugins
-            $plugins(false);
 
             $model->preSave();
             $model->postDelete();
