@@ -581,8 +581,8 @@ class Notify extends ModelBase
 
         // loop action setting
         foreach ($this->action_settings as $action_setting) {
-            // the body of the dialog is the source of the mail, the other actions have it as text
-            $action_body = isMatchString(array_get($action_setting, 'notify_action'), NotifyAction::EMAIL) ? $body : NotifyService::fromMailSource($body);
+            // the body of the dialog is HTML for the mail and the page, the other actions have it as text
+            $action_body = in_array(strval(array_get($action_setting, 'notify_action')), [NotifyAction::EMAIL, NotifyAction::SHOW_PAGE], true) ? $body : NotifyService::fromMailSource($body);
             if (NotifyAction::isChatMessage($action_setting)) {
                 $users = NotifyTarget::getSelectedNotifyTargets($target_user_keys, $this, $custom_value);
 
