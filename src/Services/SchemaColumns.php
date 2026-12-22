@@ -244,6 +244,30 @@ final class SchemaColumns
     }
 
     /**
+     * Read the columns of a table again: the database said that one of the kept list is not there (it was dropped by
+     * another process, or outside Exment). What this request and the store have of this table is forgotten; the other
+     * servers are not told, as nothing was changed here.
+     *
+     * @return bool whether the list is another one now
+     */
+    public static function readAgain(string $table): bool
+    {
+        $before = static::listing($table);
+        $version = static::version();
+        foreach (['' => 'columns:', 'collations:' => 'collations:', 'index_leads:' => 'index_leads:', 'generated_typed:' => 'generated_typed:'] as $request => $what) {
+            System::clearRequestSession(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $request . $table));
+            if ($version !== null) {
+                try {
+                    System::keptStore()->forget(static::storeKey($version, $what . $table, null));
+                } catch (\Throwable $e) {
+                    // no store: read from the schema
+                }
+            }
+        }
+        return static::listing($table) !== $before;
+    }
+
+    /**
      * Whether a statement changes the schema (create, alter, drop or rename of a table, a column,
      * an index or a view).
      */

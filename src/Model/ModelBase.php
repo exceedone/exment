@@ -266,6 +266,9 @@ class ModelBase extends Model
     // @phpstan-ignore-next-line
     public function newEloquentBuilder($query)
     {
+        if ($query instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder) {
+            $query->ofModel = true;
+        }
         return new \Exceedone\Exment\Database\Eloquent\ExtendedBuilder($query);
     }
 

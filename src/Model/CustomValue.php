@@ -266,7 +266,44 @@ abstract class CustomValue extends ModelBase
      */
     protected function getDirtyForUpdate()
     {
-        return ValueWriter::projectStatement($this, parent::getDirtyForUpdate(), false);
+        $dirty = ValueWriter::projectStatement($this, parent::getDirtyForUpdate(), false);
+        // nothing to write: no UPDATE follows
+        $this->updatesNow = count($dirty) > 0;
+        return $dirty;
+    }
+
+    /** @var bool the next query keyed for a save is the UPDATE of it (performUpdate asks one right after the other) */
+    private $updatesNow = false;
+
+    /**
+     * The UPDATE of a save has its typed columns (getDirtyForUpdate): its query is marked, and written as it is. Only this
+     * query: a write of a plugin in an event of the save is looked at as any other.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<static> $query
+     * @return \Illuminate\Database\Eloquent\Builder<static>
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        $query = parent::setKeysForSaveQuery($query);
+        $base = $query->getQuery();
+        if ($this->updatesNow && $base instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder) {
+            $base->ofSave = true;
+        }
+        $this->updatesNow = false;
+        /** @phpstan-ignore return.type (the query of the parent, as it is) */
+        return $query;
+    }
+
+    /**
+     * The INSERT of a save has its typed columns (getAttributesForInsert): written as it is, not split again.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<static> $query
+     * @param array<string, mixed> $attributes
+     * @return bool what the parent gives (nothing before Laravel 13.46)
+     */
+    protected function insertAndSetId(\Illuminate\Database\Eloquent\Builder $query, $attributes)
+    {
+        return \Exceedone\Exment\Services\Storage\ValuePath::asItIs(fn () => parent::insertAndSetId($query, $attributes));
     }
 
     /**
