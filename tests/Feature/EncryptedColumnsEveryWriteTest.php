@@ -23,7 +23,6 @@ use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
-use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
@@ -513,24 +512,40 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         return trim($output->fetch());
     }
 
-    /** the time of an update is limited: what is left is told, each part is kept, and the next one goes on */
-    public function testTheUpdateStopsInTime(): void
+    /** the time of an update is limited: a part is looked at and repaired, and the next update goes on there */
+    public function testTheUpdateStopsInTimeAndGoesOn(): void
     {
         $this->command('exment:encrypt-column', ['--all' => true])->run();
+        PlainValues::keepPosition(null);
         $record = $this->plainRecord();
-        $left = null;
-        // no time at all: nothing looked at
-        $this->assertSame([], PlainValues::run(null, null, true, microtime(true) - 1, $left));
-        $this->assertSame(-1, $left);
-        // time for one part: the rows are encrypted, the history is left
-        $total = ColumnConverter::all($this->table(), 'text', true, ColumnConverter::CHUNK, true, microtime(true) - 1);
-        $this->assertFalse($total['done']);
-        $this->assertCount(1, $this->stored($record));
-        $this->assertGreaterThan(0, PlainValues::count($this->table())['text']['revisions']);
-        // the next one does the rest
-        PlainValues::run(null, null, true, microtime(true) + 60, $left);
-        $this->assertSame(0, $left);
+        // time for one part only, each time: every one of them gets further
+        $position = null;
+        $places = [];
+        do {
+            PlainValues::run(null, null, true, microtime(true) - 1, $position);
+            $places[] = $position;
+            if (count($places) === 1) {
+                $this->assertCount(1, $this->stored($record), 'the part that was looked at is repaired');
+                $this->assertGreaterThan(0, PlainValues::count($this->table())['text']['revisions']);
+            }
+        } while ($position !== null && count($places) < 100);
+        $this->assertNull($position);
+        $this->assertGreaterThan(1, count($places));
+        $this->assertSame($places, array_values(array_unique($places)));
         $this->assertSame(['rows' => 0, 'revisions' => 0], PlainValues::count($this->table())['text']);
+
+        // kept between two updates, with the columns it was for
+        PlainValues::keepPosition('5:rows:100');
+        $this->assertSame('5:rows:100', PlainValues::position());
+        $column = $this->column('email');
+        $column->setOption('encrypted', '1');
+        $column->save();
+        System::clearCache();
+        System::clearRequestSession();
+        $this->assertNull(PlainValues::position());
+        // an update that comes to the end forgets it
+        $this->update();
+        $this->assertEmpty(System::encrypted_values_position());
     }
 
     /** the calendar gives the values of the records as the API does */
