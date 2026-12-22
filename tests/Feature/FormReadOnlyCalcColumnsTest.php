@@ -50,9 +50,9 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         return $table;
     }
 
-    protected function formula(string $name, string $formula, bool $emptyAsZero = false): void
+    protected function formula(string $name, string $formula, bool $emptyAsZero = false, ?CustomTable $table = null): void
     {
-        $column = CustomColumn::getEloquent($name, $this->table());
+        $column = CustomColumn::getEloquent($name, $table ?? $this->table());
         $this->assertInstanceOf(CustomColumn::class, $column);
         $column->setOption('calc_formula', $formula);
         $column->setOption('force_caculate', $emptyAsZero ? '1' : '0');
@@ -60,10 +60,11 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         System::clearCache();
     }
 
-    protected function showAs(string $name, string $type): void
+    protected function showAs(string $name, string $type, ?CustomTable $table = null): void
     {
-        $form = CustomForm::getDefault($this->table());
-        $column = CustomColumn::getEloquent($name, $this->table());
+        $table = $table ?? $this->table();
+        $form = CustomForm::getDefault($table);
+        $column = CustomColumn::getEloquent($name, $table);
         foreach ($form->custom_form_blocks as $block) {
             foreach ($block->custom_form_columns as $formColumn) {
                 /** @var CustomFormColumn $formColumn */
@@ -291,6 +292,134 @@ class FormReadOnlyCalcColumnsTest extends FeatureTestBase
         $record = $this->record(['integer' => 3, 'decimal' => 2, 'currency' => 77]);
 
         $this->assertEquals(77, $this->currencyOf($record->id));
+    }
+
+    /**
+     * A record of the child table with "price * number", the price read from the record chosen in
+     * another table: 100 * 2 = 200, and the price is 150 since then.
+     *
+     * @return array{0: CustomTable, 1: CustomValue, 2: CustomValue} the table, the record, another price (30)
+     */
+    protected function recordWithThePriceOfAnotherTable(): array
+    {
+        $prices = CustomTable::getEloquent('parent_table_select');
+        $table = CustomTable::getEloquent('child_table_select');
+        $this->assertInstanceOf(CustomTable::class, $prices);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        $this->formula('currency', '${select_table:parent_select_table.integer} * ${value:decimal}', false, $table);
+        $this->showAs('currency', 'read_only', $table);
+
+        $made = [];
+        foreach ([100, 30] as $price) {
+            $record = $prices->getValueModel();
+            $record->setValue(['text' => 'price', 'integer' => $price]);
+            $record->save();
+            $made[] = $record;
+        }
+        $record = $table->getValueModel();
+        $record->setValue(['text' => 'before', 'parent_select_table' => $made[0]->id, 'decimal' => 2, 'currency' => 200]);
+        $record->save();
+        $made[0]->setValue('integer', 150);
+        $made[0]->save();
+        return [$table, $record, $made[1]];
+    }
+
+    /**
+     * @param array<string, mixed> $values the values changed on the page
+     * @return array<string, mixed> the values of the record saved
+     */
+    protected function editPage(CustomTable $table, CustomValue $record, array $values): array
+    {
+        System::clearRequestSession();
+        $sent = array_merge(['text' => 'before', 'parent_select_table' => strval($record->value['parent_select_table']), 'decimal' => '2', 'currency' => '200'], $values);
+        $this->put(admin_url('data/' . $table->table_name . '/' . $record->id), ['value' => $sent])->assertStatus(302);
+        System::clearRequestSession();
+        $saved = $table->getValueModel()->query()->withoutGlobalScopes()->find($record->id);
+        $this->assertInstanceOf(CustomValue::class, $saved);
+        return $saved->value;
+    }
+
+    public function testTheResultStaysWhenNothingTheFormulaReadsIsChanged(): void
+    {
+        [$table, $record] = $this->recordWithThePriceOfAnotherTable();
+
+        // the page does not work it out when it is opened: it shows and sends 200
+        $saved = $this->editPage($table, $record, ['text' => 'after']);
+
+        $this->assertSame('after', $saved['text']);
+        $this->assertEquals(200, $saved['currency']);
+    }
+
+    public function testTheNumbersOfTheRecordInAnotherFormAreNotAChange(): void
+    {
+        [$table, $record] = $this->recordWithThePriceOfAnotherTable();
+
+        $saved = $this->editPage($table, $record, ['text' => 'after', 'decimal' => '2.00', 'currency' => '200.0']);
+
+        $this->assertEquals(200, $saved['currency']);
+    }
+
+    public function testAChangedNumberIsWorkedOutWithThePriceOfNow(): void
+    {
+        [$table, $record] = $this->recordWithThePriceOfAnotherTable();
+
+        $saved = $this->editPage($table, $record, ['decimal' => '3', 'currency' => '999999']);
+
+        $this->assertEquals(450, $saved['currency']);
+    }
+
+    public function testAnotherChoiceOfTheRecordReadIsWorkedOut(): void
+    {
+        [$table, $record, $other] = $this->recordWithThePriceOfAnotherTable();
+
+        $saved = $this->editPage($table, $record, ['parent_select_table' => strval($other->id), 'currency' => '60']);
+
+        $this->assertEquals(60, $saved['currency']);
+    }
+
+    public function testAnEmptyResultIsWorkedOut(): void
+    {
+        $record = $this->record(['integer' => 3, 'decimal' => 4]);
+        $this->assertNull($this->currencyOf($record->id));
+
+        $this->edit($record->id, ['text' => 'after', 'integer' => '3', 'decimal' => '4', 'currency' => '']);
+
+        $this->assertEquals(12, $this->currencyOf($record->id));
+    }
+
+    public function testAWrongResultIsWorkedOutWhenThePageWorksItOut(): void
+    {
+        // the number was changed and changed back on the page: it sends the result
+        $record = $this->record(['integer' => 3, 'decimal' => 4, 'currency' => 7]);
+
+        $this->edit($record->id, ['integer' => '3', 'decimal' => '4', 'currency' => '12']);
+
+        $this->assertEquals(12, $this->currencyOf($record->id));
+    }
+
+    public function testAValueSentWithoutAChangeIsNotUsed(): void
+    {
+        $record = $this->record(['integer' => 3, 'decimal' => 4, 'currency' => 12]);
+
+        $this->edit($record->id, ['integer' => '3', 'decimal' => '4', 'currency' => '999999']);
+
+        $this->assertEquals(12, $this->currencyOf($record->id));
+    }
+
+    public function testAFormulaOfAFormulaStaysOrIsWorkedOutWithIt(): void
+    {
+        $this->formula('decimal', '${value:integer} * 2');
+        $this->showAs('decimal', 'read_only');
+        // 50 is not 3 * 6: it stays while nothing is changed
+        $record = $this->record(['integer' => 3, 'decimal' => 6, 'currency' => 50]);
+
+        $this->edit($record->id, ['integer' => '3', 'decimal' => '6', 'currency' => '50']);
+        $this->assertEquals(50, $this->currencyOf($record->id));
+
+        // the first formula reads the number changed, the second one its result
+        $this->formula('currency', '${value:decimal} + 1');
+        $this->edit($record->id, ['integer' => '4', 'decimal' => '6', 'currency' => '50']);
+        $this->assertEquals(9, $this->currencyOf($record->id));
     }
 
     public function testARowOfAChildTableIsSavedWithTheResultOfThePage(): void

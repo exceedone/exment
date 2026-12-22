@@ -357,7 +357,7 @@ EOT;
      * default (a new record), not the ones sent. A column filled by the data linkage of another
      * column (changedata) is left as sent, as its value comes from the page. A file or an image
      * is left out: nothing sent is used, and the record keeps the files it has. A column with a
-     * calc formula is worked out here from the values sent, as the page does (readOnlyCalcValues).
+     * calc formula is worked out here when the page does so (readOnlyCalcValues).
      *
      * @param Form $form
      * @param array<mixed> $input
@@ -432,7 +432,10 @@ EOT;
             }
         }
         if (count($calc_columns) > 0) {
-            $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
+            // the values the page showed when it was opened: the record's, or the ones of the
+            // record copied. A new record has none
+            $start = $model->exists ? $model->value : ($start ?? $this->readOnlyStartValues());
+            $input = $this->readOnlyCalcValues($model, $input, $calc_columns, is_array($start) ? $start : []);
         }
         return $input;
     }
@@ -464,7 +467,12 @@ EOT;
      * The read-only columns with a calc formula: the page works them out and shows the result,
      * so they are worked out here again from the values sent (the record's values for the
      * columns not sent), not taken as sent; an empty value counts as 0 when the column has
-     * "force_caculate", as on the page. Otherwise:
+     * "force_caculate", as on the page.
+     *
+     * The page works a column out when a value it reads is changed, not when it is opened. So a
+     * column that has a value keeps it as long as nothing its formula reads in this record is
+     * changed (isCalcTouched): a price changed in another table does not change the records
+     * saved before. Otherwise:
      * - a formula the page leaves empty (a value it reads is empty, a division by zero) is empty
      *   when the page sent it empty (it worked it out), and keeps the record's value when the
      *   page sent something else (it did not work it out);
@@ -476,9 +484,10 @@ EOT;
      * @param \Illuminate\Database\Eloquent\Model $model the record of the form
      * @param array<mixed> $input
      * @param array<int, CustomColumn> $calc_columns
+     * @param array<string, mixed> $start the values the page showed when it was opened
      * @return array<mixed>
      */
-    protected function readOnlyCalcValues($model, array $input, array $calc_columns): array
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, array $start): array
     {
         $record = $this->custom_table->getValueModel();
         $record->setRawAttributes($model->getAttributes());
@@ -508,7 +517,7 @@ EOT;
             $sent_value = array_has($input, 'value.' . $name) ? array_get($input, 'value.' . $name) : $this;
             $sent_values[$name] = is_array($sent_value) ? $this : $sent_value;
             // the record's value until it is worked out
-            $kept[$name] = $model->exists ? array_get($model->value, $name) : null;
+            $kept[$name] = array_get($start, $name);
             $record->setValue($name, $kept[$name]);
             array_set($input, 'value.' . $name, $kept[$name]);
         }
@@ -517,6 +526,9 @@ EOT;
             $changed = false;
             foreach ($columns as $column) {
                 $name = $column->column_name;
+                if (!$this->isCalcTouched($column, $model, $input, $start, $sent_values[$name])) {
+                    continue;
+                }
                 [$state, $result] = CalcEvaluator::outcome($column, $record);
                 if ($state === CalcEvaluator::EMPTY) {
                     // the page leaves it empty when it works it out
@@ -538,6 +550,41 @@ EOT;
             }
         }
         return $input;
+    }
+
+    /**
+     * Whether a read-only calc column is worked out in this save: it is empty, the page worked it
+     * out (it sent another value than the one it showed first), or a value its formula reads in
+     * this record is another one now (also the choice of the record it reads in another table,
+     * the parent, and the result of another formula).
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @param array<string, mixed> $start the values the page showed when it was opened
+     * @param mixed $sent the value sent for the column (an object: none)
+     */
+    protected function isCalcTouched(CustomColumn $column, $model, array $input, array $start, $sent): bool
+    {
+        $value = array_get($start, $column->column_name);
+        if (is_nullorempty($value)) {
+            return true;
+        }
+        if (!is_object($sent) && !$this->isSameCalcValue($sent, $value, $column)) {
+            return true;
+        }
+        foreach (CalcEvaluator::columnsRead($column, $this->custom_table) as $name) {
+            if (array_has($input, 'value.' . $name) && !$this->isSameCalcValue(array_get($input, 'value.' . $name), array_get($start, $name))) {
+                return true;
+            }
+        }
+        if ($model->exists && CalcEvaluator::readsParent($column, $this->custom_table)) {
+            foreach (['parent_id', 'parent_type'] as $key) {
+                if (array_key_exists($key, $input) && !$this->isSameCalcValue($input[$key], $model->getAttribute($key))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -563,12 +610,13 @@ EOT;
     }
 
     /**
-     * Whether two values of a calc column are the same (both empty, or the same number).
+     * Whether two values are the same for a formula (both empty, the same number or the same text).
      *
      * @param mixed $a
      * @param mixed $b
+     * @param CustomColumn|null $column compare the numbers with the decimal digits this column shows
      */
-    protected function isSameCalcValue($a, $b): bool
+    protected function isSameCalcValue($a, $b, ?CustomColumn $column = null): bool
     {
         if (is_nullorempty($a) || is_nullorempty($b)) {
             return is_nullorempty($a) && is_nullorempty($b);
@@ -576,9 +624,16 @@ EOT;
         if (!is_scalar($a) || !is_scalar($b)) {
             return false;
         }
-        $a = str_replace(',', '', strval($a));
-        $b = str_replace(',', '', strval($b));
-        return is_numeric($a) && is_numeric($b) && (string)(0 + $a) === (string)(0 + $b);
+        $a = str_replace(',', '', trim(strval($a)));
+        $b = str_replace(',', '', trim(strval($b)));
+        if (!is_numeric($a) || !is_numeric($b)) {
+            return $a === $b;
+        }
+        $digits = isset($column) ? $column->getOption('decimal_digit') : null;
+        if (is_numeric($digits)) {
+            return round(floatval($a), intval($digits)) === round(floatval($b), intval($digits));
+        }
+        return (string)(0 + $a) === (string)(0 + $b);
     }
 
     // @phpstan-ignore-next-line

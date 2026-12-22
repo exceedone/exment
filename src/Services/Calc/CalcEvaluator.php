@@ -63,6 +63,38 @@ class CalcEvaluator
     }
 
     /**
+     * The columns of the record a formula reads: the numbers in it (${value:...}), and the columns
+     * that choose the record of another table (${select_table:...}).
+     *
+     * @return array<int, string>
+     */
+    public static function columnsRead(CustomColumn $custom_column, CustomTable $custom_table): array
+    {
+        $names = [];
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (array_get($param, 'type') === 'dynamic') {
+                $names[] = strval(array_get($param, 'formula_column'));
+            } elseif (array_get($param, 'type') === 'select_table') {
+                $names[] = strval(array_get($param, 'select_pivot_column'));
+            }
+        }
+        return array_values(array_unique(array_filter($names)));
+    }
+
+    /**
+     * Whether the formula of a column reads the parent of the record (${parent:...}).
+     */
+    public static function readsParent(CustomColumn $custom_column, CustomTable $custom_table): bool
+    {
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (array_get($param, 'type') === 'parent') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * What becomes of a calc column for a record: [RESULT, the value as the column keeps it],
      * [EMPTY, null] when the page shows nothing (a value it reads is empty and the column does
      * not count empty values as 0, a division by zero), or [UNSUPPORTED, null] when the formula
