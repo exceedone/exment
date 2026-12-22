@@ -639,13 +639,47 @@ class LoginService
             'http_errors' => false,
             'timeout' => 10,
             'connect_timeout' => 5,
+            // a stream doesn't follow 'timeout' while it is read (60 seconds by default)
+            'read_timeout' => static::AVATAR_READ_SECONDS,
             'allow_redirects' => false,
             'stream' => true,
         ]);
         if ($response->getStatusCode() != 200) {
             return null;
         }
-        return static::avatarImage($response->getBody()->read(static::AVATAR_MAX_BYTES + 1));
+        $contents = static::readWhole($response->getBody());
+        // the connection ended early: not the whole picture
+        $length = $response->getHeaderLine('Content-Length');
+        if (isset($contents) && ctype_digit($length) && strlen($contents) < intval($length)) {
+            return null;
+        }
+        return static::avatarImage($contents);
+    }
+
+    /** How long the contents of an avatar may take to come, in seconds. */
+    protected const AVATAR_READ_SECONDS = 10;
+
+    /**
+     * All the contents of a stream, or its first AVATAR_MAX_BYTES + 1 bytes (too large then). One
+     * read() gives only what has come so far (8 KB at most from a network), so it is read until the
+     * end. Null when the end does not come: a part of a picture is not a picture.
+     */
+    protected static function readWhole(\Psr\Http\Message\StreamInterface $stream): ?string
+    {
+        $contents = '';
+        $until = microtime(true) + static::AVATAR_READ_SECONDS;
+        while (!$stream->eof()) {
+            $part = $stream->read(min(65536, static::AVATAR_MAX_BYTES + 1 - strlen($contents)));
+            $contents .= $part;
+            if (strlen($contents) > static::AVATAR_MAX_BYTES) {
+                return $contents;
+            }
+            // @phpstan-ignore booleanNot.alwaysTrue (the end may have come with the read() above)
+            if (($part === '' && !$stream->eof()) || microtime(true) > $until) {
+                return null;
+            }
+        }
+        return $contents;
     }
 
     /**
@@ -656,9 +690,9 @@ class LoginService
     protected static function avatarImage($contents): ?string
     {
         if ($contents instanceof \Psr\Http\Message\StreamInterface) {
-            $contents = $contents->read(static::AVATAR_MAX_BYTES + 1);
+            $contents = static::readWhole($contents);
         } elseif (is_resource($contents)) {
-            $contents = fread($contents, 5242881);
+            $contents = stream_get_contents($contents, static::AVATAR_MAX_BYTES + 1);
         }
         if (!is_string($contents) || $contents === '' || strlen($contents) > static::AVATAR_MAX_BYTES) {
             return null;

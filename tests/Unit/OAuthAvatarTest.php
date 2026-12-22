@@ -16,9 +16,12 @@ use GuzzleHttp\Client;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
+use GuzzleHttp\Psr7\FnStream;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Socialite\Two\User as SocialiteUser;
+use Psr\Http\Message\StreamInterface;
 
 /**
  * The avatar of a user who signs in with OAuth (ISS02869): from a provider that reads it
@@ -235,6 +238,61 @@ class OAuthAvatarTest extends UnitTestBase
         $this->assertCount(1, $this->requests());
         $this->assertSame('https://avatar.example.test/photo.png', strval($this->requests()[0]['request']->getUri()));
         $this->assertNotNull($login_user->avatar);
+    }
+
+    /**
+     * A picture of more than 8 KB, in parts as a network gives them: it is saved whole, and the
+     * same picture at the next logins makes no new file, however the parts come.
+     */
+    public function testALargePictureInPartsIsSavedWhole(): void
+    {
+        config(['exment.notify_webhook_allow_hosts' => 'avatar.example.test']);
+        $picture = base64_decode(static::PNG) . random_bytes(20000);
+        $first = null;
+        foreach ([8192, 1400, 700, 100000] as $size) {
+            $this->mockClient(new Response(200, ['Content-Type' => 'image/png', 'Content-Length' => strval(strlen($picture))], $this->inParts($picture, $size)));
+            $user = $this->oauthUser('https://avatar.example.test/photo.png', 'avatar_parts');
+            $avatar = LoginService::executeLogin(request(), $user)->avatar;
+            $this->assertNotNull($avatar);
+            $this->assertSame($picture, Storage::disk(config('admin.upload.disk', 'admin'))->get($avatar));
+            $first = $first ?? $avatar;
+            $this->assertSame($first, $avatar, 'the same picture keeps its file');
+        }
+    }
+
+    public function testAPictureThatDidNotComeWholeIsNotTaken(): void
+    {
+        config(['exment.notify_webhook_allow_hosts' => 'avatar.example.test']);
+        $picture = base64_decode(static::PNG) . random_bytes(20000);
+        $url = 'https://avatar.example.test/photo.png';
+        // the connection ended early
+        $this->mockClient(new Response(200, ['Content-Length' => strval(strlen($picture) + 1)], $this->inParts($picture, 8192)));
+        $this->assertNull(LoginService::downloadAvatar($url));
+        // nothing more comes, and not the end
+        $this->mockClient(new Response(200, [], $this->inParts($picture, 8192, false)));
+        $this->assertNull(LoginService::downloadAvatar($url));
+        // larger than AVATAR_MAX_BYTES, also without its length
+        $large = base64_decode(static::PNG) . str_repeat('x', LoginService::AVATAR_MAX_BYTES);
+        $this->mockClient(new Response(200, [], $this->inParts($large, 65536)));
+        $this->assertNull(LoginService::downloadAvatar($url));
+    }
+
+    /**
+     * A stream that gives at most $size bytes in one read(), as a network.
+     *
+     * @param bool $ends false: the end never comes, read() gives nothing more
+     */
+    protected function inParts(string $contents, int $size, bool $ends = true): StreamInterface
+    {
+        $stream = Utils::streamFor($contents);
+        return FnStream::decorate($stream, [
+            'read' => function ($length) use ($stream, $size) {
+                return $stream->read(min($length, $size));
+            },
+            'eof' => function () use ($stream, $ends) {
+                return $ends && $stream->eof();
+            },
+        ]);
     }
 
     public function testAPrivateAddressIsNotFetched(): void
