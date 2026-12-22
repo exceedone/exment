@@ -244,7 +244,7 @@ final class PhysicalOnlyTests
     {
         return [
             self::FORCED => [
-                '#3395: a write to value->column by the query builder goes to the typed column, and the test reads the JSON' => [
+                'since #3381: a write of the whole "value" with the query builder empties the columns its JSON does not name' => [
                     'Feature\\ValueWriteObservationTest' => ['testQuietSavesAndQueryBuilderWritesAreNotObserved'],
                 ],
             ],
