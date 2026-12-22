@@ -243,8 +243,12 @@ class StorageKeyLookupTest extends ApiTestBase
                 } catch (\Throwable $ex) {
                     $found = get_class($ex);
                 }
-                // (an empty value - 0 too - is left out, and the text is the one of the file with its spaces, as in 7.3)
-                if ($found !== ($value === '0' || $value === '10 ' ? null : $name)) {
+                // (an empty value - 0 too - is left out, and the text is the one of the file with its spaces, as in 7.3.
+                // A date or a time in another form is the one a save stores: an import with it as its key updates the
+                // record, and does not make a second one of the same day; as from 7.3.22)
+                $dates = ['2026/01/10' => 'P10', '20260110' => 'P10', '2026-01-10 00:00:00' => 'P10', '10:00' => 'P10'];
+                $matchedName = in_array($column, ['kdt', 'kt'], true) ? ($dates[$value] ?? $name) : $name;
+                if ($found !== ($value === '0' || $value === '10 ' ? null : $matchedName)) {
                     $wrong[] = "getMatchedCustomValues $column '$value': " . json_encode($found);
                 }
             }
@@ -358,6 +362,8 @@ class StorageKeyLookupTest extends ApiTestBase
                 }, $texts)), "the parents of an import: $label");
                 $matched = $fresh()->getMatchedCustomValues(array_map('trim', $texts), 'value.kdt');
                 unset($names['2026/01/12 ']);
+                // no record with that text: the one of the day (as from 7.3.22)
+                $names = array_merge($names, ['2026/1/12' => 'other', '2026/01/10' => 'P10']);
                 $this->assertSame($names, array_combine(array_keys($names), array_map(fn ($text) => $this->rowName(($matched[$text] ?? null)?->id), array_keys($names))), "the records an import updates: $label");
 
                 // an import with the date as its key changes the record, and makes none
@@ -369,5 +375,40 @@ class StorageKeyLookupTest extends ApiTestBase
                 DB::table($db)->where('id', $other->id)->delete();
             }
         }
+    }
+
+    /** The day of a record in another form in a file: the record is changed, and a column without duplicates refuses it. */
+    #[DataProvider('kinds')]
+    public function testADateOfAFileInAnotherForm(string $kind): void
+    {
+        $table = $this->parentTable($kind);
+        $db = getDBTableName($table);
+        $import = function (array $dates, string $key) use ($table): bool {
+            $sheet = [['id', 'suuid', 'value.nm', 'value.kdt'], ['ID', 'suuid', 'nm', 'kdt']];
+            foreach ($dates as $date) {
+                $sheet[] = ['', '', 'of the file', $date];
+            }
+            $result = (new CustomTableAction(['custom_table' => $this->fresh($table->table_name), 'primary_key' => $key]))->import([$table->table_name => $sheet]);
+            return is_array($result) && ($result['result'] ?? false) === true;
+        };
+        foreach (['0', '1'] as $unique) {
+            $this->column($table, 'kdt')->setOption('unique', $unique)->save();
+            foreach (['2026/01/12', '2026-1-12', '20260112'] as $date) {
+                DB::table($db)->where('id', '>', 3)->delete();
+                $this->assertTrue($import([$date], 'value.kdt'), "$kind $unique $date");
+                $this->assertSame(3, DB::table($db)->count(), "a second record: $kind $unique $date");
+                $changed = $this->fresh($table->table_name)->getValueModel(intval(array_search('P12', $this->nameOf, true)));
+                $this->assertSame(['of the file', '2026-01-12'], [$changed->value['nm'], $changed->value['kdt']]);
+                // without the key
+                $this->assertSame($unique === '0', $import([$date], 'id'), "$kind $unique $date");
+                $this->assertSame($unique === '0' ? 4 : 3, DB::table($db)->count());
+                $errors = $this->fresh($table->table_name)->validatorUniques(['value' => ['kdt' => $date]]);
+                $this->assertCount(intval($unique), $errors, "$kind $date");
+            }
+        }
+        // two rows of one file
+        $this->assertFalse($import(['2027/02/12', '2027-02-12'], 'id'), $kind);
+        $this->assertFalse($import(['20270212', '2027-02-12'], 'id'), $kind);
+        $this->assertTrue($import(['2027/02/12', '2027-02-13', '2027/2/14'], 'id'), $kind);
     }
 }

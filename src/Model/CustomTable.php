@@ -1181,7 +1181,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                     $options['uniqueCheckRowKey'],
                     function ($siblings) use ($input, $unique_column, $prefix) {
                         return $this->scanUniqueSiblings($siblings, $input, $unique_column, $prefix);
-                    }
+                    },
+                    $this->getUniqueDateForm($unique_column, $prefix)
                 );
             } else {
                 list($is_duplicate, $column_keys) = $this->scanUniqueSiblings($options['uniqueCheckSiblings'], $input, $unique_column, $prefix);
@@ -1225,7 +1226,13 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                             $value = json_encode(array_filter($value));
                         }
     
-                        $query->where($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE), $value);
+                        // a date written in another way (2026/01/12) is the one a save stores (2026-01-12)
+                        $stored = $this->storedDateForm($column, $value);
+                        if (is_null($stored)) {
+                            $query->where($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE), $value);
+                        } else {
+                            $query->whereIn($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE), [$value, $stored]);
+                        }
     
                         $column_keys[] = $column;
                     }
@@ -1350,7 +1357,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 if (is_null($value) && is_null($other)) {
                     continue;
                 }
-                if ($value != $other) {
+                if ($value != $other && ($this->storedDateForm($column, $value) ?? $value) != ($this->storedDateForm($column, $other) ?? $other)) {
                     continue 2;
                 }
                 $column_keys[] = $column ?? $column_name;
@@ -2448,6 +2455,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $values = array_filter($values);
 
+        // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
+        $dates = [];
+        if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/i', $keyName, $matches)) {
+            $date_column = CustomColumn::getEloquent($matches[1], $this);
+            foreach ($values as $value) {
+                if (!is_null($stored = $this->storedDateForm($date_column, $value))) {
+                    $dates[strval($value)] = $stored;
+                }
+            }
+            $values = array_merge(array_values($values), array_values($dates));
+        }
+
         foreach (collect($values)->chunk(100) as $chunk) {
             $query = $this->getValueQuery();
 
@@ -2485,7 +2504,46 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             });
         }
 
+        // a record with the text as it is given comes first
+        foreach ($dates as $value => $stored) {
+            if (!isset($result[$value]) && isset($result[$stored])) {
+                $result[$value] = $result[$stored];
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * A date, a date with a time or a time written in another way as a save of the column stores it, or null.
+     *
+     * @param CustomColumn|null $column
+     * @param mixed $value
+     */
+    protected function storedDateForm(?CustomColumn $column, $value): ?string
+    {
+        $item = is_string($value) && isset($column) && in_array($column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME]) ? $column->column_item : null;
+        return $item instanceof \Exceedone\Exment\ColumnItems\CustomColumns\Date ? $item->storedForm($value) : null;
+    }
+
+    /**
+     * storedDateForm() of the values of a unique definition by their names ("value.day"), for ImportUniqueCheckIndex; null:
+     * no date among its columns.
+     *
+     * @param array<string, mixed> $unique_column
+     * @return (\Closure(string, mixed): ?string)|null
+     */
+    protected function getUniqueDateForm($unique_column, string $prefix): ?\Closure
+    {
+        $columns = [];
+        foreach ([1,2,3] as $key) {
+            $column_id = array_get($unique_column, "unique{$key}");
+            $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
+            if (isset($column) && in_array($column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME])) {
+                $columns[$prefix . $column->column_name] = $column;
+            }
+        }
+        return count($columns) === 0 ? null : fn (string $name, $value): ?string => $this->storedDateForm($columns[$name] ?? null, $value);
     }
 
     /**
