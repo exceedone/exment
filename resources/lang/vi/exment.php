@@ -1721,7 +1721,7 @@ return [
         'help' => [
             'file_name' => 'Vui lòng chọn tệp zip đã sao lưu.%s<br>*Từ màn hình chỉ có thể tải lên tệp có kích thước tối đa như ghi trên. Nếu muốn khôi phục tệp lớn hơn, vui lòng tham khảo <a href="%s" target="_blank">tại đây <i class="fa fa-external-link"></i></a>.',
             'import_error_message' => 'Nếu tệp nhập có lỗi, thông báo lỗi sẽ hiển thị ở mục này.',
-            'backup_target' => 'Đối tượng sao lưu. Trừ khi có lý do đặc biệt, khuyến nghị đánh dấu tất cả các mục. "Tệp cấu hình" gồm các cài đặt EXMENT_ của .env…; các bí mật (khóa, mật khẩu, token) không được đưa vào zip. Khi khôi phục sang máy chủ khác, hãy đặt chúng vào .env của máy chủ đó: những mục còn thiếu sẽ được nêu tên khi khôi phục.',
+            'backup_target' => 'Đối tượng sao lưu. Trừ khi có lý do đặc biệt, khuyến nghị đánh dấu tất cả các mục. "Tệp cấu hình" gồm APP_KEY, APP_LOCALE, APP_TIMEZONE và các cài đặt EXMENT_ của .env. Tệp zip này chứa khóa ứng dụng (APP_KEY): hãy lưu giữ tệp zip cẩn thận. Các bí mật trong cài đặt EXMENT_ (mật khẩu, token…) và khóa của các cột được mã hóa (DATA_ENCRYPTION_KEYS) không được đưa vào zip. Khi khôi phục sang máy chủ khác, hãy đặt chúng vào .env của máy chủ đó: những mục còn thiếu sẽ được thông báo khi khôi phục.',
             'enable_automatic' => 'Nếu đặt là YES, việc sao lưu sẽ được thực hiện tự động.',
             'automatic_term' => 'Cài đặt sao lưu tự động sau mỗi bao nhiêu ngày. Ví dụ: nếu nhập "3", sao lưu sẽ được thực hiện 3 ngày một lần.',
             'automatic_hour' => 'Giờ bắt đầu sao lưu tự động. Ví dụ: nếu nhập "3", sao lưu sẽ bắt đầu lúc 3:00.',
