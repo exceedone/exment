@@ -105,7 +105,8 @@ class StorageReindexCommand extends Command
         if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
             $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");
             $indexer = app(StorageAutoIndexer::class);
-            $failed = !boolval($this->option('dry-run')) && !$this->makeRoom($table);
+            // on the way back to JSON (rehydrating) the index columns are the ones of the JSON again: left alone
+            $failed = $state === StorageState::CLEANED && !boolval($this->option('dry-run')) && !$this->makeRoom($table);
             foreach ($table->custom_columns()->get() as $column) {
                 /** @var \Exceedone\Exment\Model\CustomColumn $column */
                 if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {

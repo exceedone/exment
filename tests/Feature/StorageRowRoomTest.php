@@ -54,8 +54,11 @@ class StorageRowRoomTest extends FeatureTestBase
         return $column;
     }
 
-    /** @param array<int, array{0: string, 1: string, 2?: array<string, mixed>}> $columns */
-    private function import(string $mode, array $columns): CustomTable
+    /**
+     * @param array<int, array{0: string, 1: string, 2?: array<string, mixed>}> $columns
+     * @param string|null $made the mode it is made in, when not the one asked for
+     */
+    private function import(string $mode, array $columns, ?string $made = null): CustomTable
     {
         $name = 'hyb_room_' . substr(md5(uniqid('', true)), 0, 6);
         (new TemplateImporter())->setStorageMode($mode)->import(['custom_tables' => [[
@@ -63,7 +66,7 @@ class StorageRowRoomTest extends FeatureTestBase
             'custom_columns' => array_map(fn ($c) => ['column_name' => $c[0], 'column_view_name' => $c[0], 'column_type' => $c[1], 'options' => $c[2] ?? []], $columns),
         ]]]);
         $table = $this->fresh($name);
-        $this->assertSame($mode, TableStorage::fresh($table)->mode());
+        $this->assertSame($made ?? $mode, TableStorage::fresh($table)->mode());
         return $table;
     }
 
@@ -399,12 +402,96 @@ class StorageRowRoomTest extends FeatureTestBase
         $table = $this->fresh($table->table_name);
         $names = $table->custom_columns()->pluck('column_name')->all();
         $this->assertGreaterThan(185, count($names));
-        // 13 characters: 39 bytes, the most that stays in the page
+        $this->assertAFullRecordIsSaved($table);
+    }
+
+    /** A record with 13 characters in every column (39 bytes, the most that stays in the page) is saved, and read back */
+    private function assertAFullRecordIsSaved(CustomTable $table): void
+    {
+        $names = $table->custom_columns()->pluck('column_name')->all();
         $values = array_fill_keys($names, str_repeat('長', 13));
         $model = $table->getValueModel();
         $model->setValue($values)->save();
         $found = $this->fresh($table->table_name)->getValueQuery()->where('id', $model->id)->first();
         $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $found);
-        $this->assertSame($values['c1'], $found->getValue($names[count($names) - 1], \Exceedone\Exment\Enums\ValueType::PURE_VALUE));
+        $this->assertSame(str_repeat('長', 13), $found->getValue($names[count($names) - 1], \Exceedone\Exment\Enums\ValueType::PURE_VALUE));
+    }
+
+    /** The sort columns of searched texts are stored on MariaDB: they count toward a full record, when a table is made at once ... */
+    public function testATemplateWithManySearchedTextsTakesAFullRecord(): void
+    {
+        $texts = fn (int $plain) => array_merge(array_map(fn ($i) => ["s$i", ColumnType::TEXT, ['index_enabled' => '1']], range(1, 20)), array_map(fn ($i) => ["p$i", ColumnType::TEXT], range(1, $plain)));
+        $table = $this->import(StorageMode::PHYSICAL, $texts(130));
+        $this->assertCount(20, $this->generated($table));
+        $this->assertAFullRecordIsSaved($table);
+        if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
+            // 185 texts alone have room, 185 with 20 sort columns have not: a JSON table, as for too many columns
+            $this->assertAFullRecordIsSaved($this->import(StorageMode::PHYSICAL, $texts(165), StorageMode::JSON));
+        }
+    }
+
+    /** ... and when the search index is turned on in a wide table: refused with words, the table takes full records on */
+    public function testTheSearchIndexOfAWideTableIsRefusedWhenAFullRecordHasNoRoom(): void
+    {
+        $table = $this->import(StorageMode::PHYSICAL, array_map(fn ($i) => ["c$i", ColumnType::TEXT], range(1, 185)));
+        $on = 0;
+        $refused = null;
+        for ($i = 1; $i <= 20 && $refused === null; $i++) {
+            try {
+                $column = $this->column("c$i", $this->fresh($table->table_name));
+                $column->setOption('index_enabled', '1');
+                $column->save();
+                $on++;
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $refused = $ex;
+            }
+        }
+        if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
+            $this->assertNotNull($refused);
+            $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused->reason());
+        } else {
+            $this->assertNull($refused, 'virtual: not in the record');
+        }
+        $table = $this->fresh($table->table_name);
+        $this->assertSame($on, $table->custom_columns()->get()->filter(fn ($column) => boolval($column->index_enabled))->count(), 'the refused one is not saved');
+        $this->assertCount($on, $this->generated($table));
+        $this->assertAFullRecordIsSaved($table);
+    }
+
+    /**
+     * On the way back to JSON (rehydrating) the index columns of the JSON are needed again: neither exment:storage-reindex nor
+     * exment:update takes them away. Without the copy the numeric index columns go too.
+     */
+    public function testTheIndexColumnsOfTheJsonStayOnTheWayBack(): void
+    {
+        $table = $this->import(StorageMode::PHYSICAL, [['title', ColumnType::TEXT, ['index_enabled' => '1']], ['choice', ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']]]);
+        $table->getValueModel()->setValue(['title' => 'a', 'choice' => '完了'])->save();
+        $transitions = app(\Exceedone\Exment\Services\Storage\StorageTransitions::class);
+        $transitions->startRehydrate($this->fresh($table->table_name));
+        $table = $this->fresh($table->table_name);
+        $this->assertSame(StorageState::REHYDRATING, TableStorage::fresh($table)->state());
+        $before = $this->generated($table);
+        $this->assertCount(2, $before);
+        $schema = app(PhysicalSchemaManager::class);
+        $this->assertFalse($schema->dropNeedlessIndexColumns($table));
+        \Artisan::call('exment:storage-reindex', ['table' => $table->table_name, '--make-room' => true]);
+        app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->dropNeedlessIndexColumnsOnUpdate();
+        $this->assertSame($before, $this->generated($this->fresh($table->table_name)));
+    }
+
+    /** A JSON table with a searched number (and its numeric index column) converted, its copy taken out: no empty index column is left */
+    public function testNoIndexColumnOfTheJsonIsLeftWithoutTheCopy(): void
+    {
+        $table = $this->import(StorageMode::JSON, [['n', ColumnType::INTEGER, ['index_enabled' => '1']], ['title', ColumnType::TEXT, ['index_enabled' => '1']], ['choice', ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']]]);
+        $name = $table->table_name;
+        \Artisan::call('exment:index-numeric', ['table' => $name]);
+        $numeric = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($this->column('n', $table));
+        $this->assertArrayHasKey($numeric, $this->generated($this->fresh($name)));
+        $table->getValueModel()->setValue(['n' => '5', 'title' => 'a', 'choice' => '完了'])->save();
+        $this->toPhysicalRead($this->fresh($name));
+        $this->assertFalse(app(PhysicalSchemaManager::class)->dropNeedlessIndexColumns($this->fresh($name)), 'with the copy they are made from it');
+        $this->assertSame(0, \Artisan::call('exment:storage-clean', ['table' => $name, '--force' => true]), \Artisan::output());
+        $table = $this->fresh($name);
+        $this->assertSame([PhysicalNaming::virtualColumn($this->column('title', $table)) => PhysicalSchemaManager::driverFamily() === 'mariadb' ? 'stored' : 'virtual'], $this->generated($table));
     }
 }

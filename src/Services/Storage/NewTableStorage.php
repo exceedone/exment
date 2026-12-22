@@ -413,7 +413,7 @@ final class NewTableStorage
         // M3: over a limit of the database (or a column type without a typed column): JSON, and say so
         $blockers = $initializer->blockers($table, $system);
         if ($without && !empty($blockers)) {
-            $schema->restoreIndexColumns($table);
+            static::restoreIndexColumns($table);
         }
         $codes = array_values(array_unique(array_map(function ($b) {
             return strval($b['code'] ?? '');
@@ -444,7 +444,7 @@ final class NewTableStorage
             $initializer->initialize($table, $actorUserId, false, $physicalOnly);
         } catch (\Throwable $ex) {
             if ($without) {
-                $schema->restoreIndexColumns($table);
+                static::restoreIndexColumns($table);
             }
             // a table this request has just created is not left closed to its data: back to a JSON table that takes
             // rows (the reason goes on); any other stays initializing, resumed on the page of the conversion
@@ -452,6 +452,16 @@ final class NewTableStorage
             throw $ex;
         }
         return null;
+    }
+
+    /** The index columns of the JSON again on a table that stays JSON. A refusal is logged: the table is to be opened all the same. */
+    private static function restoreIndexColumns(CustomTable $table): void
+    {
+        try {
+            app(PhysicalSchemaManager::class)->restoreIndexColumns($table);
+        } catch (\Throwable $ex) {
+            \Log::warning("[Exment] the index columns of table {$table->id} were not made again: " . $ex->getMessage());
+        }
     }
 
     /**
