@@ -53,6 +53,15 @@ class InstallCommand extends AdminInstallCommand
      */
     public function handle()
     {
+        // a database that does not answer: stopped in seconds (exment.db_connect_timeout). A database
+        // not made yet goes on: migrate makes it
+        if (!$this->databaseAnswers(function (\Throwable $e) {
+            [$driver, $database] = $this->databaseConfig();
+            return static::databaseMissing($e, $driver, $database);
+        })) {
+            return 1;
+        }
+
         // the database refuses the login (DB_PASSWORD...): one clear message, nothing changed
         if (!$this->databaseReachable(true)) {
             return 1;

@@ -89,6 +89,11 @@ class UpdateCommand extends Command
      */
     public function handle()
     {
+        // a database that does not answer: stopped in seconds (exment.db_connect_timeout)
+        if (!$this->databaseAnswers()) {
+            return 1;
+        }
+
         $resume = \Exceedone\Exment\Services\Search\NumericIndexColumn::suspendAutoCreate();
         try {
             return $this->runUpdate();
