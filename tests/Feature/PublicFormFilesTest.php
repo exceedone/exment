@@ -325,6 +325,100 @@ class PublicFormFilesTest extends FeatureTestBase
         $this->assertSame(404, $this->statusOf($file));
     }
 
+    /** every text of the settings, and the help of an item (not of its column) */
+    public function testEveryTextThatIsShown(): void
+    {
+        foreach (['confirm_text', 'complete_text', 'error_text', 'custom_css', 'custom_js'] as $key) {
+            $file = $this->file(FileType::CUSTOM_VALUE_DOCUMENT);
+            $this->assertSame(404, $this->statusOf($file), $key);
+            $this->form->setOption($key, 'x <img src="' . $this->form->getUrl('files', $file->uuid) . '"> y')->save();
+            $this->assertSame(200, $this->statusOf($file), $key);
+            $this->form->setOption($key, null)->save();
+            $this->assertSame(404, $this->statusOf($file), $key);
+        }
+
+        $file = $this->file(FileType::CUSTOM_VALUE_DOCUMENT);
+        $form = $this->form->custom_form;
+        $column = $this->columnOfForm($form, $form->custom_table);
+        $item = CustomFormColumn::whereIn('custom_form_block_id', CustomFormBlock::where('custom_form_id', $form->id)->pluck('id'))
+            ->where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $column->id)->firstOrFail();
+        $item->options = array_merge((array) $item->options, ['help' => '<img src="' . $this->form->getUrl('files', $file->uuid) . '">']);
+        $item->save();
+        $this->assertSame(200, $this->statusOf($file));
+    }
+
+    /** an image item in the block of a child table */
+    public function testAnImageInTheBlockOfAChildTable(): void
+    {
+        $block = new CustomFormBlock();
+        $block->custom_form_id = $this->form->custom_form_id;
+        $block->form_block_type = FormBlockType::ONE_TO_MANY;
+        $block->form_block_target_table_id = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->id;
+        $block->available = true;
+        $block->save();
+        $column = $this->formColumn($this->form->custom_form);
+        $column->custom_form_block_id = $block->id;
+        $column->save();
+        $image = $this->file(FileType::CUSTOM_FORM_COLUMN, ['custom_form_column_id' => $column->id]);
+        $this->assertTrue($this->form->ownsFile($image));
+        $this->assertSame(200, $this->statusOf($image));
+    }
+
+    /** two public forms of one custom form: its items have the key of the first one on both pages */
+    public function testTwoPublicFormsOfOneCustomForm(): void
+    {
+        $second = $this->anotherForm();
+        $second->custom_form_id = $this->form->custom_form_id;
+        $second->save();
+        $file = $this->file(FileType::CUSTOM_VALUE_DOCUMENT);
+        $column = $this->formColumn($this->form->custom_form, 'html');
+        $column->form_column_target_id = 3; // an HTML item
+        $column->options = ['html' => '<img src="' . $this->form->getUrl('files', $file->uuid) . '">'];
+        $column->save();
+        System::clearCache();
+
+        $address = $this->form->getUrl('files', $file->uuid);
+        foreach ([$this->form, $second] as $form) {
+            $this->assertStringContainsString($address, html_entity_decode(strval($this->get($form->getUrl())->assertOk()->getContent())));
+        }
+        $this->get($address)->assertOk();
+        // the form of the key in the address decides: closed, as before
+        $this->form->active_flg = false;
+        $this->form->save();
+        $this->assertNull(PublicForm::fileOfForm($this->form->uuid, $file->uuid));
+    }
+
+    /** written in the form is not enough: the user who runs it must be able to read the file */
+    public function testTheRightsOfTheUserOfTheFormCountToo(): void
+    {
+        $file = $this->file(FileType::CUSTOM_VALUE_DOCUMENT, ['parent_type' => TestDefine::TESTDATA_TABLE_NO_PERMISSION, 'parent_id' => 1]);
+        $this->form->proxy_user_id = LoginUser::where('id', TestDefine::TESTDATA_USER_LOGINID_USER2)->value('base_user_id');
+        $this->form->setOption('complete_text', '<img src="' . $this->form->getUrl('files', $file->uuid) . '">');
+        $this->form->save();
+        $this->assertNotNull(PublicForm::fileOfForm($this->form->uuid, $file->uuid), 'it is written in the form');
+        $response = $this->get($this->form->getUrl('files', $file->uuid));
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame('', strval($response->getContent()));
+    }
+
+    /** a uuid that is not an address, and what a visitor sends, are not written in the form */
+    public function testWhatIsNotAnAddressOfTheForm(): void
+    {
+        $file = $this->file(FileType::CUSTOM_VALUE_DOCUMENT);
+        foreach (['%s', 'see %s', 'files?id=%s', 'file/%s', 'myfiles/%s', '/files/%s', 'tmpfiles/%s'] as $text) {
+            $this->form->setOption('complete_text', sprintf($text, $file->uuid))->save();
+            $this->assertSame(404, $this->statusOf($file), $text);
+        }
+        $this->form->setOption('complete_text', null)->save();
+
+        $address = $this->form->getUrl('files', $file->uuid);
+        $this->get($this->form->getUrl() . '?' . http_build_query(['value' => ['editor' => '<img src="' . $address . '">'], 'value_editor' => $address]));
+        $this->assertSame(404, $this->get($address)->getStatusCode());
+        $this->assertSame(404, $this->get($address . '?' . http_build_query(['value' => ['editor' => $address]]))->getStatusCode());
+        $this->withSession(['_old_input' => ['value' => ['editor' => '<img src="' . $address . '">']]]);
+        $this->assertSame(404, $this->get($address)->getStatusCode());
+    }
+
     /** a uuid no file has: no form is searched; an image of the form itself: no other form either */
     public function testTheOtherFormsAreSearchedOnlyWhenNeeded(): void
     {
