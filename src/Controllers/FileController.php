@@ -238,8 +238,8 @@ class FileController extends AdminControllerBase
             ]);
         }
 
-        // Disposition is attachment because inline is SVG XSS.
-        $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
+        // attachment, else (a setting) inline only with a type that has no script in it
+        [$disposition, $type] = static::dispositionAndType($name, $type);
 
         return static::responseStream($disk, $path, $type, $name, $disposition);
     }
@@ -293,6 +293,7 @@ class FileController extends AdminControllerBase
         $headers = [
             'Content-Type' => $type ?: 'application/octet-stream',
             'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
         if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
@@ -689,6 +690,85 @@ class FileController extends AdminControllerBase
         return true;
     }
 
+
+    /**
+     * The types of the files that may be shown in the page, not downloaded: extension => the type that
+     * is sent (never the one read from the content) and the types of a content that fits. What can have
+     * a script in it (svg, html, xml) is not here: it is always downloaded, also when the setting has it.
+     */
+    protected const INLINE_TYPES = [
+        'png' => ['image/png', 'picture'],
+        'jpg' => ['image/jpeg', 'picture'],
+        'jpeg' => ['image/jpeg', 'picture'],
+        'jpe' => ['image/jpeg', 'picture'],
+        'jfif' => ['image/jpeg', 'picture'],
+        'gif' => ['image/gif', 'picture'],
+        'webp' => ['image/webp', 'picture'],
+        'bmp' => ['image/bmp', 'picture'],
+        'ico' => ['image/x-icon', 'picture'],
+        'avif' => ['image/avif', 'picture'],
+        'tif' => ['image/tiff', 'picture'],
+        'tiff' => ['image/tiff', 'picture'],
+        'heic' => ['image/heic', 'picture'],
+        'pdf' => ['application/pdf', 'pdf'],
+        'txt' => ['text/plain', 'text'],
+        'text' => ['text/plain', 'text'],
+        'log' => ['text/plain', 'text'],
+        'csv' => ['text/plain', 'text'],
+        'md' => ['text/plain', 'text'],
+        'json' => ['text/plain', 'text'],
+        'mp4' => ['video/mp4', 'media'],
+        'm4v' => ['video/mp4', 'media'],
+        'webm' => ['video/webm', 'media'],
+        'mp3' => ['audio/mpeg', 'media'],
+        'm4a' => ['audio/mp4', 'media'],
+        'wav' => ['audio/wav', 'media'],
+        'ogg' => ['audio/ogg', 'media'],
+    ];
+
+    /**
+     * How a file is sent: "inline" with the type of its extension, when the setting has the extension
+     * and the content is of that kind; else "attachment" with the type as it is.
+     *
+     * @param string $fileName
+     * @param mixed $type the type read from the content (or kept by the storage)
+     * @return array{0: string, 1: mixed} the disposition and the type
+     */
+    protected static function dispositionAndType($fileName, $type): array
+    {
+        $inline = static::INLINE_TYPES[strtolower(pathinfo($fileName, PATHINFO_EXTENSION))] ?? null;
+        if (!isset($inline) || !static::isDispositionInline($fileName) || !static::isContentOf($inline[1], $type)) {
+            return ['attachment', $type];
+        }
+
+        return ['inline', $inline[0]];
+    }
+
+    /**
+     * Whether the type of a content is of a kind of INLINE_TYPES.
+     *
+     * @param mixed $type
+     */
+    protected static function isContentOf(string $kind, $type): bool
+    {
+        $type = strtolower(trim(explode(';', strval($type))[0]));
+        if ($type === '' || preg_match('/html|xml|xsl|svg|script/', $type) === 1) {
+            return false;
+        }
+        switch ($kind) {
+            case 'picture':
+                return strpos($type, 'image/') === 0;
+            case 'pdf':
+                return $type === 'application/pdf';
+            case 'text':
+                // a source code, a list ... is a text too: it is sent as text/plain
+                return strpos($type, 'text/') === 0 || in_array($type, ['application/json', 'application/csv', 'application/x-empty', 'inode/x-empty'], true);
+            case 'media':
+                return strpos($type, 'video/') === 0 || strpos($type, 'audio/') === 0 || in_array($type, ['application/ogg', 'application/mp4'], true);
+        }
+
+        return false;
+    }
 
     /**
      * Whether this file downloads as inline
