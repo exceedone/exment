@@ -9,17 +9,14 @@ use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
 use Exceedone\Exment\Model\ColumnQueryKey;
-use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewFilter;
-use Exceedone\Exment\Model\LoginUser;
-use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Services\Dashboard\ColumnOptions;
 use Exceedone\Exment\Services\Dashboard\FilterValue;
+use Exceedone\Exment\Services\PublicFormService;
 use Exceedone\Exment\Services\Search\SearchService;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
-use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -222,10 +219,7 @@ class StorageTypedComparisonTest extends ApiTestBase
         ]);
         $this->column($table, 'ref')->setOption('select_target_view', strval($view->id))->save();
         $table = $this->fresh($table->table_name);
-        $form = PublicForm::create([
-            'custom_form_id' => CustomForm::getDefault($table)->id, 'public_form_view_name' => 'tcm', 'active_flg' => 1,
-            'proxy_user_id' => LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id, 'options' => ['use_confirm' => '0'],
-        ]);
+        $form = PublicFormService::ensure($table, 'tcm' . $table->id, ['number', 'price', 'ref']);
         $table->getValueModel()->setValue(['number' => '1', 'price' => '12.5'])->save();
         $this->fresh($table->table_name);
         \Auth::guard('admin')->logout();
@@ -332,6 +326,7 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([1], $this->rows($new()->where($code, '<=', '0.5')));
         $this->assertSame([0, 1, 2, 3], $this->rows($new()->where($code, '<', '99999999999999999999')));
         $this->assertSame([0], $this->rows($new()->from("$db as t")->where("t.$code", '10')));
+        // @phpstan-ignore argument.type (the quoted name of the column)
         $this->assertSame([], $this->rows($new()->where(DB::raw(DB::getQueryGrammar()->wrap("$db.$code")), '10A')));
         $this->assertSame([0], $this->rows($new()->where($amount, 12.5)));
         $this->assertSame([0], $this->rows($new()->where($amount, '12.500')));
@@ -339,7 +334,7 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([3], $this->rows($new()->where($day, '<', \Carbon\Carbon::parse('2026-02-28'))));
         $this->assertSame([0, 3], $this->rows($new()->where($day, '<', \Carbon\Carbon::parse('2026-02-28 10:00'))));
         $this->assertSame([0], $this->rows($new()->where($day, '2026/2/28')));
-        $this->assertSame([2, 3], $this->rows($new()->where($code, '1')->union(DB::table($db)->where($code, '1000'))));
+        $this->assertSame([2, 3], $this->rows($new()->where($code, '1')->union(DB::table($db)->select('id')->where($code, '1000'))));
         $this->assertSame(0, $new()->join("$db as j", fn ($join) => $join->on('j.id', "$db.id")->where("j.$code", '10A'))->count());
         $this->assertSame(0, $table->getValueQuery()->where($code, '10A')->paginate(10)->total());
         $this->assertSame([0], $this->rows($table->getValueQuery()->where(fn ($query) => $query->where($code, '10A')->orWhere($code, '10'))));

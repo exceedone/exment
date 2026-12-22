@@ -344,6 +344,7 @@ final class FilterValue
         if (isset($spec['in'])) {
             if (TypedComparison::typeOf($expr) !== null) {
                 // a typed column: compared with values of its type (the query builder converts them)
+                // @phpstan-ignore argument.type (the quoted name of the column, checked by typeOf())
                 $query->whereIn(\DB::raw($expr), $spec['in']);
                 return;
             }
