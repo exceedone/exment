@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\Projection;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\StorageBulkWrite;
@@ -343,12 +344,18 @@ class StorageValuePathTest extends FeatureTestBase
         $names = array_column(Projection::plan($tables['only']), 1);
         foreach ($writes as $label => $write) {
             $states = [];
-            foreach (['json', 'only'] as $kind) {
+            foreach (['json', 'copy', 'only'] as $kind) {
                 $db = getDBTableName($tables[$kind]);
                 DB::beginTransaction();
                 try {
                     $write(DB::table($db), $db);
                     $states[$kind] = $this->state($tables[$kind]);
+                    if ($kind === 'copy') {
+                        // the JSON and the typed columns say the same: each row can be saved
+                        foreach ($tables[$kind]->getValueModel()->query()->get() as $row) {
+                            $this->assertSame([], PublicValueResolver::divergentColumns($row), "$label: the copy");
+                        }
+                    }
                     if ($kind === 'only') {
                         foreach (DB::table($db)->pluck('value') as $json) {
                             $this->assertSame([], array_intersect(array_keys(Projection::decode($json) ?? []), $names), "$label: no copy in the JSON");
@@ -358,8 +365,10 @@ class StorageValuePathTest extends FeatureTestBase
                     DB::rollBack();
                 }
             }
-            $this->assertEquals($states['json'], $states['only'], $label);
-            $this->assertSame(json_encode($states['json']), json_encode($this->inOrderOf($states['json'], $states['only'])), "$label: the types too");
+            foreach (['copy', 'only'] as $kind) {
+                $this->assertEquals($states['json'], $states[$kind], "$label ($kind)");
+                $this->assertSame(json_encode($states['json']), json_encode($this->inOrderOf($states['json'], $states[$kind])), "$label ($kind): the types too");
+            }
         }
     }
 
@@ -445,8 +454,6 @@ class StorageValuePathTest extends FeatureTestBase
     public function testAWriteThatCannotBeTranslatedIsRefused(): void
     {
         $tables = $this->tables();
-        $db = getDBTableName($tables['only']);
-        $before = $this->state($tables['only']);
         $refused = [
             'a value of another type' => ['qty', fn ($q) => $q->update(['value->qty' => 'abc'])],
             'too long' => ['sel', fn ($q) => $q->update(['value->sel' => str_repeat('x', 256)])],
@@ -455,16 +462,42 @@ class StorageValuePathTest extends FeatureTestBase
             'SQL' => ['qty', fn ($q) => $q->update(['value->qty' => DB::raw('1')])],
             'below the column' => ['memo', fn ($q) => $q->update(['value->memo->x' => 1])],
         ];
-        foreach ($refused as $label => [$column, $write]) {
-            try {
-                $write(DB::table($db));
-                $this->fail("$label: refused");
-            } catch (StorageConversionException $ex) {
-                $this->assertStringContainsString("value->$column of the table " . $tables['only']->table_name, $ex->getMessage(), $label);
-                $this->assertStringContainsString("setValue('$column'", $ex->getMessage(), $label);
+        foreach (['copy', 'only'] as $kind) {
+            $before = $this->state($tables[$kind]);
+            foreach ($refused as $label => [$column, $write]) {
+                try {
+                    $write(DB::table(getDBTableName($tables[$kind])));
+                    $this->fail("$label ($kind): refused");
+                } catch (StorageConversionException $ex) {
+                    $this->assertStringContainsString("value->$column of the table " . $tables[$kind]->table_name, $ex->getMessage(), $label);
+                    $this->assertStringContainsString("setValue('$column'", $ex->getMessage(), $label);
+                }
             }
+            $this->assertEquals($before, $this->state($tables[$kind]), "nothing changed ($kind)");
         }
-        $this->assertEquals($before, $this->state($tables['only']), 'nothing changed');
+    }
+
+    /** While a table is being converted it still reads its JSON: every update goes there, and to the typed column when it can. */
+    public function testATableBeingConvertedTakesEveryUpdate(): void
+    {
+        $name = 'hyb_vp_dual_' . strtolower(\Illuminate\Support\Str::random(6));
+        $table = $this->newTable($name, [['qty', ColumnType::INTEGER, []], ['text', ColumnType::TEXT, []]]);
+        app(\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::class)->provision($table);
+        app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->startDualWrite($table);
+        $table = $this->freshTable($name);
+        $db = getDBTableName($table);
+        $qty = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('qty', $table));
+        DB::table($db)->insert(['id' => 1, 'suuid' => 'dual', 'value' => '{"qty":"1","text":"a"}']);
+        $this->assertEquals(1, DB::table($db)->where('id', 1)->value($qty));
+        $this->assertSame(1, DB::table($db)->where('value->text', 'a')->update(['value->qty' => '2']));
+        $this->assertEquals(2, DB::table($db)->where('id', 1)->value($qty));
+        DB::table($db)->where('id', 1)->update(['value->qty' => 'abc']);
+        $this->assertSame('abc', $table->getValueModel()->query()->find(1)->value['qty']);
+        DB::table($db)->where('id', 1)->update(['value->qty' => '3', 'value->text' => 'b']);
+        $row = (array)DB::table($db)->where('id', 1)->first();
+        $this->assertEquals(3, $row[$qty]);
+        $this->assertNull($row[PhysicalNaming::VALUE_ORIGINAL]);
+        $this->assertSame(['qty' => '3', 'text' => 'b'], Projection::decode($row['value']));
     }
 
     public function testAPlainValueOfAnEncryptedColumnIsRefused(): void

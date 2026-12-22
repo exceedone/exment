@@ -6,8 +6,8 @@ use Exceedone\Exment\Services\Storage\ValuePath;
 
 /**
  * The writes of a query that name a single-valued column by its JSON path (`update(['value->code' => 'A-1'])`), or give
- * the whole `value` as a JSON text, on a table whose JSON keeps no copy of the single-valued columns: written to the
- * typed columns (ValuePath). Every other write is the one of Laravel. An upsert is not looked at.
+ * the whole `value` as a JSON text, on a table with typed columns: written to the typed columns too, and to the JSON when
+ * the table keeps the copy there (ValuePath). Every other write is the one of Laravel. An upsert is not looked at.
  *
  * @mixin \Illuminate\Database\Query\Builder
  */

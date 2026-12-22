@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
+use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
@@ -62,12 +63,21 @@ final class ValuePath
      */
     public static function find(string $selector, array $queries): ?self
     {
+        return static::findIn($selector, $queries, fn (string $dbTable) => static::withoutCopy($dbTable));
+    }
+
+    /**
+     * @param array<int, Builder> $queries
+     * @param \Closure(string): ?CustomTable $tableOf the custom table of a value table name, null to leave its paths
+     */
+    private static function findIn(string $selector, array $queries, \Closure $tableOf): ?self
+    {
         $at = strpos($selector, 'value->');
         if ($at === false || ($at > 0 && $selector[$at - 1] !== '.')) {
             return null;
         }
         $qualifier = $at === 0 ? null : str_replace('`', '', substr($selector, 0, $at - 1));
-        $table = static::tableOf($qualifier, $queries);
+        $table = static::tableOf($qualifier, $queries, $tableOf);
         return $table === null || !static::enabled() ? null : static::of($table, substr($selector, $at + 7), $qualifier);
     }
 
@@ -91,19 +101,20 @@ final class ValuePath
      * custom data of the innermost query that has one.
      *
      * @param array<int, Builder> $queries
+     * @param \Closure(string): ?CustomTable $of
      */
-    private static function tableOf(?string $qualifier, array $queries): ?CustomTable
+    private static function tableOf(?string $qualifier, array $queries, \Closure $of): ?CustomTable
     {
         foreach (array_reverse($queries) as $query) {
             foreach (static::namesOf($query) as [$alias, $name]) {
                 $custom = str_starts_with($name, 'exm__');
                 if ($qualifier === null ? $custom : ($qualifier === $alias || ($custom && $qualifier === $name))) {
-                    return $custom ? static::withoutCopy($name) : null;
+                    return $custom ? $of($name) : null;
                 }
             }
         }
         // the table of an outer query, named in a subquery that Laravel writes before the outer one
-        return $qualifier !== null && str_starts_with($qualifier, 'exm__') ? static::withoutCopy($qualifier) : null;
+        return $qualifier !== null && str_starts_with($qualifier, 'exm__') ? $of($qualifier) : null;
     }
 
     /** The custom table of a value table name when its rows have no JSON copy, else null. */
@@ -114,6 +125,20 @@ final class ValuePath
         }
         $table = CustomTable::firstRecordCacheBy(['suuid'], [substr($dbTableName, 5)]);
         return $table instanceof CustomTable && ShadowlessQuery::appliesTo($table) ? $table : null;
+    }
+
+    /**
+     * The custom table of a value table name when a write has to reach its typed columns, else null: a table without the
+     * copy, and a table with typed columns and the JSON copy, where a save writes both (being converted, or converted).
+     */
+    private static function withTypedColumns(string $dbTableName): ?CustomTable
+    {
+        $table = static::withoutCopy($dbTableName);
+        if ($table !== null || !str_starts_with($dbTableName, 'exm__')) {
+            return $table;
+        }
+        $table = CustomTable::firstRecordCacheBy(['suuid'], [substr($dbTableName, 5)]);
+        return $table instanceof CustomTable && in_array(TableStorage::fromModel($table)->state(), StorageState::projectingWriteStates(), true) ? $table : null;
     }
 
     /**
@@ -368,9 +393,34 @@ final class ValuePath
 
     // ------------------------------------------------------------------ writes
 
+    /** @var bool the writes go to the JSON as they are given (asItIs) */
+    private static $asItIs = false;
+
     /**
-     * The values of an update with `value-><column>` on a table without the copy, written to the typed columns as a save
-     * writes them: [the table, the values], or null when there is nothing to translate.
+     * Run writes that mean the JSON itself, not the values of a record: the copy of the single-valued columns taken out,
+     * written back or repaired. Whatever the table is at that moment, the typed columns are left alone. (The writes in
+     * StorageBulkWrite::run() are left as they are too.)
+     *
+     * @template T
+     * @param \Closure(): T $write
+     * @return T
+     */
+    public static function asItIs(\Closure $write)
+    {
+        $before = self::$asItIs;
+        self::$asItIs = true;
+        try {
+            return $write();
+        } finally {
+            self::$asItIs = $before;
+        }
+    }
+
+    /**
+     * The values of an update with `value-><column>` on a table with typed columns, written to them as a save writes
+     * them: [the table, the values], or null when there is nothing to translate. A table with the JSON copy gets both:
+     * the JSON as it is given and the typed column. While such a table still reads its JSON (it is being converted), a
+     * value that cannot be written so goes to the JSON as before; the check of the conversion finds it.
      *
      * @param array<mixed> $values
      * @return array{0: CustomTable, 1: array<string, mixed>}|null
@@ -378,12 +428,16 @@ final class ValuePath
      */
     public static function update(Builder $query, array $values): ?array
     {
+        if (self::$asItIs) {
+            return null;
+        }
         $table = null;
+        $copy = false;
         $out = [];
         /** @var array<string, array{path: self, set: array<string, string>, remove: array<int, string>}> $rows by qualifier */
         $rows = [];
         foreach ($values as $key => $value) {
-            $path = is_string($key) && str_contains($key, 'value->') ? static::find($key, [$query]) : null;
+            $path = is_string($key) && str_contains($key, 'value->') ? static::findIn($key, [$query], fn (string $dbTable) => static::withTypedColumns($dbTable)) : null;
             if ($path === null || StorageBulkWrite::isRunning($path->table)) {
                 $out[$key] = $value;
                 continue;
@@ -392,8 +446,20 @@ final class ValuePath
                 throw $path->refused('one update writes one table');
             }
             $table = $path->table;
+            $copy = !ShadowlessQuery::appliesTo($table);
             $name = (string)$path->column->column_name;
-            $projection = $path->cell($value);
+            try {
+                $projection = $path->cell($value);
+            } catch (StorageConversionException $ex) {
+                if (TableStorage::fromModel($table)->readsPhysical()) {
+                    throw $ex;
+                }
+                $out[$key] = $value;
+                continue;
+            }
+            if ($copy) {
+                $out[$key] = $value;
+            }
             $out[$path->typedKey()] = $projection->typed()[PhysicalNaming::stagingColumn($path->column)];
             $of = $path->qualifier ?? '';
             $rows[$of] ??= ['path' => $path, 'set' => [], 'remove' => []];
@@ -421,7 +487,7 @@ final class ValuePath
             }
             $out[$path->originalKey()] = static::sql($sql);
             // a key written around Exment before: the row could not be saved while it was there
-            if (!array_key_exists($path->key('value'), $out)) {
+            if (!$copy && !array_key_exists($path->key('value'), $out)) {
                 $json = $grammar->wrap($path->key('value'));
                 $out = [$path->key('value') => static::sql("json_remove($json, " . implode(', ', $remove) . ')')] + $out;
             }
@@ -500,7 +566,7 @@ final class ValuePath
         $table = (string)$this->table->table_name;
         $name = (string)$this->column->column_name;
         return new StorageConversionException(
-            "write refused: value->$name of the table $table: $reason. The table keeps this column in a typed column, not in the JSON."
+            "write refused: value->$name of the table $table: $reason. The table keeps this column in a typed column."
             . " Write it with getValueModel(id)->setValue('$name', ...)->save().",
             ['table' => $table, 'column' => $name]
         );
@@ -508,7 +574,8 @@ final class ValuePath
 
     /**
      * The rows of an insert whose `value` is a JSON text with single-valued columns, split into the typed columns and
-     * the JSON that stays, as a save stores them: [the table, the rows], or null when there is nothing to do.
+     * the JSON that stays (the whole JSON on a table with the copy), as a save stores them: [the table, the rows], or
+     * null when there is nothing to do.
      *
      * @param array<int, array<string, mixed>> $rows
      * @return array{0: CustomTable, 1: array<int, array<string, mixed>>}|null
@@ -518,13 +585,13 @@ final class ValuePath
     {
         // the writes of Exment give value_original: they are split already
         $first = reset($rows);
-        if (!is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first)
+        if (self::$asItIs || !is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first)
             || !array_key_exists('value', $first) || array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $first) || !static::enabled()) {
             return null;
         }
-        $table = static::withoutCopy($query->from);
+        $table = static::withTypedColumns($query->from);
         // the copy being written back (rehydrating): the JSON holds it
-        if ($table === null || StorageBulkWrite::isRunning($table) || !TableStorage::fromModel($table)->writesWithoutShadow()) {
+        if ($table === null || StorageBulkWrite::isRunning($table) || TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
             return null;
         }
         $names = array_flip(array_column(Projection::plan($table), 1));
@@ -542,12 +609,18 @@ final class ValuePath
                 static::of($table, (string)$name, null)?->assertNotPlain($cell);
             }
         }
-        if (!$found) {
+        $copy = !ShadowlessQuery::appliesTo($table);
+        // without the copy, a JSON without these columns is what the table stores already
+        if (!$found && !$copy) {
             return null;
         }
         $out = [];
         foreach ($rows as $i => $row) {
-            $out[$i] = array_merge($row, StorageBulkWrite::storedColumns($table, $query->from, $values[$i]));
+            $stored = StorageBulkWrite::storedColumns($table, $query->from, $values[$i]);
+            if ($copy) {
+                unset($stored['value']);
+            }
+            $out[$i] = array_merge($row, $stored);
         }
         return [$table, $out];
     }
@@ -562,10 +635,16 @@ final class ValuePath
      */
     public static function write(CustomTable $table, \Closure $asGiven, \Closure $translated)
     {
-        return StorageBulkWrite::run(getDBTableName($table), $asGiven, function (CustomTable $table) {
-            if (!StorageBulkWrite::writesWithoutShadow($table)) {
+        $withoutCopy = ShadowlessQuery::appliesTo($table);
+        // the first closure runs for a table that is JSON now, and for one that keeps the copy: said by the check
+        $write = (object)['statement' => $asGiven];
+        return StorageBulkWrite::run(getDBTableName($table), function () use ($write) {
+            return ($write->statement)();
+        }, function (CustomTable $table) use ($withoutCopy, $write, $translated) {
+            if (StorageBulkWrite::writesWithoutShadow($table) !== $withoutCopy) {
                 throw new StorageConversionException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => $table->table_name]);
             }
+            $write->statement = $translated;
         }, function () {
         }, $translated);
     }
