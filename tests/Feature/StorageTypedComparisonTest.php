@@ -337,6 +337,51 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([], $wrong, implode("\n", $wrong));
     }
 
+    /** the search box on yes/no, on two values with labels of their own, and on references: the rows a JSON table gives */
+    #[DataProvider('kinds')]
+    public function testAWordFindsYesNoAndReferencesAsAJsonTable(string $kind): void
+    {
+        $found = [];
+        foreach (array_unique(['json', $kind]) as $k) {
+            $target = $this->makeTable($k, 'hyb_tct_', [['title', ColumnType::TEXT, ['index_enabled' => '1', 'use_label_flg' => '1']]]);
+            $refs = [];
+            for ($i = 0; $i < 12; $i++) {
+                $model = $target->getValueModel();
+                $model->setValue(['title' => "name $i"])->save();
+                $refs[] = strval($model->id);
+            }
+            $options = ['index_enabled' => '1', 'freeword_search' => '1'];
+            $table = $this->makeTable($k, 'hyb_tcl_', [
+                ['flag', ColumnType::YESNO, $options],
+                ['two', ColumnType::BOOLEAN, $options + ['true_value' => 'M', 'true_label' => 'Man', 'false_value' => 'W', 'false_label' => 'Woman']],
+                ['ref', ColumnType::SELECT_TABLE, $options + ['select_target_table_name' => $target->table_name]],
+                ['person', ColumnType::USER, $options],
+                ['team', ColumnType::ORGANIZATION, $options],
+            ]);
+            $this->rowOf = [];
+            foreach ([['1', 'M', 0, '1', '1'], ['0', 'W', 9, '2', '2'], ['1', 'W', 10, '10', '3'], ['0', 'M', 11, null, null]] as $n => [$flag, $two, $ref, $person, $team]) {
+                $model = $table->getValueModel();
+                $model->setValue(array_filter(['flag' => $flag, 'two' => $two, 'ref' => $refs[$ref], 'person' => $person, 'team' => $team], fn ($value) => !is_null($value)))->save();
+                $this->rowOf[intval($model->id)] = $n;
+            }
+            foreach (['flag', 'two', 'ref', 'person', 'team'] as $name) {
+                foreach ([FilterSearchType::FORWARD, FilterSearchType::ALL] as $search) {
+                    System::filter_search_type($search);
+                    $table = $this->fresh($table->table_name);
+                    foreach (['1', '0', '10', '12', 'YES', 'NO', 'yes', 'M', 'Man', 'Woman', 'name', 'name 1', 'name 0', 'x', '1,0', '-1', '１', 'user', 'admin'] as $word) {
+                        $query = $table->getValueQuery();
+                        $table->getValueModel()->setSearchQueryOrWhere($query, $word, ['searchColumns' => collect([$this->column($table, $name)])]);
+                        $found[$k]["$name '$word' $search"] = $this->rows($query);
+                    }
+                }
+            }
+        }
+        System::filter_search_type(FilterSearchType::FORWARD);
+        $this->assertSame([0, 2], $found[$kind]["flag '1' " . FilterSearchType::FORWARD]);
+        $this->assertSame([0, 3], $found[$kind]["two 'Man' " . FilterSearchType::FORWARD]);
+        $this->assertSame($found['json'], $found[$kind]);
+    }
+
     // ------------------------------------------------------------------ a value the typed column cannot hold
 
     /** a value its typed column cannot hold is kept and shown: the filters "is empty" and "is not empty" see it */

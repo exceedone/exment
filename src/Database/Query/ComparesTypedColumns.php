@@ -75,9 +75,16 @@ trait ComparesTypedColumns
      */
     public function whereBetween($column, iterable $values, $boolean = 'and', $not = false)
     {
-        if (is_array($values) && TypedComparison::typeOf($column) !== null) {
-            $values = array_slice(array_values(\Illuminate\Support\Arr::flatten($values)), 0, 2);
+        $type = is_array($values) ? TypedComparison::typeOf($column) : null;
+        if ($type !== null) {
+            $values = array_slice(array_values(\Illuminate\Support\Arr::flatten((array)$values)), 0, 2);
             if (count($values) === 2 && !is_null($values[0]) && !is_null($values[1])) {
+                $from = TypedComparison::condition($type, '>=', $values[0]);
+                $to = TypedComparison::condition($type, '<=', $values[1]);
+                if ($from[0] === TypedComparison::COMPARE && $to[0] === TypedComparison::COMPARE && ($from[1] ?? '') === '>=' && ($to[1] ?? '') === '<=') {
+                    /** @phpstan-ignore-next-line the arguments of the caller */
+                    return parent::whereBetween($column, [$from[2] ?? null, $to[2] ?? null], $boolean, $not);
+                }
                 return $this->where(function ($query) use ($column, $values, $not) {
                     $query->where($column, $not ? '<' : '>=', $values[0]);
                     $query->where($column, $not ? '>' : '<=', $values[1], $not ? 'or' : 'and');
@@ -101,8 +108,16 @@ trait ComparesTypedColumns
             return parent::where($column, $operator, $value, $boolean);
         }
         if ($kind === TypedComparison::RANGES) {
+            $value = TypedComparison::withRows($this->connection, $column, (array)$value);
+            if (count($value) === 0) {
+                return $this->whereTyped($type, $column, [TypedComparison::NONE], $boolean);
+            }
             return $this->where(function ($query) use ($column, $value) {
-                foreach ((array)$value as [$low, $from, $high, $to]) {
+                foreach ($value as [$low, $from, $high, $to]) {
+                    if ($low === '>=' && $high === '<=') {
+                        $query->orWhereBetween($column, [$from, $to]);
+                        continue;
+                    }
                     $query->orWhere(function ($query) use ($column, $low, $from, $high, $to) {
                         $query->where($column, $low, $from)->where($column, $high, $to);
                     });

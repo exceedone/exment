@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\SchemaColumns;
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
 use Illuminate\Database\Query\Expression;
 
@@ -54,6 +56,18 @@ final class TypedComparison
      */
     public static function typeOf($key): ?string
     {
+        $column = self::columnOf($key);
+        $type = $column === null ? null : PhysicalColumnType::of($column);
+        return $type !== null && PhysicalQueryRouting::isRoutedType($type) ? $type : null;
+    }
+
+    /**
+     * The column whose typed column a key names (typeOf), or null.
+     *
+     * @param mixed $key
+     */
+    private static function columnOf($key): ?CustomColumn
+    {
         if ($key instanceof ExpressionContract) {
             $key = $key->getValue(\DB::connection()->getQueryGrammar());
         }
@@ -66,11 +80,60 @@ final class TypedComparison
         }
         // the cache of the columns of this request, made again when a column is saved
         $column = CustomColumn::firstRecordCacheBy(['suuid'], [$m[1]]);
-        if (!($column instanceof CustomColumn)) {
-            return null;
+        return $column instanceof CustomColumn ? $column : null;
+    }
+
+    /**
+     * The ranges of a condition (RANGES) that can have a row: the ones between the smallest and the largest value of the
+     * column, read from the two ends of its index. The database counts an empty range as one row, and many of them (12,
+     * 120 to 129, ... 18 digits, for each number column a word is searched in) made it read the table in the order of
+     * the list instead of the indexes.
+     *
+     * @param mixed $key the key of the condition
+     * @param array<int, array{0: string, 1: mixed, 2: string, 3: mixed}> $ranges
+     * @return array<int, array{0: string, 1: mixed, 2: string, 3: mixed}>
+     */
+    public static function withRows(\Illuminate\Database\ConnectionInterface $connection, $key, array $ranges): array
+    {
+        $column = count($ranges) > 1 ? self::columnOf($key) : null;
+        $table = $column === null ? null : $column->custom_table_cache;
+        if ($column === null || !($table instanceof CustomTable)) {
+            return $ranges;
         }
-        $type = PhysicalColumnType::of($column);
-        return $type !== null && PhysicalQueryRouting::isRoutedType($type) ? $type : null;
+        $db = getDBTableName($table);
+        $name = PhysicalNaming::stagingColumn($column);
+        if (!SchemaColumns::leadsIndex($db, $name)) {
+            return $ranges;
+        }
+        $grammar = \DB::connection()->getQueryGrammar();
+        $ends = (array)$connection->selectOne('select min(' . $grammar->wrap($name) . ') as lo, max(' . $grammar->wrap($name) . ') as hi from ' . $grammar->wrapTable($db));
+        [$min, $max] = [$ends['lo'] ?? null, $ends['hi'] ?? null];
+        if ($min === null || $max === null) {
+            return [];
+        }
+        return array_values(array_filter($ranges, function (array $range) use ($min, $max): bool {
+            return self::order(self::plain($range[1]), strval($max)) <= 0 && self::order(self::plain($range[3]), strval($min)) >= 0;
+        }));
+    }
+
+    /** @param mixed $bound a bound of a range, as it is given to a query (bind) */
+    private static function plain($bound): string
+    {
+        return strval($bound instanceof ExpressionContract ? $bound->getValue(\DB::connection()->getQueryGrammar()) : $bound);
+    }
+
+    /** The order of two numbers in plain digits, digit by digit: a float does not keep 18 digits. */
+    private static function order(string $a, string $b): int
+    {
+        $sign = fn (string $number): int => trim($number, '-0.') === '' ? 0 : ($number[0] === '-' ? -1 : 1);
+        if ($sign($a) !== $sign($b)) {
+            return $sign($a) <=> $sign($b);
+        }
+        $digits = function (string $number): string {
+            [$int, $fraction] = explode('.', ltrim($number, '-') . '.');
+            return str_pad($int, 25, '0', STR_PAD_LEFT) . str_pad($fraction, self::MAX_FRACTION, '0');
+        };
+        return $sign($a) * strcmp($digits($a), $digits($b));
     }
 
     /**
