@@ -50,7 +50,7 @@ class ExportWorksheet extends Worksheet
     protected $emptyCell;
 
     /**
-     * A new cell as the library makes it, but as an ExportCell: about half the memory of a cell of an export.
+     * A new cell as the library makes it, but as an ExportCell, which needs about 190 bytes less.
      */
     public function createNewCell(string $coordinate): Cell
     {
