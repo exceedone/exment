@@ -297,7 +297,7 @@ abstract class ViewFilterBase
         }
         $original = \DB::getQueryGrammar()->wrap($this->column_item->getTableColumn(PhysicalNaming::VALUE_ORIGINAL));
         // an empty text, or a JSON null, is no value
-        return ["coalesce(json_unquote(json_extract({$original}, ?)), '') not in ('', 'null')", ['$."' . $custom_column->column_name . '"']];
+        return ["({$original} is not null and coalesce(json_unquote(json_extract({$original}, ?)), '') not in ('', 'null'))", ['$."' . $custom_column->column_name . '"']];
     }
 
     /**
