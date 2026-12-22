@@ -16,13 +16,18 @@
 
     var RUNNING = 'exmentFileDeleting';
 
-    // after the handler of the plugin that runs now: stop the submit only while a deletion of the field runs
+    // stop the submit only while a deletion of the field runs
     function settle(input) {
+        var plugin = $.data(input, 'fileinput');
+        if (plugin) {
+            plugin.ajaxAborted = ($.data(input, RUNNING) || 0) > 0;
+        }
+    }
+
+    // after the handler of the plugin that runs now, which writes it too
+    function settleLater(input) {
         setTimeout(function() {
-            var plugin = $.data(input, 'fileinput');
-            if (plugin) {
-                plugin.ajaxAborted = ($.data(input, RUNNING) || 0) > 0;
-            }
+            settle(input);
         }, 0);
     }
 
@@ -46,21 +51,13 @@
             return;
         }
         var $form = $(input).closest('form');
-        var newest = $.extend({}, $form.data(RENEWED));
-        $.each(res.updateValue, function(name, value) {
-            // the time ("Y-m-d H:i:s") never goes back. The version has no order: it is the one of the last answer, as the
-            // deletions of a form run one after the other (waitOthers)
-            if (name === 'updated_at' && newest[name] && String(value) < String(newest[name])) {
-                return;
-            }
-            newest[name] = value;
-        });
-        $form.data(RENEWED, newest);
+        $form.data(RENEWED, $.extend({}, $form.data(RENEWED), res.updateValue));
         write($form);
     }
 
-    // The other trash buttons of the form wait: each deletion sends the version of the page (CommonEvent.sendVersionWithFileDelete),
-    // which is the one of the record again only when the answer of the deletion before is there.
+    // One deletion of a form at a time: the other trash buttons wait (and look so) until the answer is there. So the answer that
+    // comes last is the one of the last change of the record, and each deletion sends the version of the record as it is
+    // (CommonEvent.sendVersionWithFileDelete).
     function waitOthers(input, wait) {
         $(input).closest('form').find('.file-input .kv-file-remove').each(function() {
             if (wait && !this.disabled) {
@@ -85,10 +82,11 @@
         }, true);
     }
 
+    // These handlers return nothing: the plugin of the field reads what a handler of its events returns as "stop the submit"
     $(document).off('.exment_file_delete')
         // the question is asked
         .on('filebeforedelete.exment_file_delete', 'input[type="file"]', function() {
-            settle(this);
+            settleLater(this);
         })
         // answered with yes: the request starts
         .on('filepredelete.exment_file_delete', 'input[type="file"]', function(event, key, jqXHR) {
@@ -97,7 +95,7 @@
                 return;
             }
             $.data(input, RUNNING, ($.data(input, RUNNING) || 0) + 1);
-            settle(input);
+            settleLater(input);
             waitOthers(input, true);
             jqXHR.done(function(res) {
                 renew(input, res);
@@ -107,9 +105,11 @@
                 settle(input);
             });
         })
-        // after the handlers of the field itself: the page has written the values of this deletion, a later one may have newer
+        // after the handlers of the field itself: the page has written the values of this deletion, a later one may have been answered
         .on('filedeleted.exment_file_delete', 'input[type="file"]', function() {
             write($(this).closest('form'));
+            // a value returned by a handler of a plugin or of a custom script would stop the submit from now on
+            settleLater(this);
         })
         .on('filedeleted.exment_file_delete', 'input[type="file"][data-file-required]', function() {
             // the stored files left (the deleted one is still in the page, marked, while the event runs)
