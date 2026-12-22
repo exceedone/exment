@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\DataImportExport\Actions\Export\CustomTableAction;
 use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
 use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\ValuePath;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Grid;
@@ -246,7 +247,7 @@ class StorageShadowlessReadTest extends ApiTestBase
     {
         $value = json_decode((string)DB::table($db)->where('id', $id)->value('value'), true);
         $value = is_array($value) ? array_diff_key($value, array_flip($names)) : [];
-        DB::table($db)->where('id', $id)->update(['value' => count($value) === 0 ? '{}' : json_encode($value)]);
+        ValuePath::asItIs(fn () => DB::table($db)->where('id', $id)->update(['value' => count($value) === 0 ? '{}' : json_encode($value)]));
         System::clearCache();
         System::clearRequestSession();
     }
@@ -383,7 +384,7 @@ class StorageShadowlessReadTest extends ApiTestBase
                     $multi[$name] = $v;
                 }
             }
-            DB::table($db)->where('id', $id)->update(['value' => count($multi) === 0 ? '{}' : json_encode($multi)]);
+            ValuePath::asItIs(fn () => DB::table($db)->where('id', $id)->update(['value' => count($multi) === 0 ? '{}' : json_encode($multi)]));
         }
         foreach ($this->rawValues($db, $ids) as $id => $value) {
             foreach ($single as $name) {
