@@ -109,6 +109,15 @@ class SharedFiles
     }
 
     /**
+     * Whether a data copy copies a file column of the table: records made by it before may show
+     * the files of its records.
+     */
+    public static function isCopied(CustomTable $table): bool
+    {
+        return count(static::columnsCopiedTo($table)) > 0;
+    }
+
+    /**
      * @param CustomColumn $column
      * @param mixed $path
      * @return mixed the path of the file of the record, null: none
