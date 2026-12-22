@@ -361,7 +361,8 @@ class BackupController extends AdminControllerBase
             $filename = $request->get('restore_zipfile');
             try {
                 $result = $this->restore->execute($filename);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         } elseif ($request->has('upload_zipfile')) {
             // get upload file
@@ -370,7 +371,8 @@ class BackupController extends AdminControllerBase
             $filename = $file->storeAs('', $file->getClientOriginalName(), Define::DISKNAME_ADMIN_TMP);
             try {
                 $result = $this->restore->execute($filename, true);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         }
 
@@ -395,10 +397,26 @@ class BackupController extends AdminControllerBase
     }
 
     /**
+     * The answer when a restore is refused before anything is changed: why, and what to do.
+     * toastr shows it as HTML, and the name of a file of the backup may be in it: it is escaped.
+     *
+     * @param BackupRestoreCheckException $e
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected function restoreRefused(BackupRestoreCheckException $e)
+    {
+        return getAjaxResponse([
+            'result' => false,
+            'toastr' => esc_html($e->getMessage()),
+            'errors' => [],
+        ]);
+    }
+
+    /**
      * restore from backup file.
      *
      * @param Request $request
-     * @return \Illuminate\Http\JsonResponse
+     * @return \Symfony\Component\HttpFoundation\Response
      * @throws \Exception
      */
     public function restore(Request $request)
@@ -414,7 +432,8 @@ class BackupController extends AdminControllerBase
         if ($validator->passes()) {
             try {
                 $result = $this->restore->execute($data['file']);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         }
 
