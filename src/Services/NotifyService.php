@@ -1171,11 +1171,12 @@ class NotifyService
 
     /**
      * A value in the body of the dialog "send mail", which is the source of an HTML mail: as little as
-     * needed is escaped, because the user reads and edits it ("A & B" and "O'Brien" stay).
+     * needed is escaped, because the user reads and edits it ("A & B" stays). The quotes too: a value is
+     * put in the attribute of a link (${value:column/link=1}).
      */
     public static function toMailSource(string $text): string
     {
-        return strtr($text, ['<' => '&lt;', '>' => '&gt;', '"' => '&quot;']);
+        return strtr($text, ['<' => '&lt;', '>' => '&gt;', '"' => '&quot;', "'" => '&#039;']);
     }
 
     /**
@@ -1191,7 +1192,7 @@ class NotifyService
             return $body;
         }
 
-        return strtr($body, ['&lt;' => '<', '&gt;' => '>', '&quot;' => '"']);
+        return strtr($body, ['&lt;' => '<', '&gt;' => '>', '&quot;' => '"', '&#039;' => "'"]);
     }
 
     // @phpstan-ignore-next-line
