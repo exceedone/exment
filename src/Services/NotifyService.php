@@ -721,7 +721,10 @@ class NotifyService
 
         // replace value
         $mail_subject = static::replaceWord($subject, $custom_value, $prms, $replaceOptions);
-        $mail_body = static::replaceWord($body, $custom_value, $prms, $replaceOptions);
+        // the page shows the body as cleaned HTML: the values put in it are text, as in an HTML mail
+        $mail_body = static::cutNavbarBody(static::replaceWord($body, $custom_value, $prms, array_merge([
+            'escapeValueCallback' => [\Exceedone\Exment\Services\ReplaceFormat\ReplaceFormatService::class, 'escapeForMail'],
+        ], (array)$replaceOptions)));
 
         $sender = Notifications\NavbarSender::make(array_get($notify, 'id', -1), $mail_subject, $mail_body, $params);
         $sender->custom_value($custom_value)
@@ -923,6 +926,22 @@ class NotifyService
     }
 
     /**
+     * The body of a notification of the page in the length of its column (escaped values are longer),
+     * with no tag and no entity cut in two at the end.
+     *
+     * @param mixed $body
+     * @return mixed
+     */
+    protected static function cutNavbarBody($body)
+    {
+        if (!is_string($body) || mb_strlen($body) <= 2000) {
+            return $body;
+        }
+
+        return preg_replace('/(?:<[^<>]*|&[#a-zA-Z0-9]*)\z/u', '', mb_substr($body, 0, 2000)) ?? '';
+    }
+
+    /**
      * Whether the mails of the site are HTML.
      */
     protected static function isHtmlMail(): bool
@@ -940,7 +959,7 @@ class NotifyService
     }
 
     /**
-     * The body of the dialog "send mail" for an action that is not a mail (a chat, the page): the text
+     * The body of the dialog "send mail" for an action that shows no HTML (a chat): the text
      * before toMailSource().
      *
      * @param mixed $body
