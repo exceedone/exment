@@ -5939,6 +5939,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'help_revisions' => 'Der Änderungsverlauf der Daten bleibt erhalten. Seine Dateien werden als „(gelöscht)“ angezeigt.',
             'help_trash' => 'Die Dateien gelöschter Daten (im Papierkorb) sind eingeschlossen.',
             'help_not_touched' => 'Bilder in Rich-Text und Kommentare werden nicht gelöscht.',
+            'warning_copied' => 'Eine Kopiereinstellung kopiert eine Dateispalte dieser Tabelle. Datensätze, die mit einer früheren Version kopiert wurden, verwenden möglicherweise dieselbe Datei wie der ursprüngliche Datensatz: Werden die Dateien der Datei- und Bildspalten gelöscht, können auch diese Datensätze sie nicht mehr öffnen.',
             'kinds' => 'Was gelöscht wird',
             'kind' => [
                 'document' => 'Die Anhänge der Daten (mit ihren älteren Versionen)',

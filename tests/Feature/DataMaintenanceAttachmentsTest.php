@@ -183,6 +183,27 @@ class DataMaintenanceAttachmentsTest extends FeatureTestBase
         $this->assertSame(0, $this->documentCount($record));
     }
 
+    public function testThePageWarnsWhenAFileColumnIsCopied(): void
+    {
+        Features::save([Features::DATA_MAINTENANCE => ['enabled' => true]]);
+        $url = admin_urls('data_maintenance', static::TABLE);
+        System::clearRequestSession();
+        $this->get($url)->assertOk()->assertDontSee('data-maintenance-copied');
+
+        $table = $this->table();
+        $copy = new \Exceedone\Exment\Model\CustomCopy();
+        $copy->from_custom_table_id = $copy->to_custom_table_id = $table->id;
+        $copy->options = [];
+        $copy->save();
+        $id = \Exceedone\Exment\Model\CustomColumn::getEloquent('file', $table)?->id;
+        \DB::table('custom_copy_columns')->insert([
+            'custom_copy_id' => $copy->id, 'copy_column_type' => 0, 'from_column_type' => 0,
+            'from_column_target_id' => $id, 'to_column_type' => 0, 'to_column_target_id' => $id,
+        ]);
+        System::clearRequestSession();
+        $this->get($url)->assertOk()->assertSee('data-maintenance-copied');
+    }
+
     public function testAUserWhoMayNotChangeTheTableCannotUseIt(): void
     {
         Features::save([Features::DATA_MAINTENANCE => ['enabled' => true]]);

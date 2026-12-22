@@ -5939,6 +5939,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'help_revisions' => 'El historial de cambios de los datos se mantiene. Sus archivos se muestran como «(eliminado)».',
             'help_trash' => 'Se incluyen los archivos de los datos eliminados (en la papelera).',
             'help_not_touched' => 'No se eliminan las imágenes del texto enriquecido ni los comentarios.',
+            'warning_copied' => 'Una configuración de copia copia una columna de archivo de esta tabla. Los registros copiados con una versión anterior pueden usar el mismo archivo que el registro original: si se eliminan los archivos de las columnas de archivo e imagen, esos registros tampoco podrán abrirlos.',
             'kinds' => 'Qué eliminar',
             'kind' => [
                 'document' => 'Los archivos adjuntos de los datos (con sus versiones anteriores)',
