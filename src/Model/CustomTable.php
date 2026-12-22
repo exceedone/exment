@@ -1138,6 +1138,37 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
 
+    /** @var array<string, array<string, mixed>> column id and its decimal places => value given => the form a save stores (uniqueForm) */
+    protected static $uniqueForms = [];
+
+    /**
+     * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
+     * saved as "1" and "1000", so it is compared as that. Every other type: the value as it is.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
+    {
+        if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            return $value;
+        }
+        $item = $column->column_item;
+        if (!($item instanceof \Exceedone\Exment\ColumnItems\CustomItem)) {
+            return $value;
+        }
+        if (!is_string($value) || $custom_value !== null) {
+            return $item->savedForm($value, $custom_value);
+        }
+        // an import compares each row with the others: each text is worked out once
+        $id = $column->id . ':' . json_encode($column->getOption('decimal_digit'));
+        if (!isset(static::$uniqueForms[$id]) || count(static::$uniqueForms[$id]) > 50000) {
+            static::$uniqueForms[$id] = [];
+        }
+        $key = 's' . $value;
+        return static::$uniqueForms[$id][$key] ?? (static::$uniqueForms[$id][$key] = $item->savedForm($value));
+    }
+
     /**
      * Validate unique single and multiple.
      *
@@ -1180,7 +1211,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                     $options['uniqueCheckRowKey'],
                     function ($siblings) use ($input, $unique_column, $prefix) {
                         return $this->scanUniqueSiblings($siblings, $input, $unique_column, $prefix);
-                    }
+                    },
+                    $this->getUniqueSiblingForms($unique_column, $prefix)
                 );
             } else {
                 list($is_duplicate, $column_keys) = $this->scanUniqueSiblings($options['uniqueCheckSiblings'], $input, $unique_column, $prefix);
@@ -1224,7 +1256,16 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                             $value = json_encode(array_filter($value));
                         }
     
-                        $query->where($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE), $value);
+                        // as it will be saved ("01" is 1), and as it is given (a value a plugin stored so)
+                        $key_name = $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE);
+                        $form = $this->uniqueForm($column, $value, $custom_value);
+                        if (is_scalar($form) && strval($form) !== strval($value)) {
+                            // a typed column has the number itself
+                            $forms = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX) ? [strval($form)] : [strval($form), strval($value)];
+                            $query->whereIn($key_name, $forms);
+                        } else {
+                            $query->where($key_name, $value);
+                        }
     
                         $column_keys[] = $column;
                     }
@@ -1315,6 +1356,28 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * The number columns of the unique definition: value name => the form a save stores (uniqueForm).
+     *
+     * @param array<string, mixed> $unique_column
+     * @param string $prefix
+     * @return array<string, \Closure(mixed): mixed>
+     */
+    protected function getUniqueSiblingForms($unique_column, string $prefix): array
+    {
+        $forms = [];
+        foreach ([1,2,3] as $key) {
+            $column_id = array_get($unique_column, "unique{$key}");
+            $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
+            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+                $forms[$prefix . $column->column_name] = function ($value) use ($column) {
+                    return $this->uniqueForm($column, $value);
+                };
+            }
+        }
+        return $forms;
+    }
+
+    /**
      * Scan siblings in order and find the first duplicated one, by loose comparison.
      * $column_keys intentionally accumulates across siblings (legacy behavior, reflected in the error text).
      *
@@ -1349,7 +1412,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 if (is_null($value) && is_null($other)) {
                     continue;
                 }
-                if ($value != $other) {
+                if ($value != $other && (is_null($column) || $this->uniqueForm($column, $value) != $this->uniqueForm($column, $other))) {
                     continue 2;
                 }
                 $column_keys[] = $column ?? $column_name;
