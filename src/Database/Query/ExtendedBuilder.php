@@ -25,4 +25,6 @@ class ExtendedBuilder extends Builder
     {
         return new JoinClause($parentQuery, $type, $table);
     }
+
+    use WritesValuePaths;
 }
