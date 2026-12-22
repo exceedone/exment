@@ -1,0 +1,305 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\FilterOption;
+use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\SchemaColumns;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\StorageDefaults;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
+use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+
+/**
+ * The row of a table with typed columns only (65,535 bytes on MySQL / MariaDB): a choice, a file ... without the search
+ * index is a mediumtext (12 bytes), and there is no index column that is NULL in every row. Tables with many columns fit,
+ * and such columns answer as on a JSON table.
+ * ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ */
+class StorageRowRoomTest extends FeatureTestBase
+{
+    use IsolatedStorageFixture;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->isolatedStorageSetUp();
+        if (!StorageDefaults::driverSupported()) {
+            $this->markTestSkipped('MySQL / MariaDB only');
+        }
+        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column', 'exment.storage_physical_only' => true]);
+    }
+
+    private function fresh(string $name): CustomTable
+    {
+        System::clearCache();
+        System::clearRequestSession();
+        $table = CustomTable::getEloquent($name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        return $table;
+    }
+
+    private function column(string $name, CustomTable $table): CustomColumn
+    {
+        $column = CustomColumn::getEloquent($name, $table);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        return $column;
+    }
+
+    /** @param array<int, array{0: string, 1: string, 2?: array<string, mixed>}> $columns */
+    private function import(string $mode, array $columns): CustomTable
+    {
+        $name = 'hyb_room_' . substr(md5(uniqid('', true)), 0, 6);
+        (new TemplateImporter())->setStorageMode($mode)->import(['custom_tables' => [[
+            'table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1'],
+            'custom_columns' => array_map(fn ($c) => ['column_name' => $c[0], 'column_view_name' => $c[0], 'column_type' => $c[1], 'options' => $c[2] ?? []], $columns),
+        ]]]);
+        $table = $this->fresh($name);
+        $this->assertSame($mode, TableStorage::fresh($table)->mode());
+        return $table;
+    }
+
+    private const CHOICES = ['select_item' => "未着手\n作業中\n完了\nDone\ndone"];
+
+    /** 3 texts, 5 choices and 5 numbers with the search index, 87 columns without it: did not fit (3 files were too many) */
+    public function testATableOfAHundredColumnsFitsAndMoreCanBeAdded(): void
+    {
+        $columns = [];
+        /** @var array<int, array{0: string, 1: int, 2: int}> $kinds */
+        $kinds = [[ColumnType::TEXT, 3, 1], [ColumnType::SELECT, 5, 1], [ColumnType::INTEGER, 5, 1], [ColumnType::SELECT, 20, 0], [ColumnType::FILE, 3, 0], [ColumnType::TEXT, 22, 0],
+            [ColumnType::INTEGER, 15, 0], [ColumnType::DATE, 12, 0], [ColumnType::DECIMAL, 10, 0], [ColumnType::YESNO, 5, 0]];
+        foreach ($kinds as [$type, $count, $search]) {
+            for ($i = 1; $i <= $count; $i++) {
+                $columns[] = [$type . $search . '_' . $i, $type, ($search ? ['index_enabled' => '1'] : []) + ([ColumnType::SELECT => self::CHOICES][$type] ?? [])];
+            }
+        }
+        $table = $this->import(StorageMode::PHYSICAL, $columns);
+        $db = getDBTableName($table);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        // the only index columns: the ones the texts are sorted by
+        $virtual = array_values(array_filter(SchemaColumns::listing($db), fn ($c) => strpos($c, PhysicalNaming::VIRTUAL_PREFIX) === 0));
+        $this->assertCount(3, $virtual);
+        $this->assertSameSize($virtual, SchemaColumns::generatedFromTyped($db));
+        // 40 more choices, one after the other
+        for ($i = 1; $i <= 40; $i++) {
+            CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => "more$i", 'column_view_name' => "more$i", 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES]);
+        }
+        $table = $this->fresh($table->table_name);
+        $model = $table->getValueModel();
+        $model->setValue(['select1_1' => '完了', 'more40' => '作業中', 'text0_22' => 'x', 'integer0_15' => '7'])->save();
+        $found = $this->fresh($table->table_name)->getValueModel()->query()->where('id', $model->id)->first();
+        $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $found);
+        $this->assertSame(['完了', '作業中', 'x'], [$found->getValue('select1_1'), $found->getValue('more40'), $found->getValue('text0_22')]);
+    }
+
+    /** 40 searched choices of a template: the index columns of the JSON are taken away before the typed columns are made */
+    public function testATemplateWithManySearchedChoicesFits(): void
+    {
+        $columns = [];
+        for ($i = 1; $i <= 24; $i++) {
+            $columns[] = ["c$i", ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']];
+        }
+        $table = $this->import(StorageMode::PHYSICAL, $columns);
+        foreach (['c1', 'c24'] as $name) {
+            $this->assertFalse(hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($this->column($name, $table))));
+            $this->assertTrue(SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::stagingColumn($this->column($name, $table))));
+        }
+    }
+
+    /** @return array<string, mixed> what the column answers: filters, the order, the groups, the unique check, the keys of an import */
+    private function answers(CustomTable $table, string $column): array
+    {
+        $out = [];
+        $index = array_flip(array_map('intval', $table->getValueModel()->query()->orderBy('id')->pluck('id')->all()));
+        $rows = fn ($query): array => array_map(fn ($id) => $index[intval($id)], $query->orderBy(getDBTableName($table) . '.id')->pluck(getDBTableName($table) . '.id')->all());
+        foreach ([[FilterOption::EQ, '完了'], [FilterOption::EQ, 'Done'], [FilterOption::NE, 'done'], [FilterOption::SELECT_EXISTS, ['完了', '未着手']], [FilterOption::SELECT_NOT_EXISTS, ['完了']],
+            [FilterOption::NULL, null], [FilterOption::NOT_NULL, null], [FilterOption::LIKE, '作業']] as [$option, $value]) {
+            $item = $this->column($column, $table)->column_item;
+            $query = $table->getValueQuery();
+            // @phpstan-ignore-next-line (as a view gives it: a query of records)
+            ViewFilterBase::make($option, $item)->setFilter($query, $value);
+            $out['filter ' . $option . json_encode($value, JSON_UNESCAPED_UNICODE)] = $rows($query);
+        }
+        $item = $this->column($column, $table)->column_item;
+        foreach (['asc', 'desc'] as $direction) {
+            // @phpstan-ignore-next-line (the key of the sort is no literal)
+            $out["sort $direction"] = $rows($table->getValueQuery()->orderByRaw($item->getSortWrapTableColumn() . ' ' . $direction));
+        }
+        $key = $this->column($column, $table)->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_GENERAL);
+        $out['group'] = $table->getValueQuery()->toBase()->select("$key as g")->selectRaw('count(*) as c')->groupBy($key)->get()->map(fn ($r) => strval($r->g) . ':' . $r->c)->sort()->values()->all();
+        $out['import'] = array_keys($table->getMatchedCustomValues(['完了', 'Done', 'なし'], "value.$column"));
+        return $out;
+    }
+
+    /** A choice and an e-mail without the search index (mediumtext), and the search index turned on and off again: the answers of a JSON table */
+    public function testAColumnWithoutTheSearchIndexAnswersAsOnAJsonTable(): void
+    {
+        $texts = ['完了', '未着手', null, 'Done', 'done', '作業中', '完了', '', '作業中', str_repeat('長', 240) . 'b', str_repeat('長', 240) . 'a', '完了'];
+        /** @var array<string, array<string, mixed>> $answers */
+        $answers = [];
+        foreach ([StorageMode::JSON, StorageMode::PHYSICAL] as $mode) {
+            $table = $this->import($mode, [['choice', ColumnType::SELECT, self::CHOICES], ['mail', ColumnType::EMAIL], ['n', ColumnType::INTEGER]]);
+            foreach ($texts as $text) {
+                $table->getValueModel()->setValue(['choice' => $text, 'mail' => $text, 'n' => '1'])->save();
+            }
+            $db = getDBTableName($table);
+            foreach (['off', 'on', 'off again', 'on again'] as $step) {
+                foreach (['choice', 'mail'] as $name) {
+                    $column = $this->column($name, $this->fresh($table->table_name));
+                    if ($step !== 'off') {
+                        $column->setOption('index_enabled', strpos($step, 'on') === 0 ? '1' : '0');
+                        $column->save();
+                    }
+                }
+                $table = $this->fresh($table->table_name);
+                foreach (['choice', 'mail'] as $name) {
+                    $column = $this->column($name, $table);
+                    if ($mode === StorageMode::PHYSICAL) {
+                        $this->assertContains(PhysicalNaming::stagingColumn($column), SchemaColumns::mediumtexts($db), "$name $step: its type stays");
+                        $this->assertSame(strpos($step, 'on') === 0, in_array(PhysicalNaming::virtualColumn($column), SchemaColumns::generatedFromTyped($db), true), "$name $step: the column it is sorted by");
+                    }
+                    $answers["$name $step"][$mode] = $this->answers($table, $name);
+                }
+            }
+        }
+        foreach ($answers as $what => $byMode) {
+            $this->assertCount(2, $byMode, $what);
+            [$json, $typed] = array_values($byMode);
+            $this->assertSame($json, $typed, $what);
+        }
+    }
+
+    /** "No duplicates" of a choice and an e-mail, and a choice of several values, without the search index: the answers of a JSON table */
+    public function testTheDuplicateCheckAndSeveralValuesAnswerAsOnAJsonTable(): void
+    {
+        $long = str_repeat('長', 240);
+        /** @var array<string, array<string, mixed>> $answers */
+        $answers = [];
+        foreach ([StorageMode::JSON, StorageMode::PHYSICAL] as $mode) {
+            $table = $this->import($mode, [['choice', ColumnType::SELECT, self::CHOICES + ['unique' => '1']], ['mail', ColumnType::EMAIL, ['unique' => '1']], ['several', ColumnType::SELECT, self::CHOICES + ['multiple_enabled' => '1']]]);
+            foreach ([['完了', 'a@example.com', ['完了', 'Done']], ['Done', $long . 'a', ['作業中']], [null, null, null], ['作業中', 'B@example.com', ['done', '作業中', '完了']]] as [$choice, $mail, $several]) {
+                $table->getValueModel()->setValue(['choice' => $choice, 'mail' => $mail, 'several' => $several])->save();
+            }
+            $table = $this->fresh($table->table_name);
+            if ($mode === StorageMode::PHYSICAL) {
+                $this->assertContains(PhysicalNaming::stagingColumn($this->column('choice', $table)), SchemaColumns::mediumtexts(getDBTableName($table)));
+            }
+            foreach (['完了', 'Done', 'done', '未着手', '', null] as $value) {
+                $answers['unique choice ' . json_encode($value)][$mode] = array_keys($table->validatorUniques(['value.choice' => $value]));
+            }
+            foreach (['a@example.com', 'A@example.com', 'b@example.com', $long . 'a', $long . 'b', 'a@example.com ', null] as $value) {
+                $answers['unique mail ' . json_encode($value)][$mode] = array_keys($table->validatorUniques(['value.mail' => $value]));
+            }
+            $column = $this->column('several', $table);
+            foreach ([FilterOption::SELECT_EXISTS, FilterOption::SELECT_NOT_EXISTS] as $option) {
+                foreach ([['完了'], ['Done'], ['done', '作業中'], ['未着手']] as $value) {
+                    $query = $table->getValueQuery();
+                    // @phpstan-ignore-next-line (as a view gives it: a query of records)
+                    ViewFilterBase::make($option, $column->column_item)->setFilter($query, $value);
+                    $answers["several $option " . json_encode($value)][$mode] = $query->orderBy('id')->pluck('id')->map(fn ($id) => intval($id))->all();
+                }
+            }
+        }
+        $this->assertNotEmpty($answers['unique choice "Done"'][StorageMode::JSON] ?? [], 'a duplicate is found');
+        $this->assertSame([], $answers['unique choice ' . json_encode('未着手')][StorageMode::JSON] ?? null);
+        foreach ($answers as $what => $byMode) {
+            $this->assertCount(2, $byMode, $what);
+            [$json, $typed] = array_values($byMode);
+            $this->assertSame($json, $typed, $what);
+        }
+    }
+
+    /** A table of a release candidate (varchar, index columns): it works on, and a column added now is made in the new way */
+    public function testATableMadeBeforeWorksOnWithNewColumns(): void
+    {
+        config(['exment.storage_unsearched_as_text' => false, 'exment.storage_no_index_column' => false]);
+        $table = $this->import(StorageMode::PHYSICAL, [['choice', ColumnType::SELECT, self::CHOICES], ['searched', ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']]]);
+        $db = getDBTableName($table);
+        config(['exment.storage_unsearched_as_text' => true, 'exment.storage_no_index_column' => true]);
+        CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'later', 'column_view_name' => 'later', 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES]);
+        $table = $this->fresh($table->table_name);
+        $texts = SchemaColumns::mediumtexts($db);
+        $this->assertNotContains(PhysicalNaming::stagingColumn($this->column('choice', $table)), $texts);
+        $this->assertContains(PhysicalNaming::stagingColumn($this->column('later', $table)), $texts);
+        $this->assertTrue(hasColumn($db, PhysicalNaming::virtualColumn($this->column('searched', $table))));
+        foreach (['完了', 'Done', null, '作業中', '完了'] as $text) {
+            $table->getValueModel()->setValue(['choice' => $text, 'searched' => $text, 'later' => $text])->save();
+        }
+        $this->assertSame($this->answers($table, 'choice'), $this->answers($table, 'later'));
+        // exment:update takes its needless index columns away: the same answers
+        $before = ['searched' => $this->answers($table, 'searched'), 'choice' => $this->answers($table, 'choice')];
+        $indexer = app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class);
+        $this->assertContains($table->table_name, $indexer->dropNeedlessIndexColumnsOnUpdate());
+        $this->assertNotContains($table->table_name, $indexer->dropNeedlessIndexColumnsOnUpdate());
+        $table = $this->fresh($table->table_name);
+        $this->assertFalse(hasColumn($db, PhysicalNaming::virtualColumn($this->column('searched', $table))));
+        $this->assertSame($before['searched'], $this->answers($table, 'searched'));
+        // exment:storage-reindex --make-room: the column without the search index as a new one, the searched one stays
+        $this->assertSame(0, \Artisan::call('exment:storage-reindex', ['table' => $table->table_name, '--make-room' => true]));
+        $table = $this->fresh($table->table_name);
+        $texts = SchemaColumns::mediumtexts($db);
+        $this->assertContains(PhysicalNaming::stagingColumn($this->column('choice', $table)), $texts);
+        $this->assertNotContains(PhysicalNaming::stagingColumn($this->column('searched', $table)), $texts);
+        foreach ($before as $name => $answers) {
+            $this->assertSame($answers, $this->answers($table, $name));
+        }
+    }
+
+    /**
+     * A JSON table with 20 searched choices (the most of 7.3) and 60 more, 10 files: converted, its copy taken out and
+     * written back, the answers are the same all the way. The typed columns of it did not fit into the row.
+     */
+    public function testATableWithAllTheSearchedChoicesOf73IsConvertedAndComesBack(): void
+    {
+        $columns = [];
+        for ($i = 1; $i <= 80; $i++) {
+            $columns[] = ["c$i", ColumnType::SELECT, self::CHOICES + ($i <= 20 ? ['index_enabled' => '1'] : [])];
+        }
+        for ($i = 1; $i <= 10; $i++) {
+            $columns[] = ["f$i", ColumnType::FILE];
+        }
+        $table = $this->import(StorageMode::JSON, $columns);
+        foreach (['完了', 'Done', null, 'done', '作業中', '完了', '未着手'] as $text) {
+            $table->getValueModel()->setValue(['c1' => $text, 'c20' => $text, 'c80' => $text])->save();
+        }
+        $all = fn (CustomTable $table): array => array_map(fn ($name) => $this->answers($table, $name), ['c1', 'c20', 'c80']);
+        $expected = $all($table);
+        $name = $table->table_name;
+
+        $this->toPhysicalRead($table);
+        $table = $this->fresh($name);
+        $this->assertSame($expected, $all($table), 'with the copy');
+        foreach ([[false, StorageState::CLEANED], [true, StorageState::PHYSICAL_READ], [false, StorageState::CLEANED]] as [$back, $state]) {
+            $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-clean', ['table' => $name, '--force' => true] + ($back ? ['--rehydrate' => true] : [])), \Illuminate\Support\Facades\Artisan::output());
+            $table = $this->fresh($name);
+            $this->assertSame($state, TableStorage::fresh($table)->state());
+            $this->assertSame($expected, $all($table), $state);
+        }
+    }
+
+    /** 24 searched choices made here go back to JSON: the typed columns make room for the index columns */
+    public function testATableMadeHereGoesBackToJson(): void
+    {
+        $columns = [];
+        for ($i = 1; $i <= 24; $i++) {
+            $columns[] = ["c$i", ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']];
+        }
+        $table = $this->import(StorageMode::PHYSICAL, $columns);
+        foreach (['完了', 'Done', null, '作業中', '完了'] as $text) {
+            $table->getValueModel()->setValue(['c1' => $text, 'c24' => $text])->save();
+        }
+        $expected = [$this->answers($table, 'c1'), $this->answers($table, 'c24')];
+        $this->assertSame(0, \Illuminate\Support\Facades\Artisan::call('exment:storage-clean', ['table' => $table->table_name, '--force' => true, '--rehydrate' => true]), \Illuminate\Support\Facades\Artisan::output());
+        $table = $this->fresh($table->table_name);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $this->assertTrue(hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($this->column('c24', $table))));
+        $this->assertSame($expected, [$this->answers($table, 'c1'), $this->answers($table, 'c24')]);
+    }
+}

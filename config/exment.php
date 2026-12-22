@@ -1656,6 +1656,26 @@ return [
     'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
 
     /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: room for more columns in a row (MySQL / MariaDB)
+    |--------------------------------------------------------------------------
+    |
+    | A row of a table may have 65,535 bytes, and the longest length of each varchar counts.
+    |
+    | storage_unsearched_as_text - on (the default): the typed column of a choice, an e-mail, an automatic number,
+    | a file ... without the search index is made as a mediumtext (12 bytes, not 1,022 or 3,074). Off: varchar.
+    |
+    | storage_no_index_column - on (the default): a table without the JSON copy gets no generated index column
+    | (2,306 bytes) that would be empty in every row. Off: it gets one for each column with the search index.
+    |
+    | They count for a column made from now on; both forms work side by side in one table, with the same answers.
+    | Only to look into a problem.
+    |
+    */
+    'storage_unsearched_as_text' => env('EXMENT_STORAGE_UNSEARCHED_AS_TEXT', true),
+    'storage_no_index_column' => env('EXMENT_STORAGE_NO_INDEX_COLUMN', true),
+
+    /*
     | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
     | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
     | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system
