@@ -100,6 +100,7 @@ final class PhysicalOnlyTests
                     'testCreateDuplicateAndDistinctIndexed',
                     'testCreateThroughValidateValueReportsTheFirstColumnOnly',
                     'testCreateDuplicateWithJsonKey',
+                    'testArrayValueIsComparedAsItsJsonText',
                     'testUpdateExcludesItselfAndIgnoredIds',
                     'testUpdateTakesMissingKeysFromTheRecord',
                     'testRestrictedUserSeesDuplicatesOfHiddenRows',
@@ -146,6 +147,7 @@ final class PhysicalOnlyTests
                 'Unit\\ValueBulkWriteTest' => [
                     'testDeletingAColumnRemovesItsKeyFromEveryRow',
                     'testRmcommaSetsEachCommaValueByIdIncludingSoftDeletedRows',
+                    'testRmcommaSkipsRowsTheLoggedInUserCannotSee',
                 ],
                 'Unit\\ValueKeyTest' => [
                     'testJsonTableReturnsTheOldKeys',
@@ -158,6 +160,9 @@ final class PhysicalOnlyTests
                 ],
                 'a JSON value written outside Exment (old data, before v3) is what the test is about' => [
                     'Feature\\ValueWriteObservationTest' => ['testDisabledSavingEventIsObservedAsSuchThroughThePatchCommand'],
+                ],
+                'the mode itself makes the conversion available, which a site has not by default' => [
+                    'Unit\\IsolatedConversionExecutionProviderTest' => ['testProductionBindingIsUnavailable'],
                 ],
                 'the test runs as "production", where the tests cannot force physical only' => [
                     'Unit\\UpdateCommandForceTest' => ['testProductionWithoutATerminalAndWithoutForceCompletes', 'testProductionWithForceCompletesTheSame'],
