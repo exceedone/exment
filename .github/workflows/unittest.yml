@@ -72,9 +72,8 @@ env:
   # the parts the feature tests are run in, side by side
   FEATURE_PARTS: 3
   # the shards the conversion tests of the hybrid storage are run in, side by side (about 60 files, each on a
-  # fresh database: 60-120 s a file on MySQL, and up to 150-270 s on a slow runner; in 3 shards of 21 files two
-  # shards went over 60 minutes on 2026-12-21)
-  STORAGE_PARTS: 5
+  # fresh database, which is made once in a shard and put back from a dump for each file)
+  STORAGE_PARTS: 2
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -472,19 +471,28 @@ jobs:
       # database, such as StorageLargeScaleTest without EXMENT_TEST_LARGE_ROWS, is left out before its database).
       - name: PHPUnit Test (the conversion of the hybrid storage)
         if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
-        # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
-        # (2026-12-11); in 2 shards a shard took 37-39 min on MySQL (about 120 s a file), so 3 shards. With about 60
-        # files a shard of 21 took 35-44 min on MySQL, and over 60 min on a slow runner (150-270 s a file, 2026-12-21):
-        # 5 shards of 12-13 files (about 25 min, 45-55 min on a slow runner), and 80 minutes as the margin
-        timeout-minutes: 80
+        timeout-minutes: 60
         working-directory: docker-exment
         run: |
           set -o pipefail
           part="${{ matrix.test }}"; part="${part##*storage-}"
+          db="${{ matrix.db }}"
+          # the fresh database is made once and dumped with the program of the database itself; each file starts from
+          # the dump (made with exment:inittest for each file, 9 minutes of 10 went into it)
+          docker compose -f docker-compose.yml exec -T -e APP_ENV=testing -e DB_DATABASE=exment_test -e CACHE_STORE=file -e CACHE_DRIVER=file \
+            ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
+            php php artisan exment:inittest --yes
+          docker compose -f docker-compose.yml -f "docker-compose.$db.yml" exec -T "$db" sh -c '
+            if command -v mysqldump > /dev/null && ! mysqldump --version | grep -qi mariadb; then
+              exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --set-gtid-purged=OFF exment_test
+            fi
+            exec mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces exment_test' \
+            | docker compose -f docker-compose.yml exec -T php sh -c 'cat > /tmp/storage-tests.sql && ls -l /tmp/storage-tests.sql'
           # physonly-storage-*: a new typed table has no JSON copy, as on a new site (EXMENT_STORAGE_PHYSICAL_ONLY; without it
           # the tests keep the copy: PhysicalOnlyDefault::keepCopyInTests)
           docker compose -f docker-compose.yml exec -T \
             ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
+            -e STORAGE_TEST_DUMP=/tmp/storage-tests.sql \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
