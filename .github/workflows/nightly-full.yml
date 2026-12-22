@@ -15,6 +15,9 @@ name: nightly full tests
 # php images are the same in both), the branch in "options", in BRANCH and in "run-name", a job as develop-80, and the
 # job in "remember".
 on:
+  push:   # trial only: not to be merged
+    branches:
+      - ci/nightly-trial
   schedule:
     - cron: '7 16 * * *'   # 01:07 JST: develop/8.0.0
   workflow_dispatch:
@@ -74,7 +77,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read   # asked for by the job "plan" of unittest.yml (the files of a pull request)
-    uses: exceedone/exment/.github/workflows/unittest.yml@develop/8.0.0
+    uses: exceedone/exment/.github/workflows/unittest.yml@ci/full-nightly-80
     with:
       ref: ${{ needs.which.outputs.sha }}
 
