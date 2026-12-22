@@ -306,6 +306,8 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.actions') }}</h3>
     </div>
     <div class="box-body sc-actions">
+        {{-- advice, not a condition: the saves stay right during a conversion; a plugin that writes the database itself may not --}}
+        <p class="text-muted" id="sc-convert-when-quiet"><i class="fa fa-clock-o"></i> {{ exmtrans('storage_conversion.convert_when_quiet') }}</p>
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
             <form method="POST" action="{{ $actionBase }}/provision" class="mb-3 sc-action--neutral">{{ csrf_field() }}

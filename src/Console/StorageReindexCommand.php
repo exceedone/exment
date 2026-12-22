@@ -44,7 +44,7 @@ class StorageReindexCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Bring the indexes and the statistics of a converted table (hybrid storage) to the current settings, without converting it again.';
+    protected $description = 'Bring the indexes and the statistics of a converted table (hybrid storage) to the current settings, without converting it again. Best run when nobody uses the table, or during maintenance (especially on a site that runs plugins).';
 
     public function handle(): int
     {
