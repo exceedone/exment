@@ -170,7 +170,7 @@ class ImportStep2CompatibilityTest extends UnitTestBase
             }
             for ($i = 0; $i < 12; $i++) {
                 DB::table($viewTable)->insert(['id' => $nextId + $i, 'suuid' => 's2probe' . $i . substr(md5((string)$nextId), 0, 8), 'value' => '{}', 'created_at' => now(), 'updated_at' => now()]);
-                $this->writeStoredValues(CustomTable::getEloquent('custom_value_view_all'), $nextId + $i, ['integer' => 1]);
+                $this->writeStoredValues(CustomTable::getEloquent('custom_value_view_all'), $nextId + $i, ['integer' => '1']);
             }
             if ($identity) {
                 DB::unprepared("SET IDENTITY_INSERT [$viewTable] OFF");

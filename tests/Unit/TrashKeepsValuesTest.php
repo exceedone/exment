@@ -14,6 +14,8 @@ use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Revisionable\Revision;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -104,12 +106,12 @@ class TrashKeepsValuesTest extends UnitTestBase
         $row = $this->row($parentTable, $parentId);
         $this->assertNotNull($row->deleted_at);
         $this->assertSame(intval(\Exment::getUserId()), intval($row->deleted_user_id));
-        $this->assertSame($parentValue, $row->value, 'the values are kept as they are');
+        $this->assertSame($parentValue, $this->storedValues($parentTable, $row), 'the values are kept as they are');
         foreach ($childValues as $childId => $value) {
             $childRow = $this->row($childTable, $childId);
             $this->assertNotNull($childRow->deleted_at, 'the child is in the trash too');
             $this->assertSame(intval(\Exment::getUserId()), intval($childRow->deleted_user_id));
-            $this->assertSame($value, $childRow->value, 'the values of the child are kept as they are');
+            $this->assertSame($value, $this->storedValues($childTable, $childRow), 'the values of the child are kept as they are');
         }
         $this->assertSame(1, $this->bells($notify), 'the delete is notified');
         $this->assertSame(0, $this->bells($updateNotify), 'the trash is not an update');
@@ -126,12 +128,12 @@ class TrashKeepsValuesTest extends UnitTestBase
         $row = $this->row($parentTable, $parentId);
         $this->assertNull($row->deleted_at);
         $this->assertNull($row->deleted_user_id);
-        $this->assertSame($parentValue, $row->value, 'the values are kept as they are');
+        $this->assertSame($parentValue, $this->storedValues($parentTable, $row), 'the values are kept as they are');
         foreach ($childValues as $childId => $value) {
             $childRow = $this->row($childTable, $childId);
             $this->assertNull($childRow->deleted_at, 'the child is back too');
             $this->assertNull($childRow->deleted_user_id);
-            $this->assertSame($value, $childRow->value, 'the values of the child are kept as they are');
+            $this->assertSame($value, $this->storedValues($childTable, $childRow), 'the values of the child are kept as they are');
         }
         $this->assertSame(0, $this->bells($updateNotify), 'the restore is not an update');
         $this->assertSame($revisions + 2, $this->revisionCount($parentTable, $parentId), 'the revision of the restore');
@@ -139,18 +141,36 @@ class TrashKeepsValuesTest extends UnitTestBase
 
     /**
      * Write values of a row as they are (as an import or an older version may have left them),
-     * and return the value column as the database keeps it.
+     * and return the stored values as the database keeps them.
+     *
+     * With the model, quietly: no event, no rule, nothing changed on the way, on every kind of table. Not by reading
+     * `value` with the query builder and writing it back: on a table without the JSON copy the `value` read here does
+     * not hold the single-valued columns, and a write that leaves them out would empty them, so it is refused (#3395).
      *
      * @param array<string, mixed> $values
      */
     protected function writeValue(CustomTable $table, int $id, array $values): string
     {
-        $row = $this->row($table, $id);
-        $value = json_decode(strval($row->value), true) ?: [];
-        $value = array_merge($value, $values);
-        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($value)]);
         System::clearRequestSession();
-        return strval($this->row($table, $id)->value);
+        $model = $table->getValueModel()->newQueryWithoutScopes()->findOrFail($id);
+        $model->value = array_merge((array)$model->value, $values);
+        $model->saveQuietly();
+        System::clearRequestSession();
+        return $this->storedValues($table, $this->row($table, $id));
+    }
+
+    /**
+     * What the row holds of its values: the JSON, and on a table without the JSON copy the typed columns and
+     * value_original (what a typed column cannot give back as it was) with it.
+     */
+    protected function storedValues(CustomTable $table, \stdClass $row): string
+    {
+        if (!ShadowlessQuery::appliesTo($table)) {
+            return strval($row->value);
+        }
+        $columns = array_filter((array)$row, fn ($name) => in_array($name, ['value', PhysicalNaming::VALUE_ORIGINAL], true)
+            || str_starts_with($name, PhysicalNaming::STAGING_PREFIX), ARRAY_FILTER_USE_KEY);
+        return strval(json_encode($columns, JSON_UNESCAPED_UNICODE));
     }
 
     protected function row(CustomTable $table, int $id): \stdClass
