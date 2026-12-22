@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Illuminate\Support\Str;
 
 /**
@@ -137,6 +138,10 @@ class JsonWebhook
             $name = strval($column->column_name);
             // as stored (the id of a user, of a record of another table, ...)
             $values[$name] = array_get($custom_value->value, $name);
+            if (EncryptedColumns::isEncrypted($column)) {
+                // masked, as everywhere outside (ISS00148)
+                $values[$name] = EncryptedColumns::masked($column, $values[$name]);
+            }
             // as shown
             $text = $custom_value->getValue($name, true);
             $texts[$name] = is_scalar($text) || $text instanceof \Stringable ? strval($text) : null;

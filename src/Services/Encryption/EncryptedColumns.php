@@ -14,7 +14,8 @@ use Exceedone\Exment\Services\Features;
  *
  * A column of a text type with the option "encrypted" keeps its values as EncryptedValue in
  * the json of the row: encrypted when the row is saved (encryptForSave, from the saving event
- * of CustomValue) and decrypted when the json is read (decryptValues, from its cast), so the
+ * of CustomValue, and encryptStatement, right before the statement of every save) and
+ * decrypted when the json is read (decryptValues, from its cast), so the
  * code that reads a row reads the plain value. The database, a dump and a backup hold only the
  * encrypted one; the key is not in them (DataKeys).
  *
@@ -271,8 +272,7 @@ EOT);
         if (!is_array($values)) {
             return;
         }
-        $original = json_decode_ex($model->getRawOriginal('value'), true);
-        $original = is_array($original) ? $original : [];
+        $original = static::storedBefore($model);
 
         // the form of a record shows an encrypted value empty: left empty, it stays as it was
         $keepEmpty = $model->exists && static::isFormPost();
@@ -297,19 +297,164 @@ EOT);
                 $changed = true;
                 continue;
             }
-            if (!is_string($value) || $value === '' || EncryptedValue::isEncrypted($value)) {
+            $encrypted = static::encryptedText($value, $before);
+            if (!isset($encrypted)) {
                 continue;
             }
-            if (EncryptedValue::isEncrypted($before) && !EncryptedValue::needsRotation($before) && EncryptedValue::decrypt($before) === $value) {
-                $values[$name] = $before;
-            } else {
-                $values[$name] = EncryptedValue::encrypt($value);
-            }
+            $values[$name] = $encrypted;
             $changed = true;
         }
         if ($changed) {
             $model->setAttribute('value', $values);
         }
+    }
+
+    /**
+     * The attributes of the INSERT or UPDATE of a row, with the encrypted columns encrypted: the last step before the
+     * statement, for a save without events too (saveQuietly(), withoutEvents(): encryptForSave does not run there, and
+     * `value` was assigned with the plain values the row was read with). After encryptForSave there is nothing to do.
+     *
+     * @param array<string, mixed> $attributes
+     * @return array<string, mixed>
+     */
+    public static function encryptStatement(CustomValue $model, array $attributes): array
+    {
+        $json = $attributes['value'] ?? null;
+        if (!is_string($json) || count(static::namesOf($model->custom_table)) === 0) {
+            return $attributes;
+        }
+        $values = json_decode($json, true);
+        if (!is_array($values)) {
+            return $attributes;
+        }
+        $stored = static::storedValues($model, $values);
+        if ($stored !== $values) {
+            // the row in memory has what is written; it is still read as the plain values (the cast of `value`)
+            $model->setAttribute('value', $stored);
+            $attributes['value'] = $model->getAttributes()['value'];
+        }
+        return $attributes;
+    }
+
+    /**
+     * The values of a row as the database keeps them, for a caller that writes them itself: the encrypted columns
+     * encrypted (a value that did not change: with the encrypted text it has).
+     *
+     * @param array<string, mixed> $values
+     * @return array<string, mixed>
+     */
+    public static function storedValues(CustomValue $model, array $values): array
+    {
+        $names = static::namesOf($model->custom_table);
+        if (count($names) === 0) {
+            return $values;
+        }
+        return static::encryptNamed($values, $names, static::storedBefore($model));
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     * @param array<int, string> $names the encrypted columns
+     * @param array<string, mixed> $original what each value is compared with (the same value keeps the text of it)
+     * @return array<string, mixed>
+     */
+    protected static function encryptNamed(array $values, array $names, array $original): array
+    {
+        foreach ($names as $name) {
+            if (!isset($values[$name])) {
+                continue;
+            }
+            $value = $values[$name];
+            $before = $original[$name] ?? null;
+            if (static::isMaskLike($value) && isset($before)) {
+                // never a masked value over the real one
+                $values[$name] = static::encryptedText($before, null) ?? $before;
+                continue;
+            }
+            $values[$name] = static::encryptedText($value, $before) ?? $value;
+        }
+        return $values;
+    }
+
+    /**
+     * The attributes of a row for its history, with the encrypted columns encrypted, also those of a row that is not
+     * converted yet. The same value as in $same gets the text of it: no change.
+     *
+     * @param array<string, mixed> $attributes
+     * @param array<string, mixed> $same
+     * @return array<string, mixed>
+     */
+    public static function encryptForHistory(CustomValue $model, array $attributes, array $same = []): array
+    {
+        $names = static::namesOf($model->custom_table);
+        $values = count($names) > 0 && is_string($attributes['value'] ?? null) ? json_decode($attributes['value'], true) : null;
+        if (!is_array($values)) {
+            return $attributes;
+        }
+        $compare = is_string($same['value'] ?? null) ? json_decode($same['value'], true) : null;
+        $stored = static::encryptNamed($values, $names, is_array($compare) ? $compare : []);
+        if ($stored !== $values) {
+            $attributes['value'] = json_encode($stored) ?: $attributes['value'];
+        }
+        return $attributes;
+    }
+
+    /**
+     * The names of the encrypted columns of the table of a page or of the API ("admin/data/<table>/...", or "table" of a
+     * tool of MCP), and of the tables under it (their rows are in its form): not kept in the log of the operations.
+     *
+     * @param array<mixed> $input
+     * @return array<int, string>
+     */
+    public static function namesOfRequest(string $path, array $input = []): array
+    {
+        $name = preg_match('#(?:^|/)data/([^/?]+)#u', $path, $m) === 1 ? $m[1] : ($path === 'mcp' ? ($input['table'] ?? null) : null);
+        if (!is_string($name) || $name === '') {
+            return [];
+        }
+        $table = CustomTable::getEloquent($name);
+        if (!($table instanceof CustomTable)) {
+            return [];
+        }
+        $names = static::namesOf($table);
+        foreach ($table->custom_relations as $relation) {
+            $names = array_merge($names, static::namesOf($relation->child_custom_table));
+        }
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * The encrypted text of a value, null: nothing to encrypt (empty, or encrypted already). The value it had before
+     * keeps its text.
+     *
+     * @param mixed $value
+     * @param mixed $before the value of the row as it is in the database
+     */
+    protected static function encryptedText($value, $before): ?string
+    {
+        if (is_int($value) || is_float($value)) {
+            // a number given for a text (a plugin): a text as any other
+            $value = strval($value);
+        }
+        if (!is_string($value) || $value === '' || EncryptedValue::isEncrypted($value)) {
+            return null;
+        }
+        if (EncryptedValue::isEncrypted($before) && !EncryptedValue::needsRotation($before) && EncryptedValue::decrypt($before) === $value) {
+            return $before;
+        }
+        return EncryptedValue::encrypt($value);
+    }
+
+    /**
+     * The values of a row as it was read from the database (the encrypted ones encrypted).
+     *
+     * @return array<string, mixed>
+     */
+    protected static function storedBefore(CustomValue $model): array
+    {
+        $original = json_decode_ex($model->getRawOriginal('value'), true);
+        $original = is_array($original) ? $original : [];
+        return $original;
     }
 
     /**
@@ -337,6 +482,10 @@ EOT);
      */
     public static function convertValue($value, bool $encrypt)
     {
+        if ($encrypt && (is_int($value) || is_float($value))) {
+            // a number written for a text
+            return EncryptedValue::encrypt(strval($value));
+        }
         if (!is_string($value) || $value === '') {
             return null;
         }

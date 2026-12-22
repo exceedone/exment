@@ -327,7 +327,8 @@ class TrashPurge
             'suuid' => $value->suuid,
             'parent_id' => $value->parent_id,
             'parent_type' => $value->parent_type,
-            'value' => $json,
+            // the archive is a table too: the encrypted columns stay encrypted in it (ISS00148)
+            'value' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::storedValues($value, $json),
             'created_at' => static::date($value->created_at),
             'updated_at' => static::date($value->updated_at),
             'deleted_at' => static::date($value->deleted_at),

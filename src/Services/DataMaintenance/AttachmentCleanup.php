@@ -363,6 +363,8 @@ class AttachmentCleanup
             }
             $value[$column->column_name] = null;
         }
+        // `value` was read with the encrypted columns as their plain values: written encrypted (ISS00148)
+        $value = \Exceedone\Exment\Services\Encryption\EncryptedColumns::storedValues($record, $value);
         // not save(): no notify, no workflow, the last updater stays
         DB::table($record->getTable())->where('id', $record->id)->update([
             'value' => json_encode($value, JSON_UNESCAPED_UNICODE),

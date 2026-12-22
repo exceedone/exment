@@ -1,0 +1,524 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Console\UpdateCommand;
+use Exceedone\Exment\Enums\ConditionType;
+use Exceedone\Exment\Enums\FileType;
+use Exceedone\Exment\Enums\ViewKindType;
+use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Model\CustomViewColumn;
+use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Middleware\LogOperation;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
+use Exceedone\Exment\Services\LogManagement\LogPrivacy;
+use Exceedone\Exment\Services\Notify\JsonWebhook;
+use Exceedone\Exment\Services\TrashPurge;
+use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Console\OutputStyle;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\PendingCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
+
+/**
+ * An encrypted column is encrypted in the database whatever writes the row: a save without events, a command, a screen of
+ * the administration (ISS00148). The column "text" of the table of all columns is the encrypted one.
+ */
+class EncryptedColumnsEveryWriteTest extends FeatureTestBase
+{
+    use DatabaseTransactions;
+
+    protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST;
+    protected const SECRET = '090-1234-5678';
+    protected const OTHER = '080-9999-0000';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->initAllTest();
+        $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        Notification::fake();
+        $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
+        $this->encrypted(true);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->keys('');
+        System::clearCache();
+        System::clearRequestSession();
+        parent::tearDown();
+    }
+
+    protected function keys(string $keys): void
+    {
+        config(['exment.data_encryption_keys' => $keys]);
+        DataKeys::reset();
+    }
+
+    protected function encrypted(bool $encrypted): void
+    {
+        $column = $this->column('text');
+        $column->setOption('encrypted', $encrypted ? '1' : '0');
+        $column->save();
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
+    protected function table(): CustomTable
+    {
+        $table = CustomTable::getEloquent(static::TABLE);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        return $table;
+    }
+
+    protected function column(string $name): CustomColumn
+    {
+        $column = CustomColumn::getEloquent($name, $this->table());
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        return $column;
+    }
+
+    /** @param array<string, mixed> $values */
+    protected function record(array $values = []): CustomValue
+    {
+        $record = $this->table()->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $record->setValue($values + ['text' => static::SECRET, 'integer' => 1])->save();
+        return $this->find($record);
+    }
+
+    protected function find(CustomValue $record): CustomValue
+    {
+        System::clearRequestSession();
+        $found = getModelName(static::TABLE)::withTrashed()->find($record->id);
+        $this->assertInstanceOf(CustomValue::class, $found);
+        return $found;
+    }
+
+    /**
+     * The encrypted texts of the row in the database, wherever they are (the JSON, a typed column). No plain one is there.
+     *
+     * @return array<int, string>
+     */
+    protected function stored(CustomValue $record): array
+    {
+        return $this->ciphers((array)DB::table(getDBTableName($this->table()))->where('id', $record->id)->first());
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @return array<int, string>
+     */
+    protected function ciphers(array $row): array
+    {
+        $found = [];
+        array_walk_recursive($row, function ($value) use (&$found) {
+            $json = is_string($value) ? json_decode($value, true) : null;
+            foreach (is_array($json) ? $json : [$value] as $v) {
+                if (!is_string($v)) {
+                    continue;
+                }
+                $this->assertStringNotContainsString(static::SECRET, $v, 'plain text in the database');
+                $this->assertStringNotContainsString(static::OTHER, $v, 'plain text in the database');
+                if (EncryptedValue::isEncrypted($v)) {
+                    $found[] = $v;
+                }
+            }
+        });
+        return array_values(array_unique($found));
+    }
+
+    /** a row that is not converted yet, e.g. written by an SQL */
+    protected function plainRecord(): CustomValue
+    {
+        $this->encrypted(false);
+        $record = $this->record();
+        $this->encrypted(true);
+        $this->assertStringContainsString(static::SECRET, strval(json_encode((array)DB::table(getDBTableName($this->table()))->where('id', $record->id)->first())));
+        return $this->find($record);
+    }
+
+    /** @return array<string, array{0: \Closure(CustomValue): mixed, 1: string, 2: bool}> what writes, the value after it, whether the text in the database stays */
+    public static function writes(): array
+    {
+        return [
+            'quietly, another column' => [fn (CustomValue $v) => $v->setValue('integer', 5)->saveQuietly(), self::SECRET, true],
+            'quietly, the same value' => [fn (CustomValue $v) => $v->setValue('text', self::SECRET)->saveQuietly(), self::SECRET, true],
+            'quietly, a new value' => [fn (CustomValue $v) => $v->setValue('text', self::OTHER)->saveQuietly(), self::OTHER, false],
+            'without events' => [fn (CustomValue $v) => $v::withoutEvents(fn () => $v->setValue(['text' => self::OTHER, 'integer' => 5])->save()), self::OTHER, false],
+            'quietly, twice' => [function (CustomValue $v) {
+                $v->setValue('integer', 5)->saveQuietly();
+                $v->setValue('integer', 6)->saveQuietly();
+            }, self::SECRET, true],
+            'quietly, then with events' => [function (CustomValue $v) {
+                $v->setValue('integer', 5)->saveQuietly();
+                $v->setValue('integer', 6)->save();
+            }, self::SECRET, true],
+            'quietly, its masked value' => [fn (CustomValue $v) => $v->setValue('text', '****5678')->saveQuietly(), self::SECRET, true],
+            'with events' => [fn (CustomValue $v) => $v->setValue('integer', 5)->save(), self::SECRET, true],
+            'the saving event switched off' => [fn (CustomValue $v) => $v->setValue('integer', 5)->disable_saving_event(true)->save(), self::SECRET, true],
+            'touch' => [fn (CustomValue $v) => $v->touch(), self::SECRET, true],
+            'to the trash and back' => [function (CustomValue $v) {
+                $v->delete();
+                $v->restore();
+            }, self::SECRET, true],
+        ];
+    }
+
+    /** @param \Closure(CustomValue): mixed $write */
+    #[DataProvider('writes')]
+    public function testEveryWriteOfARecordIsEncrypted(\Closure $write, string $after, bool $stays): void
+    {
+        $record = $this->record();
+        $before = $this->stored($record);
+        $this->assertCount(1, $before);
+
+        $write($record);
+
+        $stored = $this->stored($record);
+        $this->assertCount(1, $stored);
+        $this->assertSame($stays, $stored === $before);
+        $this->assertSame($after, EncryptedValue::decrypt($stored[0]), 'encrypted once');
+        // read as before: the record in memory, and read again
+        $this->assertSame($after, array_get($record->value, 'text'));
+        $this->assertSame($after, $record->getValue('text'));
+        $this->assertSame($after, $this->find($record)->getValue('text'));
+    }
+
+    public function testANewRecordSavedQuietlyIsEncrypted(): void
+    {
+        $record = $this->table()->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $record->setValue(['text' => static::SECRET])->saveQuietly();
+        $this->assertCount(1, $this->stored($record));
+        $this->assertSame(static::SECRET, $record->getValue('text'));
+
+        // a copy of it
+        $found = $this->find($record);
+        $copy = $found->replicate(array_values(array_filter(array_keys($found->getAttributes()), fn ($name) => str_starts_with($name, 'column_') || $name === 'laravel_admin_escape')));
+        $copy->suuid = short_uuid();
+        $copy->saveQuietly();
+        $this->assertCount(1, $this->stored($copy));
+        $this->assertSame(static::SECRET, $this->find($copy)->getValue('text'));
+
+        // a number given for the text
+        $number = $this->table()->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $number);
+        $number->setValue(['text' => 9012345678])->saveQuietly();
+        $this->assertSame('9012345678', EncryptedValue::decrypt($this->stored($number)[0] ?? ''));
+    }
+
+    /** the revision has the encrypted text of the row, not one of its own */
+    public function testTheRevisionHasTheTextOfTheRow(): void
+    {
+        $record = $this->record();
+        $record->setValue('text', static::OTHER)->save();
+        $revision = DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $record->id)
+            ->where('key', 'value')->orderByDesc('id')->first();
+        $this->assertNotNull($revision);
+        $this->assertSame($this->stored($record), $this->ciphers(['value' => $revision->new_value]));
+        $this->ciphers(['value' => $revision->old_value]);
+    }
+
+    /** a row that is not converted yet: read, and converted by the next save or by the command */
+    public function testARowInPlainTextIsReadAndEncryptedAgain(): void
+    {
+        $record = $this->plainRecord();
+        $revisions = $this->revisions($record);
+        $this->assertSame(static::SECRET, $record->getValue('text'));
+        // a save with nothing changed writes nothing (the command finds such a row)
+        $record->save();
+        $this->assertCount(count($revisions), $this->revisions($record));
+
+        // a change: the history has no plain text, before and after
+        $record = $this->plainRecord();
+        $last = $this->revisions($record);
+        $record->setValue('integer', 7)->save();
+        $new = array_slice($this->revisions($record), count($last));
+        $this->assertCount(1, $new);
+        $this->assertSame($this->stored($record), $this->ciphers($new[0]));
+
+        // to the trash: nothing of the row is written but the history
+        $record = $this->plainRecord();
+        $last = $this->revisions($record);
+        $record->delete();
+        foreach (array_slice($this->revisions($record), count($last)) as $revision) {
+            $this->ciphers($revision);
+        }
+
+        $record = $this->plainRecord();
+        $record->setValue('integer', 7)->saveQuietly();
+        $this->assertCount(1, $this->stored($record));
+
+        $record = $this->plainRecord();
+        $this->command('exment:encrypt-column', ['table' => static::TABLE, 'column' => 'text'])->assertExitCode(0);
+        $stored = $this->stored($record);
+        $this->assertCount(1, $stored);
+        $this->assertSame(static::SECRET, $this->find($record)->getValue('text'));
+        // once more: nothing left to do, the text stays
+        $this->command('exment:encrypt-column', ['table' => static::TABLE, 'column' => 'text'])->expectsOutput('Encrypted: 0')->assertExitCode(0);
+        $this->assertSame($stored, $this->stored($record));
+    }
+
+    /** @param array<string, mixed> $options */
+    protected function command(string $name, array $options): PendingCommand
+    {
+        $command = $this->artisan($name, $options);
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        return $command;
+    }
+
+    /** @return array<int, array<string, mixed>> the history of the value, the old and the new json */
+    protected function revisions(CustomValue $record): array
+    {
+        return DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $record->id)->where('key', 'value')
+            ->orderBy('id')->get(['old_value', 'new_value'])->map(fn ($row) => (array)$row)->all();
+    }
+
+    /** the command that converts the values not converted yet: the rows, the history, the archive of the deleted rows */
+    public function testTheCommandFindsAndEncryptsThePlainValues(): void
+    {
+        $archives = 'archive of the deleted rows: 1 entries';
+        $this->command('exment:encrypt-column', ['--all' => true, '--archives' => true])->run();
+        $this->command('exment:encrypt-column', ['--all' => true, '--check' => true])->expectsOutput('Not encrypted: 0')->assertExitCode(0);
+
+        $this->encrypted(false);
+        $live = $this->record();
+        $trashed = $this->record();
+        $trashed->delete();
+        $gone = $this->record();
+        $archive = \Exceedone\Exment\Model\DeletedArchive::create([
+            'custom_table_id' => $this->table()->id, 'custom_table_name' => static::TABLE, 'value_id' => $gone->id, 'value' => TrashPurge::row($gone),
+            'children' => [['table_name' => static::TABLE, 'id' => 1, 'value' => ['text' => static::OTHER], 'revisions' => [], 'children' => []]],
+            'comments' => [], 'revisions' => TrashPurge::revisions($gone), 'files' => [], 'archived_at' => now(),
+        ]);
+        $gone->forceDelete();
+        $this->encrypted(true);
+        $before = [DB::table(getDBTableName($this->table()))->where('id', $live->id)->first(), $this->revisions($live)];
+
+        // found, and nothing changed
+        $this->command('exment:encrypt-column', ['--all' => true, '--check' => true])
+            ->expectsOutput(static::TABLE . '.text: 2 rows, ' . (count($this->revisions($live)) + count($this->revisions($trashed))) . ' in the history')
+            ->expectsOutput($archives . ' (not changed without --archives)')->assertExitCode(0);
+        $this->assertEquals($before, [DB::table(getDBTableName($this->table()))->where('id', $live->id)->first(), $this->revisions($live)]);
+
+        $this->command('exment:encrypt-column', ['--all' => true])->assertExitCode(0);
+        // the row is not "changed" by it: its dates and the number of the entries of its history stay
+        $this->assertSame($before[0]->updated_at, DB::table(getDBTableName($this->table()))->where('id', $live->id)->value('updated_at'));
+        $this->assertCount(count($before[1]), $this->revisions($live));
+        // the archive only when asked for
+        $this->assertStringContainsString(static::OTHER, strval(DB::table('deleted_archives')->where('id', $archive->id)->value('children')));
+        $this->command('exment:encrypt-column', ['--all' => true, '--archives' => true])->expectsOutput($archives)->assertExitCode(0);
+        foreach ([$live, $trashed] as $record) {
+            $this->assertCount(1, $this->stored($record));
+            array_map(fn ($revision) => $this->ciphers($revision), $this->revisions($record));
+            $this->assertSame(static::SECRET, $this->find($record)->getValue('text'));
+        }
+        $row = (array)DB::table('deleted_archives')->where('id', $archive->id)->first();
+        foreach (['value', 'children', 'revisions'] as $name) {
+            $this->assertStringNotContainsString(static::SECRET, strval($row[$name]));
+            $this->assertStringNotContainsString(static::OTHER, strval($row[$name]));
+        }
+        $archive->refresh();
+        $this->assertSame(static::SECRET, EncryptedValue::decrypt($archive->value['value']['text']));
+        $this->assertSame(static::OTHER, EncryptedValue::decrypt($archive->children[0]['value']['text']));
+        $this->assertSame($gone->id, $archive->value['id']);
+
+        $this->command('exment:encrypt-column', ['--all' => true, '--check' => true])->expectsOutput('Not encrypted: 0')->assertExitCode(0);
+        // a table or --all
+        $this->command('exment:encrypt-column', ['--check' => true])->assertExitCode(1);
+        $this->command('exment:encrypt-column', ['table' => static::TABLE, '--check' => true])->expectsOutput('Not encrypted: 0')->assertExitCode(0);
+    }
+
+    /** the entries of the logs that are not masked yet: counted by the check, masked when asked for */
+    public function testTheCommandCountsAndMasksTheLogs(): void
+    {
+        $input = ['_token' => '***', 'value' => ['text' => static::SECRET, 'integer' => '5']];
+        $id = DB::table('admin_operation_log')->insertGetId([
+            'user_id' => 1, 'path' => 'admin/data/' . static::TABLE . '/1', 'method' => 'PUT', 'ip' => '::1', 'input' => json_encode($input), 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00',
+        ]);
+        $other = DB::table('admin_operation_log')->insertGetId([
+            'user_id' => 1, 'path' => 'admin/data/custom_value_view_all/1', 'method' => 'PUT', 'ip' => '::1', 'input' => json_encode($input), 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00',
+        ]);
+        $row = fn (int $id) => (array)DB::table('admin_operation_log')->where('id', $id)->first();
+        $this->command('exment:encrypt-column', ['--all' => true, '--check' => true])
+            ->expectsOutput('operation log: 1 entries (not changed without --logs)')->assertExitCode(0);
+        $this->command('exment:encrypt-column', ['--all' => true])->assertExitCode(0);
+        $this->assertSame($input, json_decode($row($id)['input'], true));
+
+        $this->command('exment:encrypt-column', ['--all' => true, '--logs' => true])->expectsOutput('operation log: 1 entries')->assertExitCode(0);
+        $input['value']['text'] = '***';
+        $this->assertSame($input, json_decode($row($id)['input'], true));
+        $this->assertSame('2026-01-01 00:00:00', $row($id)['updated_at']);
+        $this->assertStringContainsString(static::SECRET, $row($other)['input'], 'a column of the same name of another table');
+    }
+
+    /** with a key that is not the one of the values, nothing is written */
+    public function testAnotherKeyChangesNothing(): void
+    {
+        $this->record();
+        $record = $this->plainRecord();
+        $row = fn () => DB::table(getDBTableName($this->table()))->where('id', $record->id)->first();
+        $before = $row();
+        foreach (['k1', 'k2'] as $id) {
+            $this->keys($id . ':' . base64_encode(str_repeat('z', 32)));
+            $this->command('exment:encrypt-column', ['--all' => true])->assertExitCode(1);
+            $this->command('exment:encrypt-column', ['--all' => true, '--archives' => true])->assertExitCode(1);
+            $this->assertStringContainsString('is not the one of the values', $this->update());
+            $this->assertEquals($before, $row());
+        }
+    }
+
+    /** the update does the same: one line with the counts, nothing when there is nothing, never an error */
+    public function testTheUpdateEncryptsThePlainValues(): void
+    {
+        $this->command('exment:encrypt-column', ['--all' => true])->run();
+        $this->assertSame('', $this->update());
+
+        $record = $this->plainRecord();
+        config(['exment.update_encrypts_plain_values' => false]);
+        $this->assertSame('', $this->update());
+        config(['exment.update_encrypts_plain_values' => true]);
+        $this->keys('');
+        $this->assertStringContainsString('exment:encrypt-column --all', $this->update());
+        $this->assertStringContainsString(static::SECRET, strval(json_encode(DB::table(getDBTableName($this->table()))->where('id', $record->id)->first())));
+
+        $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
+        $told = $this->update();
+        $this->assertStringContainsString(static::TABLE . '.text: 1 rows', $told);
+        $this->assertStringNotContainsString(static::SECRET, $told);
+        $this->assertCount(1, $this->stored($record));
+        $this->assertSame('', $this->update());
+
+        // no encrypted column: nothing is said, with or without a key
+        $this->encrypted(false);
+        $this->keys('');
+        $this->assertSame('', $this->update());
+    }
+
+    /** @phpstan-impure what the update says (the data between two calls differs) */
+    private function update(): string
+    {
+        $command = new UpdateCommand();
+        $command->setLaravel($this->app);
+        $output = new BufferedOutput();
+        $command->setOutput(new OutputStyle(new ArrayInput([]), $output));
+        $command->encryptPlainValues();
+        return trim($output->fetch());
+    }
+
+    /** the calendar gives the values of the records as the API does */
+    public function testTheCalendarMasksTheValue(): void
+    {
+        $record = $this->record(['date' => '2026-10-10']);
+        $calendar = CustomView::create([
+            'custom_table_id' => $this->table()->id, 'view_view_name' => 'enc calendar', 'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::CALENDAR,
+        ]);
+        $column = new CustomViewColumn();
+        $column->custom_view_id = $calendar->id;
+        $column->view_column_type = ConditionType::COLUMN;
+        $column->view_column_table_id = $this->table()->id;
+        $column->view_column_target_id = $this->column('date')->id;
+        $column->order = 1;
+        $column->save();
+        $url = admin_urls('webapi', 'data', static::TABLE, 'calendar') . '?view=' . $calendar->suuid . '&start=2026-10-01&end=2026-11-01';
+        foreach ([false, true] as $value) {
+            config(['exment.calendar_data_get_value' => $value]);
+            $body = strval($this->get($url, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->baseResponse->getContent());
+            $task = collect((array)json_decode($body, true))->first(fn ($task) => array_get($task, 'id') == $record->id);
+            $this->assertSame('****5678', array_get($task, 'value.text'));
+            $this->assertStringNotContainsString(static::SECRET, $body);
+        }
+    }
+
+    /** what leaves Exment, or is kept in a log, has the masked value */
+    public function testTheWebhookAndTheLogHaveNoPlainText(): void
+    {
+        $record = $this->record();
+        $payload = JsonWebhook::payload('1', null, ['webhook_columns' => [$this->column('text')->id, $this->column('integer')->id]], $record, $this->table(), [], null, null);
+        $this->assertSame('****5678', ((array)$payload['record']['values'])['text']);
+        $this->assertEquals(1, ((array)$payload['record']['values'])['integer']);
+
+        LogPrivacy::$storeInput = true;
+        try {
+            foreach (['admin/data/' . static::TABLE . '/1', 'admin/api/data/' . static::TABLE] as $path) {
+                $kept = LogOperation::maskInputArray(['value' => ['text' => static::SECRET, 'integer' => '5']], $path);
+                $this->assertSame(['text' => '***', 'integer' => '5'], $kept['value']);
+            }
+            $kept = LogOperation::maskInputArray(['table' => static::TABLE, 'values' => ['text' => static::SECRET]], 'mcp');
+            $this->assertSame('***', $kept['values']['text']);
+            $this->assertSame('x', LogOperation::maskInputArray(['text' => 'x'], 'admin/data/no_such_table')['text']);
+        } finally {
+            LogPrivacy::$storeInput = null;
+        }
+    }
+
+    /** without a key nothing is written: never the plain text */
+    public function testWithoutAKeyAQuietSaveIsRefused(): void
+    {
+        $record = $this->record();
+        $before = $this->stored($record);
+        $record->setValue('text', static::OTHER);
+        $this->keys('');
+        try {
+            $record->saveQuietly();
+            $this->fail('saved without a key');
+        } catch (\RuntimeException $e) {
+            $this->assertSame($before, $this->stored($record));
+        }
+    }
+
+    /** exment:fix-decimal-notation saves the rows without events */
+    public function testTheCommandOfTheDecimalsKeepsTheEncryption(): void
+    {
+        $record = $this->record(['decimal' => '0.5']);
+        $before = $this->stored($record);
+        $db = getDBTableName($this->table());
+        // as 7.3.17 to 7.3.19 wrote a small decimal
+        DB::table($db)->where('id', $record->id)->update(['value->decimal' => '5.0E-1']);
+        $this->command('exment:fix-decimal-notation', ['table' => static::TABLE])->run();
+        $this->assertSame($before, $this->stored($record));
+        $this->assertSame(static::SECRET, $this->find($record)->getValue('text'));
+    }
+
+    /** the deletion of old attachments writes the value of the record itself */
+    public function testTheDeletionOfAttachmentsKeepsTheEncryption(): void
+    {
+        $record = $this->record();
+        $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_COLUMN, 'body', static::TABLE, 'enc-col.txt')
+            ->saveCustomValue($record->id, $this->column('file'), $this->table());
+        try {
+            $record->setValue('file', $file->path)->save();
+            $before = $this->stored($record);
+            (new AttachmentCleanup($this->table(), [AttachmentCleanup::KIND_COLUMN]))->execute(1);
+            $this->assertNull(array_get($this->find($record)->value, 'file'));
+            $this->assertSame($before, $this->stored($record));
+        } finally {
+            Storage::disk(config('admin.upload.disk'))->delete($file->path);
+        }
+    }
+
+    /** the archive of a row deleted for good is in the database too */
+    public function testTheArchiveOfADeletedRowIsEncrypted(): void
+    {
+        $record = $this->record();
+        $row = TrashPurge::row($record);
+        $this->assertSame($this->stored($record), $this->ciphers($row));
+        $this->assertSame(static::SECRET, EncryptedColumns::decryptValues($row['value'], $this->table())['text']);
+    }
+}

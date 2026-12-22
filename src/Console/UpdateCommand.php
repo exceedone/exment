@@ -3,6 +3,8 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\PlainValues;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
 use Exceedone\Exment\Services\Update\SiteUpgrade;
 use Exceedone\Exment\Services\Update\UpgradeRunner;
@@ -177,9 +179,42 @@ class UpdateCommand extends Command
         // site installed by a version that did not make them): without them the API stops
         $this->makePassportKeys();
 
+        $this->encryptPlainValues();
+
         $this->restoreConfigCache($configCached);
 
         return 0;
+    }
+
+    /**
+     * The values of the encrypted columns that are not in the encrypted form yet are converted (PlainValues): one line when
+     * there were some, nothing on a site without them. The archives and the logs are not changed here. Never the end of
+     * the update: what is left is told, with the command.
+     */
+    public function encryptPlainValues(): void
+    {
+        if (!boolval(config('exment.update_encrypts_plain_values', true))) {
+            return;
+        }
+        $byHand = 'php artisan exment:encrypt-column --all';
+        try {
+            if (count(PlainValues::tables()) === 0) {
+                return;
+            }
+            DataKeys::reset();
+            $found = PlainValues::run(null, null, true);
+            if (count($found) === 0) {
+                return;
+            }
+            $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
+            $line = 'Encrypted columns: values that were not encrypted yet are encrypted now (' . implode('; ', $counts) . ')';
+            $this->info($line);
+            \Illuminate\Support\Facades\Log::info('exment:update ' . $line);
+        } catch (\Throwable $e) {
+            $line = "The encrypted columns were not repaired: {$e->getMessage()} Later: \"{$byHand}\".";
+            $this->warn($line);
+            \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+        }
     }
 
     /**

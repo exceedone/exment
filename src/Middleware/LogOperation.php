@@ -119,7 +119,11 @@ class LogOperation extends BaseLogOperation
             return \Exceedone\Exment\Services\LogManagement\LogPrivacy::keysOnly($data);
         }
         $data = \Exceedone\Exment\Services\LogManagement\LogPrivacy::maskSecrets($data);
-        $data = static::maskArrayRecursive($data, static::getHideColumnsByPath($path));
+        $data = static::maskArrayRecursive($data, array_merge(
+            static::getHideColumnsByPath($path),
+            // what is kept encrypted in the row is not written here as plain text (ISS00148)
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOfRequest($path, $data)
+        ));
 
         // laravel-admin posts the previous page url as "_previous_"; it can contain
         // sensitive path segments (e.g. api_setting/{client_id}/edit). The log view

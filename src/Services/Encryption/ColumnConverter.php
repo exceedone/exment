@@ -24,20 +24,32 @@ class ColumnConverter
     /**
      * Convert one part.
      *
+     * @param bool $onlyPlain the values that are not encrypted yet, and no other (no rotation)
      * @return array{phase: string, after: int, done: bool, converted: int, unreadable: int}
      */
-    public static function step(CustomTable $table, string $column, bool $encrypt, string $phase = self::PHASE_ROWS, int $after = 0, int $limit = self::CHUNK): array
+    public static function step(CustomTable $table, string $column, bool $encrypt, string $phase = self::PHASE_ROWS, int $after = 0, int $limit = self::CHUNK, bool $onlyPlain = false): array
     {
         $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0];
         if ($phase === static::PHASE_ROWS) {
-            $rows = \DB::table(getDBTableName($table))->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'value']);
+            $dbTable = getDBTableName($table);
+            $select = ['id', 'value'];
+            $rows = \DB::table($dbTable)->where('id', '>', $after)->orderBy('id')->limit($limit)->get($select);
+            $convert = function (\stdClass $row, array &$result) use ($column, $encrypt, $onlyPlain): ?string {
+                /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result */
+                return static::convertJson($row->value, $column, $encrypt, $result, $onlyPlain);
+            };
+            $changed = [];
             foreach ($rows as $row) {
                 $result['after'] = intval($row->id);
-                $json = static::convertJson($row->value, $column, $encrypt, $result);
-                if (isset($json)) {
-                    \DB::table(getDBTableName($table))->where('id', $row->id)->update(['value' => $json]);
+                if ($convert($row, $result) !== null) {
+                    $changed[] = intval($row->id);
                 }
             }
+            static::write($dbTable, $select, $changed, $convert, function (array $changed) use ($dbTable) {
+                foreach ($changed as $id => $json) {
+                    \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
+                }
+            });
             if (count($rows) < $limit) {
                 // the rows are done: the revisions next
                 $result['phase'] = static::PHASE_REVISIONS;
@@ -53,7 +65,7 @@ class ColumnConverter
             $result['after'] = intval($revision->id);
             $update = [];
             foreach (['old_value', 'new_value'] as $field) {
-                $json = static::convertJson($revision->{$field}, $column, $encrypt, $result);
+                $json = static::convertJson($revision->{$field}, $column, $encrypt, $result, $onlyPlain);
                 if (isset($json)) {
                     $update[$field] = $json;
                 }
@@ -67,17 +79,45 @@ class ColumnConverter
     }
 
     /**
+     * Convert the rows that need it, locked and read again: a save made since they were read is not lost.
+     *
+     * @param array<int, string> $select
+     * @param array<int, int> $ids
+     * @param \Closure $convert the json of a row, null: nothing to do
+     * @param \Closure(array<int, string>): void $write id => json
+     */
+    protected static function write(string $dbTable, array $select, array $ids, \Closure $convert, \Closure $write): void
+    {
+        if (count($ids) === 0) {
+            return;
+        }
+        \DB::transaction(function () use ($dbTable, $select, $ids, $convert, $write) {
+            $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+            $changed = [];
+            foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
+                $json = $convert($row, $counted);
+                if (isset($json)) {
+                    $changed[intval($row->id)] = $json;
+                }
+            }
+            if (count($changed) > 0) {
+                $write($changed);
+            }
+        });
+    }
+
+    /**
      * Convert the whole column (the command, the tests).
      *
      * @return array{converted: int, unreadable: int}
      */
-    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK): array
+    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false): array
     {
         $total = ['converted' => 0, 'unreadable' => 0];
         $phase = static::PHASE_ROWS;
         $after = 0;
         do {
-            $step = static::step($table, $column, $encrypt, $phase, $after, $limit);
+            $step = static::step($table, $column, $encrypt, $phase, $after, $limit, $onlyPlain);
             $total['converted'] += $step['converted'];
             $total['unreadable'] += $step['unreadable'];
             $phase = $step['phase'];
@@ -101,7 +141,7 @@ class ColumnConverter
      * @param mixed $json
      * @param array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result counted
      */
-    protected static function convertJson($json, string $column, bool $encrypt, array &$result): ?string
+    protected static function convertJson($json, string $column, bool $encrypt, array &$result, bool $onlyPlain = false): ?string
     {
         if (!is_string($json) || $json === '') {
             return null;
@@ -111,6 +151,9 @@ class ColumnConverter
             return null;
         }
         $value = $values[$column];
+        if ($onlyPlain && EncryptedValue::isEncrypted($value)) {
+            return null;
+        }
         $converted = EncryptedColumns::convertValue($value, $encrypt);
         if (!isset($converted)) {
             if (EncryptedValue::isEncrypted($value) && (!$encrypt || EncryptedValue::needsRotation($value))) {

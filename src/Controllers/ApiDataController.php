@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Search\NumericIndexColumn;
 use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\CustomView;
@@ -1442,11 +1443,12 @@ class ApiDataController extends AdminControllerTableBase
                     'textColor' => $custom_view_column->view_column_font_color,
 
                     'id' => $row->id,
-                    'value' => $row->value,
+                    // the encrypted columns masked, as the API gives a record (ISS00148)
+                    'value' => EncryptedColumns::maskValues($row->value, $this->custom_table),
                 ];
                 if (boolval(config('exment.calendar_data_get_value'))) {
                     $task['id'] = $row->id;
-                    $task['value'] = $row->value;
+                    $task['value'] = EncryptedColumns::maskValues($row->value, $this->custom_table);
                 }
 
                 $this->setCalendarDate($task, $row, $target_start_column, $target_end_column);
