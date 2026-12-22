@@ -12,7 +12,9 @@ use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\RelationTable;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Enums\MailBodyType;
 use Exceedone\Exment\Enums\NotifyAction;
 use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Enums\CustomOperationType;
@@ -169,7 +171,9 @@ class NotifyService
 
         if ($replace) {
             $mail_subject = replaceTextFromFormat($mail_subject, $this->custom_value);
-            $mail_body = replaceTextFromFormat($mail_body, $this->custom_value);
+            $mail_body = replaceTextFromFormat($mail_body, $this->custom_value, [
+                'escapeValueCallback' => static::isHtmlMail() ? [static::class, 'toMailSource'] : null,
+            ]);
         }
 
         // create form fields
@@ -193,7 +197,8 @@ class NotifyService
             ->required();
 
         $form->textarea('mail_message', exmtrans('custom_value.sendmail.mail_message'))
-            ->default($mail_body)
+            // the views do not encode "&lt;" again (Blade::withoutDoubleEncoding()): it would be "<" in the box
+            ->default(static::isHtmlMail() ? str_replace('&', '&amp;', strval($mail_body)) : $mail_body)
             ->required()
             ->rows(10);
 
@@ -1135,6 +1140,39 @@ class NotifyService
         }
         $text = str_replace('${', '$ {', $text);
         return strtr($text, $marks);
+    }
+
+    /**
+     * Whether the mails of the site are HTML.
+     */
+    protected static function isHtmlMail(): bool
+    {
+        return !isMatchString(System::system_mail_body_type(), MailBodyType::PLAIN);
+    }
+
+    /**
+     * A value in the body of the dialog "send mail", which is the source of an HTML mail: as little as
+     * needed is escaped, because the user reads and edits it ("A & B" and "O'Brien" stay).
+     */
+    public static function toMailSource(string $text): string
+    {
+        return strtr($text, ['<' => '&lt;', '>' => '&gt;', '"' => '&quot;']);
+    }
+
+    /**
+     * The body of the dialog "send mail" for an action that is not a mail (a chat, the page): the text
+     * before toMailSource().
+     *
+     * @param mixed $body
+     * @return mixed
+     */
+    public static function fromMailSource($body)
+    {
+        if (!is_string($body) || !static::isHtmlMail()) {
+            return $body;
+        }
+
+        return strtr($body, ['&lt;' => '<', '&gt;' => '>', '&quot;' => '"']);
     }
 
     // @phpstan-ignore-next-line

@@ -41,4 +41,14 @@ class ParentValue extends ItemBase
             return $model->getValue($length_string, true, $this->matchOptions) ?? '';
         })->join(exmtrans('common.separate_word'));
     }
+
+    public function valueHtmlType(): string
+    {
+        if (count($this->length_array) <= 1 || !isset($this->custom_value)) {
+            return static::VALUE_TEXT;
+        }
+        $relation = CustomRelation::where('child_custom_table_id', $this->custom_value->custom_table->id)->first();
+
+        return static::columnHtmlType($relation->parent_custom_table ?? null, $this->length_array[1]);
+    }
 }
