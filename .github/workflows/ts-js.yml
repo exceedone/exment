@@ -11,6 +11,10 @@ on:
       - 'public/vendor/exment/js/**'
       - 'tests/js/**'
 
+  push:   # trial only
+    branches:
+      - ci/db-survey-stack-b
+
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
