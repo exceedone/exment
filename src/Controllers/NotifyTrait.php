@@ -389,7 +389,7 @@ trait NotifyTrait
                 $error = true;
             } else {
                 $cnt = collect($form->action_settings)->filter(function ($value) {
-                    return $value[Form::REMOVE_FLAG_NAME] != 1;
+                    return array_get($value, Form::REMOVE_FLAG_NAME) != 1;
                 /** @phpstan-ignore-next-line */
                 })->count();
                 if ($cnt == 0) {
