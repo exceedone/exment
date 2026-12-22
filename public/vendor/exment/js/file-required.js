@@ -81,12 +81,15 @@
             }
             // the updated time the page has: when another person saved the record since, the server deletes nothing and says so
             // (DefaultShow::filedelete). Without this the answer would bring the time of the other person's save into the page,
-            // and the next save would go over it without a word.
-            var opened = $(input).closest('form').find('input[type="hidden"]').filter(function() {
+            // and the next save would go over it without a word. With the address of the form: the file may be one of a row on
+            // the page of the parent, whose time it is then (also in a window over another page).
+            var $form = $(input).closest('form');
+            var opened = $form.find('input[type="hidden"]').filter(function() {
                 return this.name === 'updated_at';
             }).val();
             if (opened) {
                 jqXHR.setRequestHeader('X-Exment-Updated-At', opened);
+                jqXHR.setRequestHeader('X-Exment-Form-Action', encodeURI($form.attr('action') || ''));
             }
             $.data(input, RUNNING, ($.data(input, RUNNING) || 0) + 1);
             settleLater(input);

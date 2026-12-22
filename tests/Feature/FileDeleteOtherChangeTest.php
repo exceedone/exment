@@ -86,14 +86,20 @@ class FileDeleteOtherChangeTest extends FeatureTestBase
 
     /**
      * @param string|null $opened the updated time the page has; null: a page that sends none
+     * @param string|null $form the address of the form; null: the one of the record of the file
+     * @param string|null $page the address of the page; null: the browser tells none
      * @return array<string, mixed> the answer
      */
-    private function press(CustomTable $table, int $id, ExmentFile $file, ?string $opened, ?string $pageUrl = null): array
+    private function press(CustomTable $table, int $id, ExmentFile $file, ?string $opened, ?string $form = null, ?string $page = null): array
     {
         System::clearRequestSession();
-        $headers = ['X-Requested-With' => 'XMLHttpRequest', 'referer' => $pageUrl ?? admin_url("data/{$table->table_name}/$id/edit")];
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        if (isset($page)) {
+            $headers['referer'] = $page;
+        }
         if (isset($opened)) {
             $headers['X-Exment-Updated-At'] = $opened;
+            $headers['X-Exment-Form-Action'] = $form ?? admin_url("data/{$table->table_name}/$id");
         }
         $answer = $this->withHeaders($headers)->put(admin_url("data/{$table->table_name}/$id/filedelete"), [Field::FILE_DELETE_FLAG => 'file', 'key' => $file->uuid]);
         $this->flushHeaders();
@@ -142,23 +148,62 @@ class FileDeleteOtherChangeTest extends FeatureTestBase
         }
     }
 
-    /** a file of a row on the page of the parent: the page has the time of the parent, and its save compares that one */
-    public function testAFileOfAChildRowAsksForTheParent(): void
+    /** @return array<string, array{0: string|null}> the page a form is on, which is not asked: an edit page, a window over another page, not told */
+    public static function pages(): array
+    {
+        return ['the edit page of the parent' => ['data/{parent}/{id}/edit'], 'a window over the kanban of the parent' => ['data/{parent}?view=abc'], 'a window over a dashboard' => ['dashboard'], 'a browser that tells none' => [null]];
+    }
+
+    /** a file of a row in the form of the parent: the form has the time of the parent, and its save compares that one */
+    #[\PHPUnit\Framework\Attributes\DataProvider('pages')]
+    public function testAFileOfAChildRowInTheFormOfTheParent(?string $page): void
     {
         $parentTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
         $childTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
         [$parentId] = $this->record($parentTable);
         [$id, $file] = $this->record($childTable, $this->reload($parentTable, $parentId));
-        $this->savedAt($childTable, $id, '09:00:00');
-        $page = admin_url("data/{$parentTable->table_name}/$parentId/edit");
+        $page = isset($page) ? admin_url(str_replace(['{parent}', '{id}'], [$parentTable->table_name, strval($parentId)], $page)) : null;
+        $form = admin_url("data/{$parentTable->table_name}/$parentId");
 
+        // both were saved in one second: the parent has another time now
         $this->savedAt($parentTable, $parentId, '10:00:05');
-        $this->assertFalse($this->press($childTable, $id, $file, '2026-01-05 10:00:00', $page)['result']);
+        $this->assertFalse($this->press($childTable, $id, $file, '2026-01-05 10:00:00', $form, $page)['result']);
         $this->assertNotEmpty($this->reload($childTable, $id)->value['file'] ?? null);
 
-        $answer = $this->press($childTable, $id, $file, '2026-01-05 10:00:05', $page);
+        // the row was saved by another person, the parent was not: as the save of the page, which looks at the parent
+        $this->savedAt($childTable, $id, '10:00:09');
+        $answer = $this->press($childTable, $id, $file, '2026-01-05 10:00:05', $form, $page);
         $this->assertTrue($answer['result']);
         $this->assertSame('2026-01-05 10:00:05', $answer['updateValue']['updated_at'], 'the time of the parent');
         $this->assertEmpty($this->reload($childTable, $id)->value['file'] ?? null);
+    }
+
+    /** the form of the row itself, opened in a window over a page of the parent: the time of the row */
+    #[\PHPUnit\Framework\Attributes\DataProvider('pages')]
+    public function testAFileOfAChildRowInItsOwnForm(?string $page): void
+    {
+        $parentTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $childTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        [$parentId] = $this->record($parentTable);
+        [$id, $file] = $this->record($childTable, $this->reload($parentTable, $parentId));
+        $page = isset($page) ? admin_url(str_replace(['{parent}', '{id}'], [$parentTable->table_name, strval($parentId)], $page)) : null;
+
+        $this->savedAt($parentTable, $parentId, '10:00:05');
+        $answer = $this->press($childTable, $id, $file, '2026-01-05 10:00:00', null, $page);
+        $this->assertTrue($answer['result'], 'nobody saved the row');
+        $this->assertSame($this->reload($childTable, $id)->updated_at->format('Y-m-d H:i:s'), $answer['updateValue']['updated_at'], 'the new time of the row');
+        $this->assertNotSame('2026-01-05 10:00:05', $answer['updateValue']['updated_at']);
+    }
+
+    /** a form whose address names neither (a page of a plugin): the record that has the time, and refused when none has it */
+    public function testAFormOfAnotherAddress(): void
+    {
+        $parentTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $childTable = $this->table(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        [$parentId] = $this->record($parentTable);
+        [$id, $file] = $this->record($childTable, $this->reload($parentTable, $parentId));
+        $this->savedAt($parentTable, $parentId, '10:00:05');
+        $this->assertFalse($this->press($childTable, $id, $file, '2026-01-05 09:00:00', admin_url('plugins/x'))['result']);
+        $this->assertSame('2026-01-05 10:00:05', $this->press($childTable, $id, $file, '2026-01-05 10:00:05', admin_url('plugins/x'))['updateValue']['updated_at']);
     }
 }

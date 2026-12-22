@@ -1207,10 +1207,9 @@ EOT;
         $custom_column = CustomColumn::getEloquent($del_column_name, $this->custom_table);
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
-        // the record of the page: the parent when the file is one of a row on the page of the parent
+        // another person saved the record of the page since it was opened: nothing is deleted
         $page_value = $this->valueOfThePage($request);
-        // another person saved the record since the page was opened: nothing is deleted
-        if ($this->isChangedSincePage($request, $page_value)) {
+        if (is_null($page_value)) {
             return getAjaxResponse(['result' => false, 'error' => exmtrans('custom_value.help.lock_error')]);
         }
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
@@ -1253,17 +1252,31 @@ EOT;
     }
 
     /**
-     * The record whose edit page asks for the deletion of a file: the parent when the page is the one of the parent (a file
-     * of a row there), else the record of the file.
+     * The record of the form that asks for the deletion of a file: the record of the file, or its parent when the file is one
+     * of a row in the form of the parent. Null when that record was saved since the page was opened.
+     *
+     * The page (file-required.js) sends the updated time it has and the address of its form, which names the record - not the
+     * address of the page: a form opens in a window over another page too, and a browser may not tell it. An address that
+     * names neither: the record that has the time. A page that sends no time (an old script in the browser) is not checked,
+     * and gets the time of the record its address names, as before.
      */
-    protected function valueOfThePage(Request $request): CustomValue
+    protected function valueOfThePage(Request $request): ?CustomValue
     {
-        $parent_value = $this->custom_value->getParentValue();
-        $referer = $request->header('referer');
-        if ($parent_value instanceof CustomValue && $referer && Str::contains($referer, '/' . $parent_value->custom_table->table_name . '/')) {
-            return $parent_value;
+        $values = array_values(array_filter([$this->custom_value, $this->custom_value->getParentValue()], fn ($value) => $value instanceof CustomValue));
+        $opened = $request->header('X-Exment-Updated-At');
+        if (!is_string($opened) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $opened) !== 1) {
+            $referer = $request->header('referer');
+            return isset($values[1]) && $referer && Str::contains($referer, '/' . $values[1]->custom_table->table_name . '/') ? $values[1] : $values[0];
         }
-        return $this->custom_value;
+        $action = rtrim(rawurldecode(strval(parse_url(strval($request->header('X-Exment-Form-Action')), PHP_URL_PATH))), '/');
+        $named = array_values(array_filter($values, fn (CustomValue $value) => Str::endsWith($action, "/data/{$value->custom_table->table_name}/{$value->id}")));
+        foreach (count($named) > 0 ? $named : $values as $value) {
+            $updated_at = $this->updatedAtOf($value);
+            if (is_null($updated_at) || $updated_at->format('Y-m-d H:i:s') === $opened) {
+                return $value;
+            }
+        }
+        return null;
     }
 
     /**
@@ -1274,21 +1287,6 @@ EOT;
     protected function updatedAtOf(CustomValue $custom_value)
     {
         return $custom_value->custom_table->getValueModel()->query()->select(['updated_at'])->find($custom_value->id)->updated_at ?? null;
-    }
-
-    /**
-     * Whether the record was saved since the page was opened: the page sends the updated time it has (file-required.js),
-     * compared as when the page is saved (CustomTable::validatorLock). A page that sends none (an old script in the
-     * browser): no.
-     */
-    protected function isChangedSincePage(Request $request, CustomValue $custom_value): bool
-    {
-        $opened = $request->header('X-Exment-Updated-At');
-        if (!is_string($opened) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $opened) !== 1) {
-            return false;
-        }
-        $updated_at = $this->updatedAtOf($custom_value);
-        return !is_null($updated_at) && $opened !== $updated_at->format('Y-m-d H:i:s');
     }
 
 
