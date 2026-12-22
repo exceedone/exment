@@ -11,6 +11,9 @@ namespace Exceedone\Exment\Services\Ai;
  * text is given up to the last space that is outside of brackets, parentheses, angle brackets and quoted attribute
  * values: no link and no placeholder goes over such a space. A line that starts with "[" may be a reference
  * definition ("[ref]: url"), so it is given only once it has ended. The rest is held back.
+ *
+ * A reference definition whose target is a whole URL ("[ref]: [URL_1]") is put back unless an image anywhere in the
+ * answer refers to it: from such a line on, the answer is given at finish().
  */
 class RestoringStream
 {
@@ -25,12 +28,26 @@ class RestoringStream
 
     protected string $givenRestored = '';
 
+    /** @var (callable(string): bool)|null */
+    protected $holds;
+
+    /** The lines given (before the one held), and how long they are once restored. */
+    protected string $done = '';
+
+    protected int $doneRestored = 0;
+
+    /** From a line on, everything is given at finish(). */
+    protected bool $held = false;
+
     /**
      * @param callable(string): string $restore restoreText() with its vault
+     * @param (callable(string): bool)|null $holds whether what a line gives depends on the whole answer (from that
+     *   line on, nothing is given before finish())
      */
-    public function __construct(callable $restore)
+    public function __construct(callable $restore, ?callable $holds = null)
     {
         $this->restore = $restore;
+        $this->holds = $holds;
     }
 
     /**
@@ -40,8 +57,19 @@ class RestoringStream
     {
         $this->line .= $part;
         $out = '';
+        if ($this->held) {
+            return $out;
+        }
         while (($break = strpos($this->line, "\n", $this->given)) !== false) {
-            $out .= $this->giveUpTo($break + 1);
+            if ($this->given === 0 && $this->holds && ($this->holds)(substr($this->line, 0, $break))) {
+                $this->held = true;
+
+                return $out;
+            }
+            $given = $this->giveUpTo($break + 1);
+            $out .= $given;
+            $this->done .= substr($this->line, 0, $break + 1);
+            $this->doneRestored += strlen($this->givenRestored);
             $this->line = (string) substr($this->line, $break + 1);
             $this->given = 0;
             $this->givenRestored = '';
@@ -59,7 +87,15 @@ class RestoringStream
      */
     public function finish(): string
     {
-        $out = $this->giveUpTo(strlen($this->line));
+        if ($this->held || ($this->given === 0 && $this->holds && ($this->holds)($this->line))) {
+            // the lines given are restored the same in the whole answer: what was given is its start
+            $out = (string) substr(($this->restore)($this->done . $this->line), $this->doneRestored);
+        } else {
+            $out = $this->giveUpTo(strlen($this->line));
+        }
+        $this->held = false;
+        $this->done = '';
+        $this->doneRestored = 0;
         $this->line = '';
         $this->given = 0;
         $this->givenRestored = '';
