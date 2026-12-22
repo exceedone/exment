@@ -4,6 +4,8 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
@@ -211,6 +213,62 @@ class StorageRowSizeLimitTest extends ApiTestBase
             $this->get(admin_urls('table', $table->id, 'edit'))->assertOk()->assertSee($note);
             $this->get(admin_url('storage_conversion/' . $table->id))->assertOk()->assertSee($note);
         }
+    }
+
+    /**
+     * Columns added to a table without the JSON copy until the database refuses one: the screen says why and what to do,
+     * in the language of the reader, nothing of the column is kept, and what it says helps (the search index of another
+     * column turned off, or a column deleted, makes room).
+     */
+    public function testAColumnAddedLaterThatDoesNotFitIsRefusedWithWhatToDo(): void
+    {
+        config(['exment.storage_physical_only' => true, 'queue.default' => 'sync']);
+        $name = 'hyb_rsadd_' . substr(md5(uniqid('', true)), 0, 6);
+        CustomTable::create(['table_name' => $name, 'table_view_name' => $name, 'options' => []]);
+        $fresh = function () use ($name): CustomTable {
+            System::clearCache();
+            System::clearRequestSession();
+            $table = CustomTable::getEloquent($name);
+            $this->assertInstanceOf(CustomTable::class, $table);
+            return $table;
+        };
+        $fresh()->createTable();
+        $this->assertNull(NewTableStorage::apply($fresh(), StorageMode::PHYSICAL, 1));
+        $add = function (string $column) use ($fresh): ?string {
+            try {
+                CustomColumn::create(['custom_table_id' => $fresh()->id, 'column_name' => $column, 'column_view_name' => $column,
+                    'column_type' => ColumnType::FILE, 'options' => ['index_enabled' => '1']]);
+                return null;
+            } catch (StorageConversionException $ex) {
+                $this->assertSame('mysql:1118', $ex->details()['db_error'] ?? null);
+                return $ex->reason();
+            }
+        };
+        $refused = null;
+        for ($made = 0; $made < 40 && is_null($refused); $made++) {
+            $refused = $add("f$made");
+        }
+        $made--;
+        self::fact("file columns with the search index a table without the JSON copy takes: $made");
+        $this->assertNotNull($refused, 'the limit is reached');
+        $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused);
+        $this->assertStringNotContainsString('mysql', $refused);
+
+        // nothing of the refused column is kept
+        $table = $fresh();
+        $this->assertSame($made, CustomColumn::where('custom_table_id', $table->id)->count());
+        // the search index of other columns turned off makes room (one frees 2,306 bytes, a searched file column takes 5,380)
+        foreach (['f0', 'f1', 'f2'] as $column) {
+            /** @var CustomColumn $other */
+            $other = CustomColumn::getEloquent($column, $fresh());
+            $other->setOption('index_enabled', '0');
+            $other->save();
+        }
+        $this->assertNull($add('after_index_off'));
+        // and so does a column deleted
+        $this->assertNotNull($add('full_again'));
+        CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f5')->firstOrFail()->delete();
+        $this->assertNull($add('after_delete'));
     }
 
     /**
