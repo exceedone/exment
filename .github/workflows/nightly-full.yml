@@ -1,0 +1,102 @@
+name: nightly full tests
+
+# Every night, the whole matrix of the tests (unittest.yml: every database, every version of PHP) on the newest
+# commit of each development branch. GitHub starts "schedule" only from the default branch, so this file is in
+# master, and calls the unittest.yml of the branch (its on: workflow_call) with the commit to test.
+#
+# One run for each branch: develop/8.0.0 at 01:07 JST, develop/7.3.3 at 01:37 JST. By hand: "Run workflow", with
+# the branch. Nothing is sent when it is red: the runs of the night are looked at in the morning.
+#
+# A commit whose whole matrix was green in a run of this file is not run again (a small kept file, named with the
+# commit, tells it; "again" by hand runs it all the same).
+#
+# When a development branch gets another name: change it in the two crons below, "options", and the job that calls it.
+on:
+  schedule:
+    - cron: '7 16 * * *'    # 01:07 JST: develop/8.0.0
+    - cron: '37 16 * * *'   # 01:37 JST: develop/7.3.3
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'the branch to test (its newest commit)'
+        type: choice
+        options:
+          - develop/8.0.0
+          - develop/7.3.3
+      again:
+        description: 'also when the commit was green already'
+        type: boolean
+        default: false
+
+run-name: nightly full tests, ${{ inputs.branch || (github.event.schedule == '37 16 * * *' && 'develop/7.3.3') || 'develop/8.0.0' }}
+
+permissions:
+  contents: read
+
+jobs:
+  which:
+    if: github.repository == 'exceedone/exment'
+    runs-on: ubuntu-24.04
+    outputs:
+      branch: ${{ steps.commit.outputs.branch }}
+      sha: ${{ steps.commit.outputs.sha }}
+      green: ${{ steps.green.outputs.cache-hit }}
+    steps:
+      - name: The newest commit of the branch
+        id: commit
+        env:
+          BRANCH: ${{ inputs.branch || (github.event.schedule == '37 16 * * *' && 'develop/7.3.3') || 'develop/8.0.0' }}
+        run: |
+          sha=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "refs/heads/$BRANCH" | cut -f1)
+          if [ -z "$sha" ]; then echo "::error::there is no branch $BRANCH"; exit 1; fi
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "$BRANCH: $sha" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Was it green already
+        id: green
+        if: ${{ !inputs.again }}
+        uses: actions/cache/restore@v4
+        with:
+          path: nightly-green.txt
+          key: nightly-green-${{ steps.commit.outputs.sha }}
+          lookup-only: true
+
+      - name: Nothing to do
+        if: steps.green.outputs.cache-hit == 'true'
+        run: echo "the whole matrix was green on this commit already" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # "uses" takes no expression: one job for each branch
+  develop-80:
+    needs: which
+    if: needs.which.outputs.branch == 'develop/8.0.0' && needs.which.outputs.green != 'true'
+    permissions:
+      contents: read
+      pull-requests: read   # asked for by the job "plan" of unittest.yml (the files of a pull request)
+    uses: exceedone/exment/.github/workflows/unittest.yml@develop/8.0.0
+    with:
+      ref: ${{ needs.which.outputs.sha }}
+
+  develop-73:
+    needs: which
+    if: needs.which.outputs.branch == 'develop/7.3.3' && needs.which.outputs.green != 'true'
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: exceedone/exment/.github/workflows/unittest.yml@develop/7.3.3
+    with:
+      ref: ${{ needs.which.outputs.sha }}
+
+  # every job of the matrix was green (one that may fail, such as a coming version of PHP, does not count)
+  remember:
+    needs: [which, develop-80, develop-73]
+    if: ${{ !cancelled() && (needs.develop-80.result == 'success' || needs.develop-73.result == 'success') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "$SHA" > nightly-green.txt
+        env:
+          SHA: ${{ needs.which.outputs.sha }}
+      - uses: actions/cache/save@v4
+        with:
+          path: nightly-green.txt
+          key: nightly-green-${{ needs.which.outputs.sha }}
