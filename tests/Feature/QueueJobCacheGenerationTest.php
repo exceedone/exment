@@ -111,17 +111,17 @@ class QueueJobCacheGenerationTest extends FeatureTestBase
     private function startJob(string $connection): void
     {
         event(new JobProcessing($connection, new class () extends \Illuminate\Queue\Jobs\Job implements \Illuminate\Contracts\Queue\Job {
-            public function getJobId()
+            public function getJobId(): string
             {
                 return '1';
             }
 
-            public function attempts()
+            public function attempts(): int
             {
                 return 1;
             }
 
-            public function getRawBody()
+            public function getRawBody(): string
             {
                 return '{}';
             }
