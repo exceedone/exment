@@ -8222,6 +8222,8 @@ IPアドレス: :ip
         'unfit_range_datetime' => ':year 年からの日時が入ります。',
         'unfit_effect' => '入らない値は、物理列での比較・並べかえ・集計に使われません。値そのものは残り、画面・API には出ます。',
         'actions' => '操作',
+        'convert_when_quiet' => 'テーブルの変換は、だれも使っていない時間か、メンテナンス中に行うのがおすすめです（プラグインが動いているサイトでは、とくに）。',
+        'convert_when_quiet_queue' => 'メンテナンスモードを使うときは、「:label」のチェックを外してください。止めていると、変換が進みません。',
         'action_provision' => '物理列を準備する',
         'action_dualwrite' => '二重書き込みを開始する',
         'action_backfill' => 'バックフィルを開始する',
