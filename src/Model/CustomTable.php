@@ -1031,6 +1031,37 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
 
+    /** @var array<string, array<string, mixed>> column id and its decimal places => value given => the form a save stores (uniqueForm) */
+    protected static $uniqueForms = [];
+
+    /**
+     * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
+     * saved as "1" and "1000", so it is compared as that. Every other type: the value as it is.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
+    {
+        if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            return $value;
+        }
+        $item = $column->column_item;
+        if (!($item instanceof \Exceedone\Exment\ColumnItems\CustomItem)) {
+            return $value;
+        }
+        if (!is_string($value) || $custom_value !== null) {
+            return $item->savedForm($value, $custom_value);
+        }
+        // an import compares each row with the others: each text is worked out once
+        $id = $column->id . ':' . json_encode($column->getOption('decimal_digit'));
+        if (!isset(static::$uniqueForms[$id]) || count(static::$uniqueForms[$id]) > 50000) {
+            static::$uniqueForms[$id] = [];
+        }
+        $key = 's' . $value;
+        return static::$uniqueForms[$id][$key] ?? (static::$uniqueForms[$id][$key] = $item->savedForm($value));
+    }
+
     /**
      * Validate unique single and multiple.
      *
@@ -1088,7 +1119,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         if (is_null($value) && is_null($other)) {
                             continue;
                         }
-                        if ($value != $other) {
+                        if ($value != $other && (is_null($column) || $this->uniqueForm($column, $value) != $this->uniqueForm($column, $other))) {
                             return false;
                         }
                         $column_keys[] = $column ?? $column_name;
@@ -1134,7 +1165,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                             $value = json_encode(array_filter($value));
                         }
     
-                        $query->where($column->getQueryKey(), $value);
+                        // as it will be saved ("01" is 1), and as it is given (a value a plugin stored so)
+                        $key_name = $column->getQueryKey();
+                        $form = $this->uniqueForm($column, $value, $custom_value);
+                        if (is_scalar($form) && strval($form) !== strval($value)) {
+                            $query->whereIn($key_name, [strval($form), strval($value)]);
+                        } else {
+                            $query->where($key_name, $value);
+                        }
     
                         $column_keys[] = $column;
                     }
