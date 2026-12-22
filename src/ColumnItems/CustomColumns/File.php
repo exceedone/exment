@@ -276,6 +276,10 @@ class File extends CustomItem
         if (isset($file) && !in_array($file->path, toArray($fileValue) ?? [], true)) {
             return false;
         }
+        // the file of the page is gone, and the column has another one since: that one stays
+        if (is_null($file) && !$this->isMultipleEnabled() && is_uuid($del_key) && !is_null(ExmentFile::getData($fileValue))) {
+            return false;
+        }
 
         // updated value
         if (!$this->isMultipleEnabled()) {
