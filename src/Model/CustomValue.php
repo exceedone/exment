@@ -1024,7 +1024,19 @@ abstract class CustomValue extends ModelBase
      */
     protected function revisionOriginalData(): array
     {
-        return $this->withLoadedTypedValue($this->original);
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $this->withLoadedTypedValue($this->original), $this->attributes);
+    }
+
+    /**
+     * The "after" of the revision, with the encrypted columns encrypted (a delete does not save the row): the whole
+     * value first (revisionUnsavedData()), then the encryption of all of it.
+     *
+     * @param bool $saves false: the row is not saved
+     * @return array<string, mixed>
+     */
+    protected function revisionUpdatedData(bool $saves = true): array
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $saves ? $this->attributes : $this->revisionUnsavedData());
     }
 
     /**

@@ -132,6 +132,16 @@ trait RevisionableTrait
     }
 
     /**
+     * The "after" of the revision: the attributes of the row now.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUpdatedData(bool $saves = true): array
+    {
+        return $saves ? $this->attributes : $this->revisionUnsavedData();
+    }
+
+    /**
      * The attributes of the model as it was loaded, the "before" of the revision.
      *
      * @return array<string, mixed>
@@ -164,7 +174,7 @@ trait RevisionableTrait
             // if there's no revisionEnabled. Or if there is, if it's true
 
             $this->originalData = $this->revisionOriginalData();
-            $this->updatedData = $saves ? $this->attributes : $this->revisionUnsavedData();
+            $this->updatedData = $this->revisionUpdatedData($saves);
 
             // we can only safely compare basic items,
             // so for now we drop any object based items, like DateTime
