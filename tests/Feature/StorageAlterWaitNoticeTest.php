@@ -98,7 +98,6 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
             $this->assertStringContainsString($table->table_name, $page);
             $this->assertSame($told, strpos($page, 'id="exment-alter-wait"') !== false);
         }
-        $this->assertSame($told, strpos($create, 'exmentAlterWaitAsked') !== false);
         $this->assertSame($told, strpos(strval(AlterWaitNotice::templateMessage()), strval($table->table_view_name)) !== false);
         $this->assertNotSame('admin.delete', trans('admin.delete'), 'the other words of the group are still there');
         if (!$told) {
@@ -106,7 +105,9 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         }
         $this->assertStringContainsString('id="exment-alter-wait-template"', strval($this->get(admin_url('template'))->assertOk()->getContent()));
         $message = AlterWaitNotice::message($table);
-        $this->assertStringContainsString(' ' . $message . '"', $list, 'the delete button asks with it');
+        $this->assertStringContainsString(esc_html($message) . '</span>"', $list, 'the delete button asks with it');
+        $this->assertStringContainsString('data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title')) . '"', $create, 'the words of the question (alter-wait.js)');
+        $this->assertStringContainsString('js/alter-wait.js', $create);
         $this->assertSame($state === StorageState::PHYSICAL_READ, strpos(strval($message), strval(exmtrans('storage_conversion.alter_wait_copy'))) !== false);
         config(['exment.storage_alter_wait_rows' => 100]);
         $this->assertNull(AlterWaitNotice::message($table), 'a small table');

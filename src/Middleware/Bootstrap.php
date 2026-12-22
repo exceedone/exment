@@ -243,6 +243,7 @@ class Bootstrap
             'vendor/exment/js/cellstyle_preset.js',
             'vendor/exment/js/dashboard.js',
             'vendor/exment/js/file-required.js',
+            'vendor/exment/js/alter-wait.js',
             'vendor/exment/js/scroll-restore.js',
             'vendor/exment/js/search.js',
             'vendor/exment/js/calc.js',

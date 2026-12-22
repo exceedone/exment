@@ -145,43 +145,17 @@ class CustomColumnController extends AdminControllerTableBase
         if ($message === null) {
             return;
         }
-        $content->row('<div class="callout callout-warning" id="exment-alter-wait">' . esc_html($message) . '</div>');
-        if ($delete) {
-            // the delete buttons of the page (the list, the menu of the rows, the form) ask with this text
-            $confirm = strval(trans('admin.delete_confirm'));
-            app('translator')->addLines(['admin.delete_confirm' => $confirm . ' ' . str_replace(['"', '\\', "\n"], '', $message)], app()->getLocale());
+        // the question before a new column is sent: public/vendor/exment/js/alter-wait.js, with the words of this page
+        $content->row('<div class="callout callout-warning" id="exment-alter-wait" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title'))
+            . '" data-confirm="' . esc_html(trans('admin.confirm')) . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
+        if (!$delete) {
             return;
         }
-        $js = array_map(fn ($text) => json_encode(strval($text), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), [
-            'title' => exmtrans('storage_conversion.alter_wait_title'), 'text' => $message, 'confirm' => trans('admin.confirm'), 'cancel' => trans('admin.cancel'),
-        ]);
-        \ExmentAdminCore\Admin\Facades\Admin::script(<<<JS
-(function () {
-    // before the handlers of the page: once for all pages, it asks only while the notice is on the page
-    if (window.exmentAlterWait) {
-        return;
-    }
-    window.exmentAlterWait = true;
-    document.addEventListener('submit', function (event) {
-        var form = event.target;
-        if (!document.getElementById('exment-alter-wait') || !form.querySelector('[name="column_name"]')) {
-            return;
-        }
-        if (form.exmentAlterWaitAsked) {
-            form.exmentAlterWaitAsked = false;
-            return;
-        }
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        swal({ title: {$js['title']}, text: {$js['text']}, type: 'warning', showCancelButton: true, confirmButtonColor: '#DD6B55', confirmButtonText: {$js['confirm']}, cancelButtonText: {$js['cancel']} }).then(function (result) {
-            if (result.value) {
-                form.exmentAlterWaitAsked = true;
-                $(form).find(':submit').first().trigger('click');
-            }
-        });
-    }, true);
-})();
-JS);
+        // The delete buttons of the page (the list, the form) ask with this text: the question, and below it, smaller, the
+        // notice. It is the title of the box, which takes HTML, in a string between double quotes.
+        $confirm = strval(trans('admin.delete_confirm'));
+        app('translator')->addLines(['admin.delete_confirm' => $confirm . "<span style='display:block;margin-top:.8em;font-size:.5em;font-weight:normal;line-height:1.6'>"
+            . str_replace(['\\', "\n"], '', esc_html($message)) . '</span>'], app()->getLocale());
     }
 
     /**
