@@ -5328,6 +5328,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'conflict' => [
             'who_when' => ':user hat diesen Datensatz um :at aktualisiert. Es wurde nicht gespeichert.',
             'kept' => 'Ihre Eingaben sind noch da.',
+            'kept_files' => 'Bitte wählen Sie die Dateien erneut aus.',
             'column' => 'Spalte',
             'before' => 'Als Sie ihn geöffnet haben',
             'now' => 'Jetzt',

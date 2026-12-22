@@ -77,6 +77,31 @@ var Exment;
             $(document).on('pjax:error', function (xhr, textStatus, error, options) {
                 CommonEvent.pjaxError(xhr, textStatus, error, options);
             });
+            $(document).on('filepredelete', function (event, key, jqXHR) {
+                CommonEvent.sendVersionWithFileDelete(event.target, jqXHR);
+            });
+        }
+        /**
+         * A file deleted with its button on the edit page saves the record at once: the version the page opened goes
+         * with it, and the page takes the version of the record after it (EditConflict::ofFileDelete), so that its own
+         * deletion is not told as a change of another person when the page is saved.
+         */
+        static sendVersionWithFileDelete(input, jqXHR) {
+            const $form = $(input).closest('form');
+            const $version = $form.find('input[name="_exment_version"]');
+            if (!$version.length || !$version.val()) {
+                return;
+            }
+            jqXHR.setRequestHeader('X-Exment-Version', $version.val());
+            const children = $form.find('input[name="_exment_version_children"]').val();
+            if (children) {
+                jqXHR.setRequestHeader('X-Exment-Version-Children', children);
+            }
+            jqXHR.done(function (res) {
+                if (res && res.updateValue && res.updateValue['_exment_version']) {
+                    $version.val(res.updateValue['_exment_version']);
+                }
+            });
         }
         /**
          * Take the menus of the autocomplete fields in the container out of the document, before the container is replaced.

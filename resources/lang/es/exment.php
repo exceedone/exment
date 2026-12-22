@@ -5328,6 +5328,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'conflict' => [
             'who_when' => ':user actualizó este registro a las :at. No se ha guardado.',
             'kept' => 'Lo que escribió sigue aquí.',
+            'kept_files' => 'Vuelva a elegir los archivos.',
             'column' => 'Columna',
             'before' => 'Cuando lo abrió',
             'now' => 'Ahora',

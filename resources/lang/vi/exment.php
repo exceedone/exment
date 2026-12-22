@@ -5328,6 +5328,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'conflict' => [
             'who_when' => ':user đã cập nhật bản ghi này lúc :at. Chưa lưu.',
             'kept' => 'Nội dung bạn đã nhập vẫn còn.',
+            'kept_files' => 'Vui lòng chọn lại các tệp.',
             'column' => 'Cột',
             'before' => 'Khi bạn mở',
             'now' => 'Hiện tại',

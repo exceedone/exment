@@ -5360,6 +5360,7 @@ If it was not you, change your password and tell the administrators.",
         'conflict' => [
             'who_when' => ':user updated this record at :at. It was not saved.',
             'kept' => 'What you typed is still here.',
+            'kept_files' => 'Please choose your files again.',
             'column' => 'Column',
             'before' => 'When you opened it',
             'now' => 'Now',

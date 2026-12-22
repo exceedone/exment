@@ -5328,6 +5328,7 @@ IP 地址: :ip
         'conflict' => [
             'who_when' => ':user 于 :at 更新了这条数据。尚未保存。',
             'kept' => '您输入的内容仍保留在这里。',
+            'kept_files' => '文件请重新选择。',
             'column' => '列',
             'before' => '您打开时',
             'now' => '现在',
