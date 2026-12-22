@@ -106,7 +106,7 @@ class TypedComparisonTest extends UnitTestBase
             foreach ($words as $word) {
                 $expected = array_values(array_filter($values, function (string $value) use ($type, $word): bool {
                     // "12.50" also finds 12.5 in a decimal column: a value stored with that text is shown so
-                    $zeros = $type === Type::DECIMAL && preg_match('/^(-?)\d+\.\d{0,7}0$/D', $word) === 1 && !in_array($word, ['-0.0'], true)
+                    $zeros = $type === Type::DECIMAL && preg_match('/^(-?)\d+\.\d{0,7}0$/D', $word) === 1
                         && rtrim(rtrim($word, '0'), '.') === $value;
                     return $zeros || str_starts_with($value, $word);
                 }));
