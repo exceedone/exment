@@ -120,24 +120,20 @@ And more and more and more functions....
 ~~~
 composer create-project "laravel/laravel=12.*" exment
 cd exment
+composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- Require exceedone/exment using composer.
+- `composer config audit.ignore PKSA-2q83-1815-s24b` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only this one advisory.
 
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- Edit .env file.
+- Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use. A new Laravel project has the DB_ lines commented out: remove the # at the beginning of those lines.
 
 ~~~
 ### Database setting
 # Change database setting
 # If your database is MySQL, as below
 DB_CONNECTION=mysql
-# If your database is MariaDB, as below.
-DB_CONNECTION=mariadb
+# If your database is MariaDB, use this line instead of the one above.
+# DB_CONNECTION=mariadb
 
 DB_HOST=127.0.0.1 #MySQL host name
 DB_PORT=3306 #MySQL port no.
@@ -148,6 +144,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=America/Santiago
 APP_LOCALE=en
+~~~
+
+- Require exceedone/exment using composer.
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 - (Recommend) Add error page. Laravel 12 has no `app/Exceptions/Handler.php`; exception handling is configured in `bootstrap/app.php`. Modify the `withExceptions` block.
