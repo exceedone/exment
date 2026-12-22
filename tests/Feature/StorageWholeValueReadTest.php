@@ -107,6 +107,7 @@ class StorageWholeValueReadTest extends FeatureTestBase
             'chunk' => '$o = []; \DB::table($db)->orderBy("id")->chunk(1, function ($rows) use (&$o, $d) { foreach ($rows as $r) { $o[] = $d($r->value); } }); return $o;',
             'paginate' => 'return collect(\DB::table($db)->orderBy("id")->paginate(1, ["id", "value"])->items())->map(fn ($r) => $d($r->value))->all();',
             'cursor' => '$o = []; foreach (\DB::table($db)->orderBy("id")->select("id", "value")->cursor() as $r) { $o[] = $d($r->value); } return $o;',
+            'the base query of a model' => 'return \Exceedone\Exment\Model\CustomTable::allRecords(fn ($t) => getDBTableName($t) === $db)->first()->getValueModel()->query()->orderBy("id")->toBase()->get(["id", "value"])->map(fn ($r) => $d($r->value))->all();',
             'every column' => 'return \DB::table($db)->orderBy("id")->get()->map(fn ($r) => [$r->id, $r->suuid, $d($r->value)])->all();',
             'a row without values' => 'return \DB::table($db)->whereIn("id", [3, 4])->orderBy("id")->pluck("value")->map(fn ($v) => $v === null ? null : $d($v))->all();',
             'the text' => 'return \DB::table($db)->orderBy("id")->pluck("value")->map(fn ($v) => str_replace(" ", "", strval($v)))->all();',

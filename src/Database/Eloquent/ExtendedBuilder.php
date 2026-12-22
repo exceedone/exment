@@ -16,6 +16,22 @@ class ExtendedBuilder extends Builder
     use ExtendedBuilderTrait;
 
     /**
+     * The query under the model, taken out of it: its rows are not models, so their `value` is read whole as with
+     * DB::table() (Query\ReadsWholeValue).
+     *
+     * @return \Illuminate\Database\Query\Builder
+     */
+    public function toBase()
+    {
+        $query = parent::toBase();
+        if ($query instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder && $query->ofModel) {
+            $query = clone $query;
+            $query->ofModel = false;
+        }
+        return $query;
+    }
+
+    /**
      * A count for the page links that took so long (ms) marks its table as slow to count: the
      * counts of that table are then kept KEPT_COUNT_SECONDS for the same query (the next pages,
      * the next opening). A table quick to count is counted each time, as before.

@@ -19,7 +19,7 @@ use Illuminate\Database\Query\Expression;
  * encrypted column stays encrypted, as in the copy.
  *
  * Not completed: `value` in an expression or in a subquery, with group by or union, `*` of a query with a join (name
- * `a.value`), and code without a class (tinker). MySQL / MariaDB. Off with EXMENT_STORAGE_VALUE_PATH=false.
+ * `a.value`), the query of a model by getQuery() (toBase() is), and code without a class (tinker). MySQL / MariaDB. Off with EXMENT_STORAGE_VALUE_PATH=false.
  */
 final class WholeValueRead
 {
