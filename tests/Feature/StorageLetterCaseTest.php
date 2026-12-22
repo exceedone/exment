@@ -79,8 +79,9 @@ class StorageLetterCaseTest extends FeatureTestBase
                 $groups = $query()->toBase()->whereNotNull($key)->select($key . ' as g')->selectRaw('count(*) as c')->groupBy($key)->get()->map(fn ($r) => $r->g . $r->c)->sort()->values()->all();
                 $this->assertSame(['ABC1', 'Abc1', 'B1', 'a1', 'abc2', 'b1', 'ä1'], $groups, "$name $what group by");
                 // SQL written by hand with the key wrapped by the grammar
-                $wrapped = DB::getQueryGrammar()->wrap($key);
-                $this->assertSame([1], $this->rows($ids, $query()->where(DB::raw($wrapped), '=', 'ABC')), "$name $what raw");
+                /** @phpstan-ignore-next-line the key of the column, not a text of a user */
+                $raw = DB::raw(DB::getQueryGrammar()->wrap($key));
+                $this->assertSame([1], $this->rows($ids, $query()->where($raw, '=', 'ABC')), "$name $what raw");
             }
         }
     }
