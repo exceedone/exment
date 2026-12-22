@@ -273,7 +273,9 @@ class File extends ModelBase
 
 
     /**
-     * delete file info to database
+     * Delete the row of a file, and the file itself once the transaction has committed (at once
+     * outside a transaction).
+     *
      * @param string|File $file
      * @return File|null|void
      */
@@ -286,12 +288,77 @@ class File extends ModelBase
         if (is_null($file)) {
             return;
         }
-        $path = $file->path;
-        $file->delete();
-
-        Storage::disk(config('admin.upload.disk'))->delete($path);
+        static::deleteAfterCommit([$file]);
 
         return $file;
+    }
+
+
+    /**
+     * Delete the rows of these files, and the files themselves once the transaction has committed
+     * (at once outside a transaction): a delete rolled back keeps both.
+     *
+     * @param iterable<File> $files
+     * @return void
+     */
+    public static function deleteAfterCommit(iterable $files): void
+    {
+        $paths = [];
+        foreach ($files as $file) {
+            $paths[] = $file->path;
+            $file->delete();
+        }
+        static::deletePathsAfterCommit($paths);
+    }
+
+    /**
+     * Delete files from the disk once the transaction has committed (at once outside a
+     * transaction); their rows are not touched.
+     *
+     * @param array<int, string> $paths
+     * @return void
+     */
+    public static function deletePathsAfterCommit(array $paths): void
+    {
+        $paths = array_values(array_filter($paths, function ($path) {
+            return !is_nullorempty($path);
+        }));
+        if (empty($paths)) {
+            return;
+        }
+
+        $diskName = config('admin.upload.disk');
+        \DB::afterCommit(function () use ($paths, $diskName) {
+            foreach ($paths as $path) {
+                try {
+                    Storage::disk($diskName)->delete($path);
+                } catch (\Throwable $e) {
+                    // the rows are gone already: the other files still go
+                    \Log::warning('[Exment] a file of deleted data could not be removed: ' . $path . ' ' . $e->getMessage());
+                }
+            }
+        });
+    }
+
+
+    /**
+     * A form saves another file in the place of this one, which is not the file of a record: it
+     * goes once the save has committed.
+     *
+     * @param mixed $path the path the column had
+     * @return void
+     */
+    public static function deleteReplaced($path): void
+    {
+        if (!is_string($path) || $path === '') {
+            return;
+        }
+        $file = static::getData($path);
+        if (is_null($file)) {
+            static::deletePathsAfterCommit([$path]);
+        } elseif (is_nullorempty($file->parent_id)) {
+            static::deleteAfterCommit([$file]);
+        }
     }
 
 

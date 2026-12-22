@@ -1862,6 +1862,9 @@ class Exment
             'filename' => $filename,
         ]);
 
+        // the file is put on the disk after this: it goes when the save does not
+        \Exceedone\Exment\Services\UploadCleanup::watch($exmentfile);
+
         $this->setFileRequestSession($exmentfile, $field->column(), $custom_table, $replace);
 
         // return filename
