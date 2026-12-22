@@ -199,10 +199,16 @@ class TableArchiver
         $files = DB::table('files')->where('parent_type', $table->table_name)->count();
         $bytes = 0;
         if ($rows > 0) {
-            $sample = DB::table($db)->select(\Schema::getColumnListing('custom_values'))->limit(200)->get();
+            $sample = DB::table($db)->select(\Schema::getColumnListing('custom_values'))->limit(200)->get()->map(function ($row) {
+                return (array)$row;
+            })->all();
+            // the whole value, as it is written (dump())
+            if (\Exceedone\Exment\Services\Storage\ShadowFreeRows::lackCopy($table)) {
+                $sample = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($table, $db, $sample);
+            }
             $length = 0;
             foreach ($sample as $row) {
-                $length += strlen(strval(json_encode((array)$row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) + 1;
+                $length += strlen(strval(json_encode($row, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE))) + 1;
             }
             $bytes = intval($length / max(1, count($sample)) * $rows);
         }
