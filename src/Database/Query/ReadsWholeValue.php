@@ -85,7 +85,10 @@ trait ReadsWholeValue
                 $rows->valid();
                 return $rows;
             });
-            yield from $rows;
+            // a generator that has ended without a row cannot be given on
+            if ($rows->valid()) {
+                yield from $rows;
+            }
         });
     }
 }
