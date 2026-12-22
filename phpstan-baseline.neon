@@ -2744,12 +2744,6 @@ parameters:
 			path: vendor/exceedone/exment/src/Services/DocumentExcelService.php
 
 		-
-			message: '#^Argument of an invalid type list\<string\>\|false supplied for foreach, only iterables are supported\.$#'
-			identifier: foreach.nonIterable
-			count: 1
-			path: vendor/exceedone/exment/src/Services/EnvService.php
-
-		-
 			message: '#^Parameter \#1 \.\.\.\$values of method Illuminate\\Support\\Collection\<\(int\|string\),array\<string, mixed\>\>\:\:push\(\) expects array\{row_no\: mixed, columns\: Illuminate\\Support\\Collection\<\(int\|string\), array\{column_no\: mixed, width\: mixed, gridWidth\: \(float\|int\), custom_form_columns\: array\<mixed\>\}\>, isShowAddButton\: bool\}, array\{row_no\: 1, columns\: Illuminate\\Support\\Collection\<int, array\{column_no\: int, width\: int, gridWidth\: int, custom_form_columns\: array\{\}\}\>, isShowAddButton\: true\} given\.$#'
 			identifier: argument.type
 			count: 1
