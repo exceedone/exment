@@ -153,4 +153,25 @@ class StorageLetterCaseTest extends FeatureTestBase
         $this->assertSame([1], $this->rows($ids, $query()->whereIn($plain, fn ($sub) => $sub->select($choice)->from($db)->where($choice, 'ABC'))));
         $this->assertSame([0, 8], $this->rows($ids, $query()->whereIn('id', $query()->where($plain, 'abc')->select('id'))));
     }
+
+    /** the data of a table found by a scanned code (StudioAppController::searchTable), in a text without the search index */
+    #[DataProvider('kinds')]
+    public function testAScannedCodeIsFoundAsItIsWritten(string $kind): void
+    {
+        $table = $this->makeTable($kind, 'hyb_lcc_', [['plain', ColumnType::TEXT, []], ['n', ColumnType::INTEGER, []]]);
+        $ids = [];
+        foreach (['code-1', 'CODE-1', '77', null] as $text) {
+            $model = $table->getValueModel();
+            $model->setValue(['plain' => $text, 'n' => '77'])->save();
+            $ids[] = intval($model->id);
+        }
+        $found = function (string $code) use ($table): array {
+            \Exceedone\Exment\Model\System::clearRequestSession();
+            return array_column($this->getJson(admin_url('app/code') . '?' . http_build_query(['table' => $table->table_name, 'value' => $code]))->assertOk()->json('found'), 'id');
+        };
+        $this->assertSame([$ids[0]], $found('code-1'));
+        $this->assertSame([$ids[1]], $found('CODE-1'));
+        $this->assertSame([], $found('Code-1'));
+        $this->assertContains($ids[2], $found('77'), 'a text and a number');
+    }
 }
