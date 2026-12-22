@@ -119,17 +119,34 @@ final class SummaryIndexHint
     }
 
     /**
-     * An IGNORE INDEX of applyOn() without the indexes of the typed columns $wheres (the compiled conditions) names: a
-     * filter may read its index. Anything else is returned as it is.
+     * An IGNORE INDEX of applyOn() without the indexes of the typed columns the statement filters by: named in the
+     * conditions ($wheres, compiled), or in a join whose table the conditions name (or a join another such join needs).
+     * The other joins only look something up for a record that is read anyway. Anything else is returned as it is.
+     *
+     * @param array<int, array{0: string|null, 1: string}> $joins the name (alias) of the joined table (null: a subquery,
+     *     which always counts) and the compiled join
      */
-    public static function withoutFiltered(string $indexes, string $wheres): string
+    public static function withoutFiltered(string $indexes, string $wheres, array $joins = []): string
     {
         if (strpos($indexes, PhysicalNaming::STAGING_INDEX_PREFIX) === false) {
             return $indexes;
         }
-        return implode(',', array_filter(explode(',', $indexes), function ($index) use ($wheres) {
+        $filters = $wheres;
+        do {
+            $found = false;
+            foreach ($joins as $i => [$name, $sql]) {
+                if ($name === null || preg_match('/' . preg_quote($name, '/') . '`?\\./i', $filters) === 1) {
+                    $filters .= ' ' . $sql;
+                    unset($joins[$i]);
+                    $found = true;
+                }
+            }
+        } while ($found);
+        $left = array_filter(explode(',', $indexes), function ($index) use ($filters) {
             return strpos($index, PhysicalNaming::STAGING_INDEX_PREFIX) !== 0
-                || strpos($wheres, substr($index, strlen('index_'))) === false;
-        }));
+                || strpos($filters, substr($index, strlen('index_'))) === false;
+        });
+        // a hint of somebody else that names such an index alone
+        return count($left) === 0 ? $indexes : implode(',', $left);
     }
 }

@@ -70,7 +70,9 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
 
     /**
      * The IGNORE INDEX of a summary (SummaryIndexHint) without the index of a column the query filters by: the
-     * conditions of the screen come after the hint was put. Any other hint is compiled as before.
+     * conditions of the screen come after the hint was put. A condition on a joined table filters by the columns of its
+     * join too (the records of the customers of a region are found by the index of the reference to the customer). Any
+     * other hint is compiled as before.
      *
      * @param \Illuminate\Database\Query\IndexHint $indexHint
      * @return string
@@ -78,7 +80,12 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     protected function compileIndexHint(\Illuminate\Database\Query\Builder $query, $indexHint)
     {
         if ($indexHint->type === 'ignore') {
-            $index = \Exceedone\Exment\Services\Search\SummaryIndexHint::withoutFiltered(strval($indexHint->index), $this->compileWheres($query));
+            $joins = array_map(function ($join) use ($query) {
+                $table = is_string($join->table) ? preg_split('/\s+as\s+/i', $join->table) : false;
+                // a subquery filters by itself: null, its columns always count
+                return [$table === false ? null : strval(end($table)), $this->compileJoins($query, [$join])];
+            }, $query->joins ?? []);
+            $index = \Exceedone\Exment\Services\Search\SummaryIndexHint::withoutFiltered(strval($indexHint->index), $this->compileWheres($query), $joins);
             $indexHint = new \Illuminate\Database\Query\IndexHint('ignore', $index);
         }
         return parent::compileIndexHint($query, $indexHint);

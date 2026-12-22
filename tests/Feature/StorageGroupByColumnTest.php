@@ -209,6 +209,26 @@ class StorageGroupByColumnTest extends FeatureTestBase
         $this->assertSame([$deletedAt, $indexOf('qty')], explode(',', $hint($hinted)));
         $this->assertSame($rows($plain), $rows($hinted));
 
+        // a condition on a joined table: the records are found by the column of the join (the records of some customers)
+        foreach (['join', 'leftJoin'] as $join) {
+            [$plain, $hinted] = $summary('day', 'qty');
+            $on = getDBTableName($table) . '.' . PhysicalNaming::stagingColumn($c['qty']);
+            foreach ([$plain, $hinted] as $query) {
+                $query->{$join}('custom_tables as joined_x', 'joined_x.id', '=', $on);
+            }
+            // only looked up for a record that is read anyway
+            $this->assertSame([$deletedAt, $indexOf('day'), $indexOf('qty')], explode(',', $hint($hinted)), $join);
+            foreach ([$plain, $hinted] as $query) {
+                $query->join('custom_columns as joined_y', 'joined_y.custom_table_id', '=', 'joined_x.id')->where('joined_y.id', '>', 0);
+            }
+            $this->assertSame([$deletedAt, $indexOf('day')], explode(',', $hint($hinted)), "$join, by the next join");
+            $this->assertSame($rows($plain), $rows($hinted));
+        }
+
+        // a hint of a plugin that names one index only is never emptied
+        $own = $table->getValueQuery()->getQuery()->where($day, '>=', '2000-01-01')->ignoreIndex(PhysicalNaming::stagingIndex($c['day']));
+        $this->assertStringContainsString('ignore index (' . $indexOf('day') . ')', strtolower($own->toSql()));
+
         // the group and the sum are one column: read from its index alone
         [$plain, $hinted] = $summary('qty', 'qty');
         $this->assertSame([$deletedAt], explode(',', $hint($hinted)));
