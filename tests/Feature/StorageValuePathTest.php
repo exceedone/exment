@@ -132,7 +132,7 @@ class StorageValuePathTest extends FeatureTestBase
             // the letters as they are: MariaDB keeps the text it is given, and its json_contains() does not find é in "\u00e9"
             foreach ($this->rows() as $i => $row) {
                 DB::table($db)->insert(['id' => $i + 1, 'suuid' => 'vp' . $i, 'value' => json_encode((object)$row, JSON_UNESCAPED_UNICODE), 'created_at' => '2024-01-01', 'updated_at' => '2024-01-01']);
-                if ($kind !== 'json') {
+                if ($kind === 'copy') {
                     StorageBulkWrite::projectRow($table, $db, $i + 1);
                 }
             }
@@ -364,6 +364,7 @@ class StorageValuePathTest extends FeatureTestBase
             }
         }
         $writes['two columns and one that stays in the JSON'] = fn ($q) => $q->update(['value->qty' => 3, 'value->text' => 'x', 'value->unknown' => 'y']);
+        $writes['the whole value'] = fn ($q) => $q->where('id', 1)->update(['value' => '{"text":"W","qty":4,"tags":["a"],"unknown":1}']);
         $this->assertSameWrites($writes);
 
         // the row can be saved after it
@@ -424,6 +425,7 @@ class StorageValuePathTest extends FeatureTestBase
         try {
             foreach ([
                 fn () => DB::table($db)->where('id', 1)->update(['value->code-h' => 'plain']),
+                fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"code-h":"plain"}']),
             ] as $write) {
                 try {
                     $write();
@@ -438,6 +440,21 @@ class StorageValuePathTest extends FeatureTestBase
         } finally {
             \Exceedone\Exment\Model\System::clearCache();
         }
+    }
+
+    public function testAnInsertWithTheWholeValueIsSplit(): void
+    {
+        $row = '{"text":"ins","qty":"3","price":1.5,"tags":["b"],"sel":"a","unknown":1}';
+        $this->assertSameWrites([
+            'one row' => fn ($q) => $q->insert(['id' => 50, 'suuid' => 'i1', 'value' => $row]),
+            'rows' => fn ($q) => $q->insert([['id' => 51, 'suuid' => 'i1', 'value' => $row], ['id' => 52, 'suuid' => 'i2', 'value' => '{"unknown":1}'], ['id' => 53, 'suuid' => 'i3', 'value' => null]]),
+            'insertGetId' => function ($q) use ($row) {
+                $this->assertEquals(54, $q->insertGetId(['id' => 54, 'suuid' => 'g', 'value' => $row]));
+            },
+            'insertOrIgnore' => function ($q) {
+                $this->assertSame(1, $q->insertOrIgnore([['id' => 1, 'suuid' => 'x', 'value' => '{"text":"no"}'], ['id' => 55, 'suuid' => 'y', 'value' => '{"text":"yes"}']]));
+            },
+        ]);
     }
 
     /** The manual teaches create(['value->code' => ...]), and a plugin updates a record the same way. */
@@ -462,6 +479,7 @@ class StorageValuePathTest extends FeatureTestBase
         $this->assertSame(0, DB::table($db)->where('value->code-h', 'x')->count());
         $this->assertStringContainsString('json_unquote(json_extract(`value`', DB::table($db)->where('value->text', 'a')->toSql());
         $this->assertNull(ValuePath::update(DB::table($db), ['value->text' => 'a']));
+        $this->assertNull(ValuePath::insert(DB::table($db), [['value' => '{"text":"a"}']]));
     }
 
     /** Every other table, a multi-valued column and a name that is not a column: the SQL of Laravel. */

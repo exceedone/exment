@@ -280,6 +280,17 @@ final class StorageBulkWrite
     }
 
     /**
+     * The columns to store for a row whose value is $values: the typed columns, value_original and the JSON that stays.
+     *
+     * @param array<string, mixed>|null $values
+     * @return array<string, mixed>
+     */
+    public static function storedColumns(CustomTable $table, string $db_table_name, ?array $values): array
+    {
+        return static::rowColumns($table, $db_table_name, $values)[0];
+    }
+
+    /**
      * The typed columns, value_original and the JSON without the single-valued columns of a row whose value is $values.
      *
      * And the reasons of the cells the projection could not type.

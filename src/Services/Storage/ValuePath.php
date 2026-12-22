@@ -359,7 +359,7 @@ final class ValuePath
             }
         }
         if ($table === null) {
-            return null;
+            return static::updateWhole($query, $values);
         }
         $grammar = $query->getGrammar();
         foreach ($rows as ['path' => $path, 'set' => $set, 'remove' => $remove]) {
@@ -382,6 +382,22 @@ final class ValuePath
             }
         }
         return [$table, $out];
+    }
+
+    /**
+     * An update with the whole `value` as a JSON text: split into the typed columns and the JSON that stays.
+     *
+     * @param array<mixed> $values
+     * @return array{0: CustomTable, 1: array<string, mixed>}|null
+     */
+    private static function updateWhole(Builder $query, array $values): ?array
+    {
+        if (!is_string($values['value'] ?? null)) {
+            return null;
+        }
+        /** @var array<string, mixed> $values */
+        $split = static::insert($query, [$values]);
+        return $split === null ? null : [$split[0], $split[1][0]];
     }
 
     /**
@@ -443,6 +459,52 @@ final class ValuePath
             . " Write it with getValueModel(id)->setValue('$name', ...)->save().",
             ['table' => $table, 'column' => $name]
         );
+    }
+
+    /**
+     * The rows of an insert whose `value` is a JSON text with single-valued columns, split into the typed columns and
+     * the JSON that stays, as a save stores them: [the table, the rows], or null when there is nothing to do.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array{0: CustomTable, 1: array<int, array<string, mixed>>}|null
+     * @throws StorageConversionException a plain value of an encrypted column
+     */
+    public static function insert(Builder $query, array $rows): ?array
+    {
+        // the writes of Exment give value_original: they are split already
+        $first = reset($rows);
+        if (!is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first)
+            || !array_key_exists('value', $first) || array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $first) || !static::enabled()) {
+            return null;
+        }
+        $table = static::withoutCopy($query->from);
+        // the copy being written back (rehydrating): the JSON holds it
+        if ($table === null || StorageBulkWrite::isRunning($table) || !TableStorage::fromModel($table)->writesWithoutShadow()) {
+            return null;
+        }
+        $names = array_flip(array_column(Projection::plan($table), 1));
+        $values = [];
+        $found = false;
+        foreach ($rows as $i => $row) {
+            $value = $row['value'] ?? null;
+            if ($value !== null && !is_string($value)) {
+                return null;
+            }
+            $values[$i] = Projection::decode($value);
+            $typed = array_intersect_key($values[$i] ?? [], $names);
+            $found = $found || count($typed) > 0;
+            foreach ($typed as $name => $cell) {
+                static::of($table, (string)$name, null)?->assertNotPlain($cell);
+            }
+        }
+        if (!$found) {
+            return null;
+        }
+        $out = [];
+        foreach ($rows as $i => $row) {
+            $out[$i] = array_merge($row, StorageBulkWrite::storedColumns($table, $query->from, $values[$i]));
+        }
+        return [$table, $out];
     }
 
     /**
