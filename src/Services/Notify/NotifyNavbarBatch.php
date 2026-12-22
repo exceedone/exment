@@ -83,17 +83,52 @@ class NotifyNavbarBatch
      */
     public static function flush(): void
     {
-        $rows = static::$rows;
         static::$collecting = false;
+        static::write();
+    }
+
+    /**
+     * Write the bells kept when there are as many as one insert takes.
+     */
+    public static function writeFull(): void
+    {
+        if (count(static::$rows) >= static::CHUNK) {
+            static::write();
+        }
+    }
+
+    protected static function write(): void
+    {
+        $rows = static::$rows;
         static::$rows = [];
         if (count($rows) === 0) {
             return;
         }
 
         foreach (array_chunk($rows, static::CHUNK) as $chunk) {
-            NotifyNavbar::withoutGlobalScopes()->insert($chunk);
+            try {
+                NotifyNavbar::withoutGlobalScopes()->insert($chunk);
+            } catch (\Throwable $ex) {
+                // one that cannot be written does not take the others with it
+                \Log::error('[Exment] the bells of a notification were not written together: ' . $ex->getMessage(), ['exception' => $ex]);
+                static::writeEach($chunk);
+            }
         }
         // the bell of each user answers fresh on their next poll, as a save of each did
         NotifyNavbar::navbarCacheForget(array_column($rows, 'target_user_id'));
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     */
+    protected static function writeEach(array $rows): void
+    {
+        foreach ($rows as $row) {
+            try {
+                NotifyNavbar::withoutGlobalScopes()->insert([$row]);
+            } catch (\Throwable $ex) {
+                \Log::error('[Exment] a bell was not written (notify ' . $row['notify_id'] . ', user ' . $row['target_user_id'] . '): ' . $ex->getMessage());
+            }
+        }
     }
 }

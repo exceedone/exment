@@ -41,6 +41,9 @@ class CalcEvaluator
     /** outcome(): the formula has something this class does not read (%, a function). */
     public const UNSUPPORTED = 'unsupported';
 
+    /** @var array<string, CustomValue|null>|null the records read (withRecords) */
+    protected static $records = null;
+
     /**
      * Work out the calc columns of a record (not saved).
      *
@@ -301,7 +304,7 @@ class CalcEvaluator
                 if (!isset($target_table) || !is_numeric($id)) {
                     return null;
                 }
-                $target = getModelName($target_table)::find($id);
+                $target = static::record($target_table, $id);
                 return isset($target) ? static::number(array_get($target->value, $column_name)) : null;
 
             case 'parent':
@@ -312,7 +315,7 @@ class CalcEvaluator
                     return null;
                 }
                 $parent_table = CustomTable::getEloquent($custom_value->parent_type);
-                $parent = isset($parent_table) ? getModelName($parent_table)::find($custom_value->parent_id) : null;
+                $parent = isset($parent_table) ? static::record($parent_table, $custom_value->parent_id) : null;
                 return isset($parent) ? static::number(array_get($parent->value, $column_name)) : null;
 
             case 'sum':
@@ -521,5 +524,40 @@ class CalcEvaluator
             return floatval($token);
         }
         throw new \RuntimeException('number expected');
+    }
+
+    /**
+     * Read each record of another table once while this runs: many rows of a form are calculated from the
+     * same one. Only for work that saves nothing.
+     *
+     * @return mixed what $work gives
+     */
+    public static function withRecords(\Closure $work)
+    {
+        $before = static::$records;
+        static::$records = $before ?? [];
+        try {
+            return $work();
+        } finally {
+            static::$records = $before;
+        }
+    }
+
+    /**
+     * A record a formula reads.
+     *
+     * @param mixed $id
+     */
+    protected static function record(CustomTable $table, $id): ?CustomValue
+    {
+        $key = $table->id . '.' . strval($id);
+        if (isset(static::$records) && array_key_exists($key, static::$records)) {
+            return static::$records[$key];
+        }
+        $record = getModelName($table)::find($id);
+        if (isset(static::$records)) {
+            static::$records[$key] = $record;
+        }
+        return $record;
     }
 }

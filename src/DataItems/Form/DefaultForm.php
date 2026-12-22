@@ -926,6 +926,14 @@ EOT;
                 }
             }
 
+            // the rows of this record that were sent, read at once
+            $ids = array_filter(array_map(function ($row) {
+                return is_array($row) ? array_get($row, 'id') : null;
+            }, $rows), function ($id) {
+                return is_int($id) || (is_string($id) && ctype_digit($id));
+            });
+            $stored = $model->exists && count($ids) > 0 ? $model->$relation_name()->findMany(array_values($ids))->keyBy('id') : collect();
+
             /** @var array<int, CustomValue>|null $copied the rows of the record copied */
             $copied = null;
             foreach ($rows as $key => $row) {
@@ -936,7 +944,7 @@ EOT;
                 $child = null;
                 if (is_int($id) || (is_string($id) && $id !== '')) {
                     // a row of this record only
-                    $child = $model->exists ? $model->$relation_name()->find($id) : null;
+                    $child = $stored->get(intval($id));
                     if (!isset($child)) {
                         if (array_get($row, Form::REMOVE_FLAG_NAME) == 1) {
                             unset($rows[$key]);
@@ -1485,7 +1493,9 @@ EOT;
             array_forget($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE);
             // a column this form shows as read-only keeps the value it has (or its default on a
             // new record): what was sent for it is not used
-            return $this->keepReadOnlyValues($form, $input);
+            return CalcEvaluator::withRecords(function () use ($form, $input) {
+                return $this->keepReadOnlyValues($form, $input);
+            });
         });
     }
 
