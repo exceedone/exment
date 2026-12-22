@@ -127,15 +127,15 @@ composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
-- Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use.
+- Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use. A new Laravel project has the DB_ lines commented out: remove the # at the beginning of those lines.
 
 ~~~
 ### Database setting
 # Change database setting
 # If your database is MySQL, as below
 DB_CONNECTION=mysql
-# If your database is MariaDB, as below.
-DB_CONNECTION=mariadb
+# If your database is MariaDB, use this line instead of the one above.
+# DB_CONNECTION=mariadb
 
 DB_HOST=127.0.0.1 #MySQL host name
 DB_PORT=3306 #MySQL port no.
