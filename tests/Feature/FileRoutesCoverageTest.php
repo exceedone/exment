@@ -240,6 +240,7 @@ class FileRoutesCoverageTest extends FeatureTestBase
         // the header logo of a public form is a PUBLIC_FORM file the form links to through its own route
         $custom_table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
         $logo = $this->store(FileType::PUBLIC_FORM, $png, "publicform/{$custom_table->table_name}", 'logo.png');
+        $public_form->setOption('header_logo', $logo->path)->save();
         $url = ExmentFile::getUrl($logo->uuid, ['asPublicForm' => true, 'publicFormKey' => $public_form->uuid]);
         $this->assertNotNull($url);
         $response = $this->get((string) $url)->assertOk()->assertHeader('Content-Type', 'image/png');
