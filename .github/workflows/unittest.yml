@@ -285,7 +285,7 @@ jobs:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
           if scope == 'storage':
-              jobs = [j for j in jobs if 'storage-' in j['test']]
+              jobs = [j for j in jobs if 'storage-' in j['test'] and not j['test'].startswith('fresh-')]
           database = os.environ.get('DATABASE') or 'both'
           if database != 'both':
               jobs = [j for j in jobs if j['db'] == database]
