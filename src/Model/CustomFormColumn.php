@@ -118,6 +118,23 @@ class CustomFormColumn extends ModelBase implements Interfaces\TemplateImporterI
     ];
 
 
+    /**
+     * Whether the form shows the column without letting the user change it: read-only (but not one
+     * filled by the data linkage of another column, as DefaultForm::keepReadOnlyValues()), or view only.
+     */
+    public function keepsValue(): bool
+    {
+        $options = $this->options ?? [];
+        $type = array_get($options, 'field_showing_type');
+        if (array_boolval($options, 'view_only') || $type == 'view_only') {
+            return true;
+        }
+        if (!array_boolval($options, 'read_only') && $type != 'read_only') {
+            return false;
+        }
+        return !(array_key_value_exists('changedata_target_column_id', $options) && array_key_value_exists('changedata_column_id', $options));
+    }
+
     // @phpstan-ignore-next-line
     public function custom_form_block(): BelongsTo
     {

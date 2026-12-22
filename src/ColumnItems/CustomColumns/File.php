@@ -7,6 +7,7 @@ use Encore\Admin\Form;
 use Encore\Admin\Form\Field;
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\UrlTagType;
@@ -152,7 +153,13 @@ class File extends CustomItem
     {
         // set file options
         $fileOption = File::getFileOptions($this->custom_column, $this->id);
-        $field->options($fileOption)->removable();
+        $field->options($fileOption);
+        if ($this->readonly()) {
+            // no delete button (Field::options() keeps the options set first)
+            $field->options(['initialPreviewShowDelete' => false]);
+        } else {
+            $field->removable();
+        }
         $field->help(array_get($fileOption, 'maxFileSizeHelp'));
 
         // set filename rule
@@ -327,12 +334,32 @@ class File extends CustomItem
         return $value;
     }
 
+    /**
+     * The address of the delete button, with the form of the page when it is a chosen one (formid),
+     * as the save sends it: that of the record, or that of its parent (a child row).
+     *
+     * @param \Exceedone\Exment\Model\CustomColumn $custom_column
+     * @param mixed $id
+     */
+    protected static function getDeleteUrl($custom_column, $id): string
+    {
+        $table = $custom_column->custom_table;
+        $url = admin_urls('data', $table->table_name, $id, 'filedelete');
+        $formid = request()->input('formid');
+        $form = is_string($formid) && $formid !== '' ? CustomForm::findBySuuid($formid) : null;
+        if (is_null($form)) {
+            return $url;
+        }
+        $name = isMatchString($form->custom_table_id, $table->id) ? 'formid' : 'parent_formid';
+        return $url . '?' . http_build_query([$name => $formid]);
+    }
+
     // @phpstan-ignore-next-line
     protected static function getFileOptions($custom_column, $id)
     {
         $options = [
             'showPreview' => true,
-            'deleteUrl' => admin_urls('data', $custom_column->custom_table->table_name, $id, 'filedelete'),
+            'deleteUrl' => static::getDeleteUrl($custom_column, $id),
             'deleteExtraData'      => [
                 Field::FILE_DELETE_FLAG         => $custom_column->column_name,
                 '_token'                         => csrf_token(),
