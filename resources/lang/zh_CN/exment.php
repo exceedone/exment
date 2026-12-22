@@ -264,7 +264,7 @@ return [
         'input_files_cut' => '部分文件未送达，因此未保存任何内容（此服务器一次最多接收 :max 个文件）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。请重新选择文件。',
         'input_too_many_files' => '文件过多，无法这样保存（本页面有 :count 个，此服务器一次最多接收 :max 个）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。',
         'input_file_gone' => '无法读取所选文件，因此未保存任何内容（:name）。如果文件已被移动、删除或更改，请重新选择。',
-        'no_answer_of_save' => '服务器没有响应。数据可能已经保存。再次保存之前，请先查看列表。',
+        'no_answer_of_save' => '服务器没有响应。数据可能已经保存。再次保存之前，请稍等片刻，然后在另一个标签页中打开列表或该数据进行确认。',
         'undefined_error' => '发生了意外错误。',
         'table_initializing_header' => '正在准备数据表',
         'table_initializing' => '此数据表正在准备中。请几秒后再打开。',

@@ -187,7 +187,7 @@ test('a search (GET), and a page without the limits, are left alone', { skip }, 
 });
 
 /** What the user is told when what was sent ends like this. */
-const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = false, direct = false }) => {
+const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = null, direct = false, login = null }) => {
     const handlers = {};
     let page = null;
     let form = null;
@@ -195,12 +195,16 @@ const answered = async ({ status, textStatus = 'error', mark = null, type = 'POS
     const { told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', before: (window, el) => {
         page = window;
         form = el;
+        if (login !== null) {
+            el.insertAdjacentHTML('afterend', '<input id="admin_uri" value="https://example.com/admin/"><input id="exment_expired_error" value="expired">');
+            window.fetch = (url) => (login === 0 ? Promise.reject(new Error('off')) : Promise.resolve({ status: url === 'https://example.com/admin/webapi/version' ? login : 404 }));
+        }
         if (files.length > 0) {
             Object.defineProperty(el.querySelector('[name=doc]'), 'files', { configurable: true, value: files.map((ok) => ({ name: ok ? 'here.txt' : 'gone.txt', slice: () => ({ arrayBuffer: () => (ok ? Promise.resolve() : Promise.reject(new Error('gone'))) }) })) });
         }
     }, jQuery: () => ({ on: (name, selector, handler) => { handlers[name] = handler || selector; } }) });
     if (leave) {
-        page.dispatchEvent(new page.Event('beforeunload'));
+        page.dispatchEvent(new page.Event(leave));
     }
     const xhr = { status, getResponseHeader: () => mark };
     const said = direct ? page.exmentTellNoAnswer(xhr, textStatus, form) : handlers['pjax:error']({ relatedTarget: form }, xhr, textStatus, '', { type });
@@ -209,7 +213,7 @@ const answered = async ({ status, textStatus = 'error', mark = null, type = 'POS
 };
 
 test('a save without an answer: it may have been saved, look before saving again', { skip }, async () => {
-    for (const status of [0, 502, 504, 524]) {
+    for (const status of [0, 502, 504, 520, 524]) {
         assert.deepEqual(await answered({ status }), ['no answer'], String(status));
     }
     assert.deepEqual(await answered({ status: 504, direct: true }), [true, ['no answer']]);
@@ -217,12 +221,21 @@ test('a save without an answer: it may have been saved, look before saving again
 
 test('no word of it: given up here, the page is left, a page opened, an answer of Exment', { skip }, async () => {
     assert.deepEqual(await answered({ status: 0, textStatus: 'abort' }), []);
-    assert.deepEqual(await answered({ status: 0, leave: true }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'beforeunload' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'pagehide' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'pageshow' }), ['no answer'], 'back from the cache');
     assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
     assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
     for (const status of [403, 413, 419, 422, 500]) {
         assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
     }
+});
+
+test('the login is over, and the browser stopped at the login of another site: the page has expired', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, login: 401 }), ['expired']);
+    assert.deepEqual(await answered({ status: 0, login: 200 }), ['no answer']);
+    assert.deepEqual(await answered({ status: 0, login: 0 }), ['no answer']);
+    assert.deepEqual(await answered({ status: 504, login: 401 }), ['no answer'], 'the server had it');
 });
 
 test('a chosen file that is gone comes first: nothing was sent', { skip }, async () => {

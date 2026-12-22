@@ -201,17 +201,36 @@
         // it stays: a download, or the user did not leave after all
         setTimeout(function () { leaving = false; }, 5000);
     });
+    // left for good, also when the next page took longer than that; shown again: from the cache of the browser
+    window.addEventListener('pagehide', function () { leaving = true; });
     window.addEventListener('pageshow', function () { leaving = false; });
 
     /**
      * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
-     * (nginx: 502, 504; Cloudflare: 524). Not when it was given up here, nor an answer of Exment.
+     * (nginx: 502, 504; Cloudflare: 520, 524). Not when it was given up here, nor an answer of Exment.
      */
     function isUnanswered(xhr, textStatus) {
         if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
             return false;
         }
-        return xhr.status === 0 || ([502, 504, 524].indexOf(xhr.status) !== -1 && !(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment')));
+        return xhr.status === 0 || ([502, 504, 520, 524].indexOf(xhr.status) !== -1 && !(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment')));
+    }
+
+    /**
+     * What the page says when the login is over, else null. A save after that is sent on to the login, and with
+     * a login of another site (SSO) the browser stops there: it looks like no answer, and nothing was saved.
+     */
+    function askLoggedOut() {
+        var base = document.getElementById('admin_uri');
+        var text = document.getElementById('exment_expired_error');
+        if (!base || !text || !window.fetch) {
+            return Promise.resolve(null);
+        }
+        var asked = window.fetch(base.value.replace(/\/+$/, '') + '/webapi/version', { credentials: 'same-origin', cache: 'no-store' })
+            .then(function (response) { return response.status === 401 ? text.value : null; }, function () { return null; });
+        // the server does not answer this either
+        var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });
+        return Promise.race([asked, late]);
     }
 
     /**
@@ -235,7 +254,9 @@
             });
         }
         Promise.all(asked).then(function () {
-            tell(names.length > 0 ? fill(limit.textGone, { name: names.join(', ') }) : limit.textNoAnswer, {});
+            return names.length > 0 || xhr.status !== 0 ? null : askLoggedOut();
+        }).then(function (loggedOut) {
+            tell(names.length > 0 ? fill(limit.textGone, { name: names.join(', ') }) : loggedOut || limit.textNoAnswer, {});
         });
         return true;
     }
