@@ -127,14 +127,7 @@ composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
-- Require exceedone/exment using composer.
-
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- Edit .env file.
+- Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use.
 
 ~~~
 ### Database setting
@@ -153,6 +146,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=America/Santiago
 APP_LOCALE=en
+~~~
+
+- Require exceedone/exment using composer.
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 - (Recommend) Add error page. Laravel 13 has no `app/Exceptions/Handler.php`; exception handling is configured in `bootstrap/app.php`. Modify the `withExceptions` block.

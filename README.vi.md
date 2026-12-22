@@ -122,14 +122,7 @@ composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
-- Thêm exceedone/exment bằng composer.
-
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- Sửa file .env.
+- Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite.
 
 ~~~
 ### Database setting
@@ -148,6 +141,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=Asia/Ho_Chi_Minh
 APP_LOCALE=en
+~~~
+
+- Thêm exceedone/exment bằng composer.
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 > Giao diện Exment hiện có tiếng Anh (en) và tiếng Nhật (ja).
