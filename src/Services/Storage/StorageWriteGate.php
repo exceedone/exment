@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Write protocol of value writes against their table's storage state (Stage B block 3).
@@ -62,7 +63,66 @@ final class StorageWriteGate
      */
     public static function lock(CustomTable $table): ?TableStorage
     {
-        return TableStorage::lockedForWrite((int)$table->id);
+        $id = (int)$table->id;
+        if (static::$kept === null) {
+            return TableStorage::lockedForWrite($id);
+        }
+        // the database ended the transaction by itself (MySQL and MariaDB commit at an ALTER TABLE),
+        // which Laravel does not notice: no lock is held, so nothing is kept
+        if (!DB::connection()->getPdo()->inTransaction()) {
+            static::forgetLocks();
+            return TableStorage::lockedForWrite($id);
+        }
+        if (!isset(static::$kept[$id])) {
+            // no answer (a statement of DB::pretend() has none) is not a state: asked again
+            $storage = TableStorage::lockedForWrite($id);
+            if ($storage === null) {
+                return null;
+            }
+            static::$kept[$id] = $storage;
+        }
+        return static::$kept[$id];
+    }
+
+    /** @var array<int, TableStorage>|null the locks of the open transaction, while keepLocks() runs */
+    private static $kept = null;
+
+    /**
+     * Whether keepLocks() runs.
+     */
+    public static function keepsLocks(): bool
+    {
+        return static::$kept !== null;
+    }
+
+    /**
+     * Lock each table once in a transaction while this runs: a form saves many rows of the same table
+     * in one transaction. The shared lock is held until that transaction ends, so the state cannot
+     * change before; forgetLocks() is called when one begins (what runs after a commit comes before the
+     * event of its end) and ends, and when this process changes a state.
+     *
+     * @return mixed what $work gives
+     */
+    public static function keepLocks(\Closure $work)
+    {
+        $outer = static::$kept;
+        static::$kept = $outer ?? [];
+        try {
+            return $work();
+        } finally {
+            // inside of another one: what was forgotten here stays so
+            static::$kept = $outer === null ? null : static::$kept;
+        }
+    }
+
+    /**
+     * The locks read so far do not count any more.
+     */
+    public static function forgetLocks(): void
+    {
+        if (static::$kept !== null) {
+            static::$kept = [];
+        }
     }
 
     /**
