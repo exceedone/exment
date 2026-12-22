@@ -164,13 +164,47 @@ class FileInlineTypesTest extends FeatureTestBase
             $this->markTestSkipped('no cache of the browser in this version');
         }
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        foreach (['png' => true, 'zip' => false] as $extension => $new) {
+        foreach (['png', 'zip'] as $extension) {
             $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['html'], 'inline_test', 'a.' . $extension)->refresh();
             $before = '"' . md5(strval($file->uuid) . '|' . strval($file->path) . '|' . strval($file->updated_at)) . '"';
             $answer = $this->get(admin_url('files/' . $file->uuid), ['If-None-Match' => $before]);
-            $this->assertSame($new ? 200 : 304, $answer->getStatusCode(), $extension);
+            $this->assertSame(200, $answer->getStatusCode(), $extension);
             $tag = strval($this->get(admin_url('files/' . $file->uuid))->headers->get('ETag'));
             $this->assertSame(304, $this->get(admin_url('files/' . $file->uuid), ['If-None-Match' => $tag])->getStatusCode(), $extension);
+        }
+    }
+
+    /** svg was in the setting, and is taken out of it: the copy shown in the page is not used again */
+    public function testACopyOfAnExtensionTakenOutOfTheSetting(): void
+    {
+        if (!(new \ReflectionClass(\Exceedone\Exment\Controllers\FileController::class))->hasMethod('browserCacheHeaders')) {
+            $this->markTestSkipped('no cache of the browser in this version');
+        }
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['svg'], 'inline_test', 'a.svg')->refresh();
+        $url = admin_url('files/' . $file->uuid);
+        $row = strval($file->uuid) . '|' . strval($file->path) . '|' . strval($file->updated_at);
+        // the tags of before: without a rule, and of an answer made while svg was in the setting
+        config(['exment.file_download_inline_extensions' => 'png,svg']);
+        $tags = ['"' . md5($row) . '"', '"' . md5($row . '|inline-2') . '"', strval($this->get($url)->headers->get('ETag'))];
+        config(['exment.file_download_inline_extensions' => 'png']);
+        foreach ($tags as $tag) {
+            $answer = $this->get($url, ['If-None-Match' => $tag]);
+            $this->assertSame(200, $answer->getStatusCode());
+            $this->assertStringStartsWith('attachment;', strval($answer->headers->get('Content-Disposition')));
+        }
+    }
+
+    /** the file is behind the rights of the user: no proxy keeps it for others */
+    public function testNoAnswerIsPublic(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $file = ExmentFile::storeAs(FileType::SYSTEM, $this->contents()['png'], 'inline_test', 'a.png');
+        foreach ([$this->get(admin_url('files/' . $file->uuid))->baseResponse, \Exceedone\Exment\Controllers\FileController::downloadFile($file->uuid, ['asApi' => true])] as $answer) {
+            $this->assertSame(200, $answer->getStatusCode());
+            $cache = strval($answer->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', $cache);
+            $this->assertStringNotContainsString('public', $cache);
         }
     }
 

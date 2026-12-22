@@ -497,8 +497,8 @@ class FileController extends AdminControllerBase
 
     /**
      * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
-     * under the same uuid moves updated_at and the path), and with the rule of dispositionAndType()
-     * for a file that may be shown in the page: a copy a browser has from before is not used again.
+     * under the same uuid moves updated_at and the path), and with how it is sent: "v2" is the
+     * rule of dispositionAndType(), and "inline" the setting now.
      *
      * @param File $data
      * @return array<string, string>
@@ -509,7 +509,7 @@ class FileController extends AdminControllerBase
 
         return [
             'Cache-Control' => 'private, max-age=' . $seconds,
-            'ETag' => '"' . md5(strval($data->uuid) . '|' . strval($data->path) . '|' . strval($data->updated_at) . (static::isDispositionInline(strval($data->filename)) ? '|inline-2' : '')) . '"',
+            'ETag' => '"' . md5(strval($data->uuid) . '|' . strval($data->path) . '|' . strval($data->updated_at) . '|v2' . (static::isDispositionInline(strval($data->filename)) ? '|inline' : '')) . '"',
         ];
     }
 
@@ -588,7 +588,8 @@ class FileController extends AdminControllerBase
         ];
 
         if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
-            return response()->file($disk->path($path), $headers);
+            // not "public", the default of a file: it is behind the rights of the user
+            return response()->file($disk->path($path), $headers)->setPrivate();
         }
 
         if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
@@ -632,7 +633,8 @@ class FileController extends AdminControllerBase
         ];
 
         if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
-            return response()->file($disk->path($path), $headers);
+            // not "public", the default of a file: it is behind the rights of the user
+            return response()->file($disk->path($path), $headers)->setPrivate();
         }
 
         // let the browser show the progress, and allow the download to be resumed
@@ -978,7 +980,11 @@ class FileController extends AdminControllerBase
             abort(404);
         }
 
-        return static::downloadTemp($uuid);
+        // of this visitor only: not kept by a browser or a proxy
+        /** @var \Symfony\Component\HttpFoundation\Response $response */
+        $response = static::downloadTemp($uuid);
+
+        return static::keptByNobody($response);
     }
 
 

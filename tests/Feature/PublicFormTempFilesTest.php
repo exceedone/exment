@@ -123,6 +123,19 @@ class PublicFormTempFilesTest extends FeatureTestBase
         $this->get($location)->assertOk();
     }
 
+    /** the headers for a browser and a proxy */
+    public function testNobodyKeepsACopy(): void
+    {
+        $this->browser('a');
+        $answer = $this->get($this->putInForm())->assertOk();
+        $cache = strval($answer->headers->get('Cache-Control'));
+        $this->assertStringContainsString('no-store', $cache);
+        $this->assertStringContainsString('private', $cache);
+        $this->assertStringNotContainsString('public', $cache);
+        $this->assertNull($answer->headers->get('Last-Modified'));
+        $this->assertNull($answer->headers->get('ETag'));
+    }
+
     /** two pictures at the same time, or two tabs: the session written last has not the uuid of the other */
     public function testAPictureTheSessionLostIsStillOfItsVisitor(): void
     {
