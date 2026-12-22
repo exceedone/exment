@@ -43,6 +43,12 @@ class CheckConnectionCommand extends AdminInstallCommand
      */
     public function handle()
     {
+        // a driver Exment does not use (sqlite: the .env of a new Laravel project): say what to set
+        if (!\ExmentDB::isExmentConnection()) {
+            $this->error('Not Connected: the database "' . strval(config('database.default')) . '" (driver ' . (\ExmentDB::configuredDriver() ?? 'unknown')
+                . ') is not one Exment uses (' . implode(', ', \Exceedone\Exment\Facades\ExmentDBFacade::DRIVERS) . '). Set DB_CONNECTION and the other DB_ settings in .env.');
+            return self::FAILURE;
+        }
         if (\ExmentDB::canConnection()) {
             $this->line('Connected');
             return self::SUCCESS;
