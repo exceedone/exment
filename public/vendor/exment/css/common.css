@@ -3755,6 +3755,10 @@ body .navbar-nav > .notifications-menu > .dropdown-menu, .navbar-nav > .messages
 
 .show-tinymce img {
   max-width: 100%;
+  object-fit: contain;
+}
+.show-tinymce img[width], .show-tinymce img[style^="width:"], .show-tinymce img[style*=";width:"], .show-tinymce img[style*=" width:"] {
+  height: auto !important;
 }
 
 .checkbox {
