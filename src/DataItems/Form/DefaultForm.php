@@ -906,7 +906,7 @@ EOT;
     protected function readOnlyParentRecord($model, array $input): CustomValue
     {
         $record = $this->custom_table->getValueModel();
-        $record->setRawAttributes($model->getAttributes());
+        $record->setRawAttributes($model->getAttributes(), true);
         $record->exists = $model->exists;
         $sent = array_get($input, 'value');
         if (is_array($sent)) {
@@ -948,7 +948,7 @@ EOT;
     {
         $table = $table ?? $this->custom_table;
         $record = $table->getValueModel();
-        $record->setRawAttributes($model->getAttributes());
+        $record->setRawAttributes($model->getAttributes(), true);
         $record->exists = $model->exists;
         foreach (['parent_id', 'parent_type'] as $key) {
             if (array_key_exists($key, $input) && !is_array($input[$key])) {
