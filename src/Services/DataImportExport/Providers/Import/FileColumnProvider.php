@@ -222,6 +222,18 @@ class FileColumnProvider extends ProviderBase
     // @phpstan-ignore-next-line
     public function importData($dataAndModel)
     {
+        // the record and the row of its file together: a save that fails keeps the file before
+        return \ExmentDB::transaction(function () use ($dataAndModel) {
+            return $this->importFile($dataAndModel);
+        });
+    }
+
+    /**
+     * @param array<string, mixed> $dataAndModel
+     * @return mixed
+     */
+    protected function importFile($dataAndModel)
+    {
         $data = array_get($dataAndModel, 'data');
         $model = array_get($dataAndModel, 'model');
         $fileFullPath = array_get($dataAndModel, 'fileFullPath');
@@ -236,6 +248,7 @@ class FileColumnProvider extends ProviderBase
         // save file info
         $exmentfile = ExmentFile::storeAs(FileType::CUSTOM_VALUE_COLUMN, $file, $this->custom_table->table_name, $displayFileName)
             ->saveCustomValueAndColumn($model->id, $custom_column, $this->custom_table, !$custom_column->isMultipleEnabled());
+        \Exceedone\Exment\Services\UploadCleanup::watch($exmentfile);
         $path = path_join($this->custom_table->table_name, $exmentfile->local_filename);
 
         // set custom value

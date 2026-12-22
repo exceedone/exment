@@ -167,7 +167,13 @@ class File extends CustomItem
         $custom_table = $this->getCustomTable();
         $multiple = $this->isMultipleEnabled();
         $field->move($custom_table->table_name)
-        ->callableName(function ($file) use ($custom_table, $multiple) {
+        // the field itself deletes the file before while the save is still going on; it is deleted
+        // once the save has committed instead (ExmentFile::deleteReplaced, saveCustomValueAndColumn)
+        ->retainable()
+        ->callableName(function ($file, $field) use ($custom_table, $multiple) {
+            if (!$multiple) {
+                ExmentFile::deleteReplaced($field->original());
+            }
             return \Exment::setFileInfo($this, $file, FileType::CUSTOM_VALUE_COLUMN, $custom_table, !$multiple);
         })->fileIndex(function ($index, $file) {
             $file = ExmentFile::getData($file);
@@ -251,27 +257,29 @@ class File extends CustomItem
     public function deleteFile(string $del_key)
     {
         $del_column_name = $this->custom_column->column_name;
-        $field = $this->getAdminField();
 
         // get original value
-        $value = $this->getOriginalForDeleteFile();
-        $field->setOriginal($value);
-        $fileValue = array_get($value, $del_column_name);
-
-        $field->destroy($del_key); // delete file
-        ExmentFile::deleteFileInfo($del_key); // delete file table
+        $fileValue = array_get($this->getOriginalForDeleteFile(), $del_column_name);
 
         // updated value
         if (!$this->isMultipleEnabled()) {
+            $path = $fileValue;
             $updatedValue = null;
         } else {
+            $fileValue = $fileValue ?? [];
+            $path = array_get($fileValue, $del_key);
             array_forget($fileValue, $del_key);
             $updatedValue = array_values($fileValue);
         }
 
-        $this->custom_value->setValue($this->custom_column->column_name, $updatedValue)
-            ->remove_file_columns($del_column_name)
-            ->save();
+        // the record and the row of the file together; the file goes once they are committed
+        \ExmentDB::transaction(function () use ($del_column_name, $del_key, $path, $updatedValue) {
+            $this->custom_value->setValue($del_column_name, $updatedValue)
+                ->remove_file_columns($del_column_name)
+                ->save();
+            ExmentFile::deleteFileInfo($del_key);
+            ExmentFile::deleteReplaced($path);
+        });
     }
 
     /**

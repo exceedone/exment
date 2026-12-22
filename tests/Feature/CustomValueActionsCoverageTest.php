@@ -24,6 +24,7 @@ use Exceedone\Exment\Model\WorkflowAction;
 use Exceedone\Exment\Model\WorkflowStatus;
 use Exceedone\Exment\Model\WorkflowValue;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Form\Field;
 use Illuminate\Contracts\Foundation\Application;
@@ -47,6 +48,7 @@ use PHPUnit\Framework\Attributes\RequiresFunction;
 class CustomValueActionsCoverageTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL;
 
@@ -60,6 +62,7 @@ class CustomValueActionsCoverageTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         // saving a record, a comment or an attachment notifies the table's notify targets
