@@ -414,6 +414,10 @@ class System extends ModelBase
             static::$requestSession = [];
         } else {
             array_forget(static::$requestSession, $key);
+            // the rows a collection of all the records was made from (LazyRecords)
+            foreach ((array)$key as $k) {
+                unset(static::$requestSession[$k . static::LAZY_RECORDS_SUFFIX]);
+            }
         }
     }
 
@@ -515,6 +519,50 @@ class System extends ModelBase
 
         static::setRequestSession($key, $value);
         static::writeStore($key, $value);
+    }
+
+    /** After the key of all the records of a definition table: its rows (LazyRecords). */
+    public const LAZY_RECORDS_SUFFIX = '_lazy';
+
+    /**
+     * What the request has of all the records of a definition table: the collection (or null), and its
+     * rows (or null). Asked for each record looked up.
+     *
+     * @param string $key the key of the collection
+     * @return array{0: mixed, 1: LazyRecords|null}
+     */
+    public static function requestRecords(string $key): array
+    {
+        return [static::$requestSession[$key] ?? null, static::$requestSession[$key . static::LAZY_RECORDS_SUFFIX] ?? null];
+    }
+
+    /**
+     * The attributes of the models of a collection kept in the store (toCacheValue()), without making
+     * the models. Null when the store does not have it, or it is not a collection of models of the class.
+     *
+     * @param string $key
+     * @param string $class
+     * @return array{class: class-string<\Illuminate\Support\Collection<int|string, \Illuminate\Database\Eloquent\Model>>, rows: array<int|string, array<string, mixed>>}|null
+     */
+    public static function cachedModelRows(string $key, string $class): ?array
+    {
+        $value = static::store()->get(static::storeKey($key));
+        if (!is_array($value) || ($value[static::CACHE_MARKER] ?? null) !== 'collection' || !is_array($value['items'] ?? null)) {
+            return null;
+        }
+        $rows = [];
+        foreach ($value['items'] as $k => $item) {
+            if (!is_array($item) || ($item[static::CACHE_MARKER] ?? null) !== 'model' || ($item['class'] ?? null) !== $class
+                || !is_array($item['attributes'] ?? null) || !boolval($item['exists'] ?? true)) {
+                return null;
+            }
+            $rows[$k] = $item['attributes'];
+        }
+        $collectionClass = strval($value['class'] ?? '');
+        if (!is_a($collectionClass, \Illuminate\Support\Collection::class, true)) {
+            $collectionClass = \Illuminate\Support\Collection::class;
+        }
+        return ['class' => $collectionClass, 'rows' => $rows];
     }
 
     /** A value that the store does not keep (an object other than a model or a collection). */

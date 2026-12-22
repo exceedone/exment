@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Model\Traits;
 
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\LazyRecords;
 use Closure;
 
 trait UseRequestSessionTrait
@@ -122,12 +123,25 @@ trait UseRequestSessionTrait
     protected static function _recordsBy(string $func, array $fields, array $values)
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_ALL_RECORDS, self::getTableName());
-        $getRecords = function () {
-            return self::with([])->get();
+
+        // the rows are read, and only the records asked for are made models
+        $lazy = static::lazyRecords($func, $key);
+        if (isset($lazy) && $lazy->canIndex($fields)) {
+            return collect($lazy->find($fields, static::recordIndexValue(null, $fields, $values), function (array $row) use ($fields) {
+                $rowValues = [];
+                foreach ($fields as $field) {
+                    $rowValues[] = $row[$field] ?? null;
+                }
+                return static::recordIndexValue(null, $fields, $rowValues);
+            }));
+        }
+
+        $getRecords = function () use ($lazy) {
+            return isset($lazy) ? $lazy->all() : self::with([])->get();
         };
-        $records = $func === 'cache'
-            ? System::cache($key, $getRecords)
-            : System::requestSession($key, $getRecords);
+        $records = isset($lazy)
+            ? System::requestSession($key, $getRecords)
+            : ($func === 'cache' ? System::cache($key, $getRecords) : System::requestSession($key, $getRecords));
 
         $indexKey = static::class . '|' . implode('|', $fields);
         if (!isset(static::$recordIndexes[$indexKey]) || static::$recordIndexes[$indexKey][0] !== $records) {
@@ -140,6 +154,48 @@ trait UseRequestSessionTrait
 
         $valueKey = static::recordIndexValue(null, $fields, $values);
         return collect(static::$recordIndexes[$indexKey][1][$valueKey] ?? []);
+    }
+
+    /**
+     * The rows of all the records for this request, or null when the records are to be read as models: a
+     * model with relations always read with it, or a collection put in the request session by itself.
+     * Kept beside the collection of all the records (Define::SYSTEM_KEY_SESSION_ALL_RECORDS), and cleared
+     * with it (System::clearRequestSession()).
+     *
+     * @param string $func 'cache' or 'requestSession'
+     * @param string $key the key of the collection
+     * @param array<int|string, mixed> $with
+     */
+    protected static function lazyRecords(string $func, string $key, array $with = []): ?LazyRecords
+    {
+        [$records, $lazy] = System::requestRecords($key);
+        if (isset($records)) {
+            return isset($lazy) && $lazy->isAll($records) ? $lazy : null;
+        }
+        if (isset($lazy)) {
+            return $lazy;
+        }
+
+        if ($func === 'cache' && boolval(config('exment.use_cache', false))) {
+            // not in the store: read and kept as models, as before
+            $kept = System::cachedModelRows($key, static::class);
+            if (is_null($kept)) {
+                return null;
+            }
+            $lazy = new LazyRecords(new static(), $kept['rows'], $kept['class']);
+        } else {
+            $query = self::with($with);
+            if (count($query->getEagerLoads()) > 0 || \Illuminate\Database\Eloquent\Model::isAutomaticallyEagerLoadingRelationships()) {
+                return null;
+            }
+            $model = $query->newModelInstance();
+            $rows = $query->toBase()->get()->map(function ($row) {
+                return (array)$row;
+            })->all();
+            $lazy = new LazyRecords($model, $rows, get_class($model->newCollection()));
+        }
+        System::setRequestSession($key . System::LAZY_RECORDS_SUFFIX, $lazy);
+        return $lazy;
     }
 
     /**
@@ -230,9 +286,17 @@ trait UseRequestSessionTrait
         $getRecords = function () use ($with) {
             return self::with($with)->get();
         };
-        $records = $func === 'cache'
-            ? System::cache($key, $getRecords)
-            : System::requestSession($key, $getRecords);
+        $lazy = static::lazyRecords($func, $key, $with);
+        if (isset($lazy)) {
+            // the records found before by an index are the same objects in it
+            $records = System::requestSession($key, function () use ($lazy) {
+                return $lazy->all();
+            });
+        } else {
+            $records = $func === 'cache'
+                ? System::cache($key, $getRecords)
+                : System::requestSession($key, $getRecords);
+        }
 
         $collectFunc = $first ? 'first' : 'filter';
 

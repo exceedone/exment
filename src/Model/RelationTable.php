@@ -276,7 +276,10 @@ class RelationTable
         // * table_column > options > select_target_table is table id user selected.
 
         // get select tables custom columns.
-        $custom_columns = CustomColumn::allRecords()
+        // (found by their type: the other columns of the site are not read as models)
+        $custom_columns = collect(ColumnType::COLUMN_TYPE_SELECT_TABLE())->reduce(function ($columns, $column_type) {
+            return $columns->union(CustomColumn::recordsBy(['column_type'], [$column_type]));
+        }, collect())->sortKeys()
         ->filter(function ($custom_column) use ($custom_table, $options) {
             if (!ColumnType::isSelectTable($custom_column)) {
                 return false;
