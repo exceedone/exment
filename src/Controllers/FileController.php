@@ -221,10 +221,16 @@ class FileController extends AdminControllerBase
 
         $path = $data->path;
         $disk = null;
+        $type = null;
         try {
             $disk = Storage::disk(config('admin.upload.disk'));
             $timing->mark('fdisk');
-            $exists = $disk->exists($path);
+            if (static::signsUrls($disk)) {
+                $type = static::typeToSign($disk, $data, $browserCache && static::isPictureOfPage());
+                $exists = isset($type);
+            } else {
+                $exists = $disk->exists($path);
+            }
             $timing->mark('fexists');
         } catch (\Exception $e) {
             \Log::warning('FileController::downloadFile - storage check failed: ' . $e->getMessage(), ['path' => $path]);
@@ -239,7 +245,7 @@ class FileController extends AdminControllerBase
             return response('', 404);
         }
 
-        $type = $disk->mimeType($path);
+        $type = $type ?? $disk->mimeType($path);
         $timing->mark('ftype');
         // get page name
         $name = rawurlencode($data->filename);
@@ -264,9 +270,118 @@ class FileController extends AdminControllerBase
             // than the url lives, and without an ETag (a 304 would keep a url that ran out).
             // Before, every page asked again, and each asking read the storage twice.
             $response->headers->set('Cache-Control', 'private, max-age=' . static::redirectCacheSeconds());
+            // the redirect of a picture of a page is not used for a link to the same file: the
+            // storage was not asked whether the file is there (typeToSign())
+            $response->setVary('Sec-Fetch-Dest', false);
         }
 
         return $timing->send($response);
+    }
+
+    /**
+     * The signed url of a file: its address in the storage for a few minutes
+     * (exment.file_download_temporary_url_minutes), with its type, its name and whether it is shown
+     * or downloaded as in a download from here. Null when the disk does not sign urls (a local
+     * disk) or the file is not there: use the address of the file here (File::getUrl()) then.
+     *
+     * The rights are NOT checked here: call it only for a file the user may view
+     * (authorizeFileView()), and do not keep the url longer than redirectCacheSeconds().
+     *
+     * @param File $file
+     * @param bool $pictureOfPage for an <img>: the storage is not asked first for a picture with a
+     *   known extension (one request to it for each file otherwise). A picture that is not there is
+     *   then a broken image, so give the page the address here to fall back on.
+     */
+    public static function signedUrl(File $file, bool $pictureOfPage = false): ?string
+    {
+        try {
+            $disk = Storage::disk(config('admin.upload.disk'));
+            if (!static::signsUrls($disk)) {
+                return null;
+            }
+            $type = static::typeToSign($disk, $file, $pictureOfPage);
+            if (!isset($type)) {
+                return null;
+            }
+            $name = rawurlencode($file->filename);
+            return static::makeSignedUrl($disk, $file->path, $type, $name, static::isDispositionInline($name) ? 'inline' : 'attachment');
+        } catch (\Exception $e) {
+            \Log::warning('FileController::signedUrl - ' . $e->getMessage(), ['uuid' => $file->uuid]);
+            return null;
+        }
+    }
+
+    /**
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param string $type mime type
+     * @param string $name url encoded file name
+     * @param string $disposition "inline" or "attachment"
+     */
+    protected static function makeSignedUrl($disk, string $path, string $type, string $name, string $disposition): string
+    {
+        return $disk->temporaryUrl(
+            $path,
+            now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
+            // the storage keeps the file under its own key, so tell it the name to send
+            [
+                'ResponseContentType' => $type,
+                'ResponseContentDisposition' => "$disposition; filename*=UTF-8''$name",
+            ]
+        );
+    }
+
+    /**
+     * Whether a disk sends its files by signed urls of the storage (S3).
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     */
+    protected static function signsUrls($disk): bool
+    {
+        return !($disk->getAdapter() instanceof LocalFilesystemAdapter) && $disk->providesTemporaryUrls();
+    }
+
+    /** The pictures whose type is known from the extension: images that cannot have a script in them (not svg). */
+    protected const PICTURE_TYPES = [
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'bmp' => 'image/bmp',
+    ];
+
+    /**
+     * The type of a file in a storage that signs urls; null when the file is not there. The type
+     * tells both, in one request to the storage (it was asked twice, each time a request over the
+     * network). For a picture of a page it is not asked at all.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param File $file
+     */
+    protected static function typeToSign($disk, $file, bool $pictureOfPage): ?string
+    {
+        $extension = strtolower(pathinfo(strval($file->path), PATHINFO_EXTENSION));
+        if ($pictureOfPage && isset(static::PICTURE_TYPES[$extension])) {
+            return static::PICTURE_TYPES[$extension];
+        }
+        $type = $disk->mimeType($file->path);
+        if (is_string($type) && $type !== '') {
+            return $type;
+        }
+        // no type: not there, or there without one
+        return $disk->exists($file->path) ? 'application/octet-stream' : null;
+    }
+
+    /**
+     * Whether the browser asks for a picture inside a page (<img>). It says so itself
+     * (Sec-Fetch-Dest, on https). Nothing of the answer is shown but the picture; a link that is
+     * opened, a download, a script and a browser that does not say are not this, so a file that is
+     * not there answers them 404 from here, never a page of the storage.
+     */
+    protected static function isPictureOfPage(): bool
+    {
+        return strtolower(strval(request()->headers->get('Sec-Fetch-Dest'))) === 'image'
+            && strval(request()->query('stream')) !== '1';
     }
 
     /**
@@ -391,15 +506,7 @@ class FileController extends AdminControllerBase
         }
 
         if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
-            return redirect()->away($disk->temporaryUrl(
-                $path,
-                now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
-                // the storage keeps the file under its own key, so tell it the name to send
-                [
-                    'ResponseContentType' => $headers['Content-Type'],
-                    'ResponseContentDisposition' => $headers['Content-Disposition'],
-                ]
-            ));
+            return redirect()->away(static::makeSignedUrl($disk, $path, $headers['Content-Type'], $name, $disposition));
         }
 
         // let the browser show the progress, and allow the download to be resumed
