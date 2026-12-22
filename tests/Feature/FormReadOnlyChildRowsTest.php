@@ -547,4 +547,86 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
             $added->id => $this->sentPriceRow($added, $price, ['currency' => '300'], 1),
         ]));
     }
+
+    /**
+     * Save the page of a copy (create?copy_id=).
+     *
+     * @param array<int|string, array<string, mixed>> $rows
+     * @param array<string, mixed> $values
+     * @return array{0: float, 1: array<int, float>} the total and the results of the rows, as saved
+     */
+    protected function saveCopy(CustomValue $source, string $total, array $rows, array $values = []): array
+    {
+        $this->login();
+        System::clearRequestSession();
+        $max = $this->maxId($this->parent);
+        // the form first: a request that starts with "value" is read as a has-one relation
+        $this->post(admin_url('data/' . $this->parent->table_name), [
+            'formid' => $this->adminForm()->suuid,
+            'readonly_copy_id' => strval($source->id),
+            'value' => array_merge(['text' => 'copy', 'currency' => $total], $values),
+            $this->relation->getRelationName() => $rows,
+        ])->assertStatus(302);
+        System::clearRequestSession();
+        $made = $this->parent->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
+        $this->assertInstanceOf(CustomValue::class, $made, 'the copy was saved');
+        $this->assertSame('copy', $made->value['text']);
+        return [floatval($made->value['currency'] ?? 0), array_map(function ($row) {
+            return floatval($row->value['currency'] ?? 0);
+        }, $this->rowsOf(intval($made->id)))];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function copiedPriceRow(?CustomValue $from, int $price_id, string $decimal, string $result): array
+    {
+        return ['id' => isset($from) ? strval($from->id) : '', 'value' => ['text' => 'row', 'index_text' => strval($price_id), 'decimal' => $decimal, 'currency' => $result], '_remove_' => 0];
+    }
+
+    public function testACopyKeepsTheResultsOfItsRows(): void
+    {
+        [$source, $row, $price] = $this->rowWithAPrice();
+
+        // the page of the copy shows the row and the total of the record copied
+        $page = strval($this->get(admin_url('data/' . $this->parent->table_name . '/create?copy_id=' . $source->id))->assertOk()->getContent());
+        $name = preg_quote($this->relation->getRelationName() . '[' . $row->id . ']', '/');
+        $this->assertMatchesRegularExpression('/name="' . $name . '\[value\]\[currency\]" value="200"/', $page);
+        $this->assertMatchesRegularExpression('/name="' . $name . '\[id\]" value="' . $row->id . '"/', $page);
+
+        $this->assertEquals([200, [200]], $this->saveCopy($source, '200', [$row->id => $this->copiedPriceRow($row, $price, '2', '200')]));
+        $this->assertEquals([200, [200]], $this->saveCopy($source, '200.00', [$row->id => $this->copiedPriceRow($row, $price, '2.00', '200.00')]));
+    }
+
+    public function testARowOfACopyChangedOrAddedIsWorkedOut(): void
+    {
+        [$source, $row, $price, $other] = $this->rowWithAPrice();
+
+        // another number, another choice, and a row added with the numbers of the first one (the price of now)
+        $this->assertEquals([450, [450]], $this->saveCopy($source, '450', [$row->id => $this->copiedPriceRow($row, $price, '3', '450')]));
+        $this->assertEquals([60, [60]], $this->saveCopy($source, '60', [$row->id => $this->copiedPriceRow($row, $other, '2', '60')]));
+        $this->assertEquals([500, [200, 300]], $this->saveCopy($source, '500', [
+            $row->id => $this->copiedPriceRow($row, $price, '2', '200'),
+            'new_1' => $this->copiedPriceRow(null, $price, '2', '300'),
+        ]));
+    }
+
+    public function testAResultSentForARowOfACopyIsNotUsed(): void
+    {
+        [$source, $row, $price] = $this->rowWithAPrice();
+
+        // not the result of the row copied, the result with another number, and the result without a record copied
+        $this->assertEquals([300], $this->saveCopy($source, '1', [$row->id => $this->copiedPriceRow($row, $price, '2', '1')])[1]);
+        $this->assertEquals([450], $this->saveCopy($source, '200', [$row->id => $this->copiedPriceRow($row, $price, '3', '200')])[1]);
+        $this->assertEquals([300], $this->saveCopy($this->newParent('without rows'), '200', [$row->id => $this->copiedPriceRow($row, $price, '2', '200')])[1]);
+    }
+
+    public function testARowOfACopyReadsTheParent(): void
+    {
+        [$source, $line] = $this->rowWithANumberOfTheParent();
+        $row = ['id' => strval($line->id), 'value' => ['text' => 'row', 'decimal' => '2', 'currency' => '20'], '_remove_' => 0];
+
+        $this->assertEquals([20], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '15'])[1]);
+        $this->assertEquals([24], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '12'])[1]);
+    }
 }

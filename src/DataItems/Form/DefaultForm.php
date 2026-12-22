@@ -757,10 +757,19 @@ EOT;
                 }
 
                 if (count($calc) > 0 && isset($child_table)) {
+                    // a row of a copy has the id of the row it was copied from (a row added on the
+                    // page has none)
+                    $copied_row = null;
+                    if (!isset($child) && is_scalar($id) && strval($id) !== '') {
+                        $copied = $copied ?? $this->readOnlyCopiedRows($model, $relation_name);
+                        foreach ($copied as $source_row) {
+                            $copied_row = strval($source_row->id) === strval($id) ? $source_row : $copied_row;
+                        }
+                    }
                     if (!isset($parent_record)) {
                         $parent_record = $this->readOnlyParentRecord($model, $input);
                     }
-                    $row = $this->readOnlyCalcValues($child ?? $child_table->getValueModel(), $row, $calc, $child_table, $parent_record, $model);
+                    $row = $this->readOnlyCalcValues($child ?? $child_table->getValueModel(), $row, $calc, $child_table, $parent_record, $model->exists ? $model : $this->readOnlyCopySource($model), $copied_row);
                 }
                 $rows[$key] = $row;
             }
@@ -806,18 +815,30 @@ EOT;
      */
     protected function readOnlyCopiedRows($model, string $relation_name): array
     {
-        if ($model->exists || $this->isPublicForm()) {
-            return [];
-        }
-        $copy_id = request()->input('readonly_copy_id');
-        if (!is_string($copy_id) && !is_int($copy_id)) {
-            return [];
-        }
-        $source = getModelName($this->custom_table)::find($copy_id);
-        if (!isset($source) || $source->enableAccess() !== true || !method_exists($source, $relation_name)) {
+        $source = $this->readOnlyCopySource($model);
+        if (!isset($source) || !method_exists($source, $relation_name)) {
             return [];
         }
         return $source->$relation_name()->get()->all();
+    }
+
+    /**
+     * The record copied (create?copy_id=), when the form makes a new record from it and the user
+     * may see it.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     */
+    protected function readOnlyCopySource($model): ?CustomValue
+    {
+        if ($model->exists || $this->isPublicForm()) {
+            return null;
+        }
+        $copy_id = request()->input('readonly_copy_id');
+        if (!is_string($copy_id) && !is_int($copy_id)) {
+            return null;
+        }
+        $source = getModelName($this->custom_table)::find($copy_id);
+        return isset($source) && $source->enableAccess() === true ? $source : null;
     }
 
     /**
@@ -894,9 +915,11 @@ EOT;
      * @param CustomTable|null $table the table of the record, when it is not the one of the form (a child row)
      * @param CustomValue|null $parent the values of the parent, for a child row
      * @param \Illuminate\Database\Eloquent\Model|null $parent_before the parent before this save, for a child row
+     *   (a copy: the record copied)
+     * @param CustomValue|null $copied the row a new child row was copied from
      * @return array<mixed>
      */
-    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null, $parent_before = null): array
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, ?CustomTable $table = null, ?CustomValue $parent = null, $parent_before = null, ?CustomValue $copied = null): array
     {
         $table = $table ?? $this->custom_table;
         $record = $table->getValueModel();
@@ -915,11 +938,11 @@ EOT;
         }
 
         // the values the page showed when it was opened: the record's, or for a copy the ones of
-        // the record copied. Another new record has none
+        // the record (or the row) copied. Another new record has none
         if ($model->exists) {
             $start = $model->value;
         } else {
-            $start = isset($parent) ? [] : $this->readOnlyStartValues();
+            $start = isset($parent) ? ($copied->value ?? []) : $this->readOnlyStartValues();
         }
         $start = is_array($start) ? $start : [];
 
