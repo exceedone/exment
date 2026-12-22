@@ -16,7 +16,7 @@ try {
 }
 const skip = JSDOM ? false : 'jsdom is not installed (cd tests/js && npm ci)';
 
-const LIMIT = { vars: 10, parts: 12, size: 5000, recommended: 3000, textVars: 'too many :count :max :recommend', textSize: 'too large :size :max', help: 'https://example.com/m', helpText: 'manual' };
+const LIMIT = { vars: 10, parts: 12, size: 5000, files: 20, recommendedFiles: 50, textFiles: 'files :count :max :recommend', recommended: 3000, textVars: 'too many :count :max :recommend', textSize: 'too large :size :max', help: 'https://example.com/m', helpText: 'manual' };
 
 /**
  * A form with n fields, and what happens when it is sent.
@@ -64,6 +64,59 @@ test('files count as parts, and by their size', { skip }, () => {
     const files = (count) => Array.from({ length: count }, (x, i) => '<input type="file" name="file' + i + '">').join('');
     assert.equal(send({ n: 10, attributes: multipart, fields: files(2) }).sent.length, 1);
     assert.match(send({ n: 10, attributes: multipart, fields: files(3) }).told[0], /^too many 13 10 3000/);
+});
+
+/** The form sends n files with a content (an input of jsdom cannot be given a file). */
+const withFiles = (n) => (window) => {
+    const { FormData } = window;
+    window.FormData = function (form) {
+        const data = new FormData(form);
+        for (let i = 0; i < n; i++) {
+            data.append('chosen[]', new window.File(['x'], 'a' + i + '.txt'));
+        }
+        return data;
+    };
+};
+
+test('as many files as the server takes are sent, one more is not; an empty input is not a file', { skip }, () => {
+    const form = { n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }) };
+    const empty = Array.from({ length: 25 }, (x, i) => '<input type="file" name="row[' + i + '][file]">').join('');
+    assert.equal(send({ ...form, before: withFiles(20) }).sent.length, 1);
+    assert.equal(send({ ...form, before: withFiles(5), fields: empty }).sent.length, 1);
+    for (const [n, recommend] of [[21, 50], [25, 50], [100, 120]]) {
+        const { sent, told } = send({ ...form, before: withFiles(n), fields: empty });
+        assert.equal(sent.length, 0);
+        assert.match(told[0], new RegExp('^files ' + n + ' 20 ' + recommend + '<br>'));
+    }
+});
+
+/** Give an input files, as when they are chosen. */
+const choose = (window, input, n) => {
+    Object.defineProperty(input, 'files', { configurable: true, value: Array.from({ length: n }, (x, i) => new window.File(['x'], 'a' + i + '.txt')) });
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+};
+
+test('too many files are told when they are chosen, also in an input its plugin disabled meanwhile', { skip }, async () => {
+    const told = async (counts, attributes) => {
+        let notices = 0;
+        const fields = counts.map((n, i) => '<input type="file" name="row[' + i + '][file][]" multiple>').join('');
+        send({ n: 5, attributes, limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }), fields, before: (window, form) => {
+            form.querySelectorAll('[type=file]').forEach((input, i) => {
+                choose(window, input, counts[i]);
+                input.disabled = true;
+            });
+            // not the notice of the button, pressed after this
+            setTimeout(() => { window.toastr.error = () => notices++; }, 0);
+        } });
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        return notices > 0;
+    };
+    const post = 'method="post" enctype="multipart/form-data"';
+    assert.equal(await told([20], post), false);
+    assert.equal(await told([21], post), true);
+    assert.equal(await told([5, 5, 5, 5], post), false);
+    assert.equal(await told([5, 5, 5, 5, 5], post), true);
+    assert.equal(await told([21], 'method="get"'), false);
 });
 
 test('a form that is too large is not sent', { skip }, () => {

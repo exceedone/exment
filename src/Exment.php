@@ -176,10 +176,19 @@ class Exment
         }
         // the form of a record that exists, cut (max_input_vars): the field that says it is an update is
         // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
-        $isTooLarge = $exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException;
-        if ($isTooLarge || ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && \Exceedone\Exment\Services\InputCut::isCut($request))) {
-            $answer = function ($request) use ($isTooLarge) {
-                return $this->inputCutResponse($request, $isTooLarge ? \Exceedone\Exment\Services\InputCut::messageTooLarge($request) : null);
+        $message = null;
+        if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException) {
+            $message = function () use ($request) {
+                return \Exceedone\Exment\Services\InputCut::messageTooLarge($request);
+            };
+        } elseif ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && !is_null($cause = \Exceedone\Exment\Services\InputCut::cause($request))) {
+            $message = function () use ($request, $cause) {
+                return \Exceedone\Exment\Services\InputCut::message($request, $cause);
+            };
+        }
+        if (!is_null($message)) {
+            $answer = function ($request) use ($message) {
+                return $this->inputCutResponse($request, $message);
             };
             if ($this->isApiEndpoint()) {
                 return $answer($request);
@@ -300,16 +309,16 @@ class Exment
      * page (also through pjax) goes back with the message and what arrived.
      *
      * @param \Illuminate\Http\Request $request
-     * @param string|null $message null: it was cut (max_input_vars)
+     * @param \Closure(): string $message made when the language of the user is set
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
-    public function inputCutResponse($request, ?string $message = null)
+    public function inputCutResponse($request, \Closure $message)
     {
         $isApi = $this->isApiEndpoint();
         if (!$isApi) {
             $this->applyUserLocale($request);
         }
-        $message = $message ?? \Exceedone\Exment\Services\InputCut::message($request);
+        $message = $message();
         if ($isApi || (!$request->pjax() && ($request->ajax() || $request->expectsJson()))) {
             return response()->json(['result' => false, 'message' => $message, 'toastr' => $message, 'errors' => []], 413);
         }

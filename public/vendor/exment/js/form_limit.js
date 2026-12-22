@@ -1,7 +1,7 @@
 /**
- * A form, before it is sent: when it has more fields than the server reads at once (max_input_vars of PHP
- * drops the rest without an error), or is larger than it takes (post_max_size), it is not sent, and the
- * user is told what to do. The limits come with the page (window.exmentFormLimit) or with the first field
+ * A form, before it is sent: when it has more fields or files than the server reads at once (PHP drops the
+ * rest without an error: max_input_vars, max_file_uploads), or is larger than it takes (post_max_size), it
+ * is not sent, and the user is told what to do; about the files also when they are chosen. The limits come with the page (window.exmentFormLimit) or with the first field
  * of a public form (Services\InputCut); the server refuses a form that arrived cut by itself.
  */
 (function () {
@@ -21,15 +21,17 @@
     }
 
     /**
-     * How many fields, parts (with the files) and bytes the form sends.
+     * How many fields, files, parts (both) and bytes the form sends. An input without a file is not a file
+     * for PHP.
      */
     function measure(form, submitter) {
         var multipart = form.enctype === 'multipart/form-data';
-        var size = { fields: 0, parts: 0, bytes: 0 };
+        var size = { fields: 0, files: 0, parts: 0, bytes: 0 };
         var params = new URLSearchParams();
         fieldsOf(form, submitter).forEach(function (value, name) {
             size.parts++;
             if (typeof value !== 'string') {
+                size.files += value.name === '' ? 0 : 1;
                 size.bytes += (value.size || 0) + PART;
                 return;
             }
@@ -55,11 +57,30 @@
 
     var megabytes = function (bytes) { return String(Math.ceil(bytes / 104857.6) / 10); };
 
+    function tooManyFiles(form, count, limit) {
+        if (!(limit.files > 0) || form.enctype !== 'multipart/form-data' || count <= limit.files) {
+            return null;
+        }
+        var recommend = Math.max(limit.recommendedFiles, Math.ceil(count * 1.2 / 10) * 10);
+        return fill(limit.textFiles, { count: count, max: limit.files, recommend: recommend });
+    }
+
+    /** The file inputs of the form with files in them, also the ones their plugin disables while it reads them. */
+    function inputsWithFiles(form) {
+        return Array.prototype.filter.call(form.elements, function (input) {
+            return input.type === 'file' && input.name && input.files && input.files.length > 0;
+        });
+    }
+
     /**
      * What the user is told, or null when the form can be sent.
      */
     function problem(form, limit, submitter) {
         var size = measure(form, submitter);
+        var files = tooManyFiles(form, size.files, limit);
+        if (files !== null) {
+            return files;
+        }
         if (limit.vars > 0 && (size.fields > limit.vars || (form.enctype === 'multipart/form-data' && size.parts > limit.parts))) {
             var recommend = Math.max(limit.recommended, Math.ceil(size.parts * 1.2 / 1000) * 1000);
             return fill(limit.textVars, { count: size.parts, max: limit.vars, recommend: recommend });
@@ -90,21 +111,57 @@
         window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: true });
     }
 
+    /**
+     * The limits for this form: with the form (public forms) or the page. Null: none known, or a search.
+     */
+    function limitOf(form) {
+        if (!form || !form.querySelector || String(form.getAttribute('method')).toLowerCase() !== 'post') {
+            return null;
+        }
+        var begin = form.querySelector('input[name="' + BEGIN + '"]');
+        var own = begin ? begin.getAttribute('data-form-limit') : null;
+        return (own ? JSON.parse(own) : window.exmentFormLimit) || null;
+    }
+
+    // files chosen: told at once, not after everything was typed. Not an input that sends its files by
+    // itself (the attachments of a record)
+    function chosen(ev) {
+        var input = ev.target;
+        if (!input || input.type !== 'file') {
+            return;
+        }
+        var plugin = window.jQuery ? window.jQuery(input).data('fileinput') : null;
+        var limit = plugin && plugin.uploadUrl ? null : limitOf(input.form);
+        if (limit === null) {
+            return;
+        }
+        // after the plugin of the input looked at them: it may take none of them
+        setTimeout(function () {
+            if (!input.form) {
+                return;
+            }
+            var count = inputsWithFiles(input.form).reduce(function (sum, each) { return sum + each.files.length; }, 0);
+            var text = tooManyFiles(input.form, count, limit);
+            if (text !== null) {
+                tell(text, limit);
+            }
+        }, 100);
+    }
+    document.addEventListener('change', chosen, true);
+
     // before every other handler of the submit (the question, PJAX, the calculations)
     document.addEventListener('submit', function (ev) {
         var form = ev.target;
-        if (!form.querySelector || String(form.getAttribute('method')).toLowerCase() !== 'post') {
+        if (!form.querySelector) {
             return;
         }
-        var begin = form.querySelector('input[name="' + BEGIN + '"]');
         // the last field, also after the ones a script added
         var end = form.querySelector('input[name="' + END + '"]');
         if (end && form.lastElementChild !== end) {
             form.appendChild(end);
         }
-        var own = begin ? begin.getAttribute('data-form-limit') : null;
-        var limit = own ? JSON.parse(own) : window.exmentFormLimit;
-        if (!limit) {
+        var limit = limitOf(form);
+        if (limit === null) {
             return;
         }
         var text = problem(form, limit, ev.submitter);

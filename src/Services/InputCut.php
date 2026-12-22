@@ -9,6 +9,8 @@ use Illuminate\Http\Request;
  * without an error: rows, permissions or settings at the end of a large form were lost, and the rest was
  * saved. Such a request is refused as a whole (Middleware\RefuseCutInput), before anything is written.
  *
+ * The same for the files after max_file_uploads: they are dropped alone, every field arrives.
+ *
  * It is found by the number of fields sent, and in the form of the data by its last field: the form says
  * at its beginning (BEGIN) that it has one (END). A request without BEGIN (the API, another form) is
  * judged by the number only.
@@ -18,8 +20,15 @@ class InputCut
     public const BEGIN = '_exment_form';
     public const END = '_exment_end';
 
+    /** What was dropped (cause()). */
+    public const FIELDS = 'fields';
+    public const FILES = 'files';
+
     /** What the manual recommends for max_input_vars at least (SystemRequire\MaxInputVars). */
     public const RECOMMENDED = 3000;
+
+    /** What the user is told to ask for at least (max_file_uploads, 20 by default). */
+    public const RECOMMENDED_FILES = 50;
 
     /**
      * For the tests: another limit than the one of PHP.
@@ -46,6 +55,14 @@ class InputCut
     }
 
     /**
+     * How many files one request may have (max_file_uploads). 0: not known.
+     */
+    public static function filesLimit(): int
+    {
+        return max(0, intval(ini_get('max_file_uploads')));
+    }
+
+    /**
      * How many bytes one request may have (post_max_size). 0: no limit.
      */
     public static function sizeLimit(): int
@@ -60,51 +77,64 @@ class InputCut
      */
     public static function isCut(Request $request): bool
     {
+        return !is_null(static::cause($request));
+    }
+
+    /**
+     * What PHP dropped of the form that was sent: FIELDS, FILES, or null (nothing).
+     */
+    public static function cause(Request $request): ?string
+    {
         if (in_array($request->getRealMethod(), ['GET', 'HEAD', 'OPTIONS'], true)) {
-            return false;
+            return null;
         }
         $type = strtolower(strval($request->headers->get('CONTENT_TYPE')));
         $urlencoded = strpos($type, 'application/x-www-form-urlencoded') === 0;
         if (!$urlencoded && strpos($type, 'multipart/form-data') !== 0) {
-            return false;
+            return null;
+        }
+        // PHP keeps no copy of a multipart request, but it leaves a warning. First: without some of its
+        // files, a form has all its fields, also the last one
+        if (!$urlencoded && !is_null($cause = static::warning())) {
+            return $cause;
         }
 
         $input = $request->request->all();
         if (array_key_exists(static::BEGIN, $input)) {
             if (!array_key_exists(static::END, $input)) {
-                return true;
+                return static::FIELDS;
             }
-            // the last one arrived (form_limit.js puts it at the end), so nothing was dropped
+            // the last one arrived (form_limit.js puts it at the end), so no field was dropped
             if (array_key_last($input) === static::END) {
-                return false;
+                return null;
             }
         }
 
         $limit = static::limit();
         if ($limit <= 0) {
-            return false;
+            return null;
         }
         // as it was sent: the exact number
         if ($urlencoded) {
-            return static::sentFields($request) > $limit;
-        }
-        // PHP keeps no copy of a multipart request, but it leaves a warning
-        if (static::hasWarning()) {
-            return true;
+            return static::sentFields($request) > $limit ? static::FIELDS : null;
         }
         // as many as PHP reads: it was cut, or is just as large as it may be
         $count = 0;
         array_walk_recursive($input, function () use (&$count) {
             $count++;
         });
-        return $count >= $limit;
+        return $count >= $limit ? static::FIELDS : null;
     }
 
     /**
      * What the user is told: nothing was saved, and what to do.
      */
-    public static function message(Request $request): string
+    public static function message(Request $request, string $cause = self::FIELDS): string
     {
+        if ($cause === static::FILES) {
+            $limit = static::filesLimit();
+            return exmtrans('error.input_files_cut', ['max' => $limit, 'recommend' => static::recommendFiles($limit + 1)]);
+        }
         $limit = static::limit();
         return exmtrans('error.input_cut', ['max' => $limit, 'recommend' => static::recommend(max(static::sentFields($request), $limit + 1))]);
     }
@@ -126,6 +156,14 @@ class InputCut
     public static function recommend(int $fields): int
     {
         return max(static::RECOMMENDED, intval(ceil($fields * 1.2 / 1000)) * 1000);
+    }
+
+    /**
+     * The value for max_file_uploads that is enough for this number of files, with some room.
+     */
+    public static function recommendFiles(int $files): int
+    {
+        return max(static::RECOMMENDED_FILES, intval(ceil($files * 1.2 / 10)) * 10);
     }
 
     /**
@@ -181,8 +219,11 @@ class InputCut
             'vars' => static::limit(),
             'parts' => static::partsLimit(),
             'size' => static::sizeLimit(),
+            'files' => static::filesLimit(),
             'recommended' => static::RECOMMENDED,
+            'recommendedFiles' => static::RECOMMENDED_FILES,
             'textVars' => exmtrans('error.input_too_many', $names),
+            'textFiles' => exmtrans('error.input_too_many_files', $names),
             'textSize' => exmtrans('error.input_too_large', $names),
             'help' => \Exment::isPublicFormEndpoint() ? null : getManualUrl('additional_php_ini'),
             'helpText' => exmtrans('common.manual'),
@@ -200,19 +241,25 @@ class InputCut
     }
 
     /**
-     * Whether PHP says that it dropped a part of this request (the warning of its start, kept for
-     * error_get_last() also when it is not shown). A name sent twice counts once in what arrived, so the
-     * number alone does not tell it.
+     * What PHP says that it dropped of this request (the warning of its start, kept for error_get_last()
+     * also when it is not shown). A name sent twice counts once in what arrived, so the number alone does
+     * not tell it, and nothing else tells that files are missing.
      */
-    protected static function hasWarning(): bool
+    protected static function warning(): ?string
     {
         $error = error_get_last();
-        if (!is_array($error) || !preg_match('/Input variables exceeded|Multipart body parts limit exceeded/', strval($error['message']))) {
-            return false;
+        $message = is_array($error) ? strval($error['message']) : '';
+        $cause = null;
+        if (preg_match('/Input variables exceeded|Multipart body parts limit exceeded/', $message)) {
+            $cause = static::FIELDS;
+        } elseif (strpos($message, 'Maximum number of allowable file uploads') !== false) {
+            $cause = static::FILES;
         }
-        // for this request only, also when one process runs many
-        error_clear_last();
-        return true;
+        if (!is_null($cause)) {
+            // for this request only, also when one process runs many
+            error_clear_last();
+        }
+        return $cause;
     }
 
     /**
