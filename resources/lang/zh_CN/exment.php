@@ -288,6 +288,7 @@ return [
         'expired_error' => '页面已过期。请刷新页面。',
         'expired_error_reinput' => '页面已过期。给您带来不便，敬请谅解，请重新输入。',
         'lazy_relation_load_failed' => '加载关联数据失败。请重试。',
+        'calc_not_ended' => '计算尚未完成。请确认金额后再次点击保存。',
         'maintenance' => '网站当前正在维护中。此页面主要在 Exment 更新期间显示。<br />※如果此页面一直显示，请按照以下 URL 中的步骤解除维护。',
         'maintenance_id' => '解除维护模式',
         'check_error_log' => '错误详情已输出到日志文件。请联系管理员。',

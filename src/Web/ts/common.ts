@@ -1012,7 +1012,7 @@ namespace Exment {
                             'X-CSRF-TOKEN': $('[name="_token"]').val() as string
                         }
                     });
-                    $.ajax({
+                    const request = $.ajax({
                         url: getitem.uri,
                         type: 'POST',
                         data: send_data,
@@ -1030,6 +1030,7 @@ namespace Exment {
                             console.log(data);
                             $d.reject();
                         });
+                    WebApi.track(request);
                 }
             }
 
