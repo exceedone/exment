@@ -46,7 +46,7 @@ function callJkanban(){
           handleClass         : "item_handle",
           customCssHandler    : "drag_handler",
           customCssIconHandler: "drag_handler_icon",
-          customHandler       : "<div><span class='kanban-item-text'>%s</span><span class='kanban-item-icon'><a href='javascript::void(0);'><i class='fa fa-external-link'></i></a><i class='fa fa-arrows item_handle'></i></span></div>"
+          customHandler       : "<div><span class='kanban-item-text'>%s</span><span class='kanban-item-icon'><a href='javascript:void(0);'><i class='fa fa-external-link'></i></a><i class='fa fa-arrows item_handle'></i></span></div>"
       },
       
       click            : function (el) {
