@@ -54,6 +54,7 @@ on:
           - pr-physonly
           - physonly
           - physonly-storage
+          - physonly-rest
 
 env:
   DOCKER_EXMENT_REPOSITORY: exceedone/docker-exment
@@ -138,7 +139,7 @@ jobs:
           storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           scope = os.environ.get('SCOPE') or ('full' if full else 'pr')
-          if scope in ('pr-physonly', 'physonly', 'physonly-storage'):
+          if scope in ('pr-physonly', 'physonly', 'physonly-storage', 'physonly-rest'):
               full = False
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -196,12 +197,18 @@ jobs:
               add('default', default, 'mysql', 'skeleton')
           if changed is not None:
               print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}")
-          if scope in ('physonly', 'physonly-storage'):
+          if scope in ('physonly', 'physonly-storage', 'physonly-rest'):
               jobs = []
           # survey: the storage tests on tables made as a new site makes them (EXMENT_STORAGE_PHYSICAL_ONLY=1)
           if scope == 'physonly-storage':
               for i in range(1, storage_parts + 1):
                   add('default', default, 'mysql', f'physonly-storage-{i}')
+          # survey: unit and browser on physical-only tables, the storage tests of a new site on MariaDB
+          if scope == 'physonly-rest':
+              add('default', default, 'mysql', 'physonly-unit')
+              add('default', default, 'mysql', 'physonly-browser')
+              for i in range(1, storage_parts + 1):
+                  add('default', default, 'mariadb', f'physonly-storage-{i}')
           # physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1): every custom table the tests create keeps no JSON copy of
           # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts, on MySQL
           # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
@@ -382,7 +389,7 @@ jobs:
       # options it refuses, the request it sends, the answer it reads). Added here only, in no lock;
       # its discovery plugin is not needed (Guzzle is there).
       - name: The package of the AI for the unit tests (anthropic-ai/sdk)
-        if: matrix.test == 'unit'
+        if: matrix.test == 'unit' || matrix.test == 'physonly-unit'
         working-directory: docker-exment
         env:
           ANTHROPIC_SDK_VERSION: '^1.20'
@@ -464,14 +471,15 @@ jobs:
           fi
 
       - name: PHPUnit Test
-        if: matrix.test == 'unit' || matrix.test == 'browser'
+        if: endsWith(matrix.test, 'unit') || endsWith(matrix.test, 'browser')
         working-directory: docker-exment
         # A test that ends the process (exit in the code it calls) stops PHPUnit with code 0 and
         # no summary, so the job looked green with half of the tests not run. The job now also
         # needs the last lines of PHPUnit ("OK (...)" or "Tests: ...").
         run: |
           set -o pipefail
-          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run exment:test:${{ matrix.test }} 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          suite="${{ matrix.test }}"; suite="${suite##*-}"
+          docker compose -f docker-compose.yml exec -T ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_TEST_FORCE_PHYSICAL_ONLY=1' || '' }} -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run "exment:test:$suite" 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
