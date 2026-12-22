@@ -162,7 +162,7 @@ class StudioAppController extends Controller
             ->where(function ($query) use ($columns, $value) {
                 foreach ($columns as $column) {
                     $query->orWhere(function ($query) use ($column, $value) {
-                        KeyLookup::where($query, $column, $column->getQueryKey(), $value);
+                        KeyLookup::where($query, $column, $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $value);
                     });
                 }
             })
