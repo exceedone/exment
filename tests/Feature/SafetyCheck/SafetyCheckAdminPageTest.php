@@ -425,4 +425,55 @@ class SafetyCheckAdminPageTest extends FeatureTestBase
         $fresh = $this->freshEvent($event->id);
         $this->assertEquals('closed', $fresh->getValue('event_status'));
     }
+
+    /**
+     * The search box and the sort of the list, with the search index of the subject and of the status on (as installed) and
+     * turned off by an administrator: only what is searched is listed. On a table with typed columns only the key of a
+     * text without the index has a COLLATE, whose blanks do not come back in the name of a field.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testTheSearchAndTheSortWorkWithAndWithoutTheSearchIndex(bool $indexed): void
+    {
+        if (!$indexed) {
+            foreach (['title', 'event_status', 'trigger_type'] as $name) {
+                $column = \Exceedone\Exment\Model\CustomColumn::getEloquent($name, 'safety_check_event');
+                $this->assertInstanceOf(\Exceedone\Exment\Model\CustomColumn::class, $column);
+                // the setting alone: the save would run DDL, which ends the transaction of the test
+                \Illuminate\Support\Facades\DB::table('custom_columns')->where('id', $column->id)->update(['options' => json_encode(array_merge((array)$column->options, ['index_enabled' => '0']))]);
+            }
+            System::clearCache();
+            System::clearRequestSession();
+        }
+        $this->createEvent(['title' => 'Quake one']);
+        $this->createEvent(['title' => 'Quake two', 'event_status' => SafetyCheckDefine::EVENT_CLOSED]);
+        $this->createEvent(['title' => 'Flood']);
+        $listed = function (string $query): array {
+            System::clearRequestSession();
+            $html = strval($this->get('admin/safety_check?' . $query)->assertOk()->getContent());
+            preg_match_all('/Quake one|Quake two|Flood/', strval(preg_replace('/<(input|option)[^>]*>/', '', $html)), $m);
+            return array_values(array_unique($m[0]));
+        };
+        $this->assertSame(['Flood', 'Quake two', 'Quake one'], $listed(''));
+
+        // the fields as the page names them, sent as a browser sends them
+        $html = strval($this->get('admin/safety_check')->assertOk()->getContent());
+        $field = function (string $pattern) use ($html): string {
+            $this->assertSame(1, preg_match($pattern, $html, $m), $pattern);
+            return html_entity_decode($m[1]);
+        };
+        $label = preg_quote(exmtrans('safety.col_title'), '/');
+        $title = $field('/<input[^>]*placeholder="' . $label . '"[^>]*name="([^"]+)"/');
+        $status = $field('/<select[^>]*name="([^"]+)"[^>]*>(?:(?!<\/select>).)*value="' . SafetyCheckDefine::EVENT_CLOSED . '"/s');
+        $this->assertSame(['Quake two', 'Quake one'], $listed(http_build_query([$title => 'Quake'])));
+        $this->assertSame(['Quake two'], $listed(http_build_query([$status => SafetyCheckDefine::EVENT_CLOSED])));
+        $this->assertSame([], $listed(http_build_query([$title => 'no such subject'])));
+
+        // the sort of the subject: the link of its header
+        preg_match_all('/href="[^"]*\?([^"]*_sort[^"]*)"/', $html, $links);
+        $this->assertNotEmpty($links[1]);
+        parse_str(html_entity_decode($links[1][0]), $sort);
+        $this->assertSame(['Flood', 'Quake one', 'Quake two'], $listed(http_build_query(['_sort' => ['type' => 'asc'] + $sort['_sort']])));
+        $this->assertSame(['Quake two', 'Quake one', 'Flood'], $listed(http_build_query(['_sort' => ['type' => 'desc'] + $sort['_sort']])));
+    }
 }
