@@ -658,7 +658,7 @@ class StorageValuePathTest extends FeatureTestBase
                         $this->assertSame('only', $kind, "$label: " . $ex->getMessage());
                         $this->assertStringContainsString($table->table_name, $ex->getMessage());
                         $this->assertStringContainsString('code', $ex->getMessage());
-                        $this->assertStringContainsString('value->column', $ex->getMessage());
+                        $this->assertStringContainsString("update(['value->", $ex->getMessage());
                     }
                     $after = $this->shown($table);
                     $this->assertSame($kind === 'only' ? $before[1]['text'] : 'changed', $after[1]['text'], "$label ($kind)");
@@ -700,7 +700,8 @@ class StorageValuePathTest extends FeatureTestBase
                     $query->update(['value' => $without($name)]);
                     $this->fail("$name of the row $id: refused");
                 } catch (StorageConversionException $ex) {
-                    $this->assertStringContainsString("leaves out $name", $ex->getMessage());
+                    $this->assertContains($name, $ex->details()['missing'] ?? []);
+                    $this->assertStringContainsString('null', $ex->reason());
                 }
             }
             $this->assertEquals($before, $this->shown($table));
@@ -916,7 +917,7 @@ class StorageValuePathTest extends FeatureTestBase
             DB::table($db)->where('parent_id', 5)->orWhere('id', 1)->update(['value' => '{"text":"x"}']);
             $this->fail('refused');
         } catch (StorageConversionException $ex) {
-            $this->assertStringContainsString('(row 1)', $ex->getMessage());
+            $this->assertSame('1', $ex->details()['id'] ?? null);
         }
         $this->assertEquals($before, $this->shown($table));
         $this->assertSame(700, DB::table($db)->where('parent_id', 5)->orWhere('id', 7)->where('parent_id', 5)->update(['value' => '{"text":"x"}']));
@@ -930,7 +931,7 @@ class StorageValuePathTest extends FeatureTestBase
             DB::table($db)->whereIn('id', [1, 7])->orderBy('id')->limit(1)->update(['value' => '{"text":"first"}']);
             $this->fail('refused');
         } catch (StorageConversionException $ex) {
-            $this->assertStringContainsString('(row 1)', $ex->getMessage());
+            $this->assertSame('1', $ex->details()['id'] ?? null);
         }
     }
 

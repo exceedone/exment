@@ -8255,6 +8255,7 @@ IPアドレス: :ip
         'message_unavailable' => '変換の実行は現在利用できないため、操作は実行されませんでした。',
         'message_refused' => '操作は拒否されました。',
         'message_row_changed_outside' => 'テーブル :table のデータ（ID :id）は保存できません。:columns の値が Exment の外（SQL やプログラム）で変えられていて、画面に出ている値と違います。保存するとその変更を上書きしてしまうため、保存していません。',
+        'message_value_lacks_columns' => 'value に :columns のキーがありません。ID :id の行には値が入っているので、まちがって空にしないように、書きこみを止めました。空にするときは、キーに null を入れてください。残すときは、変える列だけを書いてください：update([\'value->列の名前\' => ...])、または $table->getValueModel(:id)->setValue(\'列の名前\', ...)->save()。自分で書いた SQL（DB::select）で読んだ value には、これらの列が入っていません。DB::table() かモデルで読んでください。',
         'message_row_changed_outside_repair' => 'システム管理者に、どちらの値が正しいかを決めて、サーバーで次のコマンドを実行するよう頼んでください：php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run（画面に出ている値を残す）または --take=json（変えられた値を使う）。結果を確かめたら、--dry-run を外して実行します。',
         'cells_repaired_short' => '値を修復しました（exment:storage-clean --repair）',
         'message_cancelled' => '変換を中止しました。テーブルは「物理列準備済み」になりました（読み書きは JSON のままで、データは失われません）。まだ JSON には戻っていません。JSON に戻すには、1「ステージングデータを削除する」を行い、終わってから 2「物理列を削除してJSONに戻す」を行ってください。',
