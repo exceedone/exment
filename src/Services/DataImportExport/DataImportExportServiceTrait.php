@@ -235,8 +235,12 @@ trait DataImportExportServiceTrait
      */
     protected function checkExportSize($exportAction, FormatBase $formatObj): void
     {
+        ExportMemory::end();
         if (!in_array($formatObj->getFormat(), ['xlsx', 'excel'], true)) {
             return;
+        }
+        if (!($formatObj instanceof SpOut)) {
+            ExportMemory::start();
         }
         if (!is_object($exportAction) || !method_exists($exportAction, 'estimateSize')) {
             return;
@@ -514,6 +518,7 @@ trait DataImportExportServiceTrait
 
         /** @phpstan-ignore-next-line */
         $formatObj->saveAsFile($options['dirpath'], $files);
+        ExportMemory::end();
 
         return [
             'status' => 0,

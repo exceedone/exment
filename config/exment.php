@@ -1356,8 +1356,8 @@ return [
     | that is sure to stop is refused. What a site can export depends on its data; with
     | memory_limit 1G about 1,500,000 cells of numbers and choices (32,000 rows x 47
     | columns), or 650,000 cells of texts of 200 characters. An export that stops on the
-    | memory limit all the same: raise memory_limit, or set a smaller number here so that
-    | the user is told to use CSV. No memory limit: no limit. A number: that many cells.
+    | memory limit all the same (the user is told to use CSV): raise memory_limit, or set a
+    | smaller number here so that it is not started. No memory limit: no limit. A number: that many cells.
     | 0: no limit. More than 1,048,576 rows (the most a sheet of Excel holds) are never
     | exported as xlsx.
     |

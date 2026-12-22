@@ -267,8 +267,15 @@ class Exment
             // parameters, the view kept) with the message, also when the URL was opened directly (no referer)
             if ($exception instanceof \Exceedone\Exment\Exceptions\ExportTooLargeException) {
                 admin_toastr($exception->getMessage(), 'error', ['timeOut' => 20000]);
-                $query = array_diff_key($request->query(), array_flip(['_export_', 'action', 'format', 'temp', 'add_comment', 'timezone', 'plugin_uuid', '_pjax']));
-                return redirect($request->url() . (count($query) > 0 ? '?' . http_build_query($query) : ''));
+                return redirect($this->urlWithoutExport($request));
+            }
+
+            // the memory ran out while an xlsx export was made: the list with the message too. PHP is ending, so the
+            // session is saved here
+            if (!is_null($message = \Exceedone\Exment\Services\DataImportExport\ExportMemory::message($exception))) {
+                admin_toastr($message, 'error', ['timeOut' => 20000]);
+                session()->save();
+                return redirect($this->urlWithoutExport($request));
             }
 
             // a refusal for the user (ErrorCode::ERROR_CODE_VALIDATION_FAILED): its message, back
@@ -293,6 +300,17 @@ class Exment
             // @phpstan-ignore-next-line
             return $callback($request, $exception);
         }
+    }
+
+    /**
+     * The list an export was started from: its URL without the parameters of the export.
+     *
+     * @param \Illuminate\Http\Request $request
+     */
+    protected function urlWithoutExport($request): string
+    {
+        $query = array_diff_key($request->query(), array_flip(['_export_', 'action', 'format', 'temp', 'add_comment', 'timezone', 'plugin_uuid', '_pjax']));
+        return $request->url() . (count($query) > 0 ? '?' . http_build_query($query) : '');
     }
 
     /**
