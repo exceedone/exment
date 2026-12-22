@@ -1709,6 +1709,13 @@ return [
         ],
     ],
     'plugin' => [
+        'value_notice' => [
+            'title' => 'Plugin ":plugin" có thể không tìm thấy giá trị của một số bảng',
+            'code' => 'Có mã đọc hoặc ghi giá trị bằng SQL tự viết hoặc đọc thẳng từ JSON: :places',
+            'tables' => 'Plugin dùng các bảng chỉ lưu giá trị trong cột nhưng chưa khai báo là có hỗ trợ. Hãy hỏi tác giả xem plugin có dùng được với các bảng này không: :tables',
+            'seen' => 'Tại :place, plugin đã tìm cột ":column" của bảng ":table" trong JSON của các dòng. Bảng này chỉ lưu cột đó dưới dạng cột, nên trong JSON không có giá trị.',
+            'todo' => 'Với bảng chỉ lưu giá trị trong cột (mặc định của bảng mới từ 8.0), cách viết này không tìm thấy giá trị. Việc ghi bằng biểu thức SQL như increment() sẽ bị từ chối, kể cả với bảng đã chuyển sang cột. Plugin có thể dùng getValue(), setValue(), findValue() hoặc getQueryKey(). Hãy hỏi tác giả của plugin.',
+        ],
         'database_ex' => [
             'header' => 'Cơ sở dữ liệu bên ngoài',
             'driver' => 'Loại cơ sở dữ liệu',

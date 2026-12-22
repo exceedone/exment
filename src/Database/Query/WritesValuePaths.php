@@ -7,7 +7,7 @@ use Exceedone\Exment\Services\Storage\ValuePath;
 /**
  * The writes of a query that name a single-valued column by its JSON path (`update(['value->code' => 'A-1'])`), or give
  * the whole `value` as a JSON text, on a table with typed columns: written to the typed columns too, and to the JSON when
- * the table keeps the copy there (ValuePath). Every other write is the one of Laravel. An upsert is not looked at.
+ * the table keeps the copy there (ValuePath). Every other write is the one of Laravel.
  *
  * @mixin \Illuminate\Database\Query\Builder
  */
@@ -52,6 +52,24 @@ trait WritesValuePaths
     public function insertGetId(array $values, $sequence = null)
     {
         return $this->insertSplit($values, fn (array $row) => parent::insertGetId($row, $sequence));
+    }
+
+    /**
+     * An upsert goes to the database as it is given. A plugin that gives the whole `value` of a table without the copy
+     * is told of (PluginValueNotices).
+     *
+     * @param array<mixed> $values
+     * @param array<int, string>|string $uniqueBy
+     * @param array<mixed>|null $update
+     * @return int
+     */
+    public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
+    {
+        if (is_string($this->from) && str_starts_with($this->from, 'exm__')) {
+            ValuePath::noticeUpsert($this, $values);
+        }
+        /** @phpstan-ignore argument.type (the arguments of the caller) */
+        return parent::upsert($values, $uniqueBy, $update);
     }
 
     /**

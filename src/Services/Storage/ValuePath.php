@@ -626,6 +626,29 @@ final class ValuePath
     }
 
     /**
+     * An upsert is not split: the keys of the rows decide row by row what is written. Told of when it would put a
+     * single-valued column into the JSON.
+     *
+     * @param array<mixed> $values one row, or a list of rows
+     */
+    public static function noticeUpsert(Builder $query, array $values): void
+    {
+        $table = is_string($query->from) ? static::withoutCopy($query->from) : null;
+        if ($table === null || StorageBulkWrite::isRunning($table)) {
+            return;
+        }
+        foreach (is_array(reset($values)) ? $values : [$values] as $row) {
+            $json = is_array($row) && is_string($row['value'] ?? null) ? Projection::decode($row['value']) : null;
+            foreach (array_column(Projection::plan($table), 1) as $name) {
+                if (array_key_exists($name, $json ?? [])) {
+                    PluginValueNotices::tell($table, $name);
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
      * Run a translated write under the storage write protocol (StorageBulkWrite::run): the table is read again with a
      * lock, and a table changed to JSON since gets the write as it was given.
      *
