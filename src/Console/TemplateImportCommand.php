@@ -37,6 +37,9 @@ class TemplateImportCommand extends Command
             return self::FAILURE;
         }
 
+        if (!is_null($wait = \Exceedone\Exment\Services\Storage\AlterWaitNotice::templateMessage())) {
+            $this->warn($wait);
+        }
         $importer = (new TemplateImporter())->withPlugins(boolval($this->option('with-plugins')), true);
         try {
             $importer->uploadTemplate(new UploadedFile($path, basename($path), 'application/zip', null, true));
