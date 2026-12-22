@@ -249,6 +249,12 @@ return [
         'file_deleted' => '(gelöscht)',
     ],
     'error' => [
+        'input_cut' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Felder auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
+        'input_cut_kept' => 'Das Ende Ihrer Eingaben kann auf dieser Seite fehlen.',
+        'input_too_many' => 'Es sind zu viele Felder, daher wurde noch nichts gespeichert (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
+        'input_too_large' => 'Das Formular ist zu groß, daher wurde noch nichts gespeichert (etwa :size MB, dieser Server nimmt höchstens :max MB auf einmal an). Verwenden Sie kleinere Dateien oder speichern Sie in mehreren Schritten. Die Grenze ist post_max_size von PHP.',
+        'input_files_cut' => 'Einige Dateien sind nicht angekommen, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Dateien auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen. Bitte wählen Sie die Dateien erneut aus.',
+        'input_too_many_files' => 'Es sind zu viele Dateien, so kann nicht gespeichert werden (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
         'header' => 'Ein Fehler ist aufgetreten',
         'description' => 'Ein Fehler ist aufgetreten. Bitte prüfen Sie den Inhalt des Fehlers.',

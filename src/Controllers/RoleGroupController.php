@@ -562,6 +562,11 @@ class RoleGroupController extends AdminControllerBase
                 }
 
                 foreach ($requestItems as $requestItem) {
+                    // the page always sends the permissions, also none (an empty one, checkboxtable.blade.php):
+                    // not there, they were lost on the way, and the saved ones stay
+                    if (!array_has($requestItem, 'permissions')) {
+                        continue;
+                    }
                     $relation = [
                         // @phpstan-ignore-next-line
                         'role_group_id' => $role_group->id,

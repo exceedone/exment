@@ -249,6 +249,12 @@ return [
         'file_deleted' => '(삭제됨)',
     ],
     'error' => [
+        'input_cut' => '폼이 도중에 잘려 도착하여 아무것도 저장하지 않았습니다(이 서버가 한 번에 받을 수 있는 항목은 최대 :max개). 행을 줄여 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_input_vars를 :recommend 이상으로 하도록 요청해 주십시오.',
+        'input_cut_kept' => '이 화면에는 입력한 내용의 끝부분이 빠져 있을 수 있습니다.',
+        'input_too_many' => '항목이 너무 많아 아직 저장하지 않았습니다(이 화면은 :count개, 이 서버가 한 번에 받을 수 있는 것은 최대 :max개). 행을 줄여 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_input_vars를 :recommend 이상으로 하도록 요청해 주십시오.',
+        'input_too_large' => '보낼 내용이 너무 커서 아직 저장하지 않았습니다(약 :size MB, 이 서버가 한 번에 받을 수 있는 것은 최대 :max MB). 파일을 줄이거나 여러 번 나누어 저장해 주십시오. 상한은 PHP 설정 post_max_size입니다.',
+        'input_files_cut' => '일부 파일이 도착하지 않아 아무것도 저장하지 않았습니다(이 서버가 한 번에 받을 수 있는 파일은 최대 :max개). 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_file_uploads를 :recommend 이상으로 하도록 요청해 주십시오. 파일은 다시 선택해 주십시오.',
+        'input_too_many_files' => '파일이 너무 많아 이대로는 저장할 수 없습니다(이 화면은 :count개, 이 서버가 한 번에 받을 수 있는 것은 최대 :max개). 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_file_uploads를 :recommend 이상으로 하도록 요청해 주십시오.',
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
         'header' => '오류가 발생했습니다',
         'description' => '오류가 발생했습니다. 오류 내용을 확인하십시오.',

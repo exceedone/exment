@@ -1,0 +1,220 @@
+/**
+ * A form, before it is sent: when it has more fields or files than the server reads at once (PHP drops the
+ * rest without an error: max_input_vars, max_file_uploads), or is larger than it takes (post_max_size), it
+ * is not sent, and the user is told what to do; about the files also when they are chosen. The limits come with the page (window.exmentFormLimit) or with the first field
+ * of a public form (Services\InputCut); the server refuses a form that arrived cut by itself.
+ */
+(function () {
+    'use strict';
+
+    var BEGIN = '_exment_form';
+    var END = '_exment_end';
+    // what a file or a field needs besides its content, in a form with files
+    var PART = 200;
+
+    function fieldsOf(form, submitter) {
+        try {
+            return new FormData(form, submitter || undefined);
+        } catch (e) {
+            return new FormData(form);
+        }
+    }
+
+    /**
+     * How many fields, files, parts (both) and bytes the form sends. An input without a file is not a file
+     * for PHP.
+     */
+    function measure(form, submitter) {
+        var multipart = form.enctype === 'multipart/form-data';
+        var size = { fields: 0, files: 0, parts: 0, bytes: 0 };
+        var params = new URLSearchParams();
+        fieldsOf(form, submitter).forEach(function (value, name) {
+            size.parts++;
+            if (typeof value !== 'string') {
+                size.files += value.name === '' ? 0 : 1;
+                size.bytes += (value.size || 0) + PART;
+                return;
+            }
+            size.fields++;
+            if (multipart) {
+                size.bytes += value.length + PART;
+            } else {
+                params.append(name, value);
+            }
+        });
+        if (!multipart) {
+            size.bytes = params.toString().length;
+        }
+        return size;
+    }
+
+    function fill(text, values) {
+        Object.keys(values).forEach(function (key) {
+            text = text.replace(':' + key, values[key]);
+        });
+        return text;
+    }
+
+    var megabytes = function (bytes) { return String(Math.ceil(bytes / 104857.6) / 10); };
+
+    function tooManyFiles(form, count, limit) {
+        if (!(limit.files > 0) || form.enctype !== 'multipart/form-data' || count <= limit.files) {
+            return null;
+        }
+        var recommend = Math.max(limit.recommendedFiles, Math.ceil(count * 1.2 / 10) * 10);
+        return fill(limit.textFiles, { count: count, max: limit.files, recommend: recommend });
+    }
+
+    /** Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files. */
+    function isLocked(input) {
+        var box = input.closest('.file-input');
+        return box !== null && box.classList.contains('is-locked');
+    }
+
+    /**
+     * The file inputs of the form with files that are sent: also the ones their plugin has disabled for
+     * the moment, not the ones disabled on purpose (hidden by a condition).
+     */
+    function inputsWithFiles(form) {
+        return Array.prototype.filter.call(form.elements, function (input) {
+            return input.type === 'file' && input.name && input.files && input.files.length > 0
+                && (!input.disabled || isLocked(input));
+        });
+    }
+
+    /**
+     * What the user is told, or null when the form can be sent.
+     */
+    function problem(form, limit, submitter) {
+        var size = measure(form, submitter);
+        var files = tooManyFiles(form, size.files, limit);
+        if (files !== null) {
+            return files;
+        }
+        if (limit.vars > 0 && (size.fields > limit.vars || (form.enctype === 'multipart/form-data' && size.parts > limit.parts))) {
+            var recommend = Math.max(limit.recommended, Math.ceil(size.parts * 1.2 / 1000) * 1000);
+            return fill(limit.textVars, { count: size.parts, max: limit.vars, recommend: recommend });
+        }
+        if (limit.size > 0 && size.bytes > limit.size) {
+            return fill(limit.textSize, { size: megabytes(size.bytes), max: megabytes(limit.size) });
+        }
+        return null;
+    }
+
+    /** The notice on the page now. */
+    var shown = null;
+
+    function tell(text, limit) {
+        if (!window.toastr) {
+            window.alert(text);
+            return;
+        }
+        var box = document.createElement('div');
+        box.textContent = text;
+        if (limit.help) {
+            var link = document.createElement('a');
+            link.href = limit.help;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.style.textDecoration = 'underline';
+            link.textContent = limit.helpText;
+            box.appendChild(document.createElement('br'));
+            box.appendChild(link);
+        }
+        // one at a time, and again each time the form is stopped
+        if (shown && shown.remove) {
+            shown.remove();
+        }
+        shown = window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: false });
+    }
+
+    /**
+     * The limits for this form: with the form (public forms) or the page. Null: none known, or a search.
+     */
+    function limitOf(form) {
+        if (!form || !form.querySelector || String(form.getAttribute('method')).toLowerCase() !== 'post') {
+            return null;
+        }
+        var begin = form.querySelector('input[name="' + BEGIN + '"]');
+        var own = begin ? begin.getAttribute('data-form-limit') : null;
+        return (own ? JSON.parse(own) : window.exmentFormLimit) || null;
+    }
+
+    // files chosen: told at once, not after everything was typed. Not an input that sends its files by
+    // itself (the attachments of a record)
+    function chosen(ev) {
+        var input = ev.target;
+        if (!input || input.type !== 'file') {
+            return;
+        }
+        var plugin = window.jQuery ? window.jQuery(input).data('fileinput') : null;
+        var limit = plugin && plugin.uploadUrl ? null : limitOf(input.form);
+        if (limit === null) {
+            return;
+        }
+        // after the plugin of the input looked at them: it may take none of them
+        setTimeout(function () {
+            if (!input.form) {
+                return;
+            }
+            var count = inputsWithFiles(input.form).reduce(function (sum, each) { return sum + each.files.length; }, 0);
+            var text = tooManyFiles(input.form, count, limit);
+            if (text !== null) {
+                tell(text, limit);
+            }
+        }, 100);
+    }
+    document.addEventListener('change', chosen, true);
+
+    // a file the browser cannot read (removed meanwhile, no right): the plugin empties the input, and left it
+    // disabled until the page was opened again
+    if (window.jQuery) {
+        window.jQuery(document).on('fileerror', 'input[type="file"]', function () {
+            var input = this;
+            setTimeout(function () {
+                if (input.files.length === 0 && isLocked(input)) {
+                    window.jQuery(input).fileinput('enable');
+                }
+            }, 0);
+        });
+    }
+
+    // before every other handler of the submit (the question, PJAX, the calculations)
+    document.addEventListener('submit', function (ev) {
+        var form = ev.target;
+        if (!form.querySelector) {
+            return;
+        }
+        // the plugin of a file input disables it while it reads the files (a moment for each), and a
+        // disabled input is not sent: the record was saved without the files chosen just before
+        if (String(form.getAttribute('method')).toLowerCase() === 'post') {
+            inputsWithFiles(form).forEach(function (input) {
+                input.disabled = false;
+            });
+        }
+        // the last field, also after the ones a script added
+        var end = form.querySelector('input[name="' + END + '"]');
+        if (end && form.lastElementChild !== end) {
+            form.appendChild(end);
+        }
+        var limit = limitOf(form);
+        if (limit === null) {
+            return;
+        }
+        var text = problem(form, limit, ev.submitter);
+        if (text !== null) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            tell(text, limit);
+            return;
+        }
+        // how many files the server has to get. For this sending only: the files can be others the next time
+        if (end) {
+            var before = end.value;
+            end.value = 'files:' + measure(form, ev.submitter).files;
+            setTimeout(function () {
+                end.value = before;
+            }, 0);
+        }
+    }, true);
+})();

@@ -148,6 +148,8 @@ class Bootstrap
             'vendor/exment/jstree/jstree.min.js',
             'vendor/exment/js/common_all.js',
             'vendor/exment/js/common.js',
+            // before every other handler of a submit
+            'vendor/exment/js/form_limit.js',
             'vendor/exment/js/grid_tools.js',
             'vendor/exment/js/cellstyle_preset.js',
             'vendor/exment/js/dashboard.js',
@@ -202,9 +204,12 @@ class Bootstrap
         // the label of the QR scanner's way back (zxing.js). It used to be set
         // by the footer, which is gone; every admin page carries this script.
         $back_button = json_encode(exmtrans('common.back_button'), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+        // how much a form may send (form_limit.js)
+        $form_limit = json_encode(\Exceedone\Exment\Services\InputCut::scriptConfig(), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
         $script = <<<EOT
     window.backButton = $back_button;
+    window.exmentFormLimit = $form_limit;
 
     ///// delete click event
     $(document).off('click', '[data-exment-delete]').on('click', '[data-exment-delete]', {}, function(ev){
