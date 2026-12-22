@@ -2,7 +2,7 @@
 // sendVersionWithFileDelete), with the real jQuery on a page of jsdom, without a browser:
 // npm ci, then: node --test tests/js
 // The deletion saves the record at once. The page sends the version it opened (_exment_version) with it and takes the
-// version after it; without that, its next save was stopped as if another person had changed the record.
+// version after it from the answer (file-required.js); without that, its next save was stopped as if another person had changed the record.
 'use strict';
 
 const test = require('node:test');
@@ -19,7 +19,8 @@ try {
 }
 const options = { skip: JSDOM ? false : 'jsdom and jquery are not installed (npm ci)' };
 
-const source = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'vendor', 'exment', 'js', 'common.js'), 'utf8');
+const script = (name) => fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'vendor', 'exment', 'js', name), 'utf8');
+const source = script('common.js');
 
 function page(body) {
     const dom = new JSDOM('<!DOCTYPE html><body>' + body + '</body>', { runScripts: 'outside-only' });
@@ -33,6 +34,7 @@ function page(body) {
         window.CommonEvent.sendVersionWithFileDelete(event.target, jqXHR);
     });
     window.CommonEvent.bindForTest();
+    window.eval(script('file-required.js'));
     return $;
 }
 
@@ -73,7 +75,7 @@ test('a deletion that is refused, or an answer without a version, leaves the ver
 test('only the form of the file; a page without a version sends nothing', options, () => {
     const $ = page(FORM + '<form id="other"><input type="hidden" name="_exment_version" value="o1"><input type="file" id="c"></form>'
         + '<form><input type="file" id="d"></form>');
-    remove($, '#a').answer({ updateValue: { _exment_version: 'v2' } });
+    remove($, '#a').answer({ result: true, updateValue: { _exment_version: 'v2' } });
     assert.equal($('#other [name="_exment_version"]').val(), 'o1');
     assert.deepEqual(remove($, '#d').headers, {});
 });

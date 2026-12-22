@@ -130,52 +130,72 @@ test('after "cancel" the form is sent', options, async () => {
     assert.equal(p.request, undefined, 'nothing is deleted');
 });
 
-const data = ($) => { $('#a').attr('data-file-deleting', 'wait a moment'); $.toasts = []; $('form')[0].ownerDocument.defaultView.toastr = { warning: (m) => $.toasts.push(m) }; };
-const submit = ($) => { const w = $('form')[0].ownerDocument.defaultView; $('form')[0].dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
-
-test('while a file is deleted the form is not sent and the page says why; after the file has gone it is', options, async () => {
-    const $ = await page(field('a', false, ['f1', 'f2']));
-    data($);
+const start = async (body) => {
+    const $ = await page('<input type="hidden" name="updated_at" class="updated_at" value="before">' + body
+        + '<input type="hidden" name="rows[3][updated_at]" class="updated_at" value="of the row">');
+    $('body').append('<form><input type="hidden" name="updated_at" class="updated_at" value="of another form"></form>');
     const p = plugin($, 'a');
-    submit($);
-    assert.deepEqual($.toasts, []);
-    p.click();
-    await wait(20);
-    p.confirm();
-    await wait(20);
-    assert.equal(p.started, true, 'the request goes out');
+    p.press = async () => { p.click(); await wait(20); p.confirm(); await wait(20); assert.equal(p.started, true, 'the request goes out'); return { request: p.request }; };
+    p.times = () => Array.from($('.updated_at').get(), (e) => e.value);
+    return [$, p];
+};
+
+test('while the server deletes the file the form is not sent; with the answer it has the new time of the record', options, async () => {
+    const [, p] = await start(field('a', false, ['f1', 'f2']));
+    const { request: first } = await p.press();
     assert.equal(p.stops(), true);
-    submit($);
-    assert.deepEqual($.toasts, ['wait a moment'], 'once, although the script was loaded twice');
-    const first = p.request;
     // the button of the second file, answered with "cancel", while the first one runs
     p.click();
     await wait(20);
     assert.equal(p.stops(), true);
-    first.resolve({ result: true });
-    await wait(20);
-    assert.equal(p.stops(), true, 'the picture fades: "required" and the updated time are not there yet');
-    $('#a').trigger($.Event('filedeleted'), ['another', {}, {}]);
-    await wait(20);
-    assert.equal(p.stops(), true, 'the event of another file');
-    $('#a').trigger($.Event('filedeleted'), ['uuid', {}, {}]);
+    first.resolve({ result: true, updateValue: { updated_at: 'after' } });
+    // at once: not with "filedeleted", which comes when the picture has faded
+    assert.deepEqual(p.times(), ['after', 'of the row', 'of another form'], 'only the field of the record of the page');
     await wait(20);
     assert.equal(p.stops(), false);
-    submit($);
-    assert.equal($.toasts.length, 1);
+
+    // the second file
+    const { request: second } = await p.press();
+    assert.equal(p.stops(), true);
+    second.resolve({ result: true, updateValue: { updated_at: 'after the second' } });
+    assert.equal(p.times()[0], 'after the second');
+    await wait(20);
+    assert.equal(p.stops(), false);
 });
 
-test('a deletion that failed lets the form go at once, one without its event after 3 seconds', options, async () => {
-    for (const [answer, ms, stops] of [[(r) => r.reject({ status: 500 }), 20, false], [(r) => r.resolve({ error: 'x' }), 20, false], [(r) => r.resolve({ result: true }), 2000, true], [(r) => r.resolve({ result: true }), 3200, false]]) {
-        const $ = await page(field('a', false, ['f1']));
-        const p = plugin($, 'a');
-        p.click();
+test('a deletion that failed lets the form go and changes no field', options, async () => {
+    for (const answer of [(r) => r.reject({ status: 500 }), (r) => r.resolve({ error: 'x', updateValue: { updated_at: 'x' } }), (r) => r.resolve({ result: false, updateValue: { updated_at: 'x' } }), (r) => r.resolve('<html>')]) {
+        const [, p] = await start(field('a', false, ['f1']));
+        answer((await p.press()).request);
         await wait(20);
-        p.confirm();
+        assert.equal(p.stops(), false);
+        assert.deepEqual(p.times(), ['before', 'of the row', 'of another form']);
+    }
+});
+
+test('a save pressed while a file is deleted tells to wait; the other buttons of the form wait too', options, async () => {
+    const [$, p] = await start(field('a', false, ['f1', 'f2']) + field('b', false, ['g1']));
+    $('body').append('<form>' + field('c', false, ['h1']) + '</form>');
+    $('#g1 .kv-file-remove').prop('disabled', true); // disabled by the page: left alone
+    const { defaultView: window } = $('form')[0].ownerDocument;
+    const told = [];
+    window.toastr = { warning: (message) => told.push(message) };
+    $('#a').attr('data-file-deleting', 'wait a moment');
+    const save = () => $('form')[0].dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    const disabled = () => ['f1', 'f2', 'g1', 'h1'].map((f) => $('#' + f + ' .kv-file-remove').prop('disabled'));
+    save();
+    assert.deepEqual(told, []);
+    for (const answer of [(r) => r.reject({ status: 500 }), (r) => r.resolve({ result: true, updateValue: { updated_at: 'x' } })]) {
+        told.length = 0;
+        const { request } = await p.press();
+        assert.deepEqual(disabled(), [true, true, true, false]);
+        save();
+        assert.deepEqual(told, ['wait a moment'], 'once, although the script was loaded twice');
+        answer(request);
+        assert.deepEqual(disabled(), [false, false, true, false]);
+        save();
+        assert.equal(told.length, 1);
         await wait(20);
-        answer(p.request);
-        await wait(ms);
-        assert.equal(p.stops(), stops);
     }
 });
 

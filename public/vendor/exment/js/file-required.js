@@ -15,8 +15,6 @@
     'use strict';
 
     var RUNNING = 'exmentFileDeleting';
-    // "filedeleted" comes about 0.6 seconds after the answer; not later than this the form can be sent again
-    var FADE_MAX = 3000;
 
     // after the handler of the plugin that runs now: stop the submit only while a deletion of the field runs
     function settle(input) {
@@ -26,6 +24,34 @@
                 plugin.ajaxAborted = ($.data(input, RUNNING) || 0) > 0;
             }
         }, 0);
+    }
+
+    // The deletion saved the record: its new updated time and version go into the form with the answer. The plugin tells "filedeleted"
+    // only when the picture has faded (about 0.6 seconds); a save before that was stopped as a change of another person.
+    function renew(input, res) {
+        if (!res || res.error || res.result !== true || !res.updateValue) {
+            return;
+        }
+        // the hidden field of the form itself (the record of the page: also for a file of a child row, whose answer has the
+        // time of the parent), by its whole name
+        var $form = $(input).closest('form');
+        $.each(res.updateValue, function(name, value) {
+            $form.find('input[type="hidden"]').filter(function() {
+                return this.name === name;
+            }).val(value);
+        });
+    }
+
+    // The other trash buttons of the form wait: each deletion sends the version of the page (CommonEvent.sendVersionWithFileDelete),
+    // which is the one of the record again only when the answer of the deletion before is there.
+    function waitOthers(input, wait) {
+        $(input).closest('form').find('.file-input .kv-file-remove').each(function() {
+            if (wait && !this.disabled) {
+                $(this).prop('disabled', true).attr('data-exment-waits', '1');
+            } else if (!wait && this.getAttribute('data-exment-waits')) {
+                $(this).prop('disabled', false).removeAttr('data-exment-waits');
+            }
+        });
     }
 
     // before the plugin stops the submit without a word
@@ -53,32 +79,16 @@
             if (!jqXHR || typeof jqXHR.always !== 'function') {
                 return;
             }
-            var ended = false;
-            var end = function() {
-                if (!ended) {
-                    ended = true;
-                    $(input).off('filedeleted', shown);
-                    $.data(input, RUNNING, $.data(input, RUNNING) - 1);
-                    settle(input);
-                }
-            };
-            var shown = function(e, deletedKey) {
-                if (deletedKey === key) {
-                    end();
-                }
-            };
             $.data(input, RUNNING, ($.data(input, RUNNING) || 0) + 1);
             settle(input);
-            // deleted: "required" and the updated time come to the page with "filedeleted", when the picture has faded
-            $(input).on('filedeleted', shown);
+            waitOthers(input, true);
             jqXHR.done(function(res) {
-                if (res && res.error) {
-                    end();
-                } else {
-                    setTimeout(end, FADE_MAX);
-                }
+                renew(input, res);
+            }).always(function() {
+                waitOthers(input, false);
+                $.data(input, RUNNING, $.data(input, RUNNING) - 1);
+                settle(input);
             });
-            jqXHR.fail(end);
         })
         .on('filedeleted.exment_file_delete', 'input[type="file"][data-file-required]', function() {
             // the stored files left (the deleted one is still in the page, marked, while the event runs)

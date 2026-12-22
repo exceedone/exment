@@ -101,8 +101,8 @@ namespace Exment {
 
         /**
          * A file deleted with its button on the edit page saves the record at once: the version the page opened goes
-         * with it, and the page takes the version of the record after it (EditConflict::ofFileDelete), so that its own
-         * deletion is not told as a change of another person when the page is saved.
+         * with it, and file-required.js puts the version of the record after it, which the server answers
+         * (EditConflict::ofFileDelete), into the page: so its own deletion is not told as a change of another person.
          */
         public static sendVersionWithFileDelete(input: any, jqXHR: any) {
             const $form = $(input).closest('form');
@@ -115,11 +115,6 @@ namespace Exment {
             if (children) {
                 jqXHR.setRequestHeader('X-Exment-Version-Children', children);
             }
-            jqXHR.done(function (res: any) {
-                if (res && res.updateValue && res.updateValue['_exment_version']) {
-                    $version.val(res.updateValue['_exment_version']);
-                }
-            });
         }
 
         /**
