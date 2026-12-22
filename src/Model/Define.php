@@ -578,8 +578,8 @@ class Define
     /**
      * The menus of the system. Each has an icon no other menu or group has (ISS03068; a group may
      * share it with the page it is named after, e.g. "Plugins" and "Plugin"): the menu folded
-     * shows only the icons. The icons before 8.0.0 are in the migrations 2027_03_29_000001,
-     * 2027_03_30_000001 and 2027_03_31_000001.
+     * shows only the icons. For a new site and a menu made from now on: a site made before 8.0.0
+     * keeps the icons its menus have.
      */
     public const MENU_SYSTEM_DEFINITION = [
         'home' => [

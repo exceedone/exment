@@ -9,8 +9,8 @@ return new class extends Migration
     /**
      * The page "Storage usage" (ISS03075).
      *
-     * A new site gets the menu from the system template. Add it to "Admin Setting", right after
-     * the log management, when the site has that menu and does not have it yet. Who sees it: the
+     * A new site gets the menu from the system template. Add it to "Admin Setting", at the
+     * end (no other menu moves), when the site has that menu and does not have it yet. Who sees it: the
      * system administrators (Auth\Permission), and only when the feature is used (Features,
      * "storage_usage": hidden while it is off).
      *
@@ -42,8 +42,6 @@ return new class extends Migration
             'created_at' => now(),
             'updated_at' => now(),
         ]);
-        // right after the log management
-        \Exceedone\Exment\Model\Menu::placeSystemMenuAfter('storage_usage', 'log_management');
     }
 
     /**

@@ -45,13 +45,6 @@ class MenuArranger
     ];
 
     /**
-     * The order of "admin" in LAYOUT before 8.0.0 (ISS03068). The migration 2027_03_29_000001 puts
-     * "Admin Setting" of a site in the order of LAYOUT only while it is still in an order Exment
-     * gave it (this one, or the one of the updates): never a group an administrator ordered.
-     */
-    public const ADMIN_ORDER_BEFORE_800 = ['system', 'safety_check_setting', 'meili_setting', 'feature', 'plugin', 'backup', 'version_thinning', 'tuning', 'security_check', 'scheduled_jobs', 'sync', 'guests', 'account_inactivity', 'access_reviews', 'log_management', 'storage_usage', 'mail_queue', 'automations', 'insights', 'maintenance', 'storage_conversion'];
-
-    /**
      * The menus at the top and their order there (ISS03068): the trash is a page of every day
      * (AreaMap: site), so it is just before "Master" (90), not in a group of the settings.
      */

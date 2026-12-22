@@ -47,14 +47,59 @@ class MenuTitle
     ];
 
     /**
-     * The titles menu.system_definitions gave a page of the system before (the wording of 8.0.0):
-     * a menu that still has one of them is called as the page, in the language of the user.
+     * The titles Exment gave a menu before 8.0.0 that 8.0.0 words otherwise: "type|name" => locale
+     * => title. A site made before keeps them (its menu does not change with the update), so they
+     * are still read in the language of the user, as before the update: a user of the language it
+     * was written in reads the stored title, another one the title of before in their language
+     * (the title of now in a language whose wording did not change). A new site has none of them.
      */
-    public const RENAMED = [
-        'system' => ['System Setting'],
-        'feature' => ['Feature Management'],
-        'loginuser' => ['LoginUser'],
-        'role_group' => ['Role Group'],
+    public const BEFORE_800 = [
+        'system|system' => ['en' => 'System Setting'],
+        'system|feature' => ['en' => 'Feature Management'],
+        'system|loginuser' => ['en' => 'LoginUser'],
+        'system|role_group' => ['en' => 'Role Group'],
+        'system|safety_check_setting' => ['ja' => '安否確認設定'],
+        'system|meili_setting' => ['ja' => '全文検索設定'],
+        'system|login_setting' => ['en' => 'Login Setting', 'ja' => 'ログイン設定'],
+        'system|api_setting' => [
+            'en' => 'API Setting',
+            'ja' => 'APIアプリ設定',
+            'de' => 'API-Einstellungen',
+            'es' => 'Configuración de API',
+            'ko' => 'API 설정',
+            'vi' => 'Cài đặt API',
+            'zh_CN' => 'API 设置',
+        ],
+        'system|version_thinning' => [
+            'en' => 'Thinning of versions',
+            'ja' => 'バージョンの間引き',
+            'de' => 'Ausdünnen der Versionen',
+            'es' => 'Depuración de versiones',
+            'ko' => '버전 정리',
+            'vi' => 'Tinh giản phiên bản',
+            'zh_CN' => '版本精简',
+        ],
+        'table|mail_template' => ['ja' => 'メールテンプレート', 'vi' => 'Mẫu email'],
+        'custom|safety_check' => ['ja' => '安否確認管理', 'vi' => 'Quản lý xác nhận an toàn'],
+        'parent_node|master' => ['ja' => 'マスタ'],
+        'parent_node|admin_data' => [
+            'en' => 'Settings: Data & Screens',
+            'ja' => '設定：データと画面',
+            'de' => 'Einstellungen: Daten & Bildschirme',
+            'es' => 'Configuración: datos y pantallas',
+            'ko' => '설정: 데이터·화면',
+            'vi' => 'Cài đặt: Dữ liệu & màn hình',
+            'zh_CN' => '设置：数据与页面',
+        ],
+        'parent_node|admin_user' => [
+            'en' => 'Settings: Users & Permissions',
+            'ja' => '設定：ユーザーと権限',
+            'de' => 'Einstellungen: Benutzer & Berechtigungen',
+            'es' => 'Configuración: usuarios y permisos',
+            'ko' => '설정: 사용자·권한',
+            'vi' => 'Cài đặt: Người dùng & quyền',
+            'zh_CN' => '设置：用户与权限',
+        ],
     ];
 
     /** the types of the menus the language files (menu.system_definitions) name */
@@ -222,13 +267,19 @@ class MenuTitle
         }
         $locale = $locale ?? strval(app()->getLocale());
         $text = trim($stored);
+        // a title of before 8.0.0: the title of before in the language, else the one of now
+        $before = static::BEFORE_800[static::key($row)] ?? [];
+        if (in_array($text, $before, true)) {
+            $title = $before[$locale] ?? $titles['template'][$locale] ?? $titles['lang'][$locale] ?? $titles['keys'][$locale] ?? null;
+            return is_string($title) && $title !== '' ? $title : $stored;
+        }
         foreach (static::SOURCES as $source) {
             $byLocale = array_get($titles, $source, []);
             if (!is_array($byLocale)) {
                 continue;
             }
             // a menu named by a key of its own also knows the titles of the versions before
-            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : ($source === 'lang' ? (array) array_get($titles, 'lang_aliases', []) : []);
+            $aliases = $source === 'keys' ? (array) array_get($titles, 'aliases', []) : [];
             if (!in_array($text, $byLocale, true) && !in_array($text, $aliases, true)) {
                 continue;
             }
@@ -344,11 +395,6 @@ class MenuTitle
             }
         }
 
-        // the titles the language files gave the pages of the system before (RENAMED)
-        foreach (static::RENAMED as $name => $before) {
-            $known[MenuType::SYSTEM . '|' . $name]['lang_aliases'] = $before;
-        }
-
         // the menus named by a key of their own: the groups MenuArranger renames, LINE and the safety check
         foreach (static::keyedTitles() as $key => $keyed) {
             $known[$key]['keys'] = $keyed['locales'];
@@ -451,7 +497,7 @@ class MenuTitle
         }
         $stamp[] = md5(strval(json_encode(static::definitions())));
         $stamp[] = md5(strval(json_encode(static::keyedTitles())));
-        $stamp[] = md5(strval(json_encode(static::RENAMED)));
+        $stamp[] = md5(strval(json_encode(static::BEFORE_800)));
         return md5(implode('|', $stamp));
     }
 

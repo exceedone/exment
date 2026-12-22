@@ -15,11 +15,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * ISS03068, after the order and the names of the menu:
  * - the menus of Exment that had the icon of another menu (the settings of the safety check, the
- *   menu, the issuer and the layouts of the documents) have one of their own: on a new site, and
- *   on a site made before through the migration 2027_03_30_000001 while the icon is still the one
- *   Exment gave;
- * - the guests and the performance log, for the Lucide icons: through the migration
- *   2027_03_31_000001 (also on a site that ran 2027_03_30_000001 before, when it did not have them);
+ *   menu, the issuer and the layouts of the documents, the guests, the performance log) have one of
+ *   their own on a new site; a site made before keeps its icons (UpgradedSiteKeepsItsMenuTest);
  * - the safety check, at the top on a site without the group "hr", goes into that group when the
  *   HR pack brings it later, while it is still where Exment put it.
  */
@@ -27,14 +24,6 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
 {
     use TestTrait;
     use DatabaseTransactions;
-
-    protected const MIGRATION = '2027_03_30_000001_admin_menu_distinct_icons.php';
-
-    /** The guests and the performance log, after MIGRATION */
-    protected const MIGRATION_GUESTS_AND_LOGS = '2027_03_31_000001_admin_menu_icons_guest_and_logs.php';
-
-    /** The order and the names, before MIGRATION */
-    protected const MIGRATION_ORDER_AND_NAMES = '2027_03_29_000001_admin_menu_order_and_names.php';
 
     /** menu_name => [the icon before, the new one] */
     protected const ICONS = [
@@ -50,26 +39,6 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         parent::setUp();
         $this->initAllTest();
         MenuTitle::reset();
-    }
-
-    /**
-     * The migrations of the icons, in their order (MIGRATION, then MIGRATION_GUESTS_AND_LOGS), or only the ones given.
-     */
-    protected function migrate(string ...$files): void
-    {
-        foreach ($files ?: [static::MIGRATION, static::MIGRATION_GUESTS_AND_LOGS] as $file) {
-            $migration = require exment_package_path('database/migrations/' . $file);
-            $migration->up();
-        }
-    }
-
-    protected function tableMenu(string $name, string $icon): int
-    {
-        DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', $name)->delete();
-        return DB::table('admin_menu')->insertGetId([
-            'parent_id' => 0, 'order' => 99, 'title' => $name, 'icon' => $icon, 'uri' => $name,
-            'menu_type' => 'table', 'menu_name' => $name, 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
-        ]);
     }
 
     protected function row(string $type, string $name): ?\stdClass
@@ -113,33 +82,9 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
         $this->assertSame('fa-building', $tables['base_info'] ?? null);
         $this->assertSame('fa-sitemap', $tables['organization'] ?? null);
         $this->assertSame('fa-heartbeat', SafetyCheckInstaller::ICON);
-
-        // the migration has nothing to change on a new site
-        $before = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($before, $this->snapshot());
-    }
-
-    public function testTheMigrationChangesOnlyTheIconsExmentGave(): void
-    {
-        foreach (static::ICONS as $name => [$old]) {
-            DB::table('admin_menu')->where('id', $this->systemRow($name)->id)->update(['icon' => $old]);
-        }
-        // an icon the administrator chose
-        DB::table('admin_menu')->where('id', $this->systemRow('menu')->id)->update(['icon' => 'fa-star']);
-
-        $this->migrate();
-
-        $this->assertSame('fa-sliders', $this->row('system', 'safety_check_setting')->icon ?? null);
-        $this->assertSame('fa-address-card', $this->row('system', 'document_issuer')->icon ?? null);
-        $this->assertSame('fa-columns', $this->row('system', 'document_layout')->icon ?? null);
-        $this->assertSame('fa-street-view', $this->row('system', 'guests')->icon ?? null);
-        $this->assertSame('fa-star', $this->row('system', 'menu')->icon ?? null);
-
-        // again: nothing more
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
+        // the performance log (templates/system_logs)
+        $json = json_decode(strval(file_get_contents(exment_package_path('templates/system_logs/config.json'))), true);
+        $this->assertSame('fa-area-chart', $json['admin_menu'][0]['icon'] ?? null);
     }
 
     /** table_name => [the icon before, the new one] (templates/sales_pack) */
@@ -205,63 +150,6 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
                 }
             }
         }
-    }
-
-    public function testTheMigrationChangesOnlyTheTableIconsExmentGave(): void
-    {
-        foreach (static::TABLE_ICONS as $name => [$old]) {
-            // the table and its menu as the sales pack made them before
-            $row = DB::table('custom_tables')->where('table_name', $name)->first();
-            if (isset($row)) {
-                $options = json_decode(strval($row->options ?? ''), true);
-                $options = is_array($options) ? $options : [];
-                $options['icon'] = $old;
-                DB::table('custom_tables')->where('id', $row->id)->update(['options' => json_encode($options)]);
-            } else {
-                DB::table('custom_tables')->insert([
-                    'suuid' => substr(md5($name . uniqid()), 0, 20), 'table_name' => $name, 'table_view_name' => $name,
-                    'options' => json_encode(['icon' => $old, 'search_enabled' => '1']), 'created_at' => now(), 'updated_at' => now(),
-                ]);
-            }
-            DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', $name)->delete();
-            DB::table('admin_menu')->insert([
-                'parent_id' => 0, 'order' => 99, 'title' => $name, 'icon' => $old, 'uri' => $name,
-                'menu_type' => 'table', 'menu_name' => $name, 'menu_target' => null, 'created_at' => now(), 'updated_at' => now(),
-            ]);
-        }
-        // an icon the administrator chose for the invoices (the table and the menu)
-        $invoice = DB::table('custom_tables')->where('table_name', 'sales_invoice')->first();
-        $this->assertNotNull($invoice);
-        $options = json_decode(strval($invoice->options), true);
-        $options['icon'] = 'fa-jpy';
-        DB::table('custom_tables')->where('id', $invoice->id)->update(['options' => json_encode($options)]);
-        DB::table('admin_menu')->where('menu_type', 'table')->where('menu_name', 'sales_invoice')->update(['icon' => 'fa-jpy']);
-
-        $options = function (string $name): array {
-            $options = json_decode(strval(DB::table('custom_tables')->where('table_name', $name)->value('options')), true);
-            return is_array($options) ? $options : [];
-        };
-        $icon = function (string $name) use ($options): ?string {
-            return $options($name)['icon'] ?? null;
-        };
-        $activityOptions = array_merge($options('sales_activity'), ['icon' => 'fa-address-book']);
-
-        $this->migrate();
-
-        $this->assertSame('fa-address-book', $icon('sales_activity'));
-        $this->assertSame('fa-address-book', $this->row('table', 'sales_activity')->icon ?? null);
-        $this->assertSame('fa-calculator', $icon('sales_quote'));
-        $this->assertSame('fa-calculator', $this->row('table', 'sales_quote')->icon ?? null);
-        $this->assertEquals($activityOptions, $options('sales_activity'), 'the other options stay');
-        $this->assertSame('fa-jpy', $icon('sales_invoice'));
-        $this->assertSame('fa-jpy', $this->row('table', 'sales_invoice')->icon ?? null);
-
-        // again: nothing more
-        $after = $this->snapshot();
-        $tables = DB::table('custom_tables')->orderBy('id')->pluck('options', 'id')->all();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-        $this->assertEquals($tables, DB::table('custom_tables')->orderBy('id')->pluck('options', 'id')->all());
     }
 
     /**
@@ -345,91 +233,6 @@ class AdminMenuDistinctIconsTest extends FeatureTestBase
                 $this->assertNotSame($images[$guests], $images[$icon], $label);
             }
         }
-    }
-
-    /**
-     * The menu of the performance log (templates/system_logs) had "fa-brands fa-blogger", no icon
-     * in Font Awesome 4 nor in Lucide: fa-area-chart, on a site made before while it is still that one.
-     */
-    public function testTheMigrationGivesThePerformanceLogItsIcon(): void
-    {
-        $json = json_decode(strval(file_get_contents(exment_package_path('templates/system_logs/config.json'))), true);
-        $this->assertSame('fa-area-chart', $json['admin_menu'][0]['icon'] ?? null);
-
-        $insert = function (string $icon): int {
-            return $this->tableMenu('system_logs', $icon);
-        };
-
-        $id = $insert('fa-brands fa-blogger');
-        $this->migrate();
-        $this->assertSame('fa-area-chart', DB::table('admin_menu')->where('id', $id)->value('icon'));
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-
-        // an icon the administrator chose
-        $id = $insert('fa-star');
-        $this->migrate();
-        $this->assertSame('fa-star', DB::table('admin_menu')->where('id', $id)->value('icon'));
-    }
-
-    /**
-     * 2027_03_30_000001 stays as it was first released (e6877ec9d): a site that ran it then has
-     * the guests and the performance log only through 2027_03_31_000001.
-     */
-    public function testASiteThatRanTheFirstIconMigrationGetsTheTwoIconsAfter(): void
-    {
-        $first = strval(file_get_contents(exment_package_path('database/migrations/' . static::MIGRATION)));
-        $this->assertStringNotContainsString('fa-street-view', $first);
-        $this->assertStringNotContainsString('system_logs', $first);
-
-        // a site before the icons: the four of 2027_03_30, the guests and the performance log
-        foreach (static::ICONS as $name => [$old]) {
-            DB::table('admin_menu')->where('id', $this->systemRow($name)->id)->update(['icon' => $old]);
-        }
-        $logs = $this->tableMenu('system_logs', 'fa-brands fa-blogger');
-
-        // 2027_03_30_000001 as it ran then: the guests and the performance log stay
-        $this->migrate(static::MIGRATION);
-        $this->assertSame('fa-sliders', $this->row('system', 'safety_check_setting')->icon ?? null);
-        $this->assertSame('fa-bars', $this->row('system', 'menu')->icon ?? null);
-        $this->assertSame('fa-id-card-o', $this->row('system', 'guests')->icon ?? null);
-        $this->assertSame('fa-brands fa-blogger', DB::table('admin_menu')->where('id', $logs)->value('icon'));
-
-        // then the update with 2027_03_31_000001
-        $this->migrate(static::MIGRATION_GUESTS_AND_LOGS);
-        foreach (static::ICONS as $name => [, $icon]) {
-            $this->assertSame($icon, $this->row('system', $name)->icon ?? null, $name);
-        }
-        $this->assertSame('fa-area-chart', DB::table('admin_menu')->where('id', $logs)->value('icon'));
-
-        // both again: nothing more
-        $after = $this->snapshot();
-        $this->migrate();
-        $this->assertEquals($after, $this->snapshot());
-    }
-
-    /**
-     * The guests from every icon Exment gave them end at fa-street-view through the migrations of
-     * 8.0.0 in their order: fa-user-secret (before), fa-id-card-o (7.3.x after its migration
-     * 2027_03_16_000001, or a site that ran 2027_03_29_000001). An icon the administrator chose stays.
-     */
-    public function testTheGuestsEndAtTheirIconFromEveryVersion(): void
-    {
-        foreach (['fa-user-secret' => 'fa-street-view', 'fa-id-card-o' => 'fa-street-view', 'fa-star' => 'fa-star'] as $before => $expected) {
-            $id = $this->systemRow('guests')->id;
-            DB::table('admin_menu')->where('id', $id)->update(['icon' => $before]);
-
-            $this->migrate(static::MIGRATION_ORDER_AND_NAMES, static::MIGRATION, static::MIGRATION_GUESTS_AND_LOGS);
-            $this->assertSame($expected, DB::table('admin_menu')->where('id', $id)->value('icon'), $before);
-
-            // 2027_03_31_000001 alone (2027_03_29_000001 ran before with the icon it had then)
-            DB::table('admin_menu')->where('id', $id)->update(['icon' => $before]);
-            $this->migrate(static::MIGRATION_GUESTS_AND_LOGS);
-            $this->assertSame($expected, DB::table('admin_menu')->where('id', $id)->value('icon'), $before);
-        }
-        // the role groups keep fa-user-secret
-        $this->assertSame('fa-user-secret', $this->systemRow('role_group')->icon);
     }
 
     /**
