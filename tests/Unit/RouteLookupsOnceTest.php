@@ -65,6 +65,7 @@ class RouteLookupsOnceTest extends UnitTestBase
         };
         $router = $this->app->make('router');
         $previous = $router->getRoutes();
+        $this->assertInstanceOf(RouteCollection::class, $previous);
         $booted = fn (?bool $value) => \Closure::bind(function () use ($value) {
             $callbacks = $this->bootedCallbacks;
             if (is_null($value)) {
