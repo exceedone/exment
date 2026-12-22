@@ -21,7 +21,7 @@ const LIMIT = { vars: 10, parts: 12, size: 5000, files: 20, recommendedFiles: 50
 /**
  * A form with n fields, and what happens when it is sent.
  */
-function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {}, jquery = null }) {
+function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {}, jQuery = null }) {
     const begin = '<input type="hidden" name="_exment_form" value="1"' + (own ? " data-form-limit='" + JSON.stringify(limit) + "'" : '') + '>';
     const inputs = Array.from({ length: n - 2 }, (x, i) => '<input name="f[' + i + ']" value="' + value + '">').join('');
     const dom = new JSDOM('<form ' + attributes + '>' + begin + inputs + '<input type="hidden" name="_exment_end" value="1">' + fields + '<button type="submit">x</button></form>', { runScripts: 'outside-only' });
@@ -31,8 +31,8 @@ function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', val
     if (!own) {
         window.exmentFormLimit = limit;
     }
-    if (jquery) {
-        window.jQuery = () => ({ on: (name, selector, handler) => jquery(name, handler || selector), data: () => null });
+    if (jQuery) {
+        window.jQuery = jQuery;
     }
     window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
     const sent = [];
@@ -165,29 +165,6 @@ test('a file of a field its condition hides is not sent, also when it was hidden
     assert.deepEqual(files, ['other_tab'], 'hidden for another reason: sent');
 });
 
-test('a file that is gone is named after the save failed, also when another request broke off before', { skip }, async () => {
-    const handlers = {};
-    const limit = Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0, textGone: 'gone :name' });
-    let notices = null;
-    let gone = false;
-    send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', own: true, before: (window, form) => {
-        const file = { name: 'a$&b.txt', size: 1, slice: () => ({ arrayBuffer: () => (gone ? Promise.reject(new Error('NotFound')) : Promise.resolve()) }) };
-        Object.defineProperty(form.querySelector('[name=doc]'), 'files', { value: [file] });
-        notices = [];
-        window.toastr = { error: (text) => { notices.push(text); } };
-    }, jquery: (name, handler) => { (handlers[name] = handlers[name] || []).push(handler); } });
-    const fail = async (xhr) => {
-        ['ajaxError', 'pjax:error'].forEach((name) => handlers[name].forEach((handler) => handler({}, xhr)));
-        await new Promise((resolve) => setTimeout(resolve, 10));
-    };
-    await fail({ status: 500 });
-    await fail({ status: 0 });
-    assert.deepEqual(notices, [], 'every file can be read: nothing is said');
-    gone = true;
-    await fail({ status: 0 });
-    assert.deepEqual(notices, ['gone a$&amp;b.txt']);
-});
-
 test('a form that is too large is not sent', { skip }, () => {
     const { sent, told } = send({ n: 6, value: 'x'.repeat(2000) });
     assert.equal(sent.length, 0);
@@ -207,4 +184,49 @@ test('a search (GET), and a page without the limits, are left alone', { skip }, 
     assert.equal(send({ n: 50, attributes: 'method="get"' }).sent.length, 1);
     assert.equal(send({ n: 50, limit: null }).sent.length, 1);
     assert.equal(send({ n: 50, limit: Object.assign({}, LIMIT, { vars: 0, size: 0 }) }).sent.length, 1);
+});
+
+/** What the user is told when what was sent ends like this. */
+const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = false, direct = false }) => {
+    const handlers = {};
+    let page = null;
+    let form = null;
+    const limit = Object.assign({}, LIMIT, { textGone: 'gone :name', textNoAnswer: 'no answer' });
+    const { told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', before: (window, el) => {
+        page = window;
+        form = el;
+        if (files.length > 0) {
+            Object.defineProperty(el.querySelector('[name=doc]'), 'files', { configurable: true, value: files.map((ok) => ({ name: ok ? 'here.txt' : 'gone.txt', slice: () => ({ arrayBuffer: () => (ok ? Promise.resolve() : Promise.reject(new Error('gone'))) }) })) });
+        }
+    }, jQuery: () => ({ on: (name, selector, handler) => { handlers[name] = handler || selector; } }) });
+    if (leave) {
+        page.dispatchEvent(new page.Event('beforeunload'));
+    }
+    const xhr = { status, getResponseHeader: () => mark };
+    const said = direct ? page.exmentTellNoAnswer(xhr, textStatus, form) : handlers['pjax:error']({ relatedTarget: form }, xhr, textStatus, '', { type });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return direct ? [said, told] : told;
+};
+
+test('a save without an answer: it may have been saved, look before saving again', { skip }, async () => {
+    for (const status of [0, 502, 504, 524]) {
+        assert.deepEqual(await answered({ status }), ['no answer'], String(status));
+    }
+    assert.deepEqual(await answered({ status: 504, direct: true }), [true, ['no answer']]);
+});
+
+test('no word of it: given up here, the page is left, a page opened, an answer of Exment', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, textStatus: 'abort' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: true }), []);
+    assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
+    assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
+    for (const status of [403, 413, 419, 422, 500]) {
+        assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
+    }
+});
+
+test('a chosen file that is gone comes first: nothing was sent', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, files: [true, false] }), ['gone gone.txt']);
+    assert.deepEqual(await answered({ status: 0, files: [true] }), ['no answer']);
+    assert.deepEqual(await answered({ status: 504, files: [false] }), ['no answer'], 'it was sent');
 });

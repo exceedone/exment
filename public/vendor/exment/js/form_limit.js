@@ -194,40 +194,60 @@
         });
     }
 
-    /** The form sent last: its files are looked at when nothing was sent. */
-    var sent = null;
-    var asked = null;
+    /** The page is being left: what was asked ends without an answer then. */
+    var leaving = false;
+    window.addEventListener('beforeunload', function () {
+        leaving = true;
+        // it stays: a download, or the user did not leave after all
+        setTimeout(function () { leaving = false; }, 5000);
+    });
+    window.addEventListener('pageshow', function () { leaving = false; });
 
     /**
-     * The browser sends nothing when a chosen file was moved, removed or changed meanwhile, and says nothing.
-     * Only after such a failure: ask for the files that cannot be read, and name them.
+     * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
+     * (nginx: 502, 504; Cloudflare: 524). Not when it was given up here, nor an answer of Exment.
      */
-    function tellMissingFiles(xhr) {
-        var form = sent;
-        var limit = form && form.isConnected ? limitOf(form) : null;
-        if (!xhr || xhr.status !== 0 || xhr === asked || limit === null || !limit.textGone) {
-            return;
+    function isUnanswered(xhr, textStatus) {
+        if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
+            return false;
         }
-        // the page and PJAX both tell of the same request
-        asked = xhr;
+        return xhr.status === 0 || ([502, 504, 524].indexOf(xhr.status) !== -1 && !(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment')));
+    }
+
+    /**
+     * Something was saved and there is no answer: the server may still save it, so the user is told to look
+     * before saving again. The browser also sends nothing, and says nothing, when a chosen file was moved,
+     * removed or changed meanwhile: only after such a failure ask for the files of the form that cannot be
+     * read, and name them instead. True: told here, and the caller says nothing of its own.
+     */
+    function tellNoAnswer(xhr, textStatus, form) {
+        var limit = (form ? limitOf(form) : null) || window.exmentFormLimit;
+        if (!limit || !limit.textNoAnswer || !isUnanswered(xhr, textStatus)) {
+            return false;
+        }
         var names = [];
-        var reads = [];
-        inputsWithFiles(form).forEach(function (input) {
-            Array.prototype.forEach.call(input.files, function (file) {
-                reads.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+        var asked = [];
+        if (xhr.status === 0 && form && form.elements) {
+            inputsWithFiles(form).forEach(function (input) {
+                Array.prototype.forEach.call(input.files, function (file) {
+                    asked.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+                });
             });
+        }
+        Promise.all(asked).then(function () {
+            tell(names.length > 0 ? fill(limit.textGone, { name: names.join(', ') }) : limit.textNoAnswer, {});
         });
-        Promise.all(reads).then(function () {
-            // another request may have broken off: the form stays known then
-            if (names.length > 0) {
-                sent = null;
-                tell(fill(limit.textGone, { name: names.join(', ') }), {});
+        return true;
+    }
+    // the windows and the buttons that save by themselves (modal.ts, common.ts, the kanban)
+    window.exmentTellNoAnswer = tellNoAnswer;
+    if (window.jQuery) {
+        // the form of the page (PJAX); a page that is only opened (GET) saves nothing
+        window.jQuery(document).on('pjax:error', function (ev, xhr, textStatus, error, options) {
+            if (options && String(options.type).toUpperCase() !== 'GET') {
+                tellNoAnswer(xhr, textStatus, ev.relatedTarget);
             }
         });
-    }
-    if (window.jQuery) {
-        window.jQuery(document).on('ajaxError', function (ev, xhr) { tellMissingFiles(xhr); });
-        window.jQuery(document).on('pjax:error', function (ev, xhr) { tellMissingFiles(xhr); });
     }
 
     // before every other handler of the submit (the question, PJAX, the calculations)
@@ -266,7 +286,6 @@
             return;
         }
         clearNotice();
-        sent = form;
         // how many files the server has to get. For this sending only: the files can be others the next time
         if (end) {
             end.value = 'files:' + measure(form, ev.submitter).files;
