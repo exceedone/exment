@@ -70,8 +70,14 @@ class InputCut
         }
 
         $input = $request->request->all();
-        if (array_key_exists(static::BEGIN, $input) && !array_key_exists(static::END, $input)) {
-            return true;
+        if (array_key_exists(static::BEGIN, $input)) {
+            if (!array_key_exists(static::END, $input)) {
+                return true;
+            }
+            // the last one arrived (form_limit.js puts it at the end), so nothing was dropped
+            if (array_key_last($input) === static::END) {
+                return false;
+            }
         }
 
         $limit = static::limit();
@@ -98,6 +104,17 @@ class InputCut
     {
         $limit = static::limit();
         return exmtrans('error.input_cut', ['max' => $limit, 'recommend' => static::recommend(max(static::sentFields($request), $limit + 1))]);
+    }
+
+    /**
+     * The same for a request larger than post_max_size, of which nothing arrived.
+     */
+    public static function messageTooLarge(Request $request): string
+    {
+        $megabytes = function (int $bytes): string {
+            return strval(ceil($bytes / 104857.6) / 10);
+        };
+        return exmtrans('error.input_too_large', ['size' => $megabytes(intval($request->server('CONTENT_LENGTH'))), 'max' => $megabytes(static::sizeLimit())]);
     }
 
     /**
@@ -133,7 +150,7 @@ class InputCut
 
     /**
      * The page of the form the request came from (with PJAX the address before it is another one), or
-     * null: not the form of the data.
+     * null: not the form of the data (also its preview).
      */
     public static function formUrl(Request $request): ?string
     {
@@ -141,7 +158,10 @@ class InputCut
             return null;
         }
         $url = $request->url();
-        $url .= preg_match('/^\d+$/', basename($url)) ? '/edit' : '/create';
+        if (!preg_match('#/data/[^/]+(/\d+)?$#', $url, $matches)) {
+            return null;
+        }
+        $url .= isset($matches[1]) ? '/edit' : '/create';
         return $request->getQueryString() ? $url . '?' . $request->getQueryString() : $url;
     }
 

@@ -175,14 +175,19 @@ class Exment
             return $refusal;
         }
         // the form of a record that exists, cut (max_input_vars): the field that says it is an update is
-        // dropped too, so no route takes it. Through the session, so the message gets to the page
-        if ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && \Exceedone\Exment\Services\InputCut::isCut($request)) {
-            $router = app('router');
+        // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
+        $isTooLarge = $exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException;
+        if ($isTooLarge || ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && \Exceedone\Exment\Services\InputCut::isCut($request))) {
+            $answer = function ($request) use ($isTooLarge) {
+                return $this->inputCutResponse($request, $isTooLarge ? \Exceedone\Exment\Services\InputCut::messageTooLarge($request) : null);
+            };
+            if ($this->isApiEndpoint()) {
+                return $answer($request);
+            }
+            // through the session, so that the message gets to the page
             return (new \Illuminate\Pipeline\Pipeline(app()))->send($request)
-                ->through($router->resolveMiddleware(['adminweb']))
-                ->then(function ($request) {
-                    return $this->inputCutResponse($request);
-                });
+                ->through(app('router')->resolveMiddleware(['adminweb'], [\Exceedone\Exment\Middleware\RefuseCutInput::class, \Exceedone\Exment\Middleware\VerifyCsrfToken::class, \Illuminate\Routing\Middleware\SubstituteBindings::class]))
+                ->then($answer);
         }
         try {
             // Api is default callback
@@ -295,15 +300,16 @@ class Exment
      * page (also through pjax) goes back with the message and what arrived.
      *
      * @param \Illuminate\Http\Request $request
+     * @param string|null $message null: it was cut (max_input_vars)
      * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
      */
-    public function inputCutResponse($request)
+    public function inputCutResponse($request, ?string $message = null)
     {
         $isApi = $this->isApiEndpoint();
         if (!$isApi) {
             $this->applyUserLocale($request);
         }
-        $message = \Exceedone\Exment\Services\InputCut::message($request);
+        $message = $message ?? \Exceedone\Exment\Services\InputCut::message($request);
         if ($isApi || (!$request->pjax() && ($request->ajax() || $request->expectsJson()))) {
             return response()->json(['result' => false, 'message' => $message, 'toastr' => $message, 'errors' => []], 413);
         }
@@ -316,7 +322,20 @@ class Exment
         // another form (permissions, settings) is shown as it is saved: with a part of what was sent, the
         // next save would take away the rest
         $form = \Exceedone\Exment\Services\InputCut::formUrl($request);
-        return $form ? redirect($form)->withInput($input) : back();
+        // the login is checked after this: what somebody else sends is not kept
+        return $form && $this->isLoggedIn() ? redirect($form)->withInput($input) : back();
+    }
+
+    /**
+     * Whether somebody is logged in, also before the middleware of the login (admin.auth) runs.
+     */
+    protected function isLoggedIn(): bool
+    {
+        try {
+            return !is_null($this->user());
+        } catch (\Throwable $ex) {
+            return false;
+        }
     }
 
     /**
@@ -1734,7 +1753,8 @@ JS;
     {
         $kept = [];
         foreach ($input as $key => $value) {
-            if (is_string($key) && preg_match('/pass(word)?|token|secret|api_?key|private_?key/i', $key)) {
+            // "pass" only as a word of its own: a passport number is given back
+            if (is_string($key) && preg_match('/password|passwd|passphrase|(^|[_\-.])pass($|[_\-.])|token|secret|api_?key|private_?key/i', $key)) {
                 continue;
             }
             $kept[$key] = is_array($value) ? static::inputToKeep($value) : $value;
