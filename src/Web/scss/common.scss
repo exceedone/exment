@@ -439,8 +439,16 @@ body .navbar-nav>.notifications-menu>.dropdown-menu, .navbar-nav>.messages-menu>
 .mce-window.mce-in .mce-open{
     display: none;
 }
+// a picture of a rich text wider than its column gets smaller and keeps its ratio: the height
+// follows the width, also when the text gives both (attributes, or a style). A picture with only
+// a height keeps that height, and is not stretched in it.
 .show-tinymce img{
     max-width: 100%;
+    object-fit: contain;
+
+    &[width], &[style^="width:"], &[style*=";width:"], &[style*=" width:"]{
+        height: auto !important;
+    }
 }
 
 .has-error {
