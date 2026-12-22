@@ -435,6 +435,7 @@ return [
         'password_history' => 'The password is the same as the password registered in the past. Please enter another password.',
         'complex_password' => 'The password must be at least 12 characters long and must contain three types of characters (uppercase letters, lowercase letters, numbers, symbols).',
         'not_has_custom_value' => 'Input value :value in column :attribute does not exist in table ":table_view_name". Please check the data.',
+        'single_reference' => 'The column :attribute takes only one value. The input value ":value" has several, separated by commas.',
         'init_only' => 'The value in column :attribute cannot be changed from :original_value.',
         'organization_parent_loop' => 'An organization cannot have itself, or an organization under it, as its parent organization.',
         'empty' => 'Only a blank value can be specified for the value of :attribute.',
