@@ -578,9 +578,18 @@ class TestDataSeeder extends Seeder
                         ['column_name' => 'file_multiple', 'column_type' => ColumnType::FILE, 'options' => ['index_enabled' => '1', 'multiple_enabled' => '1']],
                     ];
 
+                    // EXMENT_TEST_FORCE_PHYSICAL_ONLY: with an index column for each, the row is wider than MySQL allows
+                    // (65,535 bytes) once the typed columns are added, and the table would stay JSON. Without the
+                    // search index on these three it fits, so every column type is in typed columns here
+                    $noIndex = \Exceedone\Exment\Services\Storage\PhysicalOnlyDefault::forcedForTests()
+                        ? [ColumnType::URL, ColumnType::BOOLEAN, ColumnType::AUTO_NUMBER] : [];
+
                     $priority = 0;
                     $unique = [];
                     foreach ($columns as $column) {
+                        if (in_array($column['column_type'], $noIndex, true)) {
+                            unset($column['options']['index_enabled'], $column['options']['freeword_search']);
+                        }
                         $custom_column = CustomColumn::create([
                             'custom_table_id' => $custom_table->id,
                             'column_name' => $column['column_name'] ?? $column['column_type'],

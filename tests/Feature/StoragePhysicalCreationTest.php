@@ -24,6 +24,7 @@ use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaPlan;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
@@ -865,20 +866,26 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         ]]];
     }
 
+    /** The state of a typed table the template import makes: without the JSON copy where a new site makes them so. */
+    private function stateOfANewTable(): string
+    {
+        return PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ;
+    }
+
     public function testTemplateImportCreatesPhysicalTablesBeforeAnyDataAndLeavesExistingTablesAlone(): void
     {
         $importer = (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->setStorageMode(StorageMode::PHYSICAL);
         $importer->import($this->templateJson('hyb_pc_tpl_new', [['a', ColumnType::TEXT], ['n', ColumnType::INTEGER]]));
         $new = $this->fresh('hyb_pc_tpl_new');
         $db = getDBTableName($new);
-        $this->assertSame([StorageState::PHYSICAL_READ, StorageMode::PHYSICAL], [$this->storage($new)->state(), $this->storage($new)->mode()]);
+        $this->assertSame([$this->stateOfANewTable(), StorageMode::PHYSICAL], [$this->storage($new)->state(), $this->storage($new)->mode()]);
         $this->assertTrue(Schema::hasColumn($db, $this->pcol($new, 'n')));
         $this->assertTrue(Schema::hasColumn($db, PhysicalNaming::VALUE_ORIGINAL), 'the schema is ready before data can be loaded');
 
         // the same template again as an UPDATE: the existing table keeps its mode; a new column goes through the lifecycle
         $importer->import($this->templateJson('hyb_pc_tpl_new', [['a', ColumnType::TEXT], ['n', ColumnType::INTEGER], ['added', ColumnType::DATE]]), false, true);
         $new = $this->fresh('hyb_pc_tpl_new');
-        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($new)->state());
+        $this->assertSame($this->stateOfANewTable(), $this->storage($new)->state());
         $this->assertTrue(Schema::hasColumn($db, $this->pcol($new, 'added')), 'an update added the typed column');
 
         // JSON import (the default) is unchanged
@@ -965,7 +972,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         }
         $this->assertSame($schema, Schema::getColumnListing($db), 'no DDL');
         $this->assertSame(ColumnType::INTEGER, CustomColumn::getEloquent('n', $this->fresh('hyb_pc_tpl_chg'))->column_type);
-        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($this->fresh('hyb_pc_tpl_chg'))->state());
+        $this->assertSame($this->stateOfANewTable(), $this->storage($this->fresh('hyb_pc_tpl_chg'))->state());
     }
 
     /**
@@ -1003,7 +1010,7 @@ class StoragePhysicalCreationTest extends FeatureTestBase
         $this->assertStringNotContainsString(strval(exmtrans('custom_table.storage_mode_failed')), $shown);
         $this->assertSame($schema, Schema::getColumnListing($db), 'no DDL');
         $this->assertEquals($columns, DB::table('custom_columns')->where('custom_table_id', $table->id)->orderBy('id')->get(['column_name', 'column_type'])->toArray(), 'no column saved, not even the new one');
-        $this->assertSame(StorageState::PHYSICAL_READ, $this->storage($this->fresh('hyb_pc_tpl_stop'))->state());
+        $this->assertSame($this->stateOfANewTable(), $this->storage($this->fresh('hyb_pc_tpl_stop'))->state());
 
         // the same template without the change goes on (the new column is added)
         (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->import(
