@@ -296,6 +296,38 @@ class File extends ModelBase
 
 
     /**
+     * Delete the rows of these files, and the files themselves once the transaction has committed
+     * (at once outside a transaction): a delete rolled back keeps both.
+     *
+     * @param iterable<File> $files
+     * @return void
+     */
+    public static function deleteAfterCommit(iterable $files): void
+    {
+        $paths = [];
+        foreach ($files as $file) {
+            $paths[] = $file->path;
+            $file->delete();
+        }
+        if (empty($paths)) {
+            return;
+        }
+
+        $diskName = config('admin.upload.disk');
+        \DB::afterCommit(function () use ($paths, $diskName) {
+            foreach ($paths as $path) {
+                try {
+                    Storage::disk($diskName)->delete($path);
+                } catch (\Throwable $e) {
+                    // the rows are gone already: the other files still go
+                    \Log::warning('[Exment] a file of deleted data could not be removed: ' . $path . ' ' . $e->getMessage());
+                }
+            }
+        });
+    }
+
+
+    /**
      * Delete document model and file
      */
 
