@@ -80,6 +80,7 @@ class QueueJobCacheGenerationTest extends FeatureTestBase
 
     private function startJob(string $connection): void
     {
+        /** @var \Illuminate\Contracts\Queue\Job $job */
         $job = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class)->shouldIgnoreMissing();
         event(new JobProcessing($connection, $job));
     }
