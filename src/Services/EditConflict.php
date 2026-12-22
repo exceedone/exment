@@ -4,8 +4,10 @@ namespace Exceedone\Exment\Services;
 
 use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
@@ -23,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  *   added to another child table does not stop the save
  * - the API checks only when the caller sends If-Match (the ETag of the record); 412 when it
  *   changed. A call without it saves as before
+ * - a file deleted with its button on the edit page is a save of its own: the page sends its version
+ *   with it (HEADER, CHILDREN_HEADER) and gets the next one (ofFileDelete())
  * - the kanban and an inline edit of the list send the updated_at of the row (as before)
  * - the system setting "data_optimistic_lock" (on at first) turns it off
  * - a plugin or a script that saves from its code is not checked
@@ -40,6 +44,10 @@ class EditConflict
 
     /** The hidden field of the edit page: the child tables (1:n) of the form, in its version. */
     public const CHILDREN_FIELD = '_exment_version_children';
+
+    /** The headers of a file deleted with its button on the edit page: FIELD and CHILDREN_FIELD of the page. */
+    public const HEADER = 'X-Exment-Version';
+    public const CHILDREN_HEADER = 'X-Exment-Version-Children';
 
     public static function enabled(): bool
     {
@@ -159,6 +167,40 @@ class EditConflict
             }
         }
         return false;
+    }
+
+    /**
+     * A file deleted with its button on the edit page (filedelete) saves the record at once, so the
+     * version the page opened is no longer the one of the record. The page sends its version with the
+     * deletion; when it is the version of the record before the deletion, the page gets the one after
+     * it. The page is the one of the record itself, or of its parent (a file of a child row in the
+     * form of the parent): the version tells which.
+     *
+     * @param CustomValue $value the record of the file, before the deletion
+     * @return \Closure|null called after the deletion: what the page takes (FIELD => the new version;
+     *   empty when the page sent no version). Null: another person saved since the page was opened
+     */
+    public static function ofFileDelete(\Illuminate\Http\Request $request, CustomValue $value): ?\Closure
+    {
+        $opened = $request->header(static::HEADER);
+        if (!static::enabled() || !is_string($opened) || $opened === '') {
+            return fn (): array => [];
+        }
+        $childTableIds = static::childTableIdsFrom($request->header(static::CHILDREN_HEADER));
+        foreach ([$value, $value->getParentValue()] as $record) {
+            if (!($record instanceof CustomValue)) {
+                continue;
+            }
+            // from the database, as the edit page and the check of the save read it
+            $version = function () use ($record, $childTableIds): ?string {
+                $fresh = $record->custom_table->getValueModel()->query()->find($record->id);
+                return $fresh instanceof CustomValue ? static::versionOf($fresh, true, $childTableIds) : null;
+            };
+            if (hash_equals(strval($version()), $opened)) {
+                return fn (): array => array_filter([static::FIELD => $version()]);
+            }
+        }
+        return null;
     }
 
     /**
@@ -301,11 +343,36 @@ class EditConflict
         $detail = $rows !== ''
             ? '<table class="table table-condensed" style="max-width:800px"><thead><tr><th>' . esc_html(exmtrans('custom_value.conflict.column')) . '</th><th>' . esc_html(exmtrans('custom_value.conflict.before')) . '</th><th>' . esc_html(exmtrans('custom_value.conflict.now')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
             : '<p>' . esc_html(exmtrans('custom_value.conflict.no_detail')) . '</p>';
+        // a file chosen on the page cannot be kept by the browser when the page is drawn again
+        $kept = exmtrans('custom_value.conflict.kept') . (static::hasFileColumns(strval($told['table'] ?? '')) ? ' ' . exmtrans('custom_value.conflict.kept_files') : '');
         return '<div class="callout callout-warning" id="exment-edit-conflict"><p><b>'
             . esc_html(exmtrans('custom_value.conflict.who_when', ['user' => $conflict['user'] ?? '-', 'at' => $conflict['at'] ?? '-']))
-            . '</b></p><p>' . esc_html(exmtrans('custom_value.conflict.kept')) . '</p>' . $detail
+            . '</b></p><p>' . esc_html($kept) . '</p>' . $detail
             . '<p><a href="' . esc_html($showUrl) . '" target="_blank" rel="noopener">' . esc_html(exmtrans('custom_value.conflict.reload')) . '</a></p>'
             . '<div class="checkbox"><label><input type="checkbox" name="' . static::OVERWRITE . '" value="1"> ' . esc_html(exmtrans('custom_value.conflict.overwrite')) . '</label></div></div>';
+    }
+
+    /**
+     * Whether a table, or one of its child tables (1:n), has a file or an image column.
+     */
+    protected static function hasFileColumns(string $tableName): bool
+    {
+        $table = CustomTable::getEloquent($tableName);
+        if (!($table instanceof CustomTable)) {
+            return false;
+        }
+        $tables = [$table];
+        foreach (CustomRelation::getRelationsByParent($table, RelationType::ONE_TO_MANY) as $relation) {
+            $tables[] = $relation->child_custom_table_cache;
+        }
+        foreach ($tables as $one) {
+            foreach ($one instanceof CustomTable ? $one->custom_columns_cache : [] as $column) {
+                if (ColumnType::isAttachment($column->column_type)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /**

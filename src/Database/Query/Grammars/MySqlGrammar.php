@@ -9,6 +9,7 @@ use Exceedone\Exment\Enums\GroupCondition;
 class MySqlGrammar extends BaseGrammar implements GrammarInterface
 {
     use GrammarTrait;
+    use TranslatesValuePaths;
 
 
     // @phpstan-ignore-next-line
@@ -39,7 +40,7 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         // Of course, update queries may also be constrained by where clauses so we'll
         // need to compile the where clauses and attach it to the query so only the
         // intended records are updated by the SQL statements we generate to run.
-        $wheres = $this->compileWheres($query);
+        $wheres = $this->inQuery($query, fn () => $this->compileWheres($query));
 
         return trim("update {$table}{$joins} set $column $wheres");
     }

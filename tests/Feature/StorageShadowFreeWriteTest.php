@@ -337,6 +337,10 @@ class StorageShadowFreeWriteTest extends ApiTestBase
         TableRows::savePolicy($table, ['date_column' => 'updated_at', 'older_days' => 0, 'trash_days' => 30]);
         System::clearCache();
         try {
+            // the size told before it: the one of the rows as they are written, their whole value
+            $written = $this->writtenBytes($table, $ids);
+            $this->assertEqualsWithDelta($written, DataArchiver::preview(TableRows::keyOf($table), Carbon::parse('2002-01-01'), 1, false)['bytes'], 3, 'the size of the rows');
+            $this->assertEqualsWithDelta($written, TableArchiver::preview($table)['bytes'], 3, 'the size of the table');
             $archive = DataArchiver::archive(TableRows::keyOf($table), Carbon::parse('2002-01-01'), 3, 1);
             $this->assertSame(0, DB::table($db)->whereIn('id', $ids)->count(), 'archived');
             $found = DataArchiver::search($archive, 'row 2', 50);
@@ -381,6 +385,21 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $this->assertSame($before[$id]['value'], $this->publicOf($table, $id)['value'], "row $id came back");
             $this->assertSame($before[$id]['text'], $this->publicOf($table, $id)['text'], "row $id came back");
         }
+    }
+
+    /**
+     * The bytes of the rows as an archive writes them: a line for each, with the whole value.
+     *
+     * @param array<int, int> $ids
+     */
+    private function writtenBytes(CustomTable $table, array $ids): int
+    {
+        $db = getDBTableName($table);
+        $rows = DB::table($db)->whereIn('id', $ids)->select(\Schema::getColumnListing('custom_values'))->get()->map(fn ($row) => (array)$row)->all();
+        $stored = strlen(strval(json_encode($rows)));
+        $rows = \Exceedone\Exment\Services\Storage\ShadowFreeRows::withValues($table, $db, $rows);
+        $this->assertGreaterThan($stored + 100, strlen(strval(json_encode($rows))), 'the values are not in the JSON of the rows');
+        return array_sum(array_map(fn ($row) => strlen(strval(json_encode($row, JSON_UNESCAPED_UNICODE))) + 1, $rows));
     }
 
     // ------------------------------------------------------------------ the tables
