@@ -20,6 +20,7 @@ use Exceedone\Exment\Model\WorkflowAction;
 use Exceedone\Exment\Model\WorkflowConditionHeader;
 use Exceedone\Exment\Model\WorkflowTable;
 use Exceedone\Exment\Model\WorkflowTaskRead;
+use Exceedone\Exment\Services\Storage\PhysicalQueryRouting;
 use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -1261,19 +1262,26 @@ class WorkflowTaskService
         $column = $item->getTableColumn();
         $conditionValue = $condition->condition_value;
 
-        $query->where(function ($query) use ($column, $conditionValue, $condition, $compare, $filter) {
+        // a typed column (a number, a date, a time, an id, yes/no) holds a value or NULL: no [] and no '' there. The
+        // database would read both as the number 0, and the records with 0 or NO were not listed.
+        $typed = PhysicalQueryRouting::typedKeyFor($item->getCustomColumn(), CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
+
+        $query->where(function ($query) use ($column, $conditionValue, $condition, $compare, $filter, $typed) {
             if ($compare->compareValue(null, $conditionValue)) {
                 $query->orWhereNull($column);
             }
-            if ($compare->compareValue([], $conditionValue)) {
+            if (!$typed && $compare->compareValue([], $conditionValue)) {
                 $query->orWhere($column, '[]');
             }
-            if ($compare->compareValue('', $conditionValue)) {
+            if (!$typed && $compare->compareValue('', $conditionValue)) {
                 $query->orWhere($column, '');
             }
 
-            $query->orWhere(function ($query) use ($column, $conditionValue, $condition, $filter) {
-                $query->whereNotNull($column)->whereNotIn($column, ['[]', '']);
+            $query->orWhere(function ($query) use ($column, $conditionValue, $condition, $filter, $typed) {
+                $query->whereNotNull($column);
+                if (!$typed) {
+                    $query->whereNotIn($column, ['[]', '']);
+                }
 
                 // LIKE / NOT LIKE are the one pair whose halves differ even then: see whereContains()
                 if (isMatchString($condition->condition_key, FilterOption::LIKE) || isMatchString($condition->condition_key, FilterOption::NOT_LIKE)) {

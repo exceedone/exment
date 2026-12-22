@@ -293,6 +293,7 @@ return [
         'expired_error' => 'Die Seite ist abgelaufen. Bitte aktualisieren Sie den Bildschirm.',
         'expired_error_reinput' => 'Die Seite ist abgelaufen. Bitte entschuldigen Sie die Unannehmlichkeiten und geben Sie die Daten erneut ein.',
         'lazy_relation_load_failed' => 'Die Relationsdaten konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+        'calc_not_ended' => 'Die Berechnung ist noch nicht abgeschlossen. Prüfen Sie die Beträge und klicken Sie dann erneut auf Speichern.',
         'maintenance' => 'Die Website wird derzeit gewartet. Dieser Bildschirm wird hauptsächlich während eines Exment-Updates angezeigt.<br />* Falls dieser Bildschirm dauerhaft angezeigt wird, beenden Sie die Wartung gemäß dem Verfahren unter der folgenden URL.',
         'maintenance_id' => 'Wartungsmodus beenden',
         'check_error_log' => 'Die Fehlerdetails wurden in die Protokolldatei geschrieben. Bitte wenden Sie sich an den Administrator.',
