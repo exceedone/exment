@@ -95,6 +95,12 @@ final class StorageBulkWrite
         return TableStorage::installed() && TableStorage::fresh($table)->writesWithoutShadow();
     }
 
+    /** Whether run() is running a write of the table: its statements are the ones of Exment (ValuePath leaves them). */
+    public static function isRunning(CustomTable $table): bool
+    {
+        return isset(static::$shadowFree[(int)$table->id]);
+    }
+
     /**
      * Whether a row of the table may have no JSON copy of its single-valued columns (CLEANING, CLEANED, REHYDRATING;
      * read now, TableStorage::rowsMayLackCopy): a writer that reads `value` and writes it back completes it from the
