@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
+use Exceedone\Exment\Services\Storage\ValuePath;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\DB;
 
@@ -48,13 +49,13 @@ class StorageRawJsonWriteTest extends FeatureTestBase
         return CustomTable::getEloquent($table->table_name);
     }
 
-    /** the way a plugin does it: the JSON only, no typed column */
+    /** SQL written by hand (the values of the query builder reach the typed columns: ValuePath): the JSON only */
     private function rawJson(CustomTable $table, int $id, string $key, $value): void
     {
         $row = DB::table(getDBTableName($table))->where('id', $id)->first();
         $json = json_decode((string)$row->value, true);
         $json[$key] = $value;
-        DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($json)]);
+        ValuePath::asItIs(fn () => DB::table(getDBTableName($table))->where('id', $id)->update(['value' => json_encode($json)]));
         System::clearRequestSession();
     }
 
