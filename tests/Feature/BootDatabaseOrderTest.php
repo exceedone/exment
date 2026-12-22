@@ -183,6 +183,10 @@ class BootDatabaseOrderTest extends FeatureTestBase
      */
     private function assertArtisanBoots(string $label, array $command, array $env): void
     {
+        // the store by both names of the setting (CACHE_STORE since Laravel 11, CACHE_DRIVER in an older config/cache.php)
+        if (isset($env['CACHE_STORE'])) {
+            $env += ['CACHE_DRIVER' => $env['CACHE_STORE']];
+        }
         // the config of the environment given here, never a config the site has cached (it would not read it)
         $env += ['APP_CONFIG_CACHE' => storage_path('framework/exment_boot_order_none.php'), 'APP_ENV' => 'testing'];
         $process = new Process(array_merge([PHP_BINARY, base_path('artisan')], $command, ['--no-interaction']), base_path(), $env, null, 120);
