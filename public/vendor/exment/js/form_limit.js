@@ -65,10 +65,20 @@
         return fill(limit.textFiles, { count: count, max: limit.files, recommend: recommend });
     }
 
-    /** The file inputs of the form with files in them, also the ones their plugin disables while it reads them. */
+    /** Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files. */
+    function isLocked(input) {
+        var box = input.closest('.file-input');
+        return box !== null && box.classList.contains('is-locked');
+    }
+
+    /**
+     * The file inputs of the form with files that are sent: also the ones their plugin has disabled for
+     * the moment, not the ones disabled on purpose (hidden by a condition).
+     */
     function inputsWithFiles(form) {
         return Array.prototype.filter.call(form.elements, function (input) {
-            return input.type === 'file' && input.name && input.files && input.files.length > 0;
+            return input.type === 'file' && input.name && input.files && input.files.length > 0
+                && (!input.disabled || isLocked(input));
         });
     }
 
@@ -155,6 +165,19 @@
         }, 100);
     }
     document.addEventListener('change', chosen, true);
+
+    // a file the browser cannot read (removed meanwhile, no right): the plugin empties the input, and left it
+    // disabled until the page was opened again
+    if (window.jQuery) {
+        window.jQuery(document).on('fileerror', 'input[type="file"]', function () {
+            var input = this;
+            setTimeout(function () {
+                if (input.files.length === 0 && isLocked(input)) {
+                    window.jQuery(input).fileinput('enable');
+                }
+            }, 0);
+        });
+    }
 
     // before every other handler of the submit (the question, PJAX, the calculations)
     document.addEventListener('submit', function (ev) {
