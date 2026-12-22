@@ -138,7 +138,7 @@ class JsonWebhook
             $name = strval($column->column_name);
             // as stored (the id of a user, of a record of another table, ...)
             $values[$name] = array_get($custom_value->value, $name);
-            if (EncryptedColumns::isEncrypted($column)) {
+            if (isset($values[$name]) && EncryptedColumns::isEncrypted($column)) {
                 // masked, as everywhere outside (ISS00148)
                 $values[$name] = EncryptedColumns::masked($column, $values[$name]);
             }

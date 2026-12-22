@@ -38,18 +38,20 @@ class ColumnConverter
                 /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result */
                 return static::convertJson($row->value, $column, $encrypt, $result, $onlyPlain);
             };
-            $changed = [];
+            $ids = [];
             foreach ($rows as $row) {
                 $result['after'] = intval($row->id);
                 if ($convert($row, $result) !== null) {
-                    $changed[] = intval($row->id);
+                    $ids[] = intval($row->id);
                 }
             }
-            static::write($dbTable, $select, $changed, $convert, function (array $changed) use ($dbTable) {
-                foreach ($changed as $id => $json) {
-                    \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
-                }
-            });
+            if (count($ids) > 0) {
+                \DB::transaction(function () use ($dbTable, $select, $ids, $convert) {
+                    foreach (static::locked($dbTable, $select, $ids, $convert) as $id => $json) {
+                        \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
+                    }
+                });
+            }
             if (count($rows) < $limit) {
                 // the rows are done: the revisions next
                 $result['phase'] = static::PHASE_REVISIONS;
@@ -79,31 +81,24 @@ class ColumnConverter
     }
 
     /**
-     * Convert the rows that need it, locked and read again: a save made since they were read is not lost.
+     * The rows to convert, locked and read again: a save made since they were read is not lost. Inside a transaction.
      *
      * @param array<int, string> $select
      * @param array<int, int> $ids
      * @param \Closure $convert the json of a row, null: nothing to do
-     * @param \Closure(array<int, string>): void $write id => json
+     * @return array<int, string> id => json
      */
-    protected static function write(string $dbTable, array $select, array $ids, \Closure $convert, \Closure $write): void
+    protected static function locked(string $dbTable, array $select, array $ids, \Closure $convert): array
     {
-        if (count($ids) === 0) {
-            return;
+        $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+        $changed = [];
+        foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
+            $json = $convert($row, $counted);
+            if (isset($json)) {
+                $changed[intval($row->id)] = $json;
+            }
         }
-        \DB::transaction(function () use ($dbTable, $select, $ids, $convert, $write) {
-            $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
-            $changed = [];
-            foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
-                $json = $convert($row, $counted);
-                if (isset($json)) {
-                    $changed[intval($row->id)] = $json;
-                }
-            }
-            if (count($changed) > 0) {
-                $write($changed);
-            }
-        });
+        return $changed;
     }
 
     /**

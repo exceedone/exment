@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\Encryption;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\DeletedArchive;
+use Exceedone\Exment\Model\System;
 
 /**
  * The values of the encrypted columns that are not in the encrypted form yet (e.g. written by an SQL). For
@@ -13,6 +14,9 @@ use Exceedone\Exment\Model\DeletedArchive;
  */
 class PlainValues
 {
+    /** Rows and entries of the history an update looks at each time. */
+    public const ALWAYS_LOOKED = 200000;
+
     /**
      * The tables with an encrypted column.
      *
@@ -64,6 +68,65 @@ class PlainValues
             }
         }
         return $found;
+    }
+
+    /**
+     * After rows were put into a table around the model (the restore of an archive): convert what is not in the encrypted
+     * form yet. Never the end of the restore: a failure is logged (the next update looks again).
+     */
+    public static function afterRestore(CustomTable $table): void
+    {
+        try {
+            if (count(static::tables($table)) > 0) {
+                static::forgetChecked();
+                static::run($table, null, true);
+            }
+        } catch (\Throwable $e) {
+            \Log::warning("[Exment] the encrypted columns of {$table->table_name} were not checked after the restore: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Whether an update has to look: not again with the same version and the same encrypted columns when a look before
+     * left nothing plain (looking reads every row and the history of the tables). Small tables: always.
+     */
+    public static function updateLooks(): bool
+    {
+        if (strval(System::encrypted_values_checked()) !== static::checkedMark()) {
+            return true;
+        }
+        $rows = 0;
+        foreach (static::tables() as $table) {
+            $rows += \DB::table(getDBTableName($table))->count()
+                + \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->count();
+        }
+        return $rows <= static::ALWAYS_LOOKED;
+    }
+
+    /** Remember that nothing plain is left. */
+    public static function rememberChecked(): void
+    {
+        System::encrypted_values_checked(static::checkedMark());
+    }
+
+    public static function forgetChecked(): void
+    {
+        if (!is_nullorempty(System::encrypted_values_checked())) {
+            System::encrypted_values_checked(null);
+        }
+    }
+
+    /** The version, and the encrypted columns: a column encrypted later is looked at. */
+    protected static function checkedMark(): string
+    {
+        $columns = [];
+        foreach (static::tables() as $table) {
+            foreach (EncryptedColumns::namesOf($table) as $name) {
+                $columns[] = $table->id . '.' . $name;
+            }
+        }
+        sort($columns);
+        return strval(\Exment::getExmentCurrentVersion()) . ':' . md5(implode(',', $columns));
     }
 
     /**

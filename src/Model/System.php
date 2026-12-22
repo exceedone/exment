@@ -133,6 +133,7 @@ use Cache;
  * @method static int|null|void log_retention_performance_log($arg = null)
  * @method static string|null|void data_access_summarized_until($arg = null)
  * @method static bool|void log_privacy_notice_shown($arg = null)
+ * @method static string|null|void encrypted_values_checked($arg = null)
  * @method static boolean|void login_use_2factor($arg = null)
  * @method static string|void login_2factor_provider($arg = null)
  * @method static array|void system_admin_users($arg = null)
