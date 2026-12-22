@@ -436,6 +436,7 @@ return [
         'email_multiline' => 'メールアドレスでない行が含まれています。',
         'duplicate_relation' => 'すでに関連付けられているテーブルです。',
         'filename_not_allow' => ':attributeには、禁則文字が使用されています。ファイル名を変更して再度実施してください。',
+        'api_file_format' => ':attributeは、{"name": "ファイル名", "base64": "base64にした中身"} の形で送ってください。',
         
         'not_match' => ':attribute1の値と:attribute2の値が異なっています。',
         'not_notmatch' => ':attribute1と:attribute2は、異なる値である必要があります。',

@@ -424,6 +424,7 @@ return [
         'email_multiline' => 'Có dòng không phải là địa chỉ email.',
         'duplicate_relation' => 'Bảng này đã được liên kết.',
         'filename_not_allow' => ':attribute có chứa ký tự không được phép. Vui lòng đổi tên tệp và thử lại.',
+        'api_file_format' => 'Vui lòng gửi :attribute theo dạng: {"name": "tên tệp", "base64": "nội dung ở dạng base64"}.',
         'not_match' => 'Giá trị của :attribute1 và giá trị của :attribute2 không khớp nhau.',
         'not_notmatch' => ':attribute1 và :attribute2 phải có giá trị khác nhau.',
         'not_gt' => 'Giá trị của :attribute1 phải lớn hơn giá trị của :attribute2.',

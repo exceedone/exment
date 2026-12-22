@@ -1134,8 +1134,16 @@ class ApiDataController extends AdminControllerTableBase
             }
 
             // Convert base64 encode file
-            list($value, $fileColumns) = $this->convertFileData($value);
+            list($value, $fileColumns, $fileErrors) = $this->convertFileData($value, $custom_value);
             $files[$index] = $fileColumns;
+            if (count($fileErrors) > 0) {
+                // not a file: the other rules would check a value that is not a file name
+                $validates[] = $is_single ? $fileErrors : [
+                    'line_no' => $index,
+                    'error' => $fileErrors,
+                ];
+                continue;
+            }
 
             // merge value for validate
             if (isset($custom_value)) {
@@ -1590,10 +1598,11 @@ class ApiDataController extends AdminControllerTableBase
      * Convert base64 encode file
      *
      * @param array $value input value
-     * @return array Value after converting base64 encode file, and files value
+     * @param \Exceedone\Exment\Model\CustomValue|null $custom_value the record of an update
+     * @return array Value after converting base64 encode file, files value (null: the column is emptied), and the errors (column name => message)
      */
     // @phpstan-ignore-next-line
-    protected function convertFileData($value)
+    protected function convertFileData($value, $custom_value = null)
     {
         // get file columns
         $file_columns = $this->custom_table->custom_columns_cache->filter(function ($column) {
@@ -1601,22 +1610,72 @@ class ApiDataController extends AdminControllerTableBase
         });
 
         $files = [];
+        $errors = [];
 
         foreach ($file_columns as $file_column) {
+            $column_name = $file_column->column_name;
             // if not key in value, set default value
-            if (!array_has($value, $file_column->column_name)) {
+            if (!is_array($value) || !array_key_exists($column_name, $value)) {
                 continue;
             }
-            $file_value = $value[$file_column->column_name];
+            $file_value = $value[$column_name];
+
+            // no file: the column is emptied
+            if ($file_value === null || $file_value === '') {
+                // the rule of a required file column accepts a record that has a file (a form does not send it again)
+                if (isset($custom_value) && boolval($file_column->getOption('required'))) {
+                    $errors[$column_name] = trans('validation.required', ['attribute' => $file_column->column_view_name]);
+                    continue;
+                }
+                $value[$column_name] = null;
+                $files[$column_name] = null;
+                continue;
+            }
+
+            if (!$this->isFileValue($file_column, $file_value)) {
+                $errors[$column_name] = exmtrans('validation.api_file_format', ['attribute' => $file_column->column_view_name]);
+                continue;
+            }
+
             // convert file name for validation
             list($fileNames, $fileValues) = $this->getFileValue($file_column, $file_value);
-            $value[$file_column->column_name] = $fileNames;
+            $value[$column_name] = $fileNames;
 
             // append file data
-            $files[$file_column->column_name] = $fileValues;
+            $files[$column_name] = $fileValues;
         }
 
-        return [$value, $files];
+        return [$value, $files, $errors];
+    }
+
+    /**
+     * Whether the value sent for a file column is a file: {"name": "...", "base64": "..."}, or, for a column of several
+     * files, a list of them (an object without the two keys in a list is left out, as before).
+     *
+     * @param CustomColumn $file_column
+     * @param mixed $file_value not empty
+     * @return bool
+     */
+    protected function isFileValue(CustomColumn $file_column, $file_value): bool
+    {
+        if (!is_array($file_value)) {
+            return false;
+        }
+        $file_values = is_vector($file_value) ? $file_value : [$file_value];
+        $found = false;
+        foreach ($file_values as $file_v) {
+            if (!is_array($file_v)) {
+                return false;
+            }
+            if (!array_key_exists('name', $file_v) || !array_key_exists('base64', $file_v)) {
+                continue;
+            }
+            if (!is_string($file_v['name']) || !is_string($file_v['base64'])) {
+                return false;
+            }
+            $found = true;
+        }
+        return $found || boolval($file_column->isMultipleEnabled());
     }
 
 
@@ -1667,6 +1726,12 @@ class ApiDataController extends AdminControllerTableBase
     protected function saveFile($custom_table, $files, &$value, $originalValue)
     {
         foreach ($files as $column_name => $fileInfos) {
+            // sent without a file: emptied
+            if (is_null($fileInfos)) {
+                $value[$column_name] = null;
+                continue;
+            }
+
             $result = [];
 
             if (!is_vector($fileInfos)) {

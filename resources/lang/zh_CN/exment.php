@@ -424,6 +424,7 @@ return [
         'email_multiline' => '包含不是电子邮件地址的行。',
         'duplicate_relation' => '该表已关联。',
         'filename_not_allow' => ':attribute 中使用了禁止的字符。请更改文件名后重试。',
+        'api_file_format' => '请按以下格式发送 :attribute：{"name": "文件名", "base64": "base64 编码的内容"}。',
         'not_match' => ':attribute1 的值与 :attribute2 的值不一致。',
         'not_notmatch' => ':attribute1 与 :attribute2 的值必须不同。',
         'not_gt' => ':attribute1 的值必须大于 :attribute2 的值。',

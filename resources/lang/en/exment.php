@@ -436,6 +436,7 @@ return [
         'email_multiline' => 'Contains lines that are not email addresses.',
         'duplicate_relation' => 'The table is already associated.',
         'filename_not_allow' => 'A prohibited character is used in :attribute. Please change the file name and try again.',
+        'api_file_format' => 'Send :attribute in this form: {"name": "file name", "base64": "content in base64"}.',
 
         'not_match' => 'The value of :attribute1 and the value of :attribute2 are different.',
         'not_notmatch' => ':attribute1 and :attribute2 must have different values.',
