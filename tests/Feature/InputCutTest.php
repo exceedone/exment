@@ -132,6 +132,7 @@ class InputCutTest extends FeatureTestBase
             $response = $this->sendForm(admin_url('data/' . $this->parent->table_name), array_merge($more, $this->dataFields(40)));
             $response->assertRedirect(admin_url('data/' . $this->parent->table_name . '/create'));
             $this->assertStringContainsString('max_input_vars', $this->message());
+            $this->assertStringContainsString(exmtrans('error.input_cut_kept'), $this->message());
         }
         $this->assertSame($before, [$this->recordsOf($this->parent), $this->recordsOf($this->child)]);
 
@@ -242,6 +243,7 @@ class InputCutTest extends FeatureTestBase
         $this->call('POST', $url, [InputCut::BEGIN => '1', 'value' => ['text' => 'files', 'integer' => '1'], InputCut::END => '1'], [], ['value' => ['file' => $file]], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x'])
             ->assertRedirect($url . '/create');
         $this->assertStringContainsString('max_file_uploads', $this->message());
+        $this->assertStringNotContainsString(exmtrans('error.input_cut_kept'), $this->message(), 'every field comes back');
         $this->assertSame('files', array_get(session()->getOldInput(), 'value.text'));
         $this->assertSame($before, [$this->recordsOf($this->parent), \DB::table('files')->count()]);
     }
@@ -290,6 +292,7 @@ class InputCutTest extends FeatureTestBase
             $back = admin_url('') . '/' . $path;
             $this->from($back)->sendForm($back, $fields)->assertRedirect($back);
             $this->assertStringContainsString('max_input_vars', $this->message(), $path);
+            $this->assertStringNotContainsString(exmtrans('error.input_cut_kept'), $this->message(), $path);
         }
     }
 
@@ -617,6 +620,7 @@ class InputCutTest extends FeatureTestBase
         $this->assertSame([['custom_value_edit_all'], ['custom_value_edit_all']], $permissions());
         $this->assertNotSame('changed', RoleGroup::where('id', $role_group->id)->value('description'));
         $this->assertEmpty(session()->getOldInput(), 'the page shows the saved permissions');
+        $this->assertStringNotContainsString(exmtrans('error.input_cut_kept'), $this->message(), 'nothing typed comes back');
 
         // the permissions of a table did not arrive for another reason: they stay
         InputCut::$limit = 0;
