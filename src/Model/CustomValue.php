@@ -1669,46 +1669,24 @@ abstract class CustomValue extends ModelBase
             // a line of a sales document deleted: the totals of its document again (ISS02990)
             \Exceedone\Exment\Services\Document\DocumentAutoValues::afterLine($model);
 
-            $plugins = function (bool $forceDelete) use ($model) {
-                Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
-                    'custom_table' => $model->custom_table,
-                    'custom_value' => $model,
-                    'force_delete' => $forceDelete,
-                ]);
-            };
+            // call deleted event plugins
+            Plugin::pluginExecuteEvent(PluginEventType::DELETED, $model->custom_table, [
+                'custom_table' => $model->custom_table,
+                'custom_value' => $model,
+                'force_delete' => $model->isForceDeleting(),
+            ]);
 
             // Delete file hard delete
             if ($model->isForceDeleting()) {
-                $model->postForceDelete();
                 // Execute notify if delete_force_custom_value is true
-                $notify = $model->saved_notify && boolval(config('exment.delete_force_custom_value', false));
-                // told once the record is gone for good (the transaction has committed): an error of
-                // one of them stops neither the others nor the delete
-                foreach (array_filter([
-                    function () use ($plugins) {
-                        $plugins(true);
-                    },
-                    $notify ? function () use ($model) {
-                        $model->notify(NotifySavedType::DELETE);
-                    } : null,
-                    // for the plugins and the applications (ISS00334): every way a row is deleted for good
-                    function () use ($model) {
-                        event(new \Exceedone\Exment\Events\CustomValueForceDeleted($model));
-                    },
-                ]) as $tell) {
-                    \DB::afterCommit(function () use ($tell, $model) {
-                        try {
-                            $tell();
-                        } catch (\Throwable $e) {
-                            \Log::error('[Exment] an error after a record was deleted for good: ' . $model->custom_table->table_name . ':' . $model->id . ' ' . $e->getMessage(), ['exception' => $e]);
-                        }
-                    });
+                if ($model->saved_notify && boolval(config('exment.delete_force_custom_value', false))) {
+                    $model->notify(NotifySavedType::DELETE);
                 }
+                $model->postForceDelete();
+                // for the plugins and the applications (ISS00334): every way a row is deleted for good
+                event(new \Exceedone\Exment\Events\CustomValueForceDeleted($model));
                 return;
             }
-
-            // call deleted event plugins
-            $plugins(false);
 
             $model->preSave(false);
             $model->postDelete();
