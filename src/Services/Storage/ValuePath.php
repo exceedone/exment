@@ -565,14 +565,15 @@ final class ValuePath
 
     /**
      * The SQL of `<this column> + 1` (increment(), decrement(), or written so by the caller) on its typed column, or null
-     * when the expression is anything else. A number only: a column of whole numbers takes whole numbers. No value stays
-     * no value and an empty text counts as 0, as on a JSON table.
+     * when the expression is anything else. No value stays no value and an empty text counts as 0, as on a JSON table; a
+     * decimal is rounded to the digits its typed column holds.
      *
      * @param Expression $value
+     * @throws StorageConversionException a column that is no number, a part added to a column of whole numbers
      */
     private function sum(Builder $query, $value): ?string
     {
-        if ($this->deeper || !in_array($this->type, [PhysicalColumnType::BIGINT, PhysicalColumnType::DECIMAL], true) || EncryptedColumns::isEncrypted($this->column)) {
+        if ($this->deeper) {
             return null;
         }
         $grammar = $query->getGrammar();
@@ -581,14 +582,33 @@ final class ValuePath
         foreach ([$this->typedKey(), PhysicalNaming::stagingColumn($this->column), getDBTableName($this->table) . '.' . PhysicalNaming::stagingColumn($this->column)] as $name) {
             array_push($names, strval($grammar->wrap($name)), $name);
         }
-        $amount = $this->type === PhysicalColumnType::BIGINT ? '\d{1,18}(?:\.0+)?' : '\d{1,14}(?:\.\d{1,8})?';
         foreach ($names as $name) {
-            if (str_starts_with($text, $name) && preg_match('/^\s*([+-])\s*(-?' . $amount . ')\s*$/', substr($text, strlen($name)), $m) === 1) {
+            if (str_starts_with($text, $name) && preg_match('/^\s*([+-])\s*(-?\d+(?:\.\d+)?(?:E[+-]?\d+)?)\s*$/i', substr($text, strlen($name)), $m) === 1) {
                 $typed = $grammar->wrap($this->typedKey());
-                return "(case when $typed is null and " . $this->keptText($query) . " = '' then 0 else $typed end $m[1] ($m[2]))";
+                $sum = "(case when $typed is null and " . $this->keptText($query) . " = '' then 0 else $typed end $m[1] (" . $this->amount($m[2]) . '))';
+                return $this->type === PhysicalColumnType::DECIMAL ? "cast($sum as decimal(22, 8))" : $sum;
             }
         }
         return null;
+    }
+
+    /** A number to add to this column, in plain digits (PHP writes a small float as 1.0E-7). */
+    private function amount(string $number): string
+    {
+        if (!in_array($this->type, [PhysicalColumnType::BIGINT, PhysicalColumnType::DECIMAL], true) || EncryptedColumns::isEncrypted($this->column)) {
+            throw $this->refused('only a column of numbers can be added to');
+        }
+        [$int, $part] = explode('.', (CellConverter::expandExponent($number) ?? $number) . '.');
+        if ($this->type === PhysicalColumnType::BIGINT) {
+            if (trim($part, '0') !== '') {
+                throw $this->refused("$number cannot be added to a column of whole numbers");
+            }
+            $part = '';
+        }
+        if (strlen(ltrim($int, '-0')) > ($this->type === PhysicalColumnType::BIGINT ? CellConverter::BIGINT_MAX_DIGITS : CellConverter::DECIMAL_INTEGER_DIGITS)) {
+            throw $this->refused("$number is too large for the column");
+        }
+        return $int . ($part === '' ? '' : '.' . substr($part, 0, 30));
     }
 
     /** The text of this column in value_original, as SQL. */

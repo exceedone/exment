@@ -502,7 +502,7 @@ class StorageValuePathTest extends FeatureTestBase
         ];
         foreach (['qty' => ['12', 12, '007', '', null], 'price' => ['12.50', 1.5, '0', '', null], 'num' => ['12']] as $column => $values) {
             foreach ($values as $value) {
-                $all = $adds + ($column === 'price' ? ['a part' => fn ($q, $key) => $q->increment($key, 2.25)] : []);
+                $all = $adds + ($column === 'price' ? ['a part' => fn ($q, $key) => $q->increment($key, 2.25), 'a third' => fn ($q, $key) => $q->increment($key, 10 / 3), 'very small' => fn ($q, $key) => $q->decrement($key, 0.00000123), 'written 1.0E-5' => fn ($q, $key) => $q->increment($key, 1.0E-5)] : []);
                 foreach ($all as $label => $add) {
                     $results = [];
                     foreach ($tables as $kind => $table) {
@@ -518,7 +518,7 @@ class StorageValuePathTest extends FeatureTestBase
                             $this->assertSame([], PublicValueResolver::divergentColumns($row), "$column $label");
                         }
                         $shown = array_filter(array_intersect_key((array)$row->value, array_flip(['text', 'qty', 'price', 'num'])), fn ($v) => $v !== null && $v !== '');
-                        $results[$kind] = [$value === null ? null : $affected, array_map(fn ($v) => is_numeric($v) ? floatval($v) : $v, $shown)];
+                        $results[$kind] = [$value === null ? null : $affected, array_map(fn ($v) => is_numeric($v) ? round(floatval($v), 8) : $v, $shown)];
                         $this->assertNull(json_decode(strval(DB::table($db)->where('id', 1)->value($kind === 'json' ? 'suuid' : 'value_original')), true)[$column] ?? null, 'the old text is gone');
                         $row->setValue('sel', 'c')->save();
                         DB::rollBack();
@@ -535,16 +535,17 @@ class StorageValuePathTest extends FeatureTestBase
         foreach (['copy', 'only'] as $kind) {
             $before = $this->state($tables[$kind]);
             foreach ([
-                fn ($q) => $q->where('id', 5)->increment('value->qty'),
-                fn ($q) => $q->where('id', 1)->increment('value->qty', 1.5),
-                fn ($q) => $q->where('id', 1)->increment('value->usr'),
-                fn ($q) => $q->where('id', 1)->update(['value->qty' => DB::raw('id + 1')]),
+                'the value of the row 5 is not a number' => fn ($q) => $q->where('id', 5)->increment('value->qty'),
+                '1.5 cannot be added to a column of whole numbers' => fn ($q) => $q->where('id', 1)->increment('value->qty', 1.5),
+                'only a column of numbers' => fn ($q) => $q->where('id', 1)->increment('value->usr'),
+                'too large' => fn ($q) => $q->where('id', 1)->increment('value->price', 1.0E+15),
+                'an SQL expression' => fn ($q) => $q->where('id', 1)->update(['value->qty' => DB::raw('id + 1')]),
             ] as $i => $write) {
                 try {
                     $write(DB::table(getDBTableName($tables[$kind])));
                     $this->fail("$kind $i");
                 } catch (StorageConversionException $ex) {
-                    $this->assertStringContainsString('write refused', $ex->getMessage());
+                    $this->assertStringContainsString($i, $ex->getMessage());
                 }
             }
             $this->assertEquals($before, $this->state($tables[$kind]), $kind);

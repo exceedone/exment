@@ -141,6 +141,9 @@ final class KeyLookup
      */
     private static function hasDatesNotTyped(CustomColumn $column, string $key): bool
     {
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            return false;
+        }
         return boolval(System::requestSession('key_lookup_dates_not_typed:' . $key, function () use ($column, $key) {
             return \DB::table(getDBTableName($column->custom_table_cache))->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
                 ->whereRaw('json_contains_path(' . PhysicalNaming::VALUE_ORIGINAL . ", 'one', ?) = 1", ['$."' . $column->column_name . '"'])->exists();
