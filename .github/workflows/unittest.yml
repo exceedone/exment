@@ -59,7 +59,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'full: the whole matrix; merge: the jobs after a merge (MySQL); pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only'
+        description: 'full: the whole matrix; merge: the jobs after a merge (MySQL); pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only; storage: the storage jobs in both forms, with the backup and restore'
         type: choice
         default: full
         options:
@@ -67,6 +67,7 @@ on:
           - merge
           - pr-physonly
           - physonly
+          - storage
       database:
         description: 'only the jobs of one database'
         type: choice
@@ -260,7 +261,7 @@ jobs:
           # storage: the tables are made as a new site makes them (EXMENT_STORAGE_PHYSICAL_ONLY=1), because most of
           # these tests convert a JSON table and need one to begin with. They stop the run as every other job
           # (optional is False); browser is not run so yet
-          dbs = ['mysql', 'mariadb'] if scope in ('full', 'pr-physonly', 'physonly') else ['mysql']
+          dbs = ['mysql', 'mariadb'] if scope in ('full', 'pr-physonly', 'physonly', 'storage') else ['mysql']
           if scope != 'pr' or (physonly and not tests_only):
               for db in dbs:
                   add('default', default, db, 'physonly-unit')
@@ -276,6 +277,8 @@ jobs:
               for v in more + optional:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
+          if scope == 'storage':
+              jobs = [j for j in jobs if 'storage-' in j['test']]
           database = os.environ.get('DATABASE') or 'both'
           if database != 'both':
               jobs = [j for j in jobs if j['db'] == database]
@@ -549,6 +552,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T \
             ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
             -e STORAGE_TEST_DUMP=/tmp/storage-tests.sql \
+            ${{ inputs.scope == 'storage' && '-e STORAGE_TEST_SKIP=' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
