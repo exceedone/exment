@@ -18,30 +18,24 @@ class EnvService
         $path = $path ?? path_join(base_path(), '.env');
 
         // read and written under one lock: two requests writing at once each keep the lines of
-        // the other. On Windows a lock is mandatory: a reader of a locked .env (Dotenv, which takes
-        // no lock) gets nothing, so the lock is taken on a file of its own there (lockFile)
+        // the other, and neither reads the file while the other has emptied it to write it
         $fp = @fopen($path, 'r+');
         if ($fp === false) {
             throw new \RuntimeException('cannot open the .env file to write it');
         }
-        $lock = static::lockFile($path);
-        $locked = $lock ?? $fp;
-        $error = null;
         try {
-            if (!flock($locked, LOCK_EX)) {
+            if (!flock($fp, LOCK_EX)) {
                 throw new \RuntimeException('cannot lock the .env file');
             }
             $content = strval(stream_get_contents($fp));
-            $error = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove), $content);
-            flock($locked, LOCK_UN);
+            $written = static::writeLines($fp, static::mergeLines($content, (array) $data, (bool) $matchRemove));
+            fflush($fp);
+            flock($fp, LOCK_UN);
         } finally {
             fclose($fp);
-            if ($lock !== null) {
-                fclose($lock);
-            }
         }
-        if ($error !== null) {
-            throw new \RuntimeException($error);
+        if (!$written) {
+            throw new \RuntimeException('cannot write the .env file');
         }
 
         static::forgetCachedConfig();
@@ -97,86 +91,21 @@ class EnvService
     }
 
     /**
-     * Write the lines over the file (locked by the caller), so that a reader never sees it empty: Dotenv reads .env
-     * without a lock, and a file emptied first (ftruncate to 0, then the writing) gave a request that read it then no
-     * APP_KEY and no database (500). The new text is written over the old from the top, in one write (going on when
-     * the system writes less); a new text shorter than the old one is first filled with line ends up to the old
-     * length (no line of the old text is left behind it, as a second value of a key or a cut line), and only then cut
-     * to its length. The file itself is written (no temporary file renamed over it): its owner, its rights and a link
-     * to it stay as they are. A write that fails puts the old text back.
+     * Write the lines over the file (locked by the caller).
      *
      * @param resource $fp
      * @param string[] $lines
-     * @param string $old the text of the file before (to put back when the write fails)
-     * @return string|null why it was not written (null: written)
      */
-    protected static function writeLines($fp, array $lines, string $old = ''): ?string
+    protected static function writeLines($fp, array $lines): bool
     {
         $text = implode("\n", $lines);
-        $length = strlen($text);
-        $oldLength = strlen($old);
-        // the old text is longer: line ends after the new text up to its end, then the file is cut to the new text
-        $padded = $length < $oldLength ? $text . str_repeat("\n", $oldLength - $length) : $text;
-        if (static::writeFromTop($fp, $padded) && fflush($fp) && ($length >= $oldLength || ftruncate($fp, $length))) {
-            return null;
-        }
-        // failed (a full disk): the old text back, as it was
-        if (static::writeFromTop($fp, $old) && fflush($fp) && ftruncate($fp, $oldLength)) {
-            return 'cannot write the .env file';
-        }
-        return 'cannot write the .env file, and the old text could not be put back: check .env, or restore it from a backup';
-    }
-
-    /** @var bool|null the lock on a file of its own (lockFile): null as the system is (Windows), true / false for the tests */
-    public static $lockOnItsOwnFile = null;
-
-    /** The file the lock of .env is taken on (lockFile), for the tests. */
-    public static function lockFilePath(string $path): string
-    {
-        $real = realpath($path);
-        return storage_path('framework') . DIRECTORY_SEPARATOR . 'env-' . substr(sha1(strtolower($real === false ? $path : $real)), 0, 16) . '.lock';
-    }
-
-    /**
-     * The file the lock of .env is taken on, on Windows only: there a lock is mandatory, and a reader of a locked
-     * .env (Dotenv takes no lock) gets nothing (a 500). One file for each .env (its name from the path of the .env),
-     * under storage/framework, made when it is missing; never the .env itself. Elsewhere, or when it cannot be made:
-     * null, the lock is taken on .env itself (as before). Every writer of .env goes through setEnv(), so all of them
-     * take the same lock.
-     *
-     * @return resource|null
-     */
-    protected static function lockFile(string $path)
-    {
-        if (!(static::$lockOnItsOwnFile ?? PHP_OS_FAMILY === 'Windows')) {
-            return null;
-        }
-        try {
-            $file = static::lockFilePath($path);
-            if (!is_dir(dirname($file))) {
-                return null;
-            }
-            $handle = @fopen($file, 'c');
-            return $handle === false ? null : $handle;
-        } catch (\Throwable $e) {
-            return null;
-        }
-    }
-
-    /**
-     * Write the text over the file from its first byte, in one write (and the rest when the system writes less).
-     *
-     * @param resource $fp
-     */
-    protected static function writeFromTop($fp, string $text): bool
-    {
-        if (!rewind($fp)) {
+        if (!rewind($fp) || !ftruncate($fp, 0)) {
             return false;
         }
         $length = strlen($text);
         $done = 0;
         while ($done < $length) {
-            $n = fwrite($fp, $done === 0 ? $text : substr($text, $done));
+            $n = fwrite($fp, substr($text, $done));
             if ($n === false || $n === 0) {
                 return false;
             }

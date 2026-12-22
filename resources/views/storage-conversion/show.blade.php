@@ -65,6 +65,10 @@
 <div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
 @endif
 
+@if(!empty($status['late_rows']))
+<div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.late_rows_left', ['count' => number_format($status['late_rows']['count']), 'ids' => implode(', ', $status['late_rows']['ids']), 'columns' => implode(', ', $status['late_rows']['columns'])]) }}</div>
+@endif
+
 {{-- Status --}}
 <div class="box card p-3 mb-3">
     <div class="box-header with-border border-bottom pb-2 mb-3">
@@ -517,6 +521,9 @@
                         @elseif(($t['operation'] ?? null) === 'cells_repaired')
                             {{-- exment:storage-clean --repair (--take) wrote cells of rows: the state did not change --}}
                             {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.cells_repaired_short') }}
+                        @elseif(($t['operation'] ?? null) === 'late_rows_repaired')
+                            {{-- rows saved in the old form while the table was converted (LateRows): the state did not change --}}
+                            {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.late_rows_repaired_short') }}
                         @else
                             {{ $stateText($t['from_state']) }} &rarr; {{ $stateText($t['to_state']) }}
                         @endif
