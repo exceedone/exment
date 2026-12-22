@@ -193,7 +193,9 @@ class PublicForm extends ModelBase
         }
         $query = [];
         foreach (request()->query() as $key => $value) {
-            if (is_string($key) && strpos($key, 'value_') === 0 && is_string($value)) {
+            // a list is for a column with several values (value_x[]=1&value_x[]=2)
+            $isList = is_array($value) && count(array_filter($value, 'is_string')) === count($value);
+            if (is_string($key) && strpos($key, 'value_') === 0 && (is_string($value) || $isList)) {
                 $query[$key] = $value;
             }
         }
