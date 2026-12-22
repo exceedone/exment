@@ -80,6 +80,21 @@ test('only the form of the file; a page without a version sends nothing', option
     assert.deepEqual(remove($, '#d').headers, {});
 });
 
+test('the page writes the version of an earlier deletion when its picture has faded: the last one stays', options, () => {
+    const $ = page(FORM);
+    // admin-core: the handler of the field, CallbackExmentAjax with the values of its own answer
+    $('#a').on('filedeleted', () => $('._exment_version').val('v2'));
+    $('#b').on('filedeleted', () => $('._exment_version').val('v3'));
+    remove($, '#a').answer({ result: true, updateValue: { _exment_version: 'v2' } });
+    const second = remove($, '#b');
+    assert.equal(second.headers['X-Exment-Version'], 'v2');
+    second.answer({ result: true, updateValue: { _exment_version: 'v3' } });
+    for (const input of ['#a', '#b']) {
+        $(input).trigger($.Event('filedeleted'), ['uuid', {}, {}]);
+        assert.equal($('[name="_exment_version"]').val(), 'v3', input);
+    }
+});
+
 test('the page binds it once, with its other handlers on the document', () => {
     for (const file of ['public/vendor/exment/js/common.js', 'src/Web/ts/common.ts']) {
         const text = fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');

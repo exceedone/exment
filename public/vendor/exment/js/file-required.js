@@ -26,20 +26,37 @@
         }, 0);
     }
 
-    // The deletion saved the record: its new updated time and version go into the form with the answer. The plugin tells "filedeleted"
-    // only when the picture has faded (about 0.6 seconds); a save before that was stopped as a change of another person.
-    function renew(input, res) {
-        if (!res || res.error || res.result !== true || !res.updateValue) {
-            return;
-        }
-        // the hidden field of the form itself (the record of the page: also for a file of a child row, whose answer has the
-        // time of the parent), by its whole name
-        var $form = $(input).closest('form');
-        $.each(res.updateValue, function(name, value) {
+    // The deletion saved the record: its new updated time and version (_exment_version) go into the form with the answer. The page writes them too
+    // (CommonEvent.CallbackExmentAjax), but only when the picture has faded, about 0.6 seconds later ("filedeleted"): a save
+    // before that was stopped as a change of another person, and the time of an earlier deletion came over a later one.
+    var RENEWED = 'exmentFileRenewed';
+
+    // the hidden fields of the form itself (the record of the page: also for a file of a child row, whose answer has the
+    // time of the parent), by their whole names
+    function write($form) {
+        $.each($form.data(RENEWED) || {}, function(name, value) {
             $form.find('input[type="hidden"]').filter(function() {
                 return this.name === name;
             }).val(value);
         });
+    }
+
+    function renew(input, res) {
+        if (!res || res.error || res.result !== true || !res.updateValue) {
+            return;
+        }
+        var $form = $(input).closest('form');
+        var newest = $.extend({}, $form.data(RENEWED));
+        $.each(res.updateValue, function(name, value) {
+            // the time ("Y-m-d H:i:s") never goes back. The version has no order: it is the one of the last answer, as the
+            // deletions of a form run one after the other (waitOthers)
+            if (name === 'updated_at' && newest[name] && String(value) < String(newest[name])) {
+                return;
+            }
+            newest[name] = value;
+        });
+        $form.data(RENEWED, newest);
+        write($form);
     }
 
     // The other trash buttons of the form wait: each deletion sends the version of the page (CommonEvent.sendVersionWithFileDelete),
@@ -89,6 +106,10 @@
                 $.data(input, RUNNING, $.data(input, RUNNING) - 1);
                 settle(input);
             });
+        })
+        // after the handlers of the field itself: the page has written the values of this deletion, a later one may have newer
+        .on('filedeleted.exment_file_delete', 'input[type="file"]', function() {
+            write($(this).closest('form'));
         })
         .on('filedeleted.exment_file_delete', 'input[type="file"][data-file-required]', function() {
             // the stored files left (the deleted one is still in the page, marked, while the event runs)

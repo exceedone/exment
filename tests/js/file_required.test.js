@@ -163,6 +163,39 @@ test('while the server deletes the file the form is not sent; with the answer it
     assert.equal(p.stops(), false);
 });
 
+test('two deletions: the newest time stays, whatever comes first, the answers or the ends of the fading', options, async () => {
+    const A = 'a';
+    const B = 'b';
+    for (const [timeA, timeB] of [['2026-12-22 18:00:01', '2026-12-22 18:00:02'], ['2026-12-22 18:00:09', '2026-12-22 18:00:10'], ['2026-12-22 18:00:01', '2026-12-22 18:00:01']]) {
+        for (const order of [['+a', '+b', '-a', '-b'], ['+a', '+b', '-b', '-a'], ['+b', '+a', '-a', '-b'], ['+b', '+a', '-b', '-a'], ['+a', '-a', '+b', '-b']]) {
+            const $ = await page('<input type="hidden" name="updated_at" class="updated_at" value="2026-12-22 17:00:00">' + field(A, false, ['f1']) + field(B, false, ['g1']));
+            const answers = {};
+            for (const [id, time] of [[A, timeA], [B, timeB]]) {
+                const p = plugin($, id);
+                p.click();
+                await wait(5);
+                p.confirm();
+                await wait(5);
+                answers[id] = { result: true, updateValue: { updated_at: time } };
+                answers[id].request = p.request;
+                // the handler of admin-core on the field: the values of its own answer
+                $('#' + id).on('filedeleted', () => { $('.updated_at').val(time); });
+            }
+            const answered = [];
+            for (const step of order) {
+                const id = step[1];
+                if (step[0] === '+') {
+                    answered.push(answers[id].updateValue.updated_at);
+                    answers[id].request.resolve({ result: true, updateValue: answers[id].updateValue });
+                } else {
+                    $('#' + id).trigger($.Event('filedeleted'), ['uuid', {}, {}]);
+                }
+                assert.equal($('.updated_at').val(), answered.slice().sort().pop(), `${order} at ${step}, ${timeA} / ${timeB}`);
+            }
+        }
+    }
+});
+
 test('a deletion that failed lets the form go and changes no field', options, async () => {
     for (const answer of [(r) => r.reject({ status: 500 }), (r) => r.resolve({ error: 'x', updateValue: { updated_at: 'x' } }), (r) => r.resolve({ result: false, updateValue: { updated_at: 'x' } }), (r) => r.resolve('<html>')]) {
         const [, p] = await start(field('a', false, ['f1']));
