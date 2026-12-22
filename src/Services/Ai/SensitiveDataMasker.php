@@ -29,6 +29,9 @@ class SensitiveDataMasker
     /** The type of a whole text that could not be checked. */
     public const UNCHECKED = 'TEXT';
 
+    /** The type of a whole URL with a value masked in it (maskText()): the URL is masked as one placeholder. */
+    public const URL = 'URL';
+
     protected const D = '[0-9０-９]';
     protected const H = '[\-－‐−]';
     /** A hyphen as people type it (the phone, card and account numbers). */
@@ -209,8 +212,12 @@ class SensitiveDataMasker
      * - left as it is: the target of a Markdown link or image "(url)", also "(<url>)", with parentheses inside and a
      *   title; a reference definition "[ref]: url" (the whole line); an autolink "<https://...>"; a URL written as it is
      *   ("https://...", "www...", "//host/..."); the value of href / src (and the like) of HTML.
+     * - a whole URL masked as one placeholder ([URL_1], see maskText()) is put back also where it is the whole target
+     *   of a link: "[text]([URL_1])", "[text](<[URL_1]>)", "[ref]: [URL_1]" (unless an image refers to it), and
+     *   href="[URL_1]"; never as the target of an image or src, nor as a part of a longer address.
      *
-     * What is put back on a line never depends on another line (see restoringStream() for an answer read in parts).
+     * What is put back on a line never depends on another line, but for a reference definition whose target is a whole
+     * URL (see restoringStream() for an answer read in parts).
      *
      * @param (callable(string): string)|null $encode applied to each value put back (e.g. for HTML or JSON)
      */
@@ -232,17 +239,19 @@ class SensitiveDataMasker
             '/\\\\?[\[［【]\h*([A-Za-z](?:[A-Za-z \-]|\\\\?_)*?)\h*(?:\\\\?[ _\-])?\h*([0-9０-９]+)\h*\\\\?[\]］】]|[<{]([A-Z][A-Z_]*)_(\d+)[>}]/u',
             static function (array $m) use ($vault, $encode, $links) {
                 [$whole, $offset] = $m[0];
-                foreach ($links as [$start, $end]) {
-                    if ($offset < $end && $start < $offset + strlen($whole)) {
-                        return $whole;
-                    }
-                }
                 // the groups of the last branch are set only when it matched (PHP leaves out unmatched groups at the end)
                 if (isset($m[3]) && $m[3][1] >= 0) {
                     [$type, $number] = [$m[3][0], $m[4][0]];
                 } else {
                     $type = rtrim(strtoupper((string) preg_replace('/[ \-]+/', '_', str_replace('\\', '', $m[1][0]))), '_');
                     $number = mb_convert_kana($m[2][0], 'n');
+                }
+                foreach ($links as [$start, $end, $address, $addressEnd]) {
+                    // in a link: only a whole URL that is the whole address of the link comes back
+                    if ($offset < $end && $start < $offset + strlen($whole)
+                        && !($type === self::URL && $address === $offset && $addressEnd === $offset + strlen($whole))) {
+                        return $whole;
+                    }
                 }
                 $value = $vault->valueOf('[' . $type . '_' . (int) $number . ']');
                 if ($value === null) {
@@ -267,14 +276,28 @@ class SensitiveDataMasker
      */
     public function restoringStream(PlaceholderVault $vault, ?callable $encode = null): RestoringStream
     {
-        return new RestoringStream(fn (string $text): string => $this->restoreText($text, $vault, $encode));
+        return new RestoringStream(
+            fn (string $text): string => $this->restoreText($text, $vault, $encode),
+            fn (string $line): bool => $this->definesAWholeUrl($line)
+        );
+    }
+
+    /**
+     * Whether $line is a reference definition whose target is a whole URL placeholder ("[ref]: [URL_1]"): whether it
+     * is put back depends on the images of the whole text (restoreText()).
+     */
+    public function definesAWholeUrl(string $line): bool
+    {
+        // broad on purpose (any form the AI writes the placeholder in): a line held for nothing costs only time
+        return preg_match('/^\h{0,3}\[[^\[\]\r\n]+\]:\h*\S*url/iu', $line) === 1;
     }
 
     /**
      * The byte ranges of $text where a placeholder is not put back (see restoreText()), or null when the text cannot
-     * be read. No range goes over a line break.
+     * be read. No range goes over a line break. Each range has the byte range of the address a whole URL placeholder
+     * may be (start -1 where none may be).
      *
-     * @return array<int, array{0: int, 1: int}>|null
+     * @return array<int, array{0: int, 1: int, 2: int, 3: int}>|null
      */
     protected function linkSpans(string $text): ?array
     {
@@ -283,12 +306,12 @@ class SensitiveDataMasker
         $url = '(?:[A-Za-z][A-Za-z0-9+.\-]*:(?:\\\\?\/){2}|www\.|(?<![:\/\w])\/\/(?=[^\s\/]))[!#-;=?-_a-~［］【】０-９]*';
         $pattern = '/'
             // a reference definition, at the start of a line: [ref]: url "title" / [ref]: <url> "title"
-            . '(?<def>(?:^|(?<=\n))\h{0,3}\[[^\[\]\r\n]+\]:\h*(?:<[^<>\r\n]*>|\S+)(?:\h+(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|\([^()\r\n]*\)))?)'
+            . '(?<def>(?:^|(?<=\n))\h{0,3}\[(?<label>[^\[\]\r\n]+)\]:\h*(?<defAddress><[^<>\r\n]*>|\S+)(?:\h+(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|\([^()\r\n]*\)))?)'
             // a Markdown link or image (its text may hold brackets one level deep, such as a placeholder): only the
             // target is a link: (<url> "title"), (url (with) parentheses "title"), and as written before (up to ")")
-            . '|!?\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\](?<target>\((?:<[^<>\r\n]*>[^()\r\n]*|(?:[^()\r\n]|\([^()\r\n]*\))*|[^)\r\n]*)\))'
+            . '|(?<image>!?)\[(?:[^\[\]\r\n]|\[[^\[\]\r\n]*\])*\](?<target>\((?<address>(?:<[^<>\r\n]*>[^()\r\n]*|(?:[^()\r\n]|\([^()\r\n]*\))*|[^)\r\n]*))\))'
             // the value of an attribute of HTML that is an address
-            . '|(?<![\w\-])(?i:href|src|srcset|action|formaction|poster|cite|background)=(?:"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s"\'<>`]+)'
+            . '|(?<![\w\-])(?<attribute>(?i:href|src|srcset|action|formaction|poster|cite|background))=(?<value>"[^"\r\n]*"|\'[^\'\r\n]*\'|[^\s"\'<>`]+)'
             // an autolink and a URL written as it is
             . '|<' . $url . '>|' . $url
             . '/u';
@@ -296,13 +319,57 @@ class SensitiveDataMasker
         if ($found === false) {
             return null;
         }
+        $images = null;
         $spans = [];
         foreach ($matches[0] as $i => [$match, $offset]) {
-            [$match, $offset] = $matches['target'][$i][0] !== null ? $matches['target'][$i] : [$match, $offset];
-            $spans[] = [$offset, $offset + strlen($match)];
+            $address = null;
+            if ($matches['def'][$i][0] !== null) {
+                // an image that refers to the definition would load what it points to
+                $images ??= $this->imageLabels($text);
+                if (!in_array($this->label($matches['label'][$i][0]), $images, true)) {
+                    $address = $matches['defAddress'][$i];
+                }
+            } elseif ($matches['target'][$i][0] !== null) {
+                [$match, $offset] = $matches['target'][$i];
+                $address = $matches['image'][$i][0] === '' ? $matches['address'][$i] : null;
+            } elseif ($matches['attribute'][$i][0] !== null) {
+                $address = strtolower($matches['attribute'][$i][0]) === 'href' ? $matches['value'][$i] : null;
+            }
+            [$from, $to] = [-1, -1];
+            if ($address !== null) {
+                [$value, $from] = $address;
+                $to = $from + strlen($value);
+                // <url>, "url", 'url'
+                if (strlen($value) >= 2 && in_array($value[0] . substr($value, -1), ['<>', '""', "''"], true)) {
+                    [$from, $to] = [$from + 1, $to - 1];
+                }
+            }
+            $spans[] = [$offset, $offset + strlen($match), $from, $to];
         }
 
         return $spans;
+    }
+
+    /**
+     * The labels images of $text refer to: ![alt][label], ![label][], ![label].
+     *
+     * @return string[]
+     */
+    protected function imageLabels(string $text): array
+    {
+        $labels = [];
+        if (@preg_match_all('/!\[([^\[\]\r\n]*)\](?:\[([^\[\]\r\n]*)\]|(?![(:]))/u', $text, $matches, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL)) {
+            foreach ($matches as $m) {
+                $labels[] = $this->label(($m[2] ?? '') !== '' ? $m[2] : $m[1]);
+            }
+        }
+
+        return $labels;
+    }
+
+    protected function label(string $label): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $label)));
     }
 
     /**
@@ -382,7 +449,60 @@ class SensitiveDataMasker
         usort($spans, static fn (array $a, array $b) => $a['start'] <=> $b['start']);
 
         /** @var array<int, array{start: int, end: int, type: string, name: string}> $spans */
-        return $spans;
+        // with placeholders (an answer is put back), a URL with a value in it is masked whole: the answer can then give
+        // the address back as it was. The fixed mark keeps the rest of the URL readable (nothing is put back there).
+        return $vault !== null ? $this->wholeUrls($text, $spans) : $spans;
+    }
+
+    /**
+     * $spans, where each URL with a span in it is one span of the type URL (the whole URL and what it has in it).
+     *
+     * @param array<int, array{start: int, end: int, type: string, name: string}> $spans in order, without overlaps
+     * @return array<int, array{start: int, end: int, type: string, name: string}>
+     */
+    protected function wholeUrls(string $text, array $spans): array
+    {
+        if ($spans === [] || @preg_match_all('/(?:[A-Za-z][A-Za-z0-9+.\-]*:(?:\\\\?\/){2}|(?<![\w.\-])www\.)[!#-;=?-_a-~]+/', $text, $matches, PREG_OFFSET_CAPTURE) < 1) {
+            return $spans;
+        }
+        $urls = [];
+        foreach ($matches[0] as [$url, $start]) {
+            // not the punctuation after it, nor a closing bracket it has no opening one for ("(https://...)", "[t](https://...)")
+            while ($url !== '') {
+                $last = substr($url, -1);
+                if (str_contains('.,:;!?\'*', $last)
+                    || ($last === ')' && substr_count($url, '(') < substr_count($url, ')'))
+                    || ($last === ']' && substr_count($url, '[') < substr_count($url, ']'))) {
+                    $url = substr($url, 0, -1);
+                    continue;
+                }
+                break;
+            }
+            $urls[] = [$start, $start + strlen($url)];
+        }
+
+        $result = [];
+        foreach ($spans as $span) {
+            foreach ($urls as [$start, $end]) {
+                if ($span['start'] < $end && $start < $span['end']) {
+                    // a value read on over the end of the URL (a password up to the next space takes the ")" or the
+                    // '">' after it) keeps that end out, unless it has a letter or a digit there
+                    $from = $span['start'] < $start && preg_match('/[A-Za-z0-9]/', substr($text, $span['start'], $start - $span['start'])) ? $span['start'] : $start;
+                    $to = $span['end'] > $end && preg_match('/[A-Za-z0-9]/', substr($text, $end, $span['end'] - $end)) ? $span['end'] : $end;
+                    $span = ['start' => $from, 'end' => $to, 'type' => self::URL, 'name' => 'url'];
+                    break;
+                }
+            }
+            // a span that the one before (a whole URL) has in it, or the other way round: one span
+            $previous = end($result);
+            if ($previous !== false && $span['start'] < $previous['end']) {
+                $result[key($result)] = ['start' => $previous['start'], 'end' => max($previous['end'], $span['end']), 'type' => self::URL, 'name' => 'url'];
+                continue;
+            }
+            $result[] = $span;
+        }
+
+        return $result;
     }
 
     protected function typeEnabled(string $type): bool
