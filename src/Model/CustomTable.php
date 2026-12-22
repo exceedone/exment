@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportValidationDescriptors;
+use Exceedone\Exment\Services\Storage\KeyLookup;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator\EmptyRule;
 use Exceedone\Exment\Validator\CustomValueRule;
@@ -2463,7 +2464,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             } else {
                 $databaseKeyName = $keyName;
             }
-            $query->whereIn($databaseKeyName, $chunk);
+            // the rows are matched by their text below ($matchedKey)
+            KeyLookup::whereIn($query, $custom_column ?? null, $databaseKeyName, $chunk);
 
             if ($withTrashed) {
 
@@ -3721,7 +3723,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         /** @var CustomValue|null $result */
-        $result = $this->getValueQuery()->where($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $value)->first();
+        $result = KeyLookup::where($this->getValueQuery(), $column, $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP), $value)->first();
         return $result;
     }
 
