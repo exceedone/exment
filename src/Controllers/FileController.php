@@ -38,7 +38,13 @@ class FileController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function downloadPublicForm(Request $request, $publicFormUuid, $uuid)
     {
-        return static::downloadFile($uuid);
+        // the files of this form only: another one is as one that is not there
+        $file = PublicForm::fileOfForm($publicFormUuid, $uuid);
+        if (!isset($file)) {
+            return response('', 404);
+        }
+
+        return static::downloadFile($file->uuid);
     }
 
     /**
