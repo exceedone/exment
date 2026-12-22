@@ -2,9 +2,12 @@
 
 namespace Exceedone\Exment\ColumnItems;
 
+use Exceedone\Exment\Services\Storage\KeyLookup;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form\Field\Select;
 use ExmentAdminCore\Admin\Form\Field\MultipleSelect;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\RelationTable;
 use Exceedone\Exment\Enums\FilterType;
@@ -242,7 +245,10 @@ class ParentItem implements ItemInterface
             } else {
                 // SQL Server converts the text side to int when compared with a numeric binding, failing on any non-numeric text
                 $bind = (\Exment::isSqlServer() && (is_int($value) || is_float($value))) ? strval($value) : $value;
-                $target_value = $this->custom_table->getValueModel()->where(ValueKey::of($this->custom_table, $target_column_name), $bind)->first();
+                $key = ValueKey::of($this->custom_table, $target_column_name);
+                // a typed column: the record whose stored text this is (KeyLookup)
+                $column = str_starts_with($key, PhysicalNaming::STAGING_PREFIX) ? CustomColumn::getEloquent($target_column_name, $this->custom_table) : null;
+                $target_value = KeyLookup::where($this->custom_table->getValueModel()->newQuery(), $column, $key, $bind)->first();
 
                 if (!isset($target_value)) {
                     $result = false;

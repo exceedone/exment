@@ -23,6 +23,10 @@ abstract class NullBase extends ViewFilterBase
                 $query->orWhereNull($query_column);
                 $query->orWhere($query_column, '[]');
             });
+        } elseif (!is_null($kept = $this->keptOriginal($query_column))) {
+            $query->{$method_name}(function ($query) use ($query_column, $kept) {
+                $query->whereNull($query_column)->whereRaw('not (' . $kept[0] . ')', $kept[1]);
+            });
         } else {
             $query->{$method_name. 'Null'}($query_column);
         }

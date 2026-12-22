@@ -160,6 +160,16 @@ class UpdateCommand extends Command
             // not told
         }
 
+        // tables with typed columns made by a release candidate: the column their long texts are sorted by
+        try {
+            $left = app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeSortColumnsOnUpdate();
+            if (count($left) > 0) {
+                $this->warn('Lists sorted by a text column are slow on these tables until "php artisan exment:storage-reindex <table>" was run: ' . implode(', ', $left));
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the columns to sort by were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
+        }
+
         // the features the site has not decided on yet (they are off): told at the end
         try {
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
