@@ -352,7 +352,7 @@ class MailBodyValuesTest extends FeatureTestBase
     /** the dialog "send mail": the body is the source of the mail, and text for the other actions */
     public function testTheDialogOfTheMail(): void
     {
-        $this->assertSame('A & B O\'Brien &lt;b&gt; &quot;', NotifyService::toMailSource('A & B O\'Brien <b> "'));
+        $this->assertSame('A & B O&#039;Brien &lt;b&gt; &quot;', NotifyService::toMailSource('A & B O\'Brien <b> "'));
         $this->assertSame('A & B O\'Brien <b> "', NotifyService::fromMailSource(NotifyService::toMailSource('A & B O\'Brien <b> "')));
 
         $record = $this->record(['text' => static::BAD]);
@@ -367,7 +367,7 @@ class MailBodyValuesTest extends FeatureTestBase
         // a request to the admin pages: the fields of the forms are made known there
         $this->get(admin_url('data/' . static::TABLE))->assertOk();
         view()->share('errors', new \Illuminate\Support\ViewErrorBag());
-        $body = function () use ($service, $targets): string {
+        $body = function () use (&$service, $targets): string {
             $form = (new \ReflectionMethod(NotifyService::class, 'getSendForm'))->invoke($service, $targets);
             preg_match('~<textarea[^>]*name="mail_message"[^>]*>(.*?)</textarea>~s', strval($form->render()), $match);
             return trim(html_entity_decode($match[1] ?? '', ENT_QUOTES | ENT_HTML5));
@@ -379,6 +379,17 @@ class MailBodyValuesTest extends FeatureTestBase
         $this->assertStringContainsString('<u>U</u>', $sent);
         $this->assertStringNotContainsString('<b>', $sent);
         $this->assertStringNotContainsString('<img', $sent);
+        // a value in the attribute of a link stays in it
+        $linked = $this->record(['text' => "https://example.com/' onmouseover='alert(1)"]);
+        $template->setValue(['mail_body' => '${value:text/link=1}']);
+        $template->save();
+        $service = new NotifyService($notify, $notify->suuid, static::TABLE, $linked->id);
+        $link = $body();
+        $this->assertStringContainsString("<a href='https://example.com/&#039; onmouseover=&#039;alert(1)'>", $link);
+        $this->assertStringNotContainsString("' onmouseover", $this->mail($link, $linked)->getBody());
+        $template->setValue(['mail_body' => '<u>U</u> ${value:text}']);
+        $template->save();
+        $service = new NotifyService($notify, $notify->suuid, static::TABLE, $record->id);
         // a text mail
         System::system_mail_body_type(MailBodyType::PLAIN);
         $this->assertStringContainsString('<u>U</u> ' . static::BAD, $body());
