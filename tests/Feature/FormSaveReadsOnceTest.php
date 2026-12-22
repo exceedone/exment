@@ -248,6 +248,40 @@ class FormSaveReadsOnceTest extends FeatureTestBase
     }
 
     /**
+     * Several statements in one call: the first word does not tell what the others do.
+     */
+    public function testTheLockIsNotKeptAfterStatementsInOneCall(): void
+    {
+        \DB::statement('create table if not exists zz_form_save_reads_once (id int)');
+        try {
+            $this->assertTheStateIsReadAgain(function () {
+                \DB::unprepared('insert into zz_form_save_reads_once values (1); commit; start transaction');
+            });
+        } finally {
+            \Schema::dropIfExists('zz_form_save_reads_once');
+        }
+    }
+
+    /**
+     * A lock asked for in DB::pretend() has no answer, which is not a state of the table.
+     */
+    public function testNoAnswerIsNotKept(): void
+    {
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('without the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        StorageWriteGate::keepLocks(function () use ($table) {
+            \DB::transaction(function () use ($table) {
+                \DB::pretend(function () use ($table) {
+                    $this->assertNull(StorageWriteGate::lock($table));
+                });
+                $this->assertInstanceOf(TableStorage::class, StorageWriteGate::lock($table));
+            });
+        });
+    }
+
+    /**
      * Only a statement that reads or writes rows leaves the locks kept.
      */
     public function testTheStatementsThatKeepTheLock(): void
@@ -258,7 +292,7 @@ class FormSaveReadsOnceTest extends FeatureTestBase
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
         foreach ([
             'select 1' => 1, " \n(SELECT 1) union (select 2)" => 1, 'with a as (select 1) select * from a' => 1,
-            'show tables' => 2, '/* a remark */ select 1' => 2, 'set @zz = 1' => 2,
+            'show tables' => 2, '/* a remark */ select 1' => 2, 'set @zz = 1' => 2, "select ';'" => 2,
         ] as $sql => $times) {
             $this->assertSame($times, $this->queries('storage_generation', function () use ($table, $sql) {
                 StorageWriteGate::keepLocks(function () use ($table, $sql) {

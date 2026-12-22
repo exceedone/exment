@@ -73,13 +73,18 @@ final class StorageWriteGate
             static::forgetLocks();
             return TableStorage::lockedForWrite($id);
         }
-        if (!array_key_exists($id, static::$kept)) {
-            static::$kept[$id] = TableStorage::lockedForWrite($id);
+        if (!isset(static::$kept[$id])) {
+            // no answer (a statement of DB::pretend() has none) is not a state: asked again
+            $storage = TableStorage::lockedForWrite($id);
+            if ($storage === null) {
+                return null;
+            }
+            static::$kept[$id] = $storage;
         }
         return static::$kept[$id];
     }
 
-    /** @var array<int, TableStorage|null>|null the locks of the open transaction, while keepLocks() runs */
+    /** @var array<int, TableStorage>|null the locks of the open transaction, while keepLocks() runs */
     private static $kept = null;
 
     /**

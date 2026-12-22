@@ -82,8 +82,9 @@ trait ConnectionTrait
         $keeps = false;
         try {
             $result = parent::runQueryCallback($query, $bindings, $callback);
-            // the first word only: a statement may be megabytes long
-            $keeps = preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1;
+            // the first word only: a statement may be megabytes long. With a ";" there may be more statements in it
+            $keeps = preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1
+                && strpos($query, ';') === false;
             return $result;
         } finally {
             if (!$keeps) {
