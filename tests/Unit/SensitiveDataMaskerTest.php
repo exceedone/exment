@@ -499,6 +499,52 @@ class SensitiveDataMaskerTest extends TestCase
         $this->assertSame('', $stream->finish());
     }
 
+    /**
+     * Where a value after a label such as "password:" ends: never less than the value, the HTML or link it is in kept.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function secretEndProvider(): array
+    {
+        return [
+            // cut short: in a URL, at its end and at & or #
+            'in a url in html' => ['<a href="https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123456GhIj">参加</a>', '<a href="https://us02web.zoom.us/j/81234567890?pwd=＊＊＊">参加</a>'],
+            'in a url in a markdown link' => ['[参加](https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123456GhIj) です', '[参加](https://us02web.zoom.us/j/81234567890?pwd=＊＊＊) です'],
+            'in a url in parentheses' => ['(https://example.com/?token=Zx9Qw8Er7Ty6Ui5Op4As)', '(https://example.com/?token=＊＊＊)'],
+            'in an autolink' => ['<https://example.com/?pwd=AbCdEf123456>', '<https://example.com/?pwd=＊＊＊>'],
+            'in a url, the next parameter' => ['https://example.com/?token=Zx9Qw8Er7Ty6Ui5Op4As&ctx=1#top です', 'https://example.com/?token=＊＊＊&ctx=1#top です'],
+            'in a url, json' => ['{"url":"https:\/\/example.com\/?pwd=AbCdEf123456"}', '{"url":"https:\/\/example.com\/?pwd=＊＊＊"}'],
+            // cut short: a quote or bracket opened before the value, an HTML tag
+            'an attribute' => ['<input value="password: Abc12345!">', '<input value="password: ＊＊＊">'],
+            'a quoted value' => ['password="Abc12345!" />', 'password="＊＊＊" />'],
+            'in parentheses' => ['(password: Abc12345!) です', '(password: ＊＊＊) です'],
+            'in full-width parentheses' => ['（password: Abc12345!）', '（password: ＊＊＊）'],
+            'before a tag' => ['パスワード: Abc12345!<br>次の行', 'パスワード: ＊＊＊<br>次の行'],
+            // masked whole: what could be a part of the value
+            'free text, ) " < &' => ['パスワード: ab)c"d<e&f9 です', 'パスワード: ＊＊＊ です'],
+            'free text, ) at the end' => ['パスワード: Abc12345)', 'パスワード: ＊＊＊'],
+            'free text, a quote at the end' => ['password: Abc12345"', 'password: ＊＊＊'],
+            'free text, < > not a tag' => ['password: Abc<def>12 ok', 'password: ＊＊＊ ok'],
+            'free text, &' => ['password: Ab&c12345 ok', 'password: ＊＊＊ ok'],
+            'a quote in the quoted value' => ['password: "Ab"c12345"', 'password: "＊＊＊"'],
+            'a parenthesis in the value in parentheses' => ['(password: Ab)c12345)', '(password: ＊＊＊)'],
+            'in a url, a parenthesis with no opening one' => ['https://example.com/?pwd=Ab)c12 です', 'https://example.com/?pwd=＊＊＊ です'],
+            'in a url, balanced parentheses' => ['https://example.com/x_(a)?pwd=Ab(cd)12 です', 'https://example.com/x_(a)?pwd=＊＊＊ です'],
+        ];
+    }
+
+    #[DataProvider('secretEndProvider')]
+    public function testWhereASecretEnds(string $text, string $redacted): void
+    {
+        $masker = new SensitiveDataMasker();
+        $this->assertSame($redacted, $masker->redactText($text, '＊＊＊'));
+        // the same with placeholders, which come back as they were
+        $vault = new ArrayPlaceholderVault();
+        $masked = $masker->maskText($text, $vault);
+        $this->assertSame(str_replace('＊＊＊', '[SECRET_1]', $redacted), $masked);
+        $this->assertSame(1, substr_count($masked, '[SECRET_1]'));
+    }
+
     public function testThePatternsLeftOutAreTold(): void
     {
         $masker = new SensitiveDataMasker([], ['patterns' => ['ok' => '/EMP-[0-9]{6}/', 'bad' => 'EMP-[', 'plain' => 'no delimiters']]);
