@@ -796,7 +796,7 @@ var Exment;
                             'X-CSRF-TOKEN': $('[name="_token"]').val()
                         }
                     });
-                    $.ajax({
+                    const request = $.ajax({
                         url: getitem.uri,
                         type: 'POST',
                         data: send_data,
@@ -814,6 +814,7 @@ var Exment;
                         console.log(data);
                         $d.reject();
                     });
+                    Exment.WebApi.track(request);
                 }
             }
             return $d.promise();

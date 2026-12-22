@@ -249,6 +249,7 @@ return [
         'file_deleted' => '(đã xóa)',
     ],
     'error' => [
+        'calc_not_ended' => 'Việc tính toán chưa hoàn tất. Vui lòng kiểm tra số tiền rồi nhấn Lưu lần nữa.',
         'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
         'input_cut_kept' => 'Phần cuối của nội dung đã nhập có thể không còn trên trang này.',
         'input_too_many' => 'Có quá nhiều trường nên chưa có gì được lưu (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',

@@ -249,6 +249,7 @@ return [
         'file_deleted' => '(eliminado)',
     ],
     'error' => [
+        'calc_not_ended' => 'El cálculo no ha terminado. Compruebe los importes y pulse Guardar de nuevo.',
         'input_cut' => 'El formulario se cortó por el camino, por lo que no se ha guardado nada (este servidor acepta como máximo :max campos a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',
         'input_cut_kept' => 'En esta página puede faltar el final de lo que escribió.',
         'input_too_many' => 'Hay demasiados campos, por lo que todavía no se ha guardado nada (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',

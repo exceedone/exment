@@ -189,10 +189,11 @@ class DefaultForm extends FormBase
         if (count($calc_formula_array) > 0) {
             $json = json_encode($calc_formula_array);
             $columns = json_encode($force_caculate_column);
+            $not_ended = json_encode(strval(exmtrans('error.calc_not_ended')), JSON_HEX_TAG | JSON_HEX_AMP);
             $script = <<<EOT
             var json = $json;
             var columns = $columns;
-            Exment.CalcEvent.setCalcEvent(json, columns);
+            Exment.CalcEvent.setCalcEvent(json, columns, $not_ended);
 EOT;
             Admin::script($script);
         }
