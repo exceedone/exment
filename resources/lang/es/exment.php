@@ -261,7 +261,7 @@ return [
         'input_files_cut' => 'Algunos archivos no llegaron, por lo que no se ha guardado nada (este servidor acepta como máximo :max archivos a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más. Vuelva a elegir los archivos.',
         'input_too_many_files' => 'Hay demasiados archivos y así no se puede guardar (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más.',
         'input_file_gone' => 'No se puede leer un archivo elegido, por lo que no se ha guardado nada (:name). Si se movió, se borró o se cambió, vuelva a elegirlo.',
-        'no_answer_of_save' => 'El servidor no ha respondido. Es posible que se haya guardado de todos modos. Compruebe la lista antes de volver a guardar.',
+        'no_answer_of_save' => 'El servidor no ha respondido. Es posible que se haya guardado de todos modos. Antes de volver a guardar, espere un momento, abra la lista o el registro en otra pestaña y compruébelo.',
         'undefined_error' => 'Se produjo un error inesperado.',
         'header' => 'Se produjo un error',
         'description' => 'Se produjo un error. Revise el contenido del error.',

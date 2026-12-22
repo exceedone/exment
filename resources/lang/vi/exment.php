@@ -261,7 +261,7 @@ return [
         'input_files_cut' => 'Một số tệp không đến nơi nên không có gì được lưu (máy chủ này nhận tối đa :max tệp mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên. Vui lòng chọn lại các tệp.',
         'input_too_many_files' => 'Có quá nhiều tệp nên không thể lưu như vậy (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên.',
         'input_file_gone' => 'Không đọc được tệp đã chọn nên không có gì được lưu (:name). Nếu tệp đã được chuyển, xóa hoặc thay đổi, vui lòng chọn lại.',
-        'no_answer_of_save' => 'Máy chủ không trả lời. Dữ liệu có thể đã được lưu. Vui lòng kiểm tra danh sách trước khi lưu lại.',
+        'no_answer_of_save' => 'Máy chủ không trả lời. Dữ liệu có thể đã được lưu. Trước khi lưu lại, vui lòng chờ một lát, rồi mở danh sách hoặc dữ liệu đó trong một tab khác để kiểm tra.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
         'header' => 'Đã xảy ra lỗi',
         'description' => 'Đã xảy ra lỗi. Vui lòng kiểm tra nội dung lỗi.',
