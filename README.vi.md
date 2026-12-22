@@ -122,15 +122,15 @@ composer create-project "laravel/laravel=13.*" exment
 cd exment
 ~~~
 
-- Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite.
+- Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite. Trong project Laravel mới, các dòng DB_ đang là chú thích: hãy xóa dấu # ở đầu các dòng đó.
 
 ~~~
 ### Database setting
 # Change database setting
 # If your database is MySQL, as below
 DB_CONNECTION=mysql
-# If your database is MariaDB, as below.
-DB_CONNECTION=mariadb
+# If your database is MariaDB, use this line instead of the one above.
+# DB_CONNECTION=mariadb
 
 DB_HOST=127.0.0.1 #MySQL host name
 DB_PORT=3306 #MySQL port no.
