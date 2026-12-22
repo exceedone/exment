@@ -1,0 +1,242 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\Projection;
+use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * `value` read by a plugin with DB::table() is whole on a table without the JSON copy (WholeValueRead): a plugin of
+ * Exment 7 that reads it, changes a key and writes it back, copies a row, or decodes a list does the same on the three
+ * kinds of tables. The code of Exment, and a query of a model, read what is stored.
+ *
+ * ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ */
+class StorageWholeValueReadTest extends FeatureTestBase
+{
+    use IsolatedStorageFixture;
+
+    /** @var array<string, string>|null */
+    private static $names;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->isolatedStorageSetUp();
+        config(['queue.default' => 'sync', 'exment.storage_value_path' => true]);
+    }
+
+    /** @return array<string, CustomTable> json, copy, only: with the same two rows */
+    private function tables(): array
+    {
+        if (self::$names === null) {
+            self::$names = [];
+            foreach (['json', 'copy', 'only'] as $kind) {
+                $name = 'hyb_wv_' . $kind . '_' . strtolower(\Illuminate\Support\Str::random(6));
+                $table = $this->newTable($name, [
+                    ['code', ColumnType::TEXT, []], ['qty', ColumnType::INTEGER, []], ['price', ColumnType::DECIMAL, []], ['day', ColumnType::DATE, []],
+                    ['sel', ColumnType::SELECT, ['select_item' => "a\nb"]], ['tags', ColumnType::SELECT, ['select_item' => "a\nb", 'multiple_enabled' => '1']], ['empty', ColumnType::TEXT, []],
+                ]);
+                if ($kind !== 'json') {
+                    $this->toPhysicalRead($table);
+                }
+                if ($kind === 'only') {
+                    DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => StorageState::CLEANED]);
+                }
+                self::$names[$kind] = $name;
+            }
+        }
+        $this->isolatedStorageSetUp();
+        System::clearCache();
+        $tables = array_map(fn ($name) => CustomTable::getEloquent($name), self::$names);
+        foreach ($tables as $table) {
+            DB::table(getDBTableName($table))->delete();
+            foreach ([['code' => '東京/1', 'qty' => '3', 'price' => '1.5', 'day' => '2026-01-02', 'sel' => 'a', 'tags' => ['a', 'b']], ['code' => 'B "q" \\ 日😀', 'qty' => '007', 'price' => 2, 'day' => '2026/1/2', 'sel' => ['x' => 1]]] as $i => $value) {
+                DB::table(getDBTableName($table))->insert(['id' => $i + 1, 'suuid' => 'wv' . $i, 'value' => json_encode($value)]);
+            }
+            DB::table(getDBTableName($table))->insert([['id' => 3, 'suuid' => 'wv3', 'value' => '{}'], ['id' => 4, 'suuid' => 'wv4', 'value' => null]]);
+        }
+        return $tables;
+    }
+
+    /** Runs $body in a class of a plugin, with $db the name of the value table. */
+    private function asPlugin(string $body, string $db): mixed
+    {
+        static $count = 0;
+        $name = 'ZzWhole' . (++$count);
+        $file = storage_path("app/zz_$name.php");
+        file_put_contents($file, "<?php\nnamespace App\\Plugins\\$name;\nclass Plugin\n{\n    public function run(string \$db)\n    {\n        $body\n    }\n}\n");
+        require $file;
+        unlink($file);
+        $class = "App\\Plugins\\$name\\Plugin";
+        /** @var callable(string): mixed $run */
+        $run = [new $class(), 'run'];
+        return $run($db);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function shown(CustomTable $table): array
+    {
+        $out = [];
+        foreach ($table->getValueModel()->query()->orderBy('id')->get() as $row) {
+            $value = array_filter((array)$row->value, fn ($v) => $v !== null);
+            ksort($value);
+            $out[$row->id] = $value;
+        }
+        return $out;
+    }
+
+    public function testEveryReadGivesTheWholeValue(): void
+    {
+        $decode = '$d = function ($j) { $v = json_decode(strval($j), true); if (is_array($v)) { ksort($v); } return $v; };';
+        $reads = [
+            'value()' => 'return $d(\DB::table($db)->where("id", 1)->value("value"));',
+            'first()' => 'return $d(\DB::table($db)->where("id", 1)->first()->value);',
+            'first of columns' => 'return $d(\DB::table($db)->where("id", 1)->first(["id", "value"])->value);',
+            'the columns of the row' => '$r = array_keys((array)\DB::table($db)->where("id", 1)->first(["id", "value"])); return $r;',
+            'get()' => 'return \DB::table($db)->orderBy("id")->get()->map(fn ($r) => $d($r->value))->all();',
+            'pluck()' => 'return \DB::table($db)->orderBy("id")->pluck("value", "id")->map($d)->all();',
+            'select as' => 'return \DB::table($db)->orderBy("id")->select("value as v")->get()->map(fn ($r) => $d($r->v))->all();',
+            'alias' => 'return \DB::table("$db as t")->orderBy("t.id")->select("t.id", "t.value")->get()->map(fn ($r) => $d($r->value))->all();',
+            'join' => 'return \DB::table("$db as a")->join("$db as b", "b.id", "=", "a.id")->orderBy("a.id")->select("a.value as x", "b.value as y")->get()->map(fn ($r) => [$d($r->x), $d($r->y)])->all();',
+            'chunk' => '$o = []; \DB::table($db)->orderBy("id")->chunk(1, function ($rows) use (&$o, $d) { foreach ($rows as $r) { $o[] = $d($r->value); } }); return $o;',
+            'paginate' => 'return collect(\DB::table($db)->orderBy("id")->paginate(1, ["id", "value"])->items())->map(fn ($r) => $d($r->value))->all();',
+            'cursor' => '$o = []; foreach (\DB::table($db)->orderBy("id")->select("id", "value")->cursor() as $r) { $o[] = $d($r->value); } return $o;',
+            'the base query of a model' => 'return \Exceedone\Exment\Model\CustomTable::allRecords(fn ($t) => getDBTableName($t) === $db)->first()->getValueModel()->query()->orderBy("id")->toBase()->get(["id", "value"])->map(fn ($r) => $d($r->value))->all();',
+            'every column' => 'return \DB::table($db)->orderBy("id")->get()->map(fn ($r) => [$r->id, $r->suuid, $d($r->value)])->all();',
+            'a row without values' => 'return \DB::table($db)->whereIn("id", [3, 4])->orderBy("id")->pluck("value")->map(fn ($v) => $v === null ? null : $d($v))->all();',
+            'the text' => 'return \DB::table($db)->orderBy("id")->pluck("value")->map(fn ($v) => str_replace(" ", "", strval($v)))->all();',
+            'with a condition' => 'return \DB::table($db)->where("value->qty", "007")->pluck("value")->map($d)->all();',
+        ];
+        $tables = $this->tables();
+        // MySQL writes a JSON in one form; MariaDB keeps the text it is given
+        if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() !== 'mysql') {
+            unset($reads['the text']);
+        }
+        foreach ($reads as $label => $body) {
+            $json = $this->asPlugin($decode . $body, getDBTableName($tables['json']));
+            $this->assertNotEmpty($json, $label);
+            foreach (['copy', 'only'] as $kind) {
+                $this->assertSame(json_encode($json), json_encode($this->asPlugin($decode . $body, getDBTableName($tables[$kind]))), "$label ($kind)");
+            }
+        }
+    }
+
+    public function testReadChangeWriteAndCopyWorkAsOnAJsonTable(): void
+    {
+        $writes = [
+            'read, change, write' => '$v = json_decode(\DB::table($db)->where("id", 1)->value("value"), true); $v["code"] = "changed"; return \DB::table($db)->where("id", 1)->update(["value" => json_encode($v)]);',
+            'a copy of some columns' => '$r = (array)\DB::table($db)->where("id", 1)->first(["suuid", "value"]); $r["id"] = 10; $r["suuid"] = "cp"; return \DB::table($db)->insert($r);',
+            'every row in a loop' => 'foreach (\DB::table($db)->get(["id", "value"]) as $r) { $v = json_decode($r->value, true); $v["sel"] = "b"; \DB::table($db)->where("id", $r->id)->update(["value" => json_encode($v)]); } return 1;',
+        ];
+        foreach ($writes as $label => $body) {
+            $shown = [];
+            foreach ($this->tables() as $kind => $table) {
+                $this->asPlugin($body, getDBTableName($table));
+                $shown[$kind] = $this->shown($table);
+                $table->getValueModel()->query()->find(1)->setValue('empty', 'saved')->save();
+            }
+            $this->assertEquals($shown['json'], $shown['copy'], $label);
+            $this->assertEquals($shown['json'], $shown['only'], $label);
+        }
+    }
+
+    /** What Exment reads itself is what is stored, also when a plugin called it; a model completes its value itself. */
+    public function testTheCodeOfExmentReadsWhatIsStored(): void
+    {
+        $table = $this->tables()['only'];
+        $db = getDBTableName($table);
+        $this->assertSame(['tags'], array_keys(Projection::decode(DB::table($db)->where('id', 1)->value('value')) ?? []));
+
+        $before = $this->shown($table);
+        $this->asPlugin('$m = \Exceedone\Exment\Model\CustomTable::getEloquent("' . $table->table_name . '")->getValueModel()->query()->find(1); $m->setValue("code", "by the model")->save();'
+            . ' \DB::table($db)->where("id", 1)->update(["value->qty" => 5]); \Exceedone\Exment\Model\ValueBulkWriter::setKey($db, 1, "price", "9"); return $m;', $db);
+        $this->assertSame(['tags'], array_keys(Projection::decode(DB::table($db)->where('id', 1)->value('value')) ?? []), 'nothing of the typed columns in the JSON');
+        $after = $this->shown($table);
+        $this->assertSame(['by the model', '5', '9', $before[1]['day']], [$after[1]['code'], strval($after[1]['qty']), strval($after[1]['price']), $after[1]['day']]);
+        $this->assertEquals($before[2], $after[2]);
+    }
+
+    public function testAnEncryptedColumnStaysEncryptedAndTheSwitchTurnsItOff(): void
+    {
+        $table = $this->tables()['only'];
+        $db = getDBTableName($table);
+        $read = 'return json_decode(\DB::table($db)->where("id", 1)->value("value"), true);';
+        DB::table($db)->where('id', 1)->update(['value->empty' => \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX . 'abc']);
+        $this->assertSame(\Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX . 'abc', $this->asPlugin($read, $db)['empty']);
+        config(['exment.storage_value_path' => false]);
+        $this->assertSame(['tags'], array_keys($this->asPlugin($read, $db)));
+    }
+
+    /** A query without `value` or `*` is not looked at: its SQL is the one of before. */
+    public function testTheOtherSelectsAreAsTheyWere(): void
+    {
+        $db = getDBTableName($this->tables()['only']);
+        $queries = [];
+        DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $this->asPlugin('\DB::table($db)->where("id", 1)->value("suuid"); \DB::table($db)->where("id", 1)->first(["id", "value_original"]); \DB::table($db)->count(); \DB::table($db)->where("id", 1)->exists(); \DB::table("custom_tables")->limit(1)->get(); return 1;', $db);
+        $this->assertCount(5, $queries);
+        $this->assertStringNotContainsString('json_merge_patch', implode("\n", $queries));
+    }
+
+    /** `*` gives a row of the shape it has on a JSON table; a typed column is given when it is named. */
+    public function testEveryColumnIsTheOnesOfAJsonTable(): void
+    {
+        $tables = $this->tables();
+        $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('code', $tables['only']));
+        // the names of the index columns are of each table
+        $keys = '$k = fn ($r) => array_values(array_filter(array_keys((array)$r), fn ($n) => !str_starts_with($n, "column_")));';
+        $reads = [
+            'first' => $keys . 'return $k(\DB::table($db)->where("id", 1)->first());',
+            'get' => $keys . 'return $k(\DB::table($db)->select("*")->get()->first());',
+            'alias' => $keys . 'return $k(\DB::table("$db as t")->select("t.*")->first());',
+            'join' => $keys . 'return $k(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->select("a.*", "b.suuid as other")->first());',
+            'join of both' => $keys . 'return $k(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->select("a.*", "b.*")->first());',
+            'cursor' => $keys . 'foreach (\DB::table($db)->cursor() as $r) { return $k($r); } return null;',
+            'join value' => 'return json_decode(\DB::table("$db as a")->join("$db as b", "a.id", "=", "b.id")->where("a.id", 1)->select("a.*")->first()->value, true)["code"];',
+            'whole row written back' => '$r = array_filter((array)\DB::table($db)->where("id", 1)->first(), fn ($n) => !str_starts_with($n, "column_"), ARRAY_FILTER_USE_KEY); $v = json_decode($r["value"], true); $v["code"] = "back"; $r["value"] = json_encode($v); \DB::table($db)->where("id", 1)->update($r); $r["id"] = 20; $r["suuid"] = "c20"; \DB::table($db)->insert($r); $d = json_decode(\DB::table($db)->where("id", 20)->value("value"), true); ksort($d); return $d;',
+        ];
+        foreach ($reads as $label => $body) {
+            $json = $this->asPlugin($body, getDBTableName($tables['json']));
+            $this->assertNotEmpty($json, $label);
+            foreach (['copy', 'only'] as $kind) {
+                $this->assertSame($json, $this->asPlugin($body, getDBTableName($tables[$kind])), "$label ($kind)");
+            }
+        }
+        $shown = array_map(fn ($table) => $this->shown($table), $tables);
+        $this->assertEquals($shown['json'], $shown['copy']);
+        $this->assertEquals($shown['json'], $shown['only']);
+
+        $db = getDBTableName($tables['only']);
+        $row = (array)$this->asPlugin('return \DB::table($db)->select("*", "' . $pcol . '")->where("id", 2)->first();', $db);
+        $this->assertSame('B "q" \\ 日😀', $row[$pcol]);
+        // a column added while the plugin runs
+        $name = $this->asPlugin('\DB::table($db)->first(); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->string("zz_added")->nullable()); $r = array_key_exists("zz_added", (array)\DB::table($db)->first()); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->dropColumn("zz_added")); return $r;', $db);
+        $this->assertTrue($name);
+        // Exment itself, a model, a subquery and an "insert ... select": as before
+        $this->assertArrayHasKey($pcol, (array)DB::table($db)->first());
+        $this->assertArrayHasKey($pcol, $this->asPlugin('return \Exceedone\Exment\Model\CustomTable::getEloquent("' . $tables['only']->table_name . '")->getValueModel()->query()->first()->getAttributes();', $db));
+        $this->assertSame(1, $this->asPlugin('return \DB::query()->fromSub(\DB::table($db)->select("*"), "s")->where("' . $pcol . '", "back")->where("id", 1)->count();', $db));
+    }
+
+    /** A cursor of a plugin that finds no row, one row, or more. */
+    public function testACursorWithoutRowsGivesNothing(): void
+    {
+        foreach ($this->tables() as $kind => $table) {
+            $db = getDBTableName($table);
+            foreach (['["*"]', '["value"]', '["id"]'] as $columns) {
+                foreach (['->where("id", 0)' => 0, '->where("id", 1)' => 1, '->whereIn("id", [1, 2, 3])' => 3] as $where => $count) {
+                    $query = "\\DB::table(\$db)->select($columns){$where}->cursor()";
+                    $this->assertSame([$count, $count, $count === 0], $this->asPlugin("\$n = 0; foreach ($query as \$row) { \$n++; } return [\$n, count({$query}" . '->all()), ' . "{$query}->first() === null];", $db), "$kind $columns $where");
+                }
+            }
+        }
+    }
+}

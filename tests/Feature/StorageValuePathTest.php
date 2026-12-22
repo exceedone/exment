@@ -853,19 +853,35 @@ class StorageValuePathTest extends FeatureTestBase
         }
     }
 
-    /** A date written with slashes, as a save takes it. */
-    public function testADateWithSlashesIsWrittenInTheNormalForm(): void
+    /**
+     * A date written with slashes, as a save takes it: given back as it was written, as on a JSON table, and held by the
+     * typed column, so the filter and the sort of a list find it. The same in a whole `value` and in an insert.
+     */
+    public function testADateWithSlashesIsKeptAndFound(): void
     {
         foreach (['copy', 'only'] as $kind) {
             $table = $this->tables()[$kind];
             $db = getDBTableName($table);
             foreach ([['day', '2027/02/01', '2027-02-01'], ['day', '2027/2/1', '2027-02-01'], ['at', '2027/02/01 10:00', '2027-02-01 10:00:00'], ['at', '2027/2/1', '2027-02-01 00:00:00'], ['day', '2027-2-1', '2027-02-01']] as [$name, $given, $normal]) {
-                DB::beginTransaction();
-                DB::table($db)->where('id', 1)->update(["value->$name" => $given]);
-                $this->assertSame($normal, $this->shown($table)[1][$name], "$given ($kind)");
-                $this->assertSame($normal, DB::table($db)->where('id', 1)->value(PhysicalNaming::stagingColumn(CustomColumn::getEloquent($name, $table))));
-                $this->assertSame([], PublicValueResolver::divergentColumns($table->getValueModel()->query()->find(1)));
-                DB::rollBack();
+                $all = (array)$table->getValueModel()->query()->find(1)->value;
+                foreach ([
+                    'a column' => fn () => DB::table($db)->where('id', 1)->update(["value->$name" => $given]),
+                    'the whole' => fn () => DB::table($db)->where('id', 1)->update(['value' => json_encode([$name => $given] + $all)]),
+                    'insert' => fn () => DB::table($db)->insert(['id' => 80, 'suuid' => 'sl', 'value' => json_encode([$name => $given])]),
+                ] as $label => $write) {
+                    DB::beginTransaction();
+                    $write();
+                    $id = $label === 'insert' ? 80 : 1;
+                    $this->assertSame($given, $this->shown($table)[$id][$name], "$given, $label ($kind)");
+                    $column = CustomColumn::getEloquent($name, $table);
+                    $this->assertSame($normal, DB::table($db)->where('id', $id)->value(PhysicalNaming::stagingColumn($column)), "$given, $label ($kind)");
+                    $this->assertSame([], PublicValueResolver::divergentColumns($table->getValueModel()->query()->find($id)));
+                    $this->assertContains($id, DB::table($db)->where("value->$name", $given)->pluck('id')->map(fn ($found) => intval($found))->all());
+                    // a save of another column keeps it found
+                    $table->getValueModel()->query()->find($id)->setValue('memo', 'saved')->save();
+                    $this->assertSame($normal, DB::table($db)->where('id', $id)->value(PhysicalNaming::stagingColumn($column)), "$given, saved ($kind)");
+                    DB::rollBack();
+                }
             }
             foreach (['x', '2026-02-30', '2026/13/01', '10:00'] as $no) {
                 try {
