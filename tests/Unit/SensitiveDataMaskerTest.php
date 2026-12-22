@@ -535,6 +535,14 @@ class SensitiveDataMaskerTest extends TestCase
             'a quote, then symbols and letters' => ['"password: ab"#cd12" です', '"password: ＊＊＊" です'],
             'an attribute, > in the value' => ['<input value="password: ab>#cd12">', '<input value="password: ＊＊＊">'],
             'a tag with letters after it' => ['password: Ab1<br>xyz9 ok', 'password: ＊＊＊ ok'],
+            // an ASCII comma ends the value only before a space, the end or the next key of JSON
+            'a comma in the value' => ['password: ab,cd12 です', 'password: ＊＊＊ です'],
+            'a comma, then a space' => ['password: Abc12345, user: taro', 'password: ＊＊＊, user: taro'],
+            'a comma at the end' => ['password: Abc12345,', 'password: ＊＊＊,'],
+            'a comma in json' => ['{"password":"ab,cd12","user":"taro"}', '{"password":"＊＊＊","user":"taro"}'],
+            'a comma in json, the next key' => ['{"password":Abc12345,"user":"taro"}', '{"password":＊＊＊,"user":"taro"}'],
+            'a list, masked further' => ['password:abc1,user:taro', 'password:＊＊＊'],
+            'a full-width comma' => ['パスワード: Abc12345、次', 'パスワード: ＊＊＊、次'],
         ];
     }
 
@@ -565,7 +573,7 @@ class SensitiveDataMaskerTest extends TestCase
     }
 
     /**
-     * Random passwords of letters, digits and symbols (no space, no comma: a comma ends a value after a label), in and
+     * Random passwords of letters, digits and symbols, also commas (no space: a space ends a value after a label), in and
      * out of brackets and quotes: no letter or digit of a password is left. Only a closer at the end of a password in
      * the same brackets can be.
      */
@@ -577,7 +585,7 @@ class SensitiveDataMaskerTest extends TestCase
             '{password: %s}', '「パスワード: %s」', '『password: %s』', 'password="%s" />', "password='%s'", '<input value="password: %s">',
             '"password: %s" です', "'token: %s' です", 'パスワードは %s です', '【password: %s】',
         ];
-        $alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!"#$%&\'()*+-./:;<=>?@[\\]^_`{|}~';
+        $alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~,,';
         mt_srand(3357);
         for ($i = 0; $i < 3000; $i++) {
             $password = (string) mt_rand(0, 9);

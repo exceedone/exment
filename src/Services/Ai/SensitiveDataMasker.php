@@ -591,7 +591,8 @@ class SensitiveDataMasker
         $d = self::D;
         $label = static fn (string $labels) => '(?<![A-Za-z])(?:' . $labels . ')(?![A-Za-z])';
         // Passwords and keys are ASCII; requiring it keeps "パスワードは忘れました" unmasked.
-        $ascii = '(?<value>[!-~]{4,}?)(?=["\'」]?(?:\s|$|[、。，,]|[^\x{00}-\x{7F}]))';
+        // An ASCII comma ends the value only before a space, the end or the next key of JSON ("ab,cd12" is one value).
+        $ascii = '(?<value>[!-~]{4,}?)(?=["\'」]?(?:\s|$|[、。，]|,(?=\s|$|"[^"\r\n]*"\s*:)|[^\x{00}-\x{7F}]))';
         $secretLike = static function (string $value, int $plainLength): bool {
             $value = rtrim($value, '.,;:');
             // "トークン：1,100" is a count, not a token (a PIN of digits only is still a secret)
