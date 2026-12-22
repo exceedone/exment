@@ -659,8 +659,10 @@ class SensitiveDataMasker
      *   in a URL has them encoded). A ")" or "]" at the end of a URL written right after "(" or "[" ("[t](https://...)",
      *   "(https://...)") closes the bracket, not the value.
      * - Elsewhere: at a closing quote or bracket whose opening one comes before the value on the line and is not
-     *   closed yet ('password="..."', "(password: ...)", "<a title='...'>"), and only where neither a letter nor a
-     *   digit follows it; at the start of an HTML tag such as <br> or </p>. Any other character is a part of the
+     *   closed yet ('password="..."', "(password: ...)", "<a title='...'>"), and only where no letter or digit comes
+     *   after it in the value; at the start of an HTML tag such as <br> or </p> with no letter or digit after it.
+     *   A closer at the very end of a value inside the same brackets ("(password: abc))") is the one part of a
+     *   value that can be left out. Any other character is a part of the
      *   value: "パスワード: ab)c\"d<e&f" is masked whole, and so is a quote right after the value that nothing
      *   opened.
      *
@@ -715,19 +717,24 @@ class SensitiveDataMasker
         }
 
         $value = substr($text, $start, $end - $start);
-        $cuts = [];
+        // what follows a known HTML tag ends the value only when it has no letter or digit ("<br>" then Japanese text)
+        $limit = strlen($value);
+        if (preg_match('/<\/?(?:a|b|i|p|s|u|br|em|hr|li|ol|ul|td|th|tr|h[1-6]|div|img|pre|sub|sup|code|font|span|small|table|strong)(?:\s[^<>]*)?\/?>/i', $value, $m, PREG_OFFSET_CAPTURE)
+            && $m[0][1] > 0 && !preg_match('/[A-Za-z0-9]/', substr($value, $m[0][1] + strlen($m[0][0])))) {
+            $limit = $m[0][1];
+        }
+        // a closer opened before the value ends it only when nothing after it (up to the limit) is a letter or a
+        // digit: "(password: abc)!xyz9)" is masked up to the last ")"
+        $cut = $limit;
         foreach (array_unique($open) as $closer) {
-            if (preg_match_all('/' . preg_quote($closer, '/') . '(?![A-Za-z0-9])/u', $value, $m, PREG_OFFSET_CAPTURE)) {
-                $cuts[] = $m[0][0][1];
+            for ($at = strpos($value, $closer); $at !== false && $at < $cut; $at = strpos($value, $closer, $at + 1)) {
+                if ($at > 0 && !preg_match('/[A-Za-z0-9]/', substr($value, $at, $limit - $at))) {
+                    $cut = $at;
+                    break;
+                }
             }
         }
-        if (preg_match('/<\/?(?:a|b|i|p|s|u|br|em|hr|li|ol|ul|td|th|tr|h[1-6]|div|img|pre|sub|sup|code|font|span|small|table|strong)(?:\s[^<>]*)?\/?>/i', $value, $m, PREG_OFFSET_CAPTURE)) {
-            $cuts[] = $m[0][1];
-        }
-        $cuts = array_filter($cuts, static fn (int $cut) => $cut > 0);
-        if ($cuts !== []) {
-            $span['end'] = $start + min($cuts);
-        }
+        $span['end'] = $start + $cut;
 
         return $span;
     }
