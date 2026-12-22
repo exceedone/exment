@@ -35,8 +35,10 @@ final class TypedComparison
     public const NONE = 'none';
     /** every row with a value */
     public const FILLED = 'filled';
-    /** a text search on the text of the column (textExpression) */
+    /** a text search on the text of the column (textExpression): reads every row */
     public const TEXT = 'text';
+    /** one of the ranges: the values whose text begins with a word, found with the index of the column */
+    public const RANGES = 'ranges';
 
     /** fraction digits written in the SQL for a decimal bound */
     private const MAX_FRACTION = 30;
@@ -75,7 +77,8 @@ final class TypedComparison
      * The condition to use for `<column of $type> $operator $value`.
      *
      * @param mixed $value not null
-     * @return array{0: string, 1?: string, 2?: mixed} [COMPARE, operator, value], [TEXT, operator, value], [NONE] or [FILLED]
+     * @return array{0: string, 1?: string, 2?: mixed} [COMPARE, operator, value], [TEXT, operator, value], [RANGES, '',
+     *     list of [operator, value, operator, value]], [NONE] or [FILLED]
      */
     public static function condition(string $type, string $operator, $value): array
     {
@@ -227,16 +230,201 @@ final class TypedComparison
      */
     private static function like(string $type, string $operator, string $name, string $pattern): array
     {
-        // no wildcard: the text is the text of one value, found by the index
-        if (($name === 'like' || $name === 'not like') && strpbrk($pattern, '%_\\[') === false) {
-            $typed = self::equalTo($type, $pattern);
-            $same = $typed !== null && self::text($type, $typed) === $pattern;
-            if ($name === 'like') {
-                return $same ? [self::COMPARE, '=', self::bind($type, $typed)] : [self::NONE];
-            }
-            return $same ? [self::COMPARE, '<>', self::bind($type, $typed)] : [self::FILLED];
+        if ($name !== 'like' && $name !== 'not like') {
+            return [self::TEXT, $operator, $pattern];
         }
-        return [self::TEXT, $operator, $pattern];
+        $not = $name === 'not like';
+        // the characters the pattern looks for as they are, without the wildcards; "\%" is a "%", which no value has
+        $literal = str_replace(['%', '_'], '', $pattern);
+        if (strspn($literal, self::characters($type)) !== strlen($literal)) {
+            return [$not ? self::FILLED : self::NONE];
+        }
+        $word = rtrim($pattern, '%');
+        if ($word === '' && $pattern !== '') {
+            return [$not ? self::NONE : self::FILLED];
+        }
+        if (strpbrk($word, '%_') !== false) {
+            return [self::TEXT, $operator, $pattern];
+        }
+        if ($word === $pattern) {
+            // no wildcard: the text of one value
+            $typed = self::equalTo($type, $pattern);
+            if ($typed === null || self::text($type, $typed) !== $pattern) {
+                return [$not ? self::FILLED : self::NONE];
+            }
+            return [self::COMPARE, $not ? '<>' : '=', self::bind($type, $typed)];
+        }
+        // the values whose text begins with the word
+        $ranges = self::beginning($type, $word);
+        if (count($ranges) === 0) {
+            return [$not ? self::FILLED : self::NONE];
+        }
+        return $not ? [self::TEXT, $operator, $pattern] : [self::RANGES, '', $ranges];
+    }
+
+    /** The characters the text of a value of the type can have. */
+    private static function characters(string $type): string
+    {
+        switch ($type) {
+            case PhysicalColumnType::DECIMAL:
+                return '0123456789-.';
+            case PhysicalColumnType::DATETIME:
+                return '0123456789-: ';
+            case PhysicalColumnType::TIME:
+                return '0123456789:';
+            case PhysicalColumnType::TINYINT:
+                return '01';
+            case PhysicalColumnType::UINT:
+                return '0123456789';
+        }
+        return '0123456789-';
+    }
+
+    /**
+     * The ranges of the values whose text begins with $word: "12" is 12, 120 to 129, 1200 to 1299, ... for an integer.
+     *
+     * @return array<int, array{0: string, 1: mixed, 2: string, 3: mixed}>
+     */
+    private static function beginning(string $type, string $word): array
+    {
+        switch ($type) {
+            case PhysicalColumnType::DATE:
+                $days = self::daysBeginning($word);
+                return $days === null ? [] : [['>=', $days[0], '<=', $days[1]]];
+            case PhysicalColumnType::TIME:
+                $times = self::timesBeginning($word);
+                return $times === null ? [] : [['>=', $times[0], '<=', $times[1]]];
+            case PhysicalColumnType::DATETIME:
+                $days = self::daysBeginning(substr($word, 0, 10));
+                $rest = substr($word, 10);
+                $times = $rest === '' ? ['00:00:00', '23:59:59'] : ($rest[0] === ' ' ? self::timesBeginning(substr($rest, 1)) : null);
+                return $days === null || $times === null ? [] : [['>=', $days[0] . ' ' . $times[0], '<=', $days[1] . ' ' . $times[1]]];
+            case PhysicalColumnType::TINYINT:
+                return $word === '0' || $word === '1' ? [['>=', (int)$word, '<=', (int)$word]] : [];
+            case PhysicalColumnType::DECIMAL:
+                return self::decimalsBeginning($word);
+        }
+
+        if ($word === '-') {
+            return [['>=', -(int)str_repeat('9', CellConverter::BIGINT_MAX_DIGITS), '<', 0]];
+        }
+        if (preg_match('/^(-?)(0|[1-9]\d*)$/D', $word, $m) !== 1 || $word === '-0') {
+            return [];
+        }
+        if ($m[2] === '0') {
+            return [['>=', 0, '<=', 0]];
+        }
+        $digits = $type === PhysicalColumnType::UINT ? strlen((string)CellConverter::UINT_MAX) : CellConverter::BIGINT_MAX_DIGITS;
+        $ranges = [];
+        for ($more = 0; strlen($m[2]) + $more <= $digits; $more++) {
+            $low = (int)($m[2] . str_repeat('0', $more));
+            $high = (int)($m[2] . str_repeat('9', $more));
+            $ranges[] = $m[1] === '-' ? ['>=', -$high, '<=', -$low] : ['>=', $low, '<=', $high];
+        }
+        return $ranges;
+    }
+
+    /**
+     * beginning() of a decimal, whose text has no zeros at its end ("12.5", "12", "0.05").
+     *
+     * @return array<int, array{0: string, 1: mixed, 2: string, 3: mixed}>
+     */
+    private static function decimalsBeginning(string $word): array
+    {
+        $most = str_repeat('9', CellConverter::DECIMAL_INTEGER_DIGITS) . '.' . str_repeat('9', CellConverter::DECIMAL_FRACTION_DIGITS);
+        $range = function (bool $negative, string $lowOperator, string $low, string $highOperator, string $high): array {
+            $type = PhysicalColumnType::DECIMAL;
+            return $negative
+                ? [$highOperator === '<' ? '>' : '>=', self::bind($type, '-' . $high), $lowOperator === '>' ? '<' : '<=', self::bind($type, '-' . $low)]
+                : [$lowOperator, self::bind($type, $low), $highOperator, self::bind($type, $high)];
+        };
+        if ($word === '-') {
+            return [$range(true, '>', '0.0', '<=', $most)];
+        }
+        if (preg_match('/^(-?)(0|[1-9]\d*)(?:(\.)(\d*))?$/D', $word, $m) !== 1 || strlen($m[2]) > CellConverter::DECIMAL_INTEGER_DIGITS) {
+            return [];
+        }
+        $negative = $m[1] === '-';
+        $int = $m[2];
+        if (isset($m[3])) {
+            $fraction = $m[4] ?? '';
+            if (strlen($fraction) > CellConverter::DECIMAL_FRACTION_DIGITS) {
+                return [];
+            }
+            // from "12.5" up to the last value that begins so: 12.59999999. A word that ends with a point or a zero is
+            // not the text of a value itself: "12." begins 12.5, not 12
+            $ends = $fraction === '' || str_ends_with($fraction, '0');
+            $last = str_pad($fraction, CellConverter::DECIMAL_FRACTION_DIGITS, '9');
+            if ($ends && $fraction !== '' && $last === $fraction) {
+                return [];
+            }
+            return [$range($negative, $ends ? '>' : '>=', $int . '.' . ($fraction === '' ? '0' : $fraction), '<=', $int . '.' . $last)];
+        }
+        $nines = str_repeat('9', CellConverter::DECIMAL_FRACTION_DIGITS);
+        if ($int === '0') {
+            // "-0" begins -0.5, not 0
+            return [$range($negative, $negative ? '>' : '>=', '0.0', '<=', '0.' . $nines)];
+        }
+        $ranges = [];
+        for ($more = 0; strlen($int) + $more <= CellConverter::DECIMAL_INTEGER_DIGITS; $more++) {
+            $ranges[] = $range($negative, '>=', $int . str_repeat('0', $more) . '.0', '<=', $int . str_repeat('9', $more) . '.' . $nines);
+        }
+        return $ranges;
+    }
+
+    /**
+     * The first and the last day whose text (Y-m-d) begins with $word, or null when there is none.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function daysBeginning(string $word): ?array
+    {
+        if (preg_match('/^(\d{1,4})(?:(?<=\d{4})-(\d{0,2})(?:(?<=\d{2})-(\d{0,2}))?)?$/D', $word, $m) !== 1) {
+            return null;
+        }
+        $years = [max(1000, (int)str_pad($m[1], 4, '0')), (int)str_pad($m[1], 4, '9')];
+        $months = self::partsBeginning($m[2] ?? '', 1, 12);
+        if ($years[1] < 1000 || $months === null) {
+            return null;
+        }
+        $lastDay = (int)date('t', (int)mktime(0, 0, 0, $months[1], 1, $years[1]));
+        $days = self::partsBeginning($m[3] ?? '', 1, $lastDay);
+        return $days === null ? null : [sprintf('%04d-%02d-%02d', $years[0], $months[0], $days[0]), sprintf('%04d-%02d-%02d', $years[1], $months[1], $days[1])];
+    }
+
+    /**
+     * The first and the last time whose text (H:i:s) begins with $word, or null when there is none.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    private static function timesBeginning(string $word): ?array
+    {
+        if (preg_match('/^(\d{0,2})(?:(?<=\d{2}):(\d{0,2})(?:(?<=\d{2}):(\d{0,2}))?)?$/D', $word, $m) !== 1) {
+            return null;
+        }
+        $first = [];
+        $last = [];
+        foreach ([[$m[1], 23], [$m[2] ?? '', 59], [$m[3] ?? '', 59]] as [$part, $max]) {
+            $parts = self::partsBeginning($part, 0, $max);
+            if ($parts === null) {
+                return null;
+            }
+            $first[] = sprintf('%02d', $parts[0]);
+            $last[] = sprintf('%02d', $parts[1]);
+        }
+        return [implode(':', $first), implode(':', $last)];
+    }
+
+    /**
+     * The first and the last number of two digits from $min to $max that begins with $part.
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    private static function partsBeginning(string $part, int $min, int $max): ?array
+    {
+        $low = max($min, (int)str_pad($part, 2, '0'));
+        $high = min($max, (int)str_pad($part, 2, '9'));
+        return $low > $high ? null : [$low, $high];
     }
 
     /**

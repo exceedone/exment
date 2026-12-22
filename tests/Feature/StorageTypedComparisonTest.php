@@ -6,12 +6,14 @@ use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FilterOption;
+use Exceedone\Exment\Enums\FilterSearchType;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewFilter;
+use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Dashboard\ColumnOptions;
 use Exceedone\Exment\Services\Dashboard\FilterValue;
 use Exceedone\Exment\Services\PublicFormService;
@@ -286,6 +288,53 @@ class StorageTypedComparisonTest extends ApiTestBase
                 $this->assertSame($expected, $this->rows($query), "expression: $name in " . json_encode($in));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ the search by words
+
+    /** the search box: a word finds the records with a value whose text begins with it, or has it in it */
+    #[DataProvider('kinds')]
+    public function testAWordFindsTheTextOfTheValue(string $kind): void
+    {
+        $texts = [
+            ['int' => '12', 'dec' => '1000', 'day' => '2026-12-22', 'moment' => '2026-12-22 10:20:30', 'at' => '10:20:30'],
+            ['int' => '120', 'dec' => '12.5', 'day' => '2026-12-02', 'moment' => '2026-12-02 00:00:00', 'at' => '00:00:00'],
+            ['int' => '-5', 'dec' => '-5.25', 'day' => '2026-02-28', 'moment' => '2027-01-01 23:59:59', 'at' => '23:59:59'],
+            ['int' => '0', 'dec' => '0.5', 'day' => '1999-12-31', 'moment' => '1999-12-31 01:00:00', 'at' => '09:05:00'],
+            ['int' => '1000000', 'dec' => '50', 'day' => '2031-10-10', 'moment' => '2031-10-10 19:00:00', 'at' => '19:00:00'],
+            [],
+        ];
+        $words = ['12', '12.5', '12.', '2026-12', '2026-12-2', '2026', '1,000', '１２', '-5', '0', '00', '5', '50', '10:2', '2026-12-22 1', '1 2', '東京', 'abc', '1', '-', '2031-10-10', '_', '%', '1_', '2%2'];
+        $options = ['index_enabled' => '1', 'freeword_search' => '1'];
+        $types = ['int' => ColumnType::INTEGER, 'dec' => ColumnType::DECIMAL, 'day' => ColumnType::DATE, 'moment' => ColumnType::DATETIME, 'at' => ColumnType::TIME];
+        $wrong = [];
+        foreach ($types as $name => $type) {
+            $table = $this->makeTable($kind, 'hyb_tcw_', [[$name, $type, $options], ['memo', ColumnType::TEXT, []]]);
+            $this->rowOf = [];
+            foreach ($texts as $k => $row) {
+                $model = $table->getValueModel();
+                $model->setValue(['memo' => 'x'] + (isset($row[$name]) ? [$name => $row[$name]] : []))->save();
+                $this->rowOf[intval($model->id)] = $k;
+            }
+            foreach ([FilterSearchType::FORWARD, FilterSearchType::ALL] as $search) {
+                System::filter_search_type($search);
+                $table = $this->fresh($table->table_name);
+                foreach ($words as $word) {
+                    $pattern = '/^' . ($search == FilterSearchType::ALL ? '.*' : '') . strtr(preg_quote($word, '/'), ['%' => '.*', '_' => '.']) . '/u';
+                    $expected = array_keys(array_filter($texts, fn (array $row) => isset($row[$name]) && preg_match($pattern, $row[$name]) === 1));
+                    $query = $table->getValueQuery();
+                    $table->getValueModel()->setSearchQueryOrWhere($query, $word, []);
+                    $found = ['list' => $this->rows($query), 'search' => $this->indexes($table->searchValue($word, ['maxCount' => 100])->pluck('id')->all())];
+                    foreach ($found as $where => $rows) {
+                        if ($rows !== $expected) {
+                            $wrong[] = "$name '$word' ($where, search type $search): " . json_encode($rows) . ', expected ' . json_encode($expected);
+                        }
+                    }
+                }
+            }
+        }
+        System::filter_search_type(FilterSearchType::FORWARD);
+        $this->assertSame([], $wrong, implode("\n", $wrong));
     }
 
     // ------------------------------------------------------------------ a value the typed column cannot hold

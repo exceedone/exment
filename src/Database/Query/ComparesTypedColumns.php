@@ -100,6 +100,15 @@ trait ComparesTypedColumns
             /** @phpstan-ignore-next-line a column name or an expression */
             return parent::where($column, $operator, $value, $boolean);
         }
+        if ($kind === TypedComparison::RANGES) {
+            return $this->where(function ($query) use ($column, $value) {
+                foreach ((array)$value as [$low, $from, $high, $to]) {
+                    $query->orWhere(function ($query) use ($column, $low, $from, $high, $to) {
+                        $query->where($column, $low, $from)->where($column, $high, $to);
+                    });
+                }
+            }, null, null, $boolean);
+        }
         if ($kind === TypedComparison::TEXT) {
             $text = TypedComparison::textExpression($type, strval($this->grammar->wrap($column)));
             /** @phpstan-ignore-next-line a column name or an expression */
