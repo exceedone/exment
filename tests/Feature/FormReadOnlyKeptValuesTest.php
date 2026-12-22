@@ -397,4 +397,23 @@ class FormReadOnlyKeptValuesTest extends FeatureTestBase
         $this->assertNotNull($made, 'the public form saved a record');
         $this->assertNotSame('sent', $made->getValue('text'));
     }
+
+    public function testACopyKeepsTheResultOfAFormulaThePageShowed(): void
+    {
+        $column = CustomColumn::getEloquent('integer', $this->table());
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $column->setOption('calc_formula', '${value:decimal} * 2');
+        $column->save();
+        $this->readOnly('integer');
+        // not the result of now (20)
+        $source = $this->record(['decimal' => 10, 'integer' => 7]);
+
+        $saved = [];
+        foreach ([['decimal' => '10', 'integer' => '7'], ['decimal' => '11', 'integer' => '22']] as $values) {
+            $made = $this->create(['readonly_copy_id' => strval($source->id), 'value' => array_merge(['text' => 'copy'], $values)]);
+            $saved[] = $made->value['integer'];
+        }
+
+        $this->assertEquals([7, 22], $saved);
+    }
 }
