@@ -585,7 +585,7 @@ class PublicForm extends ModelBase
      * @param CustomValue|null $custom_value
      * @param array|null $relationInputs
      * @param array|null $data
-     * @return array|\Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\Translation\Translator|string|null
+     * @return \Exceedone\Exment\Services\ReplaceFormat\ReplaceValue|array|\Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\Translation\Translator|string|null
      */
 
     // @phpstan-ignore-next-line
@@ -659,6 +659,7 @@ class PublicForm extends ModelBase
                                 $result[] = [
                                     'label' => $label,
                                     'text' => $text,
+                                    'is_editor' => isMatchString($custom_form_column->custom_column_cache->column_type ?? null, \Exceedone\Exment\Enums\ColumnType::EDITOR),
                                 ];
                             }
                         }
@@ -672,9 +673,17 @@ class PublicForm extends ModelBase
                 $setLabelTextFunc($key, $relations);
             }
 
-            return collect($result)->map(function ($result) {
-                return exmtrans('common.format_keyvalue', $result['label'], $result['text']);
-            })->implode("\r\n");
+            // as text, and for an HTML mail with every label and value escaped (the text of an editor cleaned)
+            $escape = [\Exceedone\Exment\Services\ReplaceFormat\ReplaceFormatService::class, 'escapeForMail'];
+            $rows = collect($result);
+            return new \Exceedone\Exment\Services\ReplaceFormat\ReplaceValue(
+                $rows->map(function ($result) {
+                    return exmtrans('common.format_keyvalue', $result['label'], $result['text']);
+                })->implode("\r\n"),
+                $rows->map(function ($result) use ($escape) {
+                    return exmtrans('common.format_keyvalue', $escape(strval($result['label'])), boolval($result['is_editor'] ?? false) ? html_clean(strval($result['text'])) : $escape(strval($result['text'])));
+                })->implode("\r\n")
+            );
         } catch (\Exception $ex) {
             return exmtrans('custom_value.message.cannot_get_input_value');
         } catch (\Throwable $ex) {
