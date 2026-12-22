@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class FileColumnDeleteKeyTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
     protected const OTHER = TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE;
@@ -31,6 +33,7 @@ class FileColumnDeleteKeyTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         $this->login();
     }

@@ -323,6 +323,22 @@ class FileController extends AdminControllerBase
             return $checkParentPermission;
         }
 
+        // the rows and the value of the record together; the file goes once they are committed
+        return \ExmentDB::transaction(function () use ($uuid, $data, $options) {
+            return static::deleteFileRows($uuid, $data, $options);
+        });
+    }
+
+    /**
+     * Delete the rows of a file, take it out of the column of its record (api), and delete the file.
+     *
+     * @param string $uuid
+     * @param File $data
+     * @param array<string, mixed> $options
+     * @return mixed
+     */
+    protected static function deleteFileRows($uuid, $data, array $options)
+    {
         $path = $data->path;
 
         // a file of a column another record shows too: it stays for that record, this one lets it go
@@ -334,11 +350,8 @@ class FileController extends AdminControllerBase
             $options['removeDocumentInfo'] = $options['removeFileInfo'] = false;
         }
 
-        $exists = !$shared && Storage::disk(config('admin.upload.disk'))->exists($path);
-
-        // if exists, delete file
-        if ($exists) {
-            Storage::disk(config('admin.upload.disk'))->delete($path);
+        if (!$shared) {
+            File::deletePathsAfterCommit([$path]);
         }
 
         // if has document, remove document info
@@ -348,8 +361,7 @@ class FileController extends AdminControllerBase
 
         // delete file info
         if (boolval($options['removeFileInfo'])) {
-            $file = File::getData($uuid);
-            File::deleteFileInfo($file);
+            File::getData($uuid)?->delete();
         }
 
         if ($options['asApi'] || $shared) {
