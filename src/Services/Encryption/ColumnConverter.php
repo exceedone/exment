@@ -104,11 +104,12 @@ class ColumnConverter
     /**
      * Convert the whole column (the command, the tests).
      *
-     * @return array{converted: int, unreadable: int}
+     * @param float|null $until stop after the part that ends later (microtime(true)); null: to the end
+     * @return array{converted: int, unreadable: int, done: bool}
      */
-    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false): array
+    public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false, ?float $until = null): array
     {
-        $total = ['converted' => 0, 'unreadable' => 0];
+        $total = ['converted' => 0, 'unreadable' => 0, 'done' => true];
         $phase = static::PHASE_ROWS;
         $after = 0;
         do {
@@ -117,6 +118,10 @@ class ColumnConverter
             $total['unreadable'] += $step['unreadable'];
             $phase = $step['phase'];
             $after = $step['after'];
+            if (!$step['done'] && $until !== null && microtime(true) >= $until) {
+                $total['done'] = false;
+                break;
+            }
         } while (!$step['done']);
         return $total;
     }

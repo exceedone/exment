@@ -473,11 +473,6 @@ class Restore
      */
     protected function runUpdate(RunProgress $progress): bool
     {
-        // the rows are the ones of the backup: the update looks at the encrypted columns again
-        try {
-            \Exceedone\Exment\Services\Encryption\PlainValues::forgetChecked();
-        } catch (\Throwable $e) {
-        }
         try {
             $exitCode = \Artisan::call('exment:update', ['--force' => true, '--no-composer' => true]);
         } catch (\Throwable $e) {

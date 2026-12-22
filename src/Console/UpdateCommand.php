@@ -179,11 +179,28 @@ class UpdateCommand extends Command
         // site installed by a version that did not make them): without them the API stops
         $this->makePassportKeys();
 
-        $this->encryptPlainValues();
-
         $this->restoreConfigCache($configCached);
 
+        // the last step: the site is updated already, whatever happens here
+        $this->encryptPlainValues();
+
         return 0;
+    }
+
+    /** @var int the seconds the update takes at the most for the plain values (looking and encrypting) */
+    protected const PLAIN_VALUES_SECONDS = 60;
+
+    /**
+     * An update asked for on a screen, or by a script with a time limit, is not cut off in the middle: less than what is left of it.
+     */
+    protected function secondsForPlainValues(): float
+    {
+        $limit = intval(ini_get('max_execution_time'));
+        if ($limit <= 0) {
+            return static::PLAIN_VALUES_SECONDS;
+        }
+        $used = microtime(true) - floatval($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+        return max(0.0, min(static::PLAIN_VALUES_SECONDS, $limit - $used - 10));
     }
 
     /**
@@ -198,19 +215,24 @@ class UpdateCommand extends Command
         }
         $byHand = 'php artisan exment:encrypt-column --all';
         try {
-            if (count(PlainValues::tables()) === 0 || !PlainValues::updateLooks()) {
+            if (count(PlainValues::tables()) === 0) {
                 return;
             }
             DataKeys::reset();
-            $found = PlainValues::run(null, null, true);
-            PlainValues::rememberChecked();
-            if (count($found) === 0) {
-                return;
+            $left = 0;
+            $found = PlainValues::run(null, null, true, microtime(true) + $this->secondsForPlainValues(), $left);
+            if (count($found) > 0) {
+                $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
+                $line = 'Encrypted columns: values that were not encrypted yet ' . ($left === 0 ? 'are encrypted now' : 'were found') . ' (' . implode('; ', $counts) . ')';
+                $this->info($line);
+                \Illuminate\Support\Facades\Log::info('exment:update ' . $line);
             }
-            $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
-            $line = 'Encrypted columns: values that were not encrypted yet are encrypted now (' . implode('; ', $counts) . ')';
-            $this->info($line);
-            \Illuminate\Support\Facades\Log::info('exment:update ' . $line);
+            if ($left !== 0) {
+                $line = ($left > 0 ? "Encrypted columns: about {$left} values are left." : 'Encrypted columns: not all rows were looked at.')
+                    . " The update took no more time for it: run \"{$byHand}\" (the next update goes on too).";
+                $this->warn($line);
+                \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+            }
         } catch (\Throwable $e) {
             $line = "The encrypted columns were not repaired: {$e->getMessage()} Later: \"{$byHand}\".";
             $this->warn($line);

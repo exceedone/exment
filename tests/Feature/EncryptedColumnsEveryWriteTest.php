@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\CustomViewColumn;
 use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Jobs\EncryptColumnJob;
 use Exceedone\Exment\Middleware\LogOperation;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataArchive\ArchiveStore;
@@ -375,32 +376,6 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $this->assertStringContainsString(static::SECRET, $row($other)['input'], 'a column of the same name of another table');
     }
 
-    /** an update looks again when there is something new to find: another column, other rows; a large table once a version */
-    public function testTheUpdateRemembersThatItLooked(): void
-    {
-        $this->command('exment:encrypt-column', ['--all' => true])->run();
-        PlainValues::forgetChecked();
-        $this->assertTrue(PlainValues::updateLooks());
-        $this->update();
-        $mark = System::encrypted_values_checked();
-        $this->assertNotEmpty($mark);
-        // the tables of the test are small: it looks all the same, and finds what a program wrote
-        $this->assertTrue(PlainValues::updateLooks());
-        $this->plainRecord();
-        $this->assertStringContainsString('.text: 1 rows', $this->update());
-        // the mark is of the columns too
-        $this->encrypted(false);
-        $column = $this->column('email');
-        $column->setOption('encrypted', '1');
-        $column->save();
-        System::clearCache();
-        System::clearRequestSession();
-        PlainValues::rememberChecked();
-        $this->assertNotSame($mark, System::encrypted_values_checked());
-        PlainValues::forgetChecked();
-        $this->assertEmpty(System::encrypted_values_checked());
-    }
-
     /** the rows of an archive come back encrypted */
     public function testTheRowsOfAnArchiveComeBackEncrypted(): void
     {
@@ -438,11 +413,22 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         }
     }
 
-    /** a save between the reading and the writing of the command is not lost */
-    public function testASaveDuringTheRepairIsNotLost(): void
+    /** @return array<string, array{0: string}> */
+    public static function conversions(): array
     {
-        $this->command('exment:encrypt-column', ['--all' => true])->run();
-        $record = $this->plainRecord();
+        return ['the command' => ['command'], 'switched on' => ['on'], 'switched off' => ['off'], 'a new key' => ['rotate']];
+    }
+
+    /** a save of a person between the reading and the writing of a conversion is not lost */
+    #[DataProvider('conversions')]
+    public function testASaveDuringAConversionIsNotLost(string $how): void
+    {
+        $record = in_array($how, ['command', 'on'], true) ? $this->plainRecord() : $this->record();
+        if ($how === 'off') {
+            $this->encrypted(false);
+        } elseif ($how === 'rotate') {
+            $this->keys('k2:' . base64_encode(str_repeat('b', 32)) . ',k1:' . base64_encode(str_repeat('a', 32)));
+        }
         $db = getDBTableName($this->table());
         $saved = false;
         DB::listen(function ($query) use (&$saved, $record, $db) {
@@ -452,11 +438,25 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
                 $this->find($record)->setValue(['text' => static::OTHER, 'integer' => 77])->save();
             }
         });
-        ColumnConverter::all($this->table(), 'text', true);
+        if ($how === 'command') {
+            $this->command('exment:encrypt-column', ['table' => static::TABLE, 'column' => 'text'])->assertExitCode(0);
+        } elseif ($how === 'rotate') {
+            $this->command('exment:data-key', ['action' => 'rotate'])->assertExitCode(0);
+        } else {
+            // the job of the screen of the column
+            (new EncryptColumnJob($this->column('text')->id, $how === 'on'))->handle();
+        }
         $this->assertTrue($saved);
         $found = $this->find($record);
         $this->assertSame([static::OTHER, 77], [$found->getValue('text'), intval($found->getValue('integer'))]);
-        $this->assertCount(1, $this->stored($record));
+        if ($how === 'off') {
+            $row = strval(json_encode((array)DB::table($db)->where('id', $record->id)->first()));
+            $this->assertStringNotContainsString(EncryptedValue::PREFIX, $row);
+        } else {
+            $stored = $this->stored($record);
+            $this->assertCount(1, $stored);
+            $this->assertSame($how === 'rotate' ? 'k2' : 'k1', EncryptedValue::keyId($stored[0]));
+        }
     }
 
     /** with a key that is not the one of the values, nothing is written */
@@ -511,6 +511,26 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $command->setOutput(new OutputStyle(new ArrayInput([]), $output));
         $command->encryptPlainValues();
         return trim($output->fetch());
+    }
+
+    /** the time of an update is limited: what is left is told, each part is kept, and the next one goes on */
+    public function testTheUpdateStopsInTime(): void
+    {
+        $this->command('exment:encrypt-column', ['--all' => true])->run();
+        $record = $this->plainRecord();
+        $left = null;
+        // no time at all: nothing looked at
+        $this->assertSame([], PlainValues::run(null, null, true, microtime(true) - 1, $left));
+        $this->assertSame(-1, $left);
+        // time for one part: the rows are encrypted, the history is left
+        $total = ColumnConverter::all($this->table(), 'text', true, ColumnConverter::CHUNK, true, microtime(true) - 1);
+        $this->assertFalse($total['done']);
+        $this->assertCount(1, $this->stored($record));
+        $this->assertGreaterThan(0, PlainValues::count($this->table())['text']['revisions']);
+        // the next one does the rest
+        PlainValues::run(null, null, true, microtime(true) + 60, $left);
+        $this->assertSame(0, $left);
+        $this->assertSame(['rows' => 0, 'revisions' => 0], PlainValues::count($this->table())['text']);
     }
 
     /** the calendar gives the values of the records as the API does */

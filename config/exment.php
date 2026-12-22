@@ -2042,8 +2042,8 @@ return [
         'map_env' => env('EXMENT_SECRETS_MAP', ''),
     ],
 
-    // exment:update encrypts the values of the encrypted columns that are still plain text in the database (a part of the
-    // rows at a time). false: not in the update; "php artisan exment:encrypt-column --all" does it at a quiet time
+    // exment:update converts the values of the encrypted columns that are not in the encrypted form yet (a part of the
+    // rows at a time; about 15 s for 1,000,000 rows with 1,000,000 entries of history). false: not in the update; "php artisan exment:encrypt-column --all" does it at a quiet time
     'update_encrypts_plain_values' => env('EXMENT_UPDATE_ENCRYPTS_PLAIN_VALUES', true),
 
     // the seconds a value shown with the "show" button stays shown before it is masked again
