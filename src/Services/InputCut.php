@@ -114,9 +114,9 @@ class InputCut
         if ($limit <= 0) {
             return null;
         }
-        // as it was sent: the exact number
+        // as it was sent: whether anything comes after the last field PHP takes
         if ($urlencoded) {
-            return static::sentFields($request) > $limit ? static::FIELDS : null;
+            return static::hasMoreThan($request->getContent(), $limit) ? static::FIELDS : null;
         }
         // as many as PHP reads: it was cut, or is just as large as it may be
         $count = 0;
@@ -280,6 +280,23 @@ class InputCut
             error_clear_last();
         }
         return $cause;
+    }
+
+    /**
+     * Whether a form sent as urlencoded has something after this number of parts. PHP counts the empty
+     * parts too ("a=1&&b=2" has three), so with empty ones in between it drops fields although there are
+     * fewer than the limit; empty ones at the end are no loss.
+     */
+    protected static function hasMoreThan(string $body, int $limit): bool
+    {
+        $position = -1;
+        for ($i = 0; $i < $limit; $i++) {
+            $position = strpos($body, '&', $position + 1);
+            if ($position === false) {
+                return false;
+            }
+        }
+        return trim(substr($body, $position + 1), '&') !== '';
     }
 
     /**

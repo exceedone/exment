@@ -461,6 +461,33 @@ class InputCutTest extends FeatureTestBase
         $this->assertFalse($send(['a#=1'], 500));
     }
 
+    /**
+     * PHP counts the empty parts of the body too (measured with 8.3, limit 1000): 900 fields and 200 empty
+     * parts at the end all arrive, with the empty parts in between only 801 do.
+     */
+    public function testEmptyPartsOfTheBody(): void
+    {
+        InputCut::$limit = 1000;
+        $fields = function (int $from, int $to): string {
+            return implode('&', array_map(function ($i) {
+                return 'a' . $i . '=1';
+            }, range($from, $to)));
+        };
+        $isCut = function (string $body): bool {
+            return InputCut::isCut(Request::create('/x', 'POST', ['a1' => '1'], [], [], ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], $body));
+        };
+        $empty = str_repeat('&', 200);
+        $this->assertFalse($isCut(''));
+        $this->assertFalse($isCut($fields(1, 1000)));
+        $this->assertFalse($isCut($fields(1, 1000) . '&'));
+        $this->assertFalse($isCut($fields(1, 1000) . '&&&&&'));
+        $this->assertFalse($isCut($fields(1, 900) . $empty));
+        $this->assertTrue($isCut($fields(1, 1001)));
+        $this->assertTrue($isCut('&' . $fields(1, 1000)));
+        $this->assertTrue($isCut($fields(1, 450) . '&' . $empty . $fields(451, 900)), 'the last fields did not arrive');
+        $this->assertTrue($isCut($fields(1, 900) . str_repeat('&=x', 200) . '&last=1'));
+    }
+
     /** Pages of plugins, the API and what other systems send: no first field, judged by the number only. */
     public function testRequestsWithoutTheFirstFieldPass(): void
     {
