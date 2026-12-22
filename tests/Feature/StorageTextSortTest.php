@@ -333,4 +333,23 @@ class StorageTextSortTest extends FeatureTestBase
             $this->assertTrue(SchemaColumns::leadsIndex($db, $name), $what);
         }
     }
+
+    /** exment:update tells the tables it left: one command for each, in the language of the site; nothing when there is none */
+    public function testTheUpdateTellsTheCommandOfEachTable(): void
+    {
+        $tell = function (array $tables): string {
+            $command = app(\Exceedone\Exment\Console\UpdateCommand::class);
+            $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
+            $command->setOutput(new \Illuminate\Console\OutputStyle(new \Symfony\Component\Console\Input\ArrayInput([]), $buffer));
+            (new \ReflectionMethod($command, 'tellTablesToReindex'))->invoke($command, $tables);
+            return $buffer->fetch();
+        };
+        $this->assertSame('', $tell([]));
+        foreach (['ja', 'en'] as $locale) {
+            app()->setLocale($locale);
+            $told = $tell(['sales', 'contact_log']);
+            $this->assertStringContainsString(mb_substr(strval(exmtrans('storage_conversion.update_sort_columns')), 0, 10), $told);
+            $this->assertSame(['  php artisan exment:storage-reindex sales', '  php artisan exment:storage-reindex contact_log'], array_values(array_filter(array_map('rtrim', explode("\n", $told)), fn ($line) => str_contains($line, 'artisan'))));
+        }
+    }
 }

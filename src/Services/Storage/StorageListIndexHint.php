@@ -25,6 +25,12 @@ use Illuminate\Support\Facades\DB;
  *  - the query reads the rows not deleted (`deleted_at IS NULL`) and has at least one other condition, and no other
  *    condition on deleted_at (the trash, `deleted_at IS NOT NULL`, keeps the index);
  *  - the table has an index on deleted_at alone.
+ *
+ * And, on MySQL too, for a page of the whole table sorted by a column (readsSortedByAnIndex()): "order by day desc, id asc",
+ * which the API writes, is no order of an index, so the database sorts every row, and it read the rows through the index
+ * of deleted_at, looking each one up. 1,000,000 rows, 2026-12-22: 1.7 s on a JSON table and in 7.3, 5.6-7.9 s on a table with
+ * typed columns and the JSON copy that does not fit in the memory (MySQL 8.4, 1 GB). Without that index the whole
+ * page is read from the index of the column (column, deleted_at, id): 0.3 s, the same rows in the same order.
  */
 final class StorageListIndexHint
 {
@@ -43,10 +49,12 @@ final class StorageListIndexHint
         if (isset($query->indexHint) || !is_string($query->from) || $query->from !== getDBTableName($table)) {
             return null;
         }
-        if (!TableStorage::fromModel($table)->readsPhysical() || PhysicalSchemaManager::driverFamily() !== 'mariadb') {
+        $family = PhysicalSchemaManager::driverFamily();
+        if (!TableStorage::fromModel($table)->readsPhysical() || !in_array($family, ['mysql', 'mariadb'], true)) {
             return null;
         }
-        if (!static::readsLiveRowsWithAFilter($query, $query->from)) {
+        $sorted = static::readsSortedByAnIndex($query, $query->from);
+        if (!$sorted && !($family === 'mariadb' && static::readsLiveRowsWithAFilter($query, $query->from))) {
             return null;
         }
         $index = static::deletedAtIndex($query->from);
@@ -54,6 +62,14 @@ final class StorageListIndexHint
             return null;
         }
         $query->ignoreIndex($index);
+        if ($sorted && $family === 'mariadb') {
+            // every record, but said of the sorted column: MariaDB then reads its index as a range. Without it, it read the
+            // table all the same now and then (1,000,000 rows, the same statement: 0.3 s and 5 s).
+            $column = $query->orders[0]['column'];
+            $query->where(function ($query) use ($column) {
+                $query->whereNull($column)->orWhereNotNull($column);
+            });
+        }
         return $index;
     }
 
@@ -79,6 +95,67 @@ final class StorageListIndexHint
             $others++;
         }
         return $live && $others > 0;
+    }
+
+    /**
+     * Whether the query is a page (a limit, only the id selected) of every row that is not deleted, sorted by one column
+     * and then by the id, and an index of the table holds all it needs: it begins with that column and has deleted_at
+     * (the id is in every index). A query with any other condition, with a join or a group is left to the optimizer: its
+     * condition may read an index of its own.
+     */
+    public static function readsSortedByAnIndex(Builder $query, string $table): bool
+    {
+        $orders = array_values((array)$query->orders);
+        if ($query->limit === null || !empty($query->joins) || !empty($query->groups) || !empty($query->unions) || count($orders) === 0 || count($orders) > 2
+            || count((array)$query->wheres) !== 1) {
+            return false;
+        }
+        $where = array_values((array)$query->wheres)[0];
+        if (!static::isDeletedAt($where, $table) || ($where['type'] ?? null) !== 'Null') {
+            return false;
+        }
+        $plain = fn ($name): ?string => is_string($name) ? (strpos($name, $table . '.') === 0 ? substr($name, strlen($table) + 1) : $name) : null;
+        foreach ((array)$query->columns as $column) {
+            if (preg_replace('/ as \w+$/i', '', strval($plain($column))) !== 'id') {
+                return false;
+            }
+        }
+        $sorted = $plain($orders[0]['column'] ?? null);
+        if ($sorted === null || $sorted === 'id' || (isset($orders[1]) && $plain($orders[1]['column'] ?? null) !== 'id')) {
+            return false;
+        }
+        foreach (static::indexesOf($table) as $columns) {
+            if ($columns[0] === $sorted && in_array(self::SOFT_DELETE_COLUMN, $columns, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** @var array<string, array<int, array<int, string>>> table => the columns of each of its indexes (per process) */
+    private static $indexColumns = [];
+
+    /**
+     * The columns of each index of a table, without the ones that begin with a mediumtext: they hold its first characters
+     * only.
+     *
+     * @return array<int, array<int, string>>
+     */
+    private static function indexesOf(string $table): array
+    {
+        if (!isset(self::$indexColumns[$table])) {
+            $schema = DB::connection()->getSchemaBuilder();
+            $types = array_column($schema->getColumns($table), 'type_name', 'name');
+            $found = [];
+            foreach ($schema->getIndexes($table) as $index) {
+                $columns = array_map('strval', (array)$index['columns']);
+                if (count($columns) > 0 && strtolower(strval($types[$columns[0]] ?? '')) !== 'mediumtext') {
+                    $found[] = $columns;
+                }
+            }
+            self::$indexColumns[$table] = $found;
+        }
+        return self::$indexColumns[$table];
     }
 
     /** The name of the index of $table on deleted_at alone, or null. */
@@ -107,6 +184,7 @@ final class StorageListIndexHint
     public static function forget(): void
     {
         self::$deletedAtIndexes = [];
+        self::$indexColumns = [];
     }
 
     /**
