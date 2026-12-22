@@ -168,12 +168,14 @@ class File extends CustomItem
         $id = $this->id;
         $field->move($custom_table->table_name)
         ->callableName(function ($file, $field) use ($custom_table, $multiple, $id) {
-            // the field deletes the file before: not one another record shows. That of the record
-            // itself is looked at when the new one is given to it (saveCustomValueAndColumn)
+            // the field itself would delete the file before while the save is still going on: it is
+            // deleted once the save has committed instead. That of the record itself, when the new
+            // one is given to it (saveCustomValueAndColumn); one another record shows stays
+            $field->retainable();
             $path = $multiple ? null : $field->original();
             $before = is_string($path) && $path !== '' ? ExmentFile::getData($path) : null;
-            if (!is_nullorempty($before->parent_id ?? null) || SharedFiles::keep($before, $path, $custom_table, $id)) {
-                $field->retainable();
+            if (is_nullorempty($before->parent_id ?? null) && !SharedFiles::keep($before, $path, $custom_table, $id)) {
+                ExmentFile::deleteReplaced($path);
             }
             return \Exment::setFileInfo($this, $file, FileType::CUSTOM_VALUE_COLUMN, $custom_table, !$multiple);
         })->fileIndex(function ($index, $file) {
@@ -258,12 +260,9 @@ class File extends CustomItem
     public function deleteFile(string $del_key)
     {
         $del_column_name = $this->custom_column->column_name;
-        $field = $this->getAdminField();
 
         // get original value
-        $value = $this->getOriginalForDeleteFile();
-        $field->setOriginal($value);
-        $fileValue = array_get($value, $del_column_name);
+        $fileValue = array_get($this->getOriginalForDeleteFile(), $del_column_name);
 
         // the key is of a file this column does not have
         $file = ExmentFile::getData($del_key);
@@ -271,24 +270,34 @@ class File extends CustomItem
             return false;
         }
 
-        $path = $this->isMultipleEnabled() ? array_get($fileValue, $del_key) : $fileValue;
-        // not a file another record shows
-        if (!SharedFiles::keep(is_string($path) ? ExmentFile::getData($path) : null, $path, $this->custom_table, $this->custom_value->id)) {
-            $field->destroy($del_key); // delete file
-            ExmentFile::deleteFileInfo($del_key); // delete file table
-        }
-
         // updated value
         if (!$this->isMultipleEnabled()) {
+            $path = $fileValue;
             $updatedValue = null;
         } else {
+            $fileValue = $fileValue ?? [];
+            $path = array_get($fileValue, $del_key);
             array_forget($fileValue, $del_key);
             $updatedValue = array_values($fileValue);
         }
 
-        $this->custom_value->setValue($this->custom_column->column_name, $updatedValue)
-            ->remove_file_columns($del_column_name)
-            ->save();
+        // the record and the row of the file together; the file goes once they are committed
+        \ExmentDB::transaction(function () use ($del_column_name, $path, $updatedValue) {
+            $this->custom_value->setValue($del_column_name, $updatedValue)
+                ->remove_file_columns($del_column_name)
+                ->save();
+
+            $file = is_string($path) ? ExmentFile::getData($path) : null;
+            // not a file another record shows
+            if (SharedFiles::keep($file, $path, $this->custom_table, $this->custom_value->id)) {
+                return;
+            }
+            if (isset($file)) {
+                ExmentFile::deleteFileInfo($file);
+            } else {
+                ExmentFile::deletePathsAfterCommit(is_string($path) ? [$path] : []);
+            }
+        });
         return true;
     }
 
