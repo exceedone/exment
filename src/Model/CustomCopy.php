@@ -125,6 +125,30 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
     public function execute($from_custom_value, $inputs = null)
     {
         $to_custom_value = null;
+        $saved = false;
+        try {
+            $this->executeInTransaction($to_custom_value, $from_custom_value, $inputs);
+            $saved = true;
+        } finally {
+            \Exceedone\Exment\Services\SharedFiles::finish($saved);
+        }
+
+        return [
+            'result'  => true,
+            'toastr' => sprintf(exmtrans('common.message.success_execute')),
+            // set redirect url
+            'redirect' => admin_urls('data', $this->to_custom_table->table_name, $to_custom_value->id)
+        ];
+    }
+
+    /**
+     * @param CustomValue|null $to_custom_value the record made
+     * @param CustomValue $from_custom_value
+     * @param array<string, mixed>|null $inputs
+     * @return void
+     */
+    protected function executeInTransaction(&$to_custom_value, $from_custom_value, $inputs): void
+    {
         \ExmentDB::transaction(function () use (&$to_custom_value, $from_custom_value, $inputs) {
             $to_custom_value = static::saveCopyModel(
                 $this->custom_copy_columns,
@@ -166,13 +190,6 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
 
             return true;
         });
-
-        return [
-            'result'  => true,
-            'toastr' => sprintf(exmtrans('common.message.success_execute')),
-            // set redirect url
-            'redirect' => admin_urls('data', $this->to_custom_table->table_name, $to_custom_value->id)
-        ];
     }
 
 
@@ -270,6 +287,8 @@ class CustomCopy extends ModelBase implements Interfaces\TemplateImporterInterfa
         // the calc columns from the values copied and typed in the dialog: the dialog has no
         // calc of the form (ISS02870)
         CalcEvaluator::recalculate($to_custom_value);
+        // files of its own, not those of the record it is made from
+        \Exceedone\Exment\Services\SharedFiles::own($to_custom_value);
         // save
         $to_custom_value->saveOrFail();
         return $to_custom_value;
