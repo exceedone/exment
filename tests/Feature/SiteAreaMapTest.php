@@ -49,6 +49,9 @@ class SiteAreaMapTest extends FeatureTestBase
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($p('data/customer')));
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($prefix));
         $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath($p('api/data/customer')));
+        // the login by SAML: these routes exist only while a SAML login setting is saved
+        $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath($p('saml/login/{provider}/acs')));
+        $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath($p('saml/logout')));
         // the pages before the login (ISS03105): where they are now
         $this->assertSame(AreaMap::PUBLIC, AreaMap::areaOfPath('publicform/abc'));
         $this->assertSame(AreaMap::PUBLIC, AreaMap::areaOfPath('share/token'));
