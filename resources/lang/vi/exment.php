@@ -6505,6 +6505,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'help_revisions' => 'Lịch sử thay đổi dữ liệu vẫn được giữ. Các tệp trong đó sẽ hiển thị là "(đã xóa)".',
             'help_trash' => 'Bao gồm cả tệp của dữ liệu đã xóa (trong thùng rác).',
             'help_not_touched' => 'Hình ảnh trong văn bản định dạng và bình luận không bị xóa.',
+            'warning_copied' => 'Bảng này có thiết lập sao chép sao chép cột tệp. Dữ liệu được sao chép ở phiên bản trước có thể dùng chung tệp với dữ liệu gốc: nếu xóa tệp của các cột tệp và hình ảnh, dữ liệu được sao chép cũng không mở được tệp đó.',
             'kinds' => 'Nội dung cần xóa',
             'kind' => [
                 'document' => 'Tệp đính kèm của dữ liệu (kèm các phiên bản cũ)',

@@ -6531,6 +6531,7 @@ If it was not you, change your password and tell the administrators.",
             'help_revisions' => 'The data change history stays. Its files are shown as "(deleted)".',
             'help_trash' => 'The files of deleted data (in the trash) are included.',
             'help_not_touched' => 'The images in rich text and the comments are not deleted.',
+            'warning_copied' => 'A copy setting copies a file column of this table. Records copied in an earlier version may use the same file as the record they were copied from: when the files of the file and image columns are deleted, those records cannot open them either.',
             'kinds' => 'What to delete',
             'kind' => [
                 'document' => 'The attachments of the data (with their older versions)',
