@@ -6,12 +6,14 @@ use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Middleware\RefuseCutInput;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomFormColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
@@ -19,6 +21,8 @@ use Exceedone\Exment\Services\InputCut;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Testing\TestResponse;
 
 /**
@@ -196,21 +200,184 @@ class InputCutTest extends FeatureTestBase
         $this->assertTrue(InputCut::isCut(Request::create('/x', 'POST', $fields + [InputCut::END => '1', '_token' => 'x'], [], [], $multipart)));
     }
 
+    /** As PHP does it before a script runs: no handler, only error_get_last(). */
+    protected function phpWarns(string $message): void
+    {
+        set_error_handler(function () {
+            return false;
+        });
+        @trigger_error('PHP Request Startup: ' . $message, E_USER_WARNING);
+        restore_error_handler();
+    }
+
     /** With files, and names sent twice, only the warning of PHP tells it. For this request only. */
     public function testTheWarningOfPhp(): void
     {
-        $request = Request::create('/x', 'POST', ['a' => '1'], [], [], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+        $multipart = ['CONTENT_TYPE' => 'multipart/form-data; boundary=x'];
+        $request = Request::create('/x', 'POST', ['a' => '1'], [], [], $multipart);
         foreach (['Input variables exceeded 1000.', 'Multipart body parts limit exceeded 1020.'] as $message) {
-            $this->assertFalse(InputCut::isCut($request));
-            // as PHP does it before a script runs: no handler, only error_get_last()
-            set_error_handler(function () {
-                return false;
-            });
-            @trigger_error('PHP Request Startup: ' . $message, E_USER_WARNING);
-            restore_error_handler();
-            $this->assertTrue(InputCut::isCut($request), $message);
+            $this->assertNull(InputCut::cause($request));
+            $this->phpWarns($message);
+            $this->assertSame(InputCut::FIELDS, InputCut::cause($request), $message);
         }
-        $this->assertFalse(InputCut::isCut($request));
+        $this->assertNull(InputCut::cause($request));
+
+        // files dropped: every field is there, also the last one
+        $request = Request::create('/x', 'POST', [InputCut::BEGIN => '1', 'a' => '1', InputCut::END => '1'], [], [], $multipart);
+        $this->phpWarns('Maximum number of allowable file uploads has been exceeded');
+        $this->assertSame(InputCut::FILES, InputCut::cause($request));
+        $this->assertNull(InputCut::cause($request));
+        // another warning
+        $this->phpWarns('Something else');
+        $this->assertNull(InputCut::cause($request));
+        error_clear_last();
+    }
+
+    public function testMissingFilesAreNotSavedWithoutThem(): void
+    {
+        $before = [$this->recordsOf($this->parent), \DB::table('files')->count()];
+        $url = admin_url('data/' . $this->parent->table_name);
+        $file = UploadedFile::fake()->create('a.txt', 1);
+        $this->phpWarns('Maximum number of allowable file uploads has been exceeded');
+        $this->call('POST', $url, [InputCut::BEGIN => '1', 'value' => ['text' => 'files', 'integer' => '1'], InputCut::END => '1'], [], ['value' => ['file' => $file]], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x'])
+            ->assertRedirect($url . '/create');
+        $this->assertStringContainsString('max_file_uploads', $this->message());
+        $this->assertSame('files', array_get(session()->getOldInput(), 'value.text'));
+        $this->assertSame($before, [$this->recordsOf($this->parent), \DB::table('files')->count()]);
+    }
+
+    /**
+     * A visitor of a public form: nothing is saved or sent, and the page says why, with and without the
+     * confirm page, cut between two rows and inside a row.
+     */
+    public function testAPublicFormIsNotSavedInPart(): void
+    {
+        Mail::fake();
+        $form = $this->parent->getPriorityForm();
+        foreach (['1' => 'confirm', '0' => 'create'] as $confirm => $action) {
+            $public_form = new PublicForm();
+            $public_form->custom_form_id = $form->id;
+            $public_form->public_form_view_name = 'cut public form ' . $action;
+            $public_form->active_flg = 1;
+            $public_form->proxy_user_id = TestDefine::TESTDATA_USER_LOGINID_ADMIN;
+            $public_form->options = ['use_confirm' => strval($confirm), 'confirm_title' => 'c', 'complete_title' => 'd', 'error_title' => 'e', 'error_text' => 'e'];
+            $public_form->save();
+            System::clearCache();
+            \Auth::guard('admin')->logout();
+
+            $before = [$this->recordsOf($this->parent), $this->recordsOf($this->child), \DB::table('files')->count()];
+            foreach ([[], [['updated_at', '']]] as $more) {
+                foreach (['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x'] as $type) {
+                    $this->sendForm($public_form->getUrl($action), array_merge($more, $this->dataFields(40)), [], $type)->assertRedirect($public_form->getUrl());
+                    $this->assertSame($before, [$this->recordsOf($this->parent), $this->recordsOf($this->child), \DB::table('files')->count()]);
+                    $this->assertSame('cut form', array_get(session()->getOldInput(), 'value.text'));
+                    $this->get($public_form->getUrl())->assertOk()->assertSee(InputCut::message(Request::create('/x', 'POST')), false);
+                }
+            }
+        }
+        Mail::assertNothingSent();
+    }
+
+    /** The members of a role group: the ones at the end of the list were taken away. */
+    public function testTheMembersOfARoleGroupStay(): void
+    {
+        $role_group = new RoleGroup();
+        $role_group->role_group_name = 'cut_members';
+        $role_group->role_group_view_name = 'cut members';
+        $role_group->save();
+        $members = LoginUser::query()->pluck('base_user_id')->unique()->take(3);
+        foreach ($members as $member) {
+            \DB::table('role_group_user_organizations')->insert(['role_group_id' => $role_group->id, 'role_group_user_org_type' => 'user', 'role_group_target_id' => $member]);
+        }
+        $count = function () use ($role_group): int {
+            return \DB::table('role_group_user_organizations')->where('role_group_id', $role_group->id)->count();
+        };
+        $url = admin_url('role_group/' . $role_group->id) . '?form_type=2';
+        $send = function (int $others) use ($url, $members): TestResponse {
+            $fields = [['_method', 'PUT']];
+            for ($i = 0; $i < $others; $i++) {
+                $fields[] = ['x[' . $i . ']', '1'];
+            }
+            foreach ($members as $member) {
+                $fields[] = ['role_group_item[]', 'user_' . $member];
+            }
+            return $this->from($url)->sendForm($url, array_merge($fields, [['_token', 'x']]));
+        };
+        // the last member is cut off
+        $send(static::LIMIT - $members->count())->assertStatus(302);
+        $this->assertStringContainsString('max_input_vars', $this->message());
+        $this->assertSame($members->count(), $count());
+        // whole
+        $send(1)->assertStatus(302);
+        $this->assertSame($members->count(), $count());
+    }
+
+    /** The members of an organization are in the form of its record. */
+    public function testTheMembersOfAnOrganizationStay(): void
+    {
+        $table = CustomTable::getEloquent('organization');
+        $record = $table->getValueModel()->query()->first();
+        $this->assertNotNull($record);
+        $before = \DB::table(CustomRelation::getRelationNameByTables('organization', 'user'))->count();
+        $fields = [['_method', 'PUT'], [InputCut::BEGIN, '1'], ['value[organization_name]', 'changed']];
+        for ($i = 0; $i < 120; $i++) {
+            $fields[] = [CustomRelation::getRelationNameByTables('organization', 'user') . '[]', strval($i)];
+        }
+        $url = admin_url('data/organization/' . $record->getKey());
+        $this->sendForm($url, $fields)->assertRedirect($url . '/edit');
+        $this->assertStringContainsString('max_input_vars', $this->message());
+        $this->assertSame($before, \DB::table(CustomRelation::getRelationNameByTables('organization', 'user'))->count());
+        $this->assertNotSame('changed', $table->getValueModel($record->getKey())->getValue('organization_name'));
+    }
+
+    /** The dialog that shares a record is sent by a script. */
+    public function testTheSharingDialogGets413(): void
+    {
+        $record = $this->parent->getValueModel();
+        $record->setValue(['text' => 'share', 'integer' => 3])->save();
+        $before = \DB::table('custom_value_authoritables')->count();
+        $fields = [['_token', 'x']];
+        for ($i = 0; $i < 120; $i++) {
+            $fields[] = ['custom_value_view[]', 'user_' . $i];
+        }
+        foreach (['application/x-www-form-urlencoded', 'multipart/form-data; boundary=x'] as $type) {
+            $this->sendForm(admin_url('data/' . $this->parent->table_name . '/' . $record->id . '/sendShares'), $fields, ['X-Requested-With' => 'XMLHttpRequest'], $type)
+                ->assertStatus(413)->assertJsonStructure(['result', 'toastr']);
+        }
+        $this->assertSame($before, \DB::table('custom_value_authoritables')->count());
+    }
+
+    /**
+     * Every request of a page, a script or the API that writes passes the check. Not: the files of WebDAV
+     * and the messages of LINE (no fields of a form), and the search of templates (nothing is saved).
+     */
+    public function testEveryRouteThatWritesHasTheCheck(): void
+    {
+        $router = app('router');
+        $without = [];
+        foreach ($router->getRoutes() as $route) {
+            $writes = count(array_intersect($route->methods(), ['POST', 'PUT', 'PATCH'])) > 0;
+            $isExment = strpos($route->getActionName(), 'Exceedone\\Exment\\') === 0;
+            if ($writes && $isExment && !preg_match('#(dav/\{path\?\}|line/webhook|template/search)$#', $route->uri()) && !in_array(RefuseCutInput::class, $router->gatherRouteMiddleware($route), true)) {
+                $without[] = implode('|', $route->methods()) . ' ' . $route->uri();
+            }
+        }
+        $this->assertSame([], $without);
+    }
+
+    /** A form written by hand: the token first, no first or last field of ours, the end cut off. */
+    public function testAFormWithTheTokenFirstIsRefusedToo(): void
+    {
+        $url = admin_url('role_group');
+        $before = RoleGroup::count();
+        $fields = [['_token', 'x'], ['role_group_name', 'token_first'], ['role_group_view_name', 'token first']];
+        for ($i = 0; $i < 120; $i++) {
+            $fields[] = ['x[' . $i . ']', '1'];
+        }
+        $this->from($url . '/create')->sendForm($url, $fields)->assertRedirect($url . '/create');
+        $this->assertStringContainsString('max_input_vars', $this->message());
+        $this->from($url . '/create')->sendForm($url, $fields, [], 'multipart/form-data; boundary=x')->assertRedirect($url . '/create');
+        $this->assertSame($before, RoleGroup::count());
     }
 
     /**

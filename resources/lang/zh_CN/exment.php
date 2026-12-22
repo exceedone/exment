@@ -257,6 +257,8 @@ return [
         'input_cut' => '表单在中途被截断，因此未保存任何内容（此服务器一次最多接收 :max 个字段）。请减少行数分几次保存，或请服务器管理员将 PHP 的 max_input_vars 设为 :recommend 以上。本页面可能缺少您输入内容的末尾部分。',
         'input_too_many' => '字段过多，因此尚未保存（本页面有 :count 个，此服务器一次最多接收 :max 个）。请减少行数分几次保存，或请服务器管理员将 PHP 的 max_input_vars 设为 :recommend 以上。',
         'input_too_large' => '内容过大，因此尚未保存（约 :size MB，此服务器一次最多接收 :max MB）。请使用较小的文件，或分几次保存。上限为 PHP 的 post_max_size。',
+        'input_files_cut' => '部分文件未送达，因此未保存任何内容（此服务器一次最多接收 :max 个文件）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。请重新选择文件。',
+        'input_too_many_files' => '文件过多，无法这样保存（本页面有 :count 个，此服务器一次最多接收 :max 个）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。',
         'undefined_error' => '发生了意外错误。',
         'header' => '发生错误',
         'description' => '发生了错误。请查看错误内容。',
