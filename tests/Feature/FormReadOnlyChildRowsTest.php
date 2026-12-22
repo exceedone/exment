@@ -364,4 +364,269 @@ class FormReadOnlyChildRowsTest extends FeatureTestBase
         $this->assertSame('public row', $rows[0]->getValue('text'));
         $this->assertNotSame('sent', $rows[0]->getValue('index_text'));
     }
+
+    /**
+     * A row with "a number of the parent * its own number": saved with 10 * 2 = 20, and the
+     * parent has 15 since then.
+     *
+     * @return array{0: CustomValue, 1: CustomValue} the parent, the row
+     */
+    protected function rowWithANumberOfTheParent(): array
+    {
+        $column = CustomColumn::getEloquent('currency', $this->child);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $column->setOption('calc_formula', '${parent:integer} * ${value:decimal}');
+        $column->setOption('force_caculate', '0');
+        $column->save();
+        $this->showChildColumns($this->adminForm(), ['currency']);
+        $parent = $this->newParent();
+        $parent->setValue('integer', 15)->save();
+        $row = $this->newChild($parent, ['decimal' => 2, 'currency' => 20]);
+        System::clearRequestSession();
+        return [$parent, $row];
+    }
+
+    /**
+     * @param array<string, mixed> $parentValues
+     * @param array<string, mixed> $rowValues
+     */
+    protected function rowResultAfter(CustomValue $parent, CustomValue $row, array $parentValues, array $rowValues): float
+    {
+        $this->login();
+        $this->put(admin_url('data/' . $this->parent->table_name . '/' . $parent->id), [
+            'value' => array_merge(['text' => 'parent edited', 'integer' => '15'], $parentValues),
+            $this->relation->getRelationName() => [
+                $row->id => ['id' => $row->id, 'value' => array_merge(['text' => 'child', 'index_text' => 'after', 'decimal' => '2', 'currency' => '20'], $rowValues), '_remove_' => 0],
+            ],
+        ])->assertStatus(302);
+        $rows = $this->rowsOf($parent->id);
+        $this->assertCount(1, $rows);
+        $this->assertSame('after', $rows[0]->value['index_text'], 'the row was saved');
+        return floatval($rows[0]->value['currency']);
+    }
+
+    public function testTheResultOfARowStaysWhenNothingItReadsIsChanged(): void
+    {
+        [$parent, $row] = $this->rowWithANumberOfTheParent();
+        $this->assertEquals(20, $this->rowResultAfter($parent, $row, [], []));
+        $this->assertEquals(20, $this->rowResultAfter($parent, $row, ['integer' => '15.0'], ['decimal' => '2.00']));
+    }
+
+    public function testTheResultOfARowIsWorkedOutWhenItsNumberIsChanged(): void
+    {
+        [$parent, $row] = $this->rowWithANumberOfTheParent();
+        $this->assertEquals(45, $this->rowResultAfter($parent, $row, [], ['decimal' => '3', 'currency' => '999']));
+    }
+
+    public function testTheResultOfARowIsWorkedOutWhenTheNumberOfTheParentIsChanged(): void
+    {
+        [$parent, $row] = $this->rowWithANumberOfTheParent();
+        $this->assertEquals(24, $this->rowResultAfter($parent, $row, ['integer' => '12'], []));
+    }
+
+    /**
+     * A record with the total of its rows (sum), and one row "the price of the record chosen *
+     * its number": saved with 100 * 2 = 200, and the price is 150 since then.
+     *
+     * @return array{0: CustomValue, 1: CustomValue, 2: int, 3: int} the parent, the row, the price it chose, another price (30)
+     */
+    protected function rowWithAPrice(): array
+    {
+        $prices = CustomTable::getEloquent('parent_table_select');
+        $this->assertInstanceOf(CustomTable::class, $prices);
+        // the child table of the test data chooses no record: its column index_text does here
+        $chosen = CustomColumn::getEloquent('index_text', $this->child);
+        $this->assertInstanceOf(CustomColumn::class, $chosen);
+        \DB::table('custom_columns')->where('id', $chosen->id)->update(['column_type' => 'select_table', 'options' => json_encode(['select_target_table' => strval($prices->id)])]);
+        System::clearCache();
+        foreach ([[$this->child, '${select_table:index_text.integer} * ${value:decimal}'], [$this->parent, '${sum:child_table.currency}']] as [$table, $formula]) {
+            $column = CustomColumn::getEloquent('currency', $table);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            $column->setOption('calc_formula', $formula);
+            $column->setOption('force_caculate', '0');
+            $column->save();
+        }
+        $form = $this->adminForm();
+        $this->showChildColumns($form, ['currency']);
+        $total = CustomColumn::getEloquent('currency', $this->parent);
+        foreach (CustomFormColumn::where('form_column_type', FormColumnType::COLUMN)->where('form_column_target_id', $total->id ?? 0)->get() as $formColumn) {
+            $formColumn->options = array_merge(is_array($formColumn->options) ? $formColumn->options : [], ['field_showing_type' => 'read_only', 'read_only' => '1']);
+            $formColumn->save();
+        }
+        System::clearCache();
+
+        $ids = [];
+        foreach ([100, 30] as $price) {
+            $record = $prices->getValueModel();
+            $record->setValue(['text' => 'price', 'integer' => $price])->save();
+            $ids[] = intval($record->id);
+        }
+        $parent = $this->newParent();
+        $parent->setValue('currency', 200)->save();
+        $row = $this->newChild($parent, ['index_text' => $ids[0], 'decimal' => 2, 'currency' => 200]);
+        $record = $prices->getValueModel()->query()->find($ids[0]);
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $record->setValue('integer', 150)->save();
+        System::clearRequestSession();
+        return [$parent, $row, $ids[0], $ids[1]];
+    }
+
+    /**
+     * Save the page of the parent: the rows, and the total it shows.
+     *
+     * @param array<int|string, array<string, mixed>> $rows
+     * @return array{0: float, 1: array<int, float>} the total and the results of the rows, as saved
+     */
+    protected function savePrices(CustomValue $parent, string $total, array $rows): array
+    {
+        $this->login();
+        $this->put(admin_url('data/' . $this->parent->table_name . '/' . $parent->id), [
+            'value' => ['text' => 'memo', 'currency' => $total],
+            $this->relation->getRelationName() => $rows,
+        ])->assertStatus(302);
+        $saved = $this->reload($this->parent, $parent->id);
+        $this->assertNotNull($saved);
+        $this->assertSame('memo', $saved->value['text'], 'the record was saved');
+        $results = [];
+        foreach ($this->rowsOf($parent->id) as $row) {
+            // not a row removed (in the trash)
+            if (is_null($row->getAttribute('deleted_at'))) {
+                $results[] = floatval($row->value['currency']);
+            }
+        }
+        return [floatval($saved->value['currency']), $results];
+    }
+
+    /**
+     * @param array<string, mixed> $values the values changed on the page
+     * @return array<string, mixed>
+     */
+    protected function sentPriceRow(CustomValue $row, int $price_id, array $values = [], int $remove = 0): array
+    {
+        return ['id' => $row->id, 'value' => array_merge(['text' => 'child', 'index_text' => strval($price_id), 'decimal' => '2', 'currency' => '200'], $values), '_remove_' => $remove];
+    }
+
+    public function testAPriceChangedLaterDoesNotChangeARowSavedBefore(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+
+        // only the memo of the record, then only the memo of the row
+        $this->assertEquals([200, [200]], $this->savePrices($parent, '200', [$row->id => $this->sentPriceRow($row, $price)]));
+        $this->assertEquals([200, [200]], $this->savePrices($parent, '200', [$row->id => $this->sentPriceRow($row, $price, ['text' => 'row memo'])]));
+        $this->assertSame('row memo', $this->rowsOf($parent->id)[0]->value['text']);
+    }
+
+    public function testARowWithAnotherNumberOrAnotherChoiceIsWorkedOut(): void
+    {
+        [$parent, $row, $price, $other] = $this->rowWithAPrice();
+
+        $this->assertEquals([450, [450]], $this->savePrices($parent, '450', [$row->id => $this->sentPriceRow($row, $price, ['decimal' => '3', 'currency' => '450'])]));
+        $this->assertEquals([90, [90]], $this->savePrices($parent, '90', [$row->id => $this->sentPriceRow($row, $other, ['decimal' => '3', 'currency' => '90'])]));
+    }
+
+    public function testAnEmptyResultOfARowIsWorkedOut(): void
+    {
+        [$parent, $row, $price] = $this->rowWithAPrice();
+        $row->setValue('currency', null)->save();
+
+        $this->assertEquals([300, [300]], $this->savePrices($parent, '300', [$row->id => $this->sentPriceRow($row, $price, ['currency' => ''])]));
+    }
+
+    public function testARowAddedOrRemovedDoesNotChangeTheOthers(): void
+    {
+        [$parent, $row, $price, $other] = $this->rowWithAPrice();
+
+        // the row added has the price of now, the one saved before keeps its result
+        $this->assertEquals([500, [200, 300]], $this->savePrices($parent, '500', [
+            $row->id => $this->sentPriceRow($row, $price),
+            'new_1' => ['value' => ['text' => 'added', 'index_text' => strval($price), 'decimal' => '2', 'currency' => '300'], '_remove_' => 0],
+        ]));
+        $added = $this->rowsOf($parent->id)[1];
+        $this->assertEquals([200, [200]], $this->savePrices($parent, '200', [
+            $row->id => $this->sentPriceRow($row, $price),
+            $added->id => $this->sentPriceRow($added, $price, ['currency' => '300'], 1),
+        ]));
+    }
+
+    /**
+     * Save the page of a copy (create?copy_id=).
+     *
+     * @param array<int|string, array<string, mixed>> $rows
+     * @param array<string, mixed> $values
+     * @return array{0: float, 1: array<int, float>} the total and the results of the rows, as saved
+     */
+    protected function saveCopy(CustomValue $source, string $total, array $rows, array $values = []): array
+    {
+        $this->login();
+        System::clearRequestSession();
+        $max = $this->maxId($this->parent);
+        // the form first: a request that starts with "value" is read as a has-one relation
+        $this->post(admin_url('data/' . $this->parent->table_name), [
+            'formid' => $this->adminForm()->suuid,
+            'readonly_copy_id' => strval($source->id),
+            'value' => array_merge(['text' => 'copy', 'currency' => $total], $values),
+            $this->relation->getRelationName() => $rows,
+        ])->assertStatus(302);
+        System::clearRequestSession();
+        $made = $this->parent->getValueModel()->query()->withoutGlobalScopes()->where('id', '>', $max)->orderByDesc('id')->first();
+        $this->assertInstanceOf(CustomValue::class, $made, 'the copy was saved');
+        $this->assertSame('copy', $made->value['text']);
+        return [floatval($made->value['currency'] ?? 0), array_map(function ($row) {
+            return floatval($row->value['currency'] ?? 0);
+        }, $this->rowsOf(intval($made->id)))];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function copiedPriceRow(?CustomValue $from, int $price_id, string $decimal, string $result): array
+    {
+        return ['id' => isset($from) ? strval($from->id) : '', 'value' => ['text' => 'row', 'index_text' => strval($price_id), 'decimal' => $decimal, 'currency' => $result], '_remove_' => 0];
+    }
+
+    public function testACopyKeepsTheResultsOfItsRows(): void
+    {
+        [$source, $row, $price] = $this->rowWithAPrice();
+
+        // the page of the copy shows the row and the total of the record copied
+        $page = strval($this->get(admin_url('data/' . $this->parent->table_name . '/create?copy_id=' . $source->id))->assertOk()->getContent());
+        $name = preg_quote($this->relation->getRelationName() . '[' . $row->id . ']', '/');
+        $this->assertMatchesRegularExpression('/name="' . $name . '\[value\]\[currency\]" value="200"/', $page);
+        $this->assertMatchesRegularExpression('/name="' . $name . '\[id\]" value="' . $row->id . '"/', $page);
+
+        $this->assertEquals([200, [200]], $this->saveCopy($source, '200', [$row->id => $this->copiedPriceRow($row, $price, '2', '200')]));
+        $this->assertEquals([200, [200]], $this->saveCopy($source, '200.00', [$row->id => $this->copiedPriceRow($row, $price, '2.00', '200.00')]));
+    }
+
+    public function testARowOfACopyChangedOrAddedIsWorkedOut(): void
+    {
+        [$source, $row, $price, $other] = $this->rowWithAPrice();
+
+        // another number, another choice, and a row added with the numbers of the first one (the price of now)
+        $this->assertEquals([450, [450]], $this->saveCopy($source, '450', [$row->id => $this->copiedPriceRow($row, $price, '3', '450')]));
+        $this->assertEquals([60, [60]], $this->saveCopy($source, '60', [$row->id => $this->copiedPriceRow($row, $other, '2', '60')]));
+        $this->assertEquals([500, [200, 300]], $this->saveCopy($source, '500', [
+            $row->id => $this->copiedPriceRow($row, $price, '2', '200'),
+            'new_1' => $this->copiedPriceRow(null, $price, '2', '300'),
+        ]));
+    }
+
+    public function testAResultSentForARowOfACopyIsNotUsed(): void
+    {
+        [$source, $row, $price] = $this->rowWithAPrice();
+
+        // not the result of the row copied, the result with another number, and the result without a record copied
+        $this->assertEquals([300], $this->saveCopy($source, '1', [$row->id => $this->copiedPriceRow($row, $price, '2', '1')])[1]);
+        $this->assertEquals([450], $this->saveCopy($source, '200', [$row->id => $this->copiedPriceRow($row, $price, '3', '200')])[1]);
+        $this->assertEquals([300], $this->saveCopy($this->newParent('without rows'), '200', [$row->id => $this->copiedPriceRow($row, $price, '2', '200')])[1]);
+    }
+
+    public function testARowOfACopyReadsTheParent(): void
+    {
+        [$source, $line] = $this->rowWithANumberOfTheParent();
+        $row = ['id' => strval($line->id), 'value' => ['text' => 'row', 'decimal' => '2', 'currency' => '20'], '_remove_' => 0];
+
+        $this->assertEquals([20], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '15'])[1]);
+        $this->assertEquals([24], $this->saveCopy($source, '', [$line->id => $row], ['integer' => '12'])[1]);
+    }
 }

@@ -107,6 +107,41 @@ class CalcEvaluator
     }
 
     /**
+     * The columns of the record a formula reads: the numbers in it (${value:...}), and the columns
+     * that choose the record of another table (${select_table:...}).
+     *
+     * @return array<int, string>
+     */
+    public static function columnsRead(CustomColumn $custom_column, CustomTable $custom_table): array
+    {
+        $names = [];
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (array_get($param, 'type') === 'dynamic') {
+                $names[] = strval(array_get($param, 'formula_column'));
+            } elseif (array_get($param, 'type') === 'select_table') {
+                $names[] = strval(array_get($param, 'select_pivot_column'));
+            }
+        }
+        return array_values(array_unique(array_filter($names)));
+    }
+
+    /**
+     * The columns of the parent of the record a formula reads (${parent:...}).
+     *
+     * @return array<int, string>
+     */
+    public static function parentColumnsRead(CustomColumn $custom_column, CustomTable $custom_table): array
+    {
+        $names = [];
+        foreach (CalcService::getCalcParamsFromString(strval($custom_column->getOption('calc_formula')), $custom_table) as $param) {
+            if (array_get($param, 'type') === 'parent') {
+                $names[] = strval(array_get($param, 'formula_column'));
+            }
+        }
+        return $names;
+    }
+
+    /**
      * The value of a calc column for a record, as the column keeps it (rounded), or null when
      * it is not worked out.
      *
