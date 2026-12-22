@@ -259,6 +259,9 @@ return [
     ],
 
     'error' => [
+        'input_cut' => 'The form was cut on the way, so nothing was saved (this server takes at most :max fields at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more. The end of what you typed may be missing on this page.',
+        'input_too_many' => 'There are too many fields, so nothing has been saved yet (this page has :count, this server takes at most :max at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
+        'input_too_large' => 'The form is too large, so nothing has been saved yet (about :size MB, this server takes at most :max MB at once). Use smaller files, or save in several steps. The limit is post_max_size of PHP.',
         'undefined_error' => 'Undefined Error.',
         'header' => 'An error occurred',
         'description' => 'An error has occurred. Please check the content of the error.',

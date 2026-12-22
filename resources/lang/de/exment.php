@@ -254,6 +254,9 @@ return [
         'manual' => 'Handbuch',
     ],
     'error' => [
+        'input_cut' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Felder auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen. Das Ende Ihrer Eingaben kann auf dieser Seite fehlen.',
+        'input_too_many' => 'Es sind zu viele Felder, daher wurde noch nichts gespeichert (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
+        'input_too_large' => 'Das Formular ist zu groß, daher wurde noch nichts gespeichert (etwa :size MB, dieser Server nimmt höchstens :max MB auf einmal an). Verwenden Sie kleinere Dateien oder speichern Sie in mehreren Schritten. Die Grenze ist post_max_size von PHP.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
         'header' => 'Ein Fehler ist aufgetreten',
         'description' => 'Ein Fehler ist aufgetreten. Bitte prüfen Sie den Inhalt des Fehlers.',

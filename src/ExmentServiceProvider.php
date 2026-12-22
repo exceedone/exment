@@ -302,6 +302,8 @@ class ExmentServiceProvider extends ServiceProvider
             \Illuminate\Session\Middleware\StartSession::class,
             \Exceedone\Exment\Middleware\KeepAdminMessageOnRedirect::class,
             \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+            // a form PHP cut (max_input_vars): before the token, which is cut off with it
+            \Exceedone\Exment\Middleware\RefuseCutInput::class,
             \Exceedone\Exment\Middleware\VerifyCsrfToken::class,
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
         ],
@@ -311,6 +313,7 @@ class ExmentServiceProvider extends ServiceProvider
             'admin.country-filter:api',
             'adminapi.auth',
             'exment.user-locale:api',
+            \Exceedone\Exment\Middleware\RefuseCutInput::class,
             'exment.maintenance:api',
             'admin.morph',
             'admin.log',

@@ -164,6 +164,16 @@ class Exment
             && $exception->getResponse()->headers->has(\Exceedone\Exment\Services\Features::DENIED_HEADER)) {
             return $exception->getResponse();
         }
+        // the form of a record that exists, cut (max_input_vars): the field that says it is an update is
+        // dropped too, so no route takes it. Through the session, so the message gets to the page
+        if ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && \Exceedone\Exment\Services\InputCut::isCut($request)) {
+            $router = app('router');
+            return (new \Illuminate\Pipeline\Pipeline(app()))->send($request)
+                ->through($router->resolveMiddleware(['adminweb']))
+                ->then(function ($request) {
+                    return $this->inputCutResponse($request);
+                });
+        }
         try {
             // Api is default callback
             if ($this->isApiEndpoint()) {
@@ -261,6 +271,35 @@ class Exment
         return \Auth::guard($this->guard)->user();
     }
 
+
+    /**
+     * The answer to a form that arrived cut (Services\InputCut): nothing was saved. A script gets 413; a
+     * page (also through pjax) goes back with the message and what arrived.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
+     */
+    public function inputCutResponse($request)
+    {
+        $isApi = $this->isApiEndpoint();
+        if (!$isApi) {
+            $this->applyUserLocale($request);
+        }
+        $message = \Exceedone\Exment\Services\InputCut::message($request);
+        if ($isApi || (!$request->pjax() && ($request->ajax() || $request->expectsJson()))) {
+            return response()->json(['result' => false, 'message' => $message, 'toastr' => $message, 'errors' => []], 413);
+        }
+        admin_error(exmtrans('common.error'), $message);
+        $input = static::inputToKeep(\Exceedone\Exment\Services\InputCut::inputToKeep($request->all()));
+        if ($this->isPublicFormEndpoint()) {
+            $public_form = PublicForm::getPublicFormByRequest();
+            return ($public_form ? redirect($public_form->getUrl()) : back())->withInput($input);
+        }
+        // another form (permissions, settings) is shown as it is saved: with a part of what was sent, the
+        // next save would take away the rest
+        $form = \Exceedone\Exment\Services\InputCut::formUrl($request);
+        return $form ? redirect($form)->withInput($input) : back();
+    }
 
     /**
      * Use the language of the user of the request (as the middleware exment.user-locale does), for
