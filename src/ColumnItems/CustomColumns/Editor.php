@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
+use Exceedone\Exment\Controllers\FileController;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use ExmentAdminCore\Admin\Form;
 use Exceedone\Exment\Form\Field;
@@ -275,7 +276,7 @@ class Editor extends CustomItem
                 $base = rtrim(admin_urls('tmpfiles'), '/') . '/';
                 $owned = preg_match('/\A[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $filename)
                     && ($src === $base . $filename || (!$isMarkdown && $publicTemp))
-                    && session()->has($filename);
+                    && !is_null(FileController::tempFileName($filename));
                 if (!$exists || !$owned) {
                     throw ValidationException::withMessages([
                         $this->custom_column->column_name => exmtrans('common.message.editor_image_expired'),
@@ -297,8 +298,8 @@ class Editor extends CustomItem
                         $this->custom_column->column_name => trans('validation.image'),
                     ]);
                 }
-                // get original filename from session
-                $original_name = session()->get($filename);
+                // get original filename from the mark of the upload
+                $original_name = FileController::tempFileName($filename);
                 // save file info
                 $exmentfile = ExmentFile::saveFileInfo(FileType::CUSTOM_VALUE_DOCUMENT, path_join($this->custom_table->table_name, make_uuid()));
 

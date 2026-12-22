@@ -637,39 +637,53 @@ class FileController extends AdminControllerBase
     }
 
     /**
-     * Keep who put a temporary file of a public form. The session has its uuid too, but two files put
-     * at the same time write the whole session one after the other, and one uuid may be lost.
+     * The key in the cache of the mark of a temporary file: of one session only.
      */
-    protected static function keepTempOwner(Request $request, string $uuid): void
+    protected static function tempMarkKey(string $uuid): string
+    {
+        return 'exment_temp_file:' . hash('sha256', session()->getId() . '|' . strtolower($uuid));
+    }
+
+    /**
+     * Keep that this session put a temporary file, with its name: in the session, and in the cache for a
+     * day. Two files put at the same time write the whole session one over the other, and the session may
+     * lose one of them.
+     *
+     * @param mixed $name the name the file had
+     */
+    protected static function keepTempMark(string $uuid, $name): void
     {
         try {
-            \Cache::put('exment_public_form_temp:' . $uuid, hash('sha256', $request->session()->getId()), now()->addDay());
+            session()->put($uuid, $name);
+        } catch (\Exception $e) {
+        }
+        try {
+            \Cache::put(static::tempMarkKey($uuid), strval($name), now()->addDay());
         } catch (\Throwable $e) {
             // the session has it
         }
     }
 
     /**
-     * Whether a temporary file of a public form was put in this session.
+     * The name of a temporary file this session put, null when it is not one of this session.
      *
-     * @param Request $request
      * @param mixed $uuid
      */
-    protected static function isTempOwner(Request $request, $uuid): bool
+    public static function tempFileName($uuid): ?string
     {
         if (!is_string($uuid) || !is_uuid($uuid)) {
-            return false;
+            return null;
         }
-        if ($request->session()->has($uuid)) {
-            return true;
+        if (session()->has($uuid)) {
+            return strval(session()->get($uuid));
         }
         try {
-            $owner = \Cache::get('exment_public_form_temp:' . $uuid);
+            $name = \Cache::get(static::tempMarkKey($uuid));
         } catch (\Throwable $e) {
-            return false;
+            return null;
         }
 
-        return is_string($owner) && hash_equals($owner, hash('sha256', $request->session()->getId()));
+        return is_string($name) ? $name : null;
     }
 
     /**
@@ -700,14 +714,10 @@ class FileController extends AdminControllerBase
         $uuid = make_uuid();
         // store uploaded file
         $filename = $file->storeAs('', $uuid, Define::DISKNAME_TEMP_UPLOAD);
-        try {
-            $request->session()->put($uuid, $original_name);
-        } catch (\Exception $e) {
-        }
+        static::keepTempMark($uuid, $original_name);
 
         // If this request is as public_form, return as url
         if ($public_form) {
-            static::keepTempOwner($request, $uuid);
             // @phpstan-ignore-next-line
             $localtion = $public_form->getUrl('tmpfiles', basename($filename));
         } else {
@@ -739,7 +749,7 @@ class FileController extends AdminControllerBase
         $this->removeTempFiles();
 
         // for the visitor who put it only; another one is told what a file that is not there tells
-        if (!static::isTempOwner($request, $uuid)) {
+        if (is_null(static::tempFileName($uuid))) {
             abort(404);
         }
 
