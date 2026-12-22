@@ -97,9 +97,9 @@ const choose = (window, input, n) => {
 };
 
 test('too many files are told when they are chosen, also in an input its plugin disabled meanwhile', { skip }, async () => {
-    const told = async (counts, attributes) => {
+    const told = async (counts, attributes, locked = ' is-locked') => {
         let notices = 0;
-        const fields = counts.map((n, i) => '<input type="file" name="row[' + i + '][file][]" multiple>').join('');
+        const fields = counts.map((n, i) => '<div class="file-input' + locked + '"><input type="file" name="row[' + i + '][file][]" multiple></div>').join('');
         send({ n: 5, attributes, limit: Object.assign({}, LIMIT, { vars: 1000, parts: 1020, size: 0 }), fields, before: (window, form) => {
             form.querySelectorAll('[type=file]').forEach((input, i) => {
                 choose(window, input, counts[i]);
@@ -117,16 +117,21 @@ test('too many files are told when they are chosen, also in an input its plugin 
     assert.equal(await told([5, 5, 5, 5], post), false);
     assert.equal(await told([5, 5, 5, 5, 5], post), true);
     assert.equal(await told([21], 'method="get"'), false);
+    // disabled on purpose, not by the plugin: not sent, so not counted
+    assert.equal(await told([21], post, ''), false);
 });
 
-test('files chosen just before are sent, also while the plugin has their input disabled', { skip }, () => {
-    const { sent } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: '<input type="file" name="doc[]" multiple><input type="file" name="empty" disabled>', before: (window, form) => {
-        choose(window, form.querySelector('[name="doc[]"]'), 2);
-        form.querySelector('[name="doc[]"]').disabled = true;
+test('files chosen just before are sent while the plugin has their input disabled, not the ones of a hidden field', { skip }, () => {
+    const field = (name, locked) => '<div class="file-input' + locked + '"><input type="file" name="' + name + '" multiple></div>';
+    const { sent, told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: field('doc', ' is-locked') + field('hidden', '') + '<input type="file" name="plain">', before: (window, form) => {
+        for (const [name, n] of [['doc', 2], ['hidden', 21], ['plain', 21]]) {
+            choose(window, form.querySelector('[name="' + name + '"]'), n);
+            form.querySelector('[name="' + name + '"]').disabled = true;
+        }
     } });
-    assert.equal(sent.length, 1);
-    assert.ok(sent[0].includes('doc[]'));
-    assert.ok(!sent[0].includes('empty'), 'an input that is disabled for another reason stays so');
+    assert.deepEqual([sent.length, told], [1, []]);
+    assert.ok(sent[0].includes('doc'));
+    assert.ok(!sent[0].includes('hidden') && !sent[0].includes('plain'), 'hidden by its condition: stays disabled');
 });
 
 test('a form that is too large is not sent', { skip }, () => {
