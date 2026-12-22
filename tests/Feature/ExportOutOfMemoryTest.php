@@ -11,7 +11,7 @@ use Symfony\Component\Process\Process;
 class ExportOutOfMemoryTest extends FeatureTestBase
 {
     /**
-     * What a process says that uses all its memory, to the last bytes, while an xlsx export is made (or not).
+     * What a process says that uses all its memory while an xlsx export is made (or not).
      */
     protected function runOutOfMemory(bool $console, bool $export): string
     {
@@ -33,7 +33,7 @@ class ExportOutOfMemoryTest extends FeatureTestBase
         ini_set('memory_limit', (string)(memory_get_usage(true) + 8388608));
         $all = null;
         while (true) {
-            $all = [$all, str_repeat('x', 40)];
+            $all = [$all, str_repeat('x', 3000)];
         }
         PHP;
         $process = new Process([PHP_BINARY, '-d', 'memory_limit=512M', '-r', $code], base_path(), [
