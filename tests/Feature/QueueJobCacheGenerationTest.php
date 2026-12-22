@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  * of a generation before, as redis): the next job, within a second of the one before, read the generation that one
  * read and the definitions and settings of before a change made meanwhile by another process (the screen). The fake
  * store is the "array" store: as redis, the clear of the cache leaves the values of the generation before in it
- * (System::dropKept removes them only for files and the database).
+ * (System::dropKept removes them only for files and the database). The idea of the test and of the store that keeps the
+ * values of the generation before: A15 (stg-80-redis-speed).
  */
 class QueueJobCacheGenerationTest extends FeatureTestBase
 {
@@ -78,10 +79,52 @@ class QueueJobCacheGenerationTest extends FeatureTestBase
         $this->assertSame($first, System::cacheGeneration(), 'the request of the sync queue keeps it as before');
     }
 
+    /**
+     * A setting of the site (the case of A15: the name of the site), read through System as the jobs read it: job 2
+     * within the second of job 1 reads the name another process saved meanwhile.
+     */
+    public function testAJobReadsTheSettingAnotherProcessSaved(): void
+    {
+        $nameBefore = DB::table('systems')->where('system_name', 'site_name')->value('system_value');
+        try {
+            $this->startJob('database');
+            DB::table('systems')->updateOrInsert(['system_name' => 'site_name'], ['system_value' => 'before']);
+            System::clearRequestSession();
+            $this->assertSame('before', System::site_name(), 'job 1 reads the name (and keeps it in the store)');
+
+            // another process saves the name and clears the cache: the value and a new generation in the database
+            DB::table('systems')->updateOrInsert(['system_name' => 'site_name'], ['system_value' => 'after']);
+            DB::table('systems')->updateOrInsert(['system_name' => Define::SYSTEM_KEY_CACHE_GENERATION], ['system_value' => bin2hex(random_bytes(8))]);
+
+            $this->startJob('database');
+            $this->assertSame('after', System::site_name(), 'job 2, within the second: the name of now');
+        } finally {
+            if ($nameBefore === null) {
+                DB::table('systems')->where('system_name', 'site_name')->delete();
+            } else {
+                DB::table('systems')->where('system_name', 'site_name')->update(['system_value' => $nameBefore]);
+            }
+        }
+    }
+
+    /** What a worker fires at the start of a job (a job of a real queue: not the sync one). */
     private function startJob(string $connection): void
     {
-        /** @var \Illuminate\Contracts\Queue\Job $job */
-        $job = \Mockery::mock(\Illuminate\Contracts\Queue\Job::class)->shouldIgnoreMissing();
-        event(new JobProcessing($connection, $job));
+        event(new JobProcessing($connection, new class () extends \Illuminate\Queue\Jobs\Job implements \Illuminate\Contracts\Queue\Job {
+            public function getJobId()
+            {
+                return '1';
+            }
+
+            public function attempts()
+            {
+                return 1;
+            }
+
+            public function getRawBody()
+            {
+                return '{}';
+            }
+        }));
     }
 }
