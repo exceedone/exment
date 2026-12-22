@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\FileSending;
 use Exceedone\Exment\Services\FileTiming;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
@@ -208,10 +209,13 @@ class FileController extends AdminControllerBase
             return $accessResponse;
         }
 
+        // a file that is sent from here only (FileSending): no signed url, and kept by nobody
+        $fromHere = FileSending::fromHere($data);
+
         // The browser keeps the file a while, and after that asks whether it changed: the answer
         // "not changed" (304) needs no read of the storage. With S3 each sending read it three
         // or four times (2.7 s on a SaaS tenant, for every avatar on every page).
-        $browserCache = !$options['asApi'] && !$options['asBase64'];
+        $browserCache = !$fromHere && !$options['asApi'] && !$options['asBase64'];
         if ($browserCache) {
             $cacheHeaders = static::browserCacheHeaders($data);
             if (in_array($cacheHeaders['ETag'], request()->getETags(), true)) {
@@ -221,10 +225,16 @@ class FileController extends AdminControllerBase
 
         $path = $data->path;
         $disk = null;
+        $type = null;
         try {
             $disk = Storage::disk(config('admin.upload.disk'));
             $timing->mark('fdisk');
-            $exists = $disk->exists($path);
+            if (!$fromHere && static::signsUrls($disk)) {
+                $type = static::typeToSign($disk, $data, $browserCache && static::isPictureOfPage());
+                $exists = isset($type);
+            } else {
+                $exists = $disk->exists($path);
+            }
             $timing->mark('fexists');
         } catch (\Exception $e) {
             \Log::warning('FileController::downloadFile - storage check failed: ' . $e->getMessage(), ['path' => $path]);
@@ -239,34 +249,159 @@ class FileController extends AdminControllerBase
             return response('', 404);
         }
 
-        $type = $disk->mimeType($path);
+        $type = $type ?? $disk->mimeType($path);
         $timing->mark('ftype');
         // get page name
         $name = rawurlencode($data->filename);
 
         if ($options['asBase64']) {
-            return response([
+            $response = response([
                 'type' => $type,
                 'name' => $data->filename,
                 'base64' => base64_encode($disk->get($path)),
             ]);
+            return $fromHere ? static::keptByNobody($response) : $response;
         }
 
         // Disposition is attachment because inline is SVG XSS.
         $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
 
-        $response = static::responseStream($disk, $path, $type, $name, $disposition);
+        if ($fromHere) {
+            $response = static::keptByNobody(static::streamFromHere($disk, $path, $type, $name, $disposition));
+            $timing->mark('fsend');
+
+            return $timing->send($response);
+        }
+
+        $response = $browserCache && static::sendsAvatarHere($disk, $data, $type)
+            ? static::avatarResponse($disk, $path, strval($type), $name, $disposition)
+            : static::responseStream($disk, $path, $type, $name, $disposition);
         $timing->mark('fsend');
-        if ($browserCache && $response->getStatusCode() === 200) {
+        if ($browserCache && $response->headers->hasCacheControlDirective('no-store')) {
+            // a controller that extends this one said that nobody keeps it
+        } elseif ($browserCache && $response->getStatusCode() === 200) {
             $response->headers->add($cacheHeaders);
         } elseif ($browserCache && $response->isRedirection()) {
             // a redirect to a signed url of the storage (S3): kept by the browser for less time
             // than the url lives, and without an ETag (a 304 would keep a url that ran out).
             // Before, every page asked again, and each asking read the storage twice.
             $response->headers->set('Cache-Control', 'private, max-age=' . static::redirectCacheSeconds());
+            // the redirect of a picture of a page is not used for a link to the same file: the
+            // storage was not asked whether the file is there (typeToSign())
+            $response->setVary('Sec-Fetch-Dest', false);
         }
 
         return $timing->send($response);
+    }
+
+    /**
+     * The signed url of a file: its address in the storage for a few minutes
+     * (exment.file_download_temporary_url_minutes), with its type, its name and whether it is shown
+     * or downloaded as in a download from here. Null when the disk does not sign urls (a local
+     * disk) or the file is not there: use the address of the file here (File::getUrl()) then.
+     *
+     * The rights are NOT checked here: call it only for a file the user may view
+     * (authorizeFileView()), and do not keep the url longer than redirectCacheSeconds(). Null also
+     * for a file that is sent from here only (FileSending).
+     *
+     * @param File $file
+     * @param bool $pictureOfPage for an <img>: the storage is not asked first for a picture with a
+     *   known extension (one request to it for each file otherwise). A picture that is not there is
+     *   then a broken image, so give the page the address here to fall back on.
+     */
+    public static function signedUrl(File $file, bool $pictureOfPage = false): ?string
+    {
+        if (FileSending::fromHere($file)) {
+            return null;
+        }
+        try {
+            $disk = Storage::disk(config('admin.upload.disk'));
+            if (!static::signsUrls($disk)) {
+                return null;
+            }
+            $type = static::typeToSign($disk, $file, $pictureOfPage);
+            if (!isset($type)) {
+                return null;
+            }
+            $name = rawurlencode($file->filename);
+            return static::makeSignedUrl($disk, $file->path, $type, $name, static::isDispositionInline($name) ? 'inline' : 'attachment');
+        } catch (\Exception $e) {
+            \Log::warning('FileController::signedUrl - ' . $e->getMessage(), ['uuid' => $file->uuid]);
+            return null;
+        }
+    }
+
+    /**
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param string $type mime type
+     * @param string $name url encoded file name
+     * @param string $disposition "inline" or "attachment"
+     */
+    protected static function makeSignedUrl($disk, string $path, string $type, string $name, string $disposition): string
+    {
+        return $disk->temporaryUrl(
+            $path,
+            now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
+            // the storage keeps the file under its own key, so tell it the name to send
+            [
+                'ResponseContentType' => $type,
+                'ResponseContentDisposition' => "$disposition; filename*=UTF-8''$name",
+            ]
+        );
+    }
+
+    /**
+     * Whether a disk sends its files by signed urls of the storage (S3).
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     */
+    protected static function signsUrls($disk): bool
+    {
+        return !($disk->getAdapter() instanceof LocalFilesystemAdapter) && $disk->providesTemporaryUrls();
+    }
+
+    /** The pictures whose type is known from the extension: images that cannot have a script in them (not svg). */
+    protected const PICTURE_TYPES = [
+        'png' => 'image/png',
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'bmp' => 'image/bmp',
+    ];
+
+    /**
+     * The type of a file in a storage that signs urls; null when the file is not there. The type
+     * tells both, in one request to the storage (it was asked twice, each time a request over the
+     * network). For a picture of a page it is not asked at all.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param File $file
+     */
+    protected static function typeToSign($disk, $file, bool $pictureOfPage): ?string
+    {
+        $extension = strtolower(pathinfo(strval($file->path), PATHINFO_EXTENSION));
+        if ($pictureOfPage && isset(static::PICTURE_TYPES[$extension])) {
+            return static::PICTURE_TYPES[$extension];
+        }
+        $type = $disk->mimeType($file->path);
+        if (is_string($type) && $type !== '') {
+            return $type;
+        }
+        // no type: not there, or there without one
+        return $disk->exists($file->path) ? 'application/octet-stream' : null;
+    }
+
+    /**
+     * Whether the browser asks for a picture inside a page (<img>). It says so itself
+     * (Sec-Fetch-Dest, on https). Nothing of the answer is shown but the picture; a link that is
+     * opened, a download, a script and a browser that does not say are not this, so a file that is
+     * not there answers them 404 from here, never a page of the storage.
+     */
+    protected static function isPictureOfPage(): bool
+    {
+        return strtolower(strval(request()->headers->get('Sec-Fetch-Dest'))) === 'image'
+            && strval(request()->query('stream')) !== '1';
     }
 
     /**
@@ -288,11 +423,70 @@ class FileController extends AdminControllerBase
     /**
      * How long the browser keeps a user's avatar: a day. The avatars are on many pages (the
      * menu, the comments, the members of a project) and each asking again is a request of its
-     * own. A new picture saved in the personal settings is a new file (a new address), so it
-     * shows at once; a picture taken again from the login's provider keeps its address and
-     * shows within the day. Private too, and an asking after that still checks the login.
+     * own. A new picture is a new file (a new address), so it shows at once: one saved in the
+     * personal settings, and one taken from the login's provider (LoginService::getAvatar()).
+     * Private too, and an asking after that still checks the login.
      */
     public const AVATAR_CACHE_SECONDS = 86400;
+
+    /** The largest avatar sent from here when the storage signs urls (a larger one is redirected). */
+    public const AVATAR_SEND_MAX_BYTES = 2097152;
+
+    /**
+     * Whether a file is the avatar of a user (it has no record: any signed-in user may see it).
+     *
+     * @param File $data
+     */
+    protected static function isUserAvatar($data): bool
+    {
+        return (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id);
+    }
+
+    /**
+     * Whether an avatar is sent from here, not by a redirect to a signed url of the storage: the url
+     * lives some minutes, so the browser asked for each avatar again every ten minutes, and each
+     * asking starts the application. The picture itself is kept a day, as on a local disk. Only a
+     * small picture of a type that cannot have a script in it; another (an svg) stays on the address
+     * of the storage, as before.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param File $data
+     * @param string|false $type
+     */
+    protected static function sendsAvatarHere($disk, $data, $type): bool
+    {
+        if (!static::isUserAvatar($data) || !static::signsUrls($disk) || !in_array(strtolower(strval($type)), static::PICTURE_TYPES, true)) {
+            return false;
+        }
+        try {
+            return $disk->size($data->path) <= static::AVATAR_SEND_MAX_BYTES;
+        } catch (\Throwable $e) {
+            // not there: avatarResponse() answers 404
+            return true;
+        }
+    }
+
+    /**
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected static function avatarResponse($disk, string $path, string $type, string $name, string $disposition)
+    {
+        try {
+            $content = $disk->get($path);
+        } catch (\Throwable $e) {
+            $content = null;
+        }
+        if (!is_string($content)) {
+            return response('', 404);
+        }
+
+        return response($content, 200, [
+            'Content-Type' => $type,
+            'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
 
     /**
      * Cache-Control and ETag of a file. The ETag changes with the file's row (a file put again
@@ -303,9 +497,7 @@ class FileController extends AdminControllerBase
      */
     public static function browserCacheHeaders($data): array
     {
-        $seconds = (string) $data->file_type === FileType::AVATAR && is_nullorempty($data->parent_id)
-            ? static::AVATAR_CACHE_SECONDS
-            : static::BROWSER_CACHE_SECONDS;
+        $seconds = static::isUserAvatar($data) ? static::AVATAR_CACHE_SECONDS : static::BROWSER_CACHE_SECONDS;
 
         return [
             'Cache-Control' => 'private, max-age=' . $seconds,
@@ -391,15 +583,46 @@ class FileController extends AdminControllerBase
         }
 
         if ($disk->providesTemporaryUrls() && !static::sendsThroughHere($disk, $path)) {
-            return redirect()->away($disk->temporaryUrl(
-                $path,
-                now()->addMinutes(intval(config('exment.file_download_temporary_url_minutes', 15))),
-                // the storage keeps the file under its own key, so tell it the name to send
-                [
-                    'ResponseContentType' => $headers['Content-Type'],
-                    'ResponseContentDisposition' => $headers['Content-Disposition'],
-                ]
-            ));
+            return redirect()->away(static::makeSignedUrl($disk, $path, $headers['Content-Type'], $name, $disposition));
+        }
+
+        return static::streamFromHere($disk, $path, $type, $name, $disposition);
+    }
+
+    /**
+     * Nobody keeps the answer: no copy in the browser, nothing to ask again with.
+     *
+     * @template T of \Symfony\Component\HttpFoundation\Response
+     * @param T $response
+     * @return T
+     */
+    protected static function keptByNobody($response)
+    {
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+
+        return $response;
+    }
+
+    /**
+     * Send a file by PHP, whatever its size and its disk, without reading it into memory.
+     *
+     * @param \Illuminate\Filesystem\FilesystemAdapter $disk
+     * @param string|false $type mime type
+     * @param string $name url encoded file name
+     * @param string $disposition "inline" or "attachment"
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected static function streamFromHere($disk, string $path, $type, string $name, string $disposition)
+    {
+        $headers = [
+            'Content-Type' => $type ?: 'application/octet-stream',
+            'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+        ];
+
+        if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
+            return response()->file($disk->path($path), $headers);
         }
 
         // let the browser show the progress, and allow the download to be resumed
