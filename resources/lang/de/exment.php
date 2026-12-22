@@ -4913,6 +4913,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'relation_error' => 'Diese Tabelle kann nicht gelöscht werden, da eine Eltern-Kind-Beziehung festgelegt ist.',
             'multiple_uniques' => 'Dieser Wert für %s ist bereits registriert.',
             'lock_error' => 'Die betreffenden Daten wurden von einem anderen Benutzer aktualisiert. Bitte laden Sie die Seite neu und geben Sie die Daten erneut ein.',
+            'file_deleting' => 'Eine Datei wird gerade gelöscht. Bitte warten Sie einen Moment und speichern Sie erneut.',
             'lock_error_api' => 'Die betreffenden Daten wurden von einem anderen Benutzer aktualisiert.',
             'init_flg' => 'Kann nach dem Speichern nicht mehr geändert werden.',
             'export_all' => 'Exportiert alle Daten mit allen System- und benutzerdefinierten Spalten.',

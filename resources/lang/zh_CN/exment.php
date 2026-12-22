@@ -4913,6 +4913,7 @@ IP 地址: :ip
             'relation_error' => '此表设置了父子关系，无法删除。',
             'multiple_uniques' => '该%s已被登记。',
             'lock_error' => '目标数据已被其他用户更新。请刷新页面后重新输入。',
+            'file_deleting' => '正在删除文件。请稍等片刻，然后重新保存。',
             'lock_error_api' => '目标数据已被其他用户更新。',
             'init_flg' => '保存后无法更改。',
             'export_all' => '以所有系统列和自定义列为对象，导出所有数据。',

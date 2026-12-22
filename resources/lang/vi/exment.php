@@ -4913,6 +4913,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'relation_error' => 'Không thể xóa bảng này vì đã được thiết lập quan hệ cha-con.',
             'multiple_uniques' => '%s này đã được đăng ký.',
             'lock_error' => 'Dữ liệu này đã được người dùng khác cập nhật. Vui lòng tải lại trang rồi nhập lại.',
+            'file_deleting' => 'Đang xóa tệp. Vui lòng đợi một chút rồi lưu lại.',
             'lock_error_api' => 'Dữ liệu này đã được người dùng khác cập nhật.',
             'init_flg' => 'Không thể thay đổi sau khi lưu.',
             'export_all' => 'Xuất tất cả dữ liệu với tất cả cột hệ thống và cột tùy chỉnh.',

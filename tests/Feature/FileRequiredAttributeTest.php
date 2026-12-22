@@ -23,6 +23,8 @@ class FileRequiredAttributeTest extends FeatureTestBase
 
     protected ?string $path = null;
 
+    protected string $html = '';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -46,6 +48,7 @@ class FileRequiredAttributeTest extends FeatureTestBase
         System::clearRequestSession();
         System::clearCache();
         $html = strval($this->get(admin_url('data/' . TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL . '/' . $page))->assertOk()->getContent());
+        $this->html = $html;
         $this->assertSame(1, preg_match('/<input type="file"[^>]*data-column_type="file"[^>]*>/', $html, $match), $page);
         return strval($match[0] ?? '');
     }
@@ -61,6 +64,9 @@ class FileRequiredAttributeTest extends FeatureTestBase
         $file->saveCustomValueAndColumn($record->id, $column, $table);
         $this->path = strval($file->path);
         $record->setValue('file', $file->path)->save();
+        // its file was deleted
+        $empty = $table->getValueModel();
+        $empty->setValue('text', 'without a file')->save();
 
         foreach ([false, true] as $required) {
             $column->setOption('required', $required ? '1' : '0');
@@ -69,6 +75,13 @@ class FileRequiredAttributeTest extends FeatureTestBase
             foreach ([$record->id . '/edit' => [$required, false], 'create' => [$required, $required]] as $page => $expected) {
                 $input = $this->input($page);
                 $this->assertSame($expected, [str_contains($input, 'data-file-required="1"'), preg_match('/\srequired(=|\s|\/|>)/', $input) === 1], $page . ': ' . $input);
+            }
+            // the page drawn again after an error of another field: the file is no part of the old input
+            foreach ([$record->id . '/edit' => [$required, false], $empty->id . '/edit' => [$required, $required], 'create' => [$required, $required]] as $page => $expected) {
+                $this->withSession(['_old_input' => ['value' => ['text' => 'typed before'], '_token' => 'x']]);
+                $input = $this->input($page);
+                $this->assertStringContainsString('typed before', $this->html, $page);
+                $this->assertSame($expected, [str_contains($input, 'data-file-required="1"'), preg_match('/\srequired(=|\s|\/|>)/', $input) === 1], 'after an error, ' . $page . ': ' . $input);
             }
         }
     }
