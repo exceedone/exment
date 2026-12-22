@@ -421,7 +421,7 @@ class StorageAutoIndexer
     /**
      * exment:update: the tables without the JSON copy made by a version whose long texts have no column to sort by. The ones
      * with few records get them now, the others are told (exment:storage-reindex makes them; until then a list sorted by
-     * such a column reads every record, with the same order).
+     * such a column reads every record, in the same order but for emoji and texts equal in their first 256 characters).
      *
      * @return array<int, string> the names of the tables left
      */
@@ -441,6 +441,24 @@ class StorageAutoIndexer
             }
         }
         return $left;
+    }
+
+    /** @return array<int, string> the names of the searched long texts that have no sort column because a full record has no room for it */
+    private function withoutRoomForSortColumn(CustomTable $table): array
+    {
+        if (!PhysicalTextSearch::sortColumnStored() || TableStorage::fresh($table)->state() !== StorageState::CLEANED) {
+            return [];
+        }
+        $schema = app(PhysicalSchemaManager::class);
+        $made = \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped(getDBTableName($table));
+        $out = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var CustomColumn $column */
+            if (PhysicalTextSearch::sortsByIndexColumn($column) && !in_array(PhysicalNaming::virtualColumn($column), $made, true) && !$schema->hasRoomForSortColumn($table, $column)) {
+                $out[] = strval($column->column_name);
+            }
+        }
+        return $out;
     }
 
     /** Whether a sort column of the table is virtual where it is stored now (PhysicalTextSearch::sortColumnStored()). */
@@ -517,6 +535,11 @@ class StorageAutoIndexer
                 continue;
             }
             $out[(string)$column->column_name] = $this->ensureSearchIndex($table, $column);
+        }
+        $without = $this->withoutRoomForSortColumn($table);
+        if (count($without) > 0) {
+            Log::info("storage: table {$table->id} has no room in a full record for the sort columns of " . implode(', ', $without)
+                . ': a list sorted by one of them reads every record, in the same order except emoji and texts whose first 256 characters are equal');
         }
         return $out;
     }

@@ -1274,13 +1274,13 @@ class PhysicalSchemaManager
                 return false;
             }
         } else {
-            // no room for it: the typed column sorts, slower, with the same order. A virtual one of a release candidate stays,
-            // one made from the JSON goes: it is empty, and nothing reads it.
+            // no room for it: the typed column sorts, slower, in the same order except emoji (and, on a page MariaDB sorts
+            // without an index, texts whose first 256 characters are equal). A virtual one of a release candidate stays, one made
+            // from the JSON goes: it is empty, and nothing reads it. Logged for the table (StorageAutoIndexer).
             if (!$this->hasRoomForSortColumn($table, $column)) {
                 if ($live !== null && !PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
                     $this->dropIndexColumnDdl($table, $column);
                 }
-                \Illuminate\Support\Facades\Log::info("storage: no room in a full record of table {$table->id} for the sort column of {$column->column_name}; it is sorted by its typed column");
                 return false;
             }
             $this->dropIndexColumnDdl($table, $column);

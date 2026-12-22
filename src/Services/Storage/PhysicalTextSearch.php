@@ -140,7 +140,7 @@ final class PhysicalTextSearch
      * over all of it. The index of the typed column has the first 255 characters only, and the database cannot sort by
      * such an index: a page of a list read every row (100,000 rows: 0.2 s, not 0.01 s). With the JSON copy the index column is
      * the one of the JSON; without it, it is made from the typed column (sortColumnSql(), StorageAutoIndexer). Null: no such
-     * column of this table (yet) - sorted by the typed column, the same order, every row read.
+     * column of this table (yet) - sorted by the typed column, the same order but for emoji (and texts equal in their first 256 characters), every row read.
      */
     public static function sortKey(CustomColumn $column): ?string
     {
