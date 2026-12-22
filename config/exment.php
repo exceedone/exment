@@ -1625,6 +1625,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: value->column in the queries of plugins
+    |--------------------------------------------------------------------------
+    |
+    | On (the default): a query on a table without the JSON copy that names a single-valued column by its JSON
+    | path (where('value->code', ...), orderBy, select, update(['value->code' => ...]), as the plugins written
+    | for Exment 7 do) reads and writes the typed column of it, with the answers of a JSON table. Off: the
+    | query goes to the database as it is written, and finds no value there. Only to look into a problem.
+    | The other tables are the same either way.
+    |
+    */
+    'storage_value_path' => env('EXMENT_STORAGE_VALUE_PATH', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: new tables without the JSON copy (physical only)
     |--------------------------------------------------------------------------
     |

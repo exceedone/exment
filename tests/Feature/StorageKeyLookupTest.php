@@ -160,7 +160,8 @@ class StorageKeyLookupTest extends ApiTestBase
             $this->assertNotNull($result);
             $found['v' . $row['parent_id']] = $result['found'] ? $this->rowName($result['id'] ?? 0) : null;
         }
-        $log = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], getDBTableName($parent)));
+        // the reads of the rows (the list of the columns of the table is read once, and kept)
+        $log = array_filter(DB::getQueryLog(), fn ($query) => str_contains($query['query'], getDBTableName($parent)) && !str_contains($query['query'], 'information_schema'));
         DB::disableQueryLog();
         $this->assertCount(1, $log);
         $this->assertSame(['v10' => 'P10', 'v10A' => null, 'vabc' => null, 'v0' => 'P0', 'v12' => 'P12', 'v1,000' => null, 'v010' => null, 'v１０' => null, 'v10 ' => 'P10'], $found);
@@ -292,6 +293,15 @@ class StorageKeyLookupTest extends ApiTestBase
         $lookup = new ImportParentLookup([['parent_id' => '0012', 'parent_type' => $table->table_name], ['parent_id' => '12', 'parent_type' => $table->table_name]]);
         $this->assertTrue($lookup->resolve($table, 'ki', '0012')['found'] ?? null);
         $this->assertFalse($lookup->resolve($table, 'ki', '12')['found'] ?? null);
+
+        // a text the column cannot hold (a plugin wrote a date in another form): kept, and found by the same text
+        $date = $this->column($table, 'kdt')->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP);
+        DB::table($db)->where('id', $id)->update([$date => null, 'value_original' => json_encode(['kdt' => '2026/01/12'])]);
+        $this->assertSame('P12', $this->rowName($table->findValue('kdt', '2026/01/12')?->id));
+        $this->assertNull($table->findValue('kdt', '2026/01/13'));
+        $this->assertNull($table->findValue('kdt', '2026-01-12'));
+        $lookup = new ImportParentLookup(array_map(fn ($text) => ['parent_id' => $text, 'parent_type' => $table->table_name], ['2026/01/12', 'abc', '2026-01-10']));
+        $this->assertSame([true, false, true], array_map(fn ($text) => $lookup->resolve($table, 'kdt', $text)['found'] ?? null, ['2026/01/12', 'abc', '2026-01-10']));
 
         // numbers of more than 15 digits are not mixed up
         $kd = $this->column($table, 'kd')->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_LOOKUP);

@@ -413,6 +413,50 @@ class StorageAutoIndexer
         }
     }
 
+    /** exment:update makes the sort columns (PhysicalTextSearch::sortKey) of tables with up to this many records itself. */
+    public const SORT_COLUMNS_ON_UPDATE_ROWS = 100000;
+
+    /**
+     * exment:update: the tables without the JSON copy made by a version whose long texts have no column to sort by. The ones
+     * with few records get them now, the others are told (exment:storage-reindex makes them; until then a list sorted by
+     * such a column reads every record, with the same order).
+     *
+     * @return array<int, string> the names of the tables left
+     */
+    public function makeSortColumnsOnUpdate(int $maxRows = self::SORT_COLUMNS_ON_UPDATE_ROWS): array
+    {
+        $left = [];
+        if (!TableStorage::installed() || !PhysicalTextSearch::enabled()) {
+            return $left;
+        }
+        foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
+            if ($this->sortColumnsMissing($table) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
+                $this->ensureSearchIndexes($table);
+            }
+            if ($this->sortColumnsMissing($table)) {
+                // too many records, or refused now (the table in use): told
+                $left[] = strval($table->table_name);
+            }
+        }
+        return $left;
+    }
+
+    /** Whether a long text of a table without the JSON copy has no column to sort by, or one without its index. */
+    private function sortColumnsMissing(CustomTable $table): bool
+    {
+        $db_table_name = getDBTableName($table);
+        $made = \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped($db_table_name);
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            if (PhysicalTextSearch::sortsByIndexColumn($column)
+                && !(in_array($name, $made, true) && \Exceedone\Exment\Services\SchemaColumns::leadsIndex($db_table_name, $name))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The indexes of the typed columns of the search index (index_enabled) of a table reading physical, made now when
      * missing (ensureSearchIndex() for each): a table just published (PhysicalTableInitializer), a table without the
@@ -466,6 +510,8 @@ class StorageAutoIndexer
             if (!$storage->readsPhysical()) {
                 return 'skipped:not_physical';
             }
+            // a long text of a table without the JSON copy: the column it is sorted by
+            $sortColumn = app(PhysicalSchemaManager::class)->ensureSortColumn($table, $column);
             $db_table_name = getDBTableName($table);
             $schema = DB::connection()->getSchemaBuilder();
             $indexes = $schema->getIndexes($db_table_name);
@@ -493,7 +539,7 @@ class StorageAutoIndexer
                 return 'skipped:not_search_index';
             }
             if (in_array($entry['status'], ['present', 'equivalent_exists'], true)) {
-                return 'present';
+                return $sortColumn ? 'created' : 'present';
             }
             if ($entry['status'] !== 'candidate') {
                 return 'skipped:' . $entry['status'];
