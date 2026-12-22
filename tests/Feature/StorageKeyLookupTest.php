@@ -318,4 +318,56 @@ class StorageKeyLookupTest extends ApiTestBase
         $keys = array_map(fn ($row) => ((array)$row)['possible_keys'] ?? null, DB::select('explain ' . $sql));
         $this->assertStringContainsString('pcol_', strval($keys[0] ?? ''), $sql);
     }
+
+    /**
+     * A record saved with a date in another form (2026/01/12, by a plugin) is named by that text, not by 2026-01-12, as in
+     * 7.3 - also one of a release candidate of 8.0, whose typed column is NULL: an import that does not find its key
+     * makes a second record.
+     */
+    #[DataProvider('kinds')]
+    public function testADateSavedInAnotherForm(string $kind): void
+    {
+        foreach (['1', '0'] as $index) {
+            $table = $this->parentTable($kind, $index);
+            $db = getDBTableName($table);
+            $id = intval(array_search('P12', $this->nameOf, true));
+            $pcol = $kind === 'json' ? null : 'pcol_' . $this->column($table, 'kdt')->suuid;
+            foreach ($pcol === null ? ['saved'] : ['saved', 'of a release candidate'] as $how) {
+                DB::table($db)->where('id', $id)->update(['value' => json_encode(['nm' => 'P12', 'ki' => '12', 'kd' => '12.5', 'kc' => '12.5', 'kdt' => '2026/01/12', 'kt' => '12:30:00'])]);
+                if ($pcol !== null) {
+                    $row = (array)DB::table($db)->where('id', $id)->first();
+                    $this->assertSame(['2026-01-12', ['kdt' => '2026/01/12']], [$row[$pcol], json_decode($row['value_original'], true)]);
+                    if ($how !== 'saved') {
+                        DB::table($db)->where('id', $id)->update([$pcol => null]);
+                    }
+                }
+                // another record of the same day, in the usual form
+                $other = $table->getValueModel();
+                $other->setValue(['nm' => 'other', 'kdt' => '2026-01-12'])->save();
+                $this->nameOf[intval($other->id)] = 'other';
+
+                $names = ['2026/01/12' => 'P12', '2026/01/12 ' => 'P12', '2026-01-12' => 'other', '2026/1/12' => null, '2026/01/13' => null, '2026-01-10' => 'P10', '2026/01/10' => null];
+                $texts = array_map('strval', array_keys($names));
+                $label = "$kind, index $index, $how";
+                $fresh = fn () => $this->fresh($table->table_name);
+                $this->assertSame($names, array_combine($texts, array_map(fn ($text) => $this->rowName($fresh()->findValue('kdt', $text)?->id), $texts)), "findValue: $label");
+                $lookup = new ImportParentLookup(array_map(fn ($text) => ['parent_id' => $text, 'parent_type' => $table->table_name], $texts));
+                $this->assertSame($names, array_combine($texts, array_map(function ($text) use ($lookup, $table) {
+                    $found = $lookup->resolve($table, 'kdt', $text);
+                    return ($found['found'] ?? false) ? $this->rowName($found['id'] ?? null) : null;
+                }, $texts)), "the parents of an import: $label");
+                $matched = $fresh()->getMatchedCustomValues(array_map('trim', $texts), 'value.kdt');
+                unset($names['2026/01/12 ']);
+                $this->assertSame($names, array_combine(array_keys($names), array_map(fn ($text) => $this->rowName(($matched[$text] ?? null)?->id), array_keys($names))), "the records an import updates: $label");
+
+                // an import with the date as its key changes the record, and makes none
+                $before = DB::table($db)->count();
+                $sheet = [['id', 'suuid', 'value.nm', 'value.kdt'], ['ID', 'suuid', 'nm', 'kdt'], ['', '', 'P12 again', '2026/01/12']];
+                (new CustomTableAction(['custom_table' => $fresh(), 'primary_key' => 'value.kdt']))->import([$table->table_name => $sheet]);
+                $this->assertSame($before, DB::table($db)->count(), "a second record: $label");
+                $this->assertSame('P12 again', $fresh()->getValueModel($id)->value['nm'], $label);
+                DB::table($db)->where('id', $other->id)->delete();
+            }
+        }
+    }
 }
