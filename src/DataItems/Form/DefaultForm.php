@@ -18,6 +18,7 @@ use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -26,11 +27,18 @@ use Exceedone\Exment\Enums\PluginEventTrigger;
 use Exceedone\Exment\Enums\ShowPositionType;
 use Exceedone\Exment\Enums\DataSubmitRedirectEx;
 use Exceedone\Exment\Services\PartialCrudService;
+use Exceedone\Exment\Services\Calc\CalcEvaluator;
 use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
 {
+    /**
+     * The hidden input of a new-record form that starts from another record, a copy
+     * (create?copy_id=): its read-only columns keep the values of that record.
+     */
+    public const READ_ONLY_COPY_KEY = 'readonly_copy_id';
+
     // @phpstan-ignore-next-line
     public function __construct($custom_table, $custom_form)
     {
@@ -200,6 +208,8 @@ EOT;
 
         // ignore select_parent
         $form->ignore('select_parent');
+        // what a new record starts from (a copy): read by keepReadOnlyValues, not saved
+        $form->ignore(static::READ_ONLY_COPY_KEY);
 
         // add form saving and saved event
         $this->manageFormSaving($form);
@@ -467,7 +477,9 @@ EOT;
     /**
      * The columns this form shows as read-only: their values are the record's (an edit) or the
      * default (a new record), not the ones sent. A column filled by the data linkage of another
-     * column (changedata) is left as sent, as its value comes from the page.
+     * column (changedata) is left as sent, as its value comes from the page. A file or an image
+     * is left out: nothing sent is used, and the record keeps the files it has. A column with a
+     * calc formula is worked out here when the page does so (readOnlyCalcValues).
      *
      * @param Form $form
      * @param array<mixed> $input
@@ -479,6 +491,9 @@ EOT;
             return $input;
         }
         $model = $form->model();
+        $calc_columns = [];
+        /** @var array<string, mixed>|false|null $start the values a new record starts from (readOnlyStartValues) */
+        $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
                 continue;
@@ -499,7 +514,18 @@ EOT;
                 if (!isset($column)) {
                     continue;
                 }
+                // a calc column: its value comes from the other columns (below)
+                if (CalcEvaluator::hasFormula($column)) {
+                    $calc_columns[] = $column;
+                    continue;
+                }
                 $name = $column->column_name;
+                // a file or an image: nothing sent is used, and the file the record has stays as
+                // it is (the input of a file takes an upload, not the path of the stored file)
+                if (ColumnType::isAttachment($column->column_type)) {
+                    array_forget($input, 'value.' . $name);
+                    continue;
+                }
                 if ($model->exists) {
                     $value = array_get($model->value, $name);
                 } else {
@@ -508,12 +534,228 @@ EOT;
                         continue;
                     }
                     $item->setFormColumnOptions($form_column);
+                    // a public form with "use URL values as defaults": the values of the URL,
+                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery)
+                    if ($this->enableDefaultQuery) {
+                        $item->options(['enable_default_query' => true]);
+                    }
                     $value = $item->getDefaultValue();
+
+                    // a copy: the value of the record it was made from (the default when that is
+                    // empty, as the form shows it)
+                    if (!isset($start)) {
+                        $start = $this->readOnlyStartValues();
+                    }
+                    if (is_array($start) && $column->column_type !== ColumnType::AUTO_NUMBER) {
+                        $value = array_get($start, $name) ?? $value;
+                    }
                 }
                 array_set($input, 'value.' . $name, $value);
             }
         }
+        if (count($calc_columns) > 0) {
+            // the values the page showed when it was opened: the record's, or the ones of the
+            // record copied. A new record has none
+            $start = $model->exists ? $model->value : ($start ?? $this->readOnlyStartValues());
+            $input = $this->readOnlyCalcValues($model, $input, $calc_columns, is_array($start) ? $start : []);
+        }
         return $input;
+    }
+
+    /**
+     * The values a new record starts from, for its read-only columns: the ones of the record
+     * copied (create?copy_id=), when the form that was sent says so (READ_ONLY_COPY_KEY) and the
+     * user may see that record. false: none (the defaults).
+     *
+     * @return array<string, mixed>|false
+     */
+    protected function readOnlyStartValues()
+    {
+        if ($this->isPublicForm()) {
+            return false;
+        }
+        $copy_id = request()->input(static::READ_ONLY_COPY_KEY);
+        if (!is_string($copy_id) && !is_int($copy_id)) {
+            return false;
+        }
+        $source = getModelName($this->custom_table)::find($copy_id);
+        if (!isset($source) || $source->enableAccess() !== true) {
+            return false;
+        }
+        return is_array($source->value) ? $source->value : [];
+    }
+
+    /**
+     * The read-only columns with a calc formula: the page works them out and shows the result,
+     * so they are worked out here again from the values sent (the record's values for the
+     * columns not sent), not taken as sent; an empty value counts as 0 when the column has
+     * "force_caculate", as on the page.
+     *
+     * The page works a column out when a value it reads is changed, not when it is opened. So a
+     * column that has a value keeps it as long as nothing its formula reads in this record is
+     * changed (isCalcTouched): a price changed in another table does not change the records
+     * saved before. Otherwise:
+     * - a formula the page leaves empty (a value it reads is empty, a division by zero) is empty
+     *   when the page sent it empty (it worked it out), and keeps the record's value when the
+     *   page sent something else (it did not work it out);
+     * - a formula with something the server does not read (%, a function such as round(),
+     *   which math.js on the page reads) takes the number the page sent;
+     * - a formula with the rows of a child table (sum, count) is left as sent: the rows of the
+     *   form are not saved yet.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @param array<int, CustomColumn> $calc_columns
+     * @param array<string, mixed> $start the values the page showed when it was opened
+     * @return array<mixed>
+     */
+    protected function readOnlyCalcValues($model, array $input, array $calc_columns, array $start): array
+    {
+        $record = $this->custom_table->getValueModel();
+        $record->setRawAttributes($model->getAttributes());
+        $record->exists = $model->exists;
+        foreach (['parent_id', 'parent_type'] as $key) {
+            if (array_key_exists($key, $input) && !is_array($input[$key])) {
+                $record->{$key} = $input[$key];
+            }
+        }
+        $sent = array_get($input, 'value');
+        if (is_array($sent)) {
+            $record->setValue(array_filter($sent, function ($value) {
+                return !is_array($value);
+            }));
+        }
+
+        $columns = [];
+        $kept = [];
+        $sent_values = [];
+        foreach ($calc_columns as $column) {
+            if (CalcEvaluator::readsChildren($column, $this->custom_table)) {
+                continue;
+            }
+            $name = $column->column_name;
+            $columns[] = $column;
+            // a column not sent (or not a value) counts as one the page did not work out
+            $sent_value = array_has($input, 'value.' . $name) ? array_get($input, 'value.' . $name) : $this;
+            $sent_values[$name] = is_array($sent_value) ? $this : $sent_value;
+            // the record's value until it is worked out
+            $kept[$name] = array_get($start, $name);
+            $record->setValue($name, $kept[$name]);
+            array_set($input, 'value.' . $name, $kept[$name]);
+        }
+        // a formula may read the result of another one: again until nothing changes
+        for ($pass = 0; $pass <= count($columns); $pass++) {
+            $changed = false;
+            foreach ($columns as $column) {
+                $name = $column->column_name;
+                if (!$this->isCalcTouched($column, $model, $input, $start, $sent_values[$name])) {
+                    continue;
+                }
+                [$state, $result] = CalcEvaluator::outcome($column, $record);
+                if ($state === CalcEvaluator::EMPTY) {
+                    // the page leaves it empty when it works it out
+                    $result = !is_object($sent_values[$name]) && is_nullorempty($sent_values[$name]) ? null : $kept[$name];
+                } elseif ($state === CalcEvaluator::UNSUPPORTED) {
+                    // worked out by the page only: the number it sent
+                    $result = $this->sentCalcNumber($sent_values[$name], $kept[$name]);
+                }
+                $now = array_get($input, 'value.' . $name);
+                if ($this->isSameCalcValue($now, $result)) {
+                    continue;
+                }
+                $record->setValue($name, $result);
+                array_set($input, 'value.' . $name, $result);
+                $changed = true;
+            }
+            if (!$changed) {
+                break;
+            }
+        }
+        return $input;
+    }
+
+    /**
+     * Whether a read-only calc column is worked out in this save: it is empty, the page worked it
+     * out (it sent another value than the one it showed first), or a value its formula reads in
+     * this record is another one now (also the choice of the record it reads in another table,
+     * the parent, and the result of another formula).
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @param array<string, mixed> $start the values the page showed when it was opened
+     * @param mixed $sent the value sent for the column (an object: none)
+     */
+    protected function isCalcTouched(CustomColumn $column, $model, array $input, array $start, $sent): bool
+    {
+        $value = array_get($start, $column->column_name);
+        if (is_nullorempty($value)) {
+            return true;
+        }
+        if (!is_object($sent) && !$this->isSameCalcValue($sent, $value, $column)) {
+            return true;
+        }
+        foreach (CalcEvaluator::columnsRead($column, $this->custom_table) as $name) {
+            if (array_has($input, 'value.' . $name) && !$this->isSameCalcValue(array_get($input, 'value.' . $name), array_get($start, $name))) {
+                return true;
+            }
+        }
+        if ($model->exists && CalcEvaluator::readsParent($column, $this->custom_table)) {
+            foreach (['parent_id', 'parent_type'] as $key) {
+                if (array_key_exists($key, $input) && !$this->isSameCalcValue($input[$key], $model->getAttribute($key))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The value the page sent for a calc column the server does not work out: empty, or a
+     * number (commas allowed); anything else keeps the record's value.
+     *
+     * @param mixed $sent
+     * @param mixed $kept
+     * @return mixed
+     */
+    protected function sentCalcNumber($sent, $kept)
+    {
+        if (is_object($sent)) {
+            return $kept;
+        }
+        if (is_nullorempty($sent)) {
+            return null;
+        }
+        if (!is_scalar($sent) || !is_numeric(str_replace(',', '', trim(strval($sent))))) {
+            return $kept;
+        }
+        return $sent;
+    }
+
+    /**
+     * Whether two values are the same for a formula (both empty, the same number or the same text).
+     *
+     * @param mixed $a
+     * @param mixed $b
+     * @param CustomColumn|null $column compare the numbers with the decimal digits this column shows
+     */
+    protected function isSameCalcValue($a, $b, ?CustomColumn $column = null): bool
+    {
+        if (is_nullorempty($a) || is_nullorempty($b)) {
+            return is_nullorempty($a) && is_nullorempty($b);
+        }
+        if (!is_scalar($a) || !is_scalar($b)) {
+            return false;
+        }
+        $a = str_replace(',', '', trim(strval($a)));
+        $b = str_replace(',', '', trim(strval($b)));
+        if (!is_numeric($a) || !is_numeric($b)) {
+            return $a === $b;
+        }
+        $digits = isset($column) ? $column->getOption('decimal_digit') : null;
+        if (is_numeric($digits)) {
+            return round(floatval($a), intval($digits)) === round(floatval($b), intval($digits));
+        }
+        return (string)(0 + $a) === (string)(0 + $b);
     }
 
     // @phpstan-ignore-next-line

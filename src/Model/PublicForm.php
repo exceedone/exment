@@ -179,6 +179,26 @@ class PublicForm extends ModelBase
 
 
     /**
+     * The values of the URL the form was opened with (value_<column>), when the form uses them as
+     * defaults ("use URL values as defaults"), as a query string for the addresses the form sends
+     * to: the values are read from the URL again when the record is saved (the read-only columns
+     * take them, not the values sent). '' otherwise.
+     */
+    public function getDefaultQuery(): string
+    {
+        if (!boolval($this->getOption('use_default_query'))) {
+            return '';
+        }
+        $query = [];
+        foreach (request()->query() as $key => $value) {
+            if (is_string($key) && strpos($key, 'value_') === 0 && is_string($value)) {
+                $query[$key] = $value;
+            }
+        }
+        return count($query) > 0 ? '?' . http_build_query($query) : '';
+    }
+
+    /**
      * Get form api url
      *
      * @return string
@@ -423,7 +443,7 @@ class PublicForm extends ModelBase
         $show->renderException(function ($ex) {
             return $this->showError($ex, true);
         })
-            ->setAction(url_join($this->getUrl(), 'create'))
+            ->setAction(url_join($this->getUrl(), 'create') . $this->getDefaultQuery())
             ->setBackAction($this->getUrl())
             ->setConfirmTitle(replaceTextFromFormat($this->getOption('confirm_title'), $custom_value))
             ->setConfirmText(replaceTextFromFormat($this->getOption('confirm_text'), $custom_value))
