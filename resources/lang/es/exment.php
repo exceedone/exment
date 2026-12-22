@@ -257,6 +257,9 @@ return [
         'manual' => 'Manual',
     ],
     'error' => [
+        'input_cut' => 'El formulario se cortó por el camino, por lo que no se ha guardado nada (este servidor acepta como máximo :max campos a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más. En esta página puede faltar el final de lo que escribió.',
+        'input_too_many' => 'Hay demasiados campos, por lo que todavía no se ha guardado nada (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',
+        'input_too_large' => 'El formulario es demasiado grande, por lo que todavía no se ha guardado nada (unos :size MB; este servidor acepta como máximo :max MB a la vez). Use archivos más pequeños o guarde en varios pasos. El límite es post_max_size de PHP.',
         'undefined_error' => 'Se produjo un error inesperado.',
         'table_initializing_header' => 'Preparando la tabla',
         'table_initializing' => 'Esta tabla se está preparando. Vuelva a abrirla en unos segundos.',

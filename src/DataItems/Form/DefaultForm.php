@@ -7,6 +7,7 @@ use Symfony\Component\HttpFoundation\Response;
 use ExmentAdminCore\Admin\Facades\Admin;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Form\Field;
+use ExmentAdminCore\Admin\Form\Field\Hidden;
 use Exceedone\Exment\Form\Tools;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomRelation;
@@ -27,6 +28,7 @@ use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\PluginEventTrigger;
 use Exceedone\Exment\Enums\ShowPositionType;
 use Exceedone\Exment\Enums\DataSubmitRedirectEx;
+use Exceedone\Exment\Services\InputCut;
 use Exceedone\Exment\Services\PartialCrudService;
 use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\Services\Calc\CalcEvaluator;
@@ -61,6 +63,10 @@ class DefaultForm extends FormBase
         $form = new Form(new $classname());
 
         $form->setHorizontal(boolval($this->custom_form->getOption('form_label_type') ?? true));
+
+        // the first and the last field: a form that arrives without the last one was cut (max_input_vars)
+        $form->html(InputCut::beginHtml())->plain();
+        $form->builder()->addHiddenField((new Hidden(InputCut::END))->value('1'));
 
         $system_values_pos = $this->custom_table->getSystemValuesPosition();
 

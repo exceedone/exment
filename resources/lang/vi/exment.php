@@ -257,6 +257,9 @@ return [
         'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
+        'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên. Phần cuối của nội dung đã nhập có thể không còn trên trang này.',
+        'input_too_many' => 'Có quá nhiều trường nên chưa có gì được lưu (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
+        'input_too_large' => 'Biểu mẫu quá lớn nên chưa có gì được lưu (khoảng :size MB, máy chủ này nhận tối đa :max MB mỗi lần). Hãy dùng tệp nhỏ hơn hoặc lưu thành nhiều lần. Giới hạn là post_max_size của PHP.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
         'table_initializing_header' => 'Đang chuẩn bị bảng',
         'table_initializing' => 'Bảng này đang được chuẩn bị. Vui lòng mở lại sau vài giây.',
