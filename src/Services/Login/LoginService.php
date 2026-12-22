@@ -672,6 +672,7 @@ class LoginService
             if (strlen($contents) > static::AVATAR_MAX_BYTES) {
                 return $contents;
             }
+            // @phpstan-ignore booleanNot.alwaysTrue (the end may have come with the read() above)
             if (($part === '' && !$stream->eof()) || microtime(true) > $until) {
                 return null;
             }
