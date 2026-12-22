@@ -2,14 +2,21 @@
 
 namespace Exceedone\Exment\Services\ReplaceFormat\Items;
 
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\SystemColumn;
+use Exceedone\Exment\Model\CustomColumn;
 
 /**
  * replace value
  */
 abstract class ItemBase
 {
+    /** what replace() gives: text, HTML made by Exment, or the text of an editor column (HTML of a user) */
+    public const VALUE_TEXT = 'text';
+    public const VALUE_HTML = 'html';
+    public const VALUE_EDITOR = 'editor';
+
     // @phpstan-ignore-next-line
     protected $custom_value;
     // @phpstan-ignore-next-line
@@ -84,5 +91,36 @@ abstract class ItemBase
     public function getLink($str)
     {
         return "<a href='$str'>$str</a>";
+    }
+
+    /**
+     * What replace() gave (asked after it): VALUE_TEXT, VALUE_HTML or VALUE_EDITOR.
+     */
+    public function valueHtmlType(): string
+    {
+        return static::VALUE_TEXT;
+    }
+
+    /**
+     * VALUE_EDITOR when the column names lead to an editor column (through select_table columns).
+     *
+     * @param mixed $custom_table
+     * @param mixed $keys column names, separated by "," or "."
+     */
+    protected static function columnHtmlType($custom_table, $keys): string
+    {
+        $keys = explode(',', str_replace('.', ',', strval($keys)));
+        foreach ($keys as $index => $key) {
+            $column = isset($custom_table) ? CustomColumn::getEloquent($key, $custom_table) : null;
+            if (!isset($column)) {
+                return static::VALUE_TEXT;
+            }
+            if ($index === count($keys) - 1) {
+                return isMatchString($column->column_type, ColumnType::EDITOR) ? static::VALUE_EDITOR : static::VALUE_TEXT;
+            }
+            $custom_table = $column->select_target_table;
+        }
+
+        return static::VALUE_TEXT;
     }
 }
