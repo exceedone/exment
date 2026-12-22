@@ -1264,7 +1264,7 @@ class WorkflowTaskService
 
         // a typed column (a number, a date, a time, an id, yes/no) holds a value or NULL: no [] and no '' there. The
         // database would read both as the number 0, and the records with 0 or NO were not listed.
-        $typed = $item instanceof CustomItem && PhysicalQueryRouting::typedKeyFor($item->getCustomColumn(), CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
+        $typed = PhysicalQueryRouting::typedKeyFor($item->getCustomColumn(), CustomColumn::QUERY_PURPOSE_GENERAL) !== null;
 
         $query->where(function ($query) use ($column, $conditionValue, $condition, $compare, $filter, $typed) {
             if ($compare->compareValue(null, $conditionValue)) {

@@ -103,7 +103,7 @@ class ByoAiChat
 
     /**
      * The turns before a question as the page gives them: the last ones, each a question and its
-     * answer (texts cut to their longest), the others left out.
+     * answer, the others left out. Not cut here: submit() cuts them, after the masking.
      *
      * @param mixed $history
      * @return array<int, array{question: string, answer: string}>
@@ -124,8 +124,8 @@ class ByoAiChat
                 continue;
             }
             $turns[] = [
-                'question' => mb_substr($question, 0, static::MAX_TURN_TEXT),
-                'answer' => mb_substr($answer, 0, static::MAX_TURN_TEXT),
+                'question' => $question,
+                'answer' => $answer,
             ];
         }
         return array_slice($turns, max(0, count($turns) - static::MAX_HISTORY));
@@ -160,8 +160,8 @@ class ByoAiChat
         $question = AiMasking::mask($question);
         $turns = [];
         foreach (static::history($history) as $turn) {
-            $turns[] = ['role' => 'user', 'content' => AiMasking::mask($turn['question'])];
-            $turns[] = ['role' => 'assistant', 'content' => AiMasking::mask($turn['answer'])];
+            $turns[] = ['role' => 'user', 'content' => AiMasking::maskStart($turn['question'], static::MAX_TURN_TEXT)];
+            $turns[] = ['role' => 'assistant', 'content' => AiMasking::maskStart($turn['answer'], static::MAX_TURN_TEXT)];
         }
         $masked = AiMasking::takeTotal();
         $bytes = strlen($question);

@@ -23,4 +23,22 @@ class ScreenLayoutFixesTest extends UnitTestBase
         $this->assertStringContainsString('body[class*="skin-"] ' . $selector . " > p {\n  color: var(--exm-ui-text);", $modern);
         $this->assertStringContainsString('body[class*="skin-"] ' . $selector . ' > p > small,', $modern);
     }
+
+    /**
+     * A picture of a rich text (the editor writes its width and its height) made smaller to fit the
+     * column keeps its ratio: the height follows the width. In the scss and in the css made of it.
+     */
+    public function testAPictureOfARichTextKeepsItsRatio(): void
+    {
+        $scss = $this->source('src/Web/scss/common.scss');
+        $this->assertMatchesRegularExpression('/\.show-tinymce img\{\s*max-width: 100%;\s*object-fit: contain;\s*&\[width\], &\[style\^="width:"\], &\[style\*=";width:"\], &\[style\*=" width:"\]\{\s*height: auto !important;\s*\}\s*\}/', $scss);
+
+        $compact = function (string $css): string {
+            return strval(preg_replace(['/\s*([{},;])\s*/', '/:\s+/', '/;}/'], ['$1', ':', '}'], $css));
+        };
+        $rules = '.show-tinymce img{max-width:100%;object-fit:contain}.show-tinymce img[width],.show-tinymce img[style^="width:"],.show-tinymce img[style*=";width:"],.show-tinymce img[style*=" width:"]{height:auto !important}';
+        foreach (['common.css', 'common.min.css'] as $file) {
+            $this->assertStringContainsString($compact($rules), $compact($this->source('public/vendor/exment/css/' . $file)), $file);
+        }
+    }
 }
