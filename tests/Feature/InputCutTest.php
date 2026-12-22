@@ -196,6 +196,23 @@ class InputCutTest extends FeatureTestBase
         $this->assertTrue(InputCut::isCut(Request::create('/x', 'POST', $fields + [InputCut::END => '1', '_token' => 'x'], [], [], $multipart)));
     }
 
+    /** With files, and names sent twice, only the warning of PHP tells it. For this request only. */
+    public function testTheWarningOfPhp(): void
+    {
+        $request = Request::create('/x', 'POST', ['a' => '1'], [], [], ['CONTENT_TYPE' => 'multipart/form-data; boundary=x']);
+        foreach (['Input variables exceeded 1000.', 'Multipart body parts limit exceeded 1020.'] as $message) {
+            $this->assertFalse(InputCut::isCut($request));
+            // as PHP does it before a script runs: no handler, only error_get_last()
+            set_error_handler(function () {
+                return false;
+            });
+            @trigger_error('PHP Request Startup: ' . $message, E_USER_WARNING);
+            restore_error_handler();
+            $this->assertTrue(InputCut::isCut($request), $message);
+        }
+        $this->assertFalse(InputCut::isCut($request));
+    }
+
     /**
      * A form that arrived whole is never refused: below and at the limit, with nested names, a name sent
      * more than once, empty values, and empty lists.
@@ -277,8 +294,8 @@ class InputCutTest extends FeatureTestBase
 
     public function testPasswordsAreNotKeptAPassportNumberIs(): void
     {
-        $kept = \Exment::inputToKeep(['passport_no' => '1', 'compass' => '1', 'pass' => '1', 'db_pass' => '1', 'user_password' => '1', 'accessToken' => '1', 'client_secret' => '1', 'apiKey' => '1']);
-        $this->assertSame(['passport_no', 'compass'], array_keys($kept));
+        $kept = \Exment::inputToKeep(['passport_no' => '1', 'compass' => '1', 'userPassport' => '1', 'pass' => '1', 'userPass' => '1', 'passcode' => '1', 'db_pass' => '1', 'user_password' => '1', 'accessToken' => '1', 'client_secret' => '1', 'apiKey' => '1']);
+        $this->assertSame(['passport_no', 'compass', 'userPassport'], array_keys($kept));
     }
 
     /** Larger than post_max_size: nothing of it arrives, not even the token. */

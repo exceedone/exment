@@ -1754,7 +1754,7 @@ JS;
         $kept = [];
         foreach ($input as $key => $value) {
             // "pass" only as a word of its own: a passport number is given back
-            if (is_string($key) && preg_match('/password|passwd|passphrase|(^|[_\-.])pass($|[_\-.])|token|secret|api_?key|private_?key/i', $key)) {
+            if (is_string($key) && preg_match('/password|passwd|passphrase|passcode|(^|[_\-.])pass($|[_\-.])|(?-i:[a-z0-9]Pass(?![a-z]))|token|secret|api_?key|private_?key/i', $key)) {
                 continue;
             }
             $kept[$key] = is_array($value) ? static::inputToKeep($value) : $value;
