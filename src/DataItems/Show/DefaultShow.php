@@ -1171,7 +1171,10 @@ EOT;
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
-            $custom_item->setCustomValue($this->custom_value)->deleteFile($del_key);
+            if ($custom_item->setCustomValue($this->custom_value)->deleteFile(strval($del_key)) === false) {
+                $message = trans('admin.delete_failed');
+                return response()->json(['result' => false, 'toastr' => $message, 'error' => $message], 404);
+            }
         }
 
         // Reget custom value and updated_at
