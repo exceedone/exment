@@ -1088,7 +1088,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         if (is_null($value) && is_null($other)) {
                             continue;
                         }
-                        if ($value != $other) {
+                        if ($value != $other && ($this->storedDateForm($column, $value) ?? $value) != ($this->storedDateForm($column, $other) ?? $other)) {
                             return false;
                         }
                         $column_keys[] = $column ?? $column_name;
@@ -1134,7 +1134,13 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                             $value = json_encode(array_filter($value));
                         }
     
-                        $query->where($column->getQueryKey(), $value);
+                        // a date written in another way (2026/01/12) is the one a save stores (2026-01-12)
+                        $stored = $this->storedDateForm($column, $value);
+                        if (is_null($stored)) {
+                            $query->where($column->getQueryKey(), $value);
+                        } else {
+                            $query->whereIn($column->getQueryKey(), [$value, $stored]);
+                        }
     
                         $column_keys[] = $column;
                     }
@@ -2253,6 +2259,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $values = array_filter($values);
 
+        // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
+        $dates = [];
+        if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/i', $keyName, $matches)) {
+            $date_column = CustomColumn::getEloquent($matches[1], $this);
+            foreach ($values as $value) {
+                if (!is_null($stored = $this->storedDateForm($date_column, $value))) {
+                    $dates[strval($value)] = $stored;
+                }
+            }
+            $values = array_merge(array_values($values), array_values($dates));
+        }
+
         foreach (collect($values)->chunk(100) as $chunk) {
             $query = $this->getValueQuery();
 
@@ -2287,7 +2305,26 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             });
         }
 
+        // a record with the text as it is given comes first
+        foreach ($dates as $value => $stored) {
+            if (!isset($result[$value]) && isset($result[$stored])) {
+                $result[$value] = $result[$stored];
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * A date, a date with a time or a time written in another way as a save of the column stores it, or null.
+     *
+     * @param CustomColumn|null $column
+     * @param mixed $value
+     */
+    protected function storedDateForm(?CustomColumn $column, $value): ?string
+    {
+        $item = is_string($value) && isset($column) && in_array($column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME]) ? $column->column_item : null;
+        return $item instanceof \Exceedone\Exment\ColumnItems\CustomColumns\Date ? $item->storedForm($value) : null;
     }
 
     /**
