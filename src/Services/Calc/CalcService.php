@@ -2,7 +2,6 @@
 
 namespace Exceedone\Exment\Services\Calc;
 
-use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -145,8 +144,8 @@ class CalcService
      * Whether the server works out a calc column of a form when it is saved, whatever the page sends
      * (DefaultForm::keepReadOnlyValues): shown read-only, not filled by the data linkage of another
      * column, and with a formula the server reads (in a row of a child table not one that reads the
-     * rows of that table's own child tables). Not a total of rows that a column the server does not work
-     * out is calculated from (isTotalReadByPage).
+     * rows of that table's own child tables). Not a total of rows that has to fit
+     * a column only the page works out (totalsOfPage).
      *
      * @param object $form_column a CustomFormColumn
      */
@@ -156,42 +155,67 @@ class CalcService
             return false;
         }
         $custom_column = data_get($form_column, 'custom_column');
-        return !CalcEvaluator::readsChildren($custom_column, $custom_column->custom_table_cache) || !static::isTotalReadByPage($custom_column, $custom_form_block);
+        return !CalcEvaluator::readsChildren($custom_column, $custom_column->custom_table_cache) || !in_array($custom_column->column_name, static::totalsOfPage($custom_form_block), true);
     }
 
     /**
-     * Whether a column of the form that only the page works out (not read-only, round(), ...) is
-     * calculated from this total of rows, directly or through other columns, or a row reads it
-     * (${parent:...}). The page's total is kept then, so that the numbers fit together: the server's may
-     * be another one (rows the user does not see).
+     * The totals of rows (sum, count) of a form that are kept as the page has them, so that the numbers
+     * fit together: the server's total may be another one (rows the user does not see). They are the ones
+     * a column only the page works out (not read-only, round(), ...) is calculated from, directly or
+     * through other columns, the ones a row reads (${parent:...}), and the ones over the same child table
+     * as such a column or total.
+     *
+     * @return array<int, string> the names of the columns
      */
-    protected static function isTotalReadByPage(CustomColumn $total, CustomFormBlock $custom_form_block): bool
+    protected static function totalsOfPage(CustomFormBlock $custom_form_block): array
     {
-        $names = [$total->column_name];
-        $blocks = $custom_form_block->custom_form->custom_form_blocks ?? [];
-        for ($i = 0; $i < count($names); $i++) {
-            foreach ($blocks as $block) {
-                $isDefault = isMatchString($block->form_block_type, FormBlockType::DEFAULT);
-                if (!$isDefault && !$block->available) {
+        // name => [the columns the formula reads, the child tables it reads]
+        $columns = [];
+        $names = [];
+        $tables = [];
+        $totals = [];
+        foreach ($custom_form_block->custom_form->custom_form_blocks ?? [] as $block) {
+            $isDefault = isMatchString($block->form_block_type, FormBlockType::DEFAULT);
+            if (!$isDefault && !$block->available) {
+                continue;
+            }
+            foreach ($block->custom_form_columns as $form_column) {
+                $custom_column = $form_column->form_column_type == FormColumnType::COLUMN ? data_get($form_column, 'custom_column') : null;
+                if (!isset($custom_column) || !CalcEvaluator::hasFormula($custom_column)) {
                     continue;
                 }
-                foreach ($block->custom_form_columns as $form_column) {
-                    $custom_column = $form_column->form_column_type == FormColumnType::COLUMN ? data_get($form_column, 'custom_column') : null;
-                    if (!isset($custom_column) || !CalcEvaluator::hasFormula($custom_column) || in_array($custom_column->column_name, $isDefault ? $names : [], true)) {
-                        continue;
-                    }
-                    $table = $custom_column->custom_table_cache;
-                    if (!in_array($names[$i], $isDefault ? CalcEvaluator::columnsRead($custom_column, $table) : CalcEvaluator::parentColumnsRead($custom_column, $table), true)) {
-                        continue;
-                    }
-                    if (!$isDefault || !static::canServerWorkOut($form_column, $block)) {
-                        return true;
-                    }
-                    $names[] = $custom_column->column_name;
+                $table = $custom_column->custom_table_cache;
+                if (!$isDefault) {
+                    $names = array_merge($names, CalcEvaluator::parentColumnsRead($custom_column, $table));
+                    continue;
+                }
+                $reads = [CalcEvaluator::columnsRead($custom_column, $table), array_column(CalcEvaluator::childrenRead($custom_column, $table), 0)];
+                if (static::canServerWorkOut($form_column, $block)) {
+                    $columns[$custom_column->column_name] = $reads;
+                } else {
+                    $names = array_merge($names, $reads[0]);
+                    $tables = array_merge($tables, $reads[1]);
                 }
             }
         }
-        return false;
+
+        // what the page's numbers are made of: again until nothing is added
+        do {
+            $found = false;
+            foreach ($columns as $name => [$reads, $children]) {
+                if (!in_array($name, $names, true) && count(array_intersect($children, $tables)) === 0) {
+                    continue;
+                }
+                $names = array_merge($names, $reads);
+                if (count($children) > 0) {
+                    $tables = array_merge($tables, $children);
+                    $totals[] = strval($name);
+                }
+                unset($columns[$name]);
+                $found = true;
+            }
+        } while ($found);
+        return $totals;
     }
 
     /**
