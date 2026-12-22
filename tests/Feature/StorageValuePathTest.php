@@ -486,6 +486,72 @@ class StorageValuePathTest extends FeatureTestBase
         }
     }
 
+    /** `increment` and `column + number` of a number: as on a JSON table, on both sides. */
+    public function testANumberIsAddedToAsOnAJsonTable(): void
+    {
+        $tables = $this->tables();
+        // @phpstan-ignore argument.type (the quoted name of the column)
+        $plus = fn (string $key) => DB::raw(DB::getQueryGrammar()->wrap($key) . ' + 10');
+        $adds = [
+            'increment' => fn ($q, $key) => $q->increment($key),
+            'decrement by 3' => fn ($q, $key) => $q->decrement($key, 3),
+            'by a negative number' => fn ($q, $key) => $q->increment($key, -4),
+            'with another column' => fn ($q, $key) => $q->increment($key, 2, ['value->text' => 'added']),
+            'written as SQL' => fn ($q, $key) => $q->update([$key => $plus($key)]),
+            'the first rows' => fn ($q, $key) => $q->orderBy('id')->limit(1)->update([$key => $plus($key)]),
+        ];
+        foreach (['qty' => ['12', 12, '007', '', null], 'price' => ['12.50', 1.5, '0', '', null], 'num' => ['12']] as $column => $values) {
+            foreach ($values as $value) {
+                $all = $adds + ($column === 'price' ? ['a part' => fn ($q, $key) => $q->increment($key, 2.25), 'a third' => fn ($q, $key) => $q->increment($key, 10 / 3), 'very small' => fn ($q, $key) => $q->decrement($key, 0.00000123), 'written 1.0E-5' => fn ($q, $key) => $q->increment($key, 1.0E-5)] : []);
+                foreach ($all as $label => $add) {
+                    $results = [];
+                    foreach ($tables as $kind => $table) {
+                        $db = getDBTableName($table);
+                        $key = "value->$column";
+                        DB::beginTransaction();
+                        // a column without a value has no key in the JSON, as a save writes it
+                        $json = array_merge(array_fill_keys(array_column(Projection::plan($tables['only']), 1), null), ['text' => 't', 'qty' => '5', 'price' => '5', 'num' => '5'], [$column => $value]);
+                        DB::table($db)->where('id', 1)->update(['value' => json_encode($kind === 'only' ? $json : array_filter($json, fn ($v) => $v !== null))]);
+                        $affected = $add(DB::table($db)->where('id', 1), $key);
+                        $row = $table->getValueModel()->query()->find(1);
+                        if ($kind === 'copy') {
+                            $this->assertSame([], PublicValueResolver::divergentColumns($row), "$column $label");
+                        }
+                        $shown = array_filter(array_intersect_key((array)$row->value, array_flip(['text', 'qty', 'price', 'num'])), fn ($v) => $v !== null && $v !== '');
+                        $results[$kind] = [$value === null ? null : $affected, array_map(fn ($v) => is_numeric($v) ? round(floatval($v), 8) : $v, $shown)];
+                        $this->assertNull(json_decode(strval(DB::table($db)->where('id', 1)->value($kind === 'json' ? 'suuid' : 'value_original')), true)[$column] ?? null, 'the old text is gone');
+                        $row->setValue('sel', 'c')->save();
+                        DB::rollBack();
+                    }
+                    ksort($results['json'][1]);
+                    foreach (['copy', 'only'] as $kind) {
+                        ksort($results[$kind][1]);
+                        $this->assertSame($results['json'], $results[$kind], "$column " . json_encode($value) . " $label ($kind)");
+                    }
+                }
+            }
+        }
+        // refused: a row with a text that is no number, a part of a whole number, a column that is no number
+        foreach (['copy', 'only'] as $kind) {
+            $before = $this->state($tables[$kind]);
+            foreach ([
+                'the value of the row 5 is not a number' => fn ($q) => $q->where('id', 5)->increment('value->qty'),
+                '1.5 cannot be added to a column of whole numbers' => fn ($q) => $q->where('id', 1)->increment('value->qty', 1.5),
+                'only a column of numbers' => fn ($q) => $q->where('id', 1)->increment('value->usr'),
+                'too large' => fn ($q) => $q->where('id', 1)->increment('value->price', 1.0E+15),
+                'an SQL expression' => fn ($q) => $q->where('id', 1)->update(['value->qty' => DB::raw('id + 1')]),
+            ] as $i => $write) {
+                try {
+                    $write(DB::table(getDBTableName($tables[$kind])));
+                    $this->fail("$kind $i");
+                } catch (StorageConversionException $ex) {
+                    $this->assertStringContainsString($i, $ex->getMessage());
+                }
+            }
+            $this->assertEquals($before, $this->state($tables[$kind]), $kind);
+        }
+    }
+
     /** While a table is being converted it still reads its JSON: every update goes there, and to the typed column when it can. */
     public function testATableBeingConvertedTakesEveryUpdate(): void
     {
@@ -520,6 +586,9 @@ class StorageValuePathTest extends FeatureTestBase
                 fn () => DB::table($db)->where('id', 1)->update(['value->code-h' => 'plain']),
                 fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"code-h":"plain"}']),
                 fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"text":"t"}', PhysicalNaming::stagingColumn($column) => 'plain']),
+                fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{}', PhysicalNaming::stagingColumn($column) => 'plain']),
+                fn () => DB::table($db)->insert(['id' => 60, 'suuid' => 'enc', 'value' => '{"tags":["a"]}', PhysicalNaming::stagingColumn($column) => 'plain']),
+                fn () => DB::table($db)->where('id', 1)->update(['value' => '{}', PhysicalNaming::stagingColumn($column) => 'plain']),
             ] as $write) {
                 try {
                     $write();
@@ -743,6 +812,18 @@ class StorageValuePathTest extends FeatureTestBase
                 $this->assertEquals(['text' => 'u', 'qty' => '13'], $shown($id), "$kind update $of");
                 DB::table($db)->where('id', $id)->update(['value' => '{"text":"u"}', $of . $pcol('qty') => null]);
                 $this->assertEquals(['text' => 'u'], $shown($id), "$kind emptied by name");
+            }
+            // a JSON without a single-valued column: the text kept in another form goes, the other columns stay
+            if ($kind === 'only') {
+                foreach (['{}' => null, '{"tags":["b"]}' => ['b']] as $value => $tags) {
+                    $id = $insert(['value' => '{"text":"t","qty":"007","price":"1.50"}']);
+                    $this->assertSame(1, DB::table($db)->where('id', $id)->update(['value' => $value, $pcol('qty') => '13']));
+                    $this->assertEquals(['text' => 't', 'qty' => '13', 'price' => '1.50'], $shown($id), $value);
+                    $this->assertSame($tags, $this->shown($table)[$id]['tags'] ?? null);
+                    $this->assertSame(['price' => '1.50'], json_decode(DB::table($db)->where('id', $id)->value('value_original'), true));
+                    $id = $insert(['value' => $value, $pcol('qty') => 13]);
+                    $this->assertEquals(['qty' => '13'], $shown($id), $value);
+                }
             }
             // both say the same
             $id = $insert(['value' => '{"price":"12.50","qty":"12"}', $pcol('price') => 12.5, $pcol('qty') => '12']);

@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Database\Query;
 
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\ValuePath;
 
 /**
@@ -130,7 +131,7 @@ trait WritesValuePaths
     }
 
     /**
-     * Whether an update names `value` (every update comes here: only the names are looked at).
+     * Whether an update names `value` or a typed column (every update comes here: only the names are looked at).
      *
      * @param array<mixed> $values
      */
@@ -140,7 +141,7 @@ trait WritesValuePaths
             return true;
         }
         foreach ($values as $key => $value) {
-            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value'))) {
+            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value') || str_contains($key, PhysicalNaming::STAGING_PREFIX))) {
                 return true;
             }
         }
