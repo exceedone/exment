@@ -5233,6 +5233,8 @@ IP 주소: :ip
         'import_export' => '가져오기/내보내기',
         'export' => '내보내기',
         'export_xlsx_too_large' => '데이터가 너무 많아 Excel 형식으로 내보낼 수 없습니다(약 :rows행 × :columns열). CSV로 내보내거나 보기 또는 필터로 행을 줄이십시오. Excel 시트 하나에는 최대 :excel_rows행까지 들어갑니다.',
+        'export_xlsx_too_large_admin' => '관리자 안내: 현재 상한은 :max개 셀(행 × 열)입니다. .env의 EXMENT_EXPORT_XLSX_MAX_CELLS로 변경할 수 있으며(0: 상한 없음), PHP의 memory_limit을 올리면 상한도 올라갑니다. 설정값을 높여도 메모리가 부족해지면 내보내기가 중단됩니다.',
+        'export_xlsx_out_of_memory' => '메모리가 부족하여 Excel 형식의 파일을 만들 수 없었습니다. CSV로 내보내거나 보기 또는 필터로 행을 줄이십시오.',
         'default_export' => '내보내기(모든 시스템 열·사용자 정의 열)',
         'export_all_comment' => '전체(댓글 포함)',
         'view_export' => '내보내기(뷰 형식)',
