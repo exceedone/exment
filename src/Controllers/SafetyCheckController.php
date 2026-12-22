@@ -101,8 +101,14 @@ class SafetyCheckController extends AdminControllerBase
             return $collection;
         });
 
+        // the key in a query. Its name in the page (the column of the grid, the field of the filter) is the plain one: the key
+        // of a text without the search index has a COLLATE on a table with typed columns only, and a blank in the name of a
+        // field does not come back in the request
         $columnKey = function ($name) use ($eventTable) {
             return CustomColumn::getEloquent($name, $eventTable)->getQueryKey();
+        };
+        $columnName = function ($name) use ($eventTable, $columnKey) {
+            return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key(CustomColumn::getEloquent($name, $eventTable), true) ?? $columnKey($name);
         };
 
         // a table without the JSON copy of the single-valued columns: the key is the typed column, which the row does
@@ -112,7 +118,7 @@ class SafetyCheckController extends AdminControllerBase
             return $shadowless && $row instanceof CustomValue ? $row->getValue($name) : $value;
         };
 
-        $title = $grid->column($columnKey('title'), exmtrans('safety.col_title'));
+        $title = $grid->column($columnName('title'), exmtrans('safety.col_title'))->sortName($columnKey('title'));
         $title->sortable();
         if ($shadowless) {
             $title->display(function ($value, $column, CustomValue $row) use ($cell) {
@@ -121,21 +127,21 @@ class SafetyCheckController extends AdminControllerBase
         }
         // sortable() is typed Column|string in exment-admin-core, so a column
         // that also gets a display callback is kept in a variable.
-        $triggerType = $grid->column($columnKey('trigger_type'), exmtrans('safety.col_trigger_type'));
+        $triggerType = $grid->column($columnName('trigger_type'), exmtrans('safety.col_trigger_type'))->sortName($columnKey('trigger_type'));
         $triggerType->sortable();
         // the callback escapes the label itself, so the grid must not escape it again
         $triggerType->display(function ($value, $column, CustomValue $row) use ($cell) {
             $value = $cell($value, $row, 'trigger_type');
             return esc_html(exmtrans('safety.trigger_type_' . $value));
         })->escape(false);
-        $eventStatus = $grid->column($columnKey('event_status'), exmtrans('safety.col_event_status'));
+        $eventStatus = $grid->column($columnName('event_status'), exmtrans('safety.col_event_status'))->sortName($columnKey('event_status'));
         $eventStatus->sortable();
         $eventStatus->display(function ($value, $column, CustomValue $row) use ($cell) {
             $value = $cell($value, $row, 'event_status');
             $class = $value === SafetyCheckDefine::EVENT_CLOSED ? 'bg-secondary' : 'bg-success';
             return '<span class="badge ' . $class . '">' . esc_html(exmtrans('safety.event_status_' . $value)) . '</span>';
         })->escape(false);
-        $triggeredAt = $grid->column($columnKey('triggered_at'), exmtrans('safety.col_triggered_at'));
+        $triggeredAt = $grid->column($columnName('triggered_at'), exmtrans('safety.col_triggered_at'))->sortName($columnKey('triggered_at'));
         $triggeredAt->sortable();
         if ($shadowless) {
             $triggeredAt->display(function ($value, $column, CustomValue $row) use ($cell) {
@@ -183,15 +189,28 @@ class SafetyCheckController extends AdminControllerBase
             ));
         });
 
-        $grid->filter(function ($filter) use ($columnKey) {
+        $grid->filter(function ($filter) use ($columnKey, $columnName) {
             $filter->disableIdFilter();
-            $filter->like($columnKey('title'), exmtrans('safety.col_title'));
-            $filter->equal($columnKey('trigger_type'), exmtrans('safety.col_trigger_type'))->select([
+            $filterBy = function (string $name, string $operator) use ($filter, $columnKey, $columnName) {
+                $key = $columnKey($name);
+                $label = exmtrans('safety.col_' . $name);
+                if ($key === $columnName($name)) {
+                    return $filter->{$operator}($key, $label);
+                }
+                return $filter->where(function ($query) use ($key, $operator) {
+                    // $this is the filter here (Grid\Filter\Where binds the closure to itself)
+                    // @phpstan-ignore-next-line
+                    $input = $this->input;
+                    $operator === 'like' ? $query->where($key, 'like', '%' . $input . '%') : $query->where($key, $input);
+                }, $label, $columnName($name));
+            };
+            $filterBy('title', 'like');
+            $filterBy('trigger_type', 'equal')->select([
                 SafetyCheckDefine::TRIGGER_MANUAL   => exmtrans('safety.trigger_type_manual'),
                 SafetyCheckDefine::TRIGGER_DRILL    => exmtrans('safety.trigger_type_drill'),
                 SafetyCheckDefine::TRIGGER_JMA_AUTO => exmtrans('safety.trigger_type_jma_auto'),
             ]);
-            $filter->equal($columnKey('event_status'), exmtrans('safety.col_event_status'))->select([
+            $filterBy('event_status', 'equal')->select([
                 SafetyCheckDefine::EVENT_OPEN   => exmtrans('safety.event_status_open'),
                 SafetyCheckDefine::EVENT_CLOSED => exmtrans('safety.event_status_closed'),
             ]);

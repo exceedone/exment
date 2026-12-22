@@ -1377,7 +1377,8 @@ $(function () {
             if (v && typeof v === 'object') { $.each(v, function (k, x) { collect(x); }); }
         })(json.errors);
         if (messages.length) { return messages.join(' '); }
-        if (json.code != null && json.message) { return json.message; }
+        // also of a form that is too large (413, Exment::inputCutResponse)
+        if ((json.code != null || xhr.status === 413) && json.message) { return json.message; }
         return L.save_error;
     }
     function cardById(id) {
@@ -2215,7 +2216,8 @@ $(function () {
         }).fail(function (xhr) {
             $btn.prop('disabled', false).removeClass('disabled');
             var errors = xhr.responseJSON && xhr.responseJSON.errors;
-            if (errors) {
+            // none of a field: the whole form was refused (too large ...), and the message says why
+            if (errors && Object.keys(errors).length > 0) {
                 showFormErrors($form, errors);
                 return;
             }
