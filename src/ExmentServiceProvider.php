@@ -396,9 +396,6 @@ class ExmentServiceProvider extends ServiceProvider
             Services\Storage\PhysicalOnlyDefault::keepCopyInTests();
         }
 
-        // the prefixes of the URLs (.env) that collide: the site goes on, the log tells it (ISS03105)
-        Services\Site\RoutePrefixes::warnIfWrong();
-
         // the pages of the packs (contracts, sales, assets, people, expenses, general affairs): open to every user; each page
         // answers 404 while its feature is off and reads only the tables and rows the user may read
         foreach (['contracts', 'sales_board', 'asset_board', 'hr_board', 'expense_board', 'general_board'] as $endpoint) {
@@ -480,6 +477,9 @@ class ExmentServiceProvider extends ServiceProvider
         $this->bootApp();
         $this->bootSetting();
         $this->bootDatabase();
+        // the prefixes of the URLs (.env) that collide: the site goes on, the log tells it (ISS03105). It reads the
+        // cache, which may be the database: after Exment's connections are registered, and it never stops the boot
+        Services\Site\RoutePrefixes::warnIfWrong();
         $this->bootSchedule();
         $this->bootMeilisearch();
         // when the user signed in to the pages (SSO too): a user of SSO makes an API key only soon after
@@ -603,6 +603,12 @@ class ExmentServiceProvider extends ServiceProvider
     {
         parent::register();
         require_once(__DIR__ . '/Services/Helpers.php');
+
+        // Exment's connections (canConnection() and the rest) before anything can open one: a connection is made once
+        // for the process, so one opened before this (the cache of the "database" store, the session, a query of a
+        // provider or a plugin while the application boots) stays Illuminate's class, and every page and command
+        // that asks it canConnection() fails (rc24: CACHE_STORE=database and a wrong prefix)
+        $this->bootDatabase();
 
         // "throttle:10,1" counts an IPv6 address as its /64 (ISS02909)
         $this->app->bind(\Illuminate\Routing\Middleware\ThrottleRequests::class, Middleware\ThrottleRequests::class);
@@ -1149,6 +1155,38 @@ class ExmentServiceProvider extends ServiceProvider
         Connection::resolverFor('sqlsrv', function (...$parameters) {
             return new ExmentDatabase\SqlServerConnection(...$parameters);
         });
+        static::dropForeignConnections($this->app);
+    }
+
+    /**
+     * A connection opened before Exment's classes were registered (by another provider or a plugin while the
+     * application boots) is Illuminate's class for the rest of the process: it is closed, so that the next use opens
+     * Exment's one. Not one inside a transaction (it is left, and said in the log). Never stops the boot.
+     *
+     * @param \Illuminate\Contracts\Foundation\Application $app
+     */
+    public static function dropForeignConnections($app): void
+    {
+        try {
+            // only when the manager is already made: making it here would come before its extensions (register())
+            if (!$app->resolved('db')) {
+                return;
+            }
+            $manager = $app->make('db');
+            foreach ($manager->getConnections() as $name => $connection) {
+                if (!in_array($connection->getDriverName(), ['mysql', 'mariadb', 'sqlsrv'], true)
+                    || $connection instanceof ExmentDatabase\ConnectionInterface) {
+                    continue;
+                }
+                if ($connection->transactionLevel() > 0) {
+                    \Log::warning('[Exment] the database connection ' . $name . ' was opened before Exment registered its connections and is in a transaction: it is kept');
+                    continue;
+                }
+                $manager->purge($name);
+            }
+        } catch (\Throwable $e) {
+            // nothing to drop
+        }
     }
 
     /**
