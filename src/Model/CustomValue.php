@@ -270,6 +270,20 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The INSERT of a save has its typed columns (getAttributesForInsert): written as it is, not split again.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<static> $query
+     * @param array<string, mixed> $attributes
+     * @return void
+     */
+    protected function insertAndSetId(\Illuminate\Database\Eloquent\Builder $query, $attributes)
+    {
+        \Exceedone\Exment\Services\Storage\ValuePath::asItIs(function () use ($query, $attributes) {
+            parent::insertAndSetId($query, $attributes);
+        });
+    }
+
+    /**
      * The INSERT attributes, plus the dual-write projection of the `value` it writes.
      * Runs after the creating event and every listener, right before the statement.
      *

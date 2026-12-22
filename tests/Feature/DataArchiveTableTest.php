@@ -14,6 +14,7 @@ use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\ValuePath;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -155,9 +156,12 @@ class DataArchiveTableTest extends FeatureTestBase
         $db = getDBTableName($table);
         $ids = $this->oldRows($table, 3, false);
         // written out as MariaDB keeps it (json_encode), as MySQL gives it, and another text
-        DB::table($db)->where('id', $ids[0])->update(['value' => '{"text":"りんごとみかん"}']);
-        DB::table($db)->where('id', $ids[1])->update(['value' => json_encode(['text' => 'あおりんご'], JSON_UNESCAPED_UNICODE)]);
-        DB::table($db)->where('id', $ids[2])->update(['value' => json_encode(['text' => 'ばなな'])]);
+        // (the JSON as it is given: on a table in typed columns only, a write that leaves out the other columns is refused)
+        ValuePath::asItIs(function () use ($db, $ids) {
+            DB::table($db)->where('id', $ids[0])->update(['value' => '{"text":"りんごとみかん"}']);
+            DB::table($db)->where('id', $ids[1])->update(['value' => json_encode(['text' => 'あおりんご'], JSON_UNESCAPED_UNICODE)]);
+            DB::table($db)->where('id', $ids[2])->update(['value' => json_encode(['text' => 'ばなな'])]);
+        });
         $original = DB::table($db)->whereIn('id', $ids)->orderBy('id')->pluck('value', 'id')->all();
 
         TableRows::savePolicy($table, ['date_column' => 'updated_at', 'older_days' => 0, 'trash_days' => 30]);

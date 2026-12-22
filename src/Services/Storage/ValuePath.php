@@ -423,7 +423,7 @@ final class ValuePath
      * value that cannot be written so goes to the JSON as before; the check of the conversion finds it.
      *
      * @param array<mixed> $values
-     * @return array{0: CustomTable, 1: array<string, mixed>}|null
+     * @return array{0: CustomTable, 1: array<string, mixed>, 2: \Closure|null}|null the third: to run before the write (write())
      * @throws StorageConversionException a value that cannot be written so
      */
     public static function update(Builder $query, array $values): ?array
@@ -472,6 +472,11 @@ final class ValuePath
         if ($table === null) {
             return static::updateWhole($query, $values);
         }
+        foreach (array_keys($values) as $key) {
+            if ($key === 'value' || (is_string($key) && str_ends_with($key, '.value'))) {
+                throw static::refusedWhole($table, 'one update gives the whole value and a column of it.');
+            }
+        }
         $grammar = $query->getGrammar();
         foreach ($rows as ['path' => $path, 'set' => $set, 'remove' => $remove]) {
             $original = $grammar->wrap($path->originalKey());
@@ -492,23 +497,113 @@ final class ValuePath
                 $out = [$path->key('value') => static::sql("json_remove($json, " . implode(', ', $remove) . ')')] + $out;
             }
         }
-        return [$table, $out];
+        return [$table, $out, null];
     }
 
     /**
-     * An update with the whole `value` as a JSON text: split into the typed columns and the JSON that stays.
+     * An update with the whole `value` as a JSON text (or an array, which Laravel writes as one): split into the typed
+     * columns and the JSON that stays.
+     *
+     * On a table without the copy, the `value` a plugin reads with DB::table() does not hold the single-valued columns.
+     * Read, one key changed and written back whole, it would empty every other column: such an update is refused when a
+     * column it leaves out holds a value in one of its rows (assertNothingLost()). A null in the JSON empties a column.
      *
      * @param array<mixed> $values
-     * @return array{0: CustomTable, 1: array<string, mixed>}|null
+     * @return array{0: CustomTable, 1: array<string, mixed>, 2: \Closure|null}|null
      */
     private static function updateWhole(Builder $query, array $values): ?array
     {
-        if (!is_string($values['value'] ?? null)) {
-            return null;
+        foreach ($values as $key => $given) {
+            if ($key !== 'value' && !(is_string($key) && str_ends_with($key, '.value'))) {
+                continue;
+            }
+            $qualifier = $key === 'value' ? null : str_replace('`', '', substr($key, 0, -6));
+            $table = static::tableOf($qualifier, [$query], fn (string $dbTable) => static::withTypedColumns($dbTable));
+            if ($table === null || !static::enabled() || StorageBulkWrite::isRunning($table) || TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
+                return null;
+            }
+            $of = $qualifier === null ? '' : $qualifier . '.';
+            if ($given instanceof Expression || $given instanceof \Illuminate\Contracts\Database\Query\Builder) {
+                throw static::refusedWhole($table, 'the whole value is an SQL expression, which cannot be split into the columns.');
+            }
+            $given = $given instanceof \Illuminate\Support\Collection ? $given->all() : $given;
+            $json = is_array($given) ? strval(json_encode($given)) : $given;
+            if (!is_string($json)) {
+                return null;
+            }
+            $row = ['value' => $json];
+            foreach ([PhysicalNaming::VALUE_ORIGINAL => true] + array_flip(array_column(Projection::plan($table), 0)) as $name => $ignored) {
+                if (array_key_exists($of . $name, $values)) {
+                    $row[$name] = $values[$of . $name];
+                }
+            }
+            // a statement of a save: the typed columns are in it (a whole row written back has its id too)
+            if (array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row) && !ShadowlessQuery::appliesTo($table) && !array_key_exists($of . 'id', $values)) {
+                return null;
+            }
+            $split = static::splitRows($table, [$row]);
+            if ($split === null) {
+                return null;
+            }
+            $out = $values;
+            foreach ($split[0] as $name => $cell) {
+                $out[$of . $name] = $cell;
+            }
+            $check = ShadowlessQuery::appliesTo($table) && !array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)
+                ? fn () => static::assertNothingLost($query, $table, $of, Projection::decode($json) ?? []) : null;
+            return [$table, $out, $check];
         }
-        /** @var array<string, mixed> $values */
-        $split = static::insert($query, [$values]);
-        return $split === null ? null : [$split[0], $split[1][0]];
+        return null;
+    }
+
+    /**
+     * Refuse an update with a whole `value` that leaves out a column holding a value in one of its rows. The rows are
+     * looked at with the conditions of the update, locked, in its transaction (write()); a limit is not looked at.
+     *
+     * @param array<string, mixed> $given
+     */
+    private static function assertNothingLost(Builder $query, CustomTable $table, string $of, array $given): void
+    {
+        $missing = [];
+        foreach (Projection::plan($table) as [$pcol, $name]) {
+            if (!array_key_exists($name, $given)) {
+                $missing[$name] = $pcol;
+            }
+        }
+        if (count($missing) === 0) {
+            return;
+        }
+        $names = static::namesOf($query);
+        $of = $of !== '' ? $of : ($names[0][0] ?? getDBTableName($table)) . '.';
+        $grammar = $query->getGrammar();
+        $original = $grammar->wrap($of . PhysicalNaming::VALUE_ORIGINAL);
+        $rows = clone $query;
+        $rows->orders = null;
+        $rows->limit = null;
+        $rows->offset = null;
+        $rows->setBindings([], 'order');
+        $rows->where(function ($any) use ($missing, $of, $original) {
+            foreach ($missing as $name => $pcol) {
+                $any->orWhereNotNull($of . $pcol);
+            }
+            // a value its typed column cannot hold
+            $any->orWhereRaw("json_length($original) > 0");
+        });
+        $columns = array_merge([$of . 'id', $of . PhysicalNaming::VALUE_ORIGINAL], array_map(fn ($pcol) => $of . $pcol, array_values($missing)));
+        foreach ($rows->lockForUpdate()->select($columns)->lazyById(500, $of . 'id', 'id') as $row) {
+            $row = (array)$row;
+            $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
+            $lost = array_keys(array_filter($missing, fn ($pcol, $name) => $row[$pcol] !== null || array_key_exists($name, $kept), ARRAY_FILTER_USE_BOTH));
+            if (count($lost) > 0) {
+                throw static::refusedWhole($table, 'the JSON leaves out ' . implode(', ', $lost) . ", which would be emptied (row {$row['id']}). The value read from this table does not contain these columns.");
+            }
+        }
+    }
+
+    private static function refusedWhole(CustomTable $table, string $reason): StorageConversionException
+    {
+        return new StorageConversionException("write refused: value of the table {$table->table_name}: $reason"
+            . " Write the changed column alone, update(['value->column' => ...]), or use getValueModel(id)->setValue('column', ...)->save(). A null in the JSON empties a column.", ['table' => (string)$table->table_name]);
     }
 
     /**
@@ -583,10 +678,9 @@ final class ValuePath
      */
     public static function insert(Builder $query, array $rows): ?array
     {
-        // the writes of Exment give value_original: they are split already
         $first = reset($rows);
         if (self::$asItIs || !is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first)
-            || !array_key_exists('value', $first) || array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $first) || !static::enabled()) {
+            || !array_key_exists('value', $first) || !static::enabled()) {
             return null;
         }
         $table = static::withTypedColumns($query->from);
@@ -594,6 +688,27 @@ final class ValuePath
         if ($table === null || StorageBulkWrite::isRunning($table) || TableStorage::fromModel($table)->state() === StorageState::REHYDRATING) {
             return null;
         }
+        foreach ($rows as $row) {
+            if (($row['value'] ?? null) instanceof Expression) {
+                throw static::refusedWhole($table, 'the whole value is an SQL expression, which cannot be split into the columns.');
+            }
+        }
+        $split = static::splitRows($table, $rows);
+        return $split === null ? null : [$table, $split];
+    }
+
+    /**
+     * The rows with `value` split into the typed columns and the JSON that stays, or null when there is nothing to do.
+     *
+     * A row read whole (`select *`) and put back or copied has its typed columns: without the JSON copy they stay, but
+     * for the ones its JSON names (changed by the caller); with the copy, the JSON says every value.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>|null
+     */
+    private static function splitRows(CustomTable $table, array $rows): ?array
+    {
+        $dbTable = getDBTableName($table);
         $names = array_flip(array_column(Projection::plan($table), 1));
         $values = [];
         $found = false;
@@ -603,6 +718,10 @@ final class ValuePath
                 return null;
             }
             $values[$i] = Projection::decode($value);
+            // no JSON at all: the database refuses it
+            if ($values[$i] === null && $value !== null && trim($value) !== 'null') {
+                return null;
+            }
             $typed = array_intersect_key($values[$i] ?? [], $names);
             $found = $found || count($typed) > 0;
             foreach ($typed as $name => $cell) {
@@ -616,13 +735,66 @@ final class ValuePath
         }
         $out = [];
         foreach ($rows as $i => $row) {
-            $stored = StorageBulkWrite::storedColumns($table, $query->from, $values[$i]);
+            $stored = StorageBulkWrite::storedColumns($table, $dbTable, $values[$i]);
             if ($copy) {
                 unset($stored['value']);
+            } elseif (array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $row)) {
+                $stored = static::overWholeRow($table, $row, $values[$i] ?? [], $stored);
             }
             $out[$i] = array_merge($row, $stored);
         }
-        return [$table, $out];
+        return $out;
+    }
+
+    /**
+     * What to store for a row that brings its typed columns and value_original: the cells its JSON names from the JSON,
+     * the others as the row has them.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $given
+     * @param array<string, mixed> $stored StorageBulkWrite::storedColumns() of $given
+     * @return array<string, mixed>
+     */
+    private static function overWholeRow(CustomTable $table, array $row, array $given, array $stored): array
+    {
+        $original = Projection::decode($stored[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
+        $kept = Projection::decode($row[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [];
+        foreach (Projection::plan($table) as [$pcol, $name]) {
+            if (array_key_exists($name, $given)) {
+                continue;
+            }
+            unset($stored[$pcol]);
+            if (array_key_exists($name, $kept)) {
+                $original[$name] = $kept[$name];
+            }
+        }
+        $stored[PhysicalNaming::VALUE_ORIGINAL] = count($original) === 0 ? null : json_encode($original);
+        return $stored;
+    }
+
+    /**
+     * Refuse an upsert that gives single-valued columns in the whole `value` of a table with typed columns.
+     *
+     * @param array<mixed> $values one row, or a list of rows
+     * @throws StorageConversionException
+     */
+    public static function assertUpsert(Builder $query, array $values): void
+    {
+        $rows = is_array(reset($values)) ? $values : [$values];
+        if (self::$asItIs || !is_string($query->from) || !array_key_exists('value', (array)reset($rows)) || !static::enabled()) {
+            return;
+        }
+        $table = static::withTypedColumns($query->from);
+        if ($table === null || StorageBulkWrite::isRunning($table)) {
+            return;
+        }
+        $names = array_flip(array_column(Projection::plan($table), 1));
+        foreach ($rows as $row) {
+            $value = ((array)$row)['value'] ?? null;
+            if ($value instanceof Expression || count(array_intersect_key(is_string($value) ? (Projection::decode($value) ?? []) : [], $names)) > 0) {
+                throw static::refusedWhole($table, 'an upsert cannot write the columns of it: use updateOrInsert() with value->column, or insert() and update().');
+            }
+        }
     }
 
     /**
@@ -631,20 +803,24 @@ final class ValuePath
      *
      * @param \Closure $asGiven the write as the caller gave it
      * @param \Closure $translated the write to the typed columns
+     * @param \Closure|null $check runs before it, in its transaction; throws to refuse the write
      * @return mixed
      */
-    public static function write(CustomTable $table, \Closure $asGiven, \Closure $translated)
+    public static function write(CustomTable $table, \Closure $asGiven, \Closure $translated, ?\Closure $check = null)
     {
         $withoutCopy = ShadowlessQuery::appliesTo($table);
         // the first closure runs for a table that is JSON now, and for one that keeps the copy: said by the check
         $write = (object)['statement' => $asGiven];
         return StorageBulkWrite::run(getDBTableName($table), function () use ($write) {
             return ($write->statement)();
-        }, function (CustomTable $table) use ($withoutCopy, $write, $translated) {
+        }, function (CustomTable $table) use ($withoutCopy, $write, $translated, $check) {
             if (StorageBulkWrite::writesWithoutShadow($table) !== $withoutCopy) {
                 throw new StorageConversionException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => $table->table_name]);
             }
             $write->statement = $translated;
+            if ($check !== null) {
+                $check();
+            }
         }, function () {
         }, $translated);
     }
