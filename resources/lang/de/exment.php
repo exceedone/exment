@@ -2920,6 +2920,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_column' => [
+        'storage_multiple_change_refused' => 'Die Spalte ":column" enthält bereits Daten, daher kann „Mehrfachauswahl zulassen“ nicht geändert werden. Bitte legen Sie eine neue Spalte an und übertragen Sie die Daten.',
         'storage_type_change_refused' => 'Der Typ der Spalte ":column" kann in einer Tabelle mit physischen Spalten nicht geändert werden (:old → :new).',
         'storage_type_change_refused_import' => 'Auch nichts anderes aus der Vorlage wurde importiert (nichts wurde geändert).',
         'column_type_not_allowed' => 'Mit diesem Spaltentyp kann keine neue Spalte angelegt werden (Spaltentypen von Plugins nur, wenn „Spaltentypen (Plugins)“ in der Funktionsverwaltung aktiv ist).',

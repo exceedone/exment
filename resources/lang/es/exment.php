@@ -2920,6 +2920,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     'custom_column' => [
+        'storage_multiple_change_refused' => 'La columna ":column" ya tiene datos, por lo que no se puede cambiar "Permitir selección múltiple". Cree una columna nueva y pase los datos a ella.',
         'storage_type_change_refused' => 'El tipo de la columna ":column" no puede cambiar en una tabla con columnas físicas (:old → :new).',
         'storage_type_change_refused_import' => 'Tampoco se importó nada más de la plantilla (no se cambió nada).',
         'column_type_not_allowed' => 'No se puede crear una columna nueva de este tipo (los tipos de columna de los plugins solo cuando «Tipos de columna (plugins)» está activado en la gestión de funciones).',

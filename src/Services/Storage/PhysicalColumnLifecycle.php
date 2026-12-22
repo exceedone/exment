@@ -140,7 +140,10 @@ final class PhysicalColumnLifecycle
             return;
         }
         if ($this->holdsValues($table, (string)$column->column_name)) {
-            throw new StorageConversionException('column change refused: the column holds values, so single-valued <-> multi-valued is not possible (the data would have to move between the typed column and a JSON list)', ['column' => $column->column_name]);
+            // the data would have to move between the typed column and a JSON list. No details: the screen shows the message
+            throw new StorageConversionException(strval(exmtrans('custom_column.storage_multiple_change_refused', [
+                'column' => strval($column->column_view_name ?: $column->column_name),
+            ])));
         }
         if ($isMulti) {
             // single -> multi: the typed column is no longer written; dropped after the metadata is saved

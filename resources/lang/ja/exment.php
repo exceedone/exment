@@ -3014,6 +3014,7 @@ IPアドレス: :ip
     ],
     
     'custom_column' => [
+        'storage_multiple_change_refused' => '列「:column」にはすでにデータがあるので、「複数選択を許可する」は変えられません。新しい列を作り、データを移してください。',
         'storage_type_change_refused' => '列「:column」の種類は、物理列のテーブルでは変えられません（:old → :new）。',
         'storage_type_change_refused_import' => 'テンプレートのほかの内容も取りこんでいません（何も変えていません）。',
         'column_type_not_allowed' => 'この列の種類では、新しい列を作れません（プラグインの列の種類は、機能の管理で「列の種類（プラグイン）」を使うにしたときだけ作れます）。',

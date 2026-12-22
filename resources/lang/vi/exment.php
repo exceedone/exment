@@ -2920,6 +2920,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_column' => [
+        'storage_multiple_change_refused' => 'Cột ":column" đã có dữ liệu nên không thể thay đổi "Cho phép chọn nhiều". Vui lòng tạo cột mới và chuyển dữ liệu sang cột đó.',
         'storage_type_change_refused' => 'Không thể đổi loại của cột ":column" ở bảng lưu bằng cột vật lý (:old → :new).',
         'storage_type_change_refused_import' => 'Các nội dung khác của mẫu cũng chưa được nhập (chưa có gì thay đổi).',
         'column_type_not_allowed' => 'Không thể tạo cột mới với loại cột này (loại cột của plugin chỉ tạo được khi bật "Loại cột (plugin)" trong quản lý chức năng).',

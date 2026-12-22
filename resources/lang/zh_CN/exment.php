@@ -2920,6 +2920,7 @@ IP 地址: :ip
         ],
     ],
     'custom_column' => [
+        'storage_multiple_change_refused' => '列“:column”中已有数据，因此不能更改“允许多选”。请新建一列，并将数据移到该列。',
         'storage_type_change_refused' => '在以物理列存储的表中，不能更改列“:column”的类型（:old → :new）。',
         'storage_type_change_refused_import' => '模板的其他内容也未导入（未做任何更改）。',
         'column_type_not_allowed' => '无法用此列类型创建新列（插件的列类型仅在功能管理中开启“列类型（插件）”时才能创建）。',
