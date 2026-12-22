@@ -130,24 +130,52 @@ test('after "cancel" the form is sent', options, async () => {
     assert.equal(p.request, undefined, 'nothing is deleted');
 });
 
-test('while the server deletes the file the form is not sent, after it (or after an error) it is', options, async () => {
-    for (const end of ['resolve', 'reject']) {
-        const $ = await page(field('a', false, ['f1', 'f2']));
+const data = ($) => { $('#a').attr('data-file-deleting', 'wait a moment'); $.toasts = []; $('form')[0].ownerDocument.defaultView.toastr = { warning: (m) => $.toasts.push(m) }; };
+const submit = ($) => { const w = $('form')[0].ownerDocument.defaultView; $('form')[0].dispatchEvent(new w.Event('submit', { bubbles: true, cancelable: true })); };
+
+test('while a file is deleted the form is not sent and the page says why; after the file has gone it is', options, async () => {
+    const $ = await page(field('a', false, ['f1', 'f2']));
+    data($);
+    const p = plugin($, 'a');
+    submit($);
+    assert.deepEqual($.toasts, []);
+    p.click();
+    await wait(20);
+    p.confirm();
+    await wait(20);
+    assert.equal(p.started, true, 'the request goes out');
+    assert.equal(p.stops(), true);
+    submit($);
+    assert.deepEqual($.toasts, ['wait a moment'], 'once, although the script was loaded twice');
+    const first = p.request;
+    // the button of the second file, answered with "cancel", while the first one runs
+    p.click();
+    await wait(20);
+    assert.equal(p.stops(), true);
+    first.resolve({ result: true });
+    await wait(20);
+    assert.equal(p.stops(), true, 'the picture fades: "required" and the updated time are not there yet');
+    $('#a').trigger($.Event('filedeleted'), ['another', {}, {}]);
+    await wait(20);
+    assert.equal(p.stops(), true, 'the event of another file');
+    $('#a').trigger($.Event('filedeleted'), ['uuid', {}, {}]);
+    await wait(20);
+    assert.equal(p.stops(), false);
+    submit($);
+    assert.equal($.toasts.length, 1);
+});
+
+test('a deletion that failed lets the form go at once, one without its event after 3 seconds', options, async () => {
+    for (const [answer, ms, stops] of [[(r) => r.reject({ status: 500 }), 20, false], [(r) => r.resolve({ error: 'x' }), 20, false], [(r) => r.resolve({ result: true }), 2000, true], [(r) => r.resolve({ result: true }), 3200, false]]) {
+        const $ = await page(field('a', false, ['f1']));
         const p = plugin($, 'a');
         p.click();
         await wait(20);
         p.confirm();
         await wait(20);
-        assert.equal(p.started, true, 'the request goes out');
-        assert.equal(p.stops(), true);
-        const first = p.request;
-        // the button of the second file, answered with "cancel", while the first one runs
-        p.click();
-        await wait(20);
-        assert.equal(p.stops(), true);
-        first[end]({});
-        await wait(20);
-        assert.equal(p.stops(), false);
+        answer(p.request);
+        await wait(ms);
+        assert.equal(p.stops(), stops);
     }
 });
 

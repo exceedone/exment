@@ -154,6 +154,8 @@ class File extends CustomItem
         // set file options
         $fileOption = File::getFileOptions($this->custom_column, $this->id);
         $field->options($fileOption)->removable();
+        // what file-required.js says when the form is sent while a file is being deleted
+        $field->attribute(['data-file-deleting' => exmtrans('custom_value.help.file_deleting')]);
         $field->help(array_get($fileOption, 'maxFileSizeHelp'));
 
         // Paste a screenshot into this column instead of saving it to disk first.
