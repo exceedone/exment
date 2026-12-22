@@ -19,6 +19,8 @@ namespace Exment {
         public static setCalcEvent = (datalist, columns = [], notEnded = '') => {
             CalcEvent.calcDataList = datalist;
             CalcEvent.failed = {};
+            CalcEvent.calculating = {};
+            WebApi.forgetWaiting();
             CalcEvent.notEnded = notEnded;
             CalcEvent.setHoldSubmit();
 
@@ -106,15 +108,17 @@ namespace Exment {
                 return;
             }
             const key = CalcEvent.columnKey(calc_formula.target_block, calc_formula.target_column);
-            CalcEvent.calculating[key] = (CalcEvent.calculating[key] || 0) + 1;
+            // of this form: another one may be shown when the answer comes (setCalcEvent)
+            const { calculating, failed } = CalcEvent;
+            calculating[key] = (calculating[key] || 0) + 1;
             try {
                 await WebApi.track(CalcEvent.calculate(calc_formula, $trigger, columns));
-                delete CalcEvent.failed[key];
+                delete failed[key];
             } catch (e) {
-                CalcEvent.failed[key] = true;
+                failed[key] = true;
                 throw e;
             } finally {
-                CalcEvent.calculating[key]--;
+                calculating[key]--;
             }
         }
 

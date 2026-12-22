@@ -21,17 +21,19 @@ var Exment;
                 return;
             }
             const key = _a.columnKey(calc_formula.target_block, calc_formula.target_column);
-            _a.calculating[key] = (_a.calculating[key] || 0) + 1;
+            // of this form: another one may be shown when the answer comes (setCalcEvent)
+            const { calculating, failed } = _a;
+            calculating[key] = (calculating[key] || 0) + 1;
             try {
                 await Exment.WebApi.track(_a.calculate(calc_formula, $trigger, columns));
-                delete _a.failed[key];
+                delete failed[key];
             }
             catch (e) {
-                _a.failed[key] = true;
+                failed[key] = true;
                 throw e;
             }
             finally {
-                _a.calculating[key]--;
+                calculating[key]--;
             }
         }
         /**
@@ -398,6 +400,8 @@ var Exment;
     CalcEvent.setCalcEvent = (datalist, columns = [], notEnded = '') => {
         _a.calcDataList = datalist;
         _a.failed = {};
+        _a.calculating = {};
+        Exment.WebApi.forgetWaiting();
         _a.notEnded = notEnded;
         _a.setHoldSubmit();
         // reset calc event

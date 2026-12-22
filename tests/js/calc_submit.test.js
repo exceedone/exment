@@ -121,6 +121,32 @@ test('no answer: the user is told when a number is saved as sent, and the next p
     assert.equal(p.sent.length, 1);
 });
 
+test('a request of the form before that never ends does not hold the next form', { skip }, async () => {
+    let answer = () => new Promise(() => {});
+    const p = page(() => answer(), { byServer: false });
+    p.type('6');
+    p.save();
+    // another form is shown (PJAX) while the first one waits
+    p.window.document.getElementById('f').outerHTML = '<form id="f"><input class="qty"><input class="product" value="1"><input class="amount" value="100"><input class="total" value="100"><button type="submit" id="save">Save</button></form>';
+    p.Exment.CalcEvent.setCalcEvent(formulas(false), [], 'not ended');
+    p.save();
+    assert.equal(p.sent.length, 1);
+
+    // and its own calculation is waited for; a late answer of the form before changes nothing
+    let late;
+    answer = () => new Promise((resolve) => { late = resolve; });
+    p.type('5');
+    p.Exment.CalcEvent.setCalcEvent(formulas(false), [], 'not ended');
+    answer = later(100);
+    p.type('6');
+    late({ value: { price: 1 } });
+    await sleep(30);
+    p.save();
+    assert.equal(p.sent.length, 1);
+    await sleep(250);
+    assert.deepEqual([p.sent.length, p.sent[1].total, p.told], [2, '600', []]);
+});
+
 for (const [name, answer] of [['an error answer', () => Promise.reject(new Error('500'))], ['a js error', () => Promise.resolve({ get value() { throw new Error('x'); } })]]) {
     test(name + ': sent, or the user is told first', { skip }, async () => {
         const server = page(answer);
