@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Carbon\Carbon;
 use Exceedone\Exment\Console\UpdateCommand;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FileType;
@@ -12,14 +13,20 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewColumn;
+use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Middleware\LogOperation;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataArchive\ArchiveStore;
+use Exceedone\Exment\Services\DataArchive\DataArchiver;
+use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
+use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
+use Exceedone\Exment\Services\Encryption\PlainValues;
 use Exceedone\Exment\Services\LogManagement\LogPrivacy;
 use Exceedone\Exment\Services\Notify\JsonWebhook;
 use Exceedone\Exment\Services\TrashPurge;
@@ -368,6 +375,90 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $this->assertStringContainsString(static::SECRET, $row($other)['input'], 'a column of the same name of another table');
     }
 
+    /** an update looks again when there is something new to find: another column, other rows; a large table once a version */
+    public function testTheUpdateRemembersThatItLooked(): void
+    {
+        $this->command('exment:encrypt-column', ['--all' => true])->run();
+        PlainValues::forgetChecked();
+        $this->assertTrue(PlainValues::updateLooks());
+        $this->update();
+        $mark = System::encrypted_values_checked();
+        $this->assertNotEmpty($mark);
+        // the tables of the test are small: it looks all the same, and finds what a program wrote
+        $this->assertTrue(PlainValues::updateLooks());
+        $this->plainRecord();
+        $this->assertStringContainsString('.text: 1 rows', $this->update());
+        // the mark is of the columns too
+        $this->encrypted(false);
+        $column = $this->column('email');
+        $column->setOption('encrypted', '1');
+        $column->save();
+        System::clearCache();
+        System::clearRequestSession();
+        PlainValues::rememberChecked();
+        $this->assertNotSame($mark, System::encrypted_values_checked());
+        PlainValues::forgetChecked();
+        $this->assertEmpty(System::encrypted_values_checked());
+    }
+
+    /** the rows of an archive come back encrypted */
+    public function testTheRowsOfAnArchiveComeBackEncrypted(): void
+    {
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        DataArchive::forgetTableExists();
+        System::data_archive_driver(ArchiveStore::DRIVER_LOCAL);
+        TableRows::savePolicy($table, ['date_column' => 'updated_at', 'older_days' => 0, 'trash_days' => 30]);
+        System::clearCache();
+        $db = getDBTableName($table);
+        $model = $table->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $model);
+        $model->setValue('text', static::SECRET)->save();
+        DB::table($db)->where('id', $model->id)->update(['updated_at' => '2001-06-01 10:00:00']);
+        $archive = DataArchiver::archive(TableRows::keyOf($table), Carbon::parse('2002-01-01'), 1, 1);
+        try {
+            $this->assertSame(0, DB::table($db)->where('id', $model->id)->count());
+            $column = CustomColumn::getEloquent('text', $table);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            $column->setOption('encrypted', '1');
+            $column->save();
+            System::clearCache();
+            System::clearRequestSession();
+
+            $this->assertSame(1, DataArchiver::restore($archive, 1));
+            $this->assertCount(1, $this->ciphers((array)DB::table($db)->where('id', $model->id)->first()));
+
+            // without a key the rows come back all the same
+            DB::table($db)->where('id', $model->id)->delete();
+            $this->keys('');
+            $this->assertSame(1, DataArchiver::restore($archive, 1));
+            $this->assertSame(1, DB::table($db)->where('id', $model->id)->count());
+        } finally {
+            ArchiveStore::delete(strval($archive->disk), strval($archive->path));
+        }
+    }
+
+    /** a save between the reading and the writing of the command is not lost */
+    public function testASaveDuringTheRepairIsNotLost(): void
+    {
+        $this->command('exment:encrypt-column', ['--all' => true])->run();
+        $record = $this->plainRecord();
+        $db = getDBTableName($this->table());
+        $saved = false;
+        DB::listen(function ($query) use (&$saved, $record, $db) {
+            // the rows were read for the conversion
+            if (!$saved && str_contains($query->sql, $db) && str_contains($query->sql, 'value') && str_contains($query->sql, 'order by')) {
+                $saved = true;
+                $this->find($record)->setValue(['text' => static::OTHER, 'integer' => 77])->save();
+            }
+        });
+        ColumnConverter::all($this->table(), 'text', true);
+        $this->assertTrue($saved);
+        $found = $this->find($record);
+        $this->assertSame([static::OTHER, 77], [$found->getValue('text'), intval($found->getValue('integer'))]);
+        $this->assertCount(1, $this->stored($record));
+    }
+
     /** with a key that is not the one of the values, nothing is written */
     public function testAnotherKeyChangesNothing(): void
     {
@@ -453,6 +544,11 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $payload = JsonWebhook::payload('1', null, ['webhook_columns' => [$this->column('text')->id, $this->column('integer')->id]], $record, $this->table(), [], null, null);
         $this->assertSame('****5678', ((array)$payload['record']['values'])['text']);
         $this->assertEquals(1, ((array)$payload['record']['values'])['integer']);
+
+        // empty: nothing to mask
+        $empty = $this->record(['text' => null]);
+        $payload = JsonWebhook::payload('1', null, ['webhook_columns' => [$this->column('text')->id]], $empty, $this->table(), [], null, null);
+        $this->assertNull(((array)$payload['record']['values'])['text']);
 
         LogPrivacy::$storeInput = true;
         try {

@@ -51,35 +51,41 @@ class ColumnConverter
                 }
                 return static::convertJson($stored, $column, $encrypt, $result, $onlyPlain);
             };
-            $changed = [];
+            $ids = [];
             foreach ($rows as $row) {
                 $result['after'] = intval($row->id);
                 if ($convert($row, $result) !== null) {
-                    $changed[] = intval($row->id);
+                    $ids[] = intval($row->id);
                 }
             }
-            static::write($dbTable, $select, $changed, $convert, function (array $changed) use ($dbTable, $column) {
+            if (count($ids) > 0) {
                 // A table that is converted to typed columns (hybrid storage) keeps the value in its typed
                 // column and in value_original too: the part is written under the storage write protocol, and
                 // the typed column of each row follows its JSON, else the plain value stays there after the
                 // column is encrypted (ISS00064 H-06). A JSON table: the same statements as before.
+                // The rows are locked in the statement, after the row of the table (StorageWriteGate): the order of a save.
+                /** @var array<int, string> $changed */
+                $changed = [];
                 \Exceedone\Exment\Services\Storage\StorageBulkWrite::run(
                     $dbTable,
-                    function () use ($dbTable, $changed) {
-                        foreach ($changed as $id => $json) {
-                            \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
-                        }
-                        return true;
+                    function () use ($dbTable, $select, $ids, $convert, &$changed) {
+                        return \DB::transaction(function () use ($dbTable, $select, $ids, $convert, &$changed) {
+                            $changed = static::locked($dbTable, $select, $ids, $convert);
+                            foreach ($changed as $id => $json) {
+                                \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
+                            }
+                            return true;
+                        });
                     },
                     null,
-                    function ($storageTable) use ($dbTable, $changed, $column) {
+                    function ($storageTable) use ($dbTable, &$changed, $column) {
                         foreach (array_keys($changed) as $id) {
                             \Exceedone\Exment\Services\Storage\StorageBulkWrite::projectKey($storageTable, $dbTable, $id, $column);
                         }
                     },
-                    function ($storageTable) use ($dbTable, $changed, $column) {
+                    function ($storageTable) use ($dbTable, $select, $ids, $convert, $column) {
                         // no JSON copy (CLEANED): the converted value goes to the typed column of a single-valued column
-                        foreach ($changed as $id => $json) {
+                        foreach (static::locked($dbTable, $select, $ids, $convert) as $id => $json) {
                             $values = json_decode($json, true);
                             \Exceedone\Exment\Services\Storage\StorageBulkWrite::writeKey($storageTable, $dbTable, $id, $column, is_array($values) ? ($values[$column] ?? null) : null, function () use ($dbTable, $id, $json) {
                                 return \DB::table($dbTable)->where('id', $id)->update(['value' => $json]);
@@ -88,7 +94,7 @@ class ColumnConverter
                         return true;
                     }
                 );
-            });
+            }
             if (count($rows) < $limit) {
                 // the rows are done: the revisions next
                 $result['phase'] = static::PHASE_REVISIONS;
@@ -118,31 +124,24 @@ class ColumnConverter
     }
 
     /**
-     * Convert the rows that need it, locked and read again: a save made since they were read is not lost.
+     * The rows to convert, locked and read again: a save made since they were read is not lost. Inside a transaction.
      *
      * @param array<int, string> $select
      * @param array<int, int> $ids
      * @param \Closure $convert the json of a row, null: nothing to do
-     * @param \Closure(array<int, string>): void $write id => json
+     * @return array<int, string> id => json
      */
-    protected static function write(string $dbTable, array $select, array $ids, \Closure $convert, \Closure $write): void
+    protected static function locked(string $dbTable, array $select, array $ids, \Closure $convert): array
     {
-        if (count($ids) === 0) {
-            return;
+        $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+        $changed = [];
+        foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
+            $json = $convert($row, $counted);
+            if (isset($json)) {
+                $changed[intval($row->id)] = $json;
+            }
         }
-        \DB::transaction(function () use ($dbTable, $select, $ids, $convert, $write) {
-            $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
-            $changed = [];
-            foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
-                $json = $convert($row, $counted);
-                if (isset($json)) {
-                    $changed[intval($row->id)] = $json;
-                }
-            }
-            if (count($changed) > 0) {
-                $write($changed);
-            }
-        });
+        return $changed;
     }
 
     /**

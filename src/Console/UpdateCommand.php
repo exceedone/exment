@@ -277,11 +277,12 @@ class UpdateCommand extends Command
         }
         $byHand = 'php artisan exment:encrypt-column --all';
         try {
-            if (count(PlainValues::tables()) === 0) {
+            if (count(PlainValues::tables()) === 0 || !PlainValues::updateLooks()) {
                 return;
             }
             DataKeys::reset();
             $found = PlainValues::run(null, null, true);
+            PlainValues::rememberChecked();
             if (count($found) === 0) {
                 return;
             }

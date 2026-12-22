@@ -20,6 +20,9 @@ class StorageEncryptedEveryWriteTest extends FeatureTestBase
 {
     use TablesOfEveryStorage;
 
+    /** @var array<int, CustomTable> */
+    private array $made = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -30,6 +33,11 @@ class StorageEncryptedEveryWriteTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        // the tables stay (made with DDL): no value of the key of this test in them, another test looks for the keys in use
+        foreach ($this->made as $table) {
+            DB::table(getDBTableName($table))->delete();
+            DB::table('revisions')->where('revisionable_type', $table->table_name)->delete();
+        }
         config(['exment.data_encryption_keys' => '']);
         DataKeys::reset();
         parent::tearDown();
@@ -43,6 +51,7 @@ class StorageEncryptedEveryWriteTest extends FeatureTestBase
             ['mail', ColumnType::EMAIL, ['encrypted' => '1']],
             ['amount', ColumnType::DECIMAL, ['decimal_digit' => '5']],
         ]);
+        $this->made[] = $table;
         $this->newRow($table)->save();
         return $table;
     }
