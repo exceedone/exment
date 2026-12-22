@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Console\UpdateCommand;
+use Exceedone\Exment\Services\Update\SiteUpgrade;
 use Illuminate\Testing\PendingCommand;
 
 /**
@@ -42,6 +43,16 @@ class UpdateCommandForceTest extends UnitTestBase
     {
         $command = $this->app->make(UpdateCommand::class);
         $this->assertTrue($command->getDefinition()->hasOption('force'));
+    }
+
+    /**
+     * SiteUpgrade tells the tests by the environment "testing", which these tests change.
+     */
+    public function testComposerIsNotRunOnTheSiteOfTheTests(): void
+    {
+        $this->app['env'] = 'production';
+
+        $this->assertNotNull(SiteUpgrade::updateComposerOffReason());
     }
 
     public function testProductionWithoutATerminalAndWithoutForceCompletes(): void
