@@ -61,7 +61,7 @@ class LazyRecordsTest extends UnitTestBase
         if ($use) {
             // a request before keeps the records in the store
             foreach (static::classes() as $class) {
-                call_user_func([$class, 'allRecordsCache']);
+                $this->allOf($class);
             }
         }
         System::clearRequestSession();
@@ -76,6 +76,16 @@ class LazyRecordsTest extends UnitTestBase
             CustomTable::class, CustomColumn::class, CustomColumnMulti::class, CustomForm::class, CustomFormBlock::class, CustomFormColumn::class,
             CustomRelation::class, CustomView::class, CustomViewColumn::class, CustomViewSort::class, LoginSetting::class, Plugin::class, System::class,
         ];
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, \Exceedone\Exment\Model\ModelBase>
+     */
+    protected function allOf(string $class): \Illuminate\Support\Collection
+    {
+        /** @var callable(): \Illuminate\Support\Collection<int, \Exceedone\Exment\Model\ModelBase> $all */
+        $all = [$class, 'allRecordsCache'];
+        return $all();
     }
 
     protected function lazyOf(string $class): ?LazyRecords
@@ -114,7 +124,7 @@ class LazyRecordsTest extends UnitTestBase
         $this->useCache($useCache);
         foreach (static::classes() as $class) {
             $expected = $class::query()->get();
-            $actual = call_user_func([$class, 'allRecordsCache']);
+            $actual = $this->allOf($class);
             $this->assertSame($expected->keys()->all(), $actual->keys()->all(), $class);
             $this->assertSame(get_class($expected), get_class($actual), $class);
             foreach ($expected as $key => $model) {
