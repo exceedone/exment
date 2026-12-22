@@ -1025,7 +1025,13 @@ abstract class CustomValue extends ModelBase
             }
             $this->setValidationDestroy(true);
         }
-        parent::delete();
+
+        $delete = function () {
+            parent::delete();
+        };
+        // for good: the record and what goes with it, all or nothing
+        $deleteForce = $this->isForceDeleting() || boolval(config('exment.delete_force_custom_value', false));
+        $deleteForce ? \ExmentDB::transaction($delete) : $delete();
     }
 
     /**

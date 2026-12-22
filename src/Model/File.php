@@ -369,21 +369,24 @@ class File extends ModelBase
     // @phpstan-ignore-next-line
     public static function deleteDocumentModel($file, bool $isDeleteFile = true)
     {
-        if ($isDeleteFile) {
-            $file = static::deleteFileInfo($file);
-        } else {
-            $file = static::getData($file);
-        }
+        // the attachment, its older versions and the rows of their files, all or nothing
+        \ExmentDB::transaction(function () use ($file, $isDeleteFile) {
+            if ($isDeleteFile) {
+                $file = static::deleteFileInfo($file);
+            } else {
+                $file = static::getData($file);
+            }
 
-        if (!$file) {
-            return;
-        }
+            if (!$file) {
+                return;
+            }
 
-        $column_name = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getIndexColumnName('file_uuid');
+            $column_name = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getIndexColumnName('file_uuid');
 
-        // delete document info
-        getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid)
-            ->delete();
+            // delete document info
+            getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid)
+                ->delete();
+        });
     }
 
     /**
