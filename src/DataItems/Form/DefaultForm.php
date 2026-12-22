@@ -33,6 +33,12 @@ use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
 {
+    /**
+     * The hidden input of a new-record form that starts from another record, a copy
+     * (create?copy_id=): its read-only columns keep the values of that record.
+     */
+    public const READ_ONLY_COPY_KEY = 'readonly_copy_id';
+
     // @phpstan-ignore-next-line
     public function __construct($custom_table, $custom_form)
     {
@@ -204,6 +210,8 @@ EOT;
 
         // ignore select_parent
         $form->ignore('select_parent');
+        // what a new record starts from (a copy): read by keepReadOnlyValues, not saved
+        $form->ignore(static::READ_ONLY_COPY_KEY);
 
         // add form saving and saved event
         $this->manageFormSaving($form);
@@ -362,6 +370,8 @@ EOT;
         }
         $model = $form->model();
         $calc_columns = [];
+        /** @var array<string, mixed>|false|null $start the values a new record starts from (readOnlyStartValues) */
+        $start = null;
         foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
             if (intval($custom_form_block->form_block_type) !== FormBlockType::DEFAULT) {
                 continue;
@@ -402,7 +412,21 @@ EOT;
                         continue;
                     }
                     $item->setFormColumnOptions($form_column);
+                    // a public form with "use URL values as defaults": the values of the URL,
+                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery)
+                    if ($this->enableDefaultQuery) {
+                        $item->options(['enable_default_query' => true]);
+                    }
                     $value = $item->getDefaultValue();
+
+                    // a copy: the value of the record it was made from (the default when that is
+                    // empty, as the form shows it)
+                    if (!isset($start)) {
+                        $start = $this->readOnlyStartValues();
+                    }
+                    if (is_array($start) && $column->column_type !== ColumnType::AUTO_NUMBER) {
+                        $value = array_get($start, $name) ?? $value;
+                    }
                 }
                 array_set($input, 'value.' . $name, $value);
             }
@@ -411,6 +435,29 @@ EOT;
             $input = $this->readOnlyCalcValues($model, $input, $calc_columns);
         }
         return $input;
+    }
+
+    /**
+     * The values a new record starts from, for its read-only columns: the ones of the record
+     * copied (create?copy_id=), when the form that was sent says so (READ_ONLY_COPY_KEY) and the
+     * user may see that record. false: none (the defaults).
+     *
+     * @return array<string, mixed>|false
+     */
+    protected function readOnlyStartValues()
+    {
+        if ($this->isPublicForm()) {
+            return false;
+        }
+        $copy_id = request()->input(static::READ_ONLY_COPY_KEY);
+        if (!is_string($copy_id) && !is_int($copy_id)) {
+            return false;
+        }
+        $source = getModelName($this->custom_table)::find($copy_id);
+        if (!isset($source) || $source->enableAccess() !== true) {
+            return false;
+        }
+        return is_array($source->value) ? $source->value : [];
     }
 
     /**
