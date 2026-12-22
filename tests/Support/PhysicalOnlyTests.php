@@ -17,8 +17,8 @@ use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
  *  - jsonOnly(): the test is about JSON tables themselves (the SQL text of their keys, their index columns): skipped.
  *  - toAdapt(): the test reads or writes the JSON column by itself, so it proves nothing here: skipped until it is
  *    written for both kinds of tables. Take it off when it is. No new entries.
- *  - knownFaults(): the test is right, Exment is not: it runs, and is shown as incomplete with its issue. When it
- *    passes it FAILS with "take it off the list", so nothing stays here after the correction.
+ *  - knownFaults(): red until the pull request named there is in: it runs, and is shown as incomplete. When it passes
+ *    it FAILS with "take it off the list": the pull request that corrects it takes the line off.
  *
  * PhysicalOnlyTestsListTest checks that every test named here exists.
  */
@@ -244,21 +244,11 @@ final class PhysicalOnlyTests
     {
         return [
             self::FORCED => [
-                '#3378: the list of tasks leaves out records whose value is 0 or NO, and fails on a date' => [
-                    'Unit\\WorkflowTaskServiceTest' => [
-                        'testListAndRecordPageAgreeOnEveryKindOfCondition',
-                        'testConditionSqlAgreesWithTheRecordPageOnEveryEmptyValue',
-                    ],
+                '#3395: a write to value->column by the query builder goes to the typed column, and the test reads the JSON' => [
+                    'Feature\\ValueWriteObservationTest' => ['testQuietSavesAndQueryBuilderWritesAreNotObserved'],
                 ],
             ],
-            self::NEW_SITE => [
-                'fix/800-typed-builder: a search value that is not of the type of the column is compared with the typed column' => [
-                    'Feature\\StorageTypedSearchValueTest' => [
-                        'testAFilterFindsWhatTheJsonTableFinds',
-                        'testTheValuesOfAnInConditionAreConvertedTogether',
-                    ],
-                ],
-            ],
+            self::NEW_SITE => [],
         ];
     }
 
