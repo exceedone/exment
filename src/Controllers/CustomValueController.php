@@ -13,6 +13,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\CustomOperationType;
 use Exceedone\Exment\Enums\ErrorCode;
 use Illuminate\Http\Request;
+use Exceedone\Exment\DataItems\Form\DefaultForm;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Plugin;
@@ -305,7 +306,12 @@ class CustomValueController extends AdminControllerTableBase
 
         if (!is_null($copy_id = $request->get('copy_id'))) {
             // ignore file and autonumber from target model
-            $form = $this->form(null)->editing(function($form) {
+            $form = $this->form(null);
+            // the read-only columns keep the values copied when the record is saved
+            if (is_string($copy_id) || is_int($copy_id)) {
+                $form->hidden(DefaultForm::READ_ONLY_COPY_KEY)->default($copy_id);
+            }
+            $form->editing(function($form) {
                 $model = $form->model();
                 $this->filterCopyColumn($model);
                 foreach ($model->getRelations() as $relations) {
