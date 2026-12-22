@@ -1089,7 +1089,7 @@ abstract class CustomValue extends ModelBase
 
                 foreach (toArray($values) as $value) {
                     $file = File::getData($value);
-                    if (!$file) {
+                    if (!$file || \Exceedone\Exment\Services\SharedFiles::keep($file, $value, $this->custom_table, $this->id)) {
                         continue;
                     }
                     File::deleteFileInfo($file);
