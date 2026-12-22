@@ -568,6 +568,76 @@ class SharedFilesTest extends FeatureTestBase
         $this->assertFalse($this->disk()->exists($paths[0]));
     }
 
+    /**
+     * A and B are deleted together, and another record shows the file of B since. Between the files of
+     * A and B leaving the disk, something deletes Z for good: what is known of B stays.
+     */
+    public function testADeleteInBetweenDoesNotForgetTheFilesThatStay(): void
+    {
+        $this->copySetting();
+        [$a, $b, $z] = $values = [$this->record(), $this->record(), $this->record()];
+        $paths = array_map(fn (CustomValue $value) => $this->file($value), $values);
+        $this->login();
+        $delete = function (CustomValue $value) {
+            $value->custom_table->getValueModel()->query()->findOrFail($value->id)->forceDelete();
+        };
+
+        $since = null;
+        $order = new \ArrayObject();
+        SharedFiles::ahead([$a, $b], function () use ($a, $b, $z, $paths, $delete, $order, &$since) {
+            DB::transaction(function () use ($a, $b, $z, $paths, $delete, $order, &$since) {
+                $since = $this->oldCopy($b);
+                $delete($a);
+                // in a transaction of its own, as the deletes: what waits for the commit runs in this order
+                DB::transaction(function () use ($z, $paths, $delete, $order) {
+                    DB::afterCommit(function () use ($z, $paths, $delete, $order) {
+                        $order->append([$this->disk()->exists($paths[0]), $this->keptNow() === [$paths[1] => true]]);
+                        $delete($z);
+                        $order->append($this->disk()->exists($paths[2]));
+                    });
+                });
+                $delete($b);
+            });
+        });
+
+        // when Z was deleted, the file of A was gone, and B was known to stay, its turn yet to come
+        $this->assertSame([[false, true], false], $order->getArrayCopy());
+        $this->assertInstanceOf(CustomValue::class, $since);
+        $this->assertSame($paths[1], $this->file($since));
+        $this->assertOwnFile($since, $paths[1]);
+        $this->assertSame([], $this->keptNow(), 'nothing is remembered for ever');
+        // and it goes with the record that has it now
+        $delete($since);
+        $this->assertFalse($this->disk()->exists($paths[1]));
+    }
+
+    /** @return array<string, bool> the files SharedFiles knows to stay */
+    protected function keptNow(): array
+    {
+        return (new \ReflectionProperty(SharedFiles::class, 'keptNow'))->getValue();
+    }
+
+    /** A delete rolled back leaves no mark: the same file goes when it is deleted after it. */
+    public function testADeleteRolledBackIsNotRemembered(): void
+    {
+        $this->copySetting();
+        $value = $this->record();
+        $other = $this->record();
+        $path = $this->file($value);
+        $this->login();
+        DB::beginTransaction();
+        $value->custom_table->getValueModel()->query()->findOrFail($value->id)->forceDelete();
+        DB::rollBack();
+
+        System::clearRequestSession();
+        $other->custom_table->getValueModel()->query()->findOrFail($other->id)->forceDelete();
+        $this->assertSame([], $this->keptNow());
+        $this->assertTrue($this->disk()->exists($path));
+
+        $value->custom_table->getValueModel()->query()->findOrFail($value->id)->forceDelete();
+        $this->assertFalse($this->disk()->exists($path));
+    }
+
     /** Found before the transaction, and gone when its turn comes: the file goes. */
     public function testARecordThatNoLongerShowsTheFileDoesNotKeepIt(): void
     {
