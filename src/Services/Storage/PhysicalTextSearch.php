@@ -135,6 +135,53 @@ final class PhysicalTextSearch
     }
 
     /**
+     * The key a long text column (mediumtext) with the search index is SORTED by on a table reading physical: its index
+     * column column_<suuid> - the text a JSON table sorts by (its first 768 characters, the same collation), with an index
+     * over all of it. The index of the typed column has the first 255 characters only, and the database cannot sort by
+     * such an index: a page of a list read every row (100,000 rows: 0.2 s, not 0.01 s). With the JSON copy the index column is
+     * the one of the JSON; without it, it is made from the typed column (sortColumnSql(), StorageAutoIndexer). Null: no such
+     * column of this table (yet) - sorted by the typed column, the same order, every row read.
+     */
+    public static function sortKey(CustomColumn $column): ?string
+    {
+        if (!static::sortsByIndexColumn($column) || !static::enabled()) {
+            return null;
+        }
+        $table = $column->custom_table_cache;
+        if (!($table instanceof CustomTable) || !TableStorage::fromModel($table)->readsPhysical()) {
+            return null;
+        }
+        $db_table_name = getDBTableName($table);
+        $name = PhysicalNaming::virtualColumn($column);
+        if (!SchemaColumns::leadsIndex($db_table_name, $name)) {
+            return null;
+        }
+        return !ShadowlessQuery::appliesTo($table) || in_array($name, SchemaColumns::generatedFromTyped($db_table_name), true) ? $name : null;
+    }
+
+    /** Whether a column is sorted by its index column (sortKey()): a single-valued long text with the search index. */
+    public static function sortsByIndexColumn(CustomColumn $column): bool
+    {
+        return boolval($column->index_enabled) && !$column->isMultipleEnabled() && PhysicalColumnType::of($column) === PhysicalColumnType::MEDIUMTEXT;
+    }
+
+    /**
+     * The definition of the index column of a long text column, made from its typed column. Type, collation and content
+     * as on a JSON table: nvarchar(768), the first 768 characters, '?' for a character utf8mb3 cannot hold (an emoji). No
+     * text stops a save, also not in the strict mode of the database (MariaDB refuses such a character in CONVERT ...
+     * USING then, so it is replaced before).
+     */
+    public static function sortColumnDefinition(CustomColumn $column): string
+    {
+        $grammar = DB::connection()->getQueryGrammar();
+        $text = $grammar->wrap(PhysicalNaming::stagingColumn($column));
+        if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
+            $text = "regexp_replace({$text}, '[^\\\\x{0}-\\\\x{FFFF}]', '?')";
+        }
+        return $grammar->wrap(PhysicalNaming::virtualColumn($column)) . " nvarchar(768) generated always as (left(convert({$text} using utf8mb3), 768)) virtual";
+    }
+
+    /**
      * Whether the typed column $pcol is the first column of an index of the table (StorageAutoIndexer makes it), so a
      * search on it (`= ?`, `LIKE 'word%'`) reads the index, not every row.
      */

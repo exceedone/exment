@@ -868,6 +868,10 @@ abstract class CustomItem implements ItemInterface
      */
     public function getSortWrapTableColumn(): string
     {
+        $sortKey = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortKey($this->custom_column);
+        if ($sortKey !== null) {
+            return \Exment::wrapColumn($this->getTableColumn($sortKey));
+        }
         $source = (string)$this->getCastSourceColumnName();
         list($type, , $options) = $this->getCastOptions();
         if ($this->getCastName() !== null

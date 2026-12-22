@@ -303,6 +303,8 @@ final class PhysicalColumnLifecycle
             $table = CustomTable::getEloquent((int)$work['table']);
             if ($table instanceof CustomTable) {
                 $this->reproject($table, (string)$work['reproject']);
+                // the index of the typed column went with it, and a long text is sorted by a column made from it
+                app(StorageAutoIndexer::class)->ensureSearchIndex($table, $column);
             }
             return;
         }
