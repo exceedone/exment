@@ -212,7 +212,8 @@ class File extends ModelBase
             ->get();
 
             foreach ($oldFiles as $oldFile) {
-                if (!is_nullorempty($oldFile) && !is_nullorempty($oldFile->custom_column_id)) {
+                if (!is_nullorempty($oldFile) && !is_nullorempty($oldFile->custom_column_id)
+                    && !\Exceedone\Exment\Services\SharedFiles::keep($oldFile, $oldFile->path, CustomTable::getEloquent($oldFile->parent_type), $oldFile->parent_id)) {
                     static::deleteFileInfo($oldFile);
                 }
             }

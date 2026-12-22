@@ -581,8 +581,18 @@ class DefaultTableProvider extends ProviderBase
             $model->deleted_at = null;
         }
 
-        // save model
-        $model->save();
+        // a file of another record (its address in the data) is copied: this record gets its own
+        $saved = false;
+        try {
+            \ExmentDB::transaction(function () use ($model, $data) {
+                \Exceedone\Exment\Services\SharedFiles::own($model, array_keys((array)array_get($data, 'value')));
+                // save model
+                $model->save();
+            });
+            $saved = true;
+        } finally {
+            \Exceedone\Exment\Services\SharedFiles::finish($saved);
+        }
 
         return $model;
     }
