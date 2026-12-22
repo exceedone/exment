@@ -882,7 +882,7 @@ class SensitiveDataMasker
 
         return array_merge(
             !str_contains($text, '〒') ? [] : $this->find("/(?<v>〒\\s*$d{3}$h?$d{4})$end/u", $text, 'POSTAL_CODE', 'address'),
-            preg_match('/郵便番号|zip|post/i', $text) !== 1 ? [] : $this->find('/(?<![A-Za-z])(?:' . self::POSTAL_LABELS . ")(?![A-Za-z])[\"']?\\s*(?:は|[:：=＝,，])?\\s*[\"'「]?(?<v>$d{3}$h?$d{4})$end/iu", $text, 'POSTAL_CODE', 'address'),
+            preg_match('/郵便番号|zip|post/iu', $text) !== 1 ? [] : $this->find('/(?<![A-Za-z])(?:' . self::POSTAL_LABELS . ")(?![A-Za-z])[\"']?\\s*(?:は|[:：=＝,，])?\\s*[\"'「]?(?<v>$d{3}$h?$d{4})$end/iu", $text, 'POSTAL_CODE', 'address'),
             $this->find("/(?<![0-9０-９A-Za-zＡ-Ｚａ-ｚ.．]|$h)(?<v>$d{3}$h$d{4})(?=[\\s、,，\"]{0,4}" . self::PREFECTURE . "\\s{0,2}(?:$region))/u", $text, 'POSTAL_CODE', 'address',
                 fn (string $v, int $offset) => $this->isPostalCode($text, $v, $offset))
         );

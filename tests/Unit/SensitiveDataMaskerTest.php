@@ -315,10 +315,11 @@ class SensitiveDataMaskerTest extends TestCase
     }
 
     /**
-     * A long text (200 KB) of what the patterns look for, again and again: read in a time that grows with its
-     * length (a generous limit: a slow machine), and never masked whole because a pattern gave up.
+     * A long text of what the patterns look for, again and again: four times the text takes about four times the time
+     * (the best of three; 16 times would be a time that grows with the square), and it is never masked whole because
+     * a pattern gave up.
      */
-    public function testALongTextIsReadInTime(): void
+    public function testTheTimeGrowsWithTheLengthOfTheText(): void
     {
         $masker = new SensitiveDataMasker();
         foreach ([
@@ -327,10 +328,20 @@ class SensitiveDataMaskerTest extends TestCase
             '東京都新宿区市町村合併区市町村地域', '東京都港区一二三四五番', '東京都 港区 芝の芝の芝の', '東京都千代田区千代田1-1サンプル', '0120ー', '1-', '市', 'a @ ',
             'password: Abc12345! (token=Zz9Yy8Xx7) ',
         ] as $unit) {
-            $text = mb_strcut(str_repeat($unit, intdiv(200 * 1024, strlen($unit)) + 1), 0, 200 * 1024, 'UTF-8');
-            $start = microtime(true);
-            $masked = $masker->redactText($text, '＊＊＊');
-            $this->assertLessThan(5.0, microtime(true) - $start, mb_substr($unit, 0, 20));
+            $seconds = [];
+            $masked = '';
+            foreach ([50, 200] as $size) {
+                $text = mb_strcut(str_repeat($unit, intdiv($size * 1024, strlen($unit)) + 1), 0, $size * 1024, 'UTF-8');
+                $times = [];
+                for ($i = 0; $i < 3; $i++) {
+                    $start = hrtime(true);
+                    $masked = $masker->redactText($text, '＊＊＊');
+                    $times[] = (hrtime(true) - $start) / 1e9;
+                }
+                $seconds[$size] = min($times);
+            }
+            // a few milliseconds are not compared (the noise of the machine)
+            $this->assertLessThan(max($seconds[50], 0.03) * 10, $seconds[200], mb_substr($unit, 0, 20));
             $this->assertNotSame('＊＊＊', $masked);
         }
     }
