@@ -233,8 +233,8 @@ class StorageWholeValueReadTest extends FeatureTestBase
             $db = getDBTableName($table);
             foreach (['["*"]', '["value"]', '["id"]'] as $columns) {
                 foreach (['->where("id", 0)' => 0, '->where("id", 1)' => 1, '->whereIn("id", [1, 2, 3])' => 3] as $where => $count) {
-                    $query = "\\DB::table(\$db)->select($columns)$where->cursor()";
-                    $this->assertSame([$count, $count, $count === 0], $this->asPlugin("\$n = 0; foreach ($query as \$row) { \$n++; } return [\$n, count($query" . '->all()), ' . "$query->first() === null];", $db), "$kind $columns $where");
+                    $query = "\\DB::table(\$db)->select($columns){$where}->cursor()";
+                    $this->assertSame([$count, $count, $count === 0], $this->asPlugin("\$n = 0; foreach ($query as \$row) { \$n++; } return [\$n, count({$query}" . '->all()), ' . "{$query}->first() === null];", $db), "$kind $columns $where");
                 }
             }
         }
