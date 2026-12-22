@@ -14,6 +14,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\DefaultTableProvider;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -32,6 +33,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class SharedFilesTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
     protected const CHILD = TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE;
@@ -42,6 +44,7 @@ class SharedFilesTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         Notification::fake();
         $this->login();

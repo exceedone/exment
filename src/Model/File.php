@@ -274,7 +274,9 @@ class File extends ModelBase
 
 
     /**
-     * delete file info to database
+     * Delete the row of a file, and the file itself once the transaction has committed (at once
+     * outside a transaction).
+     *
      * @param string|File $file
      * @return File|null|void
      */
@@ -287,10 +289,7 @@ class File extends ModelBase
         if (is_null($file)) {
             return;
         }
-        $path = $file->path;
-        $file->delete();
-
-        Storage::disk(config('admin.upload.disk'))->delete($path);
+        static::deleteAfterCommit([$file]);
 
         return $file;
     }
@@ -310,6 +309,21 @@ class File extends ModelBase
             $paths[] = $file->path;
             $file->delete();
         }
+        static::deletePathsAfterCommit($paths);
+    }
+
+    /**
+     * Delete files from the disk once the transaction has committed (at once outside a
+     * transaction); their rows are not touched.
+     *
+     * @param array<int, string> $paths
+     * @return void
+     */
+    public static function deletePathsAfterCommit(array $paths): void
+    {
+        $paths = array_values(array_filter($paths, function ($path) {
+            return !is_nullorempty($path);
+        }));
         if (empty($paths)) {
             return;
         }
@@ -325,6 +339,27 @@ class File extends ModelBase
                 }
             }
         });
+    }
+
+
+    /**
+     * A form saves another file in the place of this one, which is not the file of a record: it
+     * goes once the save has committed.
+     *
+     * @param mixed $path the path the column had
+     * @return void
+     */
+    public static function deleteReplaced($path): void
+    {
+        if (!is_string($path) || $path === '') {
+            return;
+        }
+        $file = static::getData($path);
+        if (is_null($file)) {
+            static::deletePathsAfterCommit([$path]);
+        } elseif (is_nullorempty($file->parent_id)) {
+            static::deleteAfterCommit([$file]);
+        }
     }
 
 
