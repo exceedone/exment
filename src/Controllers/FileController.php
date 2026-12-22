@@ -1040,4 +1040,212 @@ class FileController extends AdminControllerBase
 
         return in_array(strtolower($ext), $inlines);
     }
+    /**
+     * POST <admin>/files/urls (exment.files_urls): the signed urls of many pictures in one request.
+     *
+     * Request {"files": ["<uuid>", "<table>/<file name>", ...]}, at most exment.file_urls_max.
+     * Answer 200 {"urls": {"<as asked>": {"url": "https://...", "expires_in": <seconds>}}}.
+     *
+     * Each file is checked as on /files/<uuid> (authorizeFileView()). A file that is not there,
+     * that the user may not see, that is asked under another table, that is not a picture, that is
+     * only sent from here (FileSending, batchKeepsHere()) or whose disk does not sign urls is left out of
+     * the answer, the same for all of these: the page uses /files/<uuid> for it as before.
+     * The rows are read from the database for this request only; nothing is kept between requests.
+     * The urls are never written to a log.
+     *
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    public function urls(Request $request)
+    {
+        if (!boolval(config('exment.file_urls_batch', true))) {
+            abort(404);
+        }
+
+        $asked = $request->input('files');
+        $max = max(1, intval(config('exment.file_urls_max', 50)));
+        if (!is_array($asked) || !array_is_list($asked) || count($asked) > $max) {
+            return static::noStore(response()->json(['message' => 'files: a list of up to ' . $max . ' files'], 422));
+        }
+        foreach ($asked as $one) {
+            if (!is_string($one) || $one === '' || strlen($one) > static::FILE_URLS_KEY_MAX) {
+                return static::noStore(response()->json(['message' => 'files: each one a uuid or "<table>/<file name>"'], 422));
+            }
+        }
+        $asked = array_values(array_unique($asked));
+
+        $found = static::filesForUrls($asked);
+        $lives = static::redirectCacheSeconds();
+        $mayView = [];
+        $urls = [];
+        foreach ($asked as $key) {
+            $file = $found[$key] ?? null;
+            if (!isset($file) || !static::givesUrlInBatch($file) || !static::mayViewInBatch($file, $mayView)) {
+                continue;
+            }
+            $url = static::signedUrl($file, true);
+            if (is_string($url) && $url !== '') {
+                $urls[$key] = ['url' => $url, 'expires_in' => $lives];
+            }
+        }
+
+        // the operation log: one row for each file, as one request to /files/<...> each wrote
+        static::logFileViews($request, $asked);
+
+        return static::noStore(response()->json(['urls' => (object) $urls]));
+    }
+
+    /** The longest file asked (a table name, a slash and a file name). */
+    protected const FILE_URLS_KEY_MAX = 300;
+
+    /**
+     * @param \Symfony\Component\HttpFoundation\Response $response
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected static function noStore($response)
+    {
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
+    }
+
+    /**
+     * The File rows of the files asked, in one query, read from the database (never from a cache:
+     * a deleted or replaced file is seen at once). "<uuid>" (or "<uuid>.<extension>") is the file
+     * of that uuid; "<table>/<name>" is the file of that table only, by its stored name or its uuid
+     * (/files/<table>/<name> finds a file of another table by its uuid; this does not).
+     *
+     * @param array<int, string> $asked
+     * @return array<string, File> as asked => file
+     */
+    protected static function filesForUrls(array $asked): array
+    {
+        $wanted = [];
+        $uuids = [];
+        $names = [];
+        foreach ($asked as $key) {
+            $parts = explode('/', $key);
+            if (count($parts) > 2) {
+                continue;
+            }
+            $table = count($parts) === 2 ? $parts[0] : null;
+            $name = count($parts) === 2 ? $parts[1] : $parts[0];
+            if ($table === '' || !preg_match('/^[0-9a-fA-F\-]{36}(\.[0-9A-Za-z]{1,16})?$/', $name)) {
+                continue;
+            }
+            $uuid = strtolower(substr($name, 0, 36));
+            if (!is_uuid($uuid)) {
+                continue;
+            }
+            $wanted[$key] = [$table, $name, $uuid];
+            $uuids[] = $uuid;
+            if (isset($table)) {
+                $names[] = $name;
+            }
+        }
+        if (empty($wanted)) {
+            return [];
+        }
+
+        $rows = File::query()
+            ->where(function ($query) use ($uuids, $names) {
+                $query->whereIn('uuid', array_values(array_unique($uuids)));
+                if (!empty($names)) {
+                    $query->orWhereIn('local_filename', array_values(array_unique($names)));
+                }
+            })
+            ->get();
+
+        $found = [];
+        foreach ($wanted as $key => [$table, $name, $uuid]) {
+            foreach ($rows as $row) {
+                if (isset($table)) {
+                    $match = strval($row->local_dirname) === $table
+                        && (strval($row->local_filename) === $name || strtolower(strval($row->uuid)) === $uuid);
+                } else {
+                    $match = strtolower(strval($row->uuid)) === $uuid;
+                }
+                if ($match) {
+                    $found[$key] = $row;
+                    break;
+                }
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * Whether a file may have its signed url in the answer of files/urls at all (the rights are
+     * checked after this, and signedUrl() asks FileSending): only a picture (no svg, see
+     * PICTURE_TYPES); a file without a record only of the kinds shown without one (an avatar, the
+     * images of the system and of the forms, the issuer's seal), not a file of a column that is
+     * not attached to a record yet; not a file of a product's own table (batchKeepsHere()).
+     * Anything else keeps /files/<uuid>, which is stricter here than there on purpose.
+     */
+    protected static function givesUrlInBatch(File $file): bool
+    {
+        $extension = strtolower(pathinfo(strval($file->path), PATHINFO_EXTENSION));
+        if (!isset(static::PICTURE_TYPES[$extension]) || static::batchKeepsHere($file)) {
+            return false;
+        }
+        if (isset($file->parent_id) && isset($file->parent_type)) {
+            return true;
+        }
+        return in_array((string) $file->file_type, [
+            FileType::AVATAR,
+            FileType::SYSTEM,
+            FileType::CUSTOM_FORM_COLUMN,
+            FileType::PUBLIC_FORM,
+            FileType::DOCUMENT_ISSUER,
+        ], true);
+    }
+
+    /**
+     * Files that files/urls leaves to /files/<uuid> whatever FileSending says: those of the tables
+     * whose name begins with "system_". Exment has no table of records named so, and a product's
+     * own tables are (exment-saas: the knowledge files of the chatbot), so a product that has not
+     * registered its rule in FileSending still gives none of their urls here.
+     */
+    protected static function batchKeepsHere(File $file): bool
+    {
+        return str_starts_with(strtolower(strval($file->parent_type)), 'system_');
+    }
+
+    /**
+     * authorizeFileView() for files/urls: asked once for each record (or each kind of file without
+     * a record) in this request; nothing is kept after it.
+     *
+     * @param array<string, bool> $mayView
+     */
+    protected static function mayViewInBatch(File $file, array &$mayView): bool
+    {
+        $key = isset($file->parent_id) && isset($file->parent_type)
+            ? 'p|' . strval($file->parent_type) . '|' . strval($file->parent_id)
+            : 't|' . strval($file->file_type);
+        if (!array_key_exists($key, $mayView)) {
+            try {
+                $mayView[$key] = static::authorizeFileView($file) === true;
+            } catch (\Throwable $e) {
+                $mayView[$key] = false;
+            }
+        }
+        return $mayView[$key];
+    }
+
+    /**
+     * One row of the operation log for each file asked, as a request to /files/<...> for it wrote:
+     * the same path (hidden as there), kept or not by the same settings. The urls are not in it.
+     *
+     * @param array<int, string> $asked
+     */
+    protected static function logFileViews(Request $request, array $asked): void
+    {
+        try {
+            $base = trim(admin_base_path('files'), '/');
+            $log = new \Exceedone\Exment\Middleware\LogOperation();
+            foreach ($asked as $key) {
+                $log->logAlso($request, $base . '/' . $key, 'GET', ['via' => 'files/urls']);
+            }
+        } catch (\Throwable $e) {
+            // pass: as the middleware, a log that cannot be written does not stop the answer
+        }
+    }
 }
