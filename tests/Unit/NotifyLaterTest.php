@@ -196,6 +196,26 @@ class NotifyLaterTest extends UnitTestBase
     }
 
     /**
+     * The bells kept are written after a second too: slow mails between them do not hold them back.
+     */
+    public function testBellsAreNotKeptForLong(): void
+    {
+        [$notify, $table] = $this->notifyWhoMaySee();
+        $first = NotifyNavbar::withoutGlobalScopes()->max('id') ?? 0;
+        NotifyNavbarBatch::start();
+        try {
+            NotifyNavbarBatch::add($notify->id, 1, $table->table_name, 'subject', 'body', 1, 1);
+            NotifyNavbarBatch::writeFull();
+            $this->assertFalse(NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->exists());
+            usleep(1100000);
+            NotifyNavbarBatch::writeFull();
+            $this->assertTrue(NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->exists());
+        } finally {
+            NotifyNavbarBatch::flush();
+        }
+    }
+
+    /**
      * A notification of a created record to the users who may see it.
      *
      * @return array{0: Notify, 1: CustomTable}

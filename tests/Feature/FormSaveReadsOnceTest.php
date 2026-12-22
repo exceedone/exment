@@ -49,15 +49,15 @@ class FormSaveReadsOnceTest extends FeatureTestBase
      */
     protected function queries(string $text, \Closure $work): int
     {
-        $count = 0;
-        $state = new \stdClass();
-        $state->on = true;
-        \DB::listen(function ($query) use (&$count, $state, $text) {
-            $count += $state->on && strpos($query->sql, $text) !== false ? 1 : 0;
+        /** @var string[] $queries */
+        $queries = [];
+        \DB::listen(function ($query) use (&$queries) {
+            $queries[] = $query->sql;
         });
         $work();
-        $state->on = false;
-        return $count;
+        return count(array_filter($queries, function (string $sql) use ($text) {
+            return strpos($sql, $text) !== false;
+        }));
     }
 
     public function testTheLockOfATableIsReadOnceInATransaction(): void
@@ -121,6 +121,118 @@ class FormSaveReadsOnceTest extends FeatureTestBase
         }
         $this->expectException(\LogicException::class);
         StorageWriteGate::lock($table);
+    }
+
+    /**
+     * Another process changes the state of the table: its generation, which nothing else looks at here.
+     */
+    protected function changedByAnother(CustomTable $table): int
+    {
+        $name = strval(config('database.default'));
+        config(['database.connections.another_process' => config('database.connections.' . $name)]);
+        $another = \DB::connection('another_process');
+        $another->table('custom_tables')->where('id', $table->id)->increment('storage_generation');
+        $generation = intval($another->table('custom_tables')->where('id', $table->id)->value('storage_generation'));
+        \DB::purge('another_process');
+        return $generation;
+    }
+
+    /**
+     * What runs after the commit comes before the event of its end: the lock is gone already.
+     */
+    public function testTheLockIsNotKeptAfterTheCommit(): void
+    {
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('without the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $was = TableStorage::fresh($table)->generation();
+        $read = [];
+        $refused = false;
+        try {
+            StorageWriteGate::keepLocks(function () use ($table, &$read, &$refused) {
+                \DB::transaction(function () use ($table, &$read, &$refused) {
+                    StorageWriteGate::lock($table);
+                    \DB::afterCommit(function () use ($table, &$read, &$refused) {
+                        // without a transaction of its own: refused, as outside of a form
+                        try {
+                            StorageWriteGate::lock($table);
+                        } catch (\LogicException $ex) {
+                            $refused = true;
+                        }
+                        $now = $this->changedByAnother($table);
+                        \DB::transaction(function () use ($table, $now, &$read) {
+                            $storage = StorageWriteGate::lock($table);
+                            $read[] = [$now, isset($storage) ? $storage->generation() : null];
+                        });
+                    });
+                });
+            });
+        } finally {
+            \DB::table('custom_tables')->where('id', $table->id)->update(['storage_generation' => $was]);
+        }
+        $this->assertCount(1, $read);
+        $this->assertSame($read[0][0], $read[0][1], 'the state of now, not the one of the transaction before');
+        $this->assertTrue($refused);
+    }
+
+    /**
+     * MySQL and MariaDB end the transaction at an ALTER TABLE, and Laravel does not notice.
+     */
+    public function testTheLockIsNotKeptWhenTheDatabaseEndedTheTransaction(): void
+    {
+        if (!TableStorage::installed() || !in_array(\DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('MySQL / MariaDB with the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $was = TableStorage::fresh($table)->generation();
+        \Schema::dropIfExists('zz_form_save_reads_once');
+        try {
+            [$now, $read] = StorageWriteGate::keepLocks(function () use ($table) {
+                \DB::beginTransaction();
+                try {
+                    StorageWriteGate::lock($table);
+                    \Schema::create('zz_form_save_reads_once', function ($blueprint) {
+                        $blueprint->integer('id');
+                    });
+                    $now = $this->changedByAnother($table);
+                    $storage = StorageWriteGate::lock($table);
+                    return [$now, isset($storage) ? $storage->generation() : null];
+                } finally {
+                    \DB::rollBack();
+                }
+            });
+        } finally {
+            \Schema::dropIfExists('zz_form_save_reads_once');
+            \DB::table('custom_tables')->where('id', $table->id)->update(['storage_generation' => $was]);
+        }
+        $this->assertSame($now, $read);
+    }
+
+    /**
+     * Inside of another form: what was forgotten stays forgotten.
+     */
+    public function testWhatAnInnerSaveForgotIsNotKeptByTheOuterOne(): void
+    {
+        if (!TableStorage::installed()) {
+            $this->markTestSkipped('without the storage columns');
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $this->assertSame(2, $this->queries('storage_generation', function () use ($table) {
+            StorageWriteGate::keepLocks(function () use ($table) {
+                \DB::transaction(function () use ($table) {
+                    StorageWriteGate::lock($table);
+                    StorageWriteGate::keepLocks(function () {
+                        StorageWriteGate::forgetLocks();
+                    });
+                    StorageWriteGate::lock($table);
+                    StorageWriteGate::keepLocks(function () use ($table) {
+                        StorageWriteGate::lock($table);
+                    });
+                    StorageWriteGate::lock($table);
+                });
+            });
+        }));
     }
 
     /**

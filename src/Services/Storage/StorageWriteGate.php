@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Write protocol of value writes against their table's storage state (Stage B block 3).
@@ -66,6 +67,12 @@ final class StorageWriteGate
         if (static::$kept === null) {
             return TableStorage::lockedForWrite($id);
         }
+        // the database ended the transaction by itself (MySQL and MariaDB commit at an ALTER TABLE),
+        // which Laravel does not notice: no lock is held, so nothing is kept
+        if (!DB::connection()->getPdo()->inTransaction()) {
+            static::forgetLocks();
+            return TableStorage::lockedForWrite($id);
+        }
         if (!array_key_exists($id, static::$kept)) {
             static::$kept[$id] = TableStorage::lockedForWrite($id);
         }
@@ -78,7 +85,8 @@ final class StorageWriteGate
     /**
      * Lock each table once in a transaction while this runs: a form saves many rows of the same table
      * in one transaction. The shared lock is held until that transaction ends, so the state cannot
-     * change before; forgetLocks() is called when it ends, and when this process changes a state.
+     * change before; forgetLocks() is called when one begins (what runs after a commit comes before the
+     * event of its end) and ends, and when this process changes a state.
      *
      * @return mixed what $work gives
      */
@@ -89,7 +97,8 @@ final class StorageWriteGate
         try {
             return $work();
         } finally {
-            static::$kept = $outer;
+            // inside of another one: what was forgotten here stays so
+            static::$kept = $outer === null ? null : static::$kept;
         }
     }
 

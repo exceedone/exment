@@ -21,8 +21,14 @@ class NotifyNavbarBatch
 {
     protected const CHUNK = 500;
 
+    /** The longest time bells are kept, in seconds (writeFull). */
+    protected const WAIT = 1.0;
+
     /** @var bool */
     protected static $collecting = false;
+
+    /** @var float when the bells were written last */
+    protected static $writtenAt = 0.0;
 
     /** @var array<int, array<string, mixed>> */
     protected static $rows = [];
@@ -39,6 +45,7 @@ class NotifyNavbarBatch
     {
         static::$collecting = true;
         static::$rows = [];
+        static::$writtenAt = microtime(true);
     }
 
     /**
@@ -88,11 +95,12 @@ class NotifyNavbarBatch
     }
 
     /**
-     * Write the bells kept when there are as many as one insert takes.
+     * Write the bells kept when there are as many as one insert takes, or when the last ones were written
+     * a while ago (slow mails between them): what is kept is lost when the process ends by an error.
      */
     public static function writeFull(): void
     {
-        if (count(static::$rows) >= static::CHUNK) {
+        if (count(static::$rows) >= static::CHUNK || microtime(true) - static::$writtenAt > static::WAIT) {
             static::write();
         }
     }
@@ -101,6 +109,7 @@ class NotifyNavbarBatch
     {
         $rows = static::$rows;
         static::$rows = [];
+        static::$writtenAt = microtime(true);
         if (count($rows) === 0) {
             return;
         }
