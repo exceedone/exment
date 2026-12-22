@@ -63,8 +63,10 @@ class TypedComparisonTest extends UnitTestBase
             [Type::DECIMAL, '>', '12.345', '> 12.345'], [Type::DECIMAL, '<=', '1,000', '<= 1000.0'], [Type::DECIMAL, '=', '12.5', '= 12.50000000'],
             [Type::DATE, '<=', '2026-02-31', '<= 2026-02-28'], [Type::DATE, '>=', '2026-02-31', '> 2026-02-28'], [Type::DATE, '<', '2026-02-10 10:00:00', '<= 2026-02-10'],
             [Type::DATE, '>=', '2026-02-10 10:00:00', '> 2026-02-10'], [Type::DATE, '>', '2026-02-10 00:00:00', '> 2026-02-10'], [Type::DATE, '>', 'x', 'none'],
-            [Type::DATETIME, '<=', '2026-02-10', '<= 2026-02-10 00:00:00'], [Type::DATETIME, '>', '2026-02-31', '> 2026-02-28 23:59:59'],
-            [Type::TIME, '<', '24:00:00', '<= 23:59:59'], [Type::TIME, '>', '0', 'none'],
+            [Type::DATETIME, '<=', '2026-02-10', '< 2026-02-10 00:00:00'], [Type::DATETIME, '>', '2026-02-10 1', '>= 2026-02-10 10:00:00'], [Type::DATETIME, '<', '2026/02/10', '< 2026-02-10 00:00:00'],
+            [Type::DATE, '>', '2026-12', '>= 2026-12-01'], [Type::DATE, '<=', '2026-12', '< 2026-12-01'], [Type::DATE, '>=', '2026', '>= 2026-01-01'], [Type::DATE, '=', '2026-12', 'none'], [Type::DATE, '<>', '2026-12', 'filled'], [Type::DATE, '>=', '2026-13', 'none'],
+            [Type::TIME, '>=', '12:3', '>= 12:30:00'], [Type::TIME, '<=', '12', '< 12:00:00'], [Type::DATETIME, '>', '2026-02-31', '> 2026-02-28 23:59:59'],
+            [Type::TIME, '<', '24:00:00', '<= 23:59:59'], [Type::TIME, '>', 'x', 'none'],
             [Type::DECIMAL, 'like', '12.5', '= 12.50000000'], [Type::DECIMAL, 'LIKE', '12.50', 'none'], [Type::DECIMAL, 'not like', '12.5', '<> 12.50000000'],
             [Type::DECIMAL, 'not like', 'x', 'filled'], [Type::DECIMAL, 'like', '%50%', 'text like %50%'], [Type::DATE, 'like', '%-0%', 'text like %-0%'], [Type::BIGINT, 'not like', '12%', 'text not like 12%'],
         ];

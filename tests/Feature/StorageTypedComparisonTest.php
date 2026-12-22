@@ -188,6 +188,53 @@ class StorageTypedComparisonTest extends ApiTestBase
         $this->assertSame([], $wrong, implode("\n", $wrong));
     }
 
+    /** a year, a month or the beginning of a time in < <= > >= and "between": the place of the text, as 7.3 */
+    #[DataProvider('kinds')]
+    public function testTheBeginningOfADateHasItsPlaceInTheOrder(string $kind): void
+    {
+        $table = $this->filled($kind);
+        $marks = ['gt' => '>', 'gte' => '>=', 'lt' => '<', 'lte' => '<=', 'eq' => '=', 'ne' => '<>'];
+        $words = ['day' => ['2026', '2026-', '2026-1', '2026-03', '2026-12', '2026-12-3', '2026-02-28', '2027', '2025-12'],
+            'moment' => ['2026', '2026-03', '2026-12', '2026-03-01', '2026-02-28', '2026-03-01 0', '2026-03-01 1', '2026-12-31 23:5', '2026-03-01 09:30', '2026-03-01 09:30:00'],
+            'at' => ['0', '1', '12', '12:', '09:3', '09:30', '23:59:59', '2']];
+        $wrong = [];
+        foreach ($words as $name => $list) {
+            $texts = array_filter(array_column(self::ROWS, intval(array_search($name, self::NAMES, true))), fn ($text) => !is_null($text));
+            $key = ColumnQueryKey::index($this->column($table, $name))->expression();
+            foreach ($list as $word) {
+                foreach ($marks as $op => $mark) {
+                    // equal by value on a typed column: a day is its 00:00:00, 09:30 is 09:30:00
+                    if (in_array($op, ['eq', 'ne'], true) && in_array("$name $word", ['moment 2026-02-28', 'moment 2026-03-01 09:30', 'at 09:30'], true)) {
+                        continue;
+                    }
+                    $expected = array_keys(array_filter($texts, function (string $text) use ($op, $word): bool {
+                        $order = strcmp($text, $word);
+                        return ['gt' => $order > 0, 'gte' => $order >= 0, 'lt' => $order < 0, 'lte' => $order <= 0, 'eq' => $order === 0, 'ne' => $order !== 0][$op];
+                    }));
+                    $found = $this->rows($table->getValueQuery()->where($key, $mark, $word));
+                    if ($found !== $expected) {
+                        $wrong[] = "$name $mark '$word': " . json_encode($found) . ', expected ' . json_encode($expected);
+                    }
+                }
+                foreach ($list as $to) {
+                    $expected = array_keys(array_filter($texts, fn (string $text) => strcmp($text, $word) >= 0 && strcmp($text, $to) <= 0));
+                    $found = $this->rows($table->getValueQuery()->whereBetween($key, [$word, $to]));
+                    if ($found !== $expected) {
+                        $wrong[] = "$name between '$word' and '$to': " . json_encode($found) . ', expected ' . json_encode($expected);
+                    }
+                }
+            }
+        }
+        foreach (['day gte 2026-03' => [1, 2], 'day lt 2026-03' => [0, 3], 'day lte 2026' => [], 'day eq 2026-12' => [], 'moment gte 2026-12' => [2], 'moment lt 2026-03-01 1' => [0, 1, 3], 'at gte 12' => [2, 3]] as $q => $expected) {
+            [$status, $body] = $this->api($table, 'query-column', 'count=100&q=' . rawurlencode($q));
+            $found = $status === 200 ? $this->indexes(array_map(fn ($row) => data_get($row, 'id'), (array)data_get($body, 'data', []))) : $status;
+            if ($found !== $expected) {
+                $wrong[] = "$q: " . json_encode($found) . ', expected ' . json_encode($expected);
+            }
+        }
+        $this->assertSame([], $wrong, implode("\n", $wrong));
+    }
+
     #[DataProvider('kinds')]
     public function testTheApiListsTheValuesAsText(string $kind): void
     {

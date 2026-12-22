@@ -26,6 +26,7 @@ use Illuminate\Database\Query\Expression;
  *    is 12.5 (the value counts, not the text); "10A", "+5", "１２" and "1 000" are none (a save refuses them);
  *  - a decimal is never rounded to the places of the column: 12.345 is not in a column of 2 places;
  *  - a date: Y-m-d or Y/m/d, with or without a time; a day that does not exist, or a text after it, is none;
+ *    In < <= > >= the beginning of one ("2026-12", "12:3") is before every value that begins so;
  *  - yes/no: 1 and 0.
  * Text columns are not touched.
  */
@@ -500,6 +501,12 @@ final class TypedComparison
     private static function range(string $type, string $operator, $value): array
     {
         if (in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME, PhysicalColumnType::TIME], true)) {
+            // the beginning of a date or a time ("2026-12", "2026-12-22 1", "12:3") has its place in the order too, as in the
+            // order of the texts: before the first value that begins so
+            $first = self::firstBeginning($type, trim(strval($value)));
+            if ($first !== null) {
+                return [self::COMPARE, $operator[0] === '<' ? '<' : '>=', $first];
+            }
             $bound = self::timeBound($type, strval($value));
             return $bound === null ? [self::NONE] : [self::COMPARE, $bound[1] ? $operator : self::afterFloor($operator), $bound[0]];
         }
@@ -526,6 +533,17 @@ final class TypedComparison
             return [self::COMPARE, $operator, $floor];
         }
         return [self::COMPARE, self::afterFloor($operator), $negative ? $floor - 1 : $floor];
+    }
+
+    /** The first date or time whose text begins with $word and is longer, or null. */
+    private static function firstBeginning(string $type, string $word): ?string
+    {
+        $length = [PhysicalColumnType::DATE => 10, PhysicalColumnType::DATETIME => 19, PhysicalColumnType::TIME => 8][$type] ?? 0;
+        if ($word === '' || strlen($word) >= $length) {
+            return null;
+        }
+        $first = self::beginning($type, $word)[0][1] ?? null;
+        return $first === null ? null : strval($first);
     }
 
     /** The operator to use with the value just below a bound that is not a value of the type. */
