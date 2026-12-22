@@ -165,10 +165,14 @@ final class ValuePath
         return $names;
     }
 
-    /** The table without the copy that `value` of a query is of, by the name in front of it (null: the from). */
-    public static function tableIn(Builder $query, ?string $qualifier): ?CustomTable
+    /**
+     * The table without the copy that `value` of a query is of, by the name in front of it (null: the from).
+     *
+     * @param bool $orWithCopy also a table with typed columns and the copy
+     */
+    public static function tableIn(Builder $query, ?string $qualifier, bool $orWithCopy = false): ?CustomTable
     {
-        return static::tableOf($qualifier, [$query], fn (string $dbTable) => static::withoutCopy($dbTable));
+        return static::tableOf($qualifier, [$query], fn (string $dbTable) => $orWithCopy ? static::withTypedColumns($dbTable) : static::withoutCopy($dbTable));
     }
 
     /** The value table of the from of a query (`exm__x`, `exm__x as a`), or null. */
