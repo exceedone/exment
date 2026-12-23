@@ -26,8 +26,8 @@ use Illuminate\Support\Facades\DB;
  *     the table is in use (storage_conversion.message_table_busy, in the user's language; nothing is saved).
  *   - the generated index column of the "search index" (column_<suuid>, CustomColumn::alterColumn) is added or dropped
  *     here too, before the metadata row changes and with the same short wait (PhysicalSchemaManager::addIndexColumnDdl,
- *     dropIndexColumnDdl); alterColumn after the save then finds nothing to do. A multi-valued column created indexed
- *     and a switch between single and multi-valued keep alterColumn's own DDL (it rebuilds the index column).
+ *     dropIndexColumnDdl); alterColumn after the save then finds nothing to do. A switch between single and multi-valued
+ *     keeps alterColumn's own DDL too (it rebuilds the index column, which has its room by then).
  * A writer that loaded the old column list in another process may fail once with a database error after
  * the column was dropped; it cannot write a wrong value (DualWriter::assertColumnsExist).
  *
@@ -95,12 +95,14 @@ final class PhysicalColumnLifecycle
                 $column->suuid = short_uuid(); // the typed column is named from it, before the row exists
             }
             $this->addTyped($table, $column, $generation);
-            // the search index column before the row says it exists (a multi-valued column keeps CustomColumn::alterColumn,
-            // which rebuilds the index column itself)
-            if (boolval($column->index_enabled) && !$column->isMultipleEnabled()) {
-                $this->schema->addIndexColumnDdl($table, $column);
-                // the index of the typed column, after the row is saved (afterChange)
-                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+            // the search index column before the row says it exists: a column that has no room in the row is refused here,
+            // and nothing of it is kept
+            if (boolval($column->index_enabled)) {
+                $this->addIndexColumnOrTakeBack($table, $column);
+                if (!$column->isMultipleEnabled()) {
+                    // the index of the typed column, after the row is saved (afterChange)
+                    self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+                }
             }
             return;
         }
@@ -146,7 +148,11 @@ final class PhysicalColumnLifecycle
             ])));
         }
         if ($isMulti) {
-            // single -> multi: the typed column is no longer written; dropped after the metadata is saved
+            // single -> multi: the index column is needed now (the values are in the JSON); without room for it, refused here
+            if (boolval($column->index_enabled)) {
+                $this->schema->addIndexColumnDdl($table, $column);
+            }
+            // the typed column is no longer written; dropped after the metadata is saved
             self::$pending[$key] = ['drop' => (string)$column->suuid, 'table' => (int)$table->id, 'generation' => $generation];
         } else {
             // multi -> single: the typed column must exist before the metadata says single-valued
@@ -280,6 +286,28 @@ final class PhysicalColumnLifecycle
     {
         $this->schema->addColumnDdl($table, $column);
         $this->assertFence($table, $generation);
+    }
+
+    /**
+     * The index column of a new column. Refused: what was made of the column goes again, the typed column too - nobody
+     * knows it, and it takes room in the row.
+     *
+     * @throws StorageConversionException
+     */
+    private function addIndexColumnOrTakeBack(CustomTable $table, CustomColumn $column): void
+    {
+        try {
+            $this->schema->addIndexColumnDdl($table, $column);
+        } catch (StorageConversionException $ex) {
+            try {
+                $this->schema->dropIndexColumnDdl($table, $column);
+                $this->schema->dropColumnDdl($table, (string)$column->suuid);
+            } catch (\Throwable $e) {
+                // stays an orphan that is never read; reconcile() takes it away
+                \Illuminate\Support\Facades\Log::warning('storage: what was made of a refused column was not taken back (table ' . $table->id . ', ' . get_class($e) . ')');
+            }
+            throw $ex;
+        }
     }
 
     private function runPending(CustomColumn $column): void

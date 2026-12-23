@@ -1439,8 +1439,8 @@ class PhysicalSchemaManager
     /**
      * Run a change that adds to the row. When the row is full (1118), the typed columns without the search index that are
      * still varchar (made before, or their search index turned off since) become mediumtext and the change is tried once
-     * more. A table with more records is left: that ALTER TABLE copies it while the user waits, so the change is refused
-     * with what to do.
+     * more; on a table with the JSON copy the searched ones after them. A table with more records is left: that ALTER TABLE
+     * copies it while the user waits, so the change is refused with what to do.
      */
     private function withRoom(CustomTable $table, \Closure $change): void
     {
@@ -1448,12 +1448,26 @@ class PhysicalSchemaManager
             $change();
         } catch (\Illuminate\Database\QueryException $ex) {
             // over the page of a record ("(> 8126)"), not over the 65,535 bytes: a mediumtext takes as much of it as a varchar
-            $overThePage = preg_match('/\(> \d+\)/', $ex->getMessage()) === 1;
-            if (static::dbErrorCode($ex) !== 'mysql:1118' || $overThePage || DB::table(getDBTableName($table))->offset(self::MAKE_ROOM_ROWS)->limit(1)->exists()
-                || !$this->typedColumnsAsText($table, false)) {
+            $full = fn (\Illuminate\Database\QueryException $e) => static::dbErrorCode($e) === 'mysql:1118' && preg_match('/\(> \d+\)/', $e->getMessage()) !== 1;
+            if (!$full($ex) || DB::table(getDBTableName($table))->offset(self::MAKE_ROOM_ROWS)->limit(1)->exists()) {
                 throw $ex;
             }
-            $change();
+            // with the JSON copy a searched column counts twice (its typed column and its index column of the JSON)
+            $withCopy = !in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true);
+            foreach ($withCopy ? [false, true] : [false] as $searched) {
+                if (!$this->typedColumnsAsText($table, $searched)) {
+                    continue;
+                }
+                try {
+                    $change();
+                    return;
+                } catch (\Illuminate\Database\QueryException $again) {
+                    if (!$full($again)) {
+                        throw $again;
+                    }
+                }
+            }
+            throw $ex;
         }
     }
 

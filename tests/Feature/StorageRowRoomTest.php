@@ -103,6 +103,211 @@ class StorageRowRoomTest extends FeatureTestBase
         $this->assertSame(['完了', '作業中', 'x'], [$found->getValue('select1_1'), $found->getValue('more40'), $found->getValue('text0_22')]);
     }
 
+    /**
+     * 38 columns of every type, 20 with the search index, the last ones of several values (their index columns are made
+     * from the JSON): 7.3 makes such a table, and so does a table with typed columns only.
+     */
+    public function testColumnsOfSeveralValuesAreAddedLast(): void
+    {
+        $several = ['multiple_enabled' => '1', 'index_enabled' => '1'];
+        $user = ['select_target_table' => $this->fresh('user')->id];
+        $boolean = ['true_value' => '1', 'true_label' => 'yes', 'false_value' => '0', 'false_label' => 'no'];
+        $kinds = [];
+        foreach ([ColumnType::TEXT => [], ColumnType::EMAIL => [], ColumnType::SELECT => self::CHOICES, ColumnType::SELECT_VALTEXT => ['select_item_valtext' => "1,a\n2,b"], ColumnType::BOOLEAN => $boolean,
+            ColumnType::AUTO_NUMBER => ['auto_number_type' => 'random25'], ColumnType::FILE => [], ColumnType::IMAGE => [], ColumnType::URL => [], ColumnType::INTEGER => [], ColumnType::DATE => [],
+            ColumnType::USER => [], ColumnType::ORGANIZATION => [], ColumnType::SELECT_TABLE => $user] as $type => $options) {
+            $kinds[] = [$type, $options + ['index_enabled' => '1']];
+        }
+        foreach ([ColumnType::TEXTAREA, ColumnType::EDITOR, ColumnType::DECIMAL, ColumnType::CURRENCY, ColumnType::TIME, ColumnType::DATETIME, ColumnType::YESNO, ColumnType::EMAIL, ColumnType::FILE,
+            ColumnType::IMAGE, ColumnType::TEXT, ColumnType::INTEGER, ColumnType::DATE, ColumnType::USER, ColumnType::ORGANIZATION, ColumnType::FILE, ColumnType::IMAGE, ColumnType::EMAIL] as $type) {
+            $kinds[] = [$type, []];
+        }
+        foreach ([ColumnType::SELECT => self::CHOICES, ColumnType::SELECT_VALTEXT => ['select_item_valtext' => "1,a\n2,b"], ColumnType::USER => [], ColumnType::SELECT_TABLE => $user, ColumnType::FILE => [],
+            ColumnType::ORGANIZATION => []] as $type => $options) {
+            $kinds[] = [$type, $options + $several];
+        }
+        $this->assertCount(38, $kinds);
+        $table = $this->import(StorageMode::PHYSICAL, [['first', ColumnType::INTEGER]]);
+        foreach ($kinds as $i => [$type, $options]) {
+            CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => "c$i", 'column_view_name' => "c$i", 'column_type' => $type, 'options' => $options]);
+        }
+        $table = $this->fresh($table->table_name);
+        $this->assertSame(39, CustomColumn::where('custom_table_id', $table->id)->count());
+        $last = $this->column('c37', $table);
+        $this->assertTrue(hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($last)));
+        $this->assertTrue(SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::virtualColumn($last)));
+        $model = $table->getValueModel();
+        $model->setValue(['c2' => '完了', 'c32' => ['完了', '作業中'], 'c37' => ['1', '2']])->save();
+        $found = $this->fresh($table->table_name)->getValueModel()->query()->where('id', $model->id)->firstOrFail();
+        $this->assertEquals([['完了', '作業中'], ['1', '2']], [$found->value['c32'], array_values($found->value['c37'])]);
+    }
+
+    /** @return array<string, array{0: int, 1: string}> */
+    public static function heaviest_sets(): array
+    {
+        $out = [];
+        foreach ([20, 10] as $files) {
+            foreach (['typed columns only', 'with the copy', 'converted from JSON'] as $made) {
+                $out["$files files with the search index, $made"] = [$files, $made];
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The heaviest columns 7.3 lets a table have: 20 with the search index (a file: varchar(768); several values: an index
+     * column from the JSON) and 18 more. Made one by one with typed columns only, with the JSON copy, or as a JSON table that is
+     * converted: every one fits, in every state, also on the way back to JSON.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('heaviest_sets')]
+    public function testTheHeaviestColumnsOf73FitInEveryState(int $files, string $made): void
+    {
+        $kinds = array_merge(
+            array_fill(0, $files, [ColumnType::FILE, ['index_enabled' => '1']]),
+            array_map(fn ($type) => [$type, $type === ColumnType::SELECT ? self::CHOICES : []], [ColumnType::FILE, ColumnType::FILE, ColumnType::IMAGE, ColumnType::IMAGE, ColumnType::EMAIL, ColumnType::EMAIL,
+                ColumnType::SELECT, ColumnType::SELECT, ColumnType::SELECT, ColumnType::TEXT, ColumnType::TEXTAREA, ColumnType::EDITOR, ColumnType::URL, ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::DATE, ColumnType::USER]),
+            [[ColumnType::SELECT, self::CHOICES + ['multiple_enabled' => '1']]],
+            array_fill(0, 20 - $files, [ColumnType::ORGANIZATION, ['multiple_enabled' => '1', 'index_enabled' => '1']]),
+        );
+        $this->assertCount(38, $kinds);
+        config(['exment.storage_physical_only' => $made !== 'with the copy']);
+        $table = $this->import($made === 'converted from JSON' ? StorageMode::JSON : StorageMode::PHYSICAL, [['first', ColumnType::INTEGER]]);
+        $name = $table->table_name;
+        foreach ($kinds as $i => [$type, $options]) {
+            CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => "c$i", 'column_view_name' => "c$i", 'column_type' => $type, 'options' => $options]);
+        }
+        // c<files + 6>: a choice, + 9: a text, + 10: a long text
+        $values = ['c0' => 'a.txt', 'c' . ($files + 6) => '完了', 'c' . ($files + 9) => 'text', 'c37' => $files === 20 ? ['完了', 'Done'] : ['1', '2']];
+        $this->fresh($name)->getValueModel()->setValue($values)->save();
+        $id = intval(\DB::table(getDBTableName($this->fresh($name)))->max('id'));
+        $check = function (string $state) use ($name, $id, $values, $files) {
+            $table = $this->fresh($name);
+            $this->assertSame($state, TableStorage::fresh($table)->state());
+            $this->assertSame(39, CustomColumn::where('custom_table_id', $table->id)->count());
+            $row = $table->getValueModel()->query()->where('id', $id)->firstOrFail();
+            foreach ($values as $column => $value) {
+                $this->assertEquals($value, is_array($value) ? array_values((array)$row->value[$column]) : $row->value[$column], "$state $column");
+            }
+            // it takes a save of every state
+            $row->setValue('c' . ($files + 10), "saved in $state")->save();
+            $this->assertSame("saved in $state", $this->fresh($name)->getValueModel()->query()->where('id', $id)->firstOrFail()->value['c' . ($files + 10)]);
+        };
+        $clean = fn (array $options = []) => $this->assertSame(0, \Artisan::call('exment:storage-clean', ['table' => $name, '--force' => true] + $options), \Artisan::output());
+        if ($made === 'converted from JSON') {
+            $check(StorageState::JSON);
+            $this->toPhysicalRead($this->fresh($name));
+        }
+        if ($made === 'typed columns only') {
+            $check(StorageState::CLEANED);
+        } else {
+            $check(StorageState::PHYSICAL_READ);
+            $clean();
+            $check(StorageState::CLEANED);
+        }
+        $clean(['--rehydrate' => true]);
+        $check(StorageState::PHYSICAL_READ);
+        $transitions = app(\Exceedone\Exment\Services\Storage\StorageTransitions::class);
+        $transitions->rollback($this->fresh($name), $this->attestation(), true);
+        $check(StorageState::DUALWRITE);
+        $transitions->cancel($this->fresh($name));
+        $cleanup = app(\Exceedone\Exment\Services\Storage\StagingCleanup::class);
+        $cleanup->startConfirmed($this->fresh($name), $name);
+        $cleanup->run($this->fresh($name), 500, 100);
+        app(PhysicalSchemaManager::class)->deprovision($this->fresh($name));
+        $check(StorageState::JSON);
+        $index = array_filter(array_keys($this->generated($this->fresh($name))), fn ($c) => strpos($c, PhysicalNaming::VIRTUAL_PREFIX) === 0);
+        $this->assertCount(20, $index, 'the index columns of a JSON table');
+    }
+
+    /**
+     * No room for the index column of a column of several values: refused in words before anything of the column is kept,
+     * whatever makes it: the model (a plugin), the screen, a template, the search index or several values turned on later.
+     */
+    public function testAColumnOfSeveralValuesWithoutRoomIsRefusedWhole(): void
+    {
+        config(['exment.column_index_enabled_count' => 100]);
+        $table = $this->import(StorageMode::PHYSICAL, [['first', ColumnType::INTEGER], ['plain', ColumnType::ORGANIZATION, ['multiple_enabled' => '1']], ['one', ColumnType::ORGANIZATION, ['index_enabled' => '1']]]);
+        $options = ['multiple_enabled' => '1', 'index_enabled' => '1'];
+        $words = strval(exmtrans('storage_conversion.message_row_too_large'));
+        $refused = function (\Closure $do): ?string {
+            try {
+                $do();
+                return null;
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                return $ex->reason();
+            }
+        };
+        $add = fn (string $name) => $refused(fn () => CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => ColumnType::ORGANIZATION, 'options' => $options]));
+        for ($made = 0, $answer = null; $made < 60 && $answer === null; $made++) {
+            $answer = $add("o$made");
+        }
+        $made--;
+        $this->assertGreaterThanOrEqual(20, $made, 'the limit of the setting fits');
+        $this->assertSame($words, $answer);
+        $db = getDBTableName($table);
+        $columns = SchemaColumns::listing($db);
+        $kept = function () use ($table, $db, $columns, $made) {
+            $this->fresh($table->table_name);
+            $this->assertSame($made + 3, CustomColumn::where('custom_table_id', $table->id)->count());
+            SchemaColumns::changed();
+            $this->assertEqualsCanonicalizing($columns, SchemaColumns::listing($db));
+        };
+        $kept();
+
+        // the screen
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $this->post(admin_url('column/' . $table->table_name), ['column_name' => 'screen', 'column_view_name' => 'screen', 'column_type' => ColumnType::ORGANIZATION, 'options' => $options]);
+        $this->assertStringContainsString($words, implode(' ', (array)(session('toastr') ? session('toastr')->get('message') : [])));
+        $kept();
+
+        // a template that adds a column to the table
+        try {
+            (new TemplateImporter())->import(['custom_tables' => [['table_name' => $table->table_name, 'table_view_name' => $table->table_name, 'custom_columns' => [
+                ['column_name' => 'template', 'column_view_name' => 'template', 'column_type' => ColumnType::ORGANIZATION, 'options' => $options]]]]]);
+            $this->fail('the template was not refused');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertSame($words, $ex->reason());
+        }
+        $kept();
+
+        // the search index turned on later, and several values
+        $this->assertSame($words, $refused(fn () => $this->column('plain', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save()));
+        $this->assertFalse(boolval($this->column('plain', $this->fresh($table->table_name))->index_enabled));
+        $this->assertSame($words, $refused(fn () => $this->column('one', $this->fresh($table->table_name))->setOption('multiple_enabled', '1')->save()));
+        $this->assertFalse($this->column('one', $this->fresh($table->table_name))->isMultipleEnabled());
+        $kept();
+
+        // a column deleted makes room
+        $this->column('o0', $this->fresh($table->table_name))->delete();
+        $this->assertNull($add('after'));
+    }
+
+    /** The same on a JSON table (more searched columns than the setting allows: a template, a plugin) */
+    public function testAJsonTableWithoutRoomKeepsNothingOfTheColumn(): void
+    {
+        $table = $this->import(StorageMode::JSON, [['plain', ColumnType::ORGANIZATION]]);
+        $words = strval(exmtrans('storage_conversion.message_row_too_large'));
+        for ($made = 0, $answer = null; $made < 60 && $answer === null; $made++) {
+            try {
+                CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => "o$made", 'column_view_name' => "o$made", 'column_type' => ColumnType::ORGANIZATION, 'options' => ['multiple_enabled' => '1', 'index_enabled' => '1']]);
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $answer = $ex->reason();
+            }
+        }
+        $made--;
+        $this->assertGreaterThanOrEqual(20, $made);
+        $this->assertSame($words, $answer);
+        $this->fresh($table->table_name);
+        $this->assertSame($made + 1, CustomColumn::where('custom_table_id', $table->id)->count());
+        try {
+            $this->column('plain', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save();
+            $this->fail('not refused');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertSame($words, $ex->reason());
+        }
+        $this->assertFalse(boolval($this->column('plain', $this->fresh($table->table_name))->index_enabled));
+    }
+
     /** 40 searched choices of a template: the index columns of the JSON are taken away before the typed columns are made */
     public function testATemplateWithManySearchedChoicesFits(): void
     {

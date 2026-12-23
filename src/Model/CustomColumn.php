@@ -666,7 +666,12 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         }
         // if index_enabled = true, not exists, then create index
         elseif ($index_enabled && !$exists) {
-            \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
+            try {
+                \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
+            } catch (\Illuminate\Database\QueryException $ex) {
+                $this->takeBackWithoutRoom($ex);
+                throw $ex;
+            }
             System::clearCache();
             // a new search index of a number column: its numeric index column too (a failure is logged, the save goes on)
             NumericIndexColumn::createAfterNewIndex($this);
@@ -674,7 +679,9 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         // checking multiple enabled change
         else {
             $original = jsonToArray($this->getOriginal('options'));
-            if (boolval(array_get($original, 'multiple_enabled')) !== boolval(array_get($this, 'options.multiple_enabled'))) {
+            // a new column (no row before): its index column was made just before the row (PhysicalColumnLifecycle)
+            $isNew = is_null($this->getOriginal('id'));
+            if (!$isNew && boolval(array_get($original, 'multiple_enabled')) !== boolval(array_get($this, 'options.multiple_enabled'))) {
                 \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
                 \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
                 System::clearCache();
@@ -683,6 +690,32 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             // or made again for the new type. Nothing is made for a column that has none.
             NumericIndexColumn::syncAfterSave($this);
         }
+    }
+
+    /**
+     * A row of the table has no room for the index column (1118; a table with typed columns finds it out before the save:
+     * PhysicalColumnLifecycle): the saved change of this column is taken back, and it is said in words. A new column was
+     * left half made before: its row was there, but no form and no view had it.
+     *
+     * @throws \Exceedone\Exment\Exceptions\StorageConversionException
+     */
+    private function takeBackWithoutRoom(\Illuminate\Database\QueryException $ex): void
+    {
+        $code = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::dbErrorCode($ex);
+        if (!in_array($code, ['mysql:1118', 'mysql:1117'], true)) {
+            return;
+        }
+        $row = \DB::table('custom_columns')->where('id', $this->id);
+        if (is_null($this->getOriginal('id'))) {
+            $row->delete();
+            $this->exists = false;
+        } elseif ($this->isDirty('options')) {
+            $row->update(['options' => $this->getRawOriginal('options')]);
+        } else {
+            return; // nothing was changed: the index column is made again for a table that lost it
+        }
+        System::clearCache();
+        throw new \Exceedone\Exment\Exceptions\StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['db_error' => $code, 'column' => $this->column_name]);
     }
 
     /**
