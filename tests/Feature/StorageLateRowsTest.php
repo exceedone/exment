@@ -178,6 +178,25 @@ class StorageLateRowsTest extends FeatureTestBase
         return [$row->getValue('code'), strval($row->getValue('qty')), $row->getValue('color')];
     }
 
+    /** From typed columns only to typed columns with the copy during a save: the row is shown rightly, and gets its copy */
+    public function testARowWithoutItsCopyGetsIt(): void
+    {
+        $table = $this->converted(StorageState::CLEANED);
+        app(StorageTransitions::class)->startRehydrate($table);
+        app(\Exceedone\Exment\Services\Storage\StorageRehydrate::class)->run($this->fresh($table->table_name), 500, 1000);
+        app(StorageTransitions::class)->finishRehydrate($this->fresh($table->table_name));
+        $table = $this->fresh($table->table_name);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        $id = $this->lateTypedRow($table);
+        $this->assertSame(['late', '7', 'blue'], $this->values($table, $id));
+        $this->assertTrue(LateRows::due(), 'looked at without a command');
+        $this->assertSame(1, LateRows::lookDue(5.0));
+        $json = (array)json_decode($this->stored($table, $id)['value'], true);
+        ksort($json);
+        $this->assertSame(['code' => 'late', 'color' => 'blue', 'qty' => '7', 'several' => ['blue']], array_map(fn ($value) => is_int($value) ? strval($value) : $value, $json));
+        $this->assertSame(['late', '7', 'blue'], $this->values($table, $id));
+    }
+
     /** A save that names some columns only - the API, an import - keeps the other ones of a row written late, in every state */
     public function testTheApiAndAnImportOfSomeColumnsKeepTheOthers(): void
     {
@@ -348,6 +367,132 @@ class StorageLateRowsTest extends FeatureTestBase
             $repaired[] = LateRows::lookDue(0.000001);
         }
         $this->assertSame([0, 1, 1, 1], $repaired);
+    }
+
+    /** Many rows close together: the time is looked at after each, not at the end of a portion */
+    public function testTheTimeIsKeptWithinAPortion(): void
+    {
+        $table = $this->converted(StorageState::CLEANED);
+        for ($i = 0; $i < 5; $i++) {
+            $this->lateJsonRow($table, ['code' => "late $i"]);
+        }
+        $this->setLook($table, 700);
+        $repaired = [];
+        for ($i = 0; $i < 10 && LateRows::due(); $i++) {
+            $repaired[] = LateRows::lookDue(0.000001);
+        }
+        $this->assertSame([1, 1, 1, 1, 1], array_slice($repaired, 0, 5));
+        $this->assertSame(5, array_sum($repaired));
+    }
+
+    /** A second connection to the same database, as another process has it */
+    private function otherConnection(): \Illuminate\Database\Connection
+    {
+        $default = strval(config('database.default'));
+        config(['database.connections.late_rows_other' => config("database.connections.$default")]);
+        return DB::connection('late_rows_other');
+    }
+
+    /** Another save holds the row for long: a second at the most, the wait of the connection is what it was, and it is tried again */
+    public function testARowAnotherSaveHoldsIsNotWaitedFor(): void
+    {
+        $table = $this->converted(StorageState::CLEANED);
+        $id = $this->lateJsonRow($table, ['code' => 'late']);
+        $this->setLook($table, 700);
+        $waits = fn () => array_map('intval', (array)DB::selectOne('select @@session.innodb_lock_wait_timeout as a, @@session.lock_wait_timeout as b'));
+        $before = $waits();
+        $other = $this->otherConnection();
+        $other->beginTransaction();
+        try {
+            $other->table(getDBTableName($table))->where('id', $id)->lockForUpdate()->first();
+            $start = microtime(true);
+            (new \Exceedone\Exment\Middleware\LookForLateRows())->terminate(request(), null);
+            $this->assertLessThan(5.0, microtime(true) - $start);
+            $this->assertSame($before, $waits());
+            $this->assertFalse(LateRows::due(), 'not with the next request');
+        } finally {
+            $other->rollBack();
+            DB::purge('late_rows_other');
+        }
+        $entries = $this->record();
+        $entries[$table->id]['not_before'] = time() - 1;
+        System::storage_late_rows($entries);
+        $this->assertSame(1, LateRows::lookDue(5.0));
+        $this->assertSame('late', $this->stored($table, $id)[$this->pcol($table, 'code')]);
+    }
+
+    /** @return array<int, array<string, mixed>> as in the database */
+    private function record(): array
+    {
+        return (array)json_decode(strval(DB::table('systems')->where('system_name', 'storage_late_rows')->value('system_value')), true);
+    }
+
+    /**
+     * A request that read the record at its start and writes it at its end: the changes another process made in between stay,
+     * of other tables and of its own.
+     */
+    public function testARecordAnotherProcessWroteIsNotTakenBack(): void
+    {
+        $other = $this->converted(StorageState::PHYSICAL_READ);
+        $table = $this->converted(StorageState::PHYSICAL_READ);
+        $this->setLook($table, 700);
+        $this->setLook($other, 700);
+        $old = $this->record();
+        System::storage_late_rows(); // read by this request
+
+        // the other process: both tables go back
+        foreach ([$table, $other] as $one) {
+            app(StorageTransitions::class)->rollback($one, $this->attestation(), true);
+        }
+        $now = $this->record();
+        $this->assertTrue($now[$table->id]['back'] ?? false);
+        // what this request still has in its memory
+        System::clearRequestSession();
+        System::setRequestSession(sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_SYSTEM_CONFIG, 'storage_late_rows'), $old);
+        $this->assertTrue(LateRows::due());
+        LateRows::lookDue(5.0);
+
+        foreach ([$table, $other] as $one) {
+            foreach (['generation', 'back', 'since'] as $key) {
+                $this->assertSame($now[$one->id][$key], $this->record()[$one->id][$key] ?? null, $key);
+            }
+        }
+        // and with the old record in its memory it knows that the table is on its way back
+        System::setRequestSession(sprintf(\Exceedone\Exment\Model\Define::SYSTEM_KEY_SESSION_SYSTEM_CONFIG, 'storage_late_rows'), $old);
+        $this->assertTrue(LateRows::onTheWayBack(TableStorage::fresh($table)));
+    }
+
+    /** A look that began on the way back, the conversion cancelled during it, and a row emptied then: it stays empty */
+    public function testALookEndsWhenTheStateChangesDuringIt(): void
+    {
+        $table = $this->converted(StorageState::PHYSICAL_READ);
+        $second = $this->fresh($table->table_name)->getValueModel()->setValue(['code' => 'second', 'qty' => '2', 'color' => 'blue']);
+        $second->save();
+        app(StorageTransitions::class)->rollback($table, $this->attestation(), true);
+        $table = $this->fresh($table->table_name);
+        $begun = TableStorage::fresh($table);
+        $since = intval($this->record()[$table->id]['since']);
+        app(StorageTransitions::class)->cancel($table);
+        $table = $this->fresh($table->table_name);
+        $id = intval($second->id);
+        $this->find($table, $id)->setValue(['code' => null, 'qty' => null, 'color' => null])->save();
+        $before = $this->stored($table, $id);
+        $this->assertNotNull($before[$this->pcol($table, 'code')], 'left in the typed column');
+
+        // goes on with what it began with
+        $look = new \ReflectionMethod(LateRows::class, 'look');
+        $result = $look->invoke(null, $table, $begun, 0, microtime(true) + 30, ['count' => 0, 'ids' => [], 'columns' => []], $since);
+        $this->assertSame(0, $result['repaired']);
+        $this->assertSame($before, $this->stored($table, $id));
+        $this->assertSame([null, '', null], $this->values($table, $id));
+
+        // a record that is of the state before (a process that wrote late): nothing is written with it either
+        $entries = $this->record();
+        $entries[$table->id] = ['since' => $since - 700, 'generation' => $begun->generation(), 'back' => true];
+        System::storage_late_rows($entries);
+        System::clearRequestSession();
+        $this->assertSame(0, LateRows::lookDue(5.0));
+        $this->assertSame($before, $this->stored($table, $id));
     }
 
     /** Only some columns differ: nothing is written; counted, told to the administrators once and on the page */

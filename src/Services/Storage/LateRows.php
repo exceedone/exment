@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\Storage;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -45,6 +46,9 @@ final class LateRows
 
     /** The ids of one portion. */
     public const PORTION = 10000;
+
+    /** Seconds until a look is tried again that failed, or met a row another save holds. */
+    private const RETRY = 600;
 
     /** The rows one portion hands over at a time, and the most ids kept for the notice. */
     private const FOUND = 200;
@@ -99,8 +103,14 @@ final class LateRows
         if ($storage->state() !== StorageState::DUALWRITE) {
             return false;
         }
-        $entry = static::entries()[$storage->tableId()] ?? null;
-        return $entry !== null && boolval($entry['back'] ?? false) && intval($entry['generation'] ?? -1) === $storage->generation();
+        $id = $storage->tableId();
+        $entry = static::entries()[$id] ?? null;
+        if (intval($entry['generation'] ?? -1) !== $storage->generation()) {
+            // this request (or this worker) read the record before the state changed: read again, once in a request
+            $key = "storage_late_rows_back_{$id}_" . $storage->generation();
+            $entry = System::requestSession($key, fn () => static::stored()[$id] ?? []);
+        }
+        return boolval($entry['back'] ?? false) && intval($entry['generation'] ?? -1) === $storage->generation();
     }
 
     // ------------------------------------------------------------------ when
@@ -113,22 +123,23 @@ final class LateRows
     public static function watch(TableStorage $storage, string $from): void
     {
         try {
-            $entries = static::entries();
-            $before = $entries[$storage->tableId()] ?? null;
-            $back = $storage->state() === StorageState::DUALWRITE ? $from === StorageState::PHYSICAL_READ
-                : $storage->state() === StorageState::PROVISIONED && boolval($before['back'] ?? false);
-            if (!$storage->readsPhysical() && !$back) {
-                if ($before === null) {
-                    return;
+            static::change($storage->tableId(), function (?array $before) use ($storage, $from) {
+                if ($before !== null && intval($before['generation'] ?? 0) > $storage->generation()) {
+                    return $before; // a later change of the state was kept first
                 }
-                unset($entries[$storage->tableId()]);
-            } else {
-                $entries[$storage->tableId()] = ['since' => time(), 'generation' => $storage->generation(), 'back' => $back, 'done' => 0, 'from' => 0, 'started' => null, 'left' => null];
-            }
-            static::keep($entries);
+                $back = $storage->state() === StorageState::DUALWRITE ? $from === StorageState::PHYSICAL_READ
+                    : $storage->state() === StorageState::PROVISIONED && boolval($before['back'] ?? false);
+                return $storage->readsPhysical() || $back ? static::newEntry($storage, $back, time(), 0) : null;
+            });
         } catch (\Throwable $e) {
             Log::warning('storage: the rows written late are not looked for (table ' . $storage->tableId() . '): ' . $e->getMessage());
         }
+    }
+
+    /** @return array<string, mixed> */
+    private static function newEntry(TableStorage $storage, bool $back, int $since, int $done): array
+    {
+        return ['since' => $since, 'generation' => $storage->generation(), 'back' => $back, 'done' => $done, 'again' => false, 'not_before' => 0, 'left' => null];
     }
 
     /** Whether a table is to be looked at now. No query of its own: the system settings are read already. */
@@ -146,15 +157,19 @@ final class LateRows
     private static function isDue(array $entry): bool
     {
         $done = intval($entry['done'] ?? 0);
-        return isset($entry['started']) || (isset(self::LOOKS[$done]) && intval($entry['since'] ?? 0) + self::LOOKS[$done] <= time());
+        return intval($entry['not_before'] ?? 0) <= time()
+            && (boolval($entry['again'] ?? false) || (isset(self::LOOKS[$done]) && intval($entry['since'] ?? 0) + self::LOOKS[$done] <= time()));
     }
 
     /**
-     * Look at the tables that are due, for $seconds at the most; what is not reached goes on the next time.
+     * Look at the tables that are due, for $seconds at the most (and the one row that is written then); what is not reached
+     * goes on the next time.
      *
+     * @param bool $shortWait somebody may wait for the end of the request: a row that another save holds is not waited for
+     *     longer than a second
      * @return int the rows repaired
      */
-    public static function lookDue(float $seconds): int
+    public static function lookDue(float $seconds, bool $shortWait = false): int
     {
         if (!static::enabled()) {
             return 0;
@@ -166,7 +181,7 @@ final class LateRows
                 continue;
             }
             // a portion of one table at least
-            $repaired += static::lookAt((int)$id, $entry, $end);
+            $repaired += static::lookAt((int)$id, $end, $shortWait);
             if (microtime(true) >= $end) {
                 break;
             }
@@ -184,16 +199,20 @@ final class LateRows
         if (!static::enabled() || !DB::connection()->getSchemaBuilder()->hasTable('custom_table_storage_transitions')) {
             return 0;
         }
-        $entries = static::entries();
-        foreach (static::convertedTableIds() as $id) {
-            if (($only === null || (int)$only->id === $id) && !static::isDue($entries[$id] ?? ['done' => count(self::LOOKS)])) {
-                $storage = TableStorage::fresh($id);
-                $entries[$id] = ($entries[$id] ?? ['since' => 0, 'generation' => $storage->generation(), 'back' => false, 'done' => count(self::LOOKS), 'left' => null]);
-                $entries[$id]['from'] = 0;
-                $entries[$id]['started'] = time();
-            }
+        $ids = array_filter(static::convertedTableIds(), fn ($id) => $only === null || (int)$only->id === $id);
+        if (count($ids) > 0) {
+            static::changeAll(function (array $entries) use ($ids) {
+                foreach ($ids as $id) {
+                    $storage = TableStorage::fresh($id);
+                    if (!isset($entries[$id]) || intval($entries[$id]['generation'] ?? -1) !== $storage->generation()) {
+                        $entries[$id] = static::newEntry($storage, false, 0, count(self::LOOKS));
+                    }
+                    $entries[$id]['again'] = true;
+                    $entries[$id]['not_before'] = 0;
+                }
+                return $entries;
+            });
         }
-        static::keep($entries);
         return static::lookDue($seconds);
     }
 
@@ -216,52 +235,77 @@ final class LateRows
         return [StorageState::CLEANING, StorageState::CLEANED, StorageState::REHYDRATING, StorageState::PHYSICAL_READ, StorageState::DUALWRITE, StorageState::PROVISIONED];
     }
 
-    /**
-     * @param array<string, mixed> $entry
-     */
-    private static function lookAt(int $id, array $entry, float $end): int
+    private static function lookAt(int $id, float $end, bool $shortWait): int
     {
         // one at a time: another request that looks at the same table would find the same rows
-        $lock = \Illuminate\Support\Facades\Cache::lock("exment_storage_late_rows_$id", 120);
+        $lock = Cache::lock("exment_storage_late_rows_$id", intval(max(120, min(3600, $end - microtime(true) + 120))));
         if (!$lock->get()) {
             return 0;
         }
+        $restore = null;
         try {
-            $table = CustomTable::getEloquent($id);
-            $storage = $table instanceof CustomTable ? TableStorage::fresh($table) : null;
-            if ($storage === null || !in_array($storage->state(), static::lookedAtStates(), true)) {
-                static::put($id, null);
+            $restore = $shortWait ? static::waitOneSecond() : null;
+            // what is kept now, not what this request read at its start: the state may have changed since, or it was looked at
+            $entry = static::stored()[$id] ?? null;
+            if ($entry === null || !static::isDue($entry)) {
                 return 0;
             }
-            $from = isset($entry['started']) ? intval($entry['from'] ?? 0) : 0;
-            $started = intval($entry['started'] ?? time());
-            $left = static::leftOf($from > 0 ? $entry : []);
-            $result = static::look($table, $storage, $from, $end, $left, boolval($entry['back'] ?? false) ? intval($entry['since'] ?? 0) : null);
-
-            $entry['left'] = $result['left']['count'] > 0 ? $result['left'] : null;
-            $entry['from'] = $result['from'];
-            $entry['started'] = $started;
-            if ($result['from'] === null) {
-                // the looks whose time had come when this one started are done with it
-                $done = max(intval($entry['done'] ?? 0), count(array_filter(self::LOOKS, fn ($after) => intval($entry['since'] ?? 0) + $after <= $started)));
-                $entry = array_merge($entry, ['from' => 0, 'started' => null, 'done' => $done]);
-                static::tell($table, $entry['left']);
-                if ($done >= count(self::LOOKS) && $entry['left'] === null && !boolval($entry['back'] ?? false)) {
-                    $entry = null;
-                }
+            $table = CustomTable::getEloquent($id);
+            $storage = $table instanceof CustomTable && DB::table('custom_tables')->where('id', $id)->exists() ? TableStorage::fresh($table) : null;
+            if ($storage === null || !in_array($storage->state(), static::lookedAtStates(), true)) {
+                static::change($id, fn (?array $now) => static::isOf($now, $entry) ? null : $now);
+                return 0;
             }
-            static::put($id, $entry);
+            if (intval($entry['generation'] ?? -1) !== $storage->generation()) {
+                // the state changed and its record is not there yet (watch() comes in a moment); a minute later it is not coming
+                $new = !boolval($entry['lost'] ?? false) ? array_merge($entry, ['lost' => true, 'not_before' => time() + 60])
+                    : ($storage->readsPhysical() ? static::newEntry($storage, false, time(), 0) : null);
+                static::change($id, fn (?array $now) => static::isOf($now, $entry) ? $new : $now);
+                return 0;
+            }
+            $progress = static::progress($id, $entry);
+            $result = static::look($table, $storage, $progress['from'], $end, static::leftOf($progress), boolval($entry['back'] ?? false) ? intval($entry['since'] ?? 0) : null);
+            if ($result['from'] !== null) {
+                // out of time, or a row was held: it goes on from there
+                $later = $result['held'] ? time() + self::RETRY : 0;
+                static::keepProgress($id, $entry, ['from' => $result['from'], 'started' => $progress['started'], 'left' => $result['left']], $later);
+                return $result['repaired'];
+            }
+            // the looks whose time had come when this one started are done with it
+            $left = $result['left']['count'] > 0 ? $result['left'] : null;
+            $done = max(intval($entry['done'] ?? 0), count(array_filter(self::LOOKS, fn ($after) => intval($entry['since'] ?? 0) + $after <= $progress['started'])));
+            static::forgetProgress($id);
+            static::change($id, function (?array $now) use ($entry, $done, $left) {
+                if (!static::isOf($now, $entry)) {
+                    return $now;
+                }
+                $finished = $done >= count(self::LOOKS) && $left === null && !boolval($entry['back'] ?? false);
+                return $finished ? null : array_merge((array)$now, ['done' => $done, 'again' => false, 'not_before' => 0, 'left' => $left, 'progress' => null]);
+            });
+            static::tell($table, $left);
             return $result['repaired'];
         } catch (\Throwable $e) {
-            // tried again in ten minutes, not with every request
-            $entry['since'] = max(intval($entry['since'] ?? 0), time() + 600 - (self::LOOKS[intval($entry['done'] ?? 0)] ?? 0));
-            $entry['started'] = null;
-            static::put($id, $entry);
             Log::warning("storage: looking for rows written late stopped (table $id): " . $e->getMessage());
+            // tried again in ten minutes, not with every request
+            static::change($id, fn (?array $now) => $now === null ? null : array_merge($now, ['not_before' => time() + self::RETRY]));
             return 0;
         } finally {
+            if ($restore !== null) {
+                $restore();
+            }
             $lock->release();
         }
+    }
+
+    /**
+     * Whether what is kept now is still the record a look began with: a change of the state in between has its own.
+     *
+     * @param array<string, mixed>|null $now
+     * @param array<string, mixed> $entry
+     */
+    private static function isOf(?array $now, array $entry): bool
+    {
+        return $now !== null && ($now['generation'] ?? null) === ($entry['generation'] ?? null) && ($now['since'] ?? null) === ($entry['since'] ?? null) && ($now['back'] ?? null) === ($entry['back'] ?? null);
     }
 
     /**
@@ -270,50 +314,77 @@ final class LateRows
      */
     public static function lookBeforeTypedAreLost(CustomTable $table): void
     {
-        $entry = static::entries()[(int)$table->id] ?? null;
-        if (!static::enabled() || $entry === null || !boolval($entry['back'] ?? false)) {
+        if (!static::enabled()) {
             return;
         }
-        $result = static::look($table, TableStorage::fresh($table), 0, INF, static::leftOf([]), intval($entry['since'] ?? 0));
+        $entry = static::stored()[(int)$table->id] ?? null;
+        $storage = TableStorage::fresh($table);
+        if ($entry === null || !boolval($entry['back'] ?? false) || intval($entry['generation'] ?? -1) !== $storage->generation()) {
+            return;
+        }
+        $result = static::look($table, $storage, 0, INF, static::leftOf([]), intval($entry['since'] ?? 0));
+        if ($result['from'] !== null) {
+            // not to the end: another save holds a row for long. What is in the typed columns must not be lost.
+            throw new \RuntimeException("storage: table {$table->id}: a row is being saved by another process; try again when it is finished");
+        }
         static::tell($table, $result['left']['count'] > 0 ? $result['left'] : null);
     }
 
     // ------------------------------------------------------------------ look and repair
 
     /**
-     * From the id $from on: a portion of the ids looked at, what is found repaired, then the next one.
+     * From the id $from on: a portion of the ids looked at, what is found repaired, then the next one. The time is looked at
+     * after each row that was written.
      *
      * @param array{count: int, ids: array<int, int>, columns: array<int, string>} $left
      * @param int|null $backSince the table went back to JSON then
-     * @return array{from: int|null, repaired: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}} from: null when the end was reached
+     * @return array{from: int|null, held: bool, repaired: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}}
+     *     from: the id it goes on after, null when the end was reached; held: another save holds the row after it
      */
     private static function look(CustomTable $table, TableStorage $storage, int $from, float $end, array $left, ?int $backSince): array
     {
         $db = getDBTableName($table);
         $repaired = [];
+        $held = false;
+        $stopped = false;
         $condition = static::condition($table, $storage, $backSince);
         $max = $condition === null ? 0 : intval(DB::table($db)->max('id'));
-        while ($condition !== null && $from < $max) {
+        while ($condition !== null && !$stopped && $from < $max) {
             $to = $from + self::PORTION;
-            $after = $from;
             do {
                 // @phpstan-ignore-next-line (the names of columns, wrapped; the values are bound)
-                $ids = DB::table($db)->where('id', '>', $after)->where('id', '<=', $to)->whereRaw($condition[0], $condition[1])->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
+                $ids = DB::table($db)->where('id', '>', $from)->where('id', '<=', $to)->whereRaw($condition[0], $condition[1])->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
                 foreach ($ids as $id) {
-                    $after = intval($id);
-                    $columns = static::repair($table, intval($id), $backSince);
+                    try {
+                        $columns = static::repair($table, intval($id), $storage, $backSince);
+                    } catch (\Illuminate\Database\QueryException $e) {
+                        if (!DdlLockTimeout::isLockWait($e)) {
+                            throw $e;
+                        }
+                        $held = $stopped = true;
+                        break;
+                    }
+                    if ($columns === null) {
+                        $stopped = true; // the state of the table is another one now: this look is over
+                        break;
+                    }
+                    $from = intval($id);
                     if ($columns === true) {
-                        $repaired[] = intval($id);
+                        $repaired[] = $from;
                     } elseif (is_array($columns)) {
                         $left['count']++;
-                        $left['ids'] = array_slice(array_merge($left['ids'], [intval($id)]), 0, self::KEPT_IDS);
+                        $left['ids'] = array_slice(array_merge($left['ids'], [$from]), 0, self::KEPT_IDS);
                         $left['columns'] = array_values(array_unique(array_merge($left['columns'], $columns)));
                     }
+                    if (microtime(true) >= $end) {
+                        $stopped = true;
+                        break;
+                    }
                 }
-            } while (count($ids) === self::FOUND);
-            $from = $to;
-            if (microtime(true) >= $end) {
-                break;
+            } while (!$stopped && count($ids) === self::FOUND);
+            if (!$stopped) {
+                $from = $to;
+                $stopped = microtime(true) >= $end;
             }
         }
         if (count($repaired) > 0) {
@@ -321,7 +392,25 @@ final class LateRows
                 ['operation' => 'late_rows_repaired', 'rows' => count($repaired), 'row_ids' => array_slice($repaired, 0, 100)]);
             Log::info("storage: table {$table->id}: " . count($repaired) . ' rows written in the form of before the conversion are written in the form of now (ids ' . implode(', ', array_slice($repaired, 0, self::KEPT_IDS)) . ')');
         }
-        return ['from' => $condition !== null && $from < $max ? $from : null, 'repaired' => count($repaired), 'left' => $left];
+        return ['from' => $condition !== null && $from < $max ? $from : null, 'held' => $held, 'repaired' => count($repaired), 'left' => $left];
+    }
+
+    /**
+     * This connection waits a second for a lock - of a row, and of a table a DDL statement changes - and no longer; gives
+     * back what sets it to what it was.
+     */
+    private static function waitOneSecond(): \Closure
+    {
+        $before = DB::selectOne('select @@session.innodb_lock_wait_timeout as of_rows, @@session.lock_wait_timeout as of_tables');
+        $set = fn (int $rows, int $tables) => DB::statement("set session innodb_lock_wait_timeout = $rows, session lock_wait_timeout = $tables");
+        $set(1, 1);
+        return static function () use ($before, $set) {
+            try {
+                $set(max(1, intval($before->of_rows)), max(1, intval($before->of_tables)));
+            } catch (\Throwable $e) {
+                // the connection is gone: a new one has its own
+            }
+        };
     }
 
     /**
@@ -351,7 +440,7 @@ final class LateRows
             case StorageState::PHYSICAL_READ:
                 return ["((($allNull) and $hasKey) or (not ($allNull) and $noKey))", array_merge($paths, $paths)];
             case StorageState::DUALWRITE:
-                return static::onTheWayBack($storage) ? ["not ($allNull) and $noKey", $paths] : null;
+                return $backSince !== null ? ["not ($allNull) and $noKey", $paths] : null;
             case StorageState::PROVISIONED:
                 // only a row made since (not in the same second: it may be older): the typed columns of the others hold what
                 // they held when it went back, also what a person emptied since
@@ -363,25 +452,32 @@ final class LateRows
     /** One row that is to be written to now (StorageBulkWrite::writeKey). */
     public static function repairRow(CustomTable $table, int $id): void
     {
-        static::repair($table, $id, null);
+        static::repair($table, $id, TableStorage::fresh($table), null);
     }
 
     /**
      * One row, read again under the locks of a save.
      *
-     * @return array<int, string>|bool true: repaired; false: nothing to do (any more); else the columns that differ
+     * @param TableStorage $expected the state the look was made for. In another one the row is not touched: what is a row
+     *     written late in the one may be a row a person emptied in the other.
+     * @return array<int, string>|bool|null true: repaired; false: nothing to do (any more); null: the state changed; else the
+     *     columns that differ
      */
-    private static function repair(CustomTable $table, int $id, ?int $backSince)
+    private static function repair(CustomTable $table, int $id, TableStorage $expected, ?int $backSince)
     {
         $db = getDBTableName($table);
         $columns = PublicValueResolver::typedColumns($table);
         $select = array_merge(['id', 'value', PhysicalNaming::VALUE_ORIGINAL], array_column($columns, 'pcol'));
         $outcome = false;
         try {
-            DB::transaction(function () use ($table, $db, $id, $columns, $select, $backSince, &$outcome) {
+            DB::transaction(function () use ($table, $db, $id, $columns, $select, $expected, $backSince, &$outcome) {
                 $storage = TableStorage::lockedForWrite((int)$table->id);
-                $row = $storage === null ? null : DB::table($db)->where('id', $id)->lockForUpdate()->first($select);
-                if ($storage === null || $row === null) {
+                if ($storage === null || $storage->generation() !== $expected->generation() || $storage->state() !== $expected->state()) {
+                    $outcome = null;
+                    return;
+                }
+                $row = DB::table($db)->where('id', $id)->lockForUpdate()->first($select);
+                if ($row === null) {
                     return;
                 }
                 $raw = (array)$row;
@@ -409,7 +505,8 @@ final class LateRows
                 if ($side === self::JSON_SIDE && $readsTyped) {
                     static::write($table, $db, $id, $raw, $select, fn () => 0, true);
                     $outcome = true;
-                } elseif ($side === self::TYPED_SIDE && ($state === StorageState::PHYSICAL_READ || static::onTheWayBack($storage) || ($state === StorageState::PROVISIONED && $backSince !== null))) {
+                } elseif ($side === self::TYPED_SIDE && ($state === StorageState::PHYSICAL_READ
+                    || ($backSince !== null && in_array($state, [StorageState::DUALWRITE, StorageState::PROVISIONED], true)))) {
                     $whole = array_merge($json ?? [], PublicValueResolver::copyOfStored($table, $raw));
                     static::write($table, $db, $id, $raw, $select, fn () => DB::table($db)->where('id', $id)->update(['value' => Projection::encodeObject($whole)]), $state !== StorageState::PROVISIONED);
                     $outcome = true;
@@ -487,40 +584,114 @@ final class LateRows
             && in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true);
     }
 
-    /** @return array<int, array<string, mixed>> */
+    /** @return array<int, array<string, mixed>> as this request read them (no query of its own): for the reads, and to see whether anything is due */
     private static function entries(): array
     {
-        $value = System::storage_late_rows();
-        $value = is_array($value) ? $value : json_decode(strval(json_encode($value ?? [])), true);
-        return is_array($value) ? array_filter($value, 'is_array') : [];
+        return static::decode(System::storage_late_rows());
     }
 
-    /** @param array<int, array<string, mixed>> $entries */
-    private static function keep(array $entries): void
+    /** @return array<int, array<string, mixed>> as they are in the database now */
+    private static function stored(): array
     {
-        if ($entries !== static::entries()) {
-            System::storage_late_rows($entries);
-        }
+        return static::decode(DB::table('systems')->where('system_name', 'storage_late_rows')->value('system_value'));
     }
 
     /**
-     * The entry of one table; the others as they are now (another request may have written them).
-     *
-     * @param array<string, mixed>|null $entry
+     * @param mixed $value
+     * @return array<int, array<string, mixed>>
      */
-    private static function put(int $id, ?array $entry): void
+    private static function decode($value): array
     {
-        $entries = static::entries();
-        $now = $entries[$id] ?? null;
-        // the state changed since this look began: its new entry stays
-        if ($entry !== null && $now !== null && intval($now['generation'] ?? 0) > intval($entry['generation'] ?? 0)) {
-            return;
+        $value = is_array($value) ? $value : json_decode(is_string($value) ? $value : strval(json_encode($value ?? [])), true);
+        return is_array($value) ? array_filter($value, 'is_array') : [];
+    }
+
+    /**
+     * The record of one table changed; the ones of the others stay as they are in the database, whatever this request read.
+     *
+     * @param \Closure(array<string, mixed>|null): (array<string, mixed>|null) $change
+     */
+    private static function change(int $id, \Closure $change): void
+    {
+        static::changeAll(function (array $entries) use ($id, $change) {
+            $entry = $change($entries[$id] ?? null);
+            if ($entry === null) {
+                unset($entries[$id]);
+            } else {
+                $entries[$id] = $entry;
+            }
+            return $entries;
+        });
+    }
+
+    /**
+     * Read again under a lock, changed and written. Written only when it is another one: a write of a setting clears the
+     * cache of the site.
+     *
+     * @param \Closure(array<int, array<string, mixed>>): array<int, array<string, mixed>> $change
+     */
+    private static function changeAll(\Closure $change): void
+    {
+        DB::transaction(function () use ($change) {
+            $locked = fn () => DB::table('systems')->where('system_name', 'storage_late_rows')->lockForUpdate()->first(['system_value']);
+            $row = $locked();
+            if ($row === null) {
+                // the first one: two at the same time wait for each other here
+                DB::table('systems')->insertOrIgnore(['system_name' => 'storage_late_rows', 'system_value' => '[]', 'created_at' => now(), 'updated_at' => now()]);
+                $row = $locked();
+            }
+            $before = static::decode($row->system_value ?? null);
+            // what is empty or false is left out: the column is a text of 64 KB, for every table that was converted
+            $after = array_map(fn ($entry) => array_filter($entry), $change($before));
+            if ($after !== $before) {
+                System::storage_late_rows($after);
+                // the save clears before the commit: a request in between would keep the record of before
+                System::clearCacheAfterCommit();
+            }
+        });
+    }
+
+    /**
+     * How far a look came that ran out of time: in the cache, so that a long one does not clear the cache of the site each
+     * time; with a cache that keeps nothing, in the record.
+     *
+     * @param array<string, mixed> $entry
+     * @return array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}}
+     */
+    private static function progress(int $id, array $entry): array
+    {
+        $progress = static::cacheKeeps() ? Cache::get(static::progressKey($id)) : ($entry['progress'] ?? null);
+        $fits = is_array($progress) && ($progress['generation'] ?? null) === ($entry['generation'] ?? null) && ($progress['since'] ?? null) === ($entry['since'] ?? null);
+        return ['from' => $fits ? intval($progress['from'] ?? 0) : 0, 'started' => $fits ? intval($progress['started'] ?? time()) : time(), 'left' => static::leftOf($fits ? $progress : [])];
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     * @param array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}} $progress
+     */
+    private static function keepProgress(int $id, array $entry, array $progress, int $notBefore): void
+    {
+        $progress += ['generation' => $entry['generation'] ?? null, 'since' => $entry['since'] ?? null];
+        if (static::cacheKeeps()) {
+            Cache::put(static::progressKey($id), $progress, 86400);
         }
-        if ($entry === null) {
-            unset($entries[$id]);
-        } else {
-            $entries[$id] = $entry;
+        if (!static::cacheKeeps() || $notBefore > 0) {
+            static::change($id, fn (?array $now) => static::isOf($now, $entry) ? array_merge((array)$now, ['progress' => static::cacheKeeps() ? null : $progress, 'not_before' => $notBefore]) : $now);
         }
-        static::keep($entries);
+    }
+
+    private static function forgetProgress(int $id): void
+    {
+        Cache::forget(static::progressKey($id));
+    }
+
+    private static function progressKey(int $id): string
+    {
+        return "exment_storage_late_rows_progress_$id";
+    }
+
+    private static function cacheKeeps(): bool
+    {
+        return !in_array(config('cache.stores.' . config('cache.default') . '.driver'), ['array', 'null', null], true);
     }
 }

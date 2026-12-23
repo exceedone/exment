@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
  * After the response of a web request: the converted tables whose time has come are looked at for rows written late
  * (LateRows), a part of a second at a time. So a site without a cron and without a queue has it too. Nobody waits for it
  * where PHP gives the answer to the browser before (PHP-FPM, LiteSpeed); elsewhere (mod_php) the browser may wait for the
- * end of the request, and it takes a fifth of a second at the most. It never changes the answer and never fails it.
+ * end of the request, and it takes a fifth of a second (and a second more, when another save holds a row; it is tried again
+ * ten minutes later then). It never changes the answer and never fails it.
  */
 class LookForLateRows
 {
@@ -34,7 +35,7 @@ class LookForLateRows
     {
         try {
             if (LateRows::due()) {
-                LateRows::lookDue(static::seconds());
+                LateRows::lookDue(static::seconds(), true);
             }
         } catch (\Throwable $e) {
             // the database is down, or Exment is not installed yet: the page had its own answer
