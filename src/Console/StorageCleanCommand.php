@@ -66,7 +66,7 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  * in the storage history of the table. --rows=<id,...> limits --repair (and its --dry-run list) to these rows, so that
  * some rows keep the typed value and others take the JSON (one run for each side); the rows not named are left, and
  * the table stays physical_read until no row differs. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
- * (the D-3 switch of the text columns). In production --force is required.
+ * (the D-3 switch of the text columns). In production --yes (or --force) is required.
  */
 class StorageCleanCommand extends Command
 {
@@ -81,8 +81,8 @@ class StorageCleanCommand extends Command
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
-        {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked (nothing else changes)}
-        {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
+        {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay)}
+        {--force : as --yes, and go on although the text columns do not have the collation of the search (a warning)}';
 
     /**
      * @var string
@@ -125,8 +125,9 @@ class StorageCleanCommand extends Command
                 return 1;
             }
         }
-        if (app()->environment('production') && !$dryRun && !boolval($this->option('force'))) {
-            $this->error('production: run it with --force (take a backup of the database first)');
+        $answered = boolval($this->option('yes')) || boolval($this->option('force'));
+        if (app()->environment('production') && !$dryRun && !$answered) {
+            $this->error('production: run it with --yes when a backup of the database is made and imports, own scripts and the queue workers are stopped; nothing was changed');
             return 1;
         }
         $tables = $this->targets($rehydrate);
@@ -137,7 +138,6 @@ class StorageCleanCommand extends Command
             $this->info('no table to ' . ($rehydrate ? 'rehydrate' : 'clean'));
             return 0;
         }
-        $answered = boolval($this->option('yes')) || boolval($this->option('force'));
         if (!$dryRun && !$answered && !$this->hasTerminal()) {
             // it takes the copy out: not on its own because the question cannot be asked
             $this->error(exmtrans('storage_conversion.clean_needs_yes'));
@@ -586,7 +586,7 @@ class StorageCleanCommand extends Command
             'exment:storage-clean' . (\Exment::getUserId() !== null ? ' (user ' . \Exment::getUserId() . ')' : ''),
             new \DateTimeImmutable(),
             array_fill_keys(DrainAttestation::REQUIRED, true),
-            'the operator ran exment:storage-clean' . (boolval($this->option('force')) ? ' --force' : ' and confirmed')
+            'the operator ran exment:storage-clean' . (boolval($this->option('force')) ? ' --force' : (boolval($this->option('yes')) ? ' --yes' : ' and confirmed'))
         );
     }
 

@@ -792,6 +792,24 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
     }
 
+    /** In production --yes is asked for, and is enough. */
+    public function testInProductionYesIsEnough(): void
+    {
+        $table = $this->physicalTable('hyb_clp_');
+        $this->seedRows($table);
+        $env = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            $this->assertSame(1, $this->artisanCall(['table' => $table->table_name]), $this->commandOutput);
+            $this->assertStringContainsString('production: run it with --yes', $this->commandOutput);
+            $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+            $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--yes' => true]), $this->commandOutput);
+        } finally {
+            $this->app['env'] = $env;
+        }
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+    }
+
     /**
      * The command with an answer to its question, as at a terminal (null: none).
      *
