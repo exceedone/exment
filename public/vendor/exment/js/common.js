@@ -606,8 +606,9 @@ var Exment;
                             }
                             send_data[key] = $elem.val();
                         }
-                        // send ajax
-                        $.ajaxSetup({
+                        // send ajax. The token in the header is for this request only: set for all of them
+                        // ($.ajaxSetup), it also let a form through that arrived without its token
+                        const once = ({
                             headers: {
                                 'X-CSRF-TOKEN': $('[name="_token"]').val()
                             }
@@ -616,6 +617,7 @@ var Exment;
                             url: getitem.uri,
                             type: 'POST',
                             data: send_data,
+                            headers: once.headers,
                             context: {
                                 target: $target,
                                 parent: $parent,
