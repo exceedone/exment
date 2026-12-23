@@ -148,18 +148,18 @@ class EncryptedColumnsTest extends UnitTestBase
         $this->assertSame('Yamada Taro', array_get($fresh->value, 'text'));
 
         // saved again unchanged: the same encrypted text, no revision of it
-        $revisions = \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', ColumnConverter::morphClass($this->table()))->count();
+        $revisions = \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', strval($this->table()->table_name))->count();
         $fresh->setValue('text', 'Yamada Taro');
         $fresh->save();
         $this->assertSame($raw, $this->raw($record->id));
-        $this->assertSame($revisions, \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', ColumnConverter::morphClass($this->table()))->count());
+        $this->assertSame($revisions, \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', strval($this->table()->table_name))->count());
 
         // changed: encrypted again, and the revision keeps encrypted values only
         $fresh->setValue('text', 'Suzuki Hanako');
         $fresh->save();
         $this->assertStringStartsWith(EncryptedValue::PREFIX, (string) $this->raw($record->id));
         $this->assertNotSame($raw, $this->raw($record->id));
-        $revision = \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', ColumnConverter::morphClass($this->table()))->orderByDesc('id')->first();
+        $revision = \DB::table('revisions')->where('revisionable_id', $record->id)->where('revisionable_type', strval($this->table()->table_name))->orderByDesc('id')->first();
         if (isset($revision)) {
             $this->assertStringNotContainsString('Suzuki', strval($revision->new_value));
             $this->assertStringNotContainsString('Yamada', strval($revision->old_value));
