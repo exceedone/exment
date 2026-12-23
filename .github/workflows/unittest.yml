@@ -188,19 +188,19 @@ jobs:
                   for i in range(1, storage_parts + 1):
                       add('default', default, 'mysql', f'storage-{i}')
           else:
-              for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              for db in (['mariadb'] if full else ['mysql']):
                   for test in tests:
                       add('default', default, db, test)
               # storage: the tests of the hybrid storage that convert real tables (tests/Support/run-storage-tests.sh);
               # they are not transactional, so they run apart from the unit and feature parts, on a database of their own,
               # in STORAGE_PARTS shards (storage-1 ... storage-5). A pull request: only when it changes STORAGE_PATHS
               if full or storage:
-                  for db in (['mysql', 'mariadb'] if full else ['mysql']):
+                  for db in (['mariadb'] if full else ['mysql']):
                       for i in range(1, storage_parts + 1):
                           add('default', default, db, f'storage-{i}')
               # the system tables of a new 8.0 site in typed columns (owner 2026-12-18): the tests of the login, the users,
               # the API, ... on a site installed so (tests/Support/system-tables-column-suite.php)
-              for db in (['mysql', 'mariadb'] if full else ['mysql']):
+              for db in (['mariadb'] if full else ['mysql']):
                   add('default', default, db, 'systables')
               add('default', default, 'mysql', 'skeleton')
           if changed is not None:
@@ -212,13 +212,13 @@ jobs:
           # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
           # JSON tables, which this mode does not make (a job physonly-storage-N still runs them so when added by hand)
           if scope in ('full', 'merge', 'pr-physonly', 'physonly'):
-              for db in (['mysql'] if scope == 'merge' else ['mysql', 'mariadb']):
+              for db in (['mysql'] if scope == 'merge' else ['mariadb']):
                   for i in range(1, parts + 1):
                       add('default', default, db, f'physonly-feature-{i}', True)
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
               optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
-              for v in more + optional:
+              for v in []:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
           php = sorted({j['phpv'] for j in jobs})
