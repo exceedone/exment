@@ -9,6 +9,7 @@ use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewFilter;
 use Exceedone\Exment\Model\LoginUser;
@@ -34,7 +35,11 @@ class WideCharacterSearchTest extends ApiTestBase
         $this->actingAs(LoginUser::find(1), 'admin');
         $table = CustomTable::create(['table_name' => $this->name, 'table_view_name' => $this->name, 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1']]);
         System::clearRequestSession();
-        Relation::morphMap([$this->name => ltrim(getModelName($table, true), '\\')]);
+        $model = $table->getValueModel();
+        if (!$model instanceof CustomValue) {
+            $this->fail('the table has a model');
+        }
+        Relation::morphMap([$this->name => get_class($model)]);
         foreach (['found' => ['index_enabled' => '1', 'freeword_search' => '1'], 'only' => ['index_enabled' => '1', 'unique' => '1'], 'without' => []] as $name => $options) {
             CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => ColumnType::TEXT, 'options' => $options]);
         }
@@ -88,7 +93,7 @@ class WideCharacterSearchTest extends ApiTestBase
     public function testAFilterOfAView(): void
     {
         $table = $this->prepare();
-        $filter = function (string $name, string $option, string $value) use ($table): array {
+        $filter = function (string $name, int $option, string $value) use ($table): array {
             $view = CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => uniqid(), 'view_type' => 0, 'view_kind_type' => 0]);
             $filter = new CustomViewFilter();
             $filter->custom_view_id = $view->id;
@@ -100,7 +105,9 @@ class WideCharacterSearchTest extends ApiTestBase
             $filter->save();
             System::clearCache();
             $query = $this->table()->getValueQuery();
-            CustomView::find($view->id)->filterModel($query);
+            $view = CustomView::getEloquent($view->id);
+            $this->assertInstanceOf(CustomView::class, $view);
+            $view->filterModel($query);
             return $this->texts($query->get());
         };
         foreach (['found', 'without'] as $name) {
