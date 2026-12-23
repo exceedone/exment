@@ -1411,9 +1411,15 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         foreach ([1,2,3] as $key) {
             $column_id = array_get($unique_column, "unique{$key}");
             $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
-            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY, ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME], true)) {
+            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
                 $forms[$prefix . $column->column_name] = function ($value) use ($column) {
                     return $this->uniqueForm($column, $value);
+                };
+            } elseif ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME], true)) {
+                $forms[$prefix . $column->column_name] = function ($value) use ($column) {
+                    $form = is_string($value) ? $this->uniqueForm($column, $value) : $value;
+                    // a number equals the digits of a date (20260112), and not its form: false, not to be hashed
+                    return is_null($form) || (is_string($form) && !is_numeric($form)) ? $form : false;
                 };
             }
         }
