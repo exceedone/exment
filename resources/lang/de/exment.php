@@ -5292,6 +5292,10 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'target_table_not_found' => 'Die Tabelle für die angegebene Berechtigung existiert nicht.',
                 'permission_not_exists' => 'Die Berechtigung „%s“ existiert nicht.',
                 'user_org_not_exists' => '%s existiert nicht.',
+                'id_of_file_not_used' => ':count Datensätze wurden über den Schlüssel gefunden und aktualisiert. ID und SUUID in der Datei wurden nicht verwendet.',
+                'child_id_of_another' => 'Die ID dieser untergeordneten Zeile gehört zu einer anderen untergeordneten Zeile. Um sie als neue Zeile hinzuzufügen, lassen Sie die ID-Spalte leer (bei erneutem Import derselben Datei wird sie doppelt angelegt).',
+                'id_taken' => 'Diese ID wird bereits von einem anderen Datensatz verwendet (auch eine andere Zeile dieser Datei zählt). Lassen Sie die ID-Spalte leer, um einen neuen Datensatz anzulegen.',
+                'id_taken_in_trash' => 'Diese ID wird von einem Datensatz im Papierkorb verwendet. Lassen Sie die ID-Spalte leer, um einen neuen Datensatz anzulegen.',
             ],
         ],
         'sendmail' => [
