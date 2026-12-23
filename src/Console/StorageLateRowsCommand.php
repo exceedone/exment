@@ -51,7 +51,12 @@ class StorageLateRowsCommand extends Command
         foreach (LateRows::left() as $id => $left) {
             $table = CustomTable::getEloquent($id);
             if ($only === null || (int)$only->id === $id) {
-                $this->warn(strval($table->table_name ?? $id) . ": {$left['count']} rows differ in some columns and are left (ids " . implode(', ', $left['ids']) . '; columns ' . implode(', ', $left['columns']) . ')');
+                if ($left['count'] > 0) {
+                    $this->warn(strval($table->table_name ?? $id) . ": {$left['count']} rows differ in some columns and are left (ids " . implode(', ', $left['ids']) . '; columns ' . implode(', ', $left['columns']) . ')');
+                }
+                if ($left['failed'] > 0) {
+                    $this->warn(strval($table->table_name ?? $id) . ": {$left['failed']} rows could not be written and are left (ids " . implode(', ', $left['failed_ids']) . '; the log has the kind of each error)');
+                }
             }
         }
         if (LateRows::due()) {

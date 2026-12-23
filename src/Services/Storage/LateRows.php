@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Illuminate\Support\Facades\Cache;
@@ -49,6 +50,14 @@ final class LateRows
 
     /** Seconds until a look is tried again that failed, or met a row another save holds. */
     private const RETRY = 600;
+
+    /** The errors of MySQL / MariaDB of a lock that was not given. */
+    private const LOCK_WAIT = 1205;
+    private const DEADLOCK = 1213;
+
+    /** Seconds a look that somebody waits for (LookForLateRows), and one before a step of the conversion, wait for a lock. */
+    private const WAIT_AFTER_THE_ANSWER = 1;
+    private const WAIT_BEFORE_A_STEP = 5;
 
     /** The rows one portion hands over at a time, and the most ids kept for the notice. */
     private const FOUND = 200;
@@ -244,7 +253,7 @@ final class LateRows
         }
         $restore = null;
         try {
-            $restore = $shortWait ? static::waitOneSecond() : null;
+            $restore = $shortWait ? static::waitAtMost(self::WAIT_AFTER_THE_ANSWER) : null;
             // what is kept now, not what this request read at its start: the state may have changed since, or it was looked at
             $entry = static::stored()[$id] ?? null;
             if ($entry === null || !static::isDue($entry)) {
@@ -272,7 +281,7 @@ final class LateRows
                 return $result['repaired'];
             }
             // the looks whose time had come when this one started are done with it
-            $left = $result['left']['count'] > 0 ? $result['left'] : null;
+            $left = static::isLeft($result['left']) ? $result['left'] : null;
             $done = max(intval($entry['done'] ?? 0), count(array_filter(self::LOOKS, fn ($after) => intval($entry['since'] ?? 0) + $after <= $progress['started'])));
             static::forgetProgress($id);
             static::change($id, function (?array $now) use ($entry, $done, $left) {
@@ -311,6 +320,8 @@ final class LateRows
     /**
      * Before the typed columns of a table that went back to JSON are emptied, or written again from the JSON: the whole
      * table at once, since what is in them is lost then.
+     *
+     * @throws StorageConversionException a row is held by another save, or cannot be written: the step is not made
      */
     public static function lookBeforeTypedAreLost(CustomTable $table): void
     {
@@ -322,23 +333,39 @@ final class LateRows
         if ($entry === null || !boolval($entry['back'] ?? false) || intval($entry['generation'] ?? -1) !== $storage->generation()) {
             return;
         }
-        $result = static::look($table, $storage, 0, INF, static::leftOf([]), intval($entry['since'] ?? 0));
-        if ($result['from'] !== null) {
-            // not to the end: another save holds a row for long. What is in the typed columns must not be lost.
-            throw new \RuntimeException("storage: table {$table->id}: a row is being saved by another process; try again when it is finished");
+        $restore = static::waitAtMost(self::WAIT_BEFORE_A_STEP);
+        try {
+            $result = static::look($table, $storage, 0, INF, static::leftOf([]), intval($entry['since'] ?? 0));
+        } catch (\Throwable $e) {
+            if (static::lockError($e) === null) {
+                throw $e;
+            }
+            $result = null;
+        } finally {
+            $restore();
         }
-        static::tell($table, $result['left']['count'] > 0 ? $result['left'] : null);
+        if ($result === null || $result['from'] !== null) {
+            // not to the end: another save holds a row, or the state changed. What is in the typed columns must not be lost.
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.late_rows_busy')));
+        }
+        if (static::isLeft($result['left'])) {
+            // the others are written by now: who goes on without the look loses the values of these only
+            static::tell($table, $result['left']);
+            $ids = array_merge($result['left']['ids'], $result['left']['failed_ids']);
+            sort($ids);
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.late_rows_stop', ['count' => number_format($result['left']['count'] + $result['left']['failed']), 'ids' => implode(', ', $ids)])));
+        }
     }
 
     // ------------------------------------------------------------------ look and repair
 
     /**
      * From the id $from on: a portion of the ids looked at, what is found repaired, then the next one. The time is looked at
-     * after each row that was written.
+     * after each row that was written. A row that cannot be written is counted, and the look goes on after it.
      *
-     * @param array{count: int, ids: array<int, int>, columns: array<int, string>} $left
+     * @param array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>} $left
      * @param int|null $backSince the table went back to JSON then
-     * @return array{from: int|null, held: bool, repaired: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}}
+     * @return array{from: int|null, held: bool, repaired: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}}
      *     from: the id it goes on after, null when the end was reached; held: another save holds the row after it
      */
     private static function look(CustomTable $table, TableStorage $storage, int $from, float $end, array $left, ?int $backSince): array
@@ -356,13 +383,28 @@ final class LateRows
                 $ids = DB::table($db)->where('id', '>', $from)->where('id', '<=', $to)->whereRaw($condition[0], $condition[1])->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
                 foreach ($ids as $id) {
                     try {
-                        $columns = static::repair($table, intval($id), $storage, $backSince);
-                    } catch (\Illuminate\Database\QueryException $e) {
-                        if (!DdlLockTimeout::isLockWait($e)) {
+                        $columns = static::repairAgain($table, intval($id), $storage, $backSince);
+                    } catch (\Throwable $e) {
+                        if (static::lockError($e) !== null) {
+                            $held = $stopped = true;
+                            break;
+                        }
+                        if (static::connectionLost($e)) {
                             throw $e;
                         }
-                        $held = $stopped = true;
-                        break;
+                        // this row cannot be written (a trigger, a value the database refuses ...): the others can
+                        $from = intval($id);
+                        $left['failed']++;
+                        if (count($left['failed_ids']) < self::KEPT_IDS) {
+                            $left['failed_ids'][] = $from;
+                            // no message of the database: it has the values in it
+                            Log::warning("storage: table {$table->id}: row $from could not be written in the form of now (" . get_class($e) . ' ' . static::errorCode($e) . ')');
+                        }
+                        if (microtime(true) >= $end) {
+                            $stopped = true;
+                            break;
+                        }
+                        continue;
                     }
                     if ($columns === null) {
                         $stopped = true; // the state of the table is another one now: this look is over
@@ -396,14 +438,55 @@ final class LateRows
     }
 
     /**
-     * This connection waits a second for a lock - of a row, and of a table a DDL statement changes - and no longer; gives
+     * One row; a deadlock once more.
+     *
+     * @return array<int, string>|bool|null repair()
+     */
+    private static function repairAgain(CustomTable $table, int $id, TableStorage $expected, ?int $backSince)
+    {
+        try {
+            return static::repair($table, $id, $expected, $backSince);
+        } catch (\Throwable $e) {
+            if (static::lockError($e) !== self::DEADLOCK) {
+                throw $e;
+            }
+        }
+        return static::repair($table, $id, $expected, $backSince);
+    }
+
+    /** 1205 or 1213 when the database gave up a lock (also inside of the exception of a nested transaction), else null. */
+    private static function lockError(\Throwable $e): ?int
+    {
+        $code = static::errorCode($e);
+        return in_array($code, [self::LOCK_WAIT, self::DEADLOCK], true) ? $code : null;
+    }
+
+    /** The error number of the database, 0 when it was no error of the database. */
+    private static function errorCode(\Throwable $e): int
+    {
+        for ($one = $e; $one !== null; $one = $one->getPrevious()) {
+            if ($one instanceof \PDOException && isset($one->errorInfo[1])) {
+                return intval($one->errorInfo[1]);
+            }
+        }
+        return 0;
+    }
+
+    /** No connection any more: not the fault of the row, the next one would fail too. */
+    private static function connectionLost(\Throwable $e): bool
+    {
+        return in_array(static::errorCode($e), [2002, 2006, 2013, 4031], true);
+    }
+
+    /**
+     * This connection waits $seconds for a lock - of a row, and of a table a DDL statement changes - and no longer; gives
      * back what sets it to what it was.
      */
-    private static function waitOneSecond(): \Closure
+    private static function waitAtMost(int $seconds): \Closure
     {
         $before = DB::selectOne('select @@session.innodb_lock_wait_timeout as of_rows, @@session.lock_wait_timeout as of_tables');
         $set = fn (int $rows, int $tables) => DB::statement("set session innodb_lock_wait_timeout = $rows, session lock_wait_timeout = $tables");
-        $set(1, 1);
+        $set($seconds, $seconds);
         return static function () use ($before, $set) {
             try {
                 $set(max(1, intval($before->of_rows)), max(1, intval($before->of_tables)));
@@ -542,16 +625,17 @@ final class LateRows
     // ------------------------------------------------------------------ what is kept and told
 
     /**
-     * The rows of the tables that were left because only some of their columns differ.
+     * The rows of the tables that were left: only some of their columns differ (count, ids, columns), or they could not be
+     * written (failed, failed_ids).
      *
-     * @return array<int, array{count: int, ids: array<int, int>, columns: array<int, string>}> table id => rows
+     * @return array<int, array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}> table id => rows
      */
     public static function left(): array
     {
         $out = [];
         foreach (static::entries() as $id => $entry) {
             $left = static::leftOf($entry);
-            if ($left['count'] > 0) {
+            if (static::isLeft($left)) {
                 $out[(int)$id] = $left;
             }
         }
@@ -560,21 +644,49 @@ final class LateRows
 
     /**
      * @param array<string, mixed> $entry
-     * @return array{count: int, ids: array<int, int>, columns: array<int, string>}
+     * @return array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}
      */
     private static function leftOf(array $entry): array
     {
         $left = is_array($entry['left'] ?? null) ? $entry['left'] : [];
         return ['count' => intval($left['count'] ?? 0), 'ids' => array_map(fn ($id) => intval($id), array_values((array)($left['ids'] ?? []))),
-            'columns' => array_map(fn ($name) => strval($name), array_values((array)($left['columns'] ?? [])))];
+            'columns' => array_map(fn ($name) => strval($name), array_values((array)($left['columns'] ?? []))),
+            'failed' => intval($left['failed'] ?? 0), 'failed_ids' => array_map(fn ($id) => intval($id), array_values((array)($left['failed_ids'] ?? [])))];
     }
 
-    /** @param array{count: int, ids: array<int, int>, columns: array<int, string>}|null $left */
+    /** @param array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>} $left */
+    private static function isLeft(array $left): bool
+    {
+        return $left['count'] + $left['failed'] > 0;
+    }
+
+    /**
+     * What the administrators are told about the rows left(), in their language: one text for each kind.
+     *
+     * @param array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>} $left
+     * @return array<int, string>
+     */
+    public static function texts(array $left): array
+    {
+        $texts = [];
+        if ($left['count'] > 0) {
+            $texts[] = strval(exmtrans('storage_conversion.late_rows_left', ['count' => number_format($left['count']), 'ids' => implode(', ', $left['ids']), 'columns' => implode(', ', $left['columns'])]));
+        }
+        if ($left['failed'] > 0) {
+            $texts[] = strval(exmtrans('storage_conversion.late_rows_failed', ['count' => number_format($left['failed']), 'ids' => implode(', ', $left['failed_ids'])]));
+        }
+        return $texts;
+    }
+
+    /** @param array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}|null $left */
     private static function tell(CustomTable $table, ?array $left): void
     {
-        if ($left !== null) {
+        if ($left !== null && $left['count'] > 0) {
             Log::warning("storage: table {$table->id}: {$left['count']} rows say something else in their JSON than in their typed columns and are left as they are (ids "
                 . implode(', ', $left['ids']) . '; columns ' . implode(', ', $left['columns']) . ')');
+        }
+        if ($left !== null && $left['failed'] > 0) {
+            Log::warning("storage: table {$table->id}: {$left['failed']} rows could not be written in the form of now and are left as they are (ids " . implode(', ', $left['failed_ids']) . ')');
         }
     }
 
@@ -656,7 +768,7 @@ final class LateRows
      * time; with a cache that keeps nothing, in the record.
      *
      * @param array<string, mixed> $entry
-     * @return array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}}
+     * @return array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}}
      */
     private static function progress(int $id, array $entry): array
     {
@@ -667,7 +779,7 @@ final class LateRows
 
     /**
      * @param array<string, mixed> $entry
-     * @param array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>}} $progress
+     * @param array{from: int, started: int, left: array{count: int, ids: array<int, int>, columns: array<int, string>, failed: int, failed_ids: array<int, int>}} $progress
      */
     private static function keepProgress(int $id, array $entry, array $progress, int $notBefore): void
     {

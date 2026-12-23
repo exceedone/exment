@@ -66,7 +66,7 @@
 @endif
 
 @if(!empty($status['late_rows']))
-<div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.late_rows_left', ['count' => number_format($status['late_rows']['count']), 'ids' => implode(', ', $status['late_rows']['ids']), 'columns' => implode(', ', $status['late_rows']['columns'])]) }}</div>
+<div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {!! implode('<br>', array_map('esc_html', \Exceedone\Exment\Services\Storage\LateRows::texts($status['late_rows']))) !!}</div>
 @endif
 
 {{-- Status --}}

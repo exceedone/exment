@@ -171,9 +171,9 @@ class AdminNotices
         foreach (\Exceedone\Exment\Services\Storage\LateRows::left() as $id => $left) {
             $table = \Exceedone\Exment\Model\CustomTable::getEloquent($id);
             if ($table instanceof \Exceedone\Exment\Model\CustomTable) {
-                $notices["late_rows:$id:" . $left['count']] = [
+                $notices["late_rows:$id:" . $left['count'] . ($left['failed'] > 0 ? ':' . $left['failed'] : '')] = [
                     'subject' => strval(exmtrans('storage_conversion.late_rows_subject', ['table' => strval($table->table_view_name)])),
-                    'body' => strval(exmtrans('storage_conversion.late_rows_left', ['count' => number_format($left['count']), 'ids' => implode(', ', $left['ids']), 'columns' => implode(', ', $left['columns'])]))
+                    'body' => implode("\n\n", \Exceedone\Exment\Services\Storage\LateRows::texts($left))
                         . "\n\n" . admin_url('storage_conversion/' . $id),
                     'mail' => false,
                 ];

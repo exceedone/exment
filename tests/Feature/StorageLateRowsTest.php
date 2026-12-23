@@ -481,7 +481,7 @@ class StorageLateRowsTest extends FeatureTestBase
 
         // goes on with what it began with
         $look = new \ReflectionMethod(LateRows::class, 'look');
-        $result = $look->invoke(null, $table, $begun, 0, microtime(true) + 30, ['count' => 0, 'ids' => [], 'columns' => []], $since);
+        $result = $look->invoke(null, $table, $begun, 0, microtime(true) + 30, ['count' => 0, 'ids' => [], 'columns' => [], 'failed' => 0, 'failed_ids' => []], $since);
         $this->assertSame(0, $result['repaired']);
         $this->assertSame($before, $this->stored($table, $id));
         $this->assertSame([null, '', null], $this->values($table, $id));
@@ -495,6 +495,113 @@ class StorageLateRowsTest extends FeatureTestBase
         $this->assertSame($before, $this->stored($table, $id));
     }
 
+    /** The cancel button of the page; the message it shows */
+    private function cancelOnThePage(CustomTable $table): string
+    {
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $this->post(admin_url('storage_conversion/' . $table->id . '/cancel'))->assertRedirect(admin_url('storage_conversion/' . $table->id));
+        return implode(' ', (array)(session('toastr') ? session('toastr')->get('message') : []));
+    }
+
+    /** Another save holds a row, and the conversion is cancelled on the page: it says so soon, and nothing is changed */
+    public function testThePageSaysThatARowIsHeld(): void
+    {
+        [$table, $id] = $this->wayBack();
+        $other = $this->otherConnection();
+        $other->beginTransaction();
+        try {
+            $other->table(getDBTableName($table))->where('id', $id)->lockForUpdate()->first();
+            $start = microtime(true);
+            $message = $this->cancelOnThePage($table);
+            $this->assertLessThan(20.0, microtime(true) - $start);
+            $this->assertStringContainsString(strval(exmtrans('storage_conversion.late_rows_busy')), $message);
+            $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($table)->state());
+        } finally {
+            $other->rollBack();
+            DB::purge('late_rows_other');
+        }
+        $this->assertStringNotContainsString(strval(exmtrans('storage_conversion.late_rows_busy')), $this->cancelOnThePage($table));
+        $table = $this->fresh($table->table_name);
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+        $this->assertSame(['late', '7', 'blue'], $this->values($table, $id));
+    }
+
+    /**
+     * Each UPDATE of the row fails, as $error makes it, $times times
+     *
+     * @param \Closure(): \Throwable $error
+     */
+    private function failing(CustomTable $table, int $id, \Closure $error, int $times): \stdClass
+    {
+        $left = (object)['times' => $times, 'failed' => 0];
+        DB::connection()->beforeExecuting(function ($sql, $bindings) use ($table, $id, $error, $left) {
+            if ($left->times > 0 && stripos(ltrim($sql), 'update') === 0 && str_contains($sql, getDBTableName($table)) && intval(\Illuminate\Support\Arr::last($bindings)) === $id) {
+                $left->times--;
+                $left->failed++;
+                throw $error();
+            }
+        });
+        return $left;
+    }
+
+    /** One row can never be written: the others are, it is told, and the look is over */
+    public function testARowThatCannotBeWrittenDoesNotStopTheOthers(): void
+    {
+        $table = $this->converted(StorageState::CLEANED);
+        $ids = array_map(fn ($i) => $this->lateJsonRow($table, ['code' => "late $i"]), [1, 2, 3]);
+        $fail = $this->failing($table, $ids[1], fn () => new \RuntimeException('a trigger says no: late 2'), 1000);
+        $this->setLook($table, 700);
+        $this->assertSame(2, LateRows::lookDue(30.0));
+        $this->assertGreaterThan(0, $fail->failed);
+        $this->assertFalse(LateRows::due());
+        $this->assertSame(['count' => 0, 'ids' => [], 'columns' => [], 'failed' => 1, 'failed_ids' => [$ids[1]]], LateRows::left()[$table->id] ?? null);
+        $this->assertArrayHasKey("late_rows:{$table->id}:0:1", \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $this->assertStringContainsString('exm-storage-late-rows', strval($this->get(admin_url('storage_conversion/' . $table->id))->assertOk()->getContent()));
+        $this->assertSame('late 2', $this->find($table, $ids[1])->getValue('code'), 'shown as before');
+        // the cause is gone
+        $fail->times = 0;
+        $this->assertSame(1, LateRows::lookAll(30.0, $table));
+        $this->assertArrayNotHasKey($table->id, LateRows::left());
+    }
+
+    /** The same before a step that would lose its values: stopped, with its id and the way out */
+    public function testAStepStopsForARowThatCannotBeWritten(): void
+    {
+        [$table, $id] = $this->wayBack();
+        $second = $this->lateTypedRow($table);
+        $this->failing($table, $id, fn () => new \RuntimeException('a trigger says no'), 1000);
+        $message = $this->cancelOnThePage($table);
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.late_rows_stop', ['count' => 1, 'ids' => $id])), $message);
+        $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($table)->state());
+        $this->assertSame('late', json_decode($this->stored($table, $second)['value'], true)['code'] ?? null, 'the other one is written');
+        config(['exment.storage_late_rows' => false]);
+        $this->cancelOnThePage($table);
+        $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+        $this->assertSame('late', $this->find($table, $second)->getValue('code'));
+    }
+
+    /** A deadlock: once more at once, then as a row another save holds */
+    public function testADeadlockIsTriedAgain(): void
+    {
+        $deadlock = function () {
+            $e = new \PDOException('SQLSTATE[40001]: Serialization failure: 1213 Deadlock found when trying to get lock; try restarting transaction');
+            $e->errorInfo = ['40001', 1213, 'Deadlock found when trying to get lock; try restarting transaction'];
+            return $e;
+        };
+        foreach ([1 => 1, 2 => 0] as $times => $repaired) {
+            $table = $this->converted(StorageState::CLEANED);
+            $id = $this->lateJsonRow($table, ['code' => 'late']);
+            $fail = $this->failing($table, $id, $deadlock, $times);
+            $this->setLook($table, 700);
+            $this->assertSame($repaired, LateRows::lookDue(30.0), "$times deadlocks");
+            $this->assertSame($times, $fail->failed);
+            $this->assertArrayNotHasKey($table->id, LateRows::left());
+            $this->assertFalse(LateRows::due());
+            $this->assertSame($repaired === 0, isset($this->record()[$table->id]['not_before']), 'ten minutes later again');
+        }
+    }
+
     /** Only some columns differ: nothing is written; counted, told to the administrators once and on the page */
     public function testARowThatDiffersInSomeColumnsIsLeftAndTold(): void
     {
@@ -504,7 +611,7 @@ class StorageLateRowsTest extends FeatureTestBase
         $before = $this->stored($table, $id);
         $this->assertSame(0, LateRows::lookAll(60.0, $table));
         $this->assertSame($before, $this->stored($table, $id));
-        $this->assertSame(['count' => 1, 'ids' => [$id], 'columns' => ['code']], LateRows::left()[$table->id] ?? null);
+        $this->assertSame(['count' => 1, 'ids' => [$id], 'columns' => ['code'], 'failed' => 0, 'failed_ids' => []], LateRows::left()[$table->id] ?? null);
         $this->assertArrayHasKey("late_rows:{$table->id}:1", \Exceedone\Exment\Services\PluginDistribution\AdminNotices::pending());
         $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
         $this->assertStringContainsString('exm-storage-late-rows', strval($this->get(admin_url('storage_conversion/' . $table->id))->assertOk()->getContent()));
