@@ -247,6 +247,7 @@ return [
             'help' => 'Vui lòng chọn dữ liệu phù hợp ở cột bên trái và chuyển sang cột bên phải.',
         ],
         'file_deleted' => '(đã xóa)',
+        'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
         'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',

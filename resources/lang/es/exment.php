@@ -247,6 +247,7 @@ return [
             'help' => 'En la columna de la izquierda, seleccione los datos correspondientes y muévalos a la columna de la derecha.',
         ],
         'file_deleted' => '(eliminado)',
+        'manual' => 'Manual',
     ],
     'error' => [
         'input_cut' => 'El formulario se cortó por el camino, por lo que no se ha guardado nada (este servidor acepta como máximo :max campos a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',

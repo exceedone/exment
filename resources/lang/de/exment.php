@@ -247,6 +247,7 @@ return [
             'help' => 'Wählen Sie in der linken Spalte die gewünschten Daten aus und verschieben Sie sie in die rechte Spalte.',
         ],
         'file_deleted' => '(gelöscht)',
+        'manual' => 'Handbuch',
     ],
     'error' => [
         'input_cut' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Felder auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
