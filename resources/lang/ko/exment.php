@@ -263,6 +263,7 @@ return [
         'input_too_large' => '보낼 내용이 너무 커서 아직 저장하지 않았습니다(약 :size MB, 이 서버가 한 번에 받을 수 있는 것은 최대 :max MB). 파일을 줄이거나 여러 번 나누어 저장해 주십시오. 상한은 PHP 설정 post_max_size입니다.',
         'input_files_cut' => '일부 파일이 도착하지 않아 아무것도 저장하지 않았습니다(이 서버가 한 번에 받을 수 있는 파일은 최대 :max개). 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_file_uploads를 :recommend 이상으로 하도록 요청해 주십시오. 파일은 다시 선택해 주십시오.',
         'input_too_many_files' => '파일이 너무 많아 이대로는 저장할 수 없습니다(이 화면은 :count개, 이 서버가 한 번에 받을 수 있는 것은 최대 :max개). 여러 번 나누어 저장하거나, 서버 관리자에게 PHP 설정 max_file_uploads를 :recommend 이상으로 하도록 요청해 주십시오.',
+        'input_file_gone' => '선택한 파일을 읽을 수 없어 아무것도 저장하지 않았습니다(:name). 파일을 옮기거나 지우거나 변경했다면 다시 선택해 주십시오.',
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
         'table_initializing_header' => '테이블 준비 중',
         'table_initializing' => '이 테이블은 준비 중입니다. 몇 초 후에 다시 열어 주세요.',
@@ -1535,7 +1536,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => '한 번에 POST할 수 있는 최대 수',
-                'explain' => 'PHP 실행에 할당되는 POST 매개변수 수의 상한입니다. (권장값: 3000 이상)',
+                'explain' => 'PHP 실행에 할당되는 POST 매개변수 수의 상한입니다. (권장값: 10000. 3000보다 작으면 경고합니다)',
                 'warning' => '한 번에 POST할 수 있는 매개변수의 상한이 권장값보다 작습니다. 이 수가 적으면 일부 화면에서 값이 정상적으로 저장되지 않을 수 있습니다. 상한 설정을 변경하는 것을 권장합니다.',
             ],
             'file_upload_size' => [

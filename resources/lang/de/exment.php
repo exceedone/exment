@@ -263,6 +263,7 @@ return [
         'input_too_large' => 'Das Formular ist zu groß, daher wurde noch nichts gespeichert (etwa :size MB, dieser Server nimmt höchstens :max MB auf einmal an). Verwenden Sie kleinere Dateien oder speichern Sie in mehreren Schritten. Die Grenze ist post_max_size von PHP.',
         'input_files_cut' => 'Einige Dateien sind nicht angekommen, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Dateien auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen. Bitte wählen Sie die Dateien erneut aus.',
         'input_too_many_files' => 'Es sind zu viele Dateien, so kann nicht gespeichert werden (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen.',
+        'input_file_gone' => 'Eine ausgewählte Datei kann nicht gelesen werden, daher wurde nichts gespeichert (:name). Wenn sie verschoben, gelöscht oder geändert wurde, wählen Sie sie bitte erneut aus.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
         'table_initializing_header' => 'Tabelle wird vorbereitet',
         'table_initializing' => 'Diese Tabelle wird gerade vorbereitet. Bitte öffnen Sie sie in einigen Sekunden erneut.',
@@ -1535,7 +1536,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximale Anzahl von POST-Parametern pro Anfrage',
-                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 3000 oder mehr)',
+                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 10000. Unter 3000 erscheint eine Warnung)',
                 'warning' => 'Die Obergrenze der gleichzeitig per POST übertragbaren Parameter liegt unter dem empfohlenen Wert. Ist diese Zahl zu klein, werden Werte auf manchen Seiten möglicherweise nicht korrekt gespeichert. Wir empfehlen, die Obergrenze zu ändern.',
             ],
             'file_upload_size' => [
