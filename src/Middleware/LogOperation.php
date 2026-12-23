@@ -167,18 +167,37 @@ class LogOperation extends BaseLogOperation
             // follower, the secret authenticates the webhook.
             'system_line_channel_token',
             'system_line_channel_secret',
-            // the secrets that were masked by the list of the config only (a site with its own config/exment.php may
-            // have shortened it): the passwords of the mail server, of the database and of the CRUD API of a plugin,
-            // the private key of SAML, the secrets of OAuth and of reCAPTCHA, the secret of an API client, the key of
-            // the search engine
+            // the secrets of the settings pages, whatever the list of the config has: the passwords of the mail server and
+            // of the database of a plugin, the key and the password of the CRUD API of a plugin, the private key of SAML,
+            // the secrets of OAuth and of reCAPTCHA, the key of the search engine, the address of the webhook of a notification
             'system_mail_password',
             'custom_password',
+            'crud_auth_key',
             'crud_auth_password',
             'saml_sp_privatekey',
             'oauth_client_secret',
             'recaptcha_secret_key',
-            'secret',
             'meili_key',
+            'webhook_url',
+        ];
+    }
+
+    /**
+     * The names that are secrets on one page only, whatever the config says (below the admin prefix, "*" a
+     * wildcard): elsewhere a column of a table may have the same name, and its value stays in the log. The config
+     * "mask_columns_by_uri" adds to these.
+     *
+     * @return array<string, array<int, string>>
+     */
+    protected static function requiredHideColumnsByUri(): array
+    {
+        return [
+            // the secret and the API key of an API client
+            'api_setting*' => ['secret', 'client_api_key'],
+            // the token of OAuth (the address of the token too): the secret of the client, the API key
+            'oauth/*' => ['client_secret', 'api_key'],
+            // the token of the mail "reset the password"
+            'auth/reset*' => ['token'],
         ];
     }
 
@@ -245,7 +264,7 @@ class LogOperation extends BaseLogOperation
     public static function getHideColumnsByPath(string $path): array
     {
         $columns = static::getHideColumns();
-        foreach (static::getHideColumnsByUri() as $pattern => $keys) {
+        foreach (array_merge_recursive(static::requiredHideColumnsByUri(), static::getHideColumnsByUri()) as $pattern => $keys) {
             if (Str::is(ltrim(admin_base_path($pattern), '/'), trim($path, '/'))) {
                 $columns = array_merge($columns, (array)$keys);
             }
