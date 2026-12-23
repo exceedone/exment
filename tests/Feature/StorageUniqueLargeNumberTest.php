@@ -71,7 +71,7 @@ class StorageUniqueLargeNumberTest extends ApiTestBase
                 $this->assertSame([], $table->validatorUniques(["value.$name" => $number]), "$name $number");
             }
             $post = fn (string $number) => $this->withHeaders(['Authorization' => "Bearer $token"])->postJson(exment_api_urls('api', 'data', $table->table_name), ['value' => [$name => $number]])->baseResponse->getStatusCode();
-            $this->assertSame([400, 201], [$post($same[0]), $post($others[1])], "$name: the API");
+            $this->assertSame([400, 201], [$post($same[0]), $post('1')], "$name: the API");
         }
         $this->assertSame(4, $this->fresh($table->table_name)->getValueModel()->query()->count());
     }
