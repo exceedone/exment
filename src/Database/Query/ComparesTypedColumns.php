@@ -55,7 +55,7 @@ trait ComparesTypedColumns
             $type = TypedComparison::typeOf($column);
             if ($type !== null) {
                 $values = $values instanceof Arrayable ? $values->toArray() : $values;
-                $typed = TypedComparison::list($type, $values);
+                $typed = TypedComparison::list($type, $values, boolval($not));
                 if (count($typed) === 0 && count($values) > 0) {
                     return $this->whereTyped($type, $column, [$not ? TypedComparison::FILLED : TypedComparison::NONE], $boolean);
                 }
