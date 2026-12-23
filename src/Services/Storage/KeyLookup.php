@@ -121,6 +121,32 @@ final class KeyLookup
     }
 
     /**
+     * The rows with a number too large for its typed column (NULL there, the text is in value_original), for the check of a
+     * unique column. False, and nothing asked: another type of column, or a number the typed column holds.
+     *
+     * @param mixed $query a query of the table of the column
+     * @param array<int, mixed> $forms the number as it will be saved, and as it is given
+     */
+    public static function whereNumberNotHeld($query, CustomColumn $column, string $key, array $forms): bool
+    {
+        $type = static::typeOf($column, $key);
+        if (!in_array($type, [PhysicalColumnType::BIGINT, PhysicalColumnType::DECIMAL], true) || PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            return false;
+        }
+        $first = $forms[0] ?? null;
+        if (!is_scalar($first) || is_bool($first) || !is_numeric($first) || static::typed($type, $first) !== null) {
+            return false;
+        }
+        $texts = array_map(fn ($form) => rtrim(strval($form), ' '), array_filter($forms, fn ($form) => is_scalar($form) && strval($form) !== ''));
+        // an integer past the numbers of PHP is saved as the largest one
+        if ($type === PhysicalColumnType::BIGINT && preg_match('/^-?\d+$/', strval($first)) === 1) {
+            $texts[] = strval(intval($first));
+        }
+        static::whereKept($query, $column, $key, array_values(array_unique($texts)));
+        return true;
+    }
+
+    /**
      * Whether a date is given in another form than the one of the typed column (2026/01/12). A record saved with that
      * text has the date in its typed column; one converted by a release candidate of 8.0 has NULL there. Both keep the text.
      *
