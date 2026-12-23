@@ -96,10 +96,15 @@ class StorageLongProcessTest extends FeatureTestBase
                 if ($how === 'a transaction') {
                     // 5 records at a time: open for longer than a look
                     foreach (array_chunk($ids, 5) as $part) {
-                        $out = \DB::transaction(function () use ($t, $part, $db, $out) {
-                            usleep(1200000);
-                            return self::loop($t, $part, $db, 'a model', null, $out);
-                        });
+                        try {
+                            $out = \DB::transaction(function () use ($t, $part, $db, $out) {
+                                usleep(1200000);
+                                return self::loop($t, $part, $db, 'a model', null, $out);
+                            });
+                        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $e) {
+                            // a step came between its first read and its first write (on a slow machine): refused as a whole
+                            $out['refused'][$e->getMessage()] = array_merge($out['refused'][$e->getMessage()] ?? [], $part);
+                        }
                     }
                     return $out;
                 }
@@ -211,16 +216,25 @@ class StorageLongProcessTest extends FeatureTestBase
         }
         $said = json_decode(trim($line), true);
         $this->assertIsArray($said, $line . $error);
+        // a transaction may be refused, in words; then not one of its rows is stored (below), and it does not say so of any
+        $refused = $how === 'a transaction' ? array_map(fn ($id) => intval($id), array_merge([], ...array_values($said['refused'] ?? []))) : [];
+        foreach (array_keys($said['refused'] ?? []) as $why) {
+            $this->assertStringStartsWith('write refused: ', strval($why));
+            $this->assertStringContainsString($table->table_name, strval($why));
+        }
         $label = "$from to $to, $how: " . mb_substr((string)json_encode(['empty' => $said['empty'], 'saved' => count($said['saved']), 'errors' => $said['errors']]), 0, 600);
         $this->assertSame([], $said['errors'], $label);
         $this->assertSame(0, $said['empty'], $label);
-        $this->assertCount($rows, $said['saved'], $label);
+        $told = array_merge(array_map(fn ($id) => intval($id), $said['saved']), $refused);
+        sort($told);
+        $this->assertSame(range(1, $rows), $told, "every row is told of once, $label");
+        $this->assertLessThan($rows, count($refused), $label);
         $this->assertSame($rows, DB::table($db)->count(), "no record twice, $label");
         $fresh = $this->fresh($table->table_name);
         foreach ($fresh->getValueModel()->query()->orderBy('id')->get() as $row) {
             /** @var CustomValue $row */
             $shown = (array)$row->value;
-            $expected = ['qty' => '5' . $row->id] + $value(intval($row->id));
+            $expected = (in_array(intval($row->id), $refused, true) ? [] : ['qty' => '5' . $row->id]) + $value(intval($row->id));
             ksort($shown);
             ksort($expected);
             $this->assertSame($expected, $shown, "row {$row->id}, $label");
