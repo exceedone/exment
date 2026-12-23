@@ -758,6 +758,10 @@ class StorageCleanupTest extends ApiTestBase
     public function testEveryIdIsKept(): void
     {
         $files = fn (): array => glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [];
+        $logged = [];
+        \Illuminate\Support\Facades\Log::listen(function ($message) use (&$logged) {
+            $logged[] = $message;
+        });
         foreach (['file', 'log'] as $where) {
             $table = $this->physicalTable('hyb_clf_');
             $this->seedRows($table);
@@ -775,9 +779,6 @@ class StorageCleanupTest extends ApiTestBase
             });
             $before = $files();
             $logged = [];
-            \Illuminate\Support\Facades\Log::listen(function ($message) use (&$logged) {
-                $logged[] = $message;
-            });
             $storage = storage_path();
             if ($where === 'log') {
                 app()->useStoragePath($storage . '/no_such_folder');
