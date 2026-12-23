@@ -41,6 +41,6 @@ class ExmentAdapterFtp extends FtpAdapter implements ExmentAdapterInterface
         $mergeFrom = array_get($config, 'mergeFrom');
         $mergeConfig = static::mergeFileConfig('filesystems.disks.ftp', "filesystems.disks.$mergeFrom", $mergeFrom);
         $mergeConfig['driver'] = 'ftp';
-        return $mergeConfig;
+        return static::withNumbers($mergeConfig, ['port', 'timeout']);
     }
 }
