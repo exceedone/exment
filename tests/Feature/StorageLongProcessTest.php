@@ -62,6 +62,7 @@ class StorageLongProcessTest extends FeatureTestBase
             }
         });
         \Auth::guard('admin')->setUser(\Exceedone\Exment\Model\LoginUser::orderBy('id')->first());
+        $app->setLocale($_SERVER['argv'][5]);
         class Batch
         {
             public static function run(string $name, string $how): array
@@ -198,7 +199,7 @@ class StorageLongProcessTest extends FeatureTestBase
         $file = storage_path('app/zz_long_' . $table->id . '.php');
         $over = $file . '.over';
         file_put_contents($file, self::CHILD);
-        $process = proc_open([PHP_BINARY, $file, $table->table_name, $how, $over, $switch], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), array_merge(getenv(), ['EXMENT_STORAGE_LOOK_SECONDS' => '1']));
+        $process = proc_open([PHP_BINARY, $file, $table->table_name, $how, $over, $switch, app()->getLocale()], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), array_merge(getenv(), ['EXMENT_STORAGE_LOOK_SECONDS' => '1']));
         $this->assertIsResource($process);
         try {
             $this->assertSame("ready\n", fgets($pipes[1]));
@@ -219,8 +220,9 @@ class StorageLongProcessTest extends FeatureTestBase
         // a transaction may be refused, in words; then not one of its rows is stored (below), and it does not say so of any
         $refused = $how === 'a transaction' ? array_map(fn ($id) => intval($id), array_merge([], ...array_values($said['refused'] ?? []))) : [];
         foreach (array_keys($said['refused'] ?? []) as $why) {
-            $this->assertStringStartsWith('write refused: ', strval($why));
-            $this->assertStringContainsString($table->table_name, strval($why));
+            // this refusal, no other one (a table in another state than the write expects is refused too)
+            $this->assertSame('write refused: ' . strval(exmtrans('storage_conversion.message_changed_in_transaction', ['table' => strval($table->table_view_name)]))
+                . ' ' . json_encode(['table' => $table->table_name]), strval($why));
         }
         $label = "$from to $to, $how: " . mb_substr((string)json_encode(['empty' => $said['empty'], 'saved' => count($said['saved']), 'errors' => $said['errors']]), 0, 600);
         $this->assertSame([], $said['errors'], $label);
@@ -228,7 +230,8 @@ class StorageLongProcessTest extends FeatureTestBase
         $told = array_merge(array_map(fn ($id) => intval($id), $said['saved']), $refused);
         sort($told);
         $this->assertSame(range(1, $rows), $told, "every row is told of once, $label");
-        $this->assertLessThan($rows, count($refused), $label);
+        // one of them at a time: a step meets the transaction that is open then
+        $this->assertLessThanOrEqual(intdiv($rows, 2), count($refused), $label);
         $this->assertSame($rows, DB::table($db)->count(), "no record twice, $label");
         $fresh = $this->fresh($table->table_name);
         foreach ($fresh->getValueModel()->query()->orderBy('id')->get() as $row) {
