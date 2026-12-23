@@ -10048,7 +10048,9 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'review_header' => 'Quién puede deshacer o detener su trabajo',
         'message_manage_needed' => 'Para elegir un agente de IA como trabajador se necesita el permiso "BYO AI: gestionar los agentes de IA".',
         'warning_wider' => 'El usuario de la IA lee tablas que una persona elegida para actuar por ella no lee: :tables. La IA solo lee los datos que pueden leer tanto el usuario de la IA como la persona que hace el trabajo. Si no es necesario, reduzca los permisos del usuario de la IA.',
+        'not_readable_table' => 'No puede elegir esta tabla o columna porque no puede leerla: :value',
         'run' => [
+            'values_hidden' => 'No se muestra: no puede leer esta fila',
             'header' => 'BYO AI: trabajos de IA',
             'description' => 'Los trabajos de los agentes de IA: quién lo pidió, quién lo hizo, la IA usada, el estado y las columnas escritas. Los números de teléfono, correos, etc. de los valores se enmascaran.',
             'box' => 'BYO AI: sugerencias de la IA',

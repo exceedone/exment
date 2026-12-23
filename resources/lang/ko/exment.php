@@ -10048,7 +10048,9 @@ ${document_summary}
         'review_header' => '작업을 되돌리거나 중지할 수 있는 사람',
         'message_manage_needed' => 'AI 에이전트를 작업자로 선택하려면 "BYO AI: AI 에이전트 관리" 권한이 필요합니다.',
         'warning_wider' => 'AI의 사용자는 대신 작업할 수 있는 사람이 읽을 수 없는 테이블도 읽을 수 있습니다: :tables. AI는 AI의 사용자와 작업하는 사람이 모두 읽을 수 있는 데이터만 읽습니다. 필요 없다면 AI 사용자의 권한을 좁혀 주세요.',
+        'not_readable_table' => '읽을 수 없는 테이블 또는 열이므로 선택할 수 없습니다: :value',
         'run' => [
+            'values_hidden' => '이 행을 읽을 수 없으므로 값을 표시하지 않습니다',
             'header' => 'BYO AI: AI 작업',
             'description' => 'AI 에이전트의 작업 목록입니다. 요청한 사람, 작업한 사람, 사용한 AI, 상태, 쓴 열을 확인합니다. 값의 전화번호, 메일 주소 등은 가려서 표시합니다.',
             'box' => 'BYO AI: AI의 제안',

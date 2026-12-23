@@ -10075,7 +10075,9 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'review_header' => 'Who may undo or stop its work',
         'message_manage_needed' => 'To choose an AI agent as a worker, the permission "BYO AI: manage the AI agents" is needed.',
         'warning_wider' => 'The user of the AI reads tables that a person chosen to act for it does not: :tables. The AI reads only the data both the user of the AI and the person doing the work may read. If it is not needed, narrow the permissions of the user of the AI.',
+        'not_readable_table' => 'You cannot choose this table or column because you cannot read it: :value',
         'run' => [
+            'values_hidden' => 'Not shown: you cannot read this row',
             'header' => 'BYO AI: AI work',
             'description' => 'The works of the AI agents: who asked, who did the work, the AI used, the state and the columns written. Phone numbers, mail addresses and the like in the values are masked.',
             'box' => 'BYO AI: AI suggestions',

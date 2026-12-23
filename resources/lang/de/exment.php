@@ -10048,7 +10048,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'review_header' => 'Wer seine Arbeit rückgängig machen oder stoppen darf',
         'message_manage_needed' => 'Um einen KI-Agenten als Bearbeiter zu wählen, ist die Berechtigung "BYO AI: KI-Agenten verwalten" nötig.',
         'warning_wider' => 'Der Benutzer der KI liest Tabellen, die eine Person, die für sie handeln darf, nicht liest: :tables. Die KI liest nur Daten, die sowohl der Benutzer der KI als auch die bearbeitende Person lesen dürfen. Wenn nicht nötig, schränken Sie die Rechte des KI-Benutzers ein.',
+        'not_readable_table' => 'Diese Tabelle oder Spalte können Sie nicht wählen, weil Sie sie nicht lesen dürfen: :value',
         'run' => [
+            'values_hidden' => 'Nicht angezeigt: Sie dürfen diese Zeile nicht lesen',
             'header' => 'BYO AI: KI-Arbeiten',
             'description' => 'Die Arbeiten der KI-Agenten: wer sie angefordert hat, wer sie ausgeführt hat, die verwendete KI, der Status und die geschriebenen Spalten. Telefonnummern, E-Mail-Adressen usw. in den Werten werden maskiert.',
             'box' => 'BYO AI: Vorschläge der KI',

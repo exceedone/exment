@@ -19,6 +19,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\AiAgent\AiPlanException;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\UserApiKeys;
 
 /**
  * The work of the AI workers through MCP (BYO AI, ISS03067): a person connects their own AI with
@@ -219,6 +220,8 @@ class AiTaskTools
         $columns = AiAgentPlans::columnsForAi($table, $rules['columns']);
         // the child tables it adds rows to, with the rows there are (what both read)
         $children = AiAgentChildren::forAi($run, $record, fn (CustomValue $row) => $this->agentReads($run, $row));
+        // a key limited to some tables: only the child tables it may use
+        $children = array_values(array_filter($children, fn ($child) => UserApiKeys::allowsTable($this->user, strval($child['table']))));
         $read = [];
         foreach ($children as $child) {
             foreach ($child['rows'] as $row) {
@@ -227,7 +230,7 @@ class AiTaskTools
         }
         $tables = [];
         foreach ((array)$agent->read_tables as $name) {
-            if ($agent->readsTable(strval($name))) {
+            if ($agent->readsTable(strval($name)) && UserApiKeys::allowsTable($this->user, strval($name))) {
                 $tables[] = strval($name);
             }
         }
@@ -291,6 +294,12 @@ class AiTaskTools
         } catch (AiPlanException $e) {
             throw new ToolError("Nothing is kept; the plan has errors:\n" . $e->getMessage());
         }
+        // a key limited to some tables adds no row to another table
+        foreach ((array)($plan['children'] ?? []) as $i => $child) {
+            if (!UserApiKeys::allowsTable($this->user, strval($child['table'] ?? ''))) {
+                throw new ToolError("Nothing is kept: children[$i]: no such table, or no permission for it.");
+            }
+        }
         $confirmation = AiAgentPlans::keep($run, $plan, intval($this->user->base_user_id));
         // what is shown: the values before masked as the rest of the data
         $shown = $plan;
@@ -312,6 +321,12 @@ class AiTaskTools
         $confirmation = strval($args['confirmation'] ?? '');
         if (count($plan) === 0 || !isset($run->confirmation) || !hash_equals(AiAgentPlans::confirmationOf($run, $plan, intval($this->user->base_user_id)), $confirmation) || !hash_equals(strval($run->confirmation), $confirmation)) {
             throw new ToolError('The confirmation is not the one of the plan kept: call plan_ai_task, show the plan to the person, and use its confirmation.');
+        }
+        // the plan kept may have been made with another key: the rows added only in tables of this one
+        foreach ((array)($plan['children'] ?? []) as $i => $child) {
+            if (!UserApiKeys::allowsTable($this->user, strval($child['table'] ?? ''))) {
+                throw new ToolError("Nothing is written: children[$i]: no such table, or no permission for it.");
+            }
         }
         try {
             $written = AiAgentPlans::write($run, $this->agentLogin($run));
@@ -361,7 +376,9 @@ class AiTaskTools
         /** @var AiAgentRun|null $run */
         $run = is_numeric($id) ? AiAgentRun::query()->find(intval($id)) : null;
         $agent = isset($run) ? AiAgent::query()->find($run->ai_agent_id) : null;
-        if (!isset($run) || $run->mode !== AiAgentRun::MODE_MCP || !$agent instanceof AiAgent || intval($agent->agent_user_id) !== intval($run->agent_user_id) || !$agent->mayAct($this->user)) {
+        // a key limited to some tables: the work of a row of another table is not there for it (as the API)
+        if (!isset($run) || $run->mode !== AiAgentRun::MODE_MCP || !$agent instanceof AiAgent || intval($agent->agent_user_id) !== intval($run->agent_user_id) || !$agent->mayAct($this->user)
+            || !UserApiKeys::allowsTable($this->user, strval($run->table_name))) {
             throw new ToolError('No such work, or no permission for it.');
         }
         if ($agent->isStopped()) {
@@ -388,6 +405,9 @@ class AiTaskTools
     public function checkTable(AiAgentRun $run, CustomTable $table): void
     {
         $this->needClaim($run);
+        if (!UserApiKeys::allowsTable($this->user, strval($table->table_name))) {
+            throw new ToolError('No such table, or no permission for it.');
+        }
         if (strval($table->table_name) !== strval($run->table_name) && !$this->agentOf($run)->readsTable(strval($table->table_name))) {
             throw new ToolError('This work does not read the table "' . $table->table_name . '": get_ai_task gives the tables it may read.');
         }
@@ -469,7 +489,7 @@ class AiTaskTools
             return null;
         }
         $table = CustomTable::getEloquent(strval($run->table_name));
-        if (!isset($table) || AiDataFilter::tableHidden($table)) {
+        if (!isset($table) || AiDataFilter::tableHidden($table) || !UserApiKeys::allowsTable($this->user, strval($table->table_name))) {
             return null;
         }
         // the person

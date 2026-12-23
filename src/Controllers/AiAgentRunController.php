@@ -52,6 +52,11 @@ class AiAgentRunController extends AdminControllerBase
         }
         $record = AiAgentRunner::record($run);
         $view = AiAgentReview::view($run, $record, true);
+        // who may see the works but not read the row (Audit, "manage the AI workers"): not its values, the words of
+        // the plan and the rows it refers to either; the system administrators read every row
+        if (!isset($record) && !\Exment::user()?->isAdministrator()) {
+            $view = AiAgentReview::withoutValues($view);
+        }
         $html = view('exment::ai_agent._run', ['run' => $view, 'actions' => false])->render();
         $facts = [
             exmtrans('ai_agent.mode') => $view['mode'],
@@ -86,6 +91,11 @@ class AiAgentRunController extends AdminControllerBase
     public function undo(Request $request, $tableKey, $id, $runId)
     {
         [$run, $record] = $this->runOfRow($tableKey, $id, $runId);
+        // as the button: who may edit the row, and only who the AI worker names to undo or stop its work
+        $view = AiAgentReview::view($run, $record, false);
+        if (!$view['can_undo']) {
+            abort(403);
+        }
         try {
             $result = AiAgentPlans::undo($run, \Exment::user());
             admin_toastr(strval(exmtrans('ai_agent.run.undone', ['count' => count($result['restored'])])));

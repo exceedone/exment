@@ -10074,7 +10074,9 @@ ${document_summary}
         'review_header' => '元に戻す・やめるができる人',
         'message_manage_needed' => 'AI エージェントを作業者に選ぶには、権限「BYO AI：AI エージェントの管理」が要ります。',
         'warning_wider' => 'AI のユーザーは、代わりに動ける人が読めないテーブルも読めます：:tables。AI が読むのは、AI のユーザーと作業をする人の両方が読めるデータだけです。必要なければ、AI のユーザーの権限を狭めてください。',
+        'not_readable_table' => 'このテーブルや列は、あなたが読めないため選べません：:value',
         'run' => [
+            'values_hidden' => 'この行を読めないため、値は出していません',
             'header' => 'BYO AI：AI の作業',
             'description' => 'AI エージェントの作業の一覧です。頼んだ人・作業した人・使った AI・状態・書いた列を確かめます。値の電話番号・メールアドレスなどは伏せて表示します。',
             'box' => 'BYO AI：AI の提案',

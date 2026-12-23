@@ -10048,7 +10048,9 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'review_header' => 'Người có thể hoàn tác hoặc dừng công việc',
         'message_manage_needed' => 'Để chọn tác tử AI làm người xử lý, cần quyền "BYO AI: quản lý tác tử AI".',
         'warning_wider' => 'Người dùng của AI đọc được cả các bảng mà người được chọn để làm thay không đọc được: :tables. AI chỉ đọc dữ liệu mà cả người dùng của AI và người làm việc đều đọc được. Nếu không cần, hãy thu hẹp quyền của người dùng AI.',
+        'not_readable_table' => 'Không thể chọn bảng hoặc cột này vì bạn không có quyền đọc: :value',
         'run' => [
+            'values_hidden' => 'Không hiển thị: bạn không có quyền đọc dòng này',
             'header' => 'BYO AI: công việc AI',
             'description' => 'Danh sách công việc của các tác tử AI: người yêu cầu, người làm, AI đã dùng, trạng thái và các cột đã ghi. Số điện thoại, địa chỉ email, v.v. trong giá trị được che.',
             'box' => 'BYO AI: đề xuất của AI',

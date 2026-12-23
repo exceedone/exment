@@ -367,6 +367,8 @@ class McpTools
                     throw new ToolError(AiGuard::limitMessage($limit));
                 }
             }
+            // a key limited to some tables (as the API): what each tool reads or writes is checked by its tables
+            $this->needTablesOfKey($name);
             switch ($name) {
                 case 'list_tables':
                     $this->needScope(ApiScope::TABLE_READ);
@@ -706,6 +708,49 @@ class McpTools
     /**
      * Making a table: the feature, a system administrator, and the scope table_write.
      */
+    /**
+     * How each tool keeps to the tables of a key limited to some tables (UserApiKeys::allowsTable), as the API does
+     * (UserApiKeys::allowsRoute):
+     * - table: the table of its arguments (table(): refused when it is not one of the key)
+     * - filtered: lists only the tables of the key
+     * - task: the work of a row of a table of the key only (AiTaskTools)
+     * - members: reads the users and the organizations: only a key that has both tables
+     * - no_table: makes a new table: not for such a key
+     * A tool not listed here is refused for such a key (the test goes through all the tools: AiKeyTablesTest).
+     */
+    public const KEY_TABLES = [
+        'list_tables' => 'filtered',
+        'get_table' => 'table', 'search_data' => 'table', 'get_data' => 'table', 'list_attachments' => 'table', 'get_workflow_status' => 'table',
+        'list_ai_tasks' => 'task', 'get_ai_task' => 'task', 'plan_ai_task' => 'task', 'submit_ai_task' => 'task', 'read_ai_task_attachments' => 'task',
+        'list_organization_users' => 'members', 'list_user_organizations' => 'members', 'list_role_groups' => 'members', 'get_role_group' => 'members',
+        'plan_table' => 'no_table', 'create_table' => 'no_table',
+        'plan_columns' => 'table', 'add_columns' => 'table', 'plan_menu' => 'table', 'add_menu' => 'table', 'plan_view' => 'table', 'create_view' => 'table',
+        'plan_relation' => 'table', 'add_relation' => 'table', 'plan_rows' => 'table', 'add_rows' => 'table',
+        // the table, and the users and organizations they name
+        'plan_workflow' => 'members', 'add_workflow' => 'members', 'plan_notify' => 'members', 'add_notify' => 'members',
+    ];
+
+    /**
+     * A key limited to some tables: a tool that reads or writes outside them is refused (see KEY_TABLES).
+     */
+    protected function needTablesOfKey(string $name): void
+    {
+        if (!UserApiKeys::limitsTables($this->user)) {
+            return;
+        }
+        $kind = static::KEY_TABLES[$name] ?? 'no_table';
+        if ($kind === 'no_table') {
+            throw new ToolError("This key is limited to some tables: it does not use \"$name\".");
+        }
+        if ($kind === 'members') {
+            foreach ([\Exceedone\Exment\Enums\SystemTableName::USER, \Exceedone\Exment\Enums\SystemTableName::ORGANIZATION] as $table) {
+                if (!UserApiKeys::allowsTable($this->user, $table)) {
+                    throw new ToolError("This key is limited to some tables, without the users and the organizations: it does not use \"$name\".");
+                }
+            }
+        }
+    }
+
     protected function needBuild(): void
     {
         if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {

@@ -124,6 +124,32 @@ class AiAgentReview
     }
 
     /**
+     * A view of a work without the values of the row (for who may see the works but not read the row): the
+     * values before and after, the comment, the summary, the notes, the rows referred to and added.
+     *
+     * @param array<string, mixed> $view
+     * @return array<string, mixed>
+     */
+    public static function withoutValues(array $view): array
+    {
+        $hidden = strval(exmtrans('ai_agent.run.values_hidden'));
+        foreach ((array)$view['values'] as $i => $value) {
+            $view['values'][$i]['before'] = $hidden;
+            $view['values'][$i]['after'] = $hidden;
+        }
+        foreach (['comment', 'summary'] as $key) {
+            if (isset($view[$key])) {
+                $view[$key] = $hidden;
+            }
+        }
+        $view['notes'] = [];
+        $view['references'] = [];
+        $view['children'] = [];
+        $view['values_hidden'] = true;
+        return $view;
+    }
+
+    /**
      * Stop a work that waits or runs: nothing is written, a person handles it.
      *
      * @throws AiPlanException
