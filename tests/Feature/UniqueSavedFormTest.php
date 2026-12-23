@@ -5,9 +5,11 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
+use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -136,6 +138,33 @@ class UniqueSavedFormTest extends ApiTestBase
     }
 
     /**
+     * Two records have the number already, in two spellings: each can still be saved with the number it has, as before. The
+     * same text twice is refused, as before, and so is the number given to a record that does not have it.
+     */
+    public function testARecordThatHasTheNumberInAnotherSpellingAlready(): void
+    {
+        $id = $this->save(['integer' => '987070']);
+        $other = $this->save(['integer' => '987071']);
+        $db = getDBTableName(CustomTable::getEloquent(self::TABLE));
+        if (is_null(json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true)['integer'] ?? null)) {
+            $this->markTestSkipped('a table without the values in the JSON');
+        }
+        DB::table($db)->where('id', $other)->update(['value->integer' => '0987070']);
+        $table = $this->fresh();
+        $record = $table->getValueModel($id);
+        $this->assertSame([], $table->validatorUniques(['value.integer' => '987070', 'value.text' => 'changed'], $record), 'the number it has');
+        $this->assertSame([], $table->validatorUniques(['value.integer' => '987,070'], $record), 'the number it has, typed in another way');
+        $this->assertSame([], $table->validatorUniques(['value.text' => 'changed'], $record), 'the number not given');
+        $this->assertSame(['integer'], array_keys($table->validatorUniques(['value.integer' => '987001'], $record)), 'the number of another record');
+        $this->assertSame(['integer'], array_keys($table->validatorUniques(['value.integer' => '0987001'], $record)), 'the same in another spelling');
+        $this->assertSame(['integer'], array_keys($table->validatorUniques(['value.integer' => '987070'])), 'a new record');
+
+        // the same text twice
+        DB::table($db)->where('id', $other)->update(['value->integer' => '987070']);
+        $this->assertSame(['integer'], array_keys($this->fresh()->validatorUniques(['value.integer' => '987070', 'value.text' => 'changed'], $record)));
+    }
+
+    /**
      * @param array<int, string> $values
      */
     private function import(string $name, array $values): bool
@@ -167,6 +196,91 @@ class UniqueSavedFormTest extends ApiTestBase
         $this->assertTrue($this->import('integer', ['0988001', '988,002', '988003']));
         $this->assertSame($before + 3, $this->countRows());
         $this->assertFalse($this->import('integer', ['988001']), 'saved as 988001');
+    }
+
+    /**
+     * The rows of a file, as an import has them.
+     *
+     * @param array<int, array<string, mixed>> $values
+     * @return array<int, array{data: array<string, mixed>, model: null}>
+     */
+    private static function rowsOf(array $values): array
+    {
+        $rows = [];
+        foreach ($values as $value) {
+            $data = [];
+            foreach ($value as $name => $v) {
+                $data['value.' . $name] = $v;
+            }
+            $rows[] = ['data' => $data, 'model' => null];
+        }
+        return $rows;
+    }
+
+    /** The rows of a file are found by a hash (ImportUniqueCheckIndex): the answers are those of comparing each row with every other one. */
+    public function testTheRowsOfAFileAreComparedAsOneByOne(): void
+    {
+        $table = $this->fresh();
+        $integers = [null, null, '1', '01', ' 1', '1,000', '1000', 1000, '-1', '0', '00', '-0', 0, '', '1.0', '1e3', 'abc', '12345678901234567890', '2', '3', '4', 5, '5'];
+        $decimals = [null, null, '1.5', '1.50', '01.5', 1.5, '1.501', '1.509', '1.51', '0', '0.00', 0.0, 0, '', '1,000.5', '1000.5', '.5', '0.5', 'x', '2', '2.0', 2, '1.5E+1'];
+        mt_srand(20261223);
+        $duplicates = 0;
+        for ($round = 0; $round < 40; $round++) {
+            $values = [];
+            for ($i = 0; $i < 14; $i++) {
+                $values[] = ['integer' => $integers[mt_rand(0, count($integers) - 1)], 'decimal' => $decimals[mt_rand(0, count($decimals) - 1)], 'currency' => $decimals[mt_rand(0, count($decimals) - 1)]];
+            }
+            $rows = self::rowsOf($values);
+            $index = new ImportUniqueCheckIndex($rows);
+            foreach ($rows as $key => $row) {
+                $others = array_values(array_map(fn ($other) => $other['data'], array_diff_key($rows, [$key => 1])));
+                $expected = $table->validatorUniques($row['data'], null, ['uniqueCheckSiblings' => $others]);
+                $actual = $table->validatorUniques($row['data'], null, ['uniqueCheckIndex' => $index, 'uniqueCheckRowKey' => $key]);
+                $this->assertSame($expected, $actual, "round $round row $key " . json_encode($values));
+                $duplicates += count($expected);
+            }
+        }
+        $this->assertGreaterThan(200, $duplicates);
+    }
+
+    /** Each value of a file is brought into its form a few times, whatever the number of rows. */
+    public function testTheWorkOfAFileGrowsWithItsRows(): void
+    {
+        $made = [];
+        foreach ([100, 300] as $count) {
+            $table = new class () extends CustomTable {
+                /** @var string */
+                protected $table = 'custom_tables';
+                public int $made = 0;
+
+                public function getForeignKey()
+                {
+                    return 'custom_table_id';
+                }
+
+                public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
+                {
+                    $this->made++;
+                    return parent::uniqueForm($column, $value, $custom_value);
+                }
+            };
+            $table->setRawAttributes($this->fresh()->getAttributes(), true);
+            $table->exists = true;
+            $values = [];
+            for ($i = 1; $i <= $count; $i++) {
+                $values[] = ['integer' => strval(500000 + $i), 'decimal' => (500000 + $i) . '.50', 'currency' => null];
+            }
+            $rows = self::rowsOf($values);
+            $index = new ImportUniqueCheckIndex($rows);
+            foreach ($rows as $key => $row) {
+                $this->assertSame([], $table->validatorUniques($row['data'], null, ['uniqueCheckIndex' => $index, 'uniqueCheckRowKey' => $key]));
+            }
+            $made[$count] = $table->made;
+        }
+        // three columns: for the hash, for the row looked up, for the query
+        $this->assertGreaterThan(0, $made[100]);
+        $this->assertLessThanOrEqual(3 * 3 * 300, $made[300]);
+        $this->assertSame($made[100] * 3, $made[300]);
     }
 
     public function testTheApi(): void
