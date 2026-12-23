@@ -187,11 +187,11 @@ test('a search (GET), and a page without the limits, are left alone', { skip }, 
 });
 
 /** What the user is told when what was sent ends like this. */
-const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = null, direct = false, login = null }) => {
+const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = null, direct = false, login = null, body = '' }) => {
     const handlers = {};
     let page = null;
     let form = null;
-    const limit = Object.assign({}, LIMIT, { textGone: 'gone :name', textNoAnswer: 'no answer' });
+    const limit = Object.assign({}, LIMIT, { textGone: 'gone :name', textNoAnswer: 'no answer', textMaintenance: 'maintenance' });
     const { told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', before: (window, el) => {
         page = window;
         form = el;
@@ -206,14 +206,14 @@ const answered = async ({ status, textStatus = 'error', mark = null, type = 'POS
     if (leave) {
         page.dispatchEvent(new page.Event(leave));
     }
-    const xhr = { status, getResponseHeader: () => mark };
+    const xhr = { status, responseText: body, getResponseHeader: (name) => (name === 'X-Exment' ? mark : null) };
     const said = direct ? page.exmentTellNoAnswer(xhr, textStatus, form) : handlers['pjax:error']({ relatedTarget: form }, xhr, textStatus, '', { type });
     await new Promise((resolve) => setTimeout(resolve, 20));
     return direct ? [said, told] : told;
 };
 
 test('a save without an answer: it may have been saved, look before saving again', { skip }, async () => {
-    for (const status of [0, 502, 504, 520, 524]) {
+    for (const status of [0, 502, 503, 504, 520, 524]) {
         assert.deepEqual(await answered({ status }), ['no answer'], String(status));
     }
     assert.deepEqual(await answered({ status: 504, direct: true }), [true, ['no answer']]);
@@ -242,4 +242,22 @@ test('a chosen file that is gone comes first: nothing was sent', { skip }, async
     assert.deepEqual(await answered({ status: 0, files: [true, false] }), ['gone gone.txt']);
     assert.deepEqual(await answered({ status: 0, files: [true] }), ['no answer']);
     assert.deepEqual(await answered({ status: 504, files: [false] }), ['no answer'], 'it was sent');
+});
+
+test('the site is in maintenance: nothing was saved, and the same form can be sent again', { skip }, async () => {
+    const operator = JSON.stringify({ code: 'maintenance', message: 'Until 15:00', end_at: null });
+    // "down" of Laravel: a page for PJAX, JSON for the windows and the buttons
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: '<!DOCTYPE html><title>Service Unavailable</title>' }), ['maintenance']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: '{"message":"Service Unavailable"}', direct: true }), [true, ['maintenance']]);
+    // the maintenance of the administrator: with the message
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: operator }), ['maintenance Until 15:00']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: operator, direct: true }), [true, ['maintenance Until 15:00']]);
+    // the files are not asked for: it was sent
+    assert.deepEqual(await answered({ status: 503, mark: '1', files: [false] }), ['maintenance']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', type: 'GET' }), [], 'a page opened');
+});
+
+test('a 503 with words of its own (a table being prepared) is left to the caller', { skip }, async () => {
+    const body = JSON.stringify({ result: false, code: 'table_initializing', message: 'prepared', toastr: 'prepared' });
+    assert.deepEqual(await answered({ status: 503, mark: '1', body, direct: true }), [false, []]);
 });
