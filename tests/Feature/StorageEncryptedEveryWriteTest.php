@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,7 @@ class StorageEncryptedEveryWriteTest extends FeatureTestBase
             DB::table(getDBTableName($table))->delete();
             DB::table('revisions')->where('revisionable_type', $table->table_name)->delete();
         }
+        EncryptedColumns::$formPost = null;
         config(['exment.data_encryption_keys' => '']);
         DataKeys::reset();
         parent::tearDown();
@@ -130,6 +132,44 @@ class StorageEncryptedEveryWriteTest extends FeatureTestBase
         $new = $this->newRow($this->fresh($table->table_name));
         $new->saveQuietly();
         $this->assertCount(2, $this->ciphers($table, intval($new->id)));
+    }
+
+    /** the form left empty, the API and a program on a row in plain text or encrypted: kept, or emptied on purpose */
+    #[DataProvider('kinds')]
+    public function testAnEmptyFieldOfTheFormKeepsTheValue(string $kind): void
+    {
+        $table = $this->row($kind);
+        $sent = [
+            'the form, another field changed' => [true, ['code' => 'B', 'secret' => null, 'mail' => null], 'SECRET-1'],
+            'the form, nothing changed' => [true, ['code' => 'A', 'secret' => null, 'mail' => ''], 'SECRET-1'],
+            'the form, its masked value' => [true, ['code' => 'B', 'secret' => '****', 'mail' => null], 'SECRET-1'],
+            'the form, a new value' => [true, ['code' => 'B', 'secret' => 'SECRET-2', 'mail' => null], 'SECRET-2'],
+            'a program, another column' => [false, ['code' => 'B'], 'SECRET-1'],
+            'a program, its masked value' => [false, ['code' => 'B', 'secret' => '****'], 'SECRET-1'],
+            'a program, emptied' => [false, ['code' => 'B', 'secret' => null], ''],
+        ];
+        foreach ([true, false] as $plain) {
+            foreach ($sent as $what => [$form, $values, $secret]) {
+                $what = "$kind, " . ($plain ? 'plain' : 'encrypted') . " row: $what";
+                $this->find($table)->setValue(['code' => 'A', 'secret' => 'SECRET-1', 'mail' => 'SECRET@example.com'])->saveQuietly();
+                if ($plain) {
+                    $this->makePlain($table);
+                }
+                EncryptedColumns::$formPost = $form;
+                if ($form) {
+                    $this->put(admin_urls('data', $table->table_name, 1), ['value' => $values])->assertRedirect()->assertSessionHasNoErrors();
+                } else {
+                    $this->find($table)->setValue($values)->save();
+                }
+                EncryptedColumns::$formPost = null;
+                // (a save that changes nothing may write nothing: the row stays as it is, for the command)
+                if (!str_contains($what, 'nothing changed')) {
+                    $this->assertCount($secret === '' ? 1 : 2, $this->ciphers($table), $what);
+                }
+                $found = $this->find($table);
+                $this->assertSame([$values['code'], $secret, 'SECRET@example.com'], [$found->getValue('code'), strval($found->getValue('secret')), $found->getValue('mail')], $what);
+            }
+        }
     }
 
     /** a row that is not converted yet: found by the command, converted by it, the history too */
