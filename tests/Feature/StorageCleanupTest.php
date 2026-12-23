@@ -732,24 +732,68 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_after'), $this->commandOutput);
     }
 
-    /** Records saved by others meanwhile: a difference as before, and no row is named. */
-    public function testRowsSavedWhileItRunsAreNotNamed(): void
+    /** What $write does while the command runs, once, just before the table is marked as cleaned. */
+    private function whileItRuns(\Closure $write): void
     {
-        $table = $this->physicalTable('hyb_clo_');
-        $ids = $this->seedRows($table);
-        $name = $table->table_name;
         $done = false;
-        DB::listen(function ($query) use (&$done, $name, $ids) {
+        DB::listen(function ($query) use (&$done, $write) {
             if ($done || !str_contains($query->sql, 'custom_table_storage_transitions') || !in_array(StorageState::CLEANED, $query->bindings, true)) {
                 return;
             }
             $done = true;
-            $row = getModelName(CustomTable::getEloquent($name))::find($ids[0]);
-            $row->setValue(['text' => 'changed by a user'])->save();
+            $write();
+        });
+    }
+
+    /** Records changed, added and deleted by others meanwhile are their work: counted, and nothing to do. */
+    public function testRecordsSavedWhileItRunsAreNoAlarm(): void
+    {
+        $saves = [
+            'changed' => [1, 0, 0, function (string $model, array $ids) {
+                $model::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+            }],
+            'added' => [0, 1, 0, function (string $model, array $ids) {
+                (new $model())->setValue(['text' => 'added by a user'])->save();
+            }],
+            'deleted' => [0, 0, 1, function (string $model, array $ids) {
+                $model::find($ids[1])->delete();
+            }],
+            'deleted for good' => [0, 0, 1, function (string $model, array $ids) {
+                $model::find($ids[1])->forceDelete();
+            }],
+        ];
+        foreach ($saves as $what => [$changed, $added, $deleted, $save]) {
+            $table = $this->physicalTable('hyb_clo_');
+            $ids = $this->seedRows($table);
+            $name = $table->table_name;
+            $this->whileItRuns(fn () => $save(getModelName(CustomTable::getEloquent($name)), $ids));
+            $this->assertSame(0, $this->clean($name), $what . $this->commandOutput);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved', compact('changed', 'added', 'deleted')), $this->commandOutput, $what);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput, $what);
+            $this->assertStringNotContainsString('restore', $this->commandOutput, $what);
+            $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_restore_loses'), $this->commandOutput, $what);
+            $listed = exmtrans('storage_conversion.clean_saved_ids', ['ids' => strval($ids[0])]);
+            $this->assertSame($changed === 1, str_contains($this->commandOutput, $listed), $what);
+            $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        }
+    }
+
+    /** A record saved by a user and another one emptied: the emptied one is named, and a restore says what it loses. */
+    public function testASaveDoesNotHideAnEmptiedRow(): void
+    {
+        $table = $this->physicalTable('hyb_clm_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+        $this->whileItRuns(function () use ($name, $ids, $pcol) {
+            getModelName(CustomTable::getEloquent($name))::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+            DB::table(getDBTableName(CustomTable::getEloquent($name)))->where('id', $ids[1])->update([$pcol => null]);
         });
         $this->assertSame(1, $this->clean($name), $this->commandOutput);
-        $this->assertStringContainsString('no value of before is empty now', $this->commandOutput);
-        $this->assertStringNotContainsString('    id ', $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved', ['changed' => 1, 'added' => 0, 'deleted' => 0]), $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_restore_loses'), $this->commandOutput);
+        $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
     }
 
     /** It asks at a terminal; with --yes or --force it prints the same; without a terminal and them it changes nothing. */
