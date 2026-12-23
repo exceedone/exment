@@ -228,6 +228,45 @@ class ReadOnlyFileColumnTest extends FeatureTestBase
         $this->assertNull($this->path($value));
     }
 
+    /** both hold: another person saved the record since, and the form keeps the column. The right is asked first. */
+    public function testAColumnTheFormKeepsIsRefusedOnAnOldPageToo(): void
+    {
+        $value = $this->record();
+        $name = getDBTableName($this->table(static::PARENT));
+        DB::table($name)->where('id', $value->id)->update(['updated_at' => '2026-01-05 10:00:01']);
+        $path = strval($this->path($value));
+        $press = function (string $opened) use ($value) {
+            $answer = $this->withHeaders([
+                'X-Requested-With' => 'XMLHttpRequest',
+                'X-Exment-Updated-At' => $opened,
+                'X-Exment-Form-Action' => admin_url('data/' . static::PARENT . '/' . $value->id),
+            ])->filedelete($value);
+            $this->flushHeaders();
+            return $answer;
+        };
+        $kept = function () use ($value, $path, $name) {
+            $this->assertSame($path, $this->path($value));
+            $this->assertTrue(Storage::disk(config('admin.upload.disk'))->exists($path));
+            $this->assertNotNull(ExmentFile::getData($path));
+            $this->assertStringStartsWith('2026-01-05 10:00:01', strval(DB::table($name)->where('id', $value->id)->value('updated_at')));
+        };
+
+        $this->showAs('read_only', static::PARENT);
+        $press('2026-01-05 10:00:00')->assertStatus(403);
+        $kept();
+        // the page as the record is: the right alone refuses
+        $press('2026-01-05 10:00:01')->assertStatus(403);
+        $kept();
+
+        // the form lets the column change: the old page alone refuses
+        $this->showAs('default', static::PARENT);
+        $this->assertSame(exmtrans('custom_value.help.lock_error'), $press('2026-01-05 10:00:00')->assertJson(['result' => false])->json('error'));
+        $kept();
+
+        $press('2026-01-05 10:00:01')->assertOk()->assertJson(['result' => true]);
+        $this->assertNull($this->path($value));
+    }
+
     public function testOnlyTheFileOfTheColumnGoes(): void
     {
         $this->showAs('default', static::PARENT);
