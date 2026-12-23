@@ -433,6 +433,7 @@ return [
         'email_multiline' => 'Contiene filas que no son direcciones de correo electrónico.',
         'duplicate_relation' => 'La tabla ya está asociada.',
         'filename_not_allow' => 'Se ha usado un carácter no permitido en :attribute. Cambie el nombre del archivo e inténtelo de nuevo.',
+        'file_not_received' => 'No se guardó nada porque el archivo de «:name» no llegó. Un archivo puede tener como máximo :size. Compruebe el archivo y selecciónelo de nuevo.',
         'not_match' => 'El valor de :attribute1 y el valor de :attribute2 son diferentes.',
         'not_notmatch' => ':attribute1 y :attribute2 deben tener valores diferentes.',
         'not_gt' => 'El valor de :attribute1 debe ser mayor que el valor de :attribute2.',

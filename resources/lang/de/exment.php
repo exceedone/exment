@@ -433,6 +433,7 @@ return [
         'email_multiline' => 'Enthält Zeilen, die keine E-Mail-Adressen sind.',
         'duplicate_relation' => 'Die Tabelle ist bereits verknüpft.',
         'filename_not_allow' => 'In :attribute wird ein unzulässiges Zeichen verwendet. Bitte ändern Sie den Dateinamen und versuchen Sie es erneut.',
+        'file_not_received' => 'Es wurde nichts gespeichert, weil die Datei von „:name“ nicht angekommen ist. Eine Datei darf höchstens :size groß sein. Prüfen Sie die Datei und wählen Sie sie erneut aus.',
         'not_match' => 'Der Wert von :attribute1 und der Wert von :attribute2 stimmen nicht überein.',
         'not_notmatch' => ':attribute1 und :attribute2 müssen unterschiedliche Werte haben.',
         'not_gt' => 'Der Wert von :attribute1 muss größer als der Wert von :attribute2 sein.',

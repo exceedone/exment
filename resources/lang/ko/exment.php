@@ -433,6 +433,7 @@ return [
         'email_multiline' => '이메일 주소가 아닌 행이 포함되어 있습니다.',
         'duplicate_relation' => '이미 연결된 테이블입니다.',
         'filename_not_allow' => ':attribute에 사용할 수 없는 문자가 포함되어 있습니다. 파일 이름을 변경한 후 다시 시도하십시오.',
+        'file_not_received' => '":name"의 파일을 받지 못해 저장하지 않았습니다. 파일 하나는 최대 :size까지입니다. 파일을 확인한 후 다시 선택하십시오.',
         'not_match' => ':attribute1의 값과 :attribute2의 값이 다릅니다.',
         'not_notmatch' => ':attribute1과(와) :attribute2는 서로 다른 값이어야 합니다.',
         'not_gt' => ':attribute1의 값은 :attribute2의 값보다 커야 합니다.',
