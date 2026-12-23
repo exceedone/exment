@@ -63,7 +63,13 @@ class StorageTransitions
                 ($plan->valueOriginal()['action'] ?? null) === 'exists' ? [] : [PhysicalNaming::VALUE_ORIGINAL]
             )]);
         }
-        CopiedRows::assertJsonHasTheValues($table);
+        // a conversion cancelled and not cleaned up leaves the values of then in the typed columns, and a record may have been
+        // emptied since: the JSON is right there. Not when the table has records of a later number: these settings are older
+        $storage = TableStorage::fresh($table);
+        if (TableStorage::recordedGeneration($storage->tableId()) > $storage->generation()
+            || !StorageConversionStatus::cleanupNeeded($storage->tableId(), $storage->generation(), null)) {
+            CopiedRows::assertJsonHasTheValues($table);
+        }
         return $this->transition($table, [StorageState::PROVISIONED], StorageMode::JSON, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId, null, function (TableStorage $locked) {
             if (StorageRunRepository::running($locked->tableId(), StagingCleanup::KIND, $locked->generation())) {
                 throw new StorageConversionException('dual-write refused: a staging cleanup of this generation is running', []);

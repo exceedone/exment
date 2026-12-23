@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\SchemaColumns;
 use Exceedone\Exment\Services\Storage\CopiedRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
+use Exceedone\Exment\Services\Storage\StorageBackfill;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -142,6 +143,31 @@ class StorageOlderBackupTest extends FeatureTestBase
         $this->assertSame($expected, $this->shown($table));
     }
 
+    /** Cancelled, all values of a record emptied, converted again: the typed columns of then are not the values of now. */
+    public function testARecordEmptiedAfterACancelIsCopiedAsItIs(): void
+    {
+        $table = $this->filled();
+        app(PhysicalSchemaManager::class)->provision($table);
+        $transitions = app(StorageTransitions::class);
+        $transitions->startDualWrite($table);
+        sleep(1);
+        $transitions->startBackfill($table, $this->attestation());
+        app(StorageBackfill::class)->run($table, 500, 100);
+        $transitions->cancel($table);
+        $table = $this->fresh($table->table_name);
+        $ids = $table->getValueModel()->query()->orderBy('id')->pluck('id')->all();
+        // no key left, as a save leaves it; and the other forms an empty value has
+        $empty = ['[]', '{}', '{"label": null, "num": null, "note": null, "secret": null}'];
+        foreach ($empty as $i => $value) {
+            DB::table(getDBTableName($table))->where('id', $ids[$i])->update(['value' => $value]);
+        }
+        $expected = $this->shown($table);
+        $this->assertCount(3, array_filter($expected, fn ($row) => trim($row, '/') === ''));
+        $this->toPhysicalRead($table);
+        $this->assertSame($expected, $this->shown($table));
+        CopiedRows::assertJsonHasTheValues($this->fresh($table->table_name));
+    }
+
     /** The settings of a table with typed columns only are the older ones of a JSON table: a conversion would empty its columns. */
     public function testValuesThatAreInTheTypedColumnsAloneAreNotOverwritten(): void
     {
@@ -150,12 +176,18 @@ class StorageOlderBackupTest extends FeatureTestBase
         $was = DB::table('custom_tables')->where('id', $table->id)->first(self::NOW);
         $table = $this->importOlder($table, false);
         app(PhysicalSchemaManager::class)->provision($table);
-        try {
-            app(StorageTransitions::class)->startDualWrite($table);
-            $this->fail('the values are in the typed columns alone');
-        } catch (StorageConversionException $ex) {
-            $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
-        }
+        $refused = function () use ($table): void {
+            try {
+                app(StorageTransitions::class)->startDualWrite($table);
+                $this->fail('the values are in the typed columns alone');
+            } catch (StorageConversionException $ex) {
+                $this->assertSame(StorageState::PROVISIONED, TableStorage::fresh($table)->state());
+            }
+        };
+        $refused();
+        // the same with older settings from after a cancel
+        DB::table('custom_table_storage_transitions')->insert(['custom_table_id' => $table->id, 'from_state' => 'dualwrite', 'to_state' => 'provisioned', 'from_generation' => 0, 'to_generation' => 0]);
+        $refused();
         // the settings of now again: everything is there
         DB::table('custom_tables')->where('id', $table->id)->update((array)$was);
         System::clearCache();
