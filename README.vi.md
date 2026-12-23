@@ -124,7 +124,7 @@ composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239
 ~~~
 
 - Lệnh `composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239` cần khi dùng Composer 2.9 trở lên. Bước kiểm tra bảo mật các gói phụ thuộc của Composer 2.9 trở lên chặn thư viện PDF cũ mà Exment dùng (tecnickcom/tcpdf 6) vì cảnh báo `PKSA-2q83-1815-s24b`, nên lệnh `composer require exceedone/exment` ở sau dừng với lỗi. Cảnh báo này liên quan đến việc tải tệp từ Internet vào PDF; Exment không dùng chức năng đó. Lệnh này chỉ bỏ qua đúng hai cảnh báo này.
-- `PKSA-fzw3-cjhk-3239` là cảnh báo về openspout, thư viện đọc tệp xlsx và ods khi nhập dữ liệu: một tệp được tạo có chủ ý có thể dùng hết bộ nhớ của lần nhập đó. Đây là thiết lập tạm thời cho đến khi openspout 4.x được sửa; nếu thiếu, lệnh `composer require exceedone/exment` sau đó sẽ dừng. Trong thời gian này, chỉ cho phép người đáng tin cậy nhập các tệp như vậy.
+- `PKSA-fzw3-cjhk-3239` là cảnh báo về openspout, thư viện đọc tệp xlsx khi nhập dữ liệu. Nếu nhập một tệp do người có ý đồ xấu tạo ra, bộ nhớ của máy chủ có thể bị dùng hết và lần nhập đó bị dừng. openspout 4.x chưa có phiên bản đã sửa; đây là thiết lập tạm thời cho đến khi có. Trong thời gian đó, chỉ cho phép người đáng tin cậy nhập dữ liệu và không nhập các tệp không rõ nguồn gốc. Với site nâng cấp từ 7.3: nếu bạn đã tự thêm mã vào `config.audit.ignore`, hãy ghi cả các mã đó vào cùng dòng lệnh này.
 
 - Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite. Trong project Laravel mới, các dòng DB_ đang là chú thích: hãy xóa dấu # ở đầu các dòng đó.
 
