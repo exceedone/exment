@@ -215,6 +215,40 @@ abstract class CustomValue extends ModelBase
             return $this->saveWithoutLock($options);
         }
 
+        for ($try = 1; ; $try++) {
+            $this->eventsBegan = false;
+            try {
+                return $this->saveInTransaction($options, $table);
+            } catch (\Illuminate\Database\QueryException $ex) {
+                // a column was added to the table or dropped between the lock and the look at the row (1412): the transaction
+                // was only the one of this save, and nothing of the save has run
+                if ($try >= 3 || intval($ex->errorInfo[1] ?? 0) !== 1412 || $this->haveEventsBegun() || $this->getConnection()->transactionLevel() > 0) {
+                    throw $ex;
+                }
+            }
+        }
+    }
+
+    /** @var bool whether the events of the save that runs have begun */
+    private $eventsBegan = false;
+
+    /**
+     * saveUnderLock() sets it.
+     *
+     * @phpstan-impure
+     */
+    private function haveEventsBegun(): bool
+    {
+        return $this->eventsBegan;
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @return bool
+     * @throws \Illuminate\Database\QueryException
+     */
+    private function saveInTransaction(array $options, CustomTable $table)
+    {
         return $this->getConnection()->transaction(function () use ($options, $table) {
             $storage = \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table);
             if ($storage !== null) {
@@ -479,6 +513,7 @@ abstract class CustomValue extends ModelBase
      */
     private function saveUnderLock(array $options, $storage, $context)
     {
+        $this->eventsBegan = true;
         $outer = $this->storageLock;
         return \Exceedone\Exment\Services\Storage\StorageWriteGate::holding(function (int $count) use ($options, $storage, $context, $outer) {
             $this->storageLock = [$storage, $count];

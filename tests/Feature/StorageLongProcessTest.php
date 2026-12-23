@@ -232,7 +232,7 @@ class StorageLongProcessTest extends FeatureTestBase
     /** The conversion, step by step as the jobs make it. */
     private function convert(CustomTable $table, string $to): void
     {
-        $goal = ['json' => StorageState::JSON, 'copy' => StorageState::PHYSICAL_READ, 'only' => StorageState::CLEANED][$to];
+        $goal = ['provisioned and cleaned up' => StorageState::PROVISIONED, 'json' => StorageState::JSON, 'copy' => StorageState::PHYSICAL_READ, 'only' => StorageState::CLEANED][$to];
         $steps = app(StorageTransitions::class);
         $attest = fn () => new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test');
         $state = fn () => TableStorage::fresh($table)->state();
@@ -263,6 +263,11 @@ class StorageLongProcessTest extends FeatureTestBase
             }
         }
         $this->assertSame($goal, $state());
+        if ($to === 'provisioned and cleaned up') {
+            $table = $this->fresh($table->table_name);
+            app(StagingCleanup::class)->startConfirmed($table, (string)$table->table_name);
+            $this->ran(app(StagingCleanup::class)->run($table));
+        }
     }
 
     /** @param array<string, mixed> $status */
@@ -1094,6 +1099,125 @@ class StorageLongProcessTest extends FeatureTestBase
         $this->assertGreaterThan($looks, TableStorage::looks());
     }
 
+    /**
+     * The name of a column taken before the way back, and a query with it made and run at once after it: refused, by code of
+     * Exment when this process learns of the change with this query, by the code of a site also later.
+     */
+    public function testANameOfAColumnTakenBefore(): void
+    {
+        $table = $this->small('only');
+        $column = $table->custom_columns_cache->firstWhere('column_name', 'qty');
+        $this->assertNotNull($column);
+        $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column);
+        $db = getDBTableName($table);
+        $ask = fn () => DB::table($db)->where($pcol, '>', 0)->count();
+        eval('namespace App\\Plugins\\ZzLongName; class Asks { public static function run(string $db, string $name): int { return \\DB::table($db)->where($name, ">", 0)->count(); } }');
+        $this->assertSame(3, $ask());
+        app(StorageTransitions::class)->startRehydrate($this->fresh($table->table_name));
+        $this->ran(app(StorageRehydrate::class)->again()->run($this->fresh($table->table_name)));
+        app(StorageTransitions::class)->finishRehydrate($this->fresh($table->table_name));
+        $this->assertSame(3, $ask(), 'both forms are there');
+        $table = $this->fresh($table->table_name);
+        TableStorage::fromModel($table);
+        // the rest of the way in another process, but the DROP: the columns are empty
+        $this->convertElsewhere($table, 'provisioned and cleaned up');
+        (new \ReflectionProperty(TableStorage::class, 'lookedAt'))->setValue(null, 0.0); // a look is due
+        try {
+            $this->fail('answered: ' . $ask());
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString('read refused', $ex->getMessage());
+        }
+        // known by now
+        try {
+            $this->fail('answered: ' . intval((new \ReflectionMethod('App\\Plugins\\ZzLongName\\Asks::run'))->invoke(null, $db, $pcol)));
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString('read refused', $ex->getMessage());
+        }
+        $this->assertSame(1, DB::table($db)->where('value->title', 'title 2')->count());
+    }
+
+    /** An index column of a number (column_<suuid>_n) is made of the JSON: an old search or sort by it is refused too. */
+    public function testAnOldQueryOnTheIndexColumnOfANumber(): void
+    {
+        foreach (['search', 'sort'] as $what) {
+            $table = $this->small('json');
+            $db = getDBTableName($table);
+            $column = $table->custom_columns_cache->firstWhere('column_name', 'qty');
+            $this->assertNotNull($column);
+            $name = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($column);
+            DB::statement("alter table `$db` add `$name` bigint generated always as (cast(json_unquote(json_extract(`value`, '$.\"qty\"')) as signed)) virtual");
+            $query = $what === 'search' ? DB::table($db)->where($name, '>', 1) : DB::table($db)->orderByDesc($name)->orderBy('id');
+            $this->assertSame($what === 'search' ? [2, 3] : [3, 2, 1], array_map(fn ($id) => intval($id), (clone $query)->pluck('id')->all()));
+            $this->convertElsewhere($table, 'only');
+            sleep(1);
+            TableStorage::look();
+            try {
+                $this->fail("$what: " . json_encode((clone $query)->pluck('id')->all()));
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $this->assertStringContainsString('read refused', $ex->getMessage(), $what);
+            }
+        }
+    }
+
+    /** @var (\Closure(): void)|null what another connection does right after the next look at the state (once) */
+    private static $afterTheLook = null;
+
+    /**
+     * A column of the table is added or dropped between the lock of a save and its look at the row: the database refuses the
+     * look (1412). Nothing of the save has run, so it begins again: one event, one revision. Not in a transaction of the
+     * caller, whose rows stay the old ones: the error, and all of it rolled back.
+     */
+    public function testASaveWhileAColumnIsAdded(): void
+    {
+        config(['database.connections.zz_other' => config('database.connections.' . DB::getDefaultConnection())]);
+        DB::listen(function ($query) {
+            if (self::$afterTheLook !== null && preg_match('/^select `storage_generation` from `custom_tables`/', $query->sql) === 1) {
+                [$then, self::$afterTheLook] = [self::$afterTheLook, null];
+                $then();
+            }
+        });
+        try {
+            foreach (['alone', 'in a transaction'] as $where) {
+                $table = $this->small('json');
+                $db = getDBTableName($table);
+                $row = $table->getValueModel()->query()->findOrFail(1);
+                $this->convertElsewhere($table, 'only');
+                $events = 0;
+                $class = getModelName($table);
+                $class::saving(function () use (&$events) {
+                    $events++;
+                });
+                $revisions = fn (): int => DB::table('revisions')->where('revisionable_type', $table->table_name)->where('revisionable_id', 1)->count();
+                $before = $revisions();
+                self::$afterTheLook = function () use ($db) {
+                    DB::connection('zz_other')->statement("alter table `$db` add zz_more int null");
+                };
+                $save = fn () => $row->setValue('qty', '9')->save();
+                $error = null;
+                try {
+                    $where === 'alone' ? $save() : DB::transaction($save);
+                } catch (\Throwable $ex) {
+                    $error = $ex->getMessage();
+                }
+                $this->assertNull(self::$afterTheLook, 'the column was added');
+                $this->assertSame([0, false], [DB::transactionLevel(), DB::connection()->getPdo()->inTransaction()], $where);
+                if ($error === null) {
+                    // the database gave the row, or it was asked again
+                    $this->assertSame([1, 1], [$events, $revisions() - $before], $where);
+                } else {
+                    $this->assertSame('in a transaction', $where, $error);
+                    $this->assertStringContainsString('1412', $error);
+                    $this->assertSame([0, 0], [$events, $revisions() - $before], $where);
+                }
+                $this->assertSame(['title 1', 'memo 1', $error === null ? '9' : '1'], $this->three($table, 1), $where);
+                fwrite(STDERR, "\nFACT a column added, $where: " . json_encode($error === null ? 'saved' : mb_substr($error, 0, 90)) . "\n");
+            }
+        } finally {
+            self::$afterTheLook = null;
+            DB::purge('zz_other');
+        }
+    }
+
     /** @var bool a look is due after every query */
     private static $dueAtOnce = false;
 
@@ -1184,6 +1308,7 @@ class StorageLongProcessTest extends FeatureTestBase
     /** A table this process sees for the first time in a transaction that began before its conversion: state and rows of then. */
     public function testATableSeenFirstInAnOldTransaction(): void
     {
+        config(['database.connections.zz_other' => config('database.connections.' . DB::getDefaultConnection())]);
         foreach (['json' => 'only', 'only' => 'copy'] as $from => $to) {
             $table = $this->small($from);
             if ($from === 'json') {
@@ -1195,9 +1320,14 @@ class StorageLongProcessTest extends FeatureTestBase
                 // the rows of then (and no ALTER of the conversion until the end: the answer would be error 1412)
                 $this->assertSame(3, DB::table(getDBTableName($table))->count());
                 $this->convertElsewhere($table, $to);
-                $last = new \ReflectionProperty(TableStorage::class, 'last');
-                $last->setValue(null, array_diff_key((array)$last->getValue(), [$table->id => 1]));
-                $now = $this->fresh($name); // as it is now, from the cache of everybody
+                // loaded as it is now, from the cache another process has made (this one would read it in its transaction)
+                $now = $this->fresh($name);
+                $state = (array)DB::connection('zz_other')->table('custom_tables')->where('id', $table->id)->first(['storage_mode', 'storage_state', 'storage_generation']);
+                $now->forceFill($state)->syncOriginal();
+                $this->assertSame($now, CustomTable::getEloquent($name));
+                foreach (['last' => [], 'loadsAgain' => false] as $property => $value) {
+                    (new \ReflectionProperty(TableStorage::class, $property))->setValue(null, $value);
+                }
                 $error = null;
                 try {
                     foreach ([1, 2] as $id) {
@@ -1211,6 +1341,7 @@ class StorageLongProcessTest extends FeatureTestBase
                 $this->assertStringContainsString('write refused', strval($error), "$from to $to");
             } finally {
                 DB::rollBack();
+                DB::purge('zz_other');
             }
             $this->assertSame(3, DB::table(getDBTableName($table))->count());
         }

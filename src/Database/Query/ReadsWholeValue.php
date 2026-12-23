@@ -26,7 +26,7 @@ trait ReadsWholeValue
      */
     public $ofStoredColumns = false;
 
-    /** @var array{0: int, 1: int, 2: int}|null when the query was begun: TableStorage::looks(), changes(), hrtime() */
+    /** @var array{0: int, 1: int}|null when the query was begun: TableStorage::looks(), changes() */
     private $begunAt = null;
 
     /**
@@ -36,7 +36,7 @@ trait ReadsWholeValue
      */
     public function from($table, $as = null)
     {
-        $this->begunAt = [TableStorage::looks(), TableStorage::changes(), hrtime(true)];
+        $this->begunAt = [TableStorage::looks(), TableStorage::changes()];
         return parent::from($table, $as);
     }
 
@@ -46,8 +46,8 @@ trait ReadsWholeValue
      * keeps no copy any more. Its answer would be empty too, and a list would end in the middle: refused in words. (A key like
      * `value->code` is made into SQL when the query runs, for the state of then.)
      *
-     * Only when the state of the table changed since the query was made; and not in the first second of a query: its columns were
-     * chosen by a state that is still good then (TableStorage::waitForReaders()).
+     * Only when this process learned another state of the table since the query was made; for the code of a site also when it
+     * learned it before: the name of a column may have been taken long ago (`$key = $column->getQueryKey()` before a loop).
      */
     private function namesColumnsOfNow(): void
     {
@@ -55,8 +55,8 @@ trait ReadsWholeValue
             return;
         }
         TableStorage::lookWhenDue();
-        [$looks, $changes, $at] = $this->begunAt;
-        if (($looks === TableStorage::looks() && $changes === TableStorage::changes()) || hrtime(true) - $at < 1e9) {
+        [$looks, $changes] = $this->begunAt;
+        if ($looks === TableStorage::looks() && TableStorage::changes() === 0) {
             return;
         }
         $sql = $this->toSql();
@@ -66,7 +66,8 @@ trait ReadsWholeValue
         }
         foreach (array_unique($names[1]) as $suuid) {
             $table = CustomTable::firstRecordCacheBy(['suuid'], [$suuid]);
-            if ($table instanceof CustomTable && TableStorage::changedSince($table, $changes) && count(array_intersect(ShadowlessQuery::emptyNow($table), $columns[0])) > 0) {
+            if ($table instanceof CustomTable && TableStorage::changedSince($table, 0) && count(array_intersect(ShadowlessQuery::emptyNow($table), $columns[0])) > 0
+                && (TableStorage::changedSince($table, $changes) || WholeValueRead::askedByTheSite())) {
                 throw new \Exceedone\Exment\Exceptions\StorageConversionException(
                     'read refused: ' . strval(exmtrans('storage_conversion.message_list_before_conversion', ['table' => strval($table->table_view_name)])),
                     ['table' => $table->table_name]
