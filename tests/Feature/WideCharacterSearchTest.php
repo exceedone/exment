@@ -7,6 +7,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewFilter;
@@ -160,10 +161,11 @@ class WideCharacterSearchTest extends ApiTestBase
         }
         $count = fn () => $table->getValueModel()::count();
         $before = $count();
-        $this->post(admin_url('data/' . $this->name), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
+        $form = CustomForm::getDefault($table)->suuid;
+        $this->post(admin_url('data/' . $this->name), ['formid' => $form, 'value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
         $this->assertSame($before + 1, $count(), 'a new record is saved');
         $this->assertSame('𠮷田', $table->getValueModel()::orderByDesc('id')->first()->getValue('only'));
-        $this->post(admin_url('data/' . $this->name), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
+        $this->post(admin_url('data/' . $this->name), ['formid' => $form, 'value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
         $this->assertSame($before + 1, $count(), 'the same again is refused');
     }
 
