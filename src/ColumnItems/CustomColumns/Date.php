@@ -116,6 +116,32 @@ class Date extends CustomItem
     }
 
     /**
+     * A date written in another way (2026/01/12, 2026-1-12, 20260112) as a save stores it, to look for the stored value:
+     * the key of an import, the check of a unique column. Null: it is written that way already, or it is no date.
+     *
+     * @param mixed $value
+     * @return string|null
+     */
+    public function storedForm($value): ?string
+    {
+        if (!is_string($value) || preg_match($this->otherForms(), trim($value), $m) !== 1 || (isset($m['y']) && !checkdate((int)$m['m'], (int)$m['d'], (int)$m['y']))) {
+            return null;
+        }
+        try {
+            $stored = $this->getDateUseValue(trim($value), $this->format);
+        } catch (\Exception $ex) {
+            return null;
+        }
+        return $stored === $value ? null : $stored;
+    }
+
+    /** The texts read as a date (with a time or without, as a save does). */
+    protected function otherForms(): string
+    {
+        return '/^(?:(?<y>\d{4})(?<s>[-\/])(?<m>\d{1,2})\k<s>(?<d>\d{1,2})|(?<y>\d{4})(?<m>\d{2})(?<d>\d{2}))(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/J';
+    }
+
+    /**
      * Get date again use format
      *
      * @param $v
