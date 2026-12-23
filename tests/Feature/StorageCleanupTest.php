@@ -758,8 +758,9 @@ class StorageCleanupTest extends ApiTestBase
     public function testEveryIdIsKept(): void
     {
         $files = fn (): array => glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [];
+        /** @var \ArrayObject<int, \Illuminate\Log\Events\MessageLogged> $log */
         $log = new \ArrayObject();
-        \Illuminate\Support\Facades\Log::listen(function ($message) use ($log) {
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $message) use ($log) {
             $log->append($message);
         });
         foreach (['file', 'log'] as $where) {
@@ -797,12 +798,12 @@ class StorageCleanupTest extends ApiTestBase
                 $lines = file($written[0], FILE_IGNORE_NEW_LINES);
                 $this->assertSame(array_merge(['id,columns'], array_map(fn ($id) => "{$id},text", $all)), $lines, 'ids and names of columns, no values');
                 $this->assertSame(2, substr_count(str_replace('\\', '/', $this->commandOutput), basename($written[0])) - 1, 'below the list, in the message of the table and in the summary');
-                $this->assertSame(basename($written[0]), basename($logged[0]->context['file']));
+                $this->assertSame(basename($written[0]), basename(strval($logged[0]->context['file'] ?? '')));
                 unlink($written[0]);
                 continue;
             }
             $this->assertSame([], $written);
-            $this->assertSame(implode(',', $all), $logged[0]->context['ids']);
+            $this->assertSame(implode(',', $all), $logged[0]->context['ids'] ?? null);
             $this->assertStringContainsString(exmtrans('storage_conversion.clean_ids_log'), $this->commandOutput);
         }
         // nothing is written by a dry run
