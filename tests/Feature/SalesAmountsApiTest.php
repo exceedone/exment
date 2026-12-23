@@ -21,6 +21,8 @@ use Exceedone\Exment\Services\Features;
  */
 class SalesAmountsApiTest extends ApiTestBase
 {
+    use \Exceedone\Exment\Tests\Support\RealDeadlock;
+
     protected const TABLES = ['sales_customer', 'sales_customer_contact', 'sales_deal', 'sales_quote', 'sales_quote_detail', 'sales_contract',
         'sales_activity', 'sales_item', 'sales_order', 'sales_delivery', 'sales_invoice', 'sales_receipt', 'sales_order_detail',
         'sales_delivery_detail', 'sales_invoice_detail', 'sales_invoice_schedule', 'sales_invoice_schedule_detail'];
@@ -155,5 +157,64 @@ class SalesAmountsApiTest extends ApiTestBase
             'value' => ['item_name' => '保守', 'quantity' => 1, 'unit_price' => 11000, 'tax_rate' => '10']]);
         // 11,000 with the tax: 1,000 of it is the tax
         $this->assertSame(['subtotal' => 10000, 'tax' => 1000, 'total' => 11000], $this->invoice($invoice['id']));
+    }
+
+    /**
+     * A deadlock while the number of a document is given, in the save of the document with a line (a form): an error, nothing
+     * stored; saved again, it is there once, and no number is given twice.
+     */
+    public function testADeadlockWhileTheNumberIsGiven(): void
+    {
+        if (!in_array(\DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            $this->markTestSkipped('MySQL / MariaDB');
+        }
+        \Exceedone\Exment\Services\Features::reset();
+        System::features([\Exceedone\Exment\Services\Document\DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null, 'menu' => true]] + (array)\Exceedone\Exment\Services\Features::settings());
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        $this->assertTrue(\Exceedone\Exment\Services\Document\DocumentLayouts::enabled());
+        $this->be(\Exceedone\Exment\Model\LoginUser::find(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->makeDeadlockTable();
+        try {
+            $quotes = fn () => CustomTable::getEloquent('sales_quote')->getValueModel()->newQuery()->orderBy('id')->get()->map(fn ($quote) => $quote->getValue('quote_no'))->all();
+            $save = function () {
+                \DB::transaction(function () {
+                    $quote = CustomTable::getEloquent('sales_quote')->getValueModel();
+                    $quote->setValue(['subject' => 'deadlock', 'quote_date' => '2031-01-12'])->save();
+                    $line = CustomTable::getEloquent('sales_quote_detail')->getValueModel();
+                    $line->parent_id = $quote->id;
+                    $line->parent_type = 'sales_quote';
+                    $line->setValue(['item_name' => 'line', 'quantity' => 1, 'unit_price' => 100])->save();
+                });
+            };
+            $save();
+            $this->assertCount(1, $quotes());
+            $this->assertNotEmpty($quotes()[0], 'a number is given');
+
+            $armed = true;
+            \DB::listen(function ($query) use (&$armed) {
+                if ($armed && str_contains($query->sql, 'document_number_sequences') && str_starts_with(strtolower($query->sql), 'update')) {
+                    $armed = false;
+                    $this->deadlock();
+                }
+            });
+            try {
+                $save();
+                $told = 'success';
+            } catch (\Throwable $e) {
+                $told = get_class($e);
+            }
+            $this->assertFalse($armed, 'the deadlock was there');
+            $this->assertSame([\Exceedone\Exment\Exceptions\TransactionRolledBackException::class, 1], [$told, count($quotes())]);
+
+            $save();
+            $save();
+            $numbers = $quotes();
+            $this->assertSame([3, 3], [count($numbers), count(array_unique(array_filter($numbers)))], json_encode($numbers) ?: '');
+            $this->assertSame(3, CustomTable::getEloquent('sales_quote_detail')->getValueModel()->newQuery()->count());
+        } finally {
+            $this->dropDeadlockTable();
+        }
     }
 }

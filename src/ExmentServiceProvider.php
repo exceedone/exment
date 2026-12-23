@@ -696,6 +696,8 @@ class ExmentServiceProvider extends ServiceProvider
             if ($event->connectionName === 'sync' || $event->job instanceof \Illuminate\Queue\Jobs\SyncJob) {
                 return;
             }
+            // left by the job before
+            \Exceedone\Exment\Exceptions\TransactionRolledBackException::endAll();
             \Exceedone\Exment\Model\System::clearRequestSession();
             // and the generation of the cache, read again: a job within a second of the one before would read the
             // values of before a change made meanwhile from a store that keeps them (redis)

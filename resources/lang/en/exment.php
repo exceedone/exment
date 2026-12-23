@@ -262,6 +262,7 @@ return [
     ],
 
     'error' => [
+        'transaction_rolled_back' => 'The database cancelled this operation. Nothing of it has been saved. Please try again.',
         'input_cut' => 'The form was cut on the way, so nothing was saved (this server takes at most :max fields at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
         'input_cut_kept' => 'The end of what you typed may be missing on this page.',
         'input_too_many' => 'There are too many fields, so nothing has been saved yet (this page has :count, this server takes at most :max at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',

@@ -257,6 +257,7 @@ return [
         'manual' => 'Handbuch',
     ],
     'error' => [
+        'transaction_rolled_back' => 'Die Datenbank hat diesen Vorgang abgebrochen. Es wurde nichts davon gespeichert. Bitte versuchen Sie es erneut.',
         'input_cut' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Felder auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
         'input_cut_kept' => 'Das Ende Ihrer Eingaben kann auf dieser Seite fehlen.',
         'input_too_many' => 'Es sind zu viele Felder, daher wurde noch nichts gespeichert (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
