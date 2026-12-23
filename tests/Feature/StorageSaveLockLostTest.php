@@ -504,15 +504,14 @@ class StorageSaveLockLostTest extends FeatureTestBase
     /** One forgetLocks() for both, called by every sign that a transaction ended. */
     public function testThereIsOneCountOfLostLocks(): void
     {
-        /** @param class-string $class */
-        $code = fn (string $class): string => (string)file_get_contents((string)(new \ReflectionClass($class))->getFileName());
-        foreach ([\Exceedone\Exment\Services\Storage\StorageWriteGate::class, \Exceedone\Exment\Database\ConnectionTrait::class] as $class) {
-            preg_match_all('/function\s+(\w+)\s*\(/', $code($class), $m);
-            $this->assertSame(array_values(array_unique($m[1])), $m[1], $class);
+        $code = fn (string $file): string => (string)file_get_contents(dirname(__DIR__, 2) . "/src/$file.php");
+        foreach (['Services/Storage/StorageWriteGate', 'Database/ConnectionTrait'] as $file) {
+            $this->assertGreaterThan(0, preg_match_all('/function\s+(\w+)\s*\(/', $code($file), $m), $file);
+            $this->assertSame(array_values(array_unique($m[1])), $m[1], $file);
         }
-        $this->assertStringContainsString('StorageWriteGate::keepsLocks()', $code(\Exceedone\Exment\Database\ConnectionTrait::class));
-        $this->assertStringContainsString('StorageWriteGate::forgetLocks()', $code(\Exceedone\Exment\Database\ConnectionTrait::class));
-        $this->assertSame(1, substr_count($code(\Exceedone\Exment\ExmentServiceProvider::class), 'StorageWriteGate::forgetLocks()'));
+        $this->assertStringContainsString('StorageWriteGate::keepsLocks()', $code('Database/ConnectionTrait'));
+        $this->assertStringContainsString('StorageWriteGate::forgetLocks()', $code('Database/ConnectionTrait'));
+        $this->assertSame(1, substr_count($code('ExmentServiceProvider'), 'StorageWriteGate::forgetLocks()'));
         $gate = \Exceedone\Exment\Services\Storage\StorageWriteGate::class;
         $this->assertSame([false, true, true], [$gate::keepsLocks(), $gate::keepLocks(fn () => $gate::keepsLocks()), $gate::holding(fn () => $gate::keepsLocks())]);
         DB::transaction(function () use ($gate) {
