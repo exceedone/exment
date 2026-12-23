@@ -535,7 +535,7 @@ class StorageLateRowsTest extends FeatureTestBase
     {
         $left = (object)['times' => $times, 'failed' => 0];
         DB::connection()->beforeExecuting(function ($sql, $bindings) use ($table, $id, $error, $left) {
-            if ($left->times > 0 && stripos(ltrim($sql), 'update') === 0 && str_contains($sql, getDBTableName($table)) && intval(\Illuminate\Support\Arr::last($bindings)) === $id) {
+            if ($left->times > 0 && stripos(ltrim($sql), 'update') === 0 && str_contains($sql, getDBTableName($table)) && intval($bindings[count($bindings) - 1] ?? 0) === $id) {
                 $left->times--;
                 $left->failed++;
                 throw $error();
