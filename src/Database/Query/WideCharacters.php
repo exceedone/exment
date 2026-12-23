@@ -3,10 +3,14 @@
 namespace Exceedone\Exment\Database\Query;
 
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalTextSearch;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\ValuePath;
+use Illuminate\Database\Grammar;
+use Illuminate\Database\Query\Builder;
 
 /**
  * Characters outside the BMP (an emoji, or a kanji such as the first one of the name 𠮷野) compared with the index column of
@@ -15,18 +19,24 @@ use Exceedone\Exment\Services\Storage\ShadowlessQuery;
  * the check for duplicates failed.
  *
  * Such a text is compared twice: the index column with the text as the index column holds it ("?野"), which uses the
- * index, and the value itself, exactly. A text with a "?" of its own is also compared with the value itself: else "?野"
- * would find 𠮷野. Every other condition is the one of Laravel, with the same SQL.
+ * index and compares every other character as before (upper and lower case are the same), and the value itself with these
+ * characters alone, each in its place ("𠮷_"). A "?" is looked at in the value too: else "?野" would find 𠮷野. Every other
+ * condition is the one of Laravel, with the same SQL.
  *
  * The typed column of a text (`pcol_<suuid>`) is utf8mb4 and has the character itself, but its collation (general_ci) takes
- * all characters outside the BMP for the same one: there a text that has one is compared as it is written, too.
+ * all characters outside the BMP for the same one: there too the characters are looked at in their places.
  */
 final class WideCharacters
 {
     private const NAME = '/^(?:(.*)\.)?[`]?(' . PhysicalNaming::VIRTUAL_PREFIX . '|' . PhysicalNaming::STAGING_PREFIX . ')([0-9a-z]{20})[`]?$/';
 
+    private const WIDE = '[\x{10000}-\x{10FFFF}]';
+
     /** operator => whether it is a "not" */
     private const OPERATORS = ['=' => false, 'like' => false, '<>' => true, '!=' => true, 'not like' => true];
+
+    /** The comparisons of `value->code` MySQL makes with the index column in its place (LIKE and "not equal": the value) */
+    private const BY_INDEX = ['=', '<', '<=', '>', '>='];
 
     /**
      * Whether a value is compared here: a text with such a character, or with a "?".
@@ -46,66 +56,188 @@ final class WideCharacters
      * @param mixed $value
      * @return array{0: string, 1: array<int, string>}|null
      */
-    public static function condition(\Illuminate\Database\Query\Builder $query, $key, $operator, $value): ?array
+    public static function condition(Builder $query, $key, $operator, $value): ?array
     {
         $operator = is_string($operator) ? strtolower($operator) : '';
-        if (!is_string($value) || !static::has($value) || !isset(self::OPERATORS[$operator]) || ($names = static::names($query, $key)) === null) {
+        if (!is_string($value) || !static::has($value) || ($names = static::names($query->getGrammar(), $key, $query)) === null
+            || ($names[3] && !in_array($operator, self::BY_INDEX, true))) {
             return null;
         }
-        [$index, $text] = $names;
-        $held = static::asHeld($value);
-        $wide = $held !== $value;
-        if ($index === $text) {
-            // the typed column: it holds the text itself
-            if (!$wide) {
-                return null;
-            }
-            $held = $value;
+        if (!isset(self::OPERATORS[$operator])) {
+            // before or after such a text: as the index column holds it
+            $held = $names[0] === $names[1] ? $value : static::replace($value);
+            return $held !== $value && in_array($operator, self::BY_INDEX, true) ? ["{$names[0]} {$operator} ?", [$held]] : null;
         }
-        // general_ci: as the index column compares (upper and lower case are the same). It takes all the characters outside
-        // the BMP for the same one, so a text that has one is compared as it is written
-        $text .= $wide ? ' collate utf8mb4_bin' : ' collate utf8mb4_general_ci';
-        $and = self::OPERATORS[$operator] ? 'or' : 'and';
-        return ["({$index} {$operator} ? {$and} {$text} {$operator} ?)", [$held, $value]];
+        $like = str_contains($operator, 'like');
+        $found = $like || static::isWide($value) ? static::matches($names, $value, $like) : static::isOneOf($names, [$value]);
+        return $found === null ? null : [(self::OPERATORS[$operator] ? 'not ' : '') . $found[0], $found[1]];
     }
 
     /**
-     * Whether a list of values needs condition() for some of them.
+     * The condition `$key in ($values)` as SQL and its values, or null: the one of Laravel.
      *
      * @param mixed $key
      * @param array<mixed> $values
+     * @return array{0: string, 1: array<int, mixed>}|null
      */
-    public static function inList(\Illuminate\Database\Query\Builder $query, $key, array $values): bool
+    public static function inList(Builder $query, $key, array $values, bool $not): ?array
     {
-        foreach ($values as $value) {
-            if (static::has($value)) {
-                return static::names($query, $key) !== null;
+        $wide = array_filter($values, [static::class, 'isWide']);
+        $marked = array_filter(array_diff_key($values, $wide), [static::class, 'has']);
+        if (count($wide) + count($marked) === 0 || ($names = static::names($query->getGrammar(), $key, $query)) === null) {
+            return null;
+        }
+        $others = array_diff_key($values, $wide, $marked);
+        foreach ($others as $value) {
+            if (!is_null($value) && !is_scalar($value)) {
+                return null;
             }
         }
-        return false;
-    }
-
-    /** The text as the index column holds it: "?" for each character utf8mb3 does not have. */
-    private static function asHeld(string $value): string
-    {
-        return preg_replace('/[\x{10000}-\x{10FFFF}]/u', '?', $value) ?? $value;
+        $found = [];
+        if (count($others) > 0) {
+            $found[] = [$names[0] . ' in (' . static::marks($others) . ')', array_values($others)];
+        }
+        if (count($marked) > 0) {
+            $found[] = static::isOneOf($names, $marked) ?? [$names[0] . ' in (' . static::marks($marked) . ')', array_values($marked)];
+        }
+        foreach ($wide as $value) {
+            $found[] = static::matches($names, $value, false);
+        }
+        return [($not ? 'not ' : '') . '(' . implode(' or ', array_column($found, 0)) . ')', array_merge(...array_column($found, 1))];
     }
 
     /**
-     * The index column a key names (also with its table, or quoted in an expression) and the value it is made from, as
-     * SQL. Null: anything else, and SQL Server, whose nvarchar has every character.
+     * A value as the index column of $key holds it, "?" for each character it cannot hold; as it is for any other key.
+     *
+     * @param mixed $key
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function held(Builder $query, $key, $value)
+    {
+        if (!static::isWide($value) || ($names = static::names($query->getGrammar(), $key, $query)) === null || $names[0] === $names[1]) {
+            return $value;
+        }
+        return static::replace($value);
+    }
+
+    /**
+     * The value itself behind the index column (or the typed column) of a text, as SQL that compares it exactly; null for
+     * any other key.
+     *
+     * @param mixed $key
+     */
+    public static function exact(Grammar $grammar, $key): ?string
+    {
+        $names = static::names($grammar, $key);
+        return $names === null ? null : $names[1] . ' collate ' . PhysicalTextSearch::BINARY_COLLATION;
+    }
+
+    /**
+     * The text of the index column of $key as SQL to show and to group by: the value itself where the index column holds
+     * "?" for a character, else the index column, with the collation of the index column; and the second key to group by
+     * (apart()). Null: any other key, also a list, a number and a typed column.
      *
      * @param mixed $key
      * @return array{0: string, 1: string}|null
      */
-    private static function names(\Illuminate\Database\Query\Builder $query, $key): ?array
+    public static function grouped(Grammar $grammar, $key): ?array
     {
-        $grammar = $query->getGrammar();
+        $names = static::names($grammar, $key);
+        if ($names === null || $names[0] === $names[1]
+            || ($column = $names[2])->isMultipleEnabled() || !PhysicalTextSearch::isTextType(PhysicalColumnType::of($column))) {
+            return null;
+        }
+        $collation = PhysicalTextSearch::collationFor(getDBTableName($column->custom_table_cache), PhysicalNaming::virtualColumn($column));
+        $text = "if(instr({$names[0]}, '?') > 0, {$names[1]}, convert({$names[0]} using utf8mb4)) collate {$collation}";
+        return [$text, "if(instr({$names[0]}, '?') = 0, '', " . static::apart($text) . ')'];
+    }
+
+    /**
+     * A second key to group a text by: its collation takes all characters outside the BMP for the same one. The text
+     * itself when it has one, "" for every other text.
+     *
+     * @param string $text the first of grouped(), or the name it has in a subquery
+     */
+    public static function apart(string $text): string
+    {
+        $exact = "({$text}) collate " . PhysicalTextSearch::BINARY_COLLATION;
+        return "if({$exact} = convert({$text} using utf8mb3), '', {$exact})";
+    }
+
+    /** @param mixed $value */
+    private static function isWide($value): bool
+    {
+        return is_string($value) && preg_match('/' . self::WIDE . '/u', $value) === 1;
+    }
+
+    private static function replace(string $value): string
+    {
+        return preg_replace('/' . self::WIDE . '/u', '?', $value) ?? $value;
+    }
+
+    /** @param array<mixed> $values */
+    private static function marks(array $values): string
+    {
+        return implode(', ', array_fill(0, count($values), '?'));
+    }
+
+    /**
+     * One of texts without such a character: the value has none either (it is what the index column holds). Null: the
+     * typed column, which holds the text itself.
+     *
+     * @param array{0: string, 1: string, 2: CustomColumn, 3: bool} $names
+     * @param array<mixed> $values
+     * @return array{0: string, 1: array<int, mixed>}|null
+     */
+    private static function isOneOf(array $names, array $values): ?array
+    {
+        [$index, $text] = $names;
+        $is = count($values) === 1 ? '= ?' : 'in (' . static::marks($values) . ')';
+        return $index === $text ? null
+            : ["({$index} {$is} and {$index} = {$text} collate " . PhysicalTextSearch::BINARY_COLLATION . ')', array_values($values)];
+    }
+
+    /**
+     * A text, or a pattern of LIKE: compared with the index column, and its characters outside the BMP and its "?" with the
+     * value.
+     *
+     * @param array{0: string, 1: string, 2: CustomColumn, 3: bool} $names
+     * @return array{0: string, 1: array<int, string>}|null
+     */
+    private static function matches(array $names, string $value, bool $like): ?array
+    {
+        [$index, $text] = $names;
+        if ($index === $text && !static::isWide($value)) {
+            return null;
+        }
+        // every other character of the text is "_"; of a pattern, "%" stays, and an escaped character is one character
+        $places = preg_replace_callback('/' . ($like ? '\\\\?' : '') . './su', function ($m) use ($like) {
+            $char = mb_substr($m[0], -1);
+            return $char === '?' || strlen($char) === 4 || ($like && $m[0] === '%') ? $char : '_';
+        }, $value);
+        return ["({$index} " . ($like ? 'like' : '=') . " ? and {$text} collate " . PhysicalTextSearch::BINARY_COLLATION . ' like ?)',
+            [$index === $text ? $value : static::replace($value), strval($places)]];
+    }
+
+    /**
+     * The index column a key names (also with its table, or quoted in an expression) and the value it is made from, as
+     * SQL, the column, and whether the key is the value itself (`value->code`): MySQL compares it with the index column when
+     * there is one. Null: anything else, and SQL Server, whose nvarchar has every character.
+     *
+     * @param mixed $key
+     * @return array{0: string, 1: string, 2: CustomColumn, 3: bool}|null
+     */
+    private static function names(Grammar $grammar, $key, ?Builder $query = null): ?array
+    {
         if (!($grammar instanceof \Illuminate\Database\Query\Grammars\MySqlGrammar)) {
             return null;
         }
         if ($key instanceof \Illuminate\Contracts\Database\Query\Expression) {
             $key = $key->getValue($grammar);
+        }
+        if ($query !== null && is_string($key) && str_contains($key, 'value->')) {
+            return static::path($grammar, $key, $query);
         }
         if (!is_string($key) || preg_match(self::NAME, $key, $m) !== 1 || strpbrk($m[1], '() ') !== false) {
             return null;
@@ -118,9 +250,27 @@ final class WideCharacters
         $table = $table === '' ? '' : $table . '.';
         $typed = $grammar->wrap($table . PhysicalNaming::stagingColumn($column));
         if ($m[2] === PhysicalNaming::STAGING_PREFIX) {
-            return PhysicalTextSearch::isTextType(PhysicalColumnType::of($column)) ? [$typed, $typed] : null;
+            return PhysicalTextSearch::isTextType(PhysicalColumnType::of($column)) ? [$typed, $typed, $column, false] : null;
         }
         $text = ShadowlessQuery::key($column, true) !== null ? $typed : $grammar->wrap($table . CustomColumn::jsonValuePath($column->column_name));
-        return [$grammar->wrap($table . PhysicalNaming::virtualColumn($column)), $text];
+        return [$grammar->wrap($table . PhysicalNaming::virtualColumn($column)), $text, $column, false];
+    }
+
+    /**
+     * names() of `value->code` of the table the query reads.
+     *
+     * @return array{0: string, 1: string, 2: CustomColumn, 3: bool}|null
+     */
+    private static function path(Grammar $grammar, string $key, Builder $query): ?array
+    {
+        [$table, $name] = explode('value->', $key, 2);
+        if (!is_string($query->from) || !in_array($table, ['', $query->from . '.'], true) || preg_match('/^exm__([0-9a-z]+)$/', $query->from, $m) !== 1
+            || ValuePath::find($key, [$query]) !== null) {
+            return null;
+        }
+        $custom_table = CustomTable::firstRecordCacheBy(['suuid'], [$m[1]]);
+        $column = $custom_table instanceof CustomTable ? CustomColumn::getEloquent($name, $custom_table) : null;
+        return !($column instanceof CustomColumn) || !PhysicalTextSearch::jsonPathComparesAsIndex($column) ? null
+            : [$grammar->wrap($table . PhysicalNaming::virtualColumn($column)), $grammar->wrap($key), $column, true];
     }
 }

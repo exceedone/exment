@@ -72,14 +72,9 @@ trait ComparesTypedColumns
                 $values = $typed;
             }
             $values = $values instanceof Arrayable ? $values->toArray() : $values;
-            if (WideCharacters::inList($this, $column, $values)) {
-                return $this->where(function ($query) use ($column, $values, $not) {
-                    $wide = array_filter($values, [WideCharacters::class, 'has']);
-                    $query->whereIn($column, array_values(array_diff_key($values, $wide)), 'and', $not);
-                    foreach ($wide as $value) {
-                        $query->where($column, $not ? '<>' : '=', $value, $not ? 'and' : 'or');
-                    }
-                }, null, null, $boolean);
+            $wide = WideCharacters::inList($this, $column, $values, boolval($not));
+            if ($wide !== null) {
+                return $this->whereRaw($wide[0], $wide[1], $boolean);
             }
         }
         /** @phpstan-ignore-next-line the arguments of the caller */
@@ -110,6 +105,9 @@ trait ComparesTypedColumns
                     $query->where($column, $not ? '>' : '<=', $values[1], $not ? 'or' : 'and');
                 }, null, null, $boolean);
             }
+        }
+        if (is_array($values)) {
+            $values = array_map(fn ($value) => WideCharacters::held($this, $column, $value), $values);
         }
         /** @phpstan-ignore-next-line the arguments of the caller */
         return parent::whereBetween($column, $values, $boolean, $not);
