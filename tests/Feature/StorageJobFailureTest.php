@@ -102,6 +102,9 @@ class StorageJobFailureTest extends FeatureTestBase
             'reason' => exmtrans('storage_conversion.job_reason.worker_restart'),
         ]));
         $page->assertSee(exmtrans('storage_conversion.action_retry'));
+        // the form of the button: its word is a common one, also in the notices every page carries
+        $retry = 'action="' . admin_url('storage_conversion/' . $table->id) . '/retry"';
+        $page->assertSee($retry, false);
         $page->assertSee(exmtrans('storage_conversion.worker_restart_note'));
         // the state at the top of the page says it failed too, not only the state the table is in
         $page->assertSee('sc-state-failed', false);
@@ -126,7 +129,7 @@ class StorageJobFailureTest extends FeatureTestBase
             return $job->tableId === (int)$table->id && $job->operation === StorageConversionJob::OP_PROVISION;
         });
         $this->assertNull(StorageJobFailure::latest((int)$table->id), 'the failure is closed (job_retried)');
-        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee(exmtrans('storage_conversion.action_retry'))->assertDontSee('sc-state-failed', false);
+        $this->get(admin_url('storage_conversion/' . $table->id))->assertDontSee($retry, false)->assertDontSee('sc-state-failed', false);
     }
 
     public function testAgainWithoutAFailureIsRefused(): void

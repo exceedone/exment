@@ -41,8 +41,63 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, (isset($connection) ? $connection . ':' : '') . $table);
         return static::kept($key, 'columns:' . $table, $connection, function () use ($table, $connection) {
-            return DB::connection($connection)->getSchemaBuilder()->getColumnListing($table);
+            return static::knownOrNull(static::readWhileAltered(
+                fn (): array => DB::connection($connection)->getSchemaBuilder()->getColumnListing($table),
+                fn (): bool => static::hasTable($table, $connection)
+            ), $table, $connection);
         });
+    }
+
+    /**
+     * $listing, or null (kept(): not remembered) when it is empty although the table is there - the schema did not tell
+     * (readWhileAltered()). Every table of Exment has columns and a primary key, so nothing is asked twice for it.
+     *
+     * @template T
+     * @param array<int, T> $listing
+     * @return array<int, T>|null
+     */
+    private static function knownOrNull(array $listing, string $table, ?string $connection = null): ?array
+    {
+        return count($listing) === 0 && static::hasTable($table, $connection) ? null : $listing;
+    }
+
+    /** How often a listing that came empty is read again, and the pause between, in milliseconds (readWhileAltered()). */
+    private const ALTERED_TRIES = 20;
+    private const ALTERED_PAUSE_MS = 100;
+
+    /**
+     * A listing of the schema that is empty although the table is there: read again. MariaDB answers information_schema
+     * with no column at all for a table that another connection alters at that moment (an ALTER TABLE takes the
+     * table for itself when it begins and when it ends, some hundredths of a second), and the listing was kept as "no
+     * column": a record saved then was refused ("lacks pcol_...") while an index was made. A table that is not there has none, at
+     * once.
+     *
+     * @template T
+     * @param \Closure(): array<int, T> $read
+     * @param \Closure(): bool $isThere
+     * @return array<int, T>
+     */
+    public static function readWhileAltered(\Closure $read, \Closure $isThere, int $tries = self::ALTERED_TRIES, int $pauseMs = self::ALTERED_PAUSE_MS): array
+    {
+        $listing = $read();
+        for ($i = 0; $i < $tries && count($listing) === 0 && ($i > 0 || $isThere()); $i++) {
+            usleep($pauseMs * 1000);
+            $listing = $read();
+        }
+        return $listing;
+    }
+
+    /**
+     * The columns of a table as the schema builder gives them (readWhileAltered()). Default connection only.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private static function columnsOf(string $table): array
+    {
+        return static::readWhileAltered(
+            fn (): array => DB::connection()->getSchemaBuilder()->getColumns($table),
+            fn (): bool => static::hasTable($table)
+        );
     }
 
     /**
@@ -55,8 +110,12 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'collations:' . $table);
         $pairs = static::kept($key, 'collations:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
             $out = [];
-            foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
+            foreach ($columns as $c) {
                 if (!empty($c['collation'])) {
                     $out[] = strval($c['name']) . '=' . strval($c['collation']);
                 }
@@ -91,7 +150,8 @@ final class SchemaColumns
                     $out[strtolower(strval($first))] = true;
                 }
             }
-            return array_keys($out);
+            // no wait here: "no index" for a moment makes a search slower, nothing fails
+            return static::knownOrNull(array_keys($out), $table);
         });
     }
 
@@ -124,8 +184,12 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'generated_typed:' . $table);
         return static::kept($key, 'generated_typed:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
             $out = [];
-            foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
+            foreach ($columns as $c) {
                 if (\Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
                     $out[] = strval($c['name']);
                 }
@@ -182,12 +246,13 @@ final class SchemaColumns
     /**
      * A listing kept for the request and, under the version of the schema, in the cache store.
      *
-     * @param \Closure(): array<mixed> $read
+     * @param \Closure(): (array<mixed>|null) $read null: the schema did not tell, nothing is remembered (knownOrNull())
      * @return array<int, string>
      */
     private static function kept(string $requestKey, string $what, ?string $connection, \Closure $read): array
     {
-        $listing = System::requestSession($requestKey, function () use ($what, $connection, $read) {
+        $known = true;
+        $listing = System::requestSession($requestKey, function () use ($what, $connection, $read, &$known) {
             $version = static::version();
             $storeKey = isset($version) ? static::storeKey($version, $what, $connection) : null;
             if (isset($storeKey)) {
@@ -201,9 +266,11 @@ final class SchemaColumns
                 }
             }
 
-            $listing = array_values(array_map('strval', $read()));
+            $found = $read();
+            $known = is_array($found);
+            $listing = array_values(array_map('strval', $found ?? []));
 
-            if (isset($storeKey)) {
+            if ($known && isset($storeKey)) {
                 try {
                     System::keptStore()->put($storeKey, $listing, Define::CACHE_CLEAR_MINUTE);
                 } catch (\Throwable $e) {
@@ -212,6 +279,9 @@ final class SchemaColumns
             }
             return $listing;
         });
+        if (!$known) {
+            System::clearRequestSession($requestKey);
+        }
         return is_array($listing) ? $listing : [];
     }
 
@@ -259,6 +329,47 @@ final class SchemaColumns
             // no table systems yet (the install, the first migrations): nothing is kept before it
         } finally {
             static::$changing = false;
+        }
+    }
+
+    /**
+     * Read the columns of a table again: the database said that one of the kept list is not there (it was dropped by
+     * another process, or outside Exment). What this request and the store have of this table is forgotten; the other
+     * servers are not told, as nothing was changed here.
+     *
+     * @return bool whether the list is another one now
+     */
+    public static function readAgain(string $table): bool
+    {
+        $before = static::listing($table);
+        $version = static::version();
+        foreach (['' => 'columns:', 'collations:' => 'collations:', 'index_leads:' => 'index_leads:', 'generated_typed:' => 'generated_typed:'] as $request => $what) {
+            System::clearRequestSession(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $request . $table));
+            if ($version !== null) {
+                try {
+                    System::keptStore()->forget(static::storeKey($version, $what . $table, null));
+                } catch (\Throwable $e) {
+                    // no store: read from the schema
+                }
+            }
+        }
+        return static::listing($table) !== $before;
+    }
+
+    /**
+     * Columns this request knows to be there from somewhere else (the state of the storage, read under its lock): added to
+     * what it has listed. In a transaction begun before they were made, the database may still list the old ones.
+     *
+     * @param array<int, string> $columns
+     */
+    public static function areThere(string $table, array $columns): void
+    {
+        $listing = static::listing($table);
+        $missing = array_diff($columns, $listing);
+        if (count($missing) > 0) {
+            $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table);
+            System::clearRequestSession($key);
+            System::requestSession($key, fn () => array_merge($listing, array_values($missing)));
         }
     }
 

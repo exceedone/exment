@@ -76,13 +76,13 @@
     @if (!empty($actions) && isset($run['url']) && ($run['can_undo'] || $run['can_cancel']))
         <div style="margin-top:6px">
             @if ($run['can_undo'])
-                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/undo" style="display:inline" onsubmit="return confirm(@json(exmtrans(empty($run['children']) ? 'ai_agent.run.undo_confirm' : 'ai_agent.run.undo_confirm_children')))">
+                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/undo" style="display:inline" data-confirm="{{ exmtrans(empty($run['children']) ? 'ai_agent.run.undo_confirm' : 'ai_agent.run.undo_confirm_children') }}" onsubmit="return confirm(this.dataset.confirm);">
                     {{ csrf_field() }}
                     <button type="submit" class="btn btn-xs btn-default"><i class="fa fa-undo" aria-hidden="true"></i> {{ exmtrans('ai_agent.run.undo') }}</button>
                 </form>
             @endif
             @if ($run['can_cancel'])
-                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/cancel" style="display:inline" onsubmit="return confirm(@json(exmtrans('ai_agent.run.cancel_confirm')))">
+                <form method="POST" action="{{ $run['url'] }}/ai_runs/{{ $run['id'] }}/cancel" style="display:inline" data-confirm="{{ exmtrans('ai_agent.run.cancel_confirm') }}" onsubmit="return confirm(this.dataset.confirm);">
                     {{ csrf_field() }}
                     <button type="submit" class="btn btn-xs btn-default"><i class="fa fa-stop" aria-hidden="true"></i> {{ exmtrans('ai_agent.run.cancel') }}</button>
                 </form>

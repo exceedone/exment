@@ -149,7 +149,10 @@ abstract class ShadowCopyRunner extends StorageRunner
             }
             $before[$id] = PublicValueResolver::publicOfStored($table, $raw);
             // an object also when no key is left ({}), letters as they are, not \uXXXX (MariaDB keeps the text given)
-            DB::table($db)->where('id', $id)->update(['value' => is_array($result) ? Projection::encodeObject($result) : null]);
+            // the copy itself: the typed columns stay as they are
+            ValuePath::asItIs(function () use ($db, $id, $result) {
+                return DB::table($db)->where('id', $id)->update(['value' => is_array($result) ? Projection::encodeObject($result) : null]);
+            });
             $counts['written']++;
         }
 

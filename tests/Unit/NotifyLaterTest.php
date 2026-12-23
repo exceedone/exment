@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\NotifyNavbar;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Notify\NotifyNavbarBatch;
 use Exceedone\Exment\Services\Notify\NotifyRunner;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Illuminate\Support\Facades\Queue;
@@ -102,6 +103,139 @@ class NotifyLaterTest extends UnitTestBase
         $this->assertCount(2, $syncColumns);
         $this->assertCount(2, $columns($later['notify']));
         $this->assertEquals($syncColumns, $columns($later['notify']));
+    }
+
+    /**
+     * Several records of one save: who may see the table and the template are read once for all of them,
+     * the bells are the same in the same order, and a notification that fails does not stop the others.
+     */
+    public function testManyRecordsOfOneSave(): void
+    {
+        [$notify, $table] = $this->notifyWhoMaySee();
+        $save = function (string $mode) use ($notify, $table): array {
+            config(['exment.notify_mode' => $mode]);
+            $first = NotifyNavbar::withoutGlobalScopes()->max('id') ?? 0;
+            $ids = [];
+            foreach (range(1, 4) as $number) {
+                $record = $table->getValueModel();
+                $record->setValue('text', 'record ' . $number)->save();
+                $ids[] = $record->id;
+            }
+            $lookups = 0;
+            \DB::listen(function ($query) use (&$lookups) {
+                $lookups += strpos($query->sql, 'role_group_permissions') !== false && strpos($query->sql, 'exists') !== false ? 1 : 0;
+            });
+            app()->terminate();
+            $bells = NotifyNavbar::withoutGlobalScopes()->where('notify_id', $notify->id)->where('id', '>', $first)->orderBy('id')->get()
+                ->map(function ($bell) use ($ids) {
+                    return array_search($bell->parent_id, $ids) . ' ' . $bell->target_user_id . ' ' . preg_replace('/[0-9]+/', '#', strval($bell->notify_subject));
+                })->all();
+            return [$bells, $lookups];
+        };
+        [$sync] = $save(NotifyRunner::SYNC);
+        [$later, $lookups] = $save(NotifyRunner::AFTER_RESPONSE);
+        $this->assertGreaterThan(7, count($sync), 'more than one user for each record');
+        $this->assertSame($sync, $later);
+        $this->assertLessThanOrEqual(3, $lookups, 'not once for each record');
+
+        // outside of the notifications nothing is kept
+        $made = 0;
+        foreach ([1, 2] as $ignored) {
+            NotifyRunner::keep('x', function () use (&$made) {
+                return ++$made;
+            });
+        }
+        $this->assertSame(2, $made);
+        // nothing is left for the next answer
+        $count = NotifyNavbar::withoutGlobalScopes()->count();
+        app()->terminate();
+        $this->assertSame($count, NotifyNavbar::withoutGlobalScopes()->count());
+    }
+
+    /**
+     * One notification of a save fails: the others are made. One bell cannot be written: the others are.
+     */
+    public function testOneFailureDoesNotStopTheOthers(): void
+    {
+        [$notify, $table] = $this->notifyWhoMaySee();
+        config(['exment.notify_mode' => NotifyRunner::SYNC]);
+        $record = $table->getValueModel();
+        $record->setValue('text', 'failure')->save();
+        $first = NotifyNavbar::withoutGlobalScopes()->max('id') ?? 0;
+        $bells = function () use (&$first): int {
+            return NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->count();
+        };
+        $fails = new class () extends Notify {
+            /**
+             * @param mixed $custom_value
+             * @param mixed $options
+             * @return void
+             */
+            public function notifyUser($custom_value, $options = [])
+            {
+                throw new \RuntimeException('no');
+            }
+        };
+        $run = new \ReflectionMethod(NotifyRunner::class, 'run');
+        $run->invoke(null, [[$notify, $record, []]]);
+        $each = $bells();
+        $this->assertGreaterThan(1, $each);
+        $run->invoke(null, [[$notify, $record, []], [$fails, $record, []], [$notify, $record, []]]);
+        $this->assertSame(3 * $each, $bells());
+
+        $first = NotifyNavbar::withoutGlobalScopes()->max('id');
+        NotifyNavbarBatch::start();
+        foreach ([1 => 'subject', 3 => ['no text'], 2 => 'subject'] as $user => $subject) {
+            NotifyNavbarBatch::add($notify->id, $record->id, $table->table_name, $subject, 'body', $user, 1);
+        }
+        NotifyNavbarBatch::flush();
+        $this->assertSame([1, 2], NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->orderBy('id')->pluck('target_user_id')->map(function ($id) {
+            return intval($id);
+        })->all());
+        $this->assertFalse(NotifyNavbarBatch::collecting());
+    }
+
+    /**
+     * The bells kept are written after a second too: slow mails between them do not hold them back.
+     */
+    public function testBellsAreNotKeptForLong(): void
+    {
+        [$notify, $table] = $this->notifyWhoMaySee();
+        $first = NotifyNavbar::withoutGlobalScopes()->max('id') ?? 0;
+        NotifyNavbarBatch::start();
+        try {
+            NotifyNavbarBatch::add($notify->id, 1, $table->table_name, 'subject', 'body', 1, 1);
+            NotifyNavbarBatch::writeFull();
+            $this->assertFalse(NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->exists());
+            usleep(1100000);
+            NotifyNavbarBatch::writeFull();
+            $this->assertTrue(NotifyNavbar::withoutGlobalScopes()->where('id', '>', $first)->exists());
+        } finally {
+            NotifyNavbarBatch::flush();
+        }
+    }
+
+    /**
+     * A notification of a created record to the users who may see it.
+     *
+     * @return array{0: Notify, 1: CustomTable}
+     */
+    protected function notifyWhoMaySee(): array
+    {
+        $table = CustomTable::getEloquent('custom_value_edit_all');
+        $notify = new Notify();
+        $notify->notify_view_name = 'who may see';
+        $notify->target_id = $table->id;
+        $notify->notify_trigger = NotifyTrigger::CREATE_UPDATE_DATA;
+        $notify->mail_template_id = 6;
+        $notify->active_flg = 1;
+        $notify->trigger_settings = ['notify_saved_trigger' => ['created']];
+        $notify->action_settings = [['notify_action' => NotifyAction::SHOW_PAGE, 'notify_action_target' => [NotifyActionTarget::HAS_ROLES]]];
+        $notify->save();
+        System::clearCache();
+        $admin = LoginUser::where('base_user_id', getModelName(SystemTableName::USER)::withoutGlobalScopes()->where('value->user_code', 'admin')->first()->id)->first();
+        \Auth::guard('admin')->login($admin);
+        return [$notify, $table];
     }
 
     public function testTheShareAndTheDeleteStayAtOnce(): void

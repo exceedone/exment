@@ -349,6 +349,7 @@ final class TableStorage
         if (!StorageState::isValid($state) || !StorageMode::isValid($mode)) {
             throw new \InvalidArgumentException("invalid storage state/mode: $state/$mode");
         }
+        StorageWriteGate::forgetLocks();
         if (!static::installed()) {
             throw new \RuntimeException('the storage columns of custom_tables are not installed (run the migrations)');
         }

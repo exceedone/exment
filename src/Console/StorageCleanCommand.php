@@ -79,7 +79,7 @@ class StorageCleanCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Take the JSON copy of the single-valued columns out of tables reading their typed columns (hybrid storage), or write it back with --rehydrate.';
+    protected $description = 'Take the JSON copy of the single-valued columns out of tables reading their typed columns (hybrid storage), or write it back with --rehydrate. Best run when nobody uses the table, or during maintenance (especially on a site that runs plugins).';
 
     /** The rows of the snapshot read through the model. */
     public const MODEL_ROWS = 1000;
@@ -301,6 +301,8 @@ class StorageCleanCommand extends Command
                     return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
                         . (boolval($this->option('repair')) && $this->take() !== null ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now; a cell whose JSON says another value needs --repair --take=typed or --take=json, try it with --dry-run first)');
                 }
+                // indexes left without their column by an older version
+                \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeft(getDBTableName($table));
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
             }

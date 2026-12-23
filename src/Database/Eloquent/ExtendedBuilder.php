@@ -16,6 +16,42 @@ class ExtendedBuilder extends Builder
     use ExtendedBuilderTrait;
 
     /**
+     * The query under the model, taken out of it: its rows are not models, so their `value` is read whole as with
+     * DB::table() (Query\ReadsWholeValue).
+     *
+     * @return \Illuminate\Database\Query\Builder
+     */
+    public function toBase()
+    {
+        $query = parent::toBase();
+        if ($query instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder && $query->ofModel) {
+            $query = clone $query;
+            $query->ofModel = false;
+        }
+        return $query;
+    }
+
+    /**
+     * `pluck('value')` of a table whose JSON keeps no copy of the single-valued columns: the values of the models, each made
+     * of its typed columns. Laravel makes a model of `value` alone.
+     *
+     * @param mixed $column
+     * @param string|null $key
+     * @return \Illuminate\Support\Collection<array-key, mixed>
+     */
+    public function pluck($column, $key = null)
+    {
+        $model = $this->model;
+        if (!is_string($column) || \Illuminate\Support\Str::afterLast(str_replace('`', '', $column), '.') !== 'value' || !($model instanceof \Exceedone\Exment\Model\CustomValue)
+            || !\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($model->custom_table)) {
+            return parent::pluck($column, $key);
+        }
+        $rows = $this->get($key === null ? [$column] : [$column, $key . ' as exment_pluck_key'])->toBase();
+        return $key === null ? $rows->map(fn ($row) => $row->value)
+            : $rows->mapWithKeys(fn ($row) => [strval($row->getAttributes()['exment_pluck_key'] ?? '') => $row->value]);
+    }
+
+    /**
      * A count for the page links that took so long (ms) marks its table as slow to count: the
      * counts of that table are then kept KEPT_COUNT_SECONDS for the same query (the next pages,
      * the next opening). A table quick to count is counted each time, as before.
@@ -206,8 +242,8 @@ class ExtendedBuilder extends Builder
     }
 
     /**
-     * The ids of a page of a converted table on MariaDB do not read the index of deleted_at alone
-     * (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
+     * The ids of a page of a converted table do not read the index of deleted_at alone: with a filter on MariaDB, and
+     * sorted by a column on MySQL too (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
      */
     protected function hintThePage(\Illuminate\Database\Query\Builder $inner): void
     {

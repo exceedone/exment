@@ -49,7 +49,8 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
      * A typed text column compared as binary (PhysicalTextSearch::binary(): `pcol_<suuid> COLLATE utf8mb4_bin`, the
      * key of a text column without the search index with exment.storage_text_on_pcol on) is wrapped as the column
      * name followed by the COLLATE clause: `t`.`pcol_x` COLLATE utf8mb4_bin, in a where, an order by, a group by and
-     * a select alike. Every other name is wrapped as before.
+     * a select alike. As the name of a column that is written it has no COLLATE (naming()). Every other name is wrapped
+     * as before.
      *
      * @param list<string> $segments
      * @return string
@@ -61,11 +62,92 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
             $split = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::splitBinary(strval($last));
             if ($split !== null) {
                 $segments[] = $split[0];
-                return parent::wrapSegments($segments) . ' COLLATE ' . $split[1];
+                return parent::wrapSegments($segments) . ($this->namesWritten ? '' : ' COLLATE ' . $split[1]);
             }
             $segments[] = $last;
         }
         return parent::wrapSegments($segments);
+    }
+
+    /** @var bool whether the names wrapped now are the columns a statement writes */
+    private $namesWritten = false;
+
+    /**
+     * The part of a statement that names the columns it writes. The conditions, the order and a query it reads from are
+     * written outside of it.
+     *
+     * @param \Closure(): string $compile
+     */
+    private function naming(\Closure $compile): string
+    {
+        $before = $this->namesWritten;
+        $this->namesWritten = true;
+        try {
+            return $compile();
+        } finally {
+            $this->namesWritten = $before;
+        }
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return string
+     */
+    protected function compileUpdateColumns(\Illuminate\Database\Query\Builder $query, array $values)
+    {
+        return $this->naming(fn () => parent::compileUpdateColumns($query, $values));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @return string
+     */
+    public function compileInsert(\Illuminate\Database\Query\Builder $query, array $values)
+    {
+        return $this->naming(fn () => parent::compileInsert($query, $values));
+    }
+
+    /**
+     * @param array<mixed> $columns
+     * @return string
+     */
+    public function compileInsertUsing(\Illuminate\Database\Query\Builder $query, array $columns, string $sql)
+    {
+        return $this->naming(fn () => parent::compileInsertUsing($query, $columns, $sql));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param array<mixed> $uniqueBy
+     * @param array<mixed> $update
+     * @return string
+     */
+    public function compileUpsert(\Illuminate\Database\Query\Builder $query, array $values, array $uniqueBy, array $update)
+    {
+        return $this->naming(fn () => parent::compileUpsert($query, $values, $uniqueBy, $update));
+    }
+
+    /**
+     * The IGNORE INDEX of a summary (SummaryIndexHint) without the index of a column the query filters by: the
+     * conditions of the screen come after the hint was put. A condition on a joined table filters by the columns of its
+     * join too (the records of the customers of a region are found by the index of the reference to the customer). Any
+     * other hint is compiled as before.
+     *
+     * @param \Illuminate\Database\Query\IndexHint $indexHint
+     * @return string
+     */
+    protected function compileIndexHint(\Illuminate\Database\Query\Builder $query, $indexHint)
+    {
+        if ($indexHint->type === 'ignore') {
+            $joins = array_map(function ($join) use ($query) {
+                $table = is_string($join->table) ? preg_split('/\s+as\s+/i', $join->table) : false;
+                // a subquery filters by itself: null, its columns always count
+                return [$table === false ? null : strval(end($table)), $this->compileJoins($query, [$join])];
+            }, $query->joins ?? []);
+            $index = \Exceedone\Exment\Services\Search\SummaryIndexHint::withoutFiltered(strval($indexHint->index), $this->compileWheres($query), $joins);
+            $indexHint = new \Illuminate\Database\Query\IndexHint('ignore', $index);
+        }
+        return parent::compileIndexHint($query, $indexHint);
     }
 
     /**
@@ -327,5 +409,27 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     public function wrapJsonExtract($column, $path = '$')
     {
         return "json_extract({$this->wrap($column)}, '{$path}')";
+    }
+
+    /**
+     * Two columns compared (whereColumn, the ON of a join): a text column without the search index, whose key is compared
+     * as binary (PhysicalTextSearch::binary()), against one with it. On a JSON table the collation of the index column
+     * decides there (`column_x = value->y`); an explicit COLLATE would, so it is left out.
+     *
+     * @param array{first: mixed, operator: string, second: mixed} $where
+     * @return string
+     */
+    protected function whereColumn(\Illuminate\Database\Query\Builder $query, $where)
+    {
+        $keys = [];
+        foreach (['first', 'second'] as $side) {
+            $name = is_string($where[$side]) ? \Exceedone\Exment\Services\Storage\PhysicalTextSearch::columnName($where[$side]) : $where[$side];
+            $keys[$side] = [$name !== $where[$side], $name,
+                is_string($where[$side]) && \Exceedone\Exment\Services\Storage\PhysicalNaming::isStagingName(strval(last(explode('.', $where[$side]))))];
+        }
+        if (($keys['first'][0] && $keys['second'][2]) || ($keys['second'][0] && $keys['first'][2])) {
+            $where = array_merge($where, ['first' => $keys['first'][1], 'second' => $keys['second'][1]]);
+        }
+        return parent::whereColumn($query, $where);
     }
 }

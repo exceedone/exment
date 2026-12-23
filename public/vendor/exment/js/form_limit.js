@@ -50,7 +50,7 @@
 
     function fill(text, values) {
         Object.keys(values).forEach(function (key) {
-            text = text.replace(':' + key, values[key]);
+            text = text.replace(':' + key, function () { return values[key]; });
         });
         return text;
     }
@@ -65,10 +65,20 @@
         return fill(limit.textFiles, { count: count, max: limit.files, recommend: recommend });
     }
 
-    /** Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files. */
+    /**
+     * Whether a condition hides the field (CommonEvent.setFormFilter): it is not sent then.
+     */
+    function isHidden(input) {
+        var group = input.closest('.form-group');
+        return input.hasAttribute('data-filter') && group !== null && group.style.display === 'none';
+    }
+
+    /**
+     * Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files.
+     */
     function isLocked(input) {
         var box = input.closest('.file-input');
-        return box !== null && box.classList.contains('is-locked');
+        return box !== null && box.classList.contains('is-locked') && !isHidden(input);
     }
 
     /**
@@ -78,7 +88,7 @@
     function inputsWithFiles(form) {
         return Array.prototype.filter.call(form.elements, function (input) {
             return input.type === 'file' && input.name && input.files && input.files.length > 0
-                && (!input.disabled || isLocked(input));
+                && !isHidden(input) && (!input.disabled || isLocked(input));
         });
     }
 
@@ -104,6 +114,13 @@
     /** The notice on the page now. */
     var shown = null;
 
+    function clearNotice() {
+        if (shown && shown.remove) {
+            shown.remove();
+        }
+        shown = null;
+    }
+
     function tell(text, limit) {
         if (!window.toastr) {
             window.alert(text);
@@ -122,9 +139,7 @@
             box.appendChild(link);
         }
         // one at a time, and again each time the form is stopped
-        if (shown && shown.remove) {
-            shown.remove();
-        }
+        clearNotice();
         shown = window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: false });
     }
 
@@ -179,6 +194,133 @@
         });
     }
 
+    /** The page is being left: what was asked ends without an answer then. */
+    var leaving = false;
+    window.addEventListener('beforeunload', function () {
+        leaving = true;
+        // it stays: a download, or the user did not leave after all
+        setTimeout(function () { leaving = false; }, 5000);
+    });
+    // left for good, also when the next page took longer than that; shown again: from the cache of the browser
+    window.addEventListener('pagehide', function () { leaving = true; });
+    window.addEventListener('pageshow', function () { leaving = false; });
+
+    /**
+     * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
+     * (nginx: 502, 504; Cloudflare: 520, 524), or PHP ended in the middle (500, with Apache also 503). Not when
+     * it was given up here, nor an answer of Exment.
+     */
+    function isUnanswered(xhr, textStatus) {
+        if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
+            return false;
+        }
+        return xhr.status === 0 || ([500, 502, 503, 504, 520, 524].indexOf(xhr.status) !== -1 && !isOfExment(xhr));
+    }
+
+    function isOfExment(xhr) {
+        return !!(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment'));
+    }
+
+    /**
+     * What the user is told when the site is in maintenance (503 of Exment itself: MarkMaintenance,
+     * MaintenanceMode), else null. It was refused before anything was done, so nothing was saved. The message
+     * of the administrator goes with it.
+     */
+    function maintenanceText(xhr, limit) {
+        if (!limit || !limit.textMaintenance || !xhr || xhr.status !== 503 || !isOfExment(xhr)) {
+            return null;
+        }
+        var answer = null;
+        try { answer = JSON.parse(xhr.responseText); } catch (e) { answer = null; }
+        if (answer && answer.toastr) {
+            return null; // a table being prepared: the caller shows its own words
+        }
+        return limit.textMaintenance + (answer && answer.code === 'maintenance' && answer.message ? ' ' + answer.message : '');
+    }
+
+    /**
+     * What the page says when the login is over, else null. A save after that is sent on to the login, and with
+     * a login of another site (SSO) the browser stops there: it looks like no answer, and nothing was saved.
+     */
+    function askLoggedOut() {
+        var base = document.getElementById('admin_uri');
+        var text = document.getElementById('exment_expired_error');
+        if (!base || !text || !window.fetch) {
+            return Promise.resolve(null);
+        }
+        // as a script: otherwise Laravel keeps this address as the page before (back() after a refused form)
+        var asked = window.fetch(base.value.replace(/\/+$/, '') + '/webapi/version', { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (response) { return response.status === 401 ? text.value : null; }, function () { return null; });
+        // the server does not answer this either
+        var late = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });
+        return Promise.race([asked, late]);
+    }
+
+    /**
+     * Something was saved and there is no answer: the server may still save it, so the user is told to look
+     * before saving again. The browser also sends nothing, and says nothing, when a chosen file was moved,
+     * removed or changed meanwhile: only after such a failure ask for the files of the form that cannot be
+     * read, and name them instead. In maintenance nothing was saved, and that is said. True: told here, and the
+     * caller says nothing of its own.
+     */
+    function tellNoAnswer(xhr, textStatus, form) {
+        var limit = (form ? limitOf(form) : null) || window.exmentFormLimit;
+        var maintenance = maintenanceText(xhr, limit);
+        if (maintenance !== null) {
+            tell(maintenance, {});
+            return true;
+        }
+        if (!limit || !limit.textNoAnswer || !isUnanswered(xhr, textStatus)) {
+            return false;
+        }
+        var names = [];
+        var asked = [];
+        if (xhr.status === 0 && form && form.elements) {
+            inputsWithFiles(form).forEach(function (input) {
+                Array.prototype.forEach.call(input.files, function (file) {
+                    asked.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+                });
+            });
+        }
+        Promise.all(asked).then(function () {
+            return names.length > 0 || xhr.status !== 0 ? null : askLoggedOut();
+        }).then(function (loggedOut) {
+            tell(names.length > 0 ? fill(limit.textGone, { name: names.join(', ') }) : loggedOut || limit.textNoAnswer, {});
+        });
+        return true;
+    }
+    // the windows and the buttons that save by themselves (modal.ts, common.ts, the kanban)
+    window.exmentTellNoAnswer = tellNoAnswer;
+
+    /**
+     * PJAX gives the page the address the form is sent to, before the answer. When there is only an error, the form
+     * stays, so its own address is put back: the next save tells the server where it came from (Referer), and a
+     * refused one (a value that is there already) goes back to that page with what was typed. With the state of the
+     * form as well: the back button then finds the page it is on and leaves it alone.
+     */
+    function putAddressBack(page) {
+        if (page && !leaving && window.location.href !== page.address) {
+            window.history.replaceState(page.state, '', page.address);
+        }
+    }
+
+    if (window.jQuery) {
+        /** The page of the form sent last, and the request. */
+        var sent = null;
+        // the form of the page (PJAX); a page that is only opened (GET) saves nothing
+        window.jQuery(document).on('pjax:beforeSend', function (ev, xhr, options) {
+            sent = options && String(options.type).toUpperCase() !== 'GET'
+                ? { xhr: xhr, address: window.location.href, state: window.history.state } : null;
+        });
+        window.jQuery(document).on('pjax:error', function (ev, xhr, textStatus, error, options) {
+            if (options && String(options.type).toUpperCase() !== 'GET') {
+                // given up: another page is being opened, with its own address
+                putAddressBack(sent && sent.xhr === xhr && textStatus !== 'abort' ? sent : null);
+                tellNoAnswer(xhr, textStatus, ev.relatedTarget);
+            }
+        });
+    }
+
     // before every other handler of the submit (the question, PJAX, the calculations)
     document.addEventListener('submit', function (ev) {
         var form = ev.target;
@@ -188,6 +330,12 @@
         // the plugin of a file input disables it while it reads the files (a moment for each), and a
         // disabled input is not sent: the record was saved without the files chosen just before
         if (String(form.getAttribute('method')).toLowerCase() === 'post') {
+            // hidden while the plugin was reading: enabled again by the plugin when it ended
+            Array.prototype.forEach.call(form.querySelectorAll('input[type="file"][data-filter]'), function (input) {
+                if (isHidden(input)) {
+                    input.disabled = true;
+                }
+            });
             inputsWithFiles(form).forEach(function (input) {
                 input.disabled = false;
             });
@@ -208,12 +356,12 @@
             tell(text, limit);
             return;
         }
+        clearNotice();
         // how many files the server has to get. For this sending only: the files can be others the next time
         if (end) {
-            var before = end.value;
             end.value = 'files:' + measure(form, ev.submitter).files;
             setTimeout(function () {
-                end.value = before;
+                end.value = '1';
             }, 0);
         }
     }, true);

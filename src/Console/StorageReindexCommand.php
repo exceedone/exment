@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Console;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Storage\IndexesOfColumns;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
@@ -46,7 +47,7 @@ class StorageReindexCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Bring the indexes and the statistics of a converted table (hybrid storage) to the current settings, without converting it again.';
+    protected $description = 'Bring the indexes and the statistics of a converted table (hybrid storage) to the current settings, without converting it again. Best run when nobody uses the table, or during maintenance.';
 
     public function handle(): int
     {
@@ -102,6 +103,14 @@ class StorageReindexCommand extends Command
     {
         $storage = TableStorage::fresh($table);
         $state = $storage->state();
+        // indexes left without their column by an older version: they count toward the limit of the table, and have the
+        // place of the ones to make (any table, also one in JSON again)
+        foreach (IndexesOfColumns::left(getDBTableName($table)) as $index => $columns) {
+            $this->line("  index {$index} (" . implode(', ', $columns) . '): left without its column, ' . (boolval($this->option('dry-run')) ? 'to drop' : 'dropped'));
+        }
+        if (!boolval($this->option('dry-run'))) {
+            IndexesOfColumns::dropLeft(getDBTableName($table));
+        }
         if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
             $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");
             $indexer = app(StorageAutoIndexer::class);

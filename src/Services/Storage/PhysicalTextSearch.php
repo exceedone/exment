@@ -109,6 +109,21 @@ final class PhysicalTextSearch
     }
 
     /**
+     * The key as the name of a column, without the COLLATE of binary(), also with the table in front
+     * (`t.pcol_... COLLATE utf8mb4_bin`): what a write names. Any other key as it is.
+     */
+    public static function columnName(string $key): string
+    {
+        if (!str_ends_with($key, self::BINARY_SUFFIX)) {
+            return $key;
+        }
+        $dot = strrpos($key, '.');
+        $qualifier = $dot === false ? '' : substr($key, 0, $dot + 1);
+        $split = static::splitBinary(substr($key, strlen($qualifier)));
+        return $split === null ? $key : $qualifier . $split[0];
+    }
+
+    /**
      * The key of a text column of a table reading physical (null: keep the key of the JSON side): the typed column when
      * the switch is on and the typed column is ready; compared as binary (R2) unless $indexed (the search index on:
      * the typed column's own collation, R1).

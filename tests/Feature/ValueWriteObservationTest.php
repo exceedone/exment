@@ -223,7 +223,7 @@ class ValueWriteObservationTest extends FeatureTestBase
 
         $this->assertSame([], $rec->seen, 'blind spots: saveQuietly and query-builder writes');
         $this->assertSame('w6 quiet', $this->stored($table, $id)['text']);
-        $this->assertSame('w6 raw', $this->storedJson($table, $id)['index_text']);
+        $this->assertSame('w6 raw', $this->stored($table, $id)['index_text']);
     }
 
     // ------------------------------------------------------------ set-based
