@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Console\UpdateCommand;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
+use Exceedone\Exment\Services\Installer\SkeletonTableException;
 use Exceedone\Exment\Services\Installer\SkipExistingTablesSchema;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\Schema\Builder;
@@ -139,6 +140,68 @@ class SkeletonMigrationReconcilerTest extends UnitTestBase
         $this->assertSame([], $result);
         $this->assertFalse(Schema::hasTable($missing));
         $this->assertFalse($this->hasRun($name));
+    }
+
+    /**
+     * The tables of the skeleton under another name (2019_*, 2026_*): a table with every column is kept, one more column does
+     * not matter, a missing table beside it is made.
+     */
+    public function testKnownTablesOfAnotherNameAreKept(): void
+    {
+        $tokens = $this->createTable('tokens', 2);
+        Schema::table($tokens, fn ($t) => $t->string('mine')->nullable());
+        $batches = $this->key . '_batches';
+        $anonymous = $this->makeMigration('2019_12_14_000001', [$tokens, $batches]);
+        // a class with the check of its own, as the older ones
+        $jobs = $this->createTable('jobs', 1);
+        $classed = '2026_12_09_000000_create_' . $this->key . '_jobs_table';
+        file_put_contents($this->dir . '/' . $classed . '.php', "<?php\nclass " . \Illuminate\Support\Str::studly('create_' . $this->key . '_jobs_table')
+            . " extends \\Illuminate\\Database\\Migrations\\Migration { public function up() { \\Illuminate\\Support\\Facades\\Schema::create('$jobs', function (\$t) { \$t->id(); \$t->string('name'); }); }\n}\n");
+
+        $result = (new SkeletonMigrationReconciler(app('migrator'), $this->dir, [$tokens, $batches, $jobs]))->reconcile();
+
+        $this->assertSame([$anonymous => [$batches], $classed => []], $result);
+        $this->assertSame([2, 1], [DB::table($tokens)->count(), DB::table($jobs)->count()]);
+        $this->assertTrue(Schema::hasTable($batches));
+        $this->assertTrue($this->hasRun($anonymous) && $this->hasRun($classed));
+    }
+
+    /**
+     * A table without a column of its migration: said, and nothing is changed, not even for the migrations before it.
+     */
+    public function testAKnownTableWithOtherColumnsStops(): void
+    {
+        $good = $this->createTable('good', 1);
+        $first = $this->makeMigration('2019_01_01_000000', [$good]);
+        $other = $this->key . '_failed';
+        Schema::create($other, fn ($t) => $t->string('code'));
+        $second = $this->makeMigration('2019_08_19_000000', [$other]);
+
+        try {
+            (new SkeletonMigrationReconciler(app('migrator'), $this->dir, [$good, $other]))->reconcile();
+            $this->fail('the table has no id');
+        } catch (SkeletonTableException $ex) {
+            $this->assertStringContainsString($other, $ex->getMessage());
+            $this->assertStringContainsString('it has no id.', $ex->getMessage());
+        }
+        $this->assertFalse($this->hasRun($first) || $this->hasRun($second));
+        $this->assertInstanceOf(Builder::class, app('db.schema'));
+        $this->assertSame(['code'], Schema::getColumnListing($other));
+    }
+
+    /**
+     * A migration that does more than create a table of the skeleton is left to migrate, and nothing of it is run to look.
+     */
+    public function testAMigrationThatDoesMoreIsLeft(): void
+    {
+        $users = $this->createTable('users', 1);
+        $a = $this->makeMigration('2020_01_01_000000', [$users], "\\Illuminate\\Support\\Facades\\DB::table('$users')->insert(['name' => 'x']);");
+        $b = $this->makeMigration('2020_01_02_000000', [$users], "\\Illuminate\\Support\\Facades\\Schema::table('$users', function (\$t) { \$t->string('more'); });");
+
+        $this->assertSame([], (new SkeletonMigrationReconciler(app('migrator'), $this->dir, [$users]))->reconcile());
+        $this->assertSame(1, DB::table($users)->count());
+        $this->assertFalse(Schema::hasColumn($users, 'more'));
+        $this->assertFalse($this->hasRun($a) || $this->hasRun($b));
     }
 
     /**
