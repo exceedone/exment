@@ -445,7 +445,7 @@ class StorageCleanupTest extends ApiTestBase
         $mismatches = \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($name));
         $this->assertContains('text', array_column($mismatches, 'column'));
 
-        $this->assertSame(1, $this->answered('yes', ['table' => $name]));
+        $this->assertSame(1, $this->answered(null, ['table' => $name, '--no-interaction' => true, '--yes' => true]));
         $this->assertStringContainsString("run php artisan exment:storage-text-collation {$name} first", $this->commandOutput);
         $this->assertStringContainsString("text ({$pcol}: {$other}, needs {$wants})", $this->commandOutput);
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
@@ -752,7 +752,7 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertStringNotContainsString('    id ', $this->commandOutput);
     }
 
-    /** It asks at a terminal; with --force it prints the same; without both it changes nothing. */
+    /** It asks at a terminal; with --yes or --force it prints the same; without a terminal and them it changes nothing. */
     public function testTheQuestionBeforeItStarts(): void
     {
         $table = $this->physicalTable('hyb_clq_');
@@ -779,14 +779,14 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(0, $code, $output);
         $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
 
-        // an automatic run: nobody can answer, so nothing is changed without --force
+        // an automatic run: nobody can answer, so nothing is changed without --yes
         [$code, $output] = $run(null, ['--no-interaction' => true]);
         $this->assertSame(1, $code, $output);
-        $this->assertTrue($has(exmtrans('storage_conversion.clean_needs_force'), $output) && !$has($ask, $output), $output);
+        $this->assertTrue($has(exmtrans('storage_conversion.clean_needs_yes'), $output) && !$has($ask, $output), $output);
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         [$code, $output] = $run(null, ['--no-interaction' => true, '--dry-run' => true]);
         $this->assertSame(0, $code, $output);
-        [$code, $output] = $run(null, ['--no-interaction' => true, '--force' => true]);
+        [$code, $output] = $run(null, ['--no-interaction' => true, '--yes' => true]);
         $this->assertSame(0, $code, $output);
         $this->assertTrue($has($notice, $output), $output);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());

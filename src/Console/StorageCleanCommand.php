@@ -47,8 +47,9 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1), with the rows whose
  *     values were there before and are empty now (a process that knew the table as it was before can empty them; a user
  *     can too, so: to be looked at), and the rows with a value in the JSON alone, which the screens do not show.
- * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --force
- * nothing is asked: the same is printed. Without a terminal (cron, a job) and without --force nothing is changed (exit code 1).
+ * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --yes
+ * (that is the answer, nothing else) or --force nothing is asked: the same is printed. Without a terminal (cron, a job) and
+ * without one of them nothing is changed (exit code 1).
  * A run that finds rows whose JSON says something else than their typed columns (written around Exment) leaves them
  * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
  * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason; each differing
@@ -80,6 +81,7 @@ class StorageCleanCommand extends Command
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
+        {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked (nothing else changes)}
         {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
 
     /**
@@ -135,10 +137,10 @@ class StorageCleanCommand extends Command
             $this->info('no table to ' . ($rehydrate ? 'rehydrate' : 'clean'));
             return 0;
         }
-        $force = boolval($this->option('force'));
-        if (!$dryRun && !$force && !$this->hasTerminal()) {
+        $answered = boolval($this->option('yes')) || boolval($this->option('force'));
+        if (!$dryRun && !$answered && !$this->hasTerminal()) {
             // it takes the copy out: not on its own because the question cannot be asked
-            $this->error(exmtrans('storage_conversion.clean_needs_force'));
+            $this->error(exmtrans('storage_conversion.clean_needs_yes'));
             return 1;
         }
         if (!$dryRun) {
@@ -146,7 +148,7 @@ class StorageCleanCommand extends Command
                 return $t->table_name;
             }, $tables));
             $this->warn(exmtrans('storage_conversion.clean_before', ['tables' => $names]));
-            if (!$force && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
+            if (!$answered && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
                 $this->info('nothing changed');
                 return 1;
             }
