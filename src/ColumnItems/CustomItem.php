@@ -962,6 +962,19 @@ abstract class CustomItem implements ItemInterface
     }
 
     /**
+     * The value a save of $value stores ("01" and "1,000" of an integer column: "1" and "1000"), to compare it with the
+     * values that are stored (CustomTable::validatorUniques). A value the rules of the column refuse: as it is.
+     *
+     * @param mixed $value
+     * @param CustomValue|null $custom_value the record that is changed
+     * @return mixed
+     */
+    public function savedForm($value, ?CustomValue $custom_value = null)
+    {
+        return $value;
+    }
+
+    /**
      * get original field value
      *
      * @return mixed

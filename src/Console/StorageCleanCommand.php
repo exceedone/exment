@@ -79,7 +79,7 @@ class StorageCleanCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Take the JSON copy of the single-valued columns out of tables reading their typed columns (hybrid storage), or write it back with --rehydrate.';
+    protected $description = 'Take the JSON copy of the single-valued columns out of tables reading their typed columns (hybrid storage), or write it back with --rehydrate. Best run when nobody uses the table, or during maintenance (especially on a site that runs plugins).';
 
     /** The rows of the snapshot read through the model. */
     public const MODEL_ROWS = 1000;

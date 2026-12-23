@@ -144,6 +144,26 @@ test('a calculation that started before a failure does not clear it', { skip }, 
     assert.deepEqual(p.sent, ['14']);
 });
 
+test('an earlier calculation that fails does not hold the result of a later one', { skip }, async () => {
+    for (const laterFirst of [true, false]) {
+        const answers = {};
+        const p = page({ find: (id) => new Promise((resolve, reject) => { answers[id] = { resolve, reject }; }) });
+        const $row = p.$('tr').first();
+        $row.find('.qty').val('2');
+        $row.find('.product').val('1').trigger('change');
+        $row.find('.product').val('2').trigger('change');
+        await sleep(5);
+        const steps = [() => answers['1'].reject(new Error('500')), () => answers['2'].resolve({ value: { price: 7 } })];
+        for (const step of laterFirst ? steps.reverse() : steps) {
+            step();
+            await sleep(20);
+        }
+        p.save();
+        await sleep(60);
+        assert.deepEqual([p.total(), p.sent], ['14', ['14']]);
+    }
+});
+
 test('formulas that lead to one another stop, and the user is told', { skip }, async () => {
     const p = page({ more: {
         a: formula('default', 'b', 'default', 'a', 'dynamic', '${b} + 1', [param('dynamic', '${b}', 'b')]),

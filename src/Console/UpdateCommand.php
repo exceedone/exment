@@ -98,6 +98,22 @@ class UpdateCommand extends Command
     }
 
     /**
+     * The tables whose lists are slow until their indexes are made again: the command of each, ready to be copied.
+     *
+     * @param array<int, string> $tables table names
+     */
+    protected function tellTablesToReindex(array $tables): void
+    {
+        if (count($tables) === 0) {
+            return;
+        }
+        $this->warn(strval(exmtrans('storage_conversion.update_sort_columns')));
+        foreach ($tables as $table) {
+            $this->line('  php artisan exment:storage-reindex ' . $table);
+        }
+    }
+
+    /**
      * The update (handle(), with no numeric index column made).
      *
      * @return int
@@ -162,10 +178,7 @@ class UpdateCommand extends Command
 
         // tables with typed columns made by a release candidate: the column their long texts are sorted by
         try {
-            $left = app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeSortColumnsOnUpdate();
-            if (count($left) > 0) {
-                $this->warn('Lists sorted by a text column are slow on these tables until "php artisan exment:storage-reindex <table>" was run: ' . implode(', ', $left));
-            }
+            $this->tellTablesToReindex(app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeSortColumnsOnUpdate());
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('storage: the columns to sort by were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
         }
