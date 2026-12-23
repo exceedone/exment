@@ -1558,7 +1558,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximum number of POST at one time',
-                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 3000 or more)',
+                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 10000. Below 3000 there is a warning)',
                 'warning' => 'The upper limit of the parameters that can be POSTed at one time is below the recommended value. If this number is small, the value may not be saved normally on some screens. We recommend changing the upper limit setting.',
             ],
             'file_upload_size' => [

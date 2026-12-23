@@ -1535,7 +1535,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => '一次可 POST 的最大数量',
-                'explain' => '为运行 PHP 分配的 POST 参数数量上限。（推荐值：3000 或以上）',
+                'explain' => '为运行 PHP 分配的 POST 参数数量上限。（推荐值：10000。低于 3000 时会显示警告）',
                 'warning' => '一次可 POST 的参数上限低于推荐值。如果该数量过小，部分界面可能无法正常保存值。建议修改上限设置。',
             ],
             'file_upload_size' => [
