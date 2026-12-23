@@ -19,7 +19,7 @@ $ok = $item->checkResult() == 'ok';
 
 <div class="security_buttons">
     @if(!$ok && $item->canFix())
-    <form method="post" action="{{ $fixUrl }}" style="display:inline" onsubmit="return window.confirm('{{ exmtrans('security_check.fix_confirm') }}');">
+    <form method="post" action="{{ $fixUrl }}" style="display:inline" data-confirm="{{ exmtrans('security_check.fix_confirm') }}" onsubmit="return confirm(this.dataset.confirm);">
         <input type="hidden" name="_token" value="{{ csrf_token() }}">
         <input type="hidden" name="item" value="{{ $item->getKey() }}">
         <button type="submit" class="btn btn-sm btn-warning">{{ exmtrans('security_check.fix') }}</button>
