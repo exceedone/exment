@@ -137,12 +137,17 @@ final class KeyLookup
         if (!is_scalar($first) || is_bool($first) || !is_numeric($first) || static::typed($type, $first) !== null) {
             return false;
         }
-        $texts = array_map(fn ($form) => rtrim(strval($form), ' '), array_filter($forms, fn ($form) => is_scalar($form) && strval($form) !== ''));
-        // an integer past the numbers of PHP is saved as the largest one
-        if ($type === PhysicalColumnType::BIGINT && preg_match('/^-?\d+$/', strval($first)) === 1) {
-            $texts[] = strval(intval($first));
+        $texts = [rtrim(strval($first), ' ')];
+        foreach ($forms as $form) {
+            if (is_scalar($form) && rtrim(strval($form), ' ') !== '') {
+                $texts[] = rtrim(strval($form), ' ');
+            }
         }
-        static::whereKept($query, $column, $key, array_values(array_unique($texts)));
+        // an integer past the numbers of PHP is saved as the largest one
+        if ($type === PhysicalColumnType::BIGINT && preg_match('/^-?\d+$/', $texts[0]) === 1) {
+            $texts[] = strval(intval($texts[0]));
+        }
+        static::whereKept($query, $column, $key, array_unique($texts));
         return true;
     }
 
