@@ -257,6 +257,39 @@ class StorageLeftIndexTest extends FeatureTestBase
     }
 
     /**
+     * An index with the name Exment gives that somebody arranged in another way stays: its column at another place, or an
+     * expression. So does every index of another name.
+     */
+    public function testAnIndexSomebodyArrangedStays(): void
+    {
+        $table = $this->makeTable('json', 'hyb_li_', [['num', ColumnType::INTEGER, ['index_enabled' => '1']], ['label', ColumnType::TEXT, ['index_enabled' => '1']]]);
+        $db = getDBTableName($table);
+        $column = PhysicalNaming::virtualColumn($this->column($table, 'num'));
+        $other = PhysicalNaming::virtualColumn($this->column($table, 'label'));
+        DB::statement("alter table `$db` drop index `index_$column`");
+        DB::statement("alter table `$db` add index `index_$column` (deleted_at, `$column`), add unique index `mine` (suuid, id), add index `mine_2` (deleted_at, `$other`, id),"
+            . ' add index `index_pcol_0123456789abcdef0123` (deleted_at, id)');
+        $stay = ["index_$column", 'mine', 'mine_2', "index_$other"];
+        $expression = DB::connection()->getDriverName() === 'mysql' && !DB::connection()->getSchemaBuilder()->isMariaDB();
+        if ($expression) {
+            DB::statement("alter table `$db` add index `index_pcol_aaaaaaaaaaaaaaaaaaaa` ((lower(suuid)), id), add index `index_column_bbbbbbbbbbbbbbbbbbbb` (deleted_at, (upper(suuid)))");
+            array_push($stay, 'index_pcol_aaaaaaaaaaaaaaaaaaaa', 'index_column_bbbbbbbbbbbbbbbbbbbb');
+        }
+        $names = fn () => array_unique(array_map(fn ($row) => strval($row->i), DB::select('select index_name as i from information_schema.statistics where table_schema = database() and table_name = ?', [$db])));
+        $this->assertSame(['index_pcol_0123456789abcdef0123'], array_keys(IndexesOfColumns::left($db)));
+        $this->assertGreaterThanOrEqual(1, IndexesOfColumns::dropLeftOnUpdate()['dropped']);
+        $this->assertSame([], array_diff($stay, $names()));
+        $this->assertNotContains('index_pcol_0123456789abcdef0123', $names());
+        // nothing left: the next update looks and does nothing
+        $statements = 0;
+        DB::listen(function ($query) use (&$statements) {
+            $statements += stripos($query->sql, 'alter table') !== false || stripos($query->sql, 'create index') !== false ? 1 : 0;
+        });
+        $this->assertSame(['dropped' => 0, 'tables' => []], IndexesOfColumns::dropLeftOnUpdate());
+        $this->assertSame(0, $statements);
+    }
+
+    /**
      * An index the database refuses: no job after it, and the page says so.
      */
     public function testAnIndexThatIsRefusedEndsTheJobs(): void

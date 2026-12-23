@@ -18,7 +18,8 @@ use Illuminate\Support\Facades\Log;
  * (BuilderTrait::build(), which every change of a table by the schema builder goes through), one that was left is not taken for the
  * index of the column, and the ones left by an older version are removed (exment:update, exment:storage-reindex).
  *
- * An index of any other name is one of the administrator: never touched.
+ * An index of any other name, and one of that name somebody arranged in another way, is one of the administrator: never
+ * touched.
  */
 final class IndexesOfColumns
 {
@@ -29,14 +30,15 @@ final class IndexesOfColumns
     public const REMAKE_ON_UPDATE_ROWS = 100000;
 
     /**
-     * Whether an index of this name and these columns has the name of a column it does not begin with.
+     * Whether an index of this name and these columns has the name of a column that is not in it. One that has its column at
+     * another place was arranged by somebody, and one on an expression (a column without a name) too: both stay.
      *
      * @param array<int, string> $columns
      */
     public static function isLeft(string $name, array $columns): bool
     {
         return preg_match('/^index_((?:' . PhysicalNaming::STAGING_PREFIX . '|' . PhysicalNaming::VIRTUAL_PREFIX . ')[0-9a-z]{1,40}(?:' . \Exceedone\Exment\Services\Search\NumericIndexColumn::SUFFIX . ')?)$/', $name, $m) === 1
-            && strcasecmp(strval($columns[0] ?? ''), $m[1]) !== 0;
+            && !in_array('', $columns, true) && !in_array(strtolower($m[1]), array_map('strtolower', $columns), true);
     }
 
     /** Whether the table has the index, and it begins with the column. */
@@ -97,7 +99,11 @@ final class IndexesOfColumns
         $out = ['dropped' => 0, 'tables' => []];
         foreach (static::tablesWithLeft() as $db_table_name) {
             try {
-                $out['dropped'] += count(static::dropLeft($db_table_name));
+                $dropped = count(static::dropLeft($db_table_name));
+                if ($dropped === 0) {
+                    continue;
+                }
+                $out['dropped'] += $dropped;
                 $table = CustomTable::where('suuid', substr($db_table_name, strlen(self::VALUE_TABLE_PREFIX)))->first();
                 if (!($table instanceof CustomTable) || !TableStorage::installed() || !TableStorage::fresh($table)->readsPhysical()) {
                     continue;
@@ -115,7 +121,8 @@ final class IndexesOfColumns
     }
 
     /**
-     * @return array<int, string> the tables of the values with an index that was left
+     * @return array<int, string> the tables of the values that may have an index that was left: by its first column alone,
+     *                            dropLeft() looks at all of them
      */
     private static function tablesWithLeft(): array
     {
@@ -135,10 +142,18 @@ final class IndexesOfColumns
         return array_values($tables);
     }
 
-    /** @return array<string, array<int, string>> name => columns, without the primary key */
+    /** @return array<string, array<int, string>> name => columns ('' for an expression), without the primary key */
     private static function all(string $db_table_name): array
     {
         $out = [];
+        if (in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true)) {
+            // getIndexes() leaves an expression out without a word
+            foreach (DB::select("select index_name as i, column_name as c from information_schema.statistics"
+                . " where table_schema = database() and table_name = ? and index_name <> 'PRIMARY' order by index_name, seq_in_index", [DB::connection()->getTablePrefix() . $db_table_name]) as $row) {
+                $out[strval($row->i)][] = strval($row->c);
+            }
+            return $out;
+        }
         foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $index) {
             if (empty($index['primary'])) {
                 $out[strval($index['name'])] = array_map('strval', $index['columns']);
