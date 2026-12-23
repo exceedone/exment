@@ -83,17 +83,20 @@ class StorageTextSortTest extends FeatureTestBase
     }
 
     /**
-     * The texts in the order they are saved. On MariaDB none that differs only after 340 characters: a sort without an
-     * index compares max_sort_length (1,024) bytes there, also on a JSON table and in 7.3.
+     * The texts in the order they are saved. On MariaDB none that differs only after 256 characters: the sort of a page
+     * without an index compares max_sort_length (1,024) bytes there. That is 341 characters of an index column (a JSON
+     * table, 7.3) and 256 of a typed column, which a table is sorted by before its index columns are made from the typed
+     * ones. Whether MariaDB sorts a page so or whole (then all of the text counts) it decides by the limit: 11.4 also for
+     * the 1,000 of the whole list here, 10.11 not.
      *
      * @return array<int, string|null>
      */
     private static function texts(): array
     {
-        $end = PhysicalSchemaManager::driverFamily() === 'mariadb' ? 300 : 768;
+        $end = PhysicalSchemaManager::driverFamily() === 'mariadb' ? 255 : 768;
         $long = str_repeat('長い文 ', 60); // 240 characters: the first 255 are the same below
         return ['b', 'B', 'a', 'A', 'ａ', 'Ａ', 'ab', 'a b', null, '', 'あ', 'ア', 'ｱ', 'が', 'か', 'ガ', '亜', '1', '10', '2', '１', 'é', 'e', 'Z', 'z', '-', '_', '%',
-            $long . str_repeat('x', 20) . 'b', $long . str_repeat('x', 20) . 'a', $long . str_repeat('x', 20) . 'B', $long,
+            $long . str_repeat('x', 15) . 'b', $long . str_repeat('x', 15) . 'a', $long . str_repeat('x', 15) . 'B', $long,
             str_repeat('y', $end) . 'b', str_repeat('y', $end) . 'a', str_repeat('y', $end - 1) . 'z', str_repeat('y', 3000),
             '会議😀', '会議😁', '会議?', '会議', '会議A', 'same', 'same', 'same', 'Same', null, 'a', ' a', 'a '];
     }
@@ -331,6 +334,25 @@ class StorageTextSortTest extends FeatureTestBase
             $this->assertFalse($this->madeFromTyped($table, 'title'), $what);
             $this->assertTrue(hasColumn($db, $name), $what);
             $this->assertTrue(SchemaColumns::leadsIndex($db, $name), $what);
+        }
+    }
+
+    /** exment:update tells the tables it left: one command for each, in the language of the site; nothing when there is none */
+    public function testTheUpdateTellsTheCommandOfEachTable(): void
+    {
+        $tell = function (array $tables): string {
+            $command = app(\Exceedone\Exment\Console\UpdateCommand::class);
+            $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
+            $command->setOutput(new \Illuminate\Console\OutputStyle(new \Symfony\Component\Console\Input\ArrayInput([]), $buffer));
+            (new \ReflectionMethod($command, 'tellTablesToReindex'))->invoke($command, $tables);
+            return $buffer->fetch();
+        };
+        $this->assertSame('', $tell([]));
+        foreach (['ja', 'en'] as $locale) {
+            app()->setLocale($locale);
+            $told = $tell(['sales', 'contact_log']);
+            $this->assertStringContainsString(mb_substr(strval(exmtrans('storage_conversion.update_sort_columns')), 0, 10), $told);
+            $this->assertSame(['  php artisan exment:storage-reindex sales', '  php artisan exment:storage-reindex contact_log'], array_values(array_filter(array_map('rtrim', explode("\n", $told)), fn ($line) => str_contains($line, 'artisan'))));
         }
     }
 }

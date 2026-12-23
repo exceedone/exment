@@ -28,6 +28,12 @@ class NotifyRunner
     public const AFTER_RESPONSE = 'after_response';
     public const SYNC = 'sync';
 
+    /** @var array<int, array{0: Notify, 1: CustomValue, 2: array<string, mixed>}> made after the response */
+    protected static $waiting = [];
+
+    /** @var array<string, mixed>|null keep(), while notifications are made */
+    protected static $kept = null;
+
     public static function mode(): string
     {
         $mode = strtolower(strval(config('exment.notify_mode', 'auto')));
@@ -82,10 +88,16 @@ class NotifyRunner
             return;
         }
 
-        // after the response: the same models, the same login user (the guard keeps it)
-        app()->terminating(function () use ($notify, $custom_value, $options) {
-            static::runNow($notify, $custom_value, $options);
-        });
+        // after the response: the same models, the same login user (the guard keeps it). All of the
+        // request together: a save of many rows leaves one for each
+        static::$waiting[] = [$notify, $custom_value, $options];
+        if (count(static::$waiting) === 1) {
+            app()->terminating(function () {
+                $waiting = static::$waiting;
+                static::$waiting = [];
+                static::run($waiting);
+            });
+        }
     }
 
     /**
@@ -95,20 +107,50 @@ class NotifyRunner
      */
     public static function runNow(Notify $notify, CustomValue $custom_value, array $options): void
     {
-        // the bells of the notification written at once (NotifyNavbarBatch)
+        static::run([[$notify, $custom_value, $options]]);
+    }
+
+    /**
+     * Make the notifications in their order. What is the same for all of them (who may see the table,
+     * the template) is read once, and their bells are written together (NotifyNavbarBatch).
+     *
+     * @param array<int, array{0: Notify, 1: CustomValue, 2: array<string, mixed>}> $waiting
+     */
+    protected static function run(array $waiting): void
+    {
+        static::$kept = [];
         NotifyNavbarBatch::start();
         try {
-            $notify->notifyUser($custom_value, $options);
-        } catch (\Throwable $ex) {
-            \Log::error('[Exment] a notification of a saved record failed (notify ' . $notify->id . ', ' . $custom_value->custom_table->table_name . ' ' . $custom_value->id . '): ' . $ex->getMessage(), ['exception' => $ex]);
-        } finally {
-            // the users told before a failure keep their bells, as before
-            try {
-                NotifyNavbarBatch::flush();
-            } catch (\Throwable $ex) {
-                \Log::error('[Exment] the bells of a notification were not written (notify ' . $notify->id . '): ' . $ex->getMessage(), ['exception' => $ex]);
+            foreach ($waiting as [$notify, $custom_value, $options]) {
+                try {
+                    $notify->notifyUser($custom_value, $options);
+                } catch (\Throwable $ex) {
+                    \Log::error('[Exment] a notification of a saved record failed (notify ' . $notify->id . ', ' . $custom_value->custom_table->table_name . ' ' . $custom_value->id . '): ' . $ex->getMessage(), ['exception' => $ex]);
+                }
+                // the users told before a failure keep their bells, as before
+                NotifyNavbarBatch::writeFull();
             }
+        } finally {
+            static::$kept = null;
+            NotifyNavbarBatch::flush();
         }
+    }
+
+    /**
+     * A value that is the same for all the notifications made now: made once. Outside of them: made
+     * each time.
+     *
+     * @return mixed
+     */
+    public static function keep(string $key, \Closure $make)
+    {
+        if (is_null(static::$kept)) {
+            return $make();
+        }
+        if (!array_key_exists($key, static::$kept)) {
+            static::$kept[$key] = $make();
+        }
+        return static::$kept[$key];
     }
 
     /**

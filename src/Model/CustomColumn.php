@@ -726,10 +726,40 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             $resume = NumericIndexColumn::suspendAutoCreate();
             try {
                 $this->alterColumn();
+            } catch (\Illuminate\Database\QueryException $ex) {
+                // another request added it meanwhile (a list or an answer read the column just after an administrator
+                // added it): the column is there, go on - a 500 here came after the save of the row was committed
+                if (!static::isDuplicateSchemaObject($ex)) {
+                    throw $ex;
+                }
+                if (!static::hasColumnReadAgain($db_table_name, $name)) {
+                    throw $ex;
+                }
             } finally {
                 $resume();
             }
         }
+    }
+
+    /**
+     * Whether the table has the column, read from the database again (what this request knew of the schema is
+     * forgotten first): after another request may have added it.
+     */
+    protected static function hasColumnReadAgain(string $db_table_name, string $name): bool
+    {
+        \Exceedone\Exment\Services\SchemaColumns::changed();
+        System::clearCache();
+        return hasColumn($db_table_name, $name);
+    }
+
+    /**
+     * Whether a statement failed because what it adds is there already: a column (MySQL / MariaDB 1060, SQL Server
+     * 2705) or an index (1061, SQL Server 1913) - another request added it at the same time.
+     */
+    public static function isDuplicateSchemaObject(\Illuminate\Database\QueryException $ex): bool
+    {
+        $code = intval($ex->errorInfo[1] ?? 0);
+        return in_array($code, [1060, 1061, 2705, 1913], true);
     }
 
     /**

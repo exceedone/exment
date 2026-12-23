@@ -80,7 +80,9 @@ class MeiliSetupCommandTest extends FeatureTestBase
         System::clearCache();
         $this->assertFalse(System::meili_global_search());
         $this->assertSame('04:30', System::meili_repair_at());
-        $this->assertEmpty($this->requestsTo('POST', '/indexes'));
+        // the mark of whose index it is may be made (not again when another test has made it), the index itself is not
+        $made = array_map(fn (array $request) => array_get($request, 'body.uid'), $this->requestsTo('POST', '/indexes'));
+        $this->assertSame([], array_values(array_diff($made, ['exment_global__owner'])));
     }
 
     public function testWithoutAKeyItStopsWhenNoOneCanAnswer(): void

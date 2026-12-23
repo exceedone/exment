@@ -63,7 +63,67 @@ final class StorageWriteGate
      */
     public static function lock(CustomTable $table): ?TableStorage
     {
-        return TableStorage::lockedForWrite((int)$table->id);
+        $id = (int)$table->id;
+        if (static::$kept === null) {
+            return TableStorage::lockedForWrite($id);
+        }
+        // the database ended the transaction by itself (MySQL and MariaDB commit at an ALTER TABLE),
+        // which Laravel does not notice: no lock is held, so nothing is kept
+        if (!DB::connection()->getPdo()->inTransaction()) {
+            static::forgetLocks();
+            return TableStorage::lockedForWrite($id);
+        }
+        if (!isset(static::$kept[$id])) {
+            // no answer (a statement of DB::pretend() has none) is not a state: asked again
+            $storage = TableStorage::lockedForWrite($id);
+            if ($storage === null) {
+                return null;
+            }
+            static::$kept[$id] = $storage;
+        }
+        return static::$kept[$id];
+    }
+
+    /** @var array<int, TableStorage>|null the locks of the open transaction, while keepLocks() runs */
+    private static $kept = null;
+
+    /**
+     * Whether somebody wants to know that a transaction ended: keepLocks() or a save (holding()) runs.
+     */
+    public static function keepsLocks(): bool
+    {
+        return static::$kept !== null || static::$holding > 0;
+    }
+
+    /**
+     * Lock each table once in a transaction while this runs: a form saves many rows of the same table
+     * in one transaction. The shared lock is held until that transaction ends, so the state cannot
+     * change before; forgetLocks() is called when one begins (what runs after a commit comes before the
+     * event of its end) and ends, and when this process changes a state.
+     *
+     * @return mixed what $work gives
+     */
+    public static function keepLocks(\Closure $work)
+    {
+        $outer = static::$kept;
+        static::$kept = $outer ?? [];
+        try {
+            return $work();
+        } finally {
+            // inside of another one: what was forgotten here stays so
+            static::$kept = $outer === null ? null : static::$kept;
+        }
+    }
+
+    /**
+     * The locks read so far do not count any more.
+     */
+    public static function forgetLocks(): void
+    {
+        static::$ended++;
+        if (static::$kept !== null) {
+            static::$kept = [];
+        }
     }
 
     /** @var int saves that hold a lock and run the code of others now (events) */
@@ -85,18 +145,6 @@ final class StorageWriteGate
         } finally {
             static::$holding--;
         }
-    }
-
-    /** Whether somebody wants to know that a transaction ended. */
-    public static function keepsLocks(): bool
-    {
-        return static::$holding > 0;
-    }
-
-    /** The locks read so far do not count any more: the transaction ended, or may have, or this process changed a state. */
-    public static function forgetLocks(): void
-    {
-        static::$ended++;
     }
 
     /**

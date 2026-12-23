@@ -94,7 +94,7 @@
                     {{-- a div, not a p: a form may not be in a p (the browser would close the p before it) --}}
                     <div class="tuning_buttons">
                         @if($canRun)
-                        <form method="post" action="{{ $actionUrl }}" style="display:inline" onsubmit="return window.confirm('{{ exmtrans('tuning.action_confirm') }}');">
+                        <form method="post" action="{{ $actionUrl }}" style="display:inline" data-confirm="{{ exmtrans('tuning.action_confirm') }}" onsubmit="return confirm(this.dataset.confirm);">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="action" value="{{ $action }}">
                             {{-- what the action is for, chosen here (the columns of the search index) --}}

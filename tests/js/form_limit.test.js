@@ -144,8 +144,22 @@ test('the last field says how many files are sent, for this time only', { skip }
         el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
     } });
     assert.equal(value, 'files:20');
+    // sent again at once (held and sent on by another script): not the number of the time before
+    form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(form.querySelector('[name=_exment_end]').value, '1');
+});
+
+test('a file of a field its condition hides is not sent, also when it was hidden while it was read', { skip }, () => {
+    const field = (name, box, attributes) => '<div class="form-group" style="display:none"><div class="file-input' + box + '"><input type="file" name="' + name + '" ' + attributes + '></div></div>';
+    const { sent } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: field('reading', ' is-locked', 'data-filter="{}"') + field('read', '', 'data-filter="{}"') + field('other_tab', '', ''), before: (window, form) => {
+        for (const name of ['reading', 'read', 'other_tab']) {
+            choose(window, form.querySelector('[name="' + name + '"]'), 1);
+        }
+        form.querySelector('[name="reading"]').disabled = true;
+    } });
+    const files = sent[0].filter((name) => ['reading', 'read', 'other_tab'].includes(name));
+    assert.deepEqual(files, ['other_tab'], 'hidden for another reason: sent');
 });
 
 test('a form that is too large is not sent', { skip }, () => {
