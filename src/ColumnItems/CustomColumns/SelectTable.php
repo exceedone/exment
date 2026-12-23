@@ -123,6 +123,56 @@ class SelectTable extends CustomItem
         return !is_null($this->target_table->getValueModel($v));
     }
 
+    /** @return mixed */
+    public function value()
+    {
+        return $this->withEveryId(fn () => parent::value());
+    }
+
+    /** @return mixed */
+    public function text()
+    {
+        return $this->withEveryId(fn () => parent::text());
+    }
+
+    /** @return mixed */
+    public function html()
+    {
+        return $this->withEveryId(fn () => parent::html());
+    }
+
+    /**
+     * Read a column that takes several, when an element of its value is a text of ids separated by commas (["1,2"], given so
+     * to the API or by a program), as if each id were an element: every record is shown, each with its own permission.
+     * What is stored stays as it is, and so does pureValue().
+     *
+     * @param \Closure(): mixed $read
+     * @return mixed
+     */
+    private function withEveryId(\Closure $read)
+    {
+        $kept = $this->value;
+        $ids = [];
+        $found = false;
+        foreach (is_list($kept) ? $kept : [$kept] as $v) {
+            if (is_string($v) && str_contains($v, ',') && preg_match('/^\s*\d+(\s*,\s*\d+)+\s*$/', $v) === 1) {
+                $found = true;
+                array_push($ids, ...array_map('trim', explode(',', $v)));
+            } else {
+                $ids[] = $v;
+            }
+        }
+        if (!$found || !$this->isMultipleEnabled()) {
+            return $read();
+        }
+        $this->value = $ids;
+        try {
+            return $read();
+        } finally {
+            $this->value = $kept;
+        }
+    }
+
     // @phpstan-ignore-next-line
     protected function getValue($v, $text, $html)
     {
