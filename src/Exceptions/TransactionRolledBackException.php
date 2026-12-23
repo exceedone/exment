@@ -36,12 +36,20 @@ class TransactionRolledBackException extends \PDOException
         }
     }
 
-    /** End the transactions the database rolled back and nobody ended (ConnectionTrait::endRolledBackTransaction()). */
+    /**
+     * End the transactions the database rolled back and nobody ended (ConnectionTrait::endRolledBackTransaction()). Never
+     * throws: the page of an error is made after it, and a queue worker goes on after it. Where the connection was lost, the
+     * ROLLBACK fails too.
+     */
     public static function endAll(): void
     {
         foreach (DB::getConnections() as $connection) {
             if (method_exists($connection, 'endRolledBackTransaction')) {
-                $connection->endRolledBackTransaction();
+                try {
+                    $connection->endRolledBackTransaction();
+                } catch (\Throwable) {
+                    $connection->disconnect(); // the next query makes a new one, with no transaction
+                }
             }
         }
     }

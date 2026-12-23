@@ -82,6 +82,21 @@ class SwallowedRollbackTest extends ApiTestBase
         }
     }
 
+    /** The connection ends in the open transaction, and the error of it is caught. */
+    private function loseTheConnection(): void
+    {
+        $id = intval(DB::selectOne('select connection_id() as id')->id);
+        config(['database.connections.zz_killer' => config('database.connections.' . config('database.default'))]);
+        DB::connection('zz_killer')->statement('kill ' . $id);
+        DB::purge('zz_killer');
+        usleep(200000);
+        try {
+            DB::table(self::$deadlockTable)->where('id', 1)->update(['n' => 1]);
+            $this->fail('the connection is there');
+        } catch (\PDOException $e) {
+        }
+    }
+
     public function testADeadlockCaughtInAListenerOfTheSavedEvent(): void
     {
         $k = uniqid('ev');
@@ -273,9 +288,34 @@ class SwallowedRollbackTest extends ApiTestBase
         }
     }
 
-    /** A queue in the database: fetching the next job is a transaction too, so the one left over ends before it (Looping). */
-    public function testAWorkerOfTheDatabaseQueueGoesOn(): void
+    /** With the connection lost, the ROLLBACK fails too: there is a page all the same, and the next request writes. */
+    public function testThePageOfAnErrorWithTheConnectionLost(): void
     {
+        $this->onlyOnMySql();
+        $k = uniqid('pl');
+        DB::beginTransaction();
+        $this->make($k . 'a');
+        $this->loseTheConnection();
+        $response = app(\Illuminate\Contracts\Debug\ExceptionHandler::class)->render(request(), new \RuntimeException('an error of the page'));
+        $this->assertNotSame('', strval($response->getContent()));
+        $this->assertSame(0, DB::transactionLevel());
+        $this->make($k . 'd');
+        $this->assertSame([0, 1], [$this->stored($k . 'a'), $this->stored($k . 'd')]);
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function deaths(): array
+    {
+        return ['a deadlock' => ['deadlock'], 'a lost connection' => ['lost']];
+    }
+
+    /** A queue in the database: fetching the next job is a transaction too, so the one left over ends before it (Looping). */
+    #[\PHPUnit\Framework\Attributes\DataProvider('deaths')]
+    public function testAWorkerOfTheDatabaseQueueGoesOn(string $death): void
+    {
+        if ($death === 'lost') {
+            $this->onlyOnMySql();
+        }
         $made = !\Illuminate\Support\Facades\Schema::hasTable('jobs');
         if ($made) {
             \Illuminate\Support\Facades\Schema::create('jobs', function (\Illuminate\Database\Schema\Blueprint $table) {
@@ -291,10 +331,10 @@ class SwallowedRollbackTest extends ApiTestBase
         config(['queue.default' => 'database', 'queue.connections.database.table' => 'jobs', 'queue.connections.database.connection' => null]);
         $k = uniqid('wk');
         SwallowedRollbackTestJob::$works = [
-            'dies' => function () use ($k) {
+            'dies' => function () use ($k, $death) {
                 DB::beginTransaction();
                 $this->make($k . 'a');
-                $this->swallowed();
+                $death === 'lost' ? $this->loseTheConnection() : $this->swallowed();
             },
             'next' => fn () => $this->make($k . 'b'),
         ];
@@ -513,15 +553,7 @@ class SwallowedRollbackTest extends ApiTestBase
         $k = uniqid('lo');
         [$told] = $this->told(fn () => DB::transaction(function () use ($k) {
             $this->make($k . 'a');
-            $id = intval(DB::selectOne('select connection_id() as id')->id);
-            config(['database.connections.zz_killer' => config('database.connections.' . config('database.default'))]);
-            DB::connection('zz_killer')->statement('kill ' . $id);
-            DB::purge('zz_killer');
-            usleep(200000);
-            try {
-                DB::table(self::$deadlockTable)->where('id', 1)->update(['n' => 1]);
-            } catch (\PDOException $e) {
-            }
+            $this->loseTheConnection();
         }));
         $this->assertNotSame('success', $told);
         $this->assertSame([0, 0], [DB::transactionLevel(), $this->stored($k . 'a')]);
