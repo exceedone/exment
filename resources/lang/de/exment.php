@@ -262,6 +262,7 @@ return [
         'input_too_many_files' => 'Es sind zu viele Dateien, so kann nicht gespeichert werden (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen.',
         'input_file_gone' => 'Eine ausgewählte Datei kann nicht gelesen werden, daher wurde nichts gespeichert (:name). Wenn sie verschoben, gelöscht oder geändert wurde, wählen Sie sie bitte erneut aus.',
         'no_answer_of_save' => 'Der Server hat nicht geantwortet. Möglicherweise wurde trotzdem gespeichert. Bevor Sie erneut speichern, warten Sie bitte einen Moment, öffnen Sie dann die Liste oder den Datensatz in einem anderen Tab und prüfen Sie es.',
+        'maintenance_of_save' => 'Speichern ist gerade nicht möglich (Wartung). Es wurde nichts gespeichert. Bitte warten Sie einen Moment und speichern Sie dann erneut.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
         'header' => 'Ein Fehler ist aufgetreten',
         'description' => 'Ein Fehler ist aufgetreten. Bitte prüfen Sie den Inhalt des Fehlers.',

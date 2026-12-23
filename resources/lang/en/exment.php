@@ -267,6 +267,7 @@ return [
         'input_too_many_files' => 'There are too many files, so this cannot be saved as it is (this page has :count, this server takes at most :max at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more.',
         'input_file_gone' => 'A chosen file cannot be read, so nothing was saved (:name). If it was moved, removed or changed, please choose it again.',
         'no_answer_of_save' => 'The server did not answer. It may have been saved anyway. Before you save again, wait a moment, then open the list or the record in another tab and check.',
+        'maintenance_of_save' => 'It cannot be saved right now (maintenance). Nothing was saved. Wait a little, then save again.',
         'undefined_error' => 'Undefined Error.',
         'header' => 'An error occurred',
         'description' => 'An error has occurred. Please check the content of the error.',

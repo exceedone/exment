@@ -531,8 +531,9 @@ var Exment;
             return true;
         }
         /**
-         * Whether something that saves got no answer (the connection, a proxy that gave up waiting): then the
-         * user is told that it may have been saved (form_limit.js), and the caller shows nothing of its own.
+         * Whether something that saves got no answer (the connection, a proxy that gave up waiting), or the site is
+         * in maintenance: then the user is told that it may have been saved, or that nothing was (form_limit.js),
+         * and the caller shows nothing of its own.
          */
         static isUnanswered(xhr, textStatus, form = null) {
             const tell = window.exmentTellNoAnswer;

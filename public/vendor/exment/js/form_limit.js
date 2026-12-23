@@ -207,13 +207,35 @@
 
     /**
      * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
-     * (nginx: 502, 504; Cloudflare: 520, 524). Not when it was given up here, nor an answer of Exment.
+     * (nginx: 502, 504; Cloudflare: 520, 524; Apache, when PHP ended in the middle: 503). Not when it was given
+     * up here, nor an answer of Exment.
      */
     function isUnanswered(xhr, textStatus) {
         if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
             return false;
         }
-        return xhr.status === 0 || ([502, 504, 520, 524].indexOf(xhr.status) !== -1 && !(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment')));
+        return xhr.status === 0 || ([502, 503, 504, 520, 524].indexOf(xhr.status) !== -1 && !isOfExment(xhr));
+    }
+
+    function isOfExment(xhr) {
+        return !!(xhr.getResponseHeader && xhr.getResponseHeader('X-Exment'));
+    }
+
+    /**
+     * What the user is told when the site is in maintenance (503 of Exment itself: MarkMaintenance,
+     * MaintenanceMode), else null. It was refused before anything was done, so nothing was saved. The message
+     * of the administrator goes with it.
+     */
+    function maintenanceText(xhr, limit) {
+        if (!limit || !limit.textMaintenance || !xhr || xhr.status !== 503 || !isOfExment(xhr)) {
+            return null;
+        }
+        var answer = null;
+        try { answer = JSON.parse(xhr.responseText); } catch (e) { answer = null; }
+        if (answer && answer.toastr) {
+            return null; // a table being prepared: the caller shows its own words
+        }
+        return limit.textMaintenance + (answer && answer.code === 'maintenance' && answer.message ? ' ' + answer.message : '');
     }
 
     /**
@@ -238,10 +260,16 @@
      * Something was saved and there is no answer: the server may still save it, so the user is told to look
      * before saving again. The browser also sends nothing, and says nothing, when a chosen file was moved,
      * removed or changed meanwhile: only after such a failure ask for the files of the form that cannot be
-     * read, and name them instead. True: told here, and the caller says nothing of its own.
+     * read, and name them instead. In maintenance nothing was saved, and that is said. True: told here, and the
+     * caller says nothing of its own.
      */
     function tellNoAnswer(xhr, textStatus, form) {
         var limit = (form ? limitOf(form) : null) || window.exmentFormLimit;
+        var maintenance = maintenanceText(xhr, limit);
+        if (maintenance !== null) {
+            tell(maintenance, {});
+            return true;
+        }
         if (!limit || !limit.textNoAnswer || !isUnanswered(xhr, textStatus)) {
             return false;
         }
