@@ -6,7 +6,6 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\DefaultTableProvider;
-use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -20,8 +19,6 @@ use Illuminate\Support\Facades\Event;
  */
 class ImportStep2CompatibilityTest extends UnitTestBase
 {
-    use StoredValues;
-
     protected const VOLATILE = ['id', 'suuid', 'created_at', 'updated_at', 'deleted_at', 'created_user_id', 'updated_user_id', 'auto_number'];
 
     /**
@@ -285,4 +282,7 @@ class ImportStep2CompatibilityTest extends UnitTestBase
         }
         return 'actual has ' . (count($actual) - count($expected)) . ' extra entries';
     }
+
+    // at the end: the baseline of PHPStan has the number of a line above
+    use \Exceedone\Exment\Tests\Support\StoredValues;
 }
