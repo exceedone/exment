@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Storage\CellConverter;
 use Exceedone\Exment\Services\Storage\PhysicalColumnType;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
+use Exceedone\Exment\Services\Storage\ValuePath;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -259,7 +260,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $other = ['dn' => '1900.00', 'd2' => '0.50', 'd8' => '-0', 'cur' => '1.9E+3', 'num' => '007', 'day' => '2026-01-02 00:00:00', 'at' => '2026-01-02 10:00'];
         $kept = (array)json_decode((string)DB::table($db)->where('id', $id)->value(PhysicalNaming::VALUE_ORIGINAL), true);
         $this->assertSame([], array_intersect_key($kept, $other), 'no value_original entry for the cells rewritten');
-        DB::table($db)->where('id', $id)->update(['value' => json_encode(array_merge($json, $other))]);
+        ValuePath::asItIs(fn () => DB::table($db)->where('id', $id)->update(['value' => json_encode(array_merge($json, $other))]));
 
         System::clearRequestSession();
         $row = CustomTable::getEloquent($table->table_name)->getValueModel($id);
@@ -300,7 +301,7 @@ class StorageSameValueOtherFormTest extends FeatureTestBase
         $id = (int)$m->id;
         $json = $this->storedJson($table, $id);
         $json[$name] = $value;
-        DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]);
+        ValuePath::asItIs(fn () => DB::table($db)->where('id', $id)->update(['value' => json_encode($json)]));
 
         System::clearRequestSession();
         $row = CustomTable::getEloquent($table->table_name)->getValueModel($id);

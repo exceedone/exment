@@ -27,4 +27,5 @@ class ExtendedBuilder extends Builder
     }
 
     use WritesValuePaths;
+    use ReadsWholeValue;
 }
