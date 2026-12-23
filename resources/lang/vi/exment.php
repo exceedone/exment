@@ -423,6 +423,7 @@ return [
         'password_history' => 'Mật khẩu trùng với mật khẩu đã đăng ký trước đây. Vui lòng nhập mật khẩu khác.',
         'complex_password' => 'Mật khẩu phải dài ít nhất 12 ký tự và chứa ba loại ký tự (chữ hoa, chữ thường, số, ký hiệu).',
         'not_has_custom_value' => 'Giá trị :value nhập vào cột :attribute không tồn tại trong bảng ":table_view_name". Vui lòng kiểm tra dữ liệu.',
+        'single_reference' => 'Cột :attribute chỉ nhận một giá trị. Giá trị nhập vào ":value" có nhiều giá trị, cách nhau bằng dấu phẩy.',
         'init_only' => 'Không thể thay đổi giá trị của cột :attribute từ :original_value.',
         'organization_parent_loop' => 'Không thể chọn chính tổ chức này hoặc một tổ chức cấp dưới của nó làm tổ chức cấp trên.',
         'empty' => 'Giá trị của :attribute chỉ có thể để trống.',
