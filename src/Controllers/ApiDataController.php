@@ -1205,6 +1205,9 @@ class ApiDataController extends AdminControllerTableBase
             // Save file data
             $this->saveFile($this->custom_table, $files[$index], $rootValue['value'], $model->value);
 
+            if (boolval($request->get(GridInlineEditor::SCREEN_WRITE_KEY)) && $model->exists) {
+                $rootValue['value'] = \Exceedone\Exment\Services\HiddenReferences::keepOnScreen($this->custom_table, $rootValue['value'], $model->value);
+            }
             $model->setValue($rootValue['value']);
 
             if (array_key_exists('parent_id', $rootValue)) {

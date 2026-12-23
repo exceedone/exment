@@ -5360,6 +5360,8 @@ If it was not you, change your password and tell the administrators.",
             'template' => 'Download the template file to use for the import.',
             'import' => 'Displays a dialog for executing import. *For the data to be imported, use the data output by "Export Template" or "Export(All System/Custom Columns)".',
             'document_upload' => 'You can upload attachments related to this data. The maximum file size of one file is :max_size, and you can upload up to :max_count files at a time.',
+            'hidden_references' => 'There are :count more (you have no permission to see them). They stay as they are.',
+            'hidden_reference' => 'You have no permission to see the one chosen. It stays unless you choose another.',
         ],
         'message' => [
             'operation_notfound' => 'The data to be updated was not found.',

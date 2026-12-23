@@ -1,0 +1,260 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Enums\RelationType;
+use Exceedone\Exment\Enums\StorageMode;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Grid\Tools\GridInlineEditor;
+use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomRelation;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Model\CustomValueModelScope;
+use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\NewTableStorage;
+use Exceedone\Exment\Services\Storage\StorageDefaults;
+use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * A record points at records the user who saves may not see: they stay (HiddenReferences). JSON tables and tables with typed
+ * columns only. ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ */
+class HiddenReferencesTest extends FeatureTestBase
+{
+    use IsolatedStorageFixture;
+
+    /** @var array<int, string> two records the user may see */
+    private array $seen = [];
+    /** @var array<int, string> two records the user may not see */
+    private array $hidden = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->isolatedStorageSetUp();
+        if (!StorageDefaults::driverSupported()) {
+            $this->markTestSkipped('MySQL / MariaDB only');
+        }
+        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column']);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $model = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_EDIT)->getValueModel();
+        $texts = fn ($ids): array => $ids->map(fn ($id) => strval($id))->all();
+        $visible = $texts($model->newQuery()->orderBy('id')->pluck('id'));
+        $all = $texts($model->newQuery()->withoutGlobalScope(CustomValueModelScope::class)->orderBy('id')->pluck('id'));
+        $this->seen = array_slice($visible, 0, 2);
+        $this->hidden = array_slice(array_values(array_diff($all, $visible)), 0, 2);
+        $this->assertSame([2, 2], [count($this->seen), count($this->hidden)]);
+    }
+
+    private function login(string $id): void
+    {
+        $this->be(LoginUser::findOrFail($id), 'admin');
+        System::clearRequestSession();
+    }
+
+    private function fresh(string $name): CustomTable
+    {
+        System::clearCache();
+        System::clearRequestSession();
+        $table = CustomTable::getEloquent($name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        return $table;
+    }
+
+    /**
+     * A table and its child, with "title" and the references "many" and "one".
+     *
+     * @return array{0: CustomTable, 1: CustomTable, 2: CustomRelation}
+     */
+    private function tables(string $state, bool $required = false): array
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        config(['exment.storage_physical_only' => $state === StorageState::CLEANED]);
+        $name = 'hyb_hid_' . substr(md5(uniqid('', true)), 0, 6);
+        foreach ([$name, $name . '_c'] as $table_name) {
+            CustomTable::create(['table_name' => $table_name, 'table_view_name' => $table_name, 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1']]);
+            $table = $this->fresh($table_name);
+            /** @var class-string<\Illuminate\Database\Eloquent\Model> $modelClass */
+            $modelClass = ltrim(strval(getModelName($table, true)), '\\');
+            \Illuminate\Database\Eloquent\Relations\Relation::morphMap([$table_name => $modelClass]);
+            $table->createTable();
+        }
+        $relation = CustomRelation::create([
+            'parent_custom_table_id' => $this->fresh($name)->id, 'child_custom_table_id' => $this->fresh($name . '_c')->id, 'relation_type' => RelationType::ONE_TO_MANY,
+        ]);
+        $target = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_EDIT)->id;
+        foreach ([$name, $name . '_c'] as $table_name) {
+            if ($state !== StorageState::JSON) {
+                $this->assertNull(NewTableStorage::apply($this->fresh($table_name), StorageMode::PHYSICAL, 1));
+            }
+            foreach (['title' => [ColumnType::TEXT, []], 'many' => [ColumnType::SELECT_TABLE, ['select_target_table' => $target, 'multiple_enabled' => '1']],
+                'one' => [ColumnType::SELECT_TABLE, ['select_target_table' => $target]]] as $column_name => [$type, $options]) {
+                CustomColumn::create(['custom_table_id' => $this->fresh($table_name)->id, 'column_name' => $column_name, 'column_view_name' => $column_name,
+                    'column_type' => $type, 'options' => $options + ($required && $type !== ColumnType::TEXT ? ['required' => '1'] : [])]);
+            }
+        }
+        $parent = $this->fresh($name);
+        $child = $this->fresh($name . '_c');
+        $form = CustomForm::getDefault($parent);
+        CustomFormColumn::whereIn('custom_form_block_id', CustomFormBlock::where('custom_form_id', $form->id)->pluck('id'))->delete();
+        foreach ([[$parent, FormBlockType::DEFAULT], [$child, FormBlockType::ONE_TO_MANY]] as [$table, $type]) {
+            $block = CustomFormBlock::where('custom_form_id', $form->id)->where('form_block_type', $type)->where('form_block_target_table_id', $table->id)->first()
+                ?? CustomFormBlock::create(['custom_form_id' => $form->id, 'form_block_type' => $type, 'form_block_target_table_id' => $table->id, 'available' => 1]);
+            DB::table('custom_form_blocks')->where('id', $block->id)->update(['available' => 1]);
+            foreach (['title', 'many', 'one'] as $order => $column_name) {
+                $shown = CustomColumn::getEloquent($column_name, $table);
+                $this->assertInstanceOf(CustomColumn::class, $shown);
+                CustomFormColumn::create(['custom_form_block_id' => $block->id, 'form_column_type' => FormColumnType::COLUMN, 'form_column_target_id' => $shown->id,
+                    'row_no' => 1, 'column_no' => 1, 'width' => 4, 'order' => $order + 1, 'options' => ['field_showing_type' => 'default']]);
+            }
+        }
+        return [$this->fresh($name), $this->fresh($name . '_c'), $relation];
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    private function row(CustomTable $table, array $values, ?CustomValue $parent = null): CustomValue
+    {
+        $row = $table->getValueModel();
+        if (isset($parent)) {
+            $row->setAttribute('parent_id', $parent->id);
+            $row->setAttribute('parent_type', $parent->custom_table->table_name);
+        }
+        $row->setValue($values)->save();
+        return $row;
+    }
+
+    /**
+     * The values of the record as it is stored, read by an administrator.
+     *
+     * @return array{0: array<int, string>, 1: string|null}
+     */
+    private function stored(string $table, CustomValue $row): array
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $record = $this->fresh($table)->getValueModel($row->id);
+        $this->assertInstanceOf(CustomValue::class, $record);
+        $value = $record->value;
+        $one = $value['one'] ?? null;
+        return [array_map('strval', array_values(toArray($value['many'] ?? []))), is_nullorempty($one) ? null : strval($one)];
+    }
+
+    /**
+     * Sent by the user as the form sends it: a box of several with nothing chosen sends one empty entry.
+     *
+     * @param array<string, mixed> $input
+     */
+    private function save(CustomTable $table, CustomValue $row, array $input): void
+    {
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->put(admin_url("data/{$table->table_name}/{$row->id}"), $input)->assertRedirect();
+        $this->assertNull(session('errors'), strval(json_encode(session('errors'))));
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function states(): array
+    {
+        return ['JSON' => [StorageState::JSON], 'typed columns only' => [StorageState::CLEANED]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('states')]
+    public function testTheHiddenOnesStayWhenTheFormIsSaved(string $state): void
+    {
+        [$table, $child, $relation] = $this->tables($state);
+        $name = $table->table_name;
+        [$a, $b] = $this->seen;
+        [$x, $y] = $this->hidden;
+        $row = $this->row($table, ['title' => 't', 'many' => [$a, $x, $b, $y], 'one' => $x]);
+        $line = $this->row($child, ['title' => 'c', 'many' => [$x, $a], 'one' => $y], $row);
+        $key = $relation->getRelationName();
+        $rows = fn (array $value) => [$key => [$line->id => ['id' => $line->id, '_remove_' => 0, 'value' => $value + ['title' => 'c']]]];
+
+        // the page: the hidden ones are counted, not named
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $page = strval($this->get(admin_url("data/$name/{$row->id}/edit"))->assertOk()->getContent());
+        $this->assertStringContainsString(esc_html(exmtrans('custom_value.help.hidden_references', ['count' => 2])), $page);
+        $this->assertStringContainsString(esc_html(exmtrans('custom_value.help.hidden_reference')), $page);
+        $this->assertStringNotContainsString('<option value="' . $x . '"', $page);
+
+        // saved as it is shown
+        $revisions = fn () => DB::table('revisions')->where('revisionable_type', $name)->where('revisionable_id', $row->id)->count();
+        $before = $revisions();
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $a, $b], 'one' => '']] + $rows(['many' => ['', $a], 'one' => '']));
+        $this->assertSame([[$a, $x, $b, $y], $x], $this->stored($name, $row));
+        $this->assertSame([[$x, $a], $y], $this->stored($child->table_name, $line));
+        $this->assertSame($before, $revisions(), 'nothing changed: no history');
+
+        // one taken out; every one the user sees taken out; another added
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $b], 'one' => '']] + $rows(['many' => [''], 'one' => '']));
+        $this->assertSame([[$x, $b, $y], $x], $this->stored($name, $row));
+        $this->assertSame([[$x], $y], $this->stored($child->table_name, $line));
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => [''], 'one' => '']] + $rows(['many' => [''], 'one' => '']));
+        $this->assertSame([[$x, $y], $x], $this->stored($name, $row));
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $a], 'one' => $b]] + $rows(['many' => ['', $b], 'one' => $a]));
+        $this->assertSame([[$x, $y, $a], $b], $this->stored($name, $row), 'the one chosen takes the place of the hidden one');
+        $this->assertSame([[$x, $b], $a], $this->stored($child->table_name, $line));
+
+        // what a user may see goes when it is taken out, also the last one
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $a], 'one' => '']] + $rows(['many' => ['', $b], 'one' => '']));
+        $this->assertSame([[$x, $y, $a], null], $this->stored($name, $row));
+        $this->assertSame([[$x, $b], null], $this->stored($child->table_name, $line));
+    }
+
+    /** The administrator sees them all: what is taken out goes. A deleted record is not a hidden one. */
+    public function testWhoSeesThemTakesThemOut(): void
+    {
+        [$table] = $this->tables(StorageState::JSON);
+        [$a] = $this->seen;
+        [$x] = $this->hidden;
+        $row = $this->row($table, ['title' => 't', 'many' => [$a, $x, '99999999'], 'one' => $x]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $page = strval($this->get(admin_url("data/{$table->table_name}/{$row->id}/edit"))->assertOk()->getContent());
+        $this->assertStringNotContainsString(esc_html(exmtrans('custom_value.help.hidden_reference')), $page);
+        $this->put(admin_url("data/{$table->table_name}/{$row->id}"), ['value' => ['title' => 't', 'many' => ['', $a], 'one' => '']])->assertRedirect();
+        $this->assertSame([[$a], null], $this->stored($table->table_name, $row));
+    }
+
+    /** A required column that has a hidden one only: saved as it is. A new record needs one. */
+    public function testARequiredColumnWithAHiddenOneOnly(): void
+    {
+        [$table] = $this->tables(StorageState::JSON, true);
+        [$x] = $this->hidden;
+        $row = $this->row($table, ['title' => 't', 'many' => [$x], 'one' => $x]);
+        $this->save($table, $row, ['value' => ['title' => 'changed', 'many' => [''], 'one' => '']]);
+        $this->assertSame([[$x], $x], $this->stored($table->table_name, $row));
+        $this->assertSame('changed', $this->fresh($table->table_name)->getValueModel($row->id)?->getValue('title'));
+
+        $seen = $this->row($table, ['title' => 't', 'many' => [$this->seen[0]], 'one' => $this->seen[0]]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->put(admin_url("data/{$table->table_name}/{$seen->id}"), ['value' => ['title' => 'changed', 'many' => [''], 'one' => '']]);
+        $this->assertNotNull(session('errors'), 'nothing hidden: required as before');
+        $this->assertSame([[$this->seen[0]], $this->seen[0]], $this->stored($table->table_name, $seen));
+    }
+
+    /** The quick change on the board writes by the web API with a key: kept there. The API itself writes what it is given. */
+    public function testTheBoardKeepsThemAndTheApiDoesNot(): void
+    {
+        [$table] = $this->tables(StorageState::JSON);
+        [$a, $b] = $this->seen;
+        [$x] = $this->hidden;
+        $row = $this->row($table, ['title' => 't', 'many' => [$a, $x]]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $url = admin_url("webapi/data/{$table->table_name}/{$row->id}");
+        $this->put($url, ['value' => ['many' => [$b]], GridInlineEditor::SCREEN_WRITE_KEY => 1])->assertOk();
+        $this->assertSame([$x, $b], $this->stored($table->table_name, $row)[0]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->put($url, ['value' => ['many' => [$b]]])->assertOk();
+        $this->assertSame([$b], $this->stored($table->table_name, $row)[0]);
+    }
+}

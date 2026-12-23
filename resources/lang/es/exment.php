@@ -5328,6 +5328,8 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'template' => 'Descarga el archivo de plantilla que se usa para la importación.',
             'import' => 'Muestra un cuadro de diálogo para ejecutar la importación. *Para los datos que se importarán, use los datos generados con "Exportar plantilla" o "Exportar (todas las columnas del sistema y personalizadas)".',
             'document_upload' => 'Puede subir archivos adjuntos relacionados con estos datos. El tamaño máximo de un archivo es :max_size y puede subir hasta :max_count archivos a la vez.',
+            'hidden_references' => 'Hay :count más (no tiene permiso para verlos). Se conservan sin cambios.',
+            'hidden_reference' => 'No tiene permiso para ver el elemento elegido. Se conserva si no elige otro.',
         ],
         'message' => [
             'operation_notfound' => 'No se encontraron los datos que se van a actualizar.',

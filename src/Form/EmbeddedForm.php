@@ -106,4 +106,15 @@ class EmbeddedForm extends EmbeddedFormBase
 
         return parent::prepare($input, $asConfirm);
     }
+
+    /**
+     * @param string $key
+     * @param mixed $record
+     * @return mixed
+     */
+    protected function prepareValue($key, $record, bool $asConfirm = false)
+    {
+        $value = parent::prepareValue($key, $record, $asConfirm);
+        return $asConfirm ? $value : \Exceedone\Exment\Services\HiddenReferences::keepInForm($this->fields, $key, $value, $this->original);
+    }
 }

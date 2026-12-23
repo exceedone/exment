@@ -407,6 +407,13 @@ class SelectTable extends CustomItem
     }
 
     // @phpstan-ignore-next-line
+    protected function appendHelp(Field $field)
+    {
+        parent::appendHelp($field);
+        \Exceedone\Exment\Services\HiddenReferences::showIn($field, $this, $this->id, $this->pureValue());
+    }
+
+    // @phpstan-ignore-next-line
     public function getSelectOptions($value, $field, array $selectOption = [])
     {
         $selectOption = array_merge(
