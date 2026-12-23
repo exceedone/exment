@@ -165,4 +165,84 @@ class StorageGroupByColumnTest extends FeatureTestBase
         $this->assertCount(2, $without, 'two months: ' . json_encode($without));
         $this->assertSame($without, $rows($hinted));
     }
+
+    /**
+     * The indexes of the typed columns a summary groups by and adds up are ignored too (SummaryIndexHint::applyOn with the
+     * view: on MariaDB in the product, here on every database): the table is read in its order. Kept: the index a filter
+     * of the statement can use, and the one that holds all the summary needs. A JSON table: as before.
+     */
+    public function testTheIndexesOfTheGroupAreIgnoredButForAFilterOnThem(): void
+    {
+        [$table, $c] = $this->convertedTable();
+        app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->ensureSearchIndexes($table);
+        System::clearRequestSession();
+        $deletedAt = strtolower(strval(\Exceedone\Exment\Services\Storage\StorageListIndexHint::deletedAtIndex(getDBTableName($table))));
+        $indexOf = fn (string $name): string => strtolower(PhysicalNaming::stagingIndex($c[$name]));
+        $hint = function ($query): string {
+            return preg_match('/ignore index \(([^)]*)\)/', strtolower($query->toSql()), $m) === 1 ? $m[1] : '';
+        };
+        $summary = function (string $group, string $sum) use ($table, $c): array {
+            $this->groupBySql($table, $c[$group], $c[$sum]);
+            $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_kind_type', ViewKindType::AGGREGATE)->orderByDesc('id')->firstOrFail();
+            $query = function () use ($view, $table): \Illuminate\Database\Eloquent\Builder {
+                $query = $view->getQuery($table->getValueQuery());
+                $this->assertInstanceOf(\Illuminate\Database\Eloquent\Builder::class, $query);
+                $query->getQuery()->indexHint = null;
+                return $query;
+            };
+            $hinted = $query();
+            \Exceedone\Exment\Services\Search\SummaryIndexHint::applyOn($hinted, $table, $view);
+            return [$query(), $hinted];
+        };
+        $rows = fn ($query): array => $query->toBase()->get()->map(fn ($r) => (array)$r)->all();
+
+        [$plain, $hinted] = $summary('day', 'qty');
+        $this->assertSame([$deletedAt, $indexOf('day'), $indexOf('qty')], explode(',', $hint($hinted)));
+        $this->assertNotEmpty($rows($plain));
+        $this->assertSame($rows($plain), $rows($hinted));
+
+        // a condition of the screen, put on after the hint: its index stays
+        $day = PhysicalNaming::stagingColumn($c['day']);
+        foreach ([$plain, $hinted] as $query) {
+            $query->where(getDBTableName($table) . '.' . $day, '>=', '2000-01-01');
+        }
+        $this->assertSame([$deletedAt, $indexOf('qty')], explode(',', $hint($hinted)));
+        $this->assertSame($rows($plain), $rows($hinted));
+
+        // a condition on a joined table: the records are found by the column of the join (the records of some customers)
+        foreach (['join', 'leftJoin'] as $join) {
+            [$plain, $hinted] = $summary('day', 'qty');
+            $on = getDBTableName($table) . '.' . PhysicalNaming::stagingColumn($c['qty']);
+            foreach ([$plain, $hinted] as $query) {
+                $query->{$join}('custom_tables as joined_x', 'joined_x.id', '=', $on);
+            }
+            // only looked up for a record that is read anyway
+            $this->assertSame([$deletedAt, $indexOf('day'), $indexOf('qty')], explode(',', $hint($hinted)), $join);
+            foreach ([$plain, $hinted] as $query) {
+                $query->join('custom_columns as joined_y', 'joined_y.custom_table_id', '=', 'joined_x.id')->where('joined_y.id', '>', 0);
+            }
+            $this->assertSame([$deletedAt, $indexOf('day')], explode(',', $hint($hinted)), "$join, by the next join");
+            $this->assertSame($rows($plain), $rows($hinted));
+        }
+
+        // a hint of a plugin that names one index only is never emptied
+        $own = $table->getValueQuery()->getQuery()->where($day, '>=', '2000-01-01')->ignoreIndex(PhysicalNaming::stagingIndex($c['day']));
+        $this->assertStringContainsString('ignore index (' . $indexOf('day') . ')', strtolower($own->toSql()));
+
+        // the group and the sum are one column: read from its index alone
+        [$plain, $hinted] = $summary('qty', 'qty');
+        $this->assertSame([$deletedAt], explode(',', $hint($hinted)));
+        $this->assertSame($rows($plain), $rows($hinted));
+    }
+
+    public function testASummaryOfAJsonTableIsReadAsBefore(): void
+    {
+        $table = CustomTable::getEloquent(\Exceedone\Exment\Tests\TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        if (!\Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->isJson()) {
+            $this->markTestSkipped('the table of the test data is not JSON');
+        }
+        $view = \Exceedone\Exment\Model\CustomView::query()->where('custom_table_id', $table->id)->where('view_kind_type', ViewKindType::AGGREGATE)->firstOrFail();
+        $this->assertSame([], \Exceedone\Exment\Services\Search\SummaryIndexHint::indexesOfTheSummary($table, $view));
+    }
 }
