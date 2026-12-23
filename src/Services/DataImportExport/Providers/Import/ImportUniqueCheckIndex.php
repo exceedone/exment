@@ -61,17 +61,17 @@ class ImportUniqueCheckIndex
      * @param mixed $input current row values
      * @param int|string|null $currentKey line number of the current row (excluded from the siblings)
      * @param callable $scan receives iterable siblings, returns [bool $is_duplicate, array $column_keys] (the legacy scan)
-     * @param (\Closure(string, mixed): ?string)|null $form a date written in another way as a save stores it (the scan compares it so too)
+     * @param array<string, \Closure(mixed): mixed> $forms value name => the form the scan compares its values in too
      * @return array{0: bool, 1: array<int, mixed>}
      */
-    public function findDuplicate(array $names, $input, $currentKey, callable $scan, ?\Closure $form = null): array
+    public function findDuplicate(array $names, $input, $currentKey, callable $scan, array $forms = []): array
     {
         if (count($names) === 0) {
             return $scan([]);
         }
 
-        $index = $this->getIndex($names, $form);
-        $tuple = $index === false ? null : static::tupleOf($names, $input, $form);
+        $index = $this->getIndex($names, $forms);
+        $tuple = $index === false ? null : static::tupleOf($names, $input, $forms);
         if ($tuple === null) {
             return $scan($this->siblings($currentKey));
         }
@@ -118,26 +118,28 @@ class ImportUniqueCheckIndex
 
     /**
      * @param array<int, string> $names
+     * @param array<string, \Closure(mixed): mixed> $forms
      * @return array<string, array<int, int|string>>|false
      */
-    protected function getIndex(array $names, ?\Closure $form = null)
+    protected function getIndex(array $names, array $forms = [])
     {
         $signature = implode("\x1f", $names);
         if (!array_key_exists($signature, $this->indexes)) {
-            $this->indexes[$signature] = $this->buildIndex($names, $form);
+            $this->indexes[$signature] = $this->buildIndex($names, $forms);
         }
         return $this->indexes[$signature];
     }
 
     /**
      * @param array<int, string> $names
+     * @param array<string, \Closure(mixed): mixed> $forms
      * @return array<string, array<int, int|string>>|false
      */
-    protected function buildIndex(array $names, ?\Closure $form = null)
+    protected function buildIndex(array $names, array $forms = [])
     {
         $map = [];
         foreach ($this->rows as $key => $row) {
-            $tuple = static::tupleOf($names, $row, $form);
+            $tuple = static::tupleOf($names, $row, $forms);
             if ($tuple === null) {
                 return false;
             }
@@ -157,20 +159,16 @@ class ImportUniqueCheckIndex
     /**
      * @param array<int, string> $names
      * @param mixed $values
+     * @param array<string, \Closure(mixed): mixed> $forms
      * @return array{0: string, 1: bool}|null [tuple key, has any non-null value]. null if any value is not safely comparable.
      */
-    protected static function tupleOf(array $names, $values, ?\Closure $form = null): ?array
+    protected static function tupleOf(array $names, $values, array $forms = []): ?array
     {
         $parts = [];
         $hasValue = false;
         foreach ($names as $name) {
             $value = array_get($values, $name);
-            $stored = $form === null ? null : $form($name, $value);
-            if ($stored !== null && is_numeric($value)) {
-                // 20260112 is a number too: the scan
-                return null;
-            }
-            $canonical = static::canonicalize($stored ?? $value);
+            $canonical = static::canonicalize(isset($forms[$name]) ? $forms[$name]($value) : $value);
             if ($canonical === false) {
                 return null;
             }

@@ -25,7 +25,6 @@ namespace Exceedone\Exment\Facades;
  * @method static array<mixed> pretend(\Closure $callback)
 
  * @method static string getDatabaseDriverName();
- * @method static bool canConnection();
  * @method static bool isUseUnicodeMultipleColumn();
  * @method static bool isSqlServer();
  * @method static bool checkBackup();
@@ -42,4 +41,41 @@ namespace Exceedone\Exment\Facades;
  */
 class ExmentDBFacade extends \Illuminate\Support\Facades\DB
 {
+    /** The drivers of the connections Exment makes with its own classes (ExmentServiceProvider::bootDatabase). */
+    public const DRIVERS = ['mysql', 'mariadb', 'sqlsrv'];
+
+    /**
+     * Whether the default connection is one of Exment's classes (MySQL, MariaDB, SQL Server), whatever its name.
+     * Not for another driver, as the sqlite of the .env of a new Laravel project before the database is set.
+     */
+    public static function isExmentConnection(): bool
+    {
+        try {
+            $connection = static::connection();
+        } catch (\Throwable $e) {
+            return false;
+        }
+        return $connection instanceof \Exceedone\Exment\Database\ConnectionInterface && method_exists($connection, 'canConnection');
+    }
+
+    /**
+     * Whether the database can be reached. A connection that is not one of Exment's classes (another driver, as
+     * sqlite) cannot be used by Exment: false, never an error (the boot, package:discover, a command).
+     */
+    public static function canConnection(): bool
+    {
+        if (!static::isExmentConnection()) {
+            return false;
+        }
+        $connection = static::connection();
+        return method_exists($connection, 'canConnection') && boolval($connection->canConnection());
+    }
+
+    /** The driver of the default connection as the config says it (for a message), or null. */
+    public static function configuredDriver(): ?string
+    {
+        $default = config('database.default');
+        $driver = is_string($default) ? config("database.connections.{$default}.driver") : null;
+        return is_string($driver) ? $driver : null;
+    }
 }
