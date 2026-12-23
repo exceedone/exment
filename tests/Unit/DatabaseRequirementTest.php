@@ -51,7 +51,8 @@ class DatabaseRequirementTest extends UnitTestBase
     {
         $this->assertNull(DatabaseRequirement::prefixRefused());
         $connection = strval(config('database.default'));
-        config(["database.connections.{$connection}.prefix" => 'ex_']);
+        // the connection of MariaDB is a copy of the one of MySQL (Initialize), made again with each command
+        config(["database.connections.{$connection}.prefix" => 'ex_', 'database.connections.mysql.prefix' => 'ex_']);
         $message = DatabaseRequirement::prefixRefused($connection);
         $this->assertNotNull($message);
         $this->assertStringContainsString('ex_', $message);
