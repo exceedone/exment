@@ -91,6 +91,13 @@ on:
         options:
           - '8.4'
           - '8.0'
+      form:
+        description: 'physonly-unit and physonly-feature: the tables without the JSON copy (1), or in typed columns WITH the copy, as a converted table (copy); copy leaves the storage jobs out'
+        type: choice
+        default: '1'
+        options:
+          - '1'
+          - copy
       ref:
         description: 'the commit or branch of Exment to test, with this workflow file (empty: the branch chosen above)'
         type: string
@@ -158,6 +165,7 @@ jobs:
           FULL: ${{ github.event_name != 'pull_request' }}
           # workflow_dispatch: only the jobs of one database (mysql, mariadb); empty or both: all of them
           DATABASE: ${{ inputs.database || '' }}
+          FORM: ${{ inputs.form || '' }}
           # the other versions of PHP of the whole matrix (unit and feature, MySQL), and those
           # that do not block (their failure is shown, the run stays green): 8.0 runs on PHP 8.3 to
           # 8.5; 8.5 does not block until the dependencies of 8.0 (Laravel 13) are in
@@ -286,6 +294,8 @@ jobs:
                       add(v, v, 'mysql', test, v in optional)
           if scope == 'storage':
               jobs = [j for j in jobs if 'storage-' in j['test'] and not j['test'].startswith('fresh-')]
+          if os.environ.get('FORM') == 'copy':
+              jobs = [j for j in jobs if j['test'].startswith(('physonly-unit', 'physonly-feature'))]
           database = os.environ.get('DATABASE') or 'both'
           if database != 'both':
               jobs = [j for j in jobs if j['db'] == database]
@@ -566,7 +576,7 @@ jobs:
           docker compose -f docker-compose.yml exec -T \
             ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
             -e STORAGE_TEST_DUMP="$dump" \
-            ${{ inputs.scope == 'storage' && '-e STORAGE_TEST_SKIP= -e W4_MYSQL_DIR=/usr/bin' || '' }} \
+            ${{ (inputs.scope == 'storage' || inputs.scope == 'full') && '-e STORAGE_TEST_SKIP= -e W4_MYSQL_DIR=/usr/bin' || '' }} \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
             php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$parts" 2>&1 | tee "$RUNNER_TEMP/storage.log"
@@ -586,7 +596,7 @@ jobs:
           set -o pipefail
           suite="${{ matrix.test }}"; suite="${suite#physonly-}"
           # physonly-unit: every table of the tests and of the test data is physical only
-          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
+          physonly="${{ startsWith(matrix.test, 'physonly-') && (inputs.form || '1') || '' }}"
           docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run "exment:test:$suite" 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
@@ -605,7 +615,7 @@ jobs:
           # physonly-feature-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY), the test
           # data of exment:inittest too; the system tables keep the copy in 8.0.0 (1: the gate; all, by hand: the system
           # tables too, to find their readers for 8.0.x)
-          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
+          physonly="${{ startsWith(matrix.test, 'physonly-') && (inputs.form || '1') || '' }}"
           # written by the runner to its temp folder, then into the container (exment-boilerplate
           # belongs to the container's user after composer install)
           cat > "$RUNNER_TEMP/ci-feature-part.php" <<'EOF'
@@ -658,7 +668,7 @@ jobs:
           CHANGED_TESTS: ${{ matrix.files }}
         run: |
           set -o pipefail
-          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
+          physonly="${{ startsWith(matrix.test, 'physonly-') && (inputs.form || '1') || '' }}"
           cat > "$RUNNER_TEMP/ci-changed-part.php" <<'EOF'
           <?php
           // php ci-changed-part.php FILE...: phpunit-part.xml, phpunit.xml with these files of exment (tests/...)
