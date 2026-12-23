@@ -391,6 +391,7 @@ return [
         'email_multiline' => '包含不是电子邮件地址的行。',
         'duplicate_relation' => '该表已关联。',
         'filename_not_allow' => ':attribute 中使用了禁止的字符。请更改文件名后重试。',
+        'file_not_received' => '未收到“:name”的文件，因此没有保存。单个文件最大为 :size。请检查文件后重新选择。',
         'not_match' => ':attribute1 的值与 :attribute2 的值不一致。',
         'not_notmatch' => ':attribute1 与 :attribute2 的值必须不同。',
         'not_gt' => ':attribute1 的值必须大于 :attribute2 的值。',

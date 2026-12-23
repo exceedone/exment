@@ -391,6 +391,7 @@ return [
         'email_multiline' => 'Có dòng không phải là địa chỉ email.',
         'duplicate_relation' => 'Bảng này đã được liên kết.',
         'filename_not_allow' => ':attribute có chứa ký tự không được phép. Vui lòng đổi tên tệp và thử lại.',
+        'file_not_received' => 'Chưa lưu gì vì không nhận được tệp của ":name". Mỗi tệp tối đa :size. Vui lòng kiểm tra tệp và chọn lại.',
         'not_match' => 'Giá trị của :attribute1 và giá trị của :attribute2 không khớp nhau.',
         'not_notmatch' => ':attribute1 và :attribute2 phải có giá trị khác nhau.',
         'not_gt' => 'Giá trị của :attribute1 phải lớn hơn giá trị của :attribute2.',
