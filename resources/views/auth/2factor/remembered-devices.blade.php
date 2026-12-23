@@ -25,7 +25,7 @@
     </table>
     </div>
     @if(count($devices) > 0)
-    <form action="{{ $action }}" method="post" onsubmit="return confirm(@json(exmtrans('2factor.message.devices_clear_confirm')));">
+    <form action="{{ $action }}" method="post" data-confirm="{{ exmtrans('2factor.message.devices_clear_confirm') }}" onsubmit="return confirm(this.dataset.confirm);">
         <input type="hidden" name="_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-sm btn-warning"><i class="fa fa-eraser"></i> {{ exmtrans('2factor.devices_clear') }}</button>
     </form>
