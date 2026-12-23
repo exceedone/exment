@@ -24,6 +24,9 @@ class ColumnConverter
     /** Rows (or revisions) in one part. */
     public const CHUNK = 500;
 
+    /** The texts of revisions written in one transaction (bytes): long ones are written in more than one. */
+    protected const WRITE_BYTES = 8 * 1024 * 1024;
+
     /**
      * Convert one part.
      *
@@ -64,22 +67,45 @@ class ColumnConverter
         }
 
         $types = static::revisionTypes($table);
+        $select = ['id', 'old_value', 'new_value'];
+        $convert = function (\stdClass $revision, array &$result) use ($column, $encrypt, $onlyPlain): array {
+            /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result */
+            return array_filter([
+                'old_value' => static::convertJson($revision->old_value, $column, $encrypt, $result, $onlyPlain),
+                'new_value' => static::convertJson($revision->new_value, $column, $encrypt, $result, $onlyPlain),
+            ], fn ($json) => $json !== null);
+        };
         $revisions = \DB::table('revisions')->whereIn('revisionable_type', $types)->where('key', 'value')
-            ->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'old_value', 'new_value']);
+            ->where('id', '>', $after)->orderBy('id')->limit($limit)->get($select);
+        $result['done'] = count($revisions) < $limit;
+        $writes = [];
+        $bytes = 0;
         foreach ($revisions as $revision) {
             $result['after'] = intval($revision->id);
-            $update = [];
-            foreach (['old_value', 'new_value'] as $field) {
-                $json = static::convertJson($revision->{$field}, $column, $encrypt, $result, $onlyPlain);
-                if (isset($json)) {
-                    $update[$field] = $json;
+            if (count($convert($revision, $result)) > 0) {
+                $length = strlen(strval($revision->old_value)) + strlen(strval($revision->new_value));
+                if (count($writes) === 0 || $bytes + $length > static::WRITE_BYTES) {
+                    $writes[] = [];
+                    $bytes = 0;
                 }
-            }
-            if (count($update) > 0) {
-                \DB::table('revisions')->where('id', $revision->id)->update($update);
+                $writes[count($writes) - 1][] = intval($revision->id);
+                $bytes += $length;
             }
         }
-        $result['done'] = count($revisions) < $limit;
+        unset($revisions, $revision);
+        foreach ($writes as $ids) {
+            // in one transaction (a commit for each one is slow), locked and read again as the rows are: one that was
+            // changed since it was read is converted as it is now, one that was deleted is not there
+            static::again(fn () => \DB::transaction(function () use ($select, $ids, $convert) {
+                $counted = ['phase' => self::PHASE_REVISIONS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+                foreach (\DB::table('revisions')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $revision) {
+                    $update = $convert($revision, $counted);
+                    if (count($update) > 0) {
+                        \DB::table('revisions')->where('id', $revision->id)->update($update);
+                    }
+                }
+            }));
+        }
         return $result;
     }
 
