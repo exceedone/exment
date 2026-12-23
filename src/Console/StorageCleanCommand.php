@@ -7,6 +7,7 @@ use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\FilledCells;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\Projection;
@@ -23,6 +24,7 @@ use Exceedone\Exment\Services\Storage\TextCollationCheck;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\Console\Input\StreamableInputInterface;
 
 /**
  * Takes the JSON copy of the single-valued columns out of the rows of tables that read their typed columns
@@ -42,7 +44,11 @@ use Illuminate\Support\Facades\Log;
  *  4. cleanup: a new verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
  *     command is run again and goes on), finishCleanup. --rehydrate: startRehydrate, the rehydrate run,
  *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it);
- *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1).
+ *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1), with the rows whose
+ *     values were there before and are empty now (a process that knew the table as it was before can empty them; a user
+ *     can too, so: to be looked at), and the rows with a value in the JSON alone, which the screens do not show.
+ * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --force and
+ * without a terminal (cron, a job) nothing is asked: the same is printed.
  * A run that finds rows whose JSON says something else than their typed columns (written around Exment) leaves them
  * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
  * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason; each differing
@@ -129,12 +135,15 @@ class StorageCleanCommand extends Command
             $this->info('no table to ' . ($rehydrate ? 'rehydrate' : 'clean'));
             return 0;
         }
-        if (!$dryRun && !boolval($this->option('force')) && $this->input->isInteractive()
-            && !$this->confirm('No plugin, script or SQL outside Exment writes `value` of ' . implode(', ', array_map(function ($t) {
+        if (!$dryRun) {
+            $names = implode(', ', array_map(function ($t) {
                 return $t->table_name;
-            }, $tables)) . ' while this runs, and a backup of the database was taken. Go on?', false)) {
-            $this->info('nothing changed');
-            return 1;
+            }, $tables));
+            $this->warn(exmtrans('storage_conversion.clean_before', ['tables' => $names]));
+            if (!boolval($this->option('force')) && $this->hasTerminal() && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
+                $this->info('nothing changed');
+                return 1;
+            }
         }
 
         $action = $dryRun ? 'dry run' : ($rehydrate ? 'rehydrated' : 'cleaned');
@@ -168,7 +177,23 @@ class StorageCleanCommand extends Command
             $failed++;
             $this->error("  {$name}: NOT {$action} (now {$state}): {$reason}");
         }
+        if (!$dryRun) {
+            $this->line('');
+            $this->warn(exmtrans('storage_conversion.clean_after'));
+        }
         return $failed > 0 ? 1 : 0;
+    }
+
+    /** Whether somebody can answer: a terminal, or an input a program gives. Without it (cron, a job) nothing is asked. */
+    private function hasTerminal(): bool
+    {
+        if (!$this->input->isInteractive()) {
+            return false;
+        }
+        if ($this->input instanceof StreamableInputInterface && $this->input->getStream() !== null) {
+            return true;
+        }
+        return defined('STDIN') && stream_isatty(STDIN);
     }
 
     /**
@@ -247,7 +272,8 @@ class StorageCleanCommand extends Command
             $this->line('  --rows: only the rows ' . implode(', ', $rows) . ' are repaired; the others are left as they are');
         }
 
-        $before = static::snapshot($table);
+        $cells = new FilledCells($table->custom_columns_cache->pluck('column_name')->map(fn ($name) => strval($name))->all());
+        $before = static::snapshot($table, $cells);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
             if (!$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ) {
@@ -283,7 +309,8 @@ class StorageCleanCommand extends Command
                     [$repairedRows, $takenFromJson] = $this->repairCells($table);
                     if ($repairedRows > 0) {
                         // the repair must not change what Exment shows: compared with the snapshot taken before it
-                        $repaired = static::snapshot(self::fresh($table));
+                        $cellsRepaired = $cells->again();
+                        $repaired = static::snapshot(self::fresh($table), $cellsRepaired);
                         $this->printSnapshot('after the repair', $repaired);
                         $differences = static::compare($before, $repaired);
                         if ($takenFromJson > 0) {
@@ -291,6 +318,7 @@ class StorageCleanCommand extends Command
                             // was checked as it was written); the cleanup must leave the new values as they are
                             $this->line("  --take=json changed what Exment shows in {$takenFromJson} cell(s) listed above: the snapshot after the repair is the reference of the cleanup");
                             $before = $repaired;
+                            $cells = $cellsRepaired;
                         } elseif (count($differences) > 0) {
                             return 'the repair changed what Exment shows (' . implode(', ', $differences) . '); nothing was cleaned (the table stays physical_read): restore the backup of the rows';
                         }
@@ -311,12 +339,28 @@ class StorageCleanCommand extends Command
             $this->line('  state: cleaned');
         }
 
-        $after = static::snapshot(self::fresh($table));
+        $cellsAfter = $cells->again();
+        $jsonOnly = [];
+        $after = static::snapshot(self::fresh($table), $cellsAfter, $jsonOnly);
         $this->printSnapshot('after', $after);
         $differences = static::compare($before, $after);
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after, 'differences' => $differences]);
-        if (count($differences) > 0) {
-            return 'the snapshots differ: ' . implode(', ', $differences) . ($rehydrate ? '' : ' (write the copy back with --rehydrate, or restore the backup)');
+        $emptied = $cells->emptiedIn($cellsAfter);
+        $this->printRows($table, 'storage_conversion.clean_emptied', $emptied);
+        // on the way back the JSON is meant to hold them
+        $jsonOnly = $rehydrate ? [] : $jsonOnly;
+        $this->printRows($table, 'storage_conversion.clean_json_only', $jsonOnly);
+        if (count($differences) > 0 || count($jsonOnly) > 0) {
+            $reasons = count($differences) > 0 ? ['the snapshots differ: ' . implode(', ', $differences)] : [];
+            if (count($emptied) > 0) {
+                $reasons[] = count($emptied) . ' row(s) had values before and are empty there now (listed above, please check them)';
+            } elseif (count($differences) > 0) {
+                $reasons[] = 'no value of before is empty now (records saved, added or deleted by others while this ran make a difference too)';
+            }
+            if (count($jsonOnly) > 0) {
+                $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them)';
+            }
+            return implode('; ', $reasons) . ($rehydrate ? '' : ' (write the copy back with --rehydrate, or restore the backup)');
         }
         $this->info('  the snapshots are the same: done');
         return null;
@@ -543,20 +587,28 @@ class StorageCleanCommand extends Command
      * row (in the order of the ids, read without the model) and the checksum of the values of the first MODEL_ROWS rows
      * read through the model.
      *
+     * @param FilledCells|null $cells gets which cells hold a value
+     * @param array<int, array<int, string>>|null $jsonKeys gets the rows with a key of a typed column in the JSON
      * @return array{rows: int, deleted: int, checksum: string, model_rows: int, model_checksum: string}
      */
-    public static function snapshot(CustomTable $table): array
+    public static function snapshot(CustomTable $table, ?FilledCells $cells = null, ?array &$jsonKeys = null): array
     {
+        $typed = [];
         $db = getDBTableName($table);
         $select = ['id', 'value', PhysicalNaming::VALUE_ORIGINAL];
-        foreach (Projection::plan($table) as [$pcol]) {
+        foreach (Projection::plan($table) as [$pcol, $name]) {
             $select[] = $pcol;
+            $typed[$name] = true;
         }
         $hash = hash_init('sha256');
         $rows = 0;
-        DB::table($db)->select($select)->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $hash, &$rows) {
+        DB::table($db)->select($select)->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $hash, &$rows, $cells, $typed, &$jsonKeys) {
             foreach ($chunk as $row) {
                 $public = PublicValueResolver::publicOfStored($table, (array)$row) ?? [];
+                $cells?->add(intval($row->id), $public);
+                if ($jsonKeys !== null && count($keys = array_intersect_key(Projection::decode($row->value) ?? [], $typed)) > 0) {
+                    $jsonKeys[intval($row->id)] = array_map('strval', array_keys($keys));
+                }
                 ksort($public);
                 hash_update($hash, $row->id . "\t" . json_encode($public, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
                 $rows++;
@@ -604,6 +656,28 @@ class StorageCleanCommand extends Command
     {
         $this->line("  snapshot {$when}: rows {$snapshot['rows']} (deleted {$snapshot['deleted']}), public values sha256 {$snapshot['checksum']}, "
             . "first {$snapshot['model_rows']} rows through the model sha256 {$snapshot['model_checksum']}");
+    }
+
+    /**
+     * The rows to look at, with their columns and when they were saved last.
+     *
+     * @param array<int, array<int, string>> $rows id => column names
+     */
+    private function printRows(CustomTable $table, string $message, array $rows): void
+    {
+        if (count($rows) === 0) {
+            return;
+        }
+        $this->error('  ' . exmtrans($message, ['count' => count($rows)]));
+        $listed = array_slice($rows, 0, self::LISTED_CELLS, true);
+        $saved = DB::table(getDBTableName($table))->whereIn('id', array_keys($listed))->pluck('updated_at', 'id');
+        foreach ($listed as $id => $columns) {
+            $this->line("    id {$id}: " . implode(', ', $columns) . ' (updated_at ' . strval($saved[$id] ?? '-') . ')');
+        }
+        if (count($rows) > count($listed)) {
+            $this->line('    ... ' . (count($rows) - count($listed)) . ' more');
+        }
+        Log::warning('storage: exment:storage-clean, rows to check', ['table_id' => $table->id, 'why' => $message, 'count' => count($rows), 'rows' => $listed]);
     }
 
     /** The table read again (its storage state changed: the cached model holds the old one). */

@@ -705,6 +705,94 @@ class StorageCleanupTest extends ApiTestBase
         return $code;
     }
 
+    /** Something writes while the command runs: the rows are named, and the exit code says it. */
+    public function testRowsEmptiedWhileItRunsAreNamed(): void
+    {
+        $table = $this->physicalTable('hyb_clw_');
+        $ids = $this->seedRows($table);
+        $db = getDBTableName($table);
+        $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($table->table_name)->custom_columns_cache->firstWhere('column_name', 'text'));
+        $done = false;
+        DB::listen(function ($query) use (&$done, $db, $pcol, $ids) {
+            if ($done || !str_contains($query->sql, 'custom_table_storage_transitions') || !in_array(StorageState::CLEANED, $query->bindings, true)) {
+                return;
+            }
+            $done = true;
+            DB::table($db)->where('id', $ids[1])->update([$pcol => null]);
+            DB::statement("update `{$db}` set `value` = json_set(`value`, '$.text', 'around Exment') where `id` = ?", [$ids[2]]);
+            DB::table($db)->where('id', $ids[3])->update([$pcol => 'another value']);
+        });
+        $this->assertSame(1, $this->clean($table->table_name), $this->commandOutput);
+        $this->assertTrue($done);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_emptied', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_json_only', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[2]}: text (updated_at", $this->commandOutput);
+        $this->assertStringNotContainsString("id {$ids[3]}: ", $this->commandOutput, 'a value changed by somebody is not empty');
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_after'), $this->commandOutput);
+    }
+
+    /** Records saved by others meanwhile: a difference as before, and no row is named. */
+    public function testRowsSavedWhileItRunsAreNotNamed(): void
+    {
+        $table = $this->physicalTable('hyb_clo_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $done = false;
+        DB::listen(function ($query) use (&$done, $name, $ids) {
+            if ($done || !str_contains($query->sql, 'custom_table_storage_transitions') || !in_array(StorageState::CLEANED, $query->bindings, true)) {
+                return;
+            }
+            $done = true;
+            $row = getModelName(CustomTable::getEloquent($name))::find($ids[0]);
+            $row->setValue(['text' => 'changed by a user'])->save();
+        });
+        $this->assertSame(1, $this->clean($name), $this->commandOutput);
+        $this->assertStringContainsString('no value of before is empty now', $this->commandOutput);
+        $this->assertStringNotContainsString('    id ', $this->commandOutput);
+    }
+
+    /** It asks at a terminal only; without one it prints the same and goes on. */
+    public function testTheQuestionBeforeItStarts(): void
+    {
+        $table = $this->physicalTable('hyb_clq_');
+        $this->seedRows($table);
+        $ask = exmtrans('storage_conversion.clean_before_ask');
+        $notice = exmtrans('storage_conversion.clean_before', ['tables' => $table->table_name]);
+        $run = function (?string $answer, array $options = []) use ($table): array {
+            $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'exment:storage-clean', 'table' => $table->table_name] + $options);
+            if ($answer !== null) {
+                $stream = fopen('php://memory', 'r+');
+                fwrite($stream, $answer . PHP_EOL);
+                rewind($stream);
+                $input->setStream($stream);
+            }
+            $output = new \Symfony\Component\Console\Output\BufferedOutput();
+            $code = app(\Illuminate\Contracts\Console\Kernel::class)->handle($input, $output);
+            return [$code, preg_replace('/\s+/u', '', $output->fetch())];
+        };
+        $has = fn (string $text, string $output): bool => str_contains($output, preg_replace('/\s+/u', '', $text));
+
+        [$code, $output] = $run('no');
+        $this->assertSame(1, $code);
+        $this->assertTrue($has($ask, $output) && $has($notice, $output), $output);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+
+        [$code, $output] = $run('yes');
+        $this->assertSame(0, $code, $output);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+
+        // --force: no question, the notice
+        [$code, $output] = $run('no', ['--rehydrate' => true, '--force' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
+
+        // an automatic run: nobody answers
+        [$code, $output] = $run(null, ['--no-interaction' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
+    }
+
     /**
      * Five rows: values a typed column cannot give back as written, a value longer than its typed column, a key that is
      * not a column, and a deleted row (the last).
