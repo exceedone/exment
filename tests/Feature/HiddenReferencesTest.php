@@ -286,7 +286,16 @@ class HiddenReferencesTest extends FeatureTestBase
             $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
             return CustomOperation::findOrFail($operation->id);
         };
-        $this->assertTrue($button(CopyColumnType::INPUT, null)->execute($this->fresh($table->table_name), $ids, ['many' => [$b]]));
+        $input = $button(CopyColumnType::INPUT, null);
+        $dialog = fn ($id): string => strval($this->get(admin_url("data/{$table->table_name}/operationModal") . '?' . http_build_query(['suuid' => $input->suuid, 'id' => $id]),
+            ['X-Requested-With' => 'XMLHttpRequest'])->assertOk()->json('body'));
+        $line = fn (int $count): string => esc_html(exmtrans('custom_value.help.hidden_references', ['count' => $count]));
+        $this->assertStringContainsString($line(2), $dialog($ids), 'the hidden ones of both records');
+        $this->assertStringContainsString($line(1), $dialog($first->id));
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertStringNotContainsString($line(2), $dialog($ids), 'who sees them is told nothing');
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertTrue($input->execute($this->fresh($table->table_name), $ids, ['many' => [$b]]));
         $this->assertSame([$x, $b], $this->stored($table->table_name, $first)[0]);
         $this->assertSame([$y, $b], $this->stored($table->table_name, $second)[0]);
         $operation = $button(CopyColumnType::DEFAULT, $a);
