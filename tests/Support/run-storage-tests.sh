@@ -54,7 +54,7 @@ if [ "$SHARD_COUNT" -lt 1 ] || [ "$SHARD_INDEX" -lt 1 ] || [ "$SHARD_INDEX" -gt 
 fi
 
 TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
-FILTER=${STORAGE_TEST_FILTER:-}
+FILTER=StorageLongProcessTest # survey: this file only
 DUMP=${STORAGE_TEST_DUMP:-}
 SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
 ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest StorageSqlServerIndexWarningPageTest}
@@ -185,7 +185,7 @@ for file in $FILES; do
 
     ran=$((ran + 1))
     # (night survey) every data set of this test by its name: it has to run, not to skip
-    named=; unset LONG_ALL; [ "$name" != StorageLongProcessTest ] || { named="--testdox-text $LOG/$name.names"; export LONG_ALL=1; }
+    named=; unset LONG_ALL; [ "$name" != StorageLongProcessTest ] || { named="--testdox-text $LOG/$name.names"; }
     php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never $named >"$LOG/$name.out" 2>&1
     took="($(( $(date +%s) - started )) s, of which the database $init_took s)"
     # PHPUnit 11 prints "OK (n tests, ...)", or "OK, but ..." / "Tests: ..." with FAILURES!, ERRORS! or warnings.
@@ -197,7 +197,7 @@ for file in $FILES; do
     elif grep -qE '^(FAILURES!|ERRORS!)' "$LOG/$name.out" || grep -qE '^(There w(as|ere) [0-9]+ (failure|error|risky))' "$LOG/$name.out"; then
         echo "FAIL   $name: $(grep -E '^Tests: ' "$LOG/$name.out" | tail -1) $took"
         # the failures with their message and line (the log stays on the runner only)
-        sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | head -80
+        sed -n '/^There w\(as\|ere\) [0-9]* \(failure\|error\|risky\)/,/^\(FAILURES!\|ERRORS!\)/p' "$LOG/$name.out" | grep -v '/vendor/' | cut -c1-700 | head -600
         failed=$((failed + 1))
     else
         summary=$(grep -E '^(OK|Tests: )' "$LOG/$name.out" | tail -1)
@@ -215,7 +215,7 @@ for file in $FILES; do
     fi
     # what a test measured on this database (lines "FACT ..." on its standard error), shown pass or fail
     grep -E '^FACT ' "$LOG/$name.out" | head -40 || true
-    [ ! -s "$LOG/$name.names" ] || { echo "NAMES of $name:"; grep -iE 'value is lost' "$LOG/$name.names" || echo "NAMES none"; }
+    [ ! -s "$LOG/$name.names" ] || { echo "NAMES of $name:"; cat "$LOG/$name.names" || echo "NAMES none"; }
 done
 
 echo "files run: $ran, failed: $failed, $(( ($(date +%s) - all_started) / 60 )) min (logs: $LOG)"
