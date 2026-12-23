@@ -60,7 +60,7 @@ class ByoAiRecordController extends AdminControllerBase
                 fputcsv($out, array_map(fn ($value) => AiRecords::csvCell($value), array_values($line)), ',', '"', '');
             }
             fclose($out);
-        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, $name, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store']);
     }
 
     protected function allow(): void

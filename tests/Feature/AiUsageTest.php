@@ -192,6 +192,7 @@ class AiUsageTest extends ApiTestBase
             ->assertSee(Carbon::today()->format('Y-m-d'));
         $csv = $this->get(admin_urls_query('ai_usage', 'export.csv', ['month' => Carbon::today()->format('Y-m')]));
         $csv->assertOk();
+        $this->assertStringContainsString('no-store', strval($csv->headers->get('Cache-Control')), 'not kept by a browser or a proxy');
         $text = $csv->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBFday,ai_worker,user_id,channel,client,table,calls,rows_sent", $text);
         $this->assertStringContainsString(',' . AiSent::CHANNEL_MCP . ',', $text);
