@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\CustomValueModelScope;
+use Illuminate\Support\Facades\DB;
 
 class DefaultTableProvider extends ProviderBase
 {
@@ -234,6 +235,31 @@ class DefaultTableProvider extends ProviderBase
     public function idOfRecord($id)
     {
         return is_scalar($id) ? ($this->idsOfRecords[static::idKey($id)] ?? $id) : $id;
+    }
+
+    /**
+     * The new rows whose ID is another record's, also one in the trash, or that of a row before. Saved, the first of them
+     * would stop the import, with the rows before it saved: child rows that name it would be child rows of that record.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, string>
+     */
+    public function takenIdErrors(array $rows): array
+    {
+        $new = array_filter(array_map(fn ($row) => $row['model']->exists ? 0 : intval(array_get($row['data'], 'id')), $rows));
+        $taken = [];
+        foreach (array_chunk($new, 1000) as $ids) {
+            $taken += DB::table(getDBTableName($this->custom_table))->whereIn('id', $ids)->pluck('deleted_at', 'id')->all();
+        }
+        $errors = [];
+        foreach ($new as $index => $id) {
+            if (array_key_exists($id, $taken)) {
+                $message = is_null($taken[$id]) ? 'id_taken' : 'id_taken_in_trash';
+                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $index + 1, exmtrans("custom_value.import.message.$message"));
+            }
+            $taken += [$id => null];
+        }
+        return $errors;
     }
 
     /**

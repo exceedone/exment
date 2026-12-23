@@ -5290,6 +5290,8 @@ IP 地址: :ip
                 'user_org_not_exists' => '指定的%s不存在。',
                 'id_of_file_not_used' => '有 :count 条数据未使用文件中的 ID 和 SUUID，而是更新了通过主键找到的数据。',
                 'child_id_of_another' => '此明细的 ID 属于其他明细。如需作为新明细添加，请将明细的 ID 列留空（再次导入同一文件会产生重复）。',
+                'id_taken' => '此 ID 已被其他数据使用（包括此文件中的其他行）。如需作为新数据添加，请将 ID 列留空。',
+                'id_taken_in_trash' => '此 ID 已被回收站中的数据使用。如需作为新数据添加，请将 ID 列留空。',
             ],
         ],
         'sendmail' => [

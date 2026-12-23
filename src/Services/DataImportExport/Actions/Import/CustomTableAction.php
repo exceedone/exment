@@ -115,9 +115,10 @@ class CustomTableAction implements ActionInterface
 
                 // validate data
                 list($data_import, $error_data) = $provider->validateImportData($dataObject);
+                $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $error_data ?? []);
 
                 // if has error data, return error data
-                if (is_array($error_data) && count($error_data) > 0) {
+                if (count($error_data) > 0) {
                     $error_msg = [];
                     if ($table_import_cnt > 0) {
                         $messages[] = $table_name.':'.$table_import_cnt;
@@ -238,7 +239,7 @@ class CustomTableAction implements ActionInterface
 
             // validate data
             list($data_import, $error_data) = $provider->validateImportData($dataObject);
-            $error_data = array_merge($child_errors, $error_data ?? []);
+            $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $child_errors, $error_data ?? []);
 
             // if has error data, return error data
             if (count($error_data) > 0) {
@@ -349,6 +350,16 @@ class CustomTableAction implements ActionInterface
         }
         unset($row);
         return $dataObject;
+    }
+
+    /**
+     * @param mixed $provider
+     * @param array<int, mixed> $rows
+     * @return array<int, string>
+     */
+    private function takenIdErrors($provider, array $rows): array
+    {
+        return $provider instanceof Import\DefaultTableProvider ? $provider->takenIdErrors($rows) : [];
     }
 
     /**

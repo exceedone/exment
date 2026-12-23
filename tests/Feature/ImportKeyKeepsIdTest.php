@@ -296,7 +296,9 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $before = [$this->records(), $this->parents()];
         foreach ($refused as $case => [$parents, $rows, $setting]) {
             $error = $this->importError([$type => $parents, $this->child->table_name => $rows] + $setting);
-            $this->assertStringContainsString(exmtrans('custom_value.import.message.child_id_of_another'), $error, "$kind, $case");
+            // the check of the sheet of the parents comes first
+            $message = in_array($case, ['a new parent whose ID is taken', 'a new parent, and the ID is that of the present one'], true) ? 'id_taken' : 'child_id_of_another';
+            $this->assertStringContainsString(exmtrans("custom_value.import.message.$message"), $error, "$kind, $case");
             $this->assertSame($before, [$this->records(), $this->parents()], "$kind, $case: nothing is saved");
         }
 
@@ -467,6 +469,58 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $content = strval(file_get_contents($path));
         @unlink($path);
         return UploadedFile::fake()->createWithContent($this->main->table_name . ".$format", $content);
+    }
+
+    /** A new record whose ID is another record's, in the trash or in a row before: nothing is saved, and no child row goes to that record. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testANewRecordWithATakenId(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $trash = $this->add($this->main, ['code' => 'T', 'name' => 'trash']);
+        DB::table(getDBTableName($this->main))->where('id', $trash)->update(['deleted_at' => now()]);
+        $type = $this->main->table_name;
+        $child = $this->child->table_name;
+        $row = ['id', 'parent_id', 'parent_type', 'value.label'];
+
+        foreach (['of a record' => $a, 'in the trash' => $trash, 'of the row before' => $a + 70] as $case => $id) {
+            foreach (['value.code', 'id'] as $key) {
+                if ($key === 'id' && $id === $a) {
+                    continue; // the record itself
+                }
+                $sheets = [
+                    $child => [$row, ['', $id, $type, 'of the new one']],
+                    $type => [['id', 'value.code', 'value.name'], [$a + 70, 'N1', 'new'], [$id, 'N2', 'new']],
+                ];
+                $taken = sprintf(exmtrans('custom_value.import.import_error_format'), 2, exmtrans('custom_value.import.message.' . ($id === $trash ? 'id_taken_in_trash' : 'id_taken')));
+                foreach (['xlsx' => $sheets, 'zip' => $sheets, 'xlsx ' => array_reverse($sheets, true), 'zip ' => array_reverse($sheets, true)] as $format => $file) {
+                    $answer = $this->post(admin_urls('data', $type, 'import'), ['select_primary_key' => $key, 'custom_table_file' => $this->file(trim($format), $file)]);
+                    $answer->assertStatus(400);
+                    $this->assertSame($taken, $answer->json('errors.import_error_message.message'), "$kind, $case, $key, $format");
+                    $this->assertSame([$a => ['A', 'first']], $this->records(), "$kind, $case, $key");
+                    $this->assertSame([], $this->parents(), "$kind, $case, $key: no child row of another record");
+                }
+            }
+        }
+        // a child row of an ID in the trash
+        $gone = $this->add($this->child, ['label' => 'gone'], $a);
+        DB::table(getDBTableName($this->child))->where('id', $gone)->update(['deleted_at' => now()]);
+        $error = $this->importError([$type => [['id', 'value.code', 'value.name'], ['', 'A', 'changed']], $child => [$row, [$gone, $a, $type, 'new']]]);
+        $this->assertStringContainsString(exmtrans('custom_value.import.message.id_taken_in_trash'), $error);
+        $this->assertSame([$a => ['A', 'first']], $this->records());
+
+        // the IDs are looked up together; free ones are taken as they are, and records found by their ID are updated
+        $queries = 0;
+        DB::listen(function ($query) use (&$queries) {
+            $queries += preg_match('/^select .deleted_at., .id. from .' . getDBTableName($this->main) . '. where .id. in /', $query->sql);
+        });
+        $rows = array_map(fn ($i) => [$a + 100 + $i, "F$i", 'free'], range(1, 40));
+        $this->import([$type => array_merge([['id', 'value.code', 'value.name'], [$a, 'A', 'updated']], $rows)], 'id');
+        $this->assertSame(1, $queries);
+        $records = $this->records();
+        $this->assertSame(['A', 'updated'], $records[$a]);
+        $this->assertSame(['F40', 'free'], $records[$a + 140]);
+        $this->assertCount(41, $records);
     }
 
     /** The import of a command, in parts of two rows: the same, and one line about it. */
