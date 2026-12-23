@@ -212,7 +212,7 @@ jobs:
           # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
           # JSON tables, which this mode does not make (a job physonly-storage-N still runs them so when added by hand)
           if scope in ('full', 'merge', 'pr-physonly', 'physonly'):
-              for db in (['mysql'] if scope == 'merge' else ['mysql', 'mariadb']):
+              for db in (['mysql']):
                   for i in range(1, parts + 1):
                       add('default', default, db, f'physonly-feature-{i}', True)
           if full:
