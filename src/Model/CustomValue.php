@@ -771,16 +771,35 @@ abstract class CustomValue extends ModelBase
      */
     protected function revisionOriginalData(): array
     {
-        $original = $this->original;
-        if (!array_key_exists('value', $original) || !\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
-            return $original;
+        return $this->withLoadedTypedValue($this->original);
+    }
+
+    /**
+     * The revision of the delete and of the restore: the whole value too (the row is not saved, so nothing has put its
+     * typed columns in `value`). A `value` assigned and not saved is whole already: a column taken out of it stays out.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUnsavedData(): array
+    {
+        return $this->valueAssigned ? $this->attributes : $this->withLoadedTypedValue($this->attributes);
+    }
+
+    /**
+     * @param array<string, mixed> $data the attributes of this row, or its original ones
+     * @return array<string, mixed> with `value` completed from the typed columns the row was loaded with
+     */
+    private function withLoadedTypedValue(array $data): array
+    {
+        if (!array_key_exists('value', $data) || !\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            return $data;
         }
-        $json = \Exceedone\Exment\Services\Storage\Projection::decode($original['value']);
+        $json = \Exceedone\Exment\Services\Storage\Projection::decode($data['value']);
         $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::withLoadedTyped($this, $json);
         if (is_array($completed) && $completed !== $json) {
-            $original['value'] = $this->encodeStorageJson($completed);
+            $data['value'] = $this->encodeStorageJson($completed);
         }
-        return $original;
+        return $data;
     }
 
     // @phpstan-ignore-next-line
@@ -1416,7 +1435,7 @@ abstract class CustomValue extends ModelBase
                 return;
             }
 
-            $model->preSave();
+            $model->preSave(false);
             $model->postDelete();
 
             if ($model->saved_notify) {
@@ -1430,7 +1449,7 @@ abstract class CustomValue extends ModelBase
             // restore() does not save the row again (ISS03092): what the save did for a restore
             // is done here. The revision of the restore, the kept aggregations, the totals of a
             // sales document of a line, the caches of the table.
-            $model->preSave();
+            $model->preSave(false);
             $model->postRestore();
 
             SummaryCache::touch($model->custom_table);
