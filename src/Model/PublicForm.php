@@ -656,6 +656,7 @@ class PublicForm extends ModelBase
 
             // as text, and for an HTML mail with every label and value escaped (the text of an editor cleaned)
             $escape = [\Exceedone\Exment\Services\ReplaceFormat\ReplaceFormatService::class, 'escapeForMail'];
+            /** @var array<int, array{label: mixed, text: mixed, is_editor?: bool}> $result filled by $setLabelTextFunc */
             $rows = collect($result);
             return new \Exceedone\Exment\Services\ReplaceFormat\ReplaceValue(
                 $rows->map(function ($result) {
