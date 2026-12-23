@@ -56,6 +56,12 @@ class StorageEmptiedRecordTest extends ApiTestBase
     /** @var string|null the token of the API */
     private $token;
 
+    protected function tearDown(): void
+    {
+        \Carbon\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -95,6 +101,127 @@ class StorageEmptiedRecordTest extends ApiTestBase
             $this->assertSame(['tags' => ['a', 'b'], 'text' => 'Alpha'], $this->valueOf($table, $id));
             $this->row($table, $id)->setValue('text', null)->save();
             $this->assertSame(['tags' => ['a', 'b']], $this->valueOf($table, $id), $state);
+        }
+    }
+
+    /**
+     * A value changed to one that looks nearly the same ("01" and "1", "1.10" and "1.1", a space at the end ...), and the
+     * same value given again: saved, or not, as on a JSON table.
+     */
+    public function testAValueThatLooksNearlyTheSame(): void
+    {
+        $columns = ['name' => [ColumnType::TEXT, []]];
+        foreach ($this->nearlyTheSame() as $name => [$type, $options]) {
+            $columns[$name] = [$type, $options];
+        }
+        // an empty date or time given to the model becomes the present one
+        \Carbon\Carbon::setTestNow('2026-07-08 09:10:11');
+        /** @var array<string, array<string, array<string, mixed>>> $results */
+        $results = array_fill_keys(self::MODES, []);
+        foreach (self::MODES as $mode) {
+            $table = $this->tableOf($mode, 'emn', $columns);
+            foreach ($this->nearlyTheSame() as $name => [, , $pairs]) {
+                foreach ($pairs as [$from, $to]) {
+                    $results[$mode][$name . ' ' . json_encode($from, JSON_UNESCAPED_UNICODE) . ' -> ' . json_encode($to, JSON_UNESCAPED_UNICODE)]
+                        = $this->resultOf($table, ['name' => 'x', $name => $from], function (CustomTable $table, int $id) use ($name, $to): void {
+                        $this->row($table, $id)->setValue($name, $to)->save();
+                    });
+                }
+            }
+        }
+        if (getenv('EXMENT_TEST_FACTS')) {
+            fwrite(STDERR, "\nFACT near " . json_encode($results) . "\n");
+        }
+        foreach (self::MODES as $mode) {
+            foreach ($results['json'] as $case => $expected) {
+                // only the type in the JSON changes: a typed column has none, so nothing is written
+                if ($mode === 'cleaned' && in_array($case, ['sel "1" -> 1', 'sels ["1","0"] -> [1,0]'], true)) {
+                    $this->assertSame(0, $results[$mode][$case]['updates'], "$mode: $case");
+                    $this->assertEquals($expected['value'], $results[$mode][$case]['value'], "$mode: $case");
+                    continue;
+                }
+                $this->assertSame($expected, $results[$mode][$case], "$mode: $case");
+            }
+        }
+    }
+
+    /**
+     * The columns and the pairs of values: name => type, options, [from, to]s.
+     *
+     * @return array<string, array{0: string, 1: array<string, mixed>, 2: array<int, array{0: mixed, 1: mixed}>}>
+     */
+    private function nearlyTheSame(): array
+    {
+        $texts = [
+            ['01', '1'], ['1', '01'], ['0901234567', '901234567'], ['901234567', '0901234567'], ['1.10', '1.1'], ['1.1', '1.10'],
+            ['1e3', '1000'], ['1000', '1e3'], ['a ', 'a'], ['a', 'a '], [' a', 'a'], ['1 ', '1'], ['0', ''], ['0', null], ['', '0'], [null, '0'],
+            ['a', 'A'], ['é', 'e'], ['ａ', 'a'], ['１', '1'], ['ア', 'ｱ'], ['1', true], ['1', 1], [1, '1'], ['1.0', '1'], ['+1', '1'], ['-0', '0'],
+            ['0x1', '1'], ['null', ''], ['true', '1'], ['2026-01-02', '2026/01/02'], ['01', '01'], ['1e3', '1e3'], ['a ', 'a '], ['1', '1'], ['', ''],
+        ];
+        $numbers = [
+            ['01', '1'], ['1', '01'], ['1', '1'], ['1', 1], ['1000', '1e3'], ['1000', '1,000'], ['0', ''], ['0', null], ['', '0'], [null, '0'], ['1', ' 1'],
+            ['1', '1 '], ['1', true], ['-0', '0'], ['1', '１'], ['1.10', '1.1'], ['1.1', '1.10'], ['1', '1.0'], ['1.5', '1.5'], ['12abc', '12'], ['12abc', '12abc'],
+        ];
+        $days = [
+            ['2026-01-02', '2026/01/02'], ['2026-01-02', '2026-1-2'], ['2026/01/02', '2026-01-02'], ['2026-01-02', '2026-01-02'], ['2026-01-02', '2026-01-02 00:00:00'],
+            ['2026-01-02', '20260102'], ['2026-01-02', ''], ['2026-01-02', null], ['2026/01/02', '2026/01/02'],
+        ];
+        $items = "a\nA\na \n1\n01\n1.0\n0\n1000\n1e3\nａ";
+        $choices = [['1', '01'], ['01', '1'], ['1.0', '1'], ['1000', '1e3'], ['a', 'A'], ['a', 'a '], ['a', 'ａ'], ['0', ''], ['0', null], ['', '0'], ['1', 1], ['1', '1']];
+        $several = [
+            [['1', '01'], ['01', '1']], [['1', 'a'], ['01', 'a']], [['a', '1'], ['a', '1']], [['1', '0'], [1, 0]], [['a', 'A'], ['A', 'a']], [['a'], ['a', '1']],
+            [['1000'], ['1e3']], [['a'], []], [['a'], null], [['0'], []], [['a', '1'], ['a', '1', null]],
+        ];
+        $reference = ['select_target_table' => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)->id ?? null];
+        return [
+            'text' => [ColumnType::TEXT, [], $texts],
+            'area' => [ColumnType::TEXTAREA, [], array_merge($texts, [["a\n", 'a'], ["a\r\nb", "a\nb"]])],
+            'int' => [ColumnType::INTEGER, [], $numbers],
+            'dec' => [ColumnType::DECIMAL, ['decimal_digit' => '2'], $numbers],
+            'cur' => [ColumnType::CURRENCY, ['currency_symbol' => 'JPY1', 'decimal_digit' => '2'], $numbers],
+            'day' => [ColumnType::DATE, [], $days],
+            'dt' => [ColumnType::DATETIME, [], array_merge($days, [['2026-01-02 03:04:05', '2026-01-02 03:04:05'], ['2026-01-02 03:04:05', '2026-01-02T03:04:05'], ['2026-01-02 03:04:00', '2026-01-02 03:04']])],
+            'time' => [ColumnType::TIME, [], [['03:04:05', '03:04:05'], ['03:04:00', '03:04'], ['03:04', '3:04'], ['03:04', '03:04'], ['03:04:05', ''], ['03:04:05', null], ['00:00:00', '']]],
+            'yesno' => [ColumnType::YESNO, [], [['1', true], ['1', 1], ['1', '1'], ['0', ''], ['0', null], ['0', false], ['0', 0], ['1', '01'], ['1', '0']]],
+            'sel' => [ColumnType::SELECT, ['select_item' => $items], $choices],
+            'sels' => [ColumnType::SELECT, ['select_item' => $items, 'multiple_enabled' => '1'], $several],
+            'ref' => [ColumnType::SELECT_TABLE, $reference, [['1', '01'], ['1', 1], [1, '1'], ['1', '1'], ['1', ['1']], ['1', ''], ['1', null], ['1', '2']]],
+            'refs' => [ColumnType::SELECT_TABLE, $reference + ['multiple_enabled' => '1'], [[['1', '2'], [1, 2]], [['1', '2'], ['2', '1']], [['1', '2'], ['1', '2']], [['1'], ['01']], [['1'], '1'], [['1'], []]]],
+            'usrs' => [ColumnType::USER, ['multiple_enabled' => '1'], [[['1', '2'], [1, 2]], [['1', '2'], ['1', '2']], [['1', '2'], ['2', '1']]]],
+            'file' => [ColumnType::FILE, [], [['t/1e3', 't/1e3'], ['t/01', 't/1'], ['t/a', '']]],
+            // longer than its typed column: kept in value_original
+            'email' => [ColumnType::EMAIL, [], [[str_repeat('m', 300) . '@example.com', str_repeat('m', 300) . '@example.com'], [str_repeat('m', 300) . '1.10', str_repeat('m', 300) . '1.1'], ['a@example.com', 'A@example.com']]],
+        ];
+    }
+
+    /** A record with an encrypted column: a save that changes nothing writes nothing, a nearly equal value is saved. */
+    public function testAnEncryptedColumn(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        /** @var array<string, array<string, array<string, mixed>>> $results */
+        $results = array_fill_keys(self::MODES, []);
+        foreach (self::MODES as $mode) {
+            $table = $this->tableOf($mode, 'eme', ['name' => [ColumnType::TEXT, []], 'secret' => [ColumnType::TEXT, ['encrypted' => '1']]]);
+            foreach ([['01', '01'], ['01', '1'], ['1.10', '1.1'], ['a ', 'a'], ['a', null]] as [$from, $to]) {
+                $case = json_encode([$from, $to]);
+                $result = $this->resultOf($table, ['name' => '1.10', 'secret' => $from], function (CustomTable $table, int $id) use ($to): void {
+                        $this->row($table, $id)->setValue('secret', $to)->save();
+                    });
+                // the encrypted texts are not the same twice
+                unset($result['old'], $result['new']);
+                $this->assertSame($to === null ? ['name' => '1.10'] : ['name' => '1.10', 'secret' => $to], $result['value'], "$mode: $case");
+                $this->assertSame($from === $to ? 0 : 1, $result['updates'], "$mode: $case");
+                $results[$mode][$case] = $result;
+            }
+            $results[$mode]['other'] = array_diff_key($this->resultOf($table, ['name' => '1.10', 'secret' => 's'], function (CustomTable $table, int $id): void {
+                        $this->row($table, $id)->setValue('name', '1.10')->save();
+                    }), ['old' => 1, 'new' => 1]);
+            $this->assertSame(0, $results[$mode]['other']['updates'], $mode);
+        }
+        \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        foreach (self::MODES as $mode) {
+            $this->assertSame($results['json'], $results[$mode], $mode);
         }
     }
 
@@ -142,18 +269,24 @@ class StorageEmptiedRecordTest extends ApiTestBase
         }
 
         foreach ($results['json'] as $way => $expected) {
-            if (!in_array($way, ['nothing', 'given nothing', 'changes discarded', 'api empty text'], true)) {
+            if (!in_array($way, ['nothing', 'given nothing', 'form, nothing changed', 'changes discarded', 'api empty text'], true)) {
                 $this->assertSame($way === 'model, no saving event' ? array_diff_key($rest, ['yesno' => 1]) : $rest, $expected['value'], "$shape, $way: the JSON table is emptied");
                 $this->assertGreaterThan(0, $expected['revisions'], "$shape, $way: a revision");
                 $this->assertTrue($expected['touched'], "$shape, $way: updated_at");
             }
         }
-        foreach (['nothing', 'given nothing', 'changes discarded'] as $way) {
+        foreach (['nothing', 'given nothing', 'form, nothing changed', 'changes discarded'] as $way) {
             $this->assertSame([0, 0, 0, false], [$results['cleaned'][$way]['revisions'], $results['cleaned'][$way]['updated'], $results['cleaned'][$way]['updates'], $results['cleaned'][$way]['touched']], "$shape: a save that changes nothing writes nothing");
         }
         foreach (['physical', 'cleaned'] as $mode) {
             foreach ($results['json'] as $way => $expected) {
-                $this->assertSame($expected, $results[$mode][$way], "$shape, $mode: $way");
+                $result = $results[$mode][$way];
+                if ($way === 'form, nothing changed') {
+                    // MySQL gives the keys of a JSON in its own order, and a JSON table is then written again with the
+                    // same values (as in 7.3); a table without the copy is not
+                    unset($expected['touched'], $expected['updated'], $expected['updates'], $result['touched'], $result['updated'], $result['updates']);
+                }
+                $this->assertSame($expected, $result, "$shape, $mode: $way");
             }
         }
     }
@@ -238,6 +371,15 @@ class StorageEmptiedRecordTest extends ApiTestBase
                 System::clearRequestSession();
                 $this->forgetControllers();
                 $this->put(admin_urls('data', $table->table_name, $id), ['formid' => $form->suuid, 'value' => $texts]);
+            },
+            'form, nothing changed' => function (CustomTable $table, int $id) use ($values) {
+                $this->asAdmin();
+                $this->get(admin_urls('data', $table->table_name, $id, 'edit'))->assertOk();
+                System::clearRequestSession();
+                $form = CustomForm::getDefault($table);
+                System::clearRequestSession();
+                $this->forgetControllers();
+                $this->put(admin_urls('data', $table->table_name, $id), ['formid' => $form->suuid, 'value' => $values]);
             },
             'api null' => function (CustomTable $table, int $id) use ($nulls) {
                 $this->api($table, $id, $nulls);

@@ -339,7 +339,36 @@ abstract class CustomValue extends ModelBase
     {
         return $this->valueAssigned && $this->exists && array_key_exists('value', $this->original)
             && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)
-            && (\Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? []) != ($this->loadedValue() ?? []);
+            && !$this->isLoadedValue();
+    }
+
+    /**
+     * Whether `value` is the one the row was loaded with, its typed columns included (loadedValue). A number and its
+     * text are the same (a typed column gives back a number of a text column as its text); two texts only when they are
+     * equal: "01" is not "1", "1.10" not "1.1" (as == of PHP would have it).
+     */
+    private function isLoadedValue(): bool
+    {
+        $current = \Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? [];
+        return self::comparable($current) === self::comparable($this->loadedValue() ?? []);
+    }
+
+    /**
+     * A decoded value for ===: the numbers and yes / no as texts, the keys of the arrays sorted.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function comparable($value)
+    {
+        if (is_array($value)) {
+            ksort($value);
+            return array_map(fn ($v) => self::comparable($v), $value);
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        return is_int($value) || is_float($value) ? json_encode($value) : $value;
     }
 
     /**
@@ -552,10 +581,7 @@ abstract class CustomValue extends ModelBase
     {
         if ($key === 'value' && $this->exists && array_key_exists('value', $this->original)
             && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
-            $current = \Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? [];
-            $loaded = $this->loadedValue() ?? [];
-            // compared as the stored values are (a typed column gives back a number of a text column as its text)
-            if ($current == $loaded) {
+            if ($this->isLoadedValue()) {
                 return true;
             }
             // the same JSON as stored, but emptied of its single-valued columns: a change
