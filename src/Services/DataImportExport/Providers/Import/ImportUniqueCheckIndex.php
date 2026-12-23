@@ -189,8 +189,9 @@ class ImportUniqueCheckIndex
         $hasValue = false;
         foreach ($names as $name) {
             $value = array_get($values, $name);
-            // the number 0 equals an empty value (null == 0), its form '0' does not
-            if (($value === 0 || $value === 0.0) && isset($forms[$name])) {
+            // the number 0 equals an empty value (null == 0), its form '0' does not; and a large float equals the texts
+            // of the whole numbers next to it
+            if (($value === 0 || $value === 0.0 || (is_float($value) && abs($value) >= 1e14)) && isset($forms[$name])) {
                 return null;
             }
             $canonical = static::canonicalize(isset($forms[$name]) ? $forms[$name]($value) : $value);
