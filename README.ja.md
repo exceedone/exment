@@ -120,10 +120,11 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 ~~~
 composer create-project "laravel/laravel=13.*" exment
 cd exment
-composer config audit.ignore PKSA-2q83-1815-s24b
+composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239
 ~~~
 
-- `composer config audit.ignore PKSA-2q83-1815-s24b` は、Composer 2.9 以上で要ります。Composer 2.9 以上は、依存パッケージのセキュリティの確かめ（`PKSA-2q83-1815-s24b`）で、Exment が使う古い PDF のライブラリー（tecnickcom/tcpdf 6）を入れず、あとの `composer require exceedone/exment` がエラーで止まります。これは PDF にインターネット上のファイルを読みこむ機能の問題で、Exment はこの機能を使いません。このコマンドは、この 1 件だけを確かめから外します。
+- `composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239` は、Composer 2.9 以上で要ります。Composer 2.9 以上は、依存パッケージのセキュリティの確かめ（`PKSA-2q83-1815-s24b`）で、Exment が使う古い PDF のライブラリー（tecnickcom/tcpdf 6）を入れず、あとの `composer require exceedone/exment` がエラーで止まります。これは PDF にインターネット上のファイルを読みこむ機能の問題で、Exment はこの機能を使いません。このコマンドは、この 1 件だけを確かめから外します。
+- `PKSA-fzw3-cjhk-3239` は、取り込みの xlsx・ods を読む openspout についての勧告です。細工したファイルを取り込むと、その処理がメモリーを使い切ります。openspout 4.x が直るまでの一時的な指定で、ないと、このあとの `composer require exceedone/exment` が止まります。それまでは、信頼できる人だけが取り込めるようにしてください。
 
 - .env ファイルを編集します。`composer require` の前に行います（新しい Laravel のプロジェクトは sqlite になっていて、Exment は sqlite を使いません）。新しい Laravel のプロジェクトでは DB_ の行がコメントになっているので、行の始めの # を消してください。
 
