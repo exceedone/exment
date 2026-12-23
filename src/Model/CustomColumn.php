@@ -732,15 +732,24 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
                 if (!static::isDuplicateSchemaObject($ex)) {
                     throw $ex;
                 }
-                \Exceedone\Exment\Services\SchemaColumns::changed();
-                System::clearCache();
-                if (!hasColumn($db_table_name, $name)) {
+                if (!static::hasColumnReadAgain($db_table_name, $name)) {
                     throw $ex;
                 }
             } finally {
                 $resume();
             }
         }
+    }
+
+    /**
+     * Whether the table has the column, read from the database again (what this request knew of the schema is
+     * forgotten first): after another request may have added it.
+     */
+    protected static function hasColumnReadAgain(string $db_table_name, string $name): bool
+    {
+        \Exceedone\Exment\Services\SchemaColumns::changed();
+        System::clearCache();
+        return hasColumn($db_table_name, $name);
     }
 
     /**
