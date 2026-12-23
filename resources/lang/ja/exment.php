@@ -675,6 +675,7 @@ return [
         'pending_update_running' => '更新しています…',
         'pending_update_done' => '更新が終わりました。',
         'pending_update_none' => '残っている更新はありません。',
+        'pending_update_no_roles' => '役割を使わない設定では、ログインした全員が管理者になるので、画面からの更新は使えません。コマンドで更新するか、役割を使う設定にしてください。',
         'pending_update_failed' => '更新に失敗しました。サーバーで php artisan exment:update を実行してください。くわしくはログをご覧ください。',
         'pending_update_backup_failed' => '更新の前のバックアップが失敗したので、更新していません。バックアップの画面と、そのログをご覧ください。',
         'pending_update_backup_taken' => '更新の前に、バックアップ「:name」を取りました。更新のあとで困ったときは、バックアップの画面から、このバックアップで元に戻せます。',

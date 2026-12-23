@@ -80,6 +80,35 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
     }
 
+    /**
+     * A site that does not use the roles: everybody who logs in counts as a system administrator, so no button and
+     * the address refuses (403 with the reason); nothing is run. The notice that an update is waiting stays.
+     */
+    public function testNotFromTheScreenOnASiteWithoutRoles(): void
+    {
+        $this->pendingMigration();
+        System::permission_available(false);
+        System::clearRequestSession();
+        try {
+            foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
+                $this->be(LoginUser::findOrFail($id));
+                $html = (string) $this->get(admin_url(''))->getContent();
+                $this->assertStringNotContainsString('system/run_update', $html, "no button ($id)");
+                $this->assertStringContainsString(e(exmtrans('system.pending_update_no_roles')), $html, "the reason instead ($id)");
+
+                $response = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'));
+                $this->assertSame(403, $response->getStatusCode(), "refused ($id)");
+                $reason = strval(exmtrans('system.pending_update_no_roles'));
+                $content = (string) $response->getContent();
+                $this->assertTrue(str_contains($content, $reason) || str_contains($content, substr(strval(json_encode($reason)), 1, -1)), "with the reason ($id): $content");
+                $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+            }
+        } finally {
+            System::permission_available(true);
+            System::clearRequestSession();
+        }
+    }
+
     public function testOffWhereSomeoneElseRunsTheUpdates(): void
     {
         // a hosting service runs the updates of its sites: no button, and the address answers 404

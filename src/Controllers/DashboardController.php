@@ -670,6 +670,15 @@ class DashboardController extends AdminControllerBase
             );
             return;
         }
+        // a site that does not use the roles: no button (everybody who logs in counts as a system administrator)
+        if (\Exceedone\Exment\Services\Update\PendingUpdate::refusedWithoutRoles()) {
+            admin_warning(
+                exmtrans('system.pending_update_title'),
+                admin_html_message(e(exmtrans('system.pending_update_message', ['count' => count($pending)])) . '<br>'
+                    . e(exmtrans('system.pending_update_no_roles')) . static::adminOnlyNote())
+            );
+            return;
+        }
         $form = '<form method="POST" action="' . e(admin_url('system/run_update')) . '" style="margin-top:8px;"'
             . ' onsubmit="var b=this.querySelector(\'button\');b.disabled=true;b.innerText=' . e(strval(json_encode(strval(exmtrans('system.pending_update_running'))))) . ';">'
             . '<input type="hidden" name="_token" value="' . e(csrf_token()) . '">'

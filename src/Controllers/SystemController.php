@@ -676,6 +676,11 @@ class SystemController extends AdminControllerBase
         if (!\Exment::user()->hasPermission(Enums\Permission::SYSTEM)) {
             abort(403);
         }
+        // a site that does not use the roles: everybody who logs in counts as a system administrator, so the update
+        // is not run from the screen there (the command, or the roles on)
+        if (\Exceedone\Exment\Services\Update\PendingUpdate::refusedWithoutRoles()) {
+            abort(403, strval(exmtrans('system.pending_update_no_roles')));
+        }
         if (!\Exceedone\Exment\Services\Update\PendingUpdate::waiting()) {
             admin_toastr(exmtrans('system.pending_update_none'));
             return redirect(admin_url(''));

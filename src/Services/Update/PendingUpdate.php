@@ -33,6 +33,15 @@ class PendingUpdate
     }
 
     /**
+     * Whether the update from the screen is refused because the site does not use the roles: there everybody who
+     * logs in counts as a system administrator. The command `php artisan exment:update` runs it.
+     */
+    public static function refusedWithoutRoles(): bool
+    {
+        return !boolval(\Exceedone\Exment\Model\System::permission_available());
+    }
+
+    /**
      * Whether an update is waiting.
      */
     public static function waiting(): bool
