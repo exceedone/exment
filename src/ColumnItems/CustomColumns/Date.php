@@ -140,12 +140,15 @@ class Date extends CustomItem
         return $stored === $value ? null : $stored;
     }
 
-    /** Whether the text has a day, a month and a year: what the rule "date" of the column accepts and a save reads. */
+    /**
+     * Whether the text has a day, a month and a year: what the rule "date" of the column accepts and a save reads. Not a
+     * day followed only by letters PHP takes for a time zone ("2026-01-10x"): a slip of the hand.
+     */
     protected function isReadAsDate(string $value): bool
     {
         $date = date_parse($value);
         return $date['error_count'] === 0 && $date['year'] !== false && $date['month'] !== false && $date['day'] !== false
-            && checkdate($date['month'], $date['day'], $date['year']);
+            && checkdate($date['month'], $date['day'], $date['year']) && !($date['is_localtime'] && $date['hour'] === false);
     }
 
     /**
