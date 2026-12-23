@@ -57,7 +57,7 @@ class DefaultTableProvider extends ProviderBase
     protected $idsOfRecords = [];
 
     /**
-     * How many rows were found by their key and had another ID in the file.
+     * How many rows were found by their key and had another ID or SUUID in the file.
      *
      * @var int
      */
@@ -166,8 +166,9 @@ class DefaultTableProvider extends ProviderBase
     }
 
     /**
-     * A record found by its key keeps its ID: the ID of the file (often of another site) is not used. Its child rows,
-     * relations, files, shares, workflow and history point to the ID.
+     * A record found by its key keeps its ID and its SUUID: those of the file (often of another site) are not used. Its
+     * child rows, relations, files, shares, workflow and history point to the ID, and links have the SUUID.
+     * When the key is the ID, the SUUID of the file is written as before.
      *
      * @param array<string, mixed> $data
      * @param \Exceedone\Exment\Model\CustomValue $model
@@ -175,14 +176,24 @@ class DefaultTableProvider extends ProviderBase
      */
     protected function keepIdOfRecord(array $data, $model): array
     {
-        $id = array_get($data, 'id');
-        if (!$model->exists || is_nullorempty($id) || (is_numeric($id) && $id == $model->id)) {
+        if (!$model->exists || $this->primary_key == 'id') {
             return $data;
         }
 
-        $this->idsOfRecords[static::idKey($id)] = intval($model->id);
-        $this->otherIdCount++;
-        $data['id'] = $model->id;
+        $id = array_get($data, 'id');
+        $suuid = array_get($data, 'suuid');
+        $otherId = !is_nullorempty($id) && !(is_numeric($id) && $id == $model->id);
+        $otherSuuid = !is_nullorempty($suuid) && strval($suuid) !== strval($model->suuid);
+        if ($otherId) {
+            $this->idsOfRecords[static::idKey($id)] = intval($model->id);
+            $data['id'] = $model->id;
+        }
+        if ($otherSuuid) {
+            $data['suuid'] = $model->suuid;
+        }
+        if ($otherId || $otherSuuid) {
+            $this->otherIdCount++;
+        }
         return $data;
     }
 

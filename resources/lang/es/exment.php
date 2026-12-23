@@ -5288,7 +5288,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
                 'target_table_not_found' => 'No existe la tabla del permiso especificado.',
                 'permission_not_exists' => 'El permiso "%s" no existe.',
                 'user_org_not_exists' => 'No existe el/la %s especificado/a.',
-                'id_of_file_not_used' => 'Se encontraron por la clave y se actualizaron :count registros. No se usó el ID del archivo.',
+                'id_of_file_not_used' => 'Se encontraron por la clave y se actualizaron :count registros. No se usaron el ID ni el SUUID del archivo.',
             ],
         ],
         'sendmail' => [

@@ -5319,7 +5319,7 @@ If it was not you, change your password and tell the administrators.",
                 'target_table_not_found' => 'The table for the specified privilege does not exist.',
                 'permission_not_exists' => 'Permission "%s" does not exist.',
                 'user_org_not_exists' => 'The specified %s does not exist.',
-                'id_of_file_not_used' => ':count record(s) were found by the key and updated. The ID in the file was not used.',
+                'id_of_file_not_used' => ':count record(s) were found by the key and updated. The ID and SUUID in the file were not used.',
             ],
         ],
         'sendmail' => [

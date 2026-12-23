@@ -17,8 +17,8 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A record an import finds by a key column keeps its ID, whatever the ID column of the file says (a file of another site has
- * other IDs). What points to the ID - child rows, relations, shares, files, workflow, history - stays with the record, and
+ * A record an import finds by a key column keeps its ID and its SUUID, whatever the file says (a file of another site has
+ * other ones). What points to the ID - child rows, relations, shares, files, workflow, history - stays with the record, and
  * the other sheets of the file follow it. On the three kinds of tables.
  *
  * ISOLATED test database only; NOT transactional (creates tables, runs DDL).
@@ -110,6 +110,12 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
             ->mapWithKeys(fn ($row) => [intval($row->id) => [$row->getValue('code'), $row->getValue('name')]])->all();
     }
 
+    /** @return array<int, string> id => suuid */
+    private function suuids(): array
+    {
+        return DB::table(getDBTableName($this->main))->orderBy('id')->pluck('suuid', 'id')->all();
+    }
+
     /** @return array<string, int> label => parent, of the child rows */
     private function parents(): array
     {
@@ -138,6 +144,8 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $result = (new CustomTableAction(['custom_table' => $this->main, 'primary_key' => $key]))->import(array_map(fn ($rows) => $this->sheet($rows), $sheets));
         $this->assertIsArray($result, $result instanceof Response ? strval($result->getContent()) : '');
         $this->assertTrue($result['result']);
+        // a message of more than one line stays until it is closed
+        $this->assertSame(str_contains($result['toastr'], '<br />'), $result['toastrStay'] ?? false);
         return $result['toastr'];
     }
 
@@ -174,6 +182,37 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
                 $this->assertSame($different ? $done . '<br />' . $this->notUsed(1) : $done, $message, "$kind, $name");
             }
         }
+    }
+
+    /** The SUUID column: the same, empty, of no record, of another record. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testARecordFoundByItsKeyKeepsItsSuuid(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $b = $this->add($this->main, ['code' => 'B', 'name' => 'other']);
+        $suuids = $this->suuids();
+        $free = strtolower(substr(md5('no record'), 0, 20));
+        $done = exmtrans('common.message.import_success');
+
+        foreach (['same' => $suuids[$a], 'empty' => '', 'of no record' => $free, 'of another record' => $suuids[$b], 'no SUUID' => 'X-1'] as $case => $suuid) {
+            foreach (['no ID' => '', 'the same ID' => $a, 'another ID' => $b] as $withId => $id) {
+                $message = $this->import([$this->main->table_name => [['id', 'suuid', 'value.code', 'value.name'], [$id, $suuid, 'A', "$case, $withId"]]]);
+                $this->assertSame([$a => ['A', "$case, $withId"], $b => ['B', 'other']], $this->records(), "$kind, $case");
+                $this->assertSame($suuids, $this->suuids(), "$kind, $case");
+                // one row is counted once
+                $different = $id === $b || !in_array($case, ['same', 'empty'], true);
+                $this->assertSame($different ? $done . '<br />' . $this->notUsed(1) : $done, $message, "$kind, $case");
+            }
+        }
+
+        // a new record takes the SUUID of the file, and a record found by its ID too
+        $this->assertSame($done, $this->import([$this->main->table_name => [['id', 'suuid', 'value.code'], ['', $free, 'N']]]));
+        $new = $this->suuids();
+        $this->assertSame($free, end($new));
+        $other = strtolower(substr(md5('another one'), 0, 20));
+        $this->assertSame($done, $this->import([$this->main->table_name => [['id', 'suuid', 'value.code'], [$a, $other, 'A']]], 'id'));
+        $this->assertSame($other, $this->suuids()[$a]);
     }
 
     /** The IDs of two records are the other way round in the file; the child sheets name the parents by the IDs of the file. */

@@ -5288,7 +5288,7 @@ IP 주소: :ip
                 'target_table_not_found' => '지정한 권한 대상 테이블이 존재하지 않습니다.',
                 'permission_not_exists' => '권한 "%s"이(가) 존재하지 않습니다.',
                 'user_org_not_exists' => '지정한 %s이(가) 존재하지 않습니다.',
-                'id_of_file_not_used' => ':count건은 ID 열을 사용하지 않고 키로 찾은 데이터를 업데이트했습니다.',
+                'id_of_file_not_used' => ':count건은 ID와 SUUID 열을 사용하지 않고 키로 찾은 데이터를 업데이트했습니다.',
             ],
         ],
         'sendmail' => [

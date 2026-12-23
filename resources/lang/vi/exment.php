@@ -5288,7 +5288,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'target_table_not_found' => 'Bảng là đối tượng của quyền đã chỉ định không tồn tại.',
                 'permission_not_exists' => 'Quyền "%s" không tồn tại.',
                 'user_org_not_exists' => '%s đã chỉ định không tồn tại.',
-                'id_of_file_not_used' => 'Đã cập nhật :count dữ liệu được tìm thấy bằng khóa. Không sử dụng ID trong tệp.',
+                'id_of_file_not_used' => 'Đã cập nhật :count dữ liệu được tìm thấy bằng khóa. Không sử dụng ID và SUUID trong tệp.',
             ],
         ],
         'sendmail' => [

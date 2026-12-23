@@ -89,6 +89,8 @@ class CustomTableAction implements ActionInterface
                 if (empty($dataObject)) {
                     break;
                 }
+                // only commands come here (importBackground), and exment:import finds the records by their ID: a child sheet
+                // before the sheet of its parents is not re-pointed
                 $dataObject = $this->pointToRecords($dataObject, $table_name, $parent_provider, $options['setting'] ?? []);
 
                 // execute command: the rows of this chunk, not a range past the last row (the sheet
@@ -215,9 +217,11 @@ class CustomTableAction implements ActionInterface
 
         // all sheets are read first: a child sheet may stand before the sheet of its parents
         $parent_provider = $sheets[$this->custom_table->table_name]['provider'] ?? null;
-        foreach ($sheets as $table_name => $sheet) {
-            $provider = $sheet['provider'];
-            $dataObject = $this->pointToRecords($sheet['dataObject'], $table_name, $parent_provider, $sheet['setting']);
+        foreach (array_keys($sheets) as $table_name) {
+            $provider = $sheets[$table_name]['provider'];
+            $dataObject = $this->pointToRecords($sheets[$table_name]['dataObject'], $table_name, $parent_provider, $sheets[$table_name]['setting']);
+            // the rows of a sheet are not kept longer than they are needed
+            unset($sheets[$table_name]);
 
             // validate data
             list($data_import, $error_data) = $provider->validateImportData($dataObject);
@@ -264,7 +268,7 @@ class CustomTableAction implements ActionInterface
         return [
             'result' => true,
             'toastr' => implode('<br />', array_merge([exmtrans('common.message.import_success')], $messages)),
-        ];
+        ] + (count($messages) > 0 ? ['toastrStay' => true] : []);
     }
 
     /**
