@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\System;
 use Illuminate\Database\Query\Expression;
 
 /**
@@ -14,7 +15,8 @@ use Illuminate\Database\Query\Expression;
  * the query. There, the value is converted first, the record is found by its typed
  * value with the index of the column (a text that is not of the type: among the records whose value the column could not
  * hold, kept in value_original), and its stored text (value_original when the value was saved in another form, else
- * the text of the typed value: "12.5", not "12.50000000") must be the text given. As the database compares two texts,
+ * the text of the typed value: "12.5", not "12.50000000") must be the text given (a date given as 2026/01/12 names the
+ * record saved with that text, not the one of 2026-01-12). As the database compares two texts,
  * the spaces at the end do not count. A number that is not a text (the JSON of the API) is compared as a number.
  *
  * Every other key (the JSON path, an index column, a text column) is compared as before.
@@ -60,6 +62,10 @@ final class KeyLookup
             }
             return $query;
         }
+        if (static::isOtherDateForm($type, $typed, $value) && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
+            static::whereKept($query, $column, $key, [rtrim($value, ' ')], $typed);
+            return $query;
+        }
         $query->where($key, '=', static::bind($type, $typed));
         if (is_string($value) && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
             $text = rtrim($value, ' ');
@@ -95,7 +101,11 @@ final class KeyLookup
             $one = is_null($value) ? null : static::typed($type, $value);
             if ($one !== null) {
                 $typed['v' . $one] = static::bind($type, $one);
-            } elseif (is_string($value) && rtrim($value, ' ') !== '') {
+            }
+            if ($one !== null && (!static::isOtherDateForm($type, $one, $value) || !static::hasDatesNotTyped($column, $key))) {
+                continue;
+            }
+            if (is_string($value) && rtrim($value, ' ') !== '') {
                 $texts['v' . rtrim($value, ' ')] = rtrim($value, ' ');
             }
         }
@@ -111,16 +121,52 @@ final class KeyLookup
     }
 
     /**
+     * Whether a date is given in another form than the one of the typed column (2026/01/12). A record saved with that
+     * text has the date in its typed column; one converted by a release candidate of 8.0 has NULL there. Both keep the text.
+     *
+     * @param int|string $typed typed() of the value
+     * @param mixed $value
+     * @phpstan-assert-if-true string $value
+     */
+    private static function isOtherDateForm(string $type, $typed, $value): bool
+    {
+        return is_string($value) && in_array($type, [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME], true)
+            && PublicValueRenderer::renderSupported($type, $typed) !== rtrim($value, ' ');
+    }
+
+    /**
+     * Whether a record of the table has a date its typed column does not hold: one converted by a release candidate of
+     * 8.0, or a text that is no date. Asked once a request: a list of keys (an import) read every record without a
+     * date for each 100 keys, and a record of that kind is not made any more.
+     */
+    private static function hasDatesNotTyped(CustomColumn $column, string $key): bool
+    {
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            return false;
+        }
+        return boolval(System::requestSession('key_lookup_dates_not_typed:' . $key, function () use ($column, $key) {
+            return \DB::table(getDBTableName($column->custom_table_cache))->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
+                ->whereRaw('json_contains_path(' . PhysicalNaming::VALUE_ORIGINAL . ", 'one', ?) = 1", ['$."' . $column->column_name . '"'])->exists();
+        }));
+    }
+
+    /**
      * The rows whose value the typed column could not hold (it is NULL) and is kept in value_original as one of the texts.
      *
      * @param mixed $query
      * @param non-empty-array<int, string> $texts
+     * @param int|string|null $orTyped also the rows with this value in the typed column
      */
-    private static function whereKept($query, CustomColumn $column, string $key, array $texts): void
+    private static function whereKept($query, CustomColumn $column, string $key, array $texts, $orTyped = null): void
     {
         $marks = implode(', ', array_fill(0, count($texts), '?'));
         $bindings = array_merge(['$."' . $column->column_name . '"'], $texts);
-        $query->whereNull($key)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)->whereRaw(self::STORED_TEXT . " in ($marks)", $bindings);
+        if ($orTyped === null) {
+            $query->whereNull($key);
+        } else {
+            $query->where(fn ($either) => $either->where($key, '=', $orTyped)->orWhereNull($key));
+        }
+        $query->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)->whereRaw(self::STORED_TEXT . " in ($marks)", $bindings);
     }
 
     /**

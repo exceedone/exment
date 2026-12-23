@@ -15,6 +15,12 @@ class Time extends Date
     // @phpstan-ignore-next-line
     protected $format = 'H:i:s';
 
+    /** The texts read as a time (9:05, 09:05). */
+    protected function otherForms(): string
+    {
+        return '/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/';
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {

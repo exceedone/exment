@@ -353,7 +353,9 @@ final class TableStorage
         if (!static::installed()) {
             throw new \RuntimeException('the storage columns of custom_tables are not installed (run the migrations)');
         }
-        $generation = $bumpGeneration ? $this->generation + 1 : $this->generation;
+        // Above every generation the table has records of: with an older custom_tables imported over the database (a backup
+        // from before a conversion) the numbers would come again, and the runs of then would count for the ones of now.
+        $generation = $bumpGeneration ? max($this->generation, static::recordedGeneration($this->tableId)) + 1 : $this->generation;
         $updated = DB::table('custom_tables')
             ->where('id', $this->tableId)
             ->where('storage_state', $this->state)
@@ -395,6 +397,19 @@ final class TableStorage
     public function generation(): int
     {
         return $this->generation;
+    }
+
+    /** The highest generation the runs and the history of the conversions of a table have. */
+    public static function recordedGeneration(int $tableId): int
+    {
+        $schema = DB::connection()->getSchemaBuilder();
+        $highest = 0;
+        foreach (['custom_table_storage_runs' => 'generation', 'custom_table_storage_transitions' => 'to_generation'] as $name => $column) {
+            if ($schema->hasTable($name)) {
+                $highest = max($highest, (int)DB::table($name)->where('custom_table_id', $tableId)->max($column));
+            }
+        }
+        return $highest;
     }
 
     /** Plain JSON table: the only state in which existing behaviour applies unchanged. */

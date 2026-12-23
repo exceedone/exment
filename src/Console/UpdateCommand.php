@@ -167,6 +167,17 @@ class UpdateCommand extends Command
         } catch (\Throwable $e) {
         }
 
+        // the indexes an older version left when their column was dropped (a table converted and brought back to JSON)
+        try {
+            $left = \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeftOnUpdate();
+            if ($left['dropped'] > 0) {
+                $this->info(strval(exmtrans('storage_conversion.message_left_indexes', ['count' => $left['dropped']])));
+            }
+            $this->tellTablesToReindex($left['tables']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the indexes left without their column were not looked at (' . $e->getMessage() . ')');
+        }
+
         // 8.0: the tables created from now on are typed columns (StorageDefaults): told at the end
         try {
             if (\Exceedone\Exment\Services\Storage\StorageDefaults::noticePending()) {
@@ -295,7 +306,13 @@ class UpdateCommand extends Command
         // the schema as it is now (a restore in this process may have replaced it)
         \Exceedone\Exment\Services\BackupRestore\SchemaCheck::forgetProcessCaches();
 
-        $this->prepareSkeletonMigrations();
+        try {
+            $this->prepareSkeletonMigrations();
+        } catch (\Exceedone\Exment\Services\Installer\SkeletonTableException $ex) {
+            $this->error($ex->getMessage());
+            $this->migrateExitCode = 1;
+            return;
+        }
 
         // no question: "migrate" would ask on a production site, and without a terminal its
         // answer is "no", so the update ended with the database not updated
@@ -384,7 +401,8 @@ class UpdateCommand extends Command
 
     /**
      * Run the Laravel 11+ skeleton migrations (0001_01_01_*) that find their tables already there,
-     * e.g. a v6 backup restored into a fresh v7 install, so that `migrate` does not stop on them.
+     * e.g. a v6 backup restored into a fresh v7 install, so that `migrate` does not stop on them. The other migrations of the
+     * skeleton (jobs, personal_access_tokens...) too, after a backup of an older version was imported over the database.
      *
      * @return void
      */
