@@ -44,6 +44,15 @@ class DashboardFilterReviewFixedTest extends SecurityRegressionTestCase
         $this->assertSame(0, $count('9'));
         $this->assertSame(1, $count('東京'), 'a non-ASCII value, however the list is stored');
         $this->assertSame(0, $count('京'));
+
+        // saved while the column took one value: the text itself, not escaped as an element of a list
+        foreach (['大阪', 'a b'] as $one) {
+            DB::table($table)->insert(['suuid' => short_uuid(), 'value' => json_encode(['list' => $one, 'list_mark' => $mark], JSON_UNESCAPED_UNICODE)]);
+        }
+        $this->assertSame(1, $count('大阪'), 'a non-ASCII value that is no list');
+        $this->assertSame(2, $count('大阪', '東京'), 'one that is no list, one in a list');
+        $this->assertSame(1, $count('a b'), 'a value with a space');
+        $this->assertSame(0, $count('大'));
     }
 
     public function test_a_list_column_lists_its_values(): void

@@ -235,13 +235,13 @@ final class FilterValue
     {
         // the column's own query key, never creating the index column (no DDL)
         $name = $column->getQueryKeyWithoutAlter();
-        $expr = \DB::getQueryGrammar()->wrap(self::qualified($column, $name));
-        if (!$column->index_enabled && self::isMultiple($column) && \Exment::isSqlServer()) {
-            // json_value() reads an array as NULL: the array itself is json_query(), as the
-            // generated index column of such a column reads it
-            $expr = (string) preg_replace('/^json_value\(/i', 'JSON_QUERY(', $expr);
+        $grammar = \DB::getQueryGrammar();
+        if (self::isMultiple($column) && $grammar instanceof \Exceedone\Exment\Database\Query\Grammars\SqlServerGrammar) {
+            // json_value() reads an array as NULL, json_query() the plain value of a record saved while the column took
+            // one: both, from the JSON itself (the generated column has only the arrays, and no index)
+            return $grammar->listColumnExpression(self::qualified($column, 'value->' . $column->column_name));
         }
-        return $expr;
+        return $grammar->wrap(self::qualified($column, $name));
     }
 
     /**
@@ -386,7 +386,8 @@ final class FilterValue
      * AND "the list $expr holds (isMultiple) contains one of $values" onto a query, the way
      * the engine filters such a column (Grammar::whereInArrayString): the JSON array read as
      * "1,2" — brackets, quotes and spaces removed — and searched with FIND_IN_SET (MySQL /
-     * MariaDB) or split with STRING_SPLIT (SQL Server).
+     * MariaDB) or split with STRING_SPLIT (SQL Server). A record saved while the column took
+     * one value has that value itself, no list: found too.
      *
      * @param mixed $query  query builder
      * @param list<string> $values
@@ -396,12 +397,12 @@ final class FilterValue
         $list = "REPLACE(REPLACE(REPLACE(REPLACE({$expr}, '[', ''), ' ', ''), ']', ''), '\"', '')";
         // spaces are removed from the stored list, so from the value it is searched for too;
         // where the list is stored as written by json_encode (MariaDB, SQL Server), the value
-        // is searched for the same way
+        // is searched for the same way, and as it is: a value that is no list is read as its text
         $escaped = \ExmentDB::isUseUnicodeMultipleColumn();
-        $values = array_values(array_unique(array_map(function ($v) use ($escaped) {
+        $values = array_values(array_unique(array_merge(...array_map(function ($v) use ($escaped) {
             $v = str_replace(' ', '', $v);
-            return $escaped ? json_list_item($v) : $v;
-        }, $values)));
+            return $escaped ? [json_list_item($v), $v] : [$v];
+        }, $values))));
         if (\Exment::isSqlServer()) {
             $marks = implode(',', array_fill(0, count($values), '?'));
             $query->whereRaw("EXISTS (SELECT 1 FROM STRING_SPLIT({$list}, ',') AS list_items WHERE list_items.value IN ({$marks}))", $values);
