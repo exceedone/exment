@@ -102,12 +102,31 @@ final class NumericIndexColumn
     }
 
     /**
+     * Whether a numeric index column of the column is read where it is there: a single valued number column
+     * with the search index, of a table that reads its values from the JSON - a plain JSON table, and every
+     * state of the hybrid storage that still reads the JSON (dual write, verifying, and after "back to reading
+     * from the JSON"); not a table reading its typed columns (readsPhysical). The column is generated from the
+     * JSON, so it is right whenever the JSON is read. Only for reading: what is made and dropped is isTarget().
+     */
+    public static function isReadable(CustomColumn $column): bool
+    {
+        if (static::kind($column) === null || !boolval($column->index_enabled) || boolval($column->getOption('multiple_enabled'))) {
+            return false;
+        }
+        $table = $column->custom_table_cache;
+        if (!($table instanceof CustomTable) || TableStorage::fromModel($table)->readsPhysical()) {
+            return false;
+        }
+        return static::engineSupported();
+    }
+
+    /**
      * The numeric index column to read instead of the CAST (its name, not qualified), or null: the
-     * setting asks for the CAST, the column is not a target, or the column is not there. No DDL.
+     * setting asks for the CAST, the column is not read (isReadable), or the column is not there. No DDL.
      */
     public static function readableName(CustomColumn $column): ?string
     {
-        if (boolval(config('exment.sort_number_cast', false)) || !static::isTarget($column)) {
+        if (boolval(config('exment.sort_number_cast', false)) || !static::isReadable($column)) {
             return null;
         }
         $table = $column->custom_table_cache;
@@ -137,6 +156,25 @@ final class NumericIndexColumn
             }
         }
         return static::readableName($column);
+    }
+
+    /**
+     * Whether the API compares and sorts the column with the cast of its value where it has no number key
+     * (numberKey() null): a number column of a table between the forms of the hybrid storage that still reads the
+     * JSON (not plain JSON, not reading its typed columns). A plain JSON table without its numeric index column
+     * keeps the text, as before (the command "exment:index-numeric" makes the column).
+     */
+    public static function castsWithoutKey(CustomColumn $column): bool
+    {
+        if (static::kind($column) === null) {
+            return false;
+        }
+        $table = $column->custom_table_cache;
+        if (!($table instanceof CustomTable)) {
+            return false;
+        }
+        $storage = TableStorage::fromModel($table);
+        return !$storage->isJson() && !$storage->readsPhysical();
     }
 
     /** Whether the database can have the column: MySQL 8.0+ or MariaDB 10.11+ (never SQL Server). */
