@@ -308,6 +308,7 @@ return [
         'expired_error_reinput' => 'The page has expired. Sorry to trouble you, but please re-enter.',
         'lazy_relation_load_failed' => 'Failed to load relation data. Please try again.',
         'calc_not_ended' => 'The calculation has not finished. Check the amounts, then press Save again.',
+        'calc_no_answer' => 'The calculation could not be done, because the data it needs could not be read. What you entered is still here. Wait a moment and enter the value it is calculated from again: then it is calculated again. Check the amounts before you save.',
         'maintenance' => 'The site is currently under maintenance. This screen is mainly displayed during the Exment update.<br />* If this screen is displayed forever, follow the procedure at the URL below to cancel the maintenance.',
         'maintenance_id' => 'Release maintenance mode',
         'check_error_log' => 'The error details are output to the log file. Please contact the administrator.',

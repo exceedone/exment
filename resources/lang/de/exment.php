@@ -303,6 +303,7 @@ return [
         'expired_error_reinput' => 'Die Seite ist abgelaufen. Bitte entschuldigen Sie die Unannehmlichkeiten und geben Sie die Daten erneut ein.',
         'lazy_relation_load_failed' => 'Die Relationsdaten konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
         'calc_not_ended' => 'Die Berechnung ist noch nicht abgeschlossen. Prüfen Sie die Beträge und klicken Sie dann erneut auf Speichern.',
+        'calc_no_answer' => 'Die Berechnung war nicht möglich, weil die benötigten Daten nicht gelesen werden konnten. Ihre Eingaben sind noch da. Warten Sie einen Moment und geben Sie den Ausgangswert erneut ein, dann wird neu berechnet. Prüfen Sie die Beträge vor dem Speichern.',
         'maintenance' => 'Die Website wird derzeit gewartet. Dieser Bildschirm wird hauptsächlich während eines Exment-Updates angezeigt.<br />* Falls dieser Bildschirm dauerhaft angezeigt wird, beenden Sie die Wartung gemäß dem Verfahren unter der folgenden URL.',
         'maintenance_id' => 'Wartungsmodus beenden',
         'check_error_log' => 'Die Fehlerdetails wurden in die Protokolldatei geschrieben. Bitte wenden Sie sich an den Administrator.',

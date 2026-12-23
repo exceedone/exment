@@ -1,4 +1,9 @@
 namespace Exment {
+    /** The record a formula reads was not answered: the answer of the server, or null when it was not a record. */
+    class NoAnswer {
+        constructor(public xhr: any) {}
+    }
+
     /**
      * Execute culc event.
      * 
@@ -14,8 +19,9 @@ namespace Exment {
          * Set calc event
          *
          * notEnded: what the user is told when a form is sent and a calculation has not ended (holdSubmit)
+         * noAnswer: what the user is told when the record a calculation reads could not be read (tellNoAnswer)
          */
-        public static setCalcEvent = (datalist, columns = [], notEnded = '') => {
+        public static setCalcEvent = (datalist, columns = [], notEnded = '', noAnswer = '') => {
             CalcEvent.calcDataList = datalist;
             CalcEvent.failed = new Map();
             CalcEvent.totals = {};
@@ -23,6 +29,8 @@ namespace Exment {
             CalcEvent.calculating = {};
             WebApi.forgetWaiting();
             CalcEvent.notEnded = notEnded;
+            CalcEvent.noAnswer = noAnswer;
+            CalcEvent.closeNoAnswer();
             CalcEvent.setHoldSubmit();
 
             // reset calc event
@@ -177,9 +185,18 @@ namespace Exment {
                 await WebApi.track(CalcEvent.calculate(calc_formula, $tos, columns, depth, no));
                 // not when a later one of the field was started: that one counts
                 fields.filter(field => CalcEvent.latest.get(field) === no).forEach(field => failed.delete(field));
+                if (CalcEvent.failed.size === 0) {
+                    CalcEvent.closeNoAnswer();
+                }
             } catch (e) {
                 fields.filter(field => CalcEvent.latest.get(field) === no).forEach(field => failed.set(field, key));
-                throw e;
+                if (!(e instanceof NoAnswer)) {
+                    throw e;
+                }
+                // not of the form before
+                if (failed === CalcEvent.failed) {
+                    CalcEvent.tellNoAnswer(e);
+                }
             } finally {
                 calculating[key]--;
             }
@@ -193,7 +210,15 @@ namespace Exment {
             const models = CalcEvent.models;
             const key = table_name + '/' + value;
             if (!models[key]) {
-                models[key] = CommonEvent.findModel(table_name, value);
+                models[key] = Promise.resolve(CommonEvent.findModel(table_name, value)).then((model) => {
+                    // an error page with the status 200, for example: not a record
+                    if (hasValue(model) && typeof model !== 'object') {
+                        throw new NoAnswer(null);
+                    }
+                    return model;
+                }, (xhr) => {
+                    throw new NoAnswer(xhr);
+                });
                 const ended = () => { delete models[key]; };
                 models[key].then(ended, ended);
             }
@@ -498,6 +523,40 @@ namespace Exment {
         private static toldForm: HTMLFormElement = null;
         private static toldAt = 0;
         private static notEnded = '';
+
+        /** What is shown when a record could not be read, and the message shown now. */
+        private static noAnswer = '';
+        private static $noAnswer: JQuery = null;
+
+        /**
+         * The record a formula reads could not be read (the server ended with an error, the connection): the field keeps the
+         * number it had, and so does everything that was typed. The user is told once, until a calculation succeeds or
+         * the message is closed. Not when the server refused the record (no right to see it, deleted): typing again
+         * would not help. Before a number is saved that was not worked out, holdSubmit() tells it too.
+         */
+        private static tellNoAnswer(e: NoAnswer) {
+            const status = e.xhr ? e.xhr.status : null;
+            if (!hasValue(CalcEvent.noAnswer) || (status >= 400 && status < 500) || (e.xhr && e.xhr.statusText === 'abort')) {
+                return;
+            }
+            // a firewall: its own message
+            if (e.xhr && CommonEvent.isBlockedAnswer(e.xhr)) {
+                return;
+            }
+            if (hasValue(CalcEvent.$noAnswer) && CalcEvent.$noAnswer.is(':visible')) {
+                return;
+            }
+            // it stays until it is closed, not longer than the page
+            $(document).off('pjax:start.exment_calc').on('pjax:start.exment_calc', CalcEvent.closeNoAnswer);
+            CalcEvent.$noAnswer = toastr.error(CalcEvent.noAnswer, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true });
+        }
+
+        private static closeNoAnswer() {
+            if (hasValue(CalcEvent.$noAnswer)) {
+                toastr.clear(CalcEvent.$noAnswer, { force: true });
+            }
+            CalcEvent.$noAnswer = null;
+        }
 
         /** The columns with a field whose calculation failed (not of a row removed since). */
         private static failedKeys(): string[] {

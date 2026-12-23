@@ -79,7 +79,7 @@ namespace Exment {
                     $d.resolve(modeldata, this);
                 })
                 .fail(function (errordata) {
-                    $d.reject();
+                    $d.reject(errordata);
                 });
             }
 

@@ -303,6 +303,7 @@ return [
         'expired_error_reinput' => 'La página ha caducado. Disculpe las molestias, pero vuelva a introducir los datos.',
         'lazy_relation_load_failed' => 'No se pudieron cargar los datos de la relación. Inténtelo de nuevo.',
         'calc_not_ended' => 'El cálculo no ha terminado. Compruebe los importes y pulse Guardar de nuevo.',
+        'calc_no_answer' => 'No se pudo calcular porque no se pudieron leer los datos necesarios. Lo que ha introducido sigue aquí. Espere un momento y vuelva a introducir el valor de partida: se calculará de nuevo. Compruebe los importes antes de guardar.',
         'maintenance' => 'El sitio está actualmente en mantenimiento. Esta pantalla se muestra principalmente durante la actualización de Exment.<br />* Si esta pantalla se sigue mostrando indefinidamente, siga el procedimiento de la URL indicada a continuación para desactivar el mantenimiento.',
         'maintenance_id' => 'Desactivar el modo de mantenimiento',
         'check_error_log' => 'Los detalles del error se han escrito en el archivo de registro. Póngase en contacto con el administrador.',

@@ -303,6 +303,7 @@ return [
         'expired_error_reinput' => 'Trang đã hết hạn. Xin lỗi vì sự bất tiện, vui lòng nhập lại.',
         'lazy_relation_load_failed' => 'Tải dữ liệu quan hệ thất bại. Vui lòng thử lại.',
         'calc_not_ended' => 'Việc tính toán chưa hoàn tất. Vui lòng kiểm tra số tiền rồi nhấn Lưu lần nữa.',
+        'calc_no_answer' => 'Không thể tính toán vì không đọc được dữ liệu cần dùng. Nội dung bạn đã nhập vẫn còn. Hãy đợi một lát rồi nhập lại mục dùng để tính, hệ thống sẽ tính lại. Hãy kiểm tra số tiền trước khi lưu.',
         'maintenance' => 'Trang web hiện đang bảo trì. Màn hình này chủ yếu hiển thị trong quá trình cập nhật Exment.<br />* Nếu màn hình này hiển thị mãi không tắt, vui lòng làm theo hướng dẫn tại URL dưới đây để hủy chế độ bảo trì.',
         'maintenance_id' => 'Hủy chế độ bảo trì',
         'check_error_log' => 'Chi tiết lỗi đã được ghi vào tệp nhật ký. Vui lòng liên hệ quản trị viên.',
