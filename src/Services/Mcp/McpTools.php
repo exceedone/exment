@@ -145,6 +145,8 @@ class McpTools
     public function call(string $name, array $args): array
     {
         try {
+            // a key limited to some tables (as the API): what each tool reads is checked by its tables
+            $this->needTablesOfKey($name);
             switch ($name) {
                 case 'list_tables':
                     $this->needScope(ApiScope::TABLE_READ);
@@ -220,6 +222,41 @@ class McpTools
     {
         $json = json_encode(['untrusted_data' => $data], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE) ?: '{}';
         return ['content' => [['type' => 'text', 'text' => static::DATA_NOTE . "\n" . $json]], 'isError' => false];
+    }
+
+    /**
+     * How each tool keeps to the tables of a key limited to some tables (UserApiKeys::allowsTable), as the API does
+     * (UserApiKeys::allowsRoute):
+     * - table: the table of its arguments (table(): refused when it is not one of the key)
+     * - filtered: lists only the tables of the key
+     * - members: reads the users and the organizations: only a key that has both tables
+     * A tool not listed here is refused for such a key (the test goes through all the tools: McpKeyTablesTest).
+     */
+    public const KEY_TABLES = [
+        'list_tables' => 'filtered',
+        'get_table' => 'table', 'search_data' => 'table', 'get_data' => 'table', 'list_attachments' => 'table', 'get_workflow_status' => 'table',
+        'list_organization_users' => 'members', 'list_user_organizations' => 'members', 'list_role_groups' => 'members', 'get_role_group' => 'members',
+    ];
+
+    /**
+     * A key limited to some tables: a tool that reads outside them is refused (see KEY_TABLES).
+     */
+    protected function needTablesOfKey(string $name): void
+    {
+        if (!UserApiKeys::limitsTables($this->user)) {
+            return;
+        }
+        $kind = static::KEY_TABLES[$name] ?? null;
+        if (!isset($kind)) {
+            throw new ToolError("This key is limited to some tables: it does not use \"$name\".");
+        }
+        if ($kind === 'members') {
+            foreach ([\Exceedone\Exment\Enums\SystemTableName::USER, \Exceedone\Exment\Enums\SystemTableName::ORGANIZATION] as $table) {
+                if (!UserApiKeys::allowsTable($this->user, $table)) {
+                    throw new ToolError("This key is limited to some tables, without the users and the organizations: it does not use \"$name\".");
+                }
+            }
+        }
     }
 
     /**
