@@ -142,6 +142,41 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The attributes. For the code of a site (App\) the typed columns are left out, as in Exment 7, and `value` is the
+     * whole JSON, also on a table whose JSON keeps no copy of the single-valued columns: they were missing with no error.
+     * Asked by Exment or Laravel (a save, refresh()): the row as it is stored.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAttributes()
+    {
+        $attributes = parent::getAttributes();
+        if (!$this->exists || !array_key_exists('value', $attributes) || !array_key_exists(\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL, $attributes)) {
+            return $attributes;
+        }
+        $callers = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);
+        $of = fn (int $i): bool => str_starts_with(strval($callers[$i]['class'] ?? ''), 'App\\');
+        if (!$of(1) && !(($callers[1]['function'] ?? '') === 'replicate' && $of(2))) {
+            return $attributes;
+        }
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            $value = $this->value;
+            $attributes['value'] = $value === null ? null : $this->encodeStorageJson((array)$value);
+        }
+        return array_filter($attributes, fn ($name) => !\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute(strval($name)), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The attributes as they are stored (getAttributes() gives the code of a site the whole `value`).
+     *
+     * @return array<string, mixed>
+     */
+    public function storedAttributes(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
      * Hybrid storage: the dual-write context of the save in progress (null: JSON-only save).
      *
      * @var \Exceedone\Exment\Services\Storage\DualWriteContext|null
@@ -227,6 +262,10 @@ abstract class CustomValue extends ModelBase
             // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
             // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
             if ($storage !== null && $storage->isCleaned()) {
+                // read without its values (select('id')), and given some: the others would be emptied
+                if ($this->exists && isset($this->attributes['value']) && !array_key_exists('value', $this->original) && !array_key_exists(\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL, $this->attributes)) {
+                    throw \Exceedone\Exment\Services\Storage\PublicValueResolver::notSelected($this);
+                }
                 $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this, $storage);
                 if (count($copies) > 0) {
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
