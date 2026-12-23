@@ -213,6 +213,17 @@ class LogOperation extends BaseLogOperation
             // _token), and inside one they may be a user-defined column, like client_secret.
             'line_channel_secret',
             'line_channel_access_token',
+            // the key of the search engine (Meilisearch): the system setting, and the input of its settings page (a
+            // new key; "_new" at the end: not caught by the suffixes of LogPrivacy::maskSecrets). Here and not only in
+            // the config: a site keeps its own config/exment.php
+            'meili_key',
+            'meili_key_new',
+            // the password of the mail server (system setting) and of the database of a plugin: here, whatever the list of
+            // the config has
+            'system_mail_password',
+            'custom_password',
+            // the new key of each AI service on the settings of BYO AI (ai_key_new_<provider>, AiGuardController)
+            ...array_map(fn ($provider) => 'ai_key_new_' . $provider, \Exceedone\Exment\Services\Ai\AiProviders::PROVIDERS),
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',
