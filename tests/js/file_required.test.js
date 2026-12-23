@@ -248,6 +248,32 @@ test('while a file is deleted the other trash buttons of the form wait', options
     }
 });
 
+test('a save pressed while a file is deleted tells to wait; the other buttons of the form wait too', options, async () => {
+    const [$, p] = await start(field('a', false, ['f1', 'f2']) + field('b', false, ['g1']));
+    $('body').append('<form>' + field('c', false, ['h1']) + '</form>');
+    $('#g1 .kv-file-remove').prop('disabled', true); // disabled by the page: left alone
+    const { defaultView: window } = $('form')[0].ownerDocument;
+    const told = [];
+    window.toastr = { warning: (message) => told.push(message) };
+    $('#a').attr('data-file-deleting', 'wait a moment');
+    const save = () => $('form')[0].dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
+    const disabled = () => ['f1', 'f2', 'g1', 'h1'].map((f) => $('#' + f + ' .kv-file-remove').prop('disabled'));
+    save();
+    assert.deepEqual(told, []);
+    for (const answer of [(r) => r.reject({ status: 500 }), (r) => r.resolve({ result: true, updateValue: { updated_at: 'x' } })]) {
+        told.length = 0;
+        const { request } = await p.press();
+        assert.deepEqual(disabled(), [true, true, true, false]);
+        save();
+        assert.deepEqual(told, ['wait a moment'], 'once, although the script was loaded twice');
+        answer(request);
+        assert.deepEqual(disabled(), [false, false, true, false]);
+        save();
+        assert.equal(told.length, 1);
+        await wait(20);
+    }
+});
+
 test('only the field of the file, also in a row added later', options, async () => {
     const $ = await page(field('a', true, ['f1']) + field('b', true, ['g1']));
     $('form').append(field('c', true, ['h1']));

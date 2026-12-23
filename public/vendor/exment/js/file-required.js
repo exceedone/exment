@@ -9,7 +9,7 @@
  * The save: the button asks first ("really delete?"), and the plugin keeps the Promise of the question in
  * "ajaxAborted". While that is set the plugin stops the submit of the form, without a word; after "cancel" nobody took
  * it away, so the form could not be saved any more. The plugin needs it only while the button is handled: it is taken
- * away right after that. While the server deletes a file, the submit is stopped.
+ * away right after that. While the server deletes a file, the submit is stopped, and the page says why (data-file-deleting).
  */
 (function($) {
     'use strict';
@@ -65,6 +65,20 @@
                 $(this).prop('disabled', false).removeAttr('data-exment-waits');
             }
         });
+    }
+
+    // before the plugin stops the submit without a word
+    if (!$.data(document, RUNNING)) {
+        $.data(document, RUNNING, true);
+        document.addEventListener('submit', function(event) {
+            var running = $(event.target).find('input[type="file"]').filter(function() {
+                return ($.data(this, RUNNING) || 0) > 0;
+            });
+            var message = running.attr('data-file-deleting');
+            if (message && typeof toastr !== 'undefined') {
+                toastr.warning(message);
+            }
+        }, true);
     }
 
     // These handlers return nothing: the plugin of the field reads what a handler of its events returns as "stop the submit"
