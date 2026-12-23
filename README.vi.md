@@ -219,6 +219,5 @@ Docker cho Exment.
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Mẫu plugin của Exment.
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Thư viện nhập/xuất Excel.  
-Fork từ [box/spout](https://github.com/box/spout). Chúng tôi fork vì box/spout đã được lưu trữ (archived).
+- **[openspout](https://github.com/openspout/openspout)**  
+Phần của [openspout](https://github.com/openspout/openspout) mà Exment dùng để đọc và ghi tệp CSV và Excel nằm trong `src/Compat/OpenSpout` (xem `NOTICE.txt` ở đó).

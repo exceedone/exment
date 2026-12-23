@@ -222,7 +222,6 @@ Exment dockers.
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Exment plugin's samples.
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Excel import and export library.  
-Forked from [box/spout](https://github.com/box/spout). We forked because box/spout is archived.
+- **[openspout](https://github.com/openspout/openspout)**  
+The part of [openspout](https://github.com/openspout/openspout) Exment reads and writes CSV and Excel files with is in `src/Compat/OpenSpout` (see `NOTICE.txt` there).
 

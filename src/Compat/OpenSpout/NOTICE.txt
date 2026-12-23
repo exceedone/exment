@@ -1,0 +1,20 @@
+The classes of openspout that Exment reads and writes CSV and xlsx files with, under the namespace
+Exceedone\Exment\Compat\OpenSpout. A site or a plugin may have openspout/openspout of any version beside them.
+
+From:      https://github.com/openspout/openspout, tag v4.33.0 (the last 4.x; 5.x needs PHP 8.4, Exment 8.0 runs on 8.3)
+Copyright: openspout (LICENSE, MIT); the code until its commit cc42c1d: Box, Inc. (LICENSE-for-cc42c1d, Apache 2.0)
+
+Changed for Exment:
+ - every class: the namespace OpenSpout is Exceedone\Exment\Compat\OpenSpout, and a line at the top that says so
+ - Reader/XLSX/RowIterator.php: a row has at most the columns of a sheet (16,384), as in openspout 5.16.1
+
+To see that nothing else differs from the release:
+    git clone --branch v4.33.0 --depth 1 https://github.com/openspout/openspout.git /tmp/openspout
+    php tests/Support/openspout-copy.php /tmp/openspout
+
+Left out: the reader and the writer of ODS, the writer of CSV (Exment writes its CSV itself: CsvFileWriter).
+
+Kept as they are otherwise: a correction of openspout 5.x is carried over by hand, and written here. Composer does not
+tell of the security advisories of openspout for this copy: look at them at every release
+(https://github.com/openspout/openspout/security/advisories). To go back to the package once PHP 8.4 is the minimum:
+require openspout/openspout, and take the prefix out of the use lines of Services/DataImportExport/Formats.

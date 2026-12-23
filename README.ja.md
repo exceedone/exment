@@ -217,6 +217,5 @@ Exment の Docker。
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Exment のプラグインのサンプル。
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Excel のインポート・エクスポートのライブラリ。  
-[box/spout](https://github.com/box/spout) からのフォークです。box/spout がアーカイブされたため、フォークしました。
+- **[openspout](https://github.com/openspout/openspout)**  
+Exment が CSV と Excel の読み書きに使う [openspout](https://github.com/openspout/openspout) の部分は、`src/Compat/OpenSpout` にあります（`NOTICE.txt` を参照）。
