@@ -118,7 +118,7 @@ class FileColumnImportCommand extends Command
                 if (boolval($result['result'] ?? true)) {
                     $this->line(($index + 1) . exmtrans('command.import.success_message', $file_name, array_get($result, 'data_import_cnt')));
                 } else {
-                    return $resultCode;
+                    return -1;
                 }
             }
         } catch (\Exception $e) {

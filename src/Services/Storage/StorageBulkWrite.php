@@ -51,10 +51,16 @@ final class StorageBulkWrite
             return $jsonStatement();
         }
         return DB::transaction(function () use ($table, $jsonStatement, $dualPreflight, $dualProjection, $shadowFreeStatement) {
-            $storage = StorageWriteGate::lock($table);
+            $storage = StorageWriteGate::lockOnce($table);
             $kind = StorageWriteGate::classify($storage, $table);
             if ($kind === StorageWriteGate::JSON_ONLY) {
-                return $jsonStatement();
+                $locked = static::$locked;
+                static::$locked[(int)$table->id] = true;
+                try {
+                    return $jsonStatement();
+                } finally {
+                    static::$locked = $locked;
+                }
             }
             $id = (int)$table->id;
             $before = static::$shadowFree[$id] ?? null;
@@ -94,6 +100,15 @@ final class StorageBulkWrite
         }
         return TableStorage::installed() && TableStorage::fresh($table)->writesWithoutShadow();
     }
+
+    /** Whether run() is running a write of the table as a JSON table: its state is locked. */
+    public static function isLocked(CustomTable $table): bool
+    {
+        return isset(static::$locked[(int)$table->id]);
+    }
+
+    /** @var array<int, bool> table id => true (isLocked()) */
+    private static $locked = [];
 
     /** Whether run() is running a write of the table: its statements are the ones of Exment (ValuePath leaves them). */
     public static function isRunning(CustomTable $table): bool

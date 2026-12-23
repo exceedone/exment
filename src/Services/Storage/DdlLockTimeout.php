@@ -37,6 +37,8 @@ final class DdlLockTimeout
 {
     /** MySQL / MariaDB: ER_LOCK_WAIT_TIMEOUT (a metadata lock wait too). */
     private const MYSQL_LOCK_WAIT = 1205;
+    /** MySQL 8: a lock asked for with NOWAIT that another transaction holds (MariaDB: 1205) */
+    private const MYSQL_NOWAIT = 3572;
     /** SQL Server: lock request time out period exceeded. */
     private const SQLSRV_LOCK_WAIT = 1222;
 
@@ -77,7 +79,7 @@ final class DdlLockTimeout
     {
         $info = $ex->errorInfo ?? null;
         $code = is_array($info) && isset($info[1]) ? intval($info[1]) : 0;
-        return in_array($code, [self::MYSQL_LOCK_WAIT, self::SQLSRV_LOCK_WAIT], true);
+        return in_array($code, [self::MYSQL_LOCK_WAIT, self::MYSQL_NOWAIT, self::SQLSRV_LOCK_WAIT], true);
     }
 
     /**
