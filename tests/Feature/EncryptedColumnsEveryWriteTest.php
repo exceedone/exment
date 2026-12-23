@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Console\UpdateCommand;
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Enums\FormBlockType;
@@ -1069,6 +1070,55 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         System::clearRequestSession();
         $content = strval($this->get(admin_urls('data', static::TABLE) . '?view=' . $view->suuid)->assertOk()->getContent());
         $this->assertStringContainsString('data/' . static::TABLE . '/' . $record->id, stripslashes($content), 'its card is there');
+        $this->assertStringContainsString('****5678', $content);
+        $this->assertStringNotContainsString(static::SECRET, $content);
+        $this->assertStringNotContainsString('enc:v1:', $content);
+    }
+
+    /** @return array<string, array{0: string, 1: string}> the table of the board, the other table */
+    public static function otherTables(): array
+    {
+        return ['a parent' => ['child_table', 'parent_table'], 'a linked record' => ['child_table_select', 'parent_table_select']];
+    }
+
+    /** a column of another table on the card (the parent, a linked record): masked in the source of the page too */
+    #[DataProvider('otherTables')]
+    public function testTheBoardMasksAColumnOfAnotherTable(string $tableName, string $otherName): void
+    {
+        $table = CustomTable::getEloquent($tableName);
+        $other = CustomTable::getEloquent($otherName);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        $this->assertInstanceOf(CustomTable::class, $other);
+        $secret = CustomColumn::getEloquent('init_text', $other);
+        $this->assertInstanceOf(CustomColumn::class, $secret);
+        $secret->setOption('encrypted', '1');
+        $secret->save();
+        $group = CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'zz_state', 'column_view_name' => 'state', 'column_type' => ColumnType::SELECT, 'options' => ['select_item' => "a\nb"]]);
+        System::clearCache();
+        System::clearRequestSession();
+        $link = $table->custom_columns->first(fn ($column) => $column->column_type === ColumnType::SELECT_TABLE && $column->select_target_table?->id == $other->id);
+        $of = $other->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $of);
+        $of->setValue(['text' => 'the other', 'init_text' => static::SECRET, 'index_text' => 'a', 'odd_even' => 'odd'])->save();
+        $row = CustomTable::getEloquent($tableName)?->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $row);
+        if (isset($link)) {
+            $row->setValue($link->column_name, $of->id);
+        } else {
+            $row->parent_type = $otherName;
+            $row->parent_id = $of->id;
+        }
+        $row->setValue(['text' => 'the card', 'index_text' => 'a', 'zz_state' => 'a'])->save();
+
+        $view = CustomView::create([
+            'custom_table_id' => $table->id, 'view_view_name' => 'a board', 'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::KANBAN,
+            'options' => ['kanban_group_column_id' => $group->id, 'kanban_max_count' => 2000],
+        ]);
+        CustomViewColumn::create(['custom_view_id' => $view->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $other->id,
+            'view_column_target_id' => $secret->id, 'order' => 1, 'options' => ['view_pivot_column_id' => $link->id ?? 'parent_id', 'view_pivot_table_id' => $table->id]]);
+        System::clearRequestSession();
+        $content = strval($this->get(admin_urls('data', $tableName) . '?view=' . $view->suuid)->assertOk()->getContent());
+        $this->assertStringContainsString('data/' . $tableName . '/' . $row->id, stripslashes($content), 'its card is there');
         $this->assertStringContainsString('****5678', $content);
         $this->assertStringNotContainsString(static::SECRET, $content);
         $this->assertStringNotContainsString('enc:v1:', $content);
