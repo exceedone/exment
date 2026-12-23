@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
+use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -143,6 +144,49 @@ class DateKeyInAnotherFormTest extends ApiTestBase
         };
         $this->assertSame([0, 0, 1], [$post('2031-01-12'), $post('2031/01/12'), $post('2031/01/15')]);
         $this->assertSame([$id => '2031-01-12'], $this->stored($table));
+    }
+
+    /** The rows of a file are found by a hash (ImportUniqueCheckIndex): the answers are those of comparing each row with every other one. */
+    public function testTheRowsOfAFileAreComparedAsOneByOne(): void
+    {
+        $table = $this->table(true);
+        $dates = [null, null, '2031-01-12', '2031/01/12', '2031/1/12', '20310112', 20310112, '20310112.0', '2031/1/12 0:00', '2031-01-13', '2031/01/13', '', 'x', '2031/02/30', 0, '2031-01-14', '2031-01-15'];
+        mt_srand(20261223);
+        $duplicates = 0;
+        for ($round = 0; $round < 40; $round++) {
+            $rows = [];
+            for ($i = 0; $i < 10; $i++) {
+                $rows[] = ['data' => ['value.date' => $dates[mt_rand(0, count($dates) - 1)]], 'model' => null];
+            }
+            $index = new ImportUniqueCheckIndex($rows);
+            foreach ($rows as $key => $row) {
+                $others = array_values(array_map(fn ($other) => $other['data'], array_diff_key($rows, [$key => 1])));
+                $expected = $table->validatorUniques($row['data'], null, ['uniqueCheckSiblings' => $others]);
+                $actual = $table->validatorUniques($row['data'], null, ['uniqueCheckIndex' => $index, 'uniqueCheckRowKey' => $key]);
+                $this->assertSame($expected, $actual, "round $round row $key " . json_encode($rows));
+                $duplicates += count($expected);
+            }
+        }
+        $this->assertGreaterThan(100, $duplicates);
+    }
+
+    /** Two records of the day are there already: each can still be saved with the day it has. */
+    public function testARecordThatHasTheDayAlready(): void
+    {
+        $table = $this->table(false);
+        $id = $this->record($table, '2031-01-12');
+        $other = $this->record($table, '2031-01-13');
+        $db = getDBTableName($table);
+        if (is_null(json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true)['date'] ?? null)) {
+            $this->markTestSkipped('a table without the values in the JSON');
+        }
+        DB::table($db)->where('id', $other)->update(['value->date' => '2031/01/12']);
+        $table = $this->table(true);
+        $record = $table->getValueModel($id);
+        $this->assertSame([], $table->validatorUniques(['value.date' => '2031-01-12', 'value.text' => 'changed'], $record));
+        $this->assertSame(['date'], array_keys($table->validatorUniques(['value.date' => '2031/01/12'])), 'a new record');
+        DB::table($db)->where('id', $other)->update(['value->date' => '2031-01-12']);
+        $this->assertSame(['date'], array_keys($table->validatorUniques(['value.date' => '2031-01-12', 'value.text' => 'changed'], $record)), 'the same text twice: refused, as before');
     }
 
     public function testTheFormASaveStores(): void

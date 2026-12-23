@@ -35,6 +35,13 @@ class DefaultTableProvider extends ProviderBase
      */
     protected $oneRecordCreateCount = 0;
 
+    /**
+     * In-file unique check index. Only set while validateImportData() is running.
+     *
+     * @var ImportUniqueCheckIndex|null
+     */
+    protected $uniqueCheckIndex;
+
     // @phpstan-ignore-next-line
     public function __construct($args = [])
     {
@@ -151,13 +158,19 @@ class DefaultTableProvider extends ProviderBase
 
         $error_data = [];
         $success_data = [];
-        foreach ($dataObjects as $line_no => $value) {
-            $check = $this->validateDataRow($line_no, $value, $validate_columns, $dataObjects);
-            if ($check === true) {
-                $success_data[] = $value;
-            } else {
-                $error_data = array_merge($error_data, $check);
+        // index for the in-file unique check, valid only for this data set (chunk / sheet)
+        $this->uniqueCheckIndex = new ImportUniqueCheckIndex($dataObjects);
+        try {
+            foreach ($dataObjects as $line_no => $value) {
+                $check = $this->validateDataRow($line_no, $value, $validate_columns, $dataObjects);
+                if ($check === true) {
+                    $success_data[] = $value;
+                } else {
+                    $error_data = array_merge($error_data, $check);
+                }
             }
+        } finally {
+            $this->uniqueCheckIndex = null;
         }
 
         return [$success_data, $error_data];
@@ -211,7 +224,19 @@ class DefaultTableProvider extends ProviderBase
             $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), ($line_no+1), $code->getMessage());
         }
 
-        list($uniqueCheckSiblings, $uniqueCheckIgnoreIds) = $this->getUniqueCheckParams($line_no, $dataObjects);
+        if (isset($this->uniqueCheckIndex)) {
+            $uniqueCheckOptions = [
+                'uniqueCheckIndex' => $this->uniqueCheckIndex,
+                'uniqueCheckRowKey' => $line_no,
+                'uniqueCheckIgnoreIds' => $this->uniqueCheckIndex->getIgnoreIds(),
+            ];
+        } else {
+            list($uniqueCheckSiblings, $uniqueCheckIgnoreIds) = $this->getUniqueCheckParams($line_no, $dataObjects);
+            $uniqueCheckOptions = [
+                'uniqueCheckSiblings' => $uniqueCheckSiblings,
+                'uniqueCheckIgnoreIds' => $uniqueCheckIgnoreIds,
+            ];
+        }
 
         // execute validation
         $validator = $this->custom_table->validateValue(array_dot_reverse($data), $model, [
@@ -220,10 +245,8 @@ class DefaultTableProvider extends ProviderBase
             'appendKeyName' => true,
             'checkCustomValueExists' => false,
             'validateLock' => false,
-            'uniqueCheckSiblings' => $uniqueCheckSiblings,
-            'uniqueCheckIgnoreIds' => $uniqueCheckIgnoreIds,
             'calledType' => ValidateCalledType::IMPORT,
-        ]);
+        ] + $uniqueCheckOptions);
 
         if ($validator->fails()) {
             // create error message
