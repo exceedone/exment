@@ -263,6 +263,7 @@ return [
         'input_too_large' => 'El formulario es demasiado grande, por lo que todavía no se ha guardado nada (unos :size MB; este servidor acepta como máximo :max MB a la vez). Use archivos más pequeños o guarde en varios pasos. El límite es post_max_size de PHP.',
         'input_files_cut' => 'Algunos archivos no llegaron, por lo que no se ha guardado nada (este servidor acepta como máximo :max archivos a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más. Vuelva a elegir los archivos.',
         'input_too_many_files' => 'Hay demasiados archivos y así no se puede guardar (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más.',
+        'input_file_gone' => 'No se puede leer un archivo elegido, por lo que no se ha guardado nada (:name). Si se movió, se borró o se cambió, vuelva a elegirlo.',
         'undefined_error' => 'Se produjo un error inesperado.',
         'table_initializing_header' => 'Preparando la tabla',
         'table_initializing' => 'Esta tabla se está preparando. Vuelva a abrirla en unos segundos.',

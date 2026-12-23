@@ -268,6 +268,7 @@ return [
         'input_too_large' => 'The form is too large, so nothing has been saved yet (about :size MB, this server takes at most :max MB at once). Use smaller files, or save in several steps. The limit is post_max_size of PHP.',
         'input_files_cut' => 'Some of the files did not arrive, so nothing was saved (this server takes at most :max files at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more. Please choose the files again.',
         'input_too_many_files' => 'There are too many files, so this cannot be saved as it is (this page has :count, this server takes at most :max at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more.',
+        'input_file_gone' => 'A chosen file cannot be read, so nothing was saved (:name). If it was moved, removed or changed, please choose it again.',
         'undefined_error' => 'Undefined Error.',
         'table_initializing_header' => 'Preparing the table',
         'table_initializing' => 'This table is being prepared. Please open it again in a few seconds.',

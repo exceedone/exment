@@ -50,7 +50,7 @@
 
     function fill(text, values) {
         Object.keys(values).forEach(function (key) {
-            text = text.replace(':' + key, values[key]);
+            text = text.replace(':' + key, function () { return values[key]; });
         });
         return text;
     }
@@ -65,10 +65,20 @@
         return fill(limit.textFiles, { count: count, max: limit.files, recommend: recommend });
     }
 
-    /** Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files. */
+    /**
+     * Whether a condition hides the field (CommonEvent.setFormFilter): it is not sent then.
+     */
+    function isHidden(input) {
+        var group = input.closest('.form-group');
+        return input.hasAttribute('data-filter') && group !== null && group.style.display === 'none';
+    }
+
+    /**
+     * Whether the plugin of a file input (bootstrap-fileinput) has it disabled while it reads its files.
+     */
     function isLocked(input) {
         var box = input.closest('.file-input');
-        return box !== null && box.classList.contains('is-locked');
+        return box !== null && box.classList.contains('is-locked') && !isHidden(input);
     }
 
     /**
@@ -78,7 +88,7 @@
     function inputsWithFiles(form) {
         return Array.prototype.filter.call(form.elements, function (input) {
             return input.type === 'file' && input.name && input.files && input.files.length > 0
-                && (!input.disabled || isLocked(input));
+                && !isHidden(input) && (!input.disabled || isLocked(input));
         });
     }
 
@@ -104,6 +114,13 @@
     /** The notice on the page now. */
     var shown = null;
 
+    function clearNotice() {
+        if (shown && shown.remove) {
+            shown.remove();
+        }
+        shown = null;
+    }
+
     function tell(text, limit) {
         if (!window.toastr) {
             window.alert(text);
@@ -122,9 +139,7 @@
             box.appendChild(link);
         }
         // one at a time, and again each time the form is stopped
-        if (shown && shown.remove) {
-            shown.remove();
-        }
+        clearNotice();
         shown = window.toastr.error(box.innerHTML, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true, escapeHtml: false, preventDuplicates: false });
     }
 
@@ -179,6 +194,38 @@
         });
     }
 
+    /** The form sent last: its files are looked at when nothing was sent. */
+    var sent = null;
+
+    /**
+     * The browser sends nothing when a chosen file was moved, removed or changed meanwhile, and says nothing.
+     * Only after such a failure: ask for the files that cannot be read, and name them.
+     */
+    function tellMissingFiles(xhr) {
+        var form = sent;
+        var limit = form && form.isConnected ? limitOf(form) : null;
+        if (!xhr || xhr.status !== 0 || limit === null || !limit.textGone) {
+            return;
+        }
+        sent = null;
+        var names = [];
+        var asked = [];
+        inputsWithFiles(form).forEach(function (input) {
+            Array.prototype.forEach.call(input.files, function (file) {
+                asked.push(file.slice(0, 1).arrayBuffer().catch(function () { names.push(file.name); }));
+            });
+        });
+        Promise.all(asked).then(function () {
+            if (names.length > 0) {
+                tell(fill(limit.textGone, { name: names.join(', ') }), {});
+            }
+        });
+    }
+    if (window.jQuery) {
+        window.jQuery(document).on('ajaxError', function (ev, xhr) { tellMissingFiles(xhr); });
+        window.jQuery(document).on('pjax:error', function (ev, xhr) { tellMissingFiles(xhr); });
+    }
+
     // before every other handler of the submit (the question, PJAX, the calculations)
     document.addEventListener('submit', function (ev) {
         var form = ev.target;
@@ -188,6 +235,12 @@
         // the plugin of a file input disables it while it reads the files (a moment for each), and a
         // disabled input is not sent: the record was saved without the files chosen just before
         if (String(form.getAttribute('method')).toLowerCase() === 'post') {
+            // hidden while the plugin was reading: enabled again by the plugin when it ended
+            Array.prototype.forEach.call(form.querySelectorAll('input[type="file"][data-filter]'), function (input) {
+                if (isHidden(input)) {
+                    input.disabled = true;
+                }
+            });
             inputsWithFiles(form).forEach(function (input) {
                 input.disabled = false;
             });
@@ -208,6 +261,8 @@
             tell(text, limit);
             return;
         }
+        clearNotice();
+        sent = form;
         // how many files the server has to get. For this sending only: the files can be others the next time
         if (end) {
             end.value = 'files:' + measure(form, ev.submitter).files;
