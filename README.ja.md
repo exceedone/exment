@@ -120,24 +120,20 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 ~~~
 composer create-project "laravel/laravel=13.*" exment
 cd exment
+composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- composer で exceedone/exment を追加します。
+- `composer config audit.ignore PKSA-2q83-1815-s24b` は、Composer 2.9 以上で要ります。Composer 2.9 以上は、依存パッケージのセキュリティの確かめ（`PKSA-2q83-1815-s24b`）で、Exment が使う古い PDF のライブラリー（tecnickcom/tcpdf 6）を入れず、あとの `composer require exceedone/exment` がエラーで止まります。これは PDF にインターネット上のファイルを読みこむ機能の問題で、Exment はこの機能を使いません。このコマンドは、この 1 件だけを確かめから外します。
 
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- .env ファイルを編集します。
+- .env ファイルを編集します。`composer require` の前に行います（新しい Laravel のプロジェクトは sqlite になっていて、Exment は sqlite を使いません）。新しい Laravel のプロジェクトでは DB_ の行がコメントになっているので、行の始めの # を消してください。
 
 ~~~
 ### Database setting
 # Change database setting
 # If your database is MySQL, as below
 DB_CONNECTION=mysql
-# If your database is MariaDB, as below.
-DB_CONNECTION=mariadb
+# If your database is MariaDB, use this line instead of the one above.
+# DB_CONNECTION=mariadb
 
 DB_HOST=127.0.0.1 #MySQL host name
 DB_PORT=3306 #MySQL port no.
@@ -148,6 +144,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=Asia/Tokyo
 APP_LOCALE=ja
+~~~
+
+- composer で exceedone/exment を追加します。
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 - （推奨）エラーページを追加します。Laravel 13 には `app/Exceptions/Handler.php` がなく、例外の処理は `bootstrap/app.php` で設定します。`withExceptions` のブロックを次のように変えてください。

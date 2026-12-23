@@ -120,24 +120,20 @@ Và còn rất nhiều chức năng khác.
 ~~~
 composer create-project "laravel/laravel=13.*" exment
 cd exment
+composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- Thêm exceedone/exment bằng composer.
+- Lệnh `composer config audit.ignore PKSA-2q83-1815-s24b` cần khi dùng Composer 2.9 trở lên. Bước kiểm tra bảo mật các gói phụ thuộc của Composer 2.9 trở lên chặn thư viện PDF cũ mà Exment dùng (tecnickcom/tcpdf 6) vì cảnh báo `PKSA-2q83-1815-s24b`, nên lệnh `composer require exceedone/exment` ở sau dừng với lỗi. Cảnh báo này liên quan đến việc tải tệp từ Internet vào PDF; Exment không dùng chức năng đó. Lệnh này chỉ bỏ qua đúng cảnh báo này.
 
-~~~
-composer require exceedone/exment
-php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
-~~~
-
-- Sửa file .env.
+- Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite. Trong project Laravel mới, các dòng DB_ đang là chú thích: hãy xóa dấu # ở đầu các dòng đó.
 
 ~~~
 ### Database setting
 # Change database setting
 # If your database is MySQL, as below
 DB_CONNECTION=mysql
-# If your database is MariaDB, as below.
-DB_CONNECTION=mariadb
+# If your database is MariaDB, use this line instead of the one above.
+# DB_CONNECTION=mariadb
 
 DB_HOST=127.0.0.1 #MySQL host name
 DB_PORT=3306 #MySQL port no.
@@ -148,6 +144,13 @@ DB_PASSWORD=secret #MySQL password name for Exment.
 ### timezone and locale
 APP_TIMEZONE=Asia/Ho_Chi_Minh
 APP_LOCALE=en
+~~~
+
+- Thêm exceedone/exment bằng composer.
+
+~~~
+composer require exceedone/exment
+php artisan vendor:publish --provider="Exceedone\Exment\ExmentServiceProvider"
 ~~~
 
 > Giao diện Exment hiện có tiếng Anh (en) và tiếng Nhật (ja).

@@ -3,12 +3,14 @@
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
 use Exceedone\Exment\Services\Storage\KeyLookup;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator;
 use Exceedone\Exment\ColumnItems\CustomItem;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Linkage;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\System;
@@ -21,6 +23,7 @@ use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Enums\Permission;
+use Exceedone\Exment\Enums\StorageMode;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Form\Field;
 use ExmentAdminCore\Admin\Grid\Filter;
@@ -554,6 +557,12 @@ class SelectTable extends CustomItem
     protected function setValidates(&$validates)
     {
         $validates[] = new Validator\SelectTableNumericRule();
+        if (!$this->isMultipleEnabled() && $this->isTyped()) {
+            // the record of this validation only (the item is shared by the records of a request)
+            $custom_value = $this->custom_value;
+            $isOwn = $custom_value instanceof CustomValue && !is_nullorempty($this->id) && $custom_value->id == $this->id;
+            $validates[] = new Validator\SingleReferenceRule($this->custom_column, $isOwn ? $custom_value : null);
+        }
         $validates[] = new Validator\CustomValueRule($this->target_table, $this->custom_column->getOption('select_target_view'));
     }
 
@@ -625,6 +634,17 @@ class SelectTable extends CustomItem
             'value' => $value,
             'message' => $message,
         ];
+    }
+
+    /**
+     * Whether the reference is kept in a typed column (one id; nothing else fits), not in the JSON only.
+     */
+    protected function isTyped(): bool
+    {
+        $table = $this->custom_column->custom_table_cache;
+        // the table before the storage columns exist (an update that is not finished): JSON
+        return $table instanceof CustomTable && $table->getAttribute('storage_mode') === StorageMode::PHYSICAL
+            && TableStorage::fromModel($table)->readsPhysical();
     }
 
     /**
