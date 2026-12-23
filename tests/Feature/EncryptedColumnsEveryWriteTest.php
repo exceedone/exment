@@ -1051,6 +1051,29 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     }
 
     /** what leaves Exment, or is kept in a log, has the masked value */
+    /** the cards of a board are in the source of the page, with the values the browser sorts and searches by */
+    public function testTheBoardMasksTheValue(): void
+    {
+        $record = $this->record(['integer' => random_int(100000, 900000)]);
+        $view = CustomView::create([
+            'custom_table_id' => $this->table()->id, 'view_view_name' => 'a board', 'view_type' => ViewType::SYSTEM, 'view_kind_type' => ViewKindType::KANBAN,
+            'options' => [
+                'kanban_group_column_id' => $this->column('select')->id, 'kanban_title_column_id' => $this->column('text')->id,
+                'kanban_labels_column_id' => $this->column('text')->id, 'kanban_max_count' => 2000,
+            ],
+        ]);
+        foreach (['text', 'integer'] as $order => $name) {
+            CustomViewColumn::create(['custom_view_id' => $view->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $this->table()->id,
+                'view_column_target_id' => $this->column($name)->id, 'order' => $order + 1]);
+        }
+        System::clearRequestSession();
+        $content = strval($this->get(admin_urls('data', static::TABLE) . '?view=' . $view->suuid)->assertOk()->getContent());
+        $this->assertStringContainsString('data/' . static::TABLE . '/' . $record->id, stripslashes($content), 'its card is there');
+        $this->assertStringContainsString('****5678', $content);
+        $this->assertStringNotContainsString(static::SECRET, $content);
+        $this->assertStringNotContainsString('enc:v1:', $content);
+    }
+
     public function testTheWebhookAndTheLogHaveNoPlainText(): void
     {
         $record = $this->record();
