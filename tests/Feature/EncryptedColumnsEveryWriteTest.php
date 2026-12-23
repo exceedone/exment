@@ -6,9 +6,14 @@ use Carbon\Carbon;
 use Exceedone\Exment\Console\UpdateCommand;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FileType;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
 use Exceedone\Exment\Model\CustomColumn;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\CustomView;
@@ -65,6 +70,7 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
+        EncryptedColumns::$formPost = null;
         $this->keys('');
         System::clearCache();
         System::clearRequestSession();
@@ -120,6 +126,7 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     /**
      * The encrypted texts of the row in the database, wherever they are (the JSON, a typed column). No plain one is there.
      *
+     * @phpstan-impure
      * @return array<int, string>
      */
     protected function stored(CustomValue $record): array
@@ -151,10 +158,11 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     }
 
     /** a row that is not converted yet, e.g. written by an SQL */
-    protected function plainRecord(): CustomValue
+    /** @param array<string, mixed> $values */
+    protected function plainRecord(array $values = []): CustomValue
     {
         $this->encrypted(false);
-        $record = $this->record();
+        $record = $this->record($values);
         $this->encrypted(true);
         $this->assertStringContainsString(static::SECRET, strval(json_encode((array)DB::table(getDBTableName($this->table()))->where('id', $record->id)->first())));
         return $this->find($record);
@@ -205,6 +213,206 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $this->assertSame($after, array_get($record->value, 'text'));
         $this->assertSame($after, $record->getValue('text'));
         $this->assertSame($after, $this->find($record)->getValue('text'));
+    }
+
+    /** @return array<string, array{0: bool, 1: string}> the row in the database (plain text or encrypted), the way it is saved */
+    public static function rowsAndWays(): array
+    {
+        $cases = [];
+        foreach (['plain' => true, 'encrypted' => false] as $row => $plain) {
+            foreach (['form', 'model'] as $way) {
+                $cases["$row row, $way"] = [$plain, $way];
+            }
+        }
+        return $cases;
+    }
+
+    /**
+     * The form of a record shows the value empty and says that it stays when left so: also for a row that is not converted
+     * yet (it is written encrypted then).
+     */
+    #[DataProvider('rowsAndWays')]
+    public function testTheFormLeftEmptyKeepsTheValue(bool $plain, string $way): void
+    {
+        // (a number of its own: the table takes a number once)
+        $first = random_int(100000, 900000);
+        $sent = [
+            'another field changed' => [['text' => null, 'integer' => 5], static::SECRET],
+            'nothing changed' => [['text' => null, 'integer' => 0], static::SECRET],
+            'an empty text' => [['text' => '', 'integer' => 5], static::SECRET],
+            'its masked value sent back' => [['text' => '****5678', 'integer' => 5], static::SECRET],
+            'a new value' => [['text' => static::OTHER, 'integer' => 5], static::OTHER],
+        ];
+        foreach ($sent as $what => [$values, $text]) {
+            $first += 10;
+            $integer = $first + $values['integer'];
+            $values['integer'] = $integer;
+            $record = $plain ? $this->plainRecord(['integer' => $first]) : $this->record(['integer' => $first]);
+            $last = count($this->revisions($record));
+            EncryptedColumns::$formPost = true;
+            if ($way === 'form') {
+                $this->put(admin_urls('data', static::TABLE, $record->id), ['value' => $values])->assertRedirect()->assertSessionHasNoErrors();
+            } else {
+                $record->setValue($values)->save();
+            }
+            EncryptedColumns::$formPost = null;
+
+            // (a save that changes nothing may write nothing: the row stays as it is, for the command)
+            if ($what !== 'nothing changed') {
+                $this->assertCount(1, $stored = $this->stored($record), $what);
+                $this->assertSame($text, EncryptedValue::decrypt($stored[0]), $what);
+            }
+            $this->assertSame([$text, $integer], [$this->find($record)->getValue('text'), intval($this->find($record)->getValue('integer'))], $what);
+            foreach (array_slice($this->revisions($record), $last) as $revision) {
+                $this->ciphers($revision);
+            }
+        }
+    }
+
+    /** the rows of a child table in the form of their parent, left empty there */
+    #[DataProvider('rowsAndWays')]
+    public function testTheChildRowsOfAFormKeepTheirValue(bool $plain, string $way): void
+    {
+        $child = CustomTable::getEloquent('child_table');
+        $parent = CustomTable::getEloquent('parent_table');
+        $this->assertInstanceOf(CustomTable::class, $child);
+        $this->assertInstanceOf(CustomTable::class, $parent);
+        $column = CustomColumn::getEloquent('init_text', $child);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $encrypt = function (bool $on) use ($column) {
+            $column->setOption('encrypted', $on ? '1' : '0');
+            $column->save();
+            System::clearCache();
+            System::clearRequestSession();
+        };
+        // the rows of the child on the form of the parent, with two of their columns
+        $block = CustomFormBlock::query()->updateOrCreate(
+            ['custom_form_id' => $parent->getPriorityForm()->id, 'form_block_type' => FormBlockType::ONE_TO_MANY, 'form_block_target_table_id' => $child->id],
+            ['form_block_view_name' => 'child rows', 'available' => 1]
+        );
+        foreach (['init_text', 'index_text'] as $order => $name) {
+            $target = CustomColumn::getEloquent($name, $child);
+            $this->assertInstanceOf(CustomColumn::class, $target);
+            CustomFormColumn::query()->updateOrCreate(
+                ['custom_form_block_id' => $block->id, 'form_column_type' => FormColumnType::COLUMN, 'form_column_target_id' => $target->id],
+                ['row_no' => 1, 'column_no' => 1, 'order' => $order + 1]
+            );
+        }
+        $encrypt(!$plain);
+        $of = $parent->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $of);
+        $of->setValue(['text' => 'a parent', 'index_text' => 'a', 'odd_even' => 'odd'])->save();
+        $row = $child->getValueModel();
+        $this->assertInstanceOf(CustomValue::class, $row);
+        $row->parent_type = 'parent_table';
+        $row->parent_id = $of->id;
+        $row->setValue(['text' => 'a', 'init_text' => static::SECRET, 'index_text' => 'a'])->save();
+        $encrypt(true);
+        $stored = fn (): string => strval(json_encode((array)DB::table(getDBTableName($child))->where('id', $row->id)->first()));
+        $this->assertSame($plain, str_contains($stored(), static::SECRET));
+
+        EncryptedColumns::$formPost = true;
+        $relation = strval(CustomRelation::getRelationNameByTables('parent_table', 'child_table'));
+        $this->put(admin_urls('data', 'parent_table', $of->id), [
+            'value' => ['text' => 'a parent', 'index_text' => 'a', 'odd_even' => 'odd'],
+            $relation => [$row->id => ['id' => $row->id, 'value' => ['init_text' => $way === 'form' ? '' : null, 'index_text' => 'changed'], '_remove_' => 0]],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        EncryptedColumns::$formPost = null;
+
+        System::clearRequestSession();
+        $found = getModelName('child_table')::query()->find($row->id);
+        $this->assertInstanceOf(CustomValue::class, $found);
+        $this->assertSame(['changed', static::SECRET], [$found->getValue('index_text'), $found->getValue('init_text')]);
+        $this->assertStringNotContainsString(static::SECRET, $stored());
+    }
+
+    /**
+     * A value that is only in the history, and not converted yet: the update converts it, also of a row that is empty now,
+     * in the trash or gone.
+     */
+    public function testTheUpdateEncryptsTheHistoryOfAnEmptiedValue(): void
+    {
+        $records = [];
+        foreach (['empty', 'another value', 'in the trash', 'gone'] as $now) {
+            $record = $this->plainRecord(['integer' => random_int(100000, 900000)]);
+            // an entry of the history that is not converted yet
+            $this->encrypted(false);
+            $record = $this->find($record);
+            $record->setValue('text', null)->save();
+            $this->encrypted(true);
+            if ($now === 'another value') {
+                $this->find($record)->setValue('text', static::OTHER)->save();
+            } elseif ($now === 'in the trash') {
+                $this->find($record)->delete();
+            } elseif ($now === 'gone') {
+                DB::table(getDBTableName($this->table()))->where('id', $record->id)->delete();
+            }
+            $this->assertStringContainsString(static::SECRET, strval(json_encode($this->revisions($record))), $now);
+            $records[$now] = $record;
+        }
+
+        $told = $this->update();
+        $this->assertStringContainsString(static::TABLE . '.text:', $told);
+        foreach ($records as $now => $record) {
+            $kept = [];
+            foreach ($this->revisions($record) as $revision) {
+                $kept = array_merge($kept, array_map(fn ($text) => EncryptedValue::decrypt($text), $this->ciphers($revision)));
+            }
+            $this->assertContains(static::SECRET, $kept, "$now: it can be brought back from the history");
+        }
+        $this->assertSame('', $this->update());
+    }
+
+    /** the API and a program: a value not sent stays, a masked one stays, null or an empty text empties the column on purpose */
+    #[DataProvider('rowsAndWays')]
+    public function testTheApiKeepsOrEmptiesTheValue(bool $plain, string $way): void
+    {
+        $first = random_int(100000, 900000);
+        $sent = [
+            'another column' => [['integer' => 5], static::SECRET],
+            'its masked value' => [['text' => '****5678', 'integer' => 5], static::SECRET],
+            'null' => [['text' => null, 'integer' => 5], ''],
+            'an empty text' => [['text' => '', 'integer' => 5], ''],
+        ];
+        foreach ($sent as $what => [$values, $text]) {
+            $first += 10;
+            $integer = $first + $values['integer'];
+            $values['integer'] = $integer;
+            $record = $plain ? $this->plainRecord(['integer' => $first]) : $this->record(['integer' => $first]);
+            if ($way === 'form') {
+                $this->putJson(admin_urls('webapi', 'data', static::TABLE, $record->id), ['value' => $values])->assertSuccessful();
+            } else {
+                $record->setValue($values)->save();
+            }
+            $this->assertCount($text === '' ? 0 : 1, $this->stored($record), $what);
+            $this->assertSame([$text, $integer], [strval($this->find($record)->getValue('text')), intval($this->find($record)->getValue('integer'))], $what);
+        }
+    }
+
+    /** the key is not here: neither the form left empty nor the sentence shown for the value writes over it */
+    public function testAValueThatCannotBeReadStays(): void
+    {
+        $record = $this->record();
+        $stored = $this->stored($record);
+        $this->keys('k2:' . base64_encode(str_repeat('b', 32)));
+        $sentence = EncryptedColumns::masked($this->column('text'), $stored[0]);
+        $this->assertSame(strval(exmtrans('encrypted.unreadable')), $sentence);
+
+        EncryptedColumns::$formPost = true;
+        $this->find($record)->setValue(['text' => null, 'integer' => 7])->save();
+        EncryptedColumns::$formPost = null;
+        $this->assertSame($stored, $this->stored($record));
+        foreach ([$sentence, strval(trans('exment::exment.encrypted.unreadable', [], 'de')), strval(trans('exment::exment.encrypted.unavailable', [], 'en'))] as $i => $text) {
+            $this->find($record)->setValue(['text' => $text, 'integer' => 10 + $i])->save();
+            $this->assertSame($stored, $this->stored($record), $text);
+            $this->find($record)->setValue(['text' => $text, 'integer' => 20 + $i])->saveQuietly();
+            $this->assertSame($stored, $this->stored($record), $text);
+        }
+        $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
+        $this->assertSame([static::SECRET, 22], [$this->find($record)->getValue('text'), intval($this->find($record)->getValue('integer'))]);
+        // a text in brackets is a text
+        $this->find($record)->setValue('text', '(a note)')->save();
+        $this->assertSame('(a note)', $this->find($record)->getValue('text'));
     }
 
     public function testANewRecordSavedQuietlyIsEncrypted(): void

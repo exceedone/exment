@@ -149,6 +149,35 @@ EOT);
     }
 
     /**
+     * Whether a value is the sentence given for one that cannot be read (masked(): its key is not here), in any
+     * language of Exment: sent back, it is never written over the value.
+     *
+     * @param mixed $value
+     */
+    public static function isUnreadableText($value): bool
+    {
+        if (!is_string($value) || $value === '') {
+            return false;
+        }
+        $keys = ['encrypted.unreadable', 'encrypted.unavailable'];
+        if (in_array($value, array_map(fn ($key) => strval(exmtrans($key)), $keys), true)) {
+            return true;
+        }
+        // the languages are read only for a text that looks like it
+        if (preg_match('/^[(（].+[)）]$/u', $value) !== 1) {
+            return false;
+        }
+        foreach (glob(exment_package_path('resources/lang/*'), GLOB_ONLYDIR) ?: [] as $folder) {
+            foreach ($keys as $key) {
+                if ($value === strval(trans('exment::exment.' . $key, [], basename($folder)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * The masked value of what a row keeps now in a column ('' when it keeps none).
      *
      * @param mixed $stored the value of the json in the database (encrypted, or plain before the conversion)
@@ -274,23 +303,24 @@ EOT);
         }
         $original = static::storedBefore($model);
 
-        // the form of a record shows an encrypted value empty: left empty, it stays as it was
+        // the form of a record shows the value of such a column empty: left empty, it stays as it was (also
+        // one that is not converted yet: it is written encrypted now)
         $keepEmpty = $model->exists && static::isFormPost();
 
         $changed = false;
         foreach ($names as $name) {
             $value = $values[$name] ?? null;
             $before = $original[$name] ?? null;
-            if ($keepEmpty && is_nullorempty($value) && EncryptedValue::isEncrypted($before)) {
-                $values[$name] = $before;
+            if ($keepEmpty && is_nullorempty($value) && !is_nullorempty($before)) {
+                $values[$name] = static::encryptedText($before, null) ?? $before;
                 $changed = true;
                 continue;
             }
             // a masked value (an export imported again, the API): the value stays as it was.
             // One that is not the masked value it has was refused by maskErrors; never written
-            if (static::isMaskLike($value)) {
+            if (static::isMaskLike($value) || (!is_nullorempty($before) && static::isUnreadableText($value))) {
                 if (isset($before)) {
-                    $values[$name] = $before;
+                    $values[$name] = static::encryptedText($before, null) ?? $before;
                 } else {
                     unset($values[$name]);
                 }
@@ -366,7 +396,7 @@ EOT);
             }
             $value = $values[$name];
             $before = $original[$name] ?? null;
-            if (static::isMaskLike($value) && isset($before)) {
+            if (isset($before) && (static::isMaskLike($value) || (!is_nullorempty($before) && static::isUnreadableText($value)))) {
                 // never a masked value over the real one
                 $values[$name] = static::encryptedText($before, null) ?? $before;
                 continue;
