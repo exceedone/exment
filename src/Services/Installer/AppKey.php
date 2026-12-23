@@ -22,6 +22,9 @@ class AppKey
     /** @var \Closure|null fn(): bool, whether the site is installed (tests) */
     public static $installed;
 
+    /** @var \Closure|null fn(): string, APP_KEY in the .env file (tests) */
+    public static $fileKeyReader;
+
     /**
      * The path of .env when the key made for this request could not be written to it (this
      * request only). The key would be another one on each request: the session and the form
@@ -43,11 +46,41 @@ class AppKey
         if (app()->configurationIsCached() || boolval(env('EXMENT_INITIALIZE', false))) {
             return false;
         }
-        if (!static::needsNew() || (static::currentKey() !== '' && static::installed())) {
+        if (!static::needsNew()) {
+            return false;
+        }
+        // An empty key here is not always an empty key in .env. Without a config cache each
+        // request reads .env, and a request may see none of its values: a server with threads
+        // (Apache on Windows) shares the environment of the process between requests, and .env
+        // may be being written by another request. EXMENT_INITIALIZE is then missing too, so:
+        // an installed site (the marker file, or .env read again) is never given a new key,
+        // whether its key reads empty or is the one of a download zip.
+        if (static::installed()) {
+            return false;
+        }
+        // .env itself has a key of its own: kept (this request did not read it)
+        $fileKey = static::fileKey();
+        if ($fileKey !== '' && !AppKeySecurity::isShipped($fileKey)) {
             return false;
         }
         static::make();
         return true;
+    }
+
+    /**
+     * APP_KEY as written in the .env file now ('' when it is not there or cannot be read).
+     */
+    protected static function fileKey(): string
+    {
+        if (static::$fileKeyReader) {
+            return trim(strval(call_user_func(static::$fileKeyReader)));
+        }
+        try {
+            $lines = EnvService::getEnv('APP_KEY');
+        } catch (\Throwable $e) {
+            return '';
+        }
+        return trim(strval($lines[0][1] ?? ''), " \t\"'");
     }
 
     /**

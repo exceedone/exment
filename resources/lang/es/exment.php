@@ -1005,7 +1005,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Número máximo de parámetros POST a la vez',
-                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 3000 o más)',
+                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 10000. Por debajo de 3000 se muestra una advertencia)',
                 'warning' => 'El límite de parámetros que se pueden enviar por POST a la vez es inferior al valor recomendado. Si este número es pequeño, es posible que los valores no se guarden correctamente en algunas pantallas. Se recomienda cambiar el límite.',
             ],
             'file_upload_size' => [
