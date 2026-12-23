@@ -73,10 +73,18 @@ class ChoiceZeroInFormsTest extends FeatureTestBase
                 continue;
             }
             $values = [];
+            $empty = 0;
             foreach ($select->getElementsByTagName('option') as $option) {
+                if ($option->getAttribute('value') === '') {
+                    $empty++;
+                }
                 if ($option->hasAttribute('selected')) {
                     $values[] = $option->getAttribute('value');
                 }
+            }
+            if (!str_ends_with($select->getAttribute('name'), '[]')) {
+                // without it a browser sends the first choice when none is chosen
+                $this->assertSame(1, $empty, 'one empty option');
             }
             $chosen[] = $values;
         }
@@ -115,6 +123,29 @@ class ChoiceZeroInFormsTest extends FeatureTestBase
         $this->choices($name, 'select', "0\r\n1", ['default' => '0']);
 
         $this->assertSame([['0']], $this->chosen("data/{$name}/create", 'select'));
+    }
+
+    /**
+     * A column that takes a text of its own too: a value that is the same number as a choice, but another text, is one of
+     * the options and chosen, and a save without any change keeps it.
+     */
+    public function testAFreeTextStaysWhatItIs(): void
+    {
+        $name = TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST;
+        $table = $this->choices($name, 'select', "0\r\n01\r\n1000", ['free_input' => '1']);
+        $record = $table->getValueModel()->newQuery()->firstOrFail();
+
+        foreach (['1', '00', '1e3', '0', '01', '1000', 'text'] as $value) {
+            $this->store($table, $record, 'select', $value);
+            $chosen = $this->chosen("data/{$name}/{$record->id}/edit", 'select');
+            $this->assertSame([[$value]], $chosen, $value);
+
+            $this->put(admin_url("data/{$name}/{$record->id}"), ['formid' => $table->getPriorityForm()->suuid, 'value' => ['select' => $chosen[0][0]]])->assertSessionHasNoErrors();
+            System::clearRequestSession();
+            $this->assertSame($value, strval($table->getValueModel($record->id)->value['select']), "$value after a save");
+        }
+        $this->store($table, $record, 'select', null);
+        $this->assertSame([[]], $this->chosen("data/{$name}/{$record->id}/edit", 'select'), 'no value');
     }
 
     public function testTheRowsOfAChildTable(): void

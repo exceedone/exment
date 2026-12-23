@@ -136,7 +136,8 @@ class Select extends CustomItem
                     $array = [$array];
                 }
                 foreach ($array as $value) {
-                    if (!in_array($value, $options)) {
+                    // as text: with the choice "01" the value "1" is another one, and stays what it is
+                    if (!in_array(strval($value), array_map('strval', $options), true)) {
                         $options[$value] = $value;
                     }
                 }
