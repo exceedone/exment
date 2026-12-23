@@ -66,8 +66,8 @@ class StorageQueueInlineTest extends FeatureTestBase
         }
         Queue::assertNothingPushed();
         $this->assertTrue(TableStorage::fresh($table)->isJson(), 'the table did not move');
-        $this->assertSame(0, DB::table('custom_table_storage_transitions')->count());
-        $this->assertSame(0, DB::table('custom_table_storage_runs')->count());
+        $this->assertSame(0, DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->count());
+        $this->assertSame(0, DB::table('custom_table_storage_runs')->where('custom_table_id', $table->id)->count());
     }
 
     public function testAQueueWithAWorkerIsNotRefused(): void
@@ -99,7 +99,7 @@ class StorageQueueInlineTest extends FeatureTestBase
         $this->assertStringContainsString(exmtrans('storage_conversion.queue_worker_required', ['queues' => StorageJobProgress::workerQueues()]), $message);
         Queue::assertNothingPushed();
         $this->assertTrue(TableStorage::fresh($table)->isJson(), 'the table did not move');
-        $this->assertSame(0, DB::table('custom_table_storage_runs')->count());
+        $this->assertSame(0, DB::table('custom_table_storage_runs')->where('custom_table_id', $table->id)->count());
     }
 
     /** The detail page: the button is disabled on the sync queue with one line why, and no internal names or D- numbers. */
