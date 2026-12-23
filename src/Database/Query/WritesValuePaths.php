@@ -257,7 +257,7 @@ trait WritesValuePaths
             return $insert($values);
         }
         $first = is_array(reset($values)) ? reset($values) : $values;
-        $names = count(preg_grep('/(?:^|\.)value$|' . PhysicalNaming::STAGING_PREFIX . '/u', array_map('strval', array_keys($first))) ?: []) > 0 ? [$this->from] : [];
+        $names = count(preg_grep('/(?:^|\.)value$|' . PhysicalNaming::STAGING_PREFIX . '/u', array_map('strval', array_keys($first))) ?: []) > 0 ? [preg_split('/\s/u', $this->from)[0] ?? $this->from] : [];
         return $this->underLocks($names, fn () => $this->insertOfValue($values, $insert));
     }
 
