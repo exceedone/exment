@@ -41,7 +41,7 @@ class SelectNumericListTest extends ApiTestBase
         $column = CustomColumn::getEloquent(self::COLUMN, $table);
         $this->assertInstanceOf(CustomColumn::class, $column);
         // from the database: the object in the cache has the choices of the test before, which were taken back
-        CustomColumn::query()->findOrFail($column->id)->setOption('select_item', implode("\r\n", $choices))->save();
+        CustomColumn::query()->where('id', $column->id)->firstOrFail()->setOption('select_item', implode("\r\n", $choices))->save();
         System::clearCache();
 
         $record = CustomTable::getEloquent($table->table_name)->getValueModel()->newQuery()->firstOrFail();
