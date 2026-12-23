@@ -891,6 +891,22 @@ namespace Exment {
             return true;
         }
 
+        /**
+         * Whether something that saves got no answer (the connection, a proxy that gave up waiting), or the site is
+         * in maintenance: then the user is told that it may have been saved, or that nothing was (form_limit.js),
+         * and the caller shows nothing of its own.
+         */
+        public static isUnanswered(xhr, textStatus, form = null): boolean {
+            const tell = (window as any).exmentTellNoAnswer;
+            if(typeof tell !== 'function' || !tell(xhr, textStatus, form)){
+                return false;
+            }
+            if(swal.isVisible()){
+                swal.close();
+            }
+            return true;
+        }
+
         public static UndefinedError(){
             let undefined_error = $('#exment_undefined_error').val();
             if(!hasValue(undefined_error)){
@@ -994,7 +1010,11 @@ namespace Exment {
                                 Exment.CommonEvent.CallbackExmentAjax(repsonse, resolve);
                                 //resolve(repsonse);
                             },
-                            error: function (repsonse) {
+                            error: function (repsonse, textStatus) {
+                                // copied, or done by a button: maybe without an answer
+                                if (String(options.method).toUpperCase() === 'POST' && data._method !== 'delete' && CommonEvent.isUnanswered(repsonse, textStatus)) {
+                                    return;
+                                }
                                 Exment.CommonEvent.CallbackExmentAjax(repsonse);
                             }
                         });

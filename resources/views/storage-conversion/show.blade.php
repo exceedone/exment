@@ -65,6 +65,10 @@
 <div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
 @endif
 
+@if(!empty($status['late_rows']))
+<div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {!! implode('<br>', array_map('esc_html', \Exceedone\Exment\Services\Storage\LateRows::texts($status['late_rows']))) !!}</div>
+@endif
+
 {{-- Status --}}
 <div class="box card p-3 mb-3">
     <div class="box-header with-border border-bottom pb-2 mb-3">
@@ -335,6 +339,7 @@
         @endif
         @if($state === 'provisioned')
             <form method="POST" action="{{ $actionBase }}/dualwrite" class="mb-3">{{ csrf_field() }}
+                @include('exment::storage-conversion.before-you-begin')
                 <button type="submit" class="btn btn-primary" {{ $disabled }}><i class="fa fa-play"></i> {{ exmtrans('storage_conversion.action_dualwrite') }}</button>
             </form>
             <div class="sc-danger-zone"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.danger_zone') }}</div>
@@ -517,6 +522,9 @@
                         @elseif(($t['operation'] ?? null) === 'cells_repaired')
                             {{-- exment:storage-clean --repair (--take) wrote cells of rows: the state did not change --}}
                             {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.cells_repaired_short') }}
+                        @elseif(($t['operation'] ?? null) === 'late_rows_repaired')
+                            {{-- rows saved in the old form while the table was converted (LateRows): the state did not change --}}
+                            {{ $stateText($t['to_state']) }}: {{ exmtrans('storage_conversion.late_rows_repaired_short') }}
                         @else
                             {{ $stateText($t['from_state']) }} &rarr; {{ $stateText($t['to_state']) }}
                         @endif

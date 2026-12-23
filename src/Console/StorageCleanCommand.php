@@ -6,7 +6,9 @@ use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\CopiedRows;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\LateRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\Projection;
@@ -73,6 +75,7 @@ class StorageCleanCommand extends Command
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
+        {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
         {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
         {--force : run in production; no question; go on although the text columns do not have the collation of the search (a warning)}';
 
@@ -247,6 +250,19 @@ class StorageCleanCommand extends Command
             $this->line('  --rows: only the rows ' . implode(', ', $rows) . ' are repaired; the others are left as they are');
         }
 
+        if (!$rehydrate && boolval($this->option('repair')) && $this->take() === StorageCellRepair::TAKE_TYPED) {
+            // the typed side as it is would erase them: never without the option that names it (a cron answers no question)
+            $only = CopiedRows::countNotCopied($table, $rows);
+            if (count($only) > 0) {
+                $list = implode(', ', array_map(fn ($name) => "{$name} {$only[$name]}", array_keys($only)));
+                $this->warn("  values that are in the JSON and not in the typed column (column and number of records): {$list}");
+                if (!boolval($this->option('empty-json-values')) && !$dryRun) {
+                    return 'refused: --take=typed would erase these values for good; nothing was changed. When the typed columns were never filled'
+                        . ' (the screens show them empty), go back to JSON on the page of the conversion, or use --take=json. To erase them: add --empty-json-values';
+                }
+            }
+        }
+
         $before = static::snapshot($table);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
@@ -301,6 +317,8 @@ class StorageCleanCommand extends Command
                     return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
                         . (boolval($this->option('repair')) && $this->take() !== null ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now; a cell whose JSON says another value needs --repair --take=typed or --take=json, try it with --dry-run first)');
                 }
+                // indexes left without their column by an older version
+                \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeft(getDBTableName($table));
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
             }
@@ -308,6 +326,7 @@ class StorageCleanCommand extends Command
                 return $reason . '; the table stays in cleaning: repair the rows and run the command again, or write the copy back with --rehydrate';
             }
             $transitions->finishCleanup(self::fresh($table), $actor);
+            LateRows::lookDue(5.0);
             $this->line('  state: cleaned');
         }
 

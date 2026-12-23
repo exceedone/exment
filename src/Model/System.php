@@ -227,6 +227,7 @@ use Cache;
  * @method static mixed maintenance_missed_schedule($arg = null)
  * @method static string|null|void site_id($arg = null)
  * @method static mixed admin_notices_sent($arg = null)
+ * @method static mixed storage_late_rows($arg = null)
  * @method static mixed scheduled_job_alerted($arg = null)
  * @method static mixed tuning_data_stats($arg = null)
  * @method static mixed tuning_index_pending($arg = null)

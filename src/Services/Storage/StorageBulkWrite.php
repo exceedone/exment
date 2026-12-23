@@ -51,10 +51,16 @@ final class StorageBulkWrite
             return $jsonStatement();
         }
         return DB::transaction(function () use ($table, $jsonStatement, $dualPreflight, $dualProjection, $shadowFreeStatement) {
-            $storage = StorageWriteGate::lock($table);
+            $storage = StorageWriteGate::lockOnce($table);
             $kind = StorageWriteGate::classify($storage, $table);
             if ($kind === StorageWriteGate::JSON_ONLY) {
-                return $jsonStatement();
+                $locked = static::$locked;
+                static::$locked[(int)$table->id] = true;
+                try {
+                    return $jsonStatement();
+                } finally {
+                    static::$locked = $locked;
+                }
             }
             $id = (int)$table->id;
             $before = static::$shadowFree[$id] ?? null;
@@ -94,6 +100,15 @@ final class StorageBulkWrite
         }
         return TableStorage::installed() && TableStorage::fresh($table)->writesWithoutShadow();
     }
+
+    /** Whether run() is running a write of the table as a JSON table: its state is locked. */
+    public static function isLocked(CustomTable $table): bool
+    {
+        return isset(static::$locked[(int)$table->id]);
+    }
+
+    /** @var array<int, bool> table id => true (isLocked()) */
+    private static $locked = [];
 
     /** Whether run() is running a write of the table: its statements are the ones of Exment (ValuePath leaves them). */
     public static function isRunning(CustomTable $table): bool
@@ -167,9 +182,15 @@ final class StorageBulkWrite
         if (!$row) {
             return 0;
         }
-        $projection = Projection::ofColumn($column, [$column_name => $value]);
-        $update = static::cellUpdate($projection, $column_name, $row->{PhysicalNaming::VALUE_ORIGINAL});
         $json = Projection::decode($row->value);
+        // a row written late, in the form of before (LateRows): whole first, so that its other values are not left in the JSON
+        if (is_array($json) && count(array_diff_key(array_intersect_key($json, PublicValueResolver::typedColumns($table)), [$column_name => true])) > 0) {
+            LateRows::repairRow($table, intval($id));
+            $row = DB::table($db_table_name)->where('id', $id)->lockForUpdate()->first(['value', PhysicalNaming::VALUE_ORIGINAL]);
+            $json = $row ? Projection::decode($row->value) : null;
+        }
+        $projection = Projection::ofColumn($column, [$column_name => $value]);
+        $update = static::cellUpdate($projection, $column_name, $row->{PhysicalNaming::VALUE_ORIGINAL} ?? null);
         if (is_array($json) && array_key_exists($column_name, $json)) {
             unset($json[$column_name]);
             $update['value'] = static::encodeJson($json);
