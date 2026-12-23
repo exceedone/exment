@@ -247,8 +247,15 @@ return [
             'help' => 'En la columna de la izquierda, seleccione los datos correspondientes y muévalos a la columna de la derecha.',
         ],
         'file_deleted' => '(eliminado)',
+        'manual' => 'Manual',
     ],
     'error' => [
+        'input_cut' => 'El formulario se cortó por el camino, por lo que no se ha guardado nada (este servidor acepta como máximo :max campos a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',
+        'input_cut_kept' => 'En esta página puede faltar el final de lo que escribió.',
+        'input_too_many' => 'Hay demasiados campos, por lo que todavía no se ha guardado nada (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',
+        'input_too_large' => 'El formulario es demasiado grande, por lo que todavía no se ha guardado nada (unos :size MB; este servidor acepta como máximo :max MB a la vez). Use archivos más pequeños o guarde en varios pasos. El límite es post_max_size de PHP.',
+        'input_files_cut' => 'Algunos archivos no llegaron, por lo que no se ha guardado nada (este servidor acepta como máximo :max archivos a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más. Vuelva a elegir los archivos.',
+        'input_too_many_files' => 'Hay demasiados archivos y así no se puede guardar (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más.',
         'undefined_error' => 'Se produjo un error inesperado.',
         'header' => 'Se produjo un error',
         'description' => 'Se produjo un error. Revise el contenido del error.',
@@ -999,7 +1006,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Número máximo de parámetros POST a la vez',
-                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 3000 o más)',
+                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 10000. Por debajo de 3000 se muestra una advertencia)',
                 'warning' => 'El límite de parámetros que se pueden enviar por POST a la vez es inferior al valor recomendado. Si este número es pequeño, es posible que los valores no se guarden correctamente en algunas pantallas. Se recomienda cambiar el límite.',
             ],
             'file_upload_size' => [

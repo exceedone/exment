@@ -251,9 +251,16 @@ return [
             'selectedListLabel' => 'Selected data list',
             'help' => 'From the left column, select the appropriate data and move it to the right column.',
         ],
+        'manual' => 'Manual',
     ],
 
     'error' => [
+        'input_cut' => 'The form was cut on the way, so nothing was saved (this server takes at most :max fields at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
+        'input_cut_kept' => 'The end of what you typed may be missing on this page.',
+        'input_too_many' => 'There are too many fields, so nothing has been saved yet (this page has :count, this server takes at most :max at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
+        'input_too_large' => 'The form is too large, so nothing has been saved yet (about :size MB, this server takes at most :max MB at once). Use smaller files, or save in several steps. The limit is post_max_size of PHP.',
+        'input_files_cut' => 'Some of the files did not arrive, so nothing was saved (this server takes at most :max files at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more. Please choose the files again.',
+        'input_too_many_files' => 'There are too many files, so this cannot be saved as it is (this page has :count, this server takes at most :max at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more.',
         'undefined_error' => 'Undefined Error.',
         'header' => 'An error occurred',
         'description' => 'An error has occurred. Please check the content of the error.',
@@ -1022,7 +1029,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximum number of POST at one time',
-                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 3000 or more)',
+                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 10000. Below 3000 there is a warning)',
                 'warning' => 'The upper limit of the parameters that can be POSTed at one time is below the recommended value. If this number is small, the value may not be saved normally on some screens. We recommend changing the upper limit setting.',
             ],
             'file_upload_size' => [

@@ -149,6 +149,32 @@ class Exment
             && $exception->getResponse()->headers->has(\Exceedone\Exment\Services\Features::DENIED_HEADER)) {
             return $exception->getResponse();
         }
+        // the form of a record that exists, cut (max_input_vars): the field that says it is an update is
+        // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
+        $message = null;
+        $isEndMissing = false;
+        if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException) {
+            $message = function () use ($request) {
+                return \Exceedone\Exment\Services\InputCut::messageTooLarge($request);
+            };
+        } elseif ($exception instanceof \Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException && !is_null($cause = \Exceedone\Exment\Services\InputCut::cause($request))) {
+            $isEndMissing = $cause === \Exceedone\Exment\Services\InputCut::FIELDS;
+            $message = function () use ($request, $cause) {
+                return \Exceedone\Exment\Services\InputCut::message($request, $cause);
+            };
+        }
+        if (!is_null($message)) {
+            $answer = function ($request) use ($message, $isEndMissing) {
+                return $this->inputCutResponse($request, $message, $isEndMissing);
+            };
+            if ($this->isApiEndpoint()) {
+                return $answer($request);
+            }
+            // through the session, so that the message gets to the page
+            return (new \Illuminate\Pipeline\Pipeline(app()))->send($request)
+                ->through(app('router')->resolveMiddleware(['adminweb'], [\Exceedone\Exment\Middleware\RefuseCutInput::class, \Exceedone\Exment\Middleware\VerifyCsrfToken::class, \Illuminate\Routing\Middleware\SubstituteBindings::class]))
+                ->then($answer);
+        }
         try {
             // Api is default callback
             if ($this->isApiEndpoint()) {
@@ -246,6 +272,56 @@ class Exment
         return \Auth::guard($this->guard)->user();
     }
 
+
+    /**
+     * The answer to a form that arrived cut (Services\InputCut): nothing was saved. A script gets 413; a
+     * page (also through pjax) goes back with the message and what arrived.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Closure(): string $message made when the language of the user is set
+     * @param bool $isEndMissing whether fields are missing in what arrived
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\RedirectResponse
+     */
+    public function inputCutResponse($request, \Closure $message, bool $isEndMissing = false)
+    {
+        $isApi = $this->isApiEndpoint();
+        if (!$isApi) {
+            $this->applyUserLocale($request);
+        }
+        $message = $message();
+        if ($isApi || (!$request->pjax() && ($request->ajax() || $request->expectsJson()))) {
+            return response()->json(['result' => false, 'message' => $message, 'toastr' => $message, 'errors' => []], 413);
+        }
+        $input = static::inputToKeep(\Exceedone\Exment\Services\InputCut::inputToKeep($request->all()));
+        if ($this->isPublicFormEndpoint()) {
+            $public_form = PublicForm::getPublicFormByRequest();
+            $response = ($public_form ? redirect($public_form->getUrl()) : back())->withInput($input);
+        } else {
+            // another form (permissions, settings) is shown as it is saved: with a part of what was sent, the
+            // next save would take away the rest
+            $form = \Exceedone\Exment\Services\InputCut::formUrl($request);
+            // the login is checked after this: what somebody else sends is not kept
+            $response = $form && $this->isLoggedIn() ? redirect($form)->withInput($input) : null;
+        }
+        if (isset($response) && $isEndMissing) {
+            $space = in_array(app()->getLocale(), ['ja', 'zh_CN'], true) ? '' : ' ';
+            $message .= $space . exmtrans('error.input_cut_kept');
+        }
+        admin_error(exmtrans('common.error'), $message);
+        return $response ?? back();
+    }
+
+    /**
+     * Whether somebody is logged in, also before the middleware of the login (admin.auth) runs.
+     */
+    protected function isLoggedIn(): bool
+    {
+        try {
+            return !is_null($this->user());
+        } catch (\Throwable $ex) {
+            return false;
+        }
+    }
 
     /**
      * Use the language of the user of the request (as the middleware exment.user-locale does), for
@@ -1329,7 +1405,8 @@ class Exment
     {
         $kept = [];
         foreach ($input as $key => $value) {
-            if (is_string($key) && preg_match('/pass(word)?|token|secret|api_?key|private_?key/i', $key)) {
+            // "pass" only as a word of its own: a passport number is given back
+            if (is_string($key) && preg_match('/password|passwd|passphrase|passcode|(^|[_\-.])pass($|[_\-.])|(?-i:[a-z0-9]Pass(?![a-z]))|token|secret|api_?key|private_?key/i', $key)) {
                 continue;
             }
             $kept[$key] = is_array($value) ? static::inputToKeep($value) : $value;

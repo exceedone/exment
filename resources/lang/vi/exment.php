@@ -247,8 +247,15 @@ return [
             'help' => 'Vui lòng chọn dữ liệu phù hợp ở cột bên trái và chuyển sang cột bên phải.',
         ],
         'file_deleted' => '(đã xóa)',
+        'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
+        'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
+        'input_cut_kept' => 'Phần cuối của nội dung đã nhập có thể không còn trên trang này.',
+        'input_too_many' => 'Có quá nhiều trường nên chưa có gì được lưu (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
+        'input_too_large' => 'Biểu mẫu quá lớn nên chưa có gì được lưu (khoảng :size MB, máy chủ này nhận tối đa :max MB mỗi lần). Hãy dùng tệp nhỏ hơn hoặc lưu thành nhiều lần. Giới hạn là post_max_size của PHP.',
+        'input_files_cut' => 'Một số tệp không đến nơi nên không có gì được lưu (máy chủ này nhận tối đa :max tệp mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên. Vui lòng chọn lại các tệp.',
+        'input_too_many_files' => 'Có quá nhiều tệp nên không thể lưu như vậy (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
         'header' => 'Đã xảy ra lỗi',
         'description' => 'Đã xảy ra lỗi. Vui lòng kiểm tra nội dung lỗi.',
@@ -999,7 +1006,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Số lượng tham số POST tối đa mỗi lần',
-                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: từ 3000 trở lên)',
+                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: 10000. Dưới 3000 sẽ có cảnh báo)',
                 'warning' => 'Giới hạn số tham số có thể POST mỗi lần thấp hơn giá trị khuyến nghị. Nếu số này nhỏ, một số màn hình có thể không lưu giá trị đúng cách. Khuyến nghị thay đổi cài đặt giới hạn.',
             ],
             'file_upload_size' => [
