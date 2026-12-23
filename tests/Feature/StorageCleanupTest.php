@@ -763,6 +763,7 @@ class StorageCleanupTest extends ApiTestBase
             $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'exment:storage-clean', 'table' => $table->table_name] + $options);
             if ($answer !== null) {
                 $stream = fopen('php://memory', 'r+');
+                $this->assertNotFalse($stream);
                 fwrite($stream, $answer . PHP_EOL);
                 rewind($stream);
                 $input->setStream($stream);
