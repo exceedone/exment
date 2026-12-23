@@ -8253,6 +8253,7 @@ IPアドレス: :ip
         'attest_no_external_direct_writers' => '外部ツールからデータベースへの直接書き込みがない',
         'attest_measures' => '実施した内容',
         'attest_incomplete' => 'チェックをすべて入れ、実施した内容を書いてください。',
+        'message_left_indexes' => '使われない索引を :count 個消しました（前に列を消したときの残りです。データは変わりません）。',
         'message_queued' => '処理を登録しました。進捗はこの画面で確認できます。',
         'message_done' => '操作を実行しました。',
         'message_unavailable' => '変換の実行は現在利用できないため、操作は実行されませんでした。',

@@ -8226,6 +8226,7 @@ IP 주소: :ip
         'attest_no_external_direct_writers' => '데이터베이스에 직접 쓰는 외부 도구가 없습니다',
         'attest_measures' => '수행한 조치',
         'attest_incomplete' => '모든 항목에 체크하고 실시한 내용을 적어 주세요.',
+        'message_left_indexes' => '사용되지 않는 인덱스 :count개를 삭제했습니다(이전에 열을 삭제할 때 남은 것이며, 데이터는 바뀌지 않습니다).',
         'message_queued' => '작업이 대기열에 등록되었습니다. 진행 상황은 이 화면에서 확인할 수 있습니다.',
         'message_done' => '작업이 실행되었습니다.',
         'message_unavailable' => '현재 변환을 실행할 수 없어 아무 작업도 수행되지 않았습니다.',

@@ -1124,6 +1124,8 @@ class PhysicalSchemaManager
             $sqls[0] = "alter table {$prefixed} add " . PhysicalTextSearch::sortColumnDefinition($column);
         }
         try {
+            // an index of that name left without its column has its place
+            IndexesOfColumns::dropLeft($db_table_name, $index);
             foreach ($sqls as $i => $sql) {
                 // the first statement adds the column, the next ones its index (MySQL / MariaDB)
                 $done = $i === 0 ? $this->liveColumn($db_table_name, $name) !== null : \Schema::hasCustomIndex($prefixed, $name, $index);

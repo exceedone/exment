@@ -8226,6 +8226,7 @@ IP 地址: :ip
         'attest_no_external_direct_writers' => '没有外部工具直接写入数据库',
         'attest_measures' => '已采取的措施',
         'attest_incomplete' => '请勾选所有项目，并填写已实施的内容。',
+        'message_left_indexes' => '已删除 :count 个未使用的索引（以前删除列时留下的，数据不变）。',
         'message_queued' => '操作已加入队列。进度将显示在此画面中。',
         'message_done' => '操作已执行。',
         'message_unavailable' => '当前无法执行转换，未进行任何操作。',
