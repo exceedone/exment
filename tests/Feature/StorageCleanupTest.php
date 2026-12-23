@@ -445,7 +445,7 @@ class StorageCleanupTest extends ApiTestBase
         $mismatches = \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($name));
         $this->assertContains('text', array_column($mismatches, 'column'));
 
-        $this->assertSame(1, $this->artisanCall(['table' => $name, '--no-interaction' => true]));
+        $this->assertSame(1, $this->answered('yes', ['table' => $name]));
         $this->assertStringContainsString("run php artisan exment:storage-text-collation {$name} first", $this->commandOutput);
         $this->assertStringContainsString("text ({$pcol}: {$other}, needs {$wants})", $this->commandOutput);
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
@@ -470,7 +470,7 @@ class StorageCleanupTest extends ApiTestBase
             DB::statement("ALTER TABLE `{$db}` MODIFY `{$c['staging_column']}` " . $this->textSqlType($custom) . " CHARACTER SET utf8mb4 COLLATE {$c['wants']} NULL");
         }
         $this->assertSame([], \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($table->table_name)));
-        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--no-interaction' => true]), $this->commandOutput);
+        $this->assertSame(0, $this->answered('yes', ['table' => $table->table_name]), $this->commandOutput);
         $this->assertStringNotContainsString('warning (--force)', $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
     }
@@ -760,17 +760,8 @@ class StorageCleanupTest extends ApiTestBase
         $ask = exmtrans('storage_conversion.clean_before_ask');
         $notice = exmtrans('storage_conversion.clean_before', ['tables' => $table->table_name]);
         $run = function (?string $answer, array $options = []) use ($table): array {
-            $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'exment:storage-clean', 'table' => $table->table_name] + $options);
-            if ($answer !== null) {
-                $stream = fopen('php://memory', 'r+');
-                $this->assertNotFalse($stream);
-                fwrite($stream, $answer . PHP_EOL);
-                rewind($stream);
-                $input->setStream($stream);
-            }
-            $output = new \Symfony\Component\Console\Output\BufferedOutput();
-            $code = app(\Illuminate\Contracts\Console\Kernel::class)->handle($input, $output);
-            return [$code, preg_replace('/\s+/u', '', $output->fetch())];
+            $code = $this->answered($answer, ['table' => $table->table_name] + $options);
+            return [$code, preg_replace('/\s+/u', '', $this->commandOutput)];
         };
         $has = fn (string $text, string $output): bool => str_contains($output, preg_replace('/\s+/u', '', $text));
 
@@ -799,6 +790,27 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(0, $code, $output);
         $this->assertTrue($has($notice, $output), $output);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+    }
+
+    /**
+     * The command with an answer to its question, as at a terminal (null: none).
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function answered(?string $answer, array $parameters): int
+    {
+        $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'exment:storage-clean'] + $parameters);
+        if ($answer !== null) {
+            $stream = fopen('php://memory', 'r+');
+            $this->assertNotFalse($stream);
+            fwrite($stream, $answer . PHP_EOL);
+            rewind($stream);
+            $input->setStream($stream);
+        }
+        $output = new \Symfony\Component\Console\Output\BufferedOutput();
+        $code = app(\Illuminate\Contracts\Console\Kernel::class)->handle($input, $output);
+        $this->commandOutput = $output->fetch();
+        return $code;
     }
 
     /**
