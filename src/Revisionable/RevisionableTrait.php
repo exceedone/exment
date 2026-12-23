@@ -205,7 +205,12 @@ trait RevisionableTrait
         if (isset($this->historyLimit)) {
             $historyLimit = $this->historyLimit;
         }
-        if (isset($historyLimit) && $this->revisionHistory()->count() >= $historyLimit) {
+        // the number of the last one with the same query: saveData() needs it next
+        $last = null;
+        if (isset($historyLimit)) {
+            $last = $this->revisionHistory()->toBase()->selectRaw('count(*) as revisions, max(revision_no) as last_no')->first();
+        }
+        if (isset($last) && $last->revisions >= $historyLimit) {
             $LimitReached = true;
         } else {
             $LimitReached = false;
@@ -243,7 +248,7 @@ trait RevisionableTrait
                         $delete->delete();
                     }
                 }
-                $this->saveData($revisions);
+                $this->saveData($revisions, isset($last) ? intval($last->last_no) : null);
                 \Illuminate\Support\Facades\Event::dispatch('revisionable.saved', array('model' => $this, 'revisions' => $revisions));
             }
         }
@@ -415,14 +420,19 @@ trait RevisionableTrait
         return null;
     }
 
-    // @phpstan-ignore-next-line
-    protected function saveData($revisions)
+    /**
+     * @param array<int, array<string, mixed>> $revisions of this record
+     * @param int|null $last_no the number of its last revision, when it was read already
+     * @return void
+     */
+    protected function saveData($revisions, ?int $last_no = null)
     {
         foreach ($revisions as $revision) {
             // get revision_no
-            $exists_revision_no = Revision::where('revisionable_type', array_get($revision, 'revisionable_type'))
+            $last_no = $last_no ?? intval(Revision::where('revisionable_type', array_get($revision, 'revisionable_type'))
                 ->where('revisionable_id', array_get($revision, 'revisionable_id'))
-                ->max('revision_no') + 1;
+                ->max('revision_no'));
+            $exists_revision_no = ++$last_no;
             $obj_revision = new Revision();
             $obj_revision->revision_no = $exists_revision_no;
             // through an AI (ISS00150)

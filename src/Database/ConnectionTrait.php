@@ -61,6 +61,39 @@ trait ConnectionTrait
     }
 
     /**
+     * Run a statement. The save of a form keeps the locks it has in its transaction (StorageWriteGate::keepLocks);
+     * they are asked for again after what may have ended that transaction without Laravel noticing it:
+     *  - a statement that fails: at a deadlock the database rolls back the whole transaction, and there is no
+     *    event of it when somebody catches the exception of a nested one;
+     *  - a statement that does not read or write rows: ALTER, CREATE and TRUNCATE commit, and COMMIT,
+     *    START TRANSACTION, LOCK TABLES may be written in SQL.
+     * Not seen: what a caller runs on the PDO itself (getPdo()).
+     *
+     * @param  string  $query
+     * @param  array<mixed>  $bindings
+     * @param  \Closure  $callback
+     * @return mixed
+     */
+    protected function runQueryCallback($query, $bindings, Closure $callback)
+    {
+        if (!\Exceedone\Exment\Services\Storage\StorageWriteGate::keepsLocks()) {
+            return parent::runQueryCallback($query, $bindings, $callback);
+        }
+        $keeps = false;
+        try {
+            $result = parent::runQueryCallback($query, $bindings, $callback);
+            // the first word only: a statement may be megabytes long. With a ";" there may be more statements in it
+            $keeps = preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1
+                && strpos($query, ';') === false;
+            return $result;
+        } finally {
+            if (!$keeps) {
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::forgetLocks();
+            }
+        }
+    }
+
+    /**
      * Get a new query builder instance.
      *
      * @return \Exceedone\Exment\Database\Query\ExtendedBuilder
