@@ -230,13 +230,10 @@ final class PhysicalOnlyTests
     {
         $short = (string)preg_replace('/^Exceedone\\\\Exment\\\\Tests\\\\/', '', $class);
         if ($form === self::COPY) {
-            // the tests that read the JSON column run here: it holds the values. These few do not
-            $list[$form] = array_diff_key($list[self::FORCED] ?? [], [self::READS_JSON => true]) + (isset($list[self::FORCED][self::READS_JSON]) ? [
-                'the test writes the whole value of a row with an SQL expression, which a table with typed columns refuses' => [
-                    'Unit\\CustomViewGridFilterTest' => ['testFuncFilterText', 'testFuncFilterEmail', 'testFuncFilterDate', 'testFuncFilterTime', 'testFuncFilterDateTime'],
-                ],
-                self::SQL_OF_JSON => ['Unit\\WorkflowReadConditionQueryTest' => ['testKeywordSearchIndexedAndJsonForMatchingAndNonMatchingUsers']],
-            ] : []);
+            $list[$form] = $list[self::FORCED] ?? [];
+            if (isset($list[$form][self::SQL_OF_JSON])) {
+                $list[$form][self::SQL_OF_JSON]['Unit\\WorkflowReadConditionQueryTest'] = ['testKeywordSearchIndexedAndJsonForMatchingAndNonMatchingUsers'];
+            }
         }
         $method = (string)preg_replace('/ with data set .*$/s', '', $name);
         foreach ($list[$form] ?? [] as $reason => $classes) {
