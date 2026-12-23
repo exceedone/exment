@@ -78,4 +78,25 @@ CODE;
         $this->assertSame(['Plugin.php:3', 'views/list.blade.php:3'], PluginValueNotices::scan($this->folder));
         $this->assertSame([], PluginValueNotices::scan($this->folder . '/none'));
     }
+
+    /** A large file is not split into tokens (the memory of it could end the request): one line in the log. */
+    public function testALargeFileIsNotRead(): void
+    {
+        $line = "\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n";
+        File::put($this->folder . '/A.php', "<?php\n" . $line);
+        File::put($this->folder . '/Large.php', "<?php\n" . $line . str_repeat('// ' . str_repeat('x', 97) . "\n", 2700));
+        File::put($this->folder . '/Under.php', "<?php\n" . $line . str_repeat("\$a = [1, 2];\n", intdiv(PluginValueNotices::MAX_BYTES - 100, 13)));
+        $this->assertGreaterThan(PluginValueNotices::MAX_BYTES, filesize($this->folder . '/Large.php'));
+        $this->assertLessThanOrEqual(PluginValueNotices::MAX_BYTES, filesize($this->folder . '/Under.php'));
+        $told = [];
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Log\Events\MessageLogged::class, function ($event) use (&$told) {
+            $told[] = $event->message;
+        });
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $this->assertSame(['A.php:2', 'Under.php:2'], PluginValueNotices::scan($this->folder));
+        $this->assertLessThan(64, (memory_get_peak_usage() - $before) / 1048576, 'the memory of the largest file that is read (MB)');
+        $this->assertCount(1, $told);
+        $this->assertStringContainsString('1 files over 256 KB', $told[0]);
+    }
 }

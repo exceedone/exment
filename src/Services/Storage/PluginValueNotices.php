@@ -29,7 +29,8 @@ final class PluginValueNotices
     /** The files and lines a warning names. */
     public const MAX_PLACES = 10;
     private const MAX_FILES = 3000;
-    private const MAX_BYTES = 1048576;
+    /** A larger file is not read: PHP needs about 90 times its size to split a source, and no memory left cannot be caught. */
+    public const MAX_BYTES = 262144;
     /** exment:update: the seconds for the plugins of the site together. */
     private const SECONDS = 20.0;
 
@@ -52,7 +53,7 @@ final class PluginValueNotices
     public static function scan(string $folder, ?float $until = null): array
     {
         $found = [];
-        $files = 0;
+        $files = $large = 0;
         if (!is_dir($folder)) {
             return [];
         }
@@ -63,9 +64,17 @@ final class PluginValueNotices
         });
         $paths = [];
         foreach (new \RecursiveIteratorIterator($wanted) as $file) {
-            if ($file->isFile() && strtolower($file->getExtension()) === 'php' && $file->getSize() <= self::MAX_BYTES && ++$files <= self::MAX_FILES) {
+            if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') {
+                continue;
+            }
+            if ($file->getSize() > self::MAX_BYTES) {
+                $large++;
+            } elseif (++$files <= self::MAX_FILES) {
                 $paths[] = $file->getPathname();
             }
+        }
+        if ($large > 0 || $files > self::MAX_FILES) {
+            \Log::info('[Exment] the check of the plugin files in ' . basename($folder) . ": $large files over " . (self::MAX_BYTES / 1024) . ' KB and ' . max(0, $files - self::MAX_FILES) . ' files over the first ' . self::MAX_FILES . ' were not read');
         }
         sort($paths);
         foreach ($paths as $path) {
@@ -87,7 +96,8 @@ final class PluginValueNotices
      */
     public static function linesOf(string $source): array
     {
-        if (!str_contains($source, 'value')) {
+        // splitting a source costs time and memory: only one that has such a line, in a comment or not
+        if (count(static::linesIn($source)) === 0) {
             return [];
         }
         $code = '';
@@ -95,6 +105,12 @@ final class PluginValueNotices
             $text = is_array($token) ? $token[1] : $token;
             $code .= is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? str_repeat("\n", substr_count($text, "\n")) : $text;
         }
+        return static::linesIn($code);
+    }
+
+    /** @return array<int, int> the numbers of the lines */
+    private static function linesIn(string $code): array
+    {
         $lines = [];
         foreach (explode("\n", $code) as $i => $line) {
             if (!str_contains($line, 'value')) {
