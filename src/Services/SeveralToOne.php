@@ -15,8 +15,9 @@ use Illuminate\Support\Facades\DB;
  * A column that took several values (a choice, a record, a user, an organization, a file) and is set to take one
  * ("allow multiple select" turned off).
  *
- * - The change is refused while a record holds a value (assertAllowed, assertTemplate): the records keep lists, and a
- *   column that takes one does not read them.
+ * - The change is refused while a record has a list (assertAllowed, assertTemplate): a column that takes one does not read
+ *   it. A record not saved since the column took one still has its plain value and is no reason to refuse. (On typed
+ *   columns any value refuses, both ways: PhysicalColumnLifecycle; the values would have to move.)
  * - A column changed before this check has such lists (["1"], ["1","2"]). One value: shown as chosen in the form and saved
  *   as that value. Several: the list stays until somebody decides (showIn, keepUnchosen, keepList): one is chosen, or the API
  *   or an import empties it. A form with nothing chosen decides nothing.
@@ -37,7 +38,7 @@ final class SeveralToOne
         }
         $table = CustomTable::getEloquent($column->custom_table_id);
         if ($table instanceof CustomTable) {
-            static::refuseWithValues($table, $column);
+            static::refuseWithLists($table, $column);
         }
     }
 
@@ -76,15 +77,15 @@ final class SeveralToOne
                 }
                 $column = CustomColumn::getEloquent(strval(array_get($columnJson, 'column_name')), $table);
                 if ($column instanceof CustomColumn && $column->isMultipleEnabled()) {
-                    static::refuseWithValues($table, $column);
+                    static::refuseWithLists($table, $column);
                 }
             }
         }
     }
 
-    private static function refuseWithValues(CustomTable $table, CustomColumn $column): void
+    private static function refuseWithLists(CustomTable $table, CustomColumn $column): void
     {
-        $count = static::recordsWithValue($table, strval($column->column_name));
+        $count = static::recordsWithList($table, strval($column->column_name));
         if ($count === 0) {
             return;
         }
@@ -94,8 +95,8 @@ final class SeveralToOne
         ])), ['table' => $table->table_name, 'column' => $column->column_name, 'records' => $count]);
     }
 
-    /** The records with a value in the column, those in the trash too. */
-    private static function recordsWithValue(CustomTable $table, string $column_name): int
+    /** The records with a list that is not empty in the column, those in the trash too. */
+    private static function recordsWithList(CustomTable $table, string $column_name): int
     {
         $db = getDBTableName($table);
         if (!hasTable($db)) {
@@ -104,9 +105,9 @@ final class SeveralToOne
         $path = '$."' . $column_name . '"';
         $query = DB::table($db);
         if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
-            $query->whereRaw("(JSON_VALUE([value], ?) <> '' OR JSON_QUERY([value], ?) <> '[]')", [$path, $path]);
+            $query->whereRaw("JSON_QUERY([value], ?) <> '[]'", [$path]);
         } else {
-            $query->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(`value`, ?)) NOT IN ('', '[]', 'null')", [$path]);
+            $query->whereRaw("JSON_TYPE(JSON_EXTRACT(`value`, ?)) = 'ARRAY' AND JSON_LENGTH(JSON_EXTRACT(`value`, ?)) > 0", [$path, $path]);
         }
         return $query->count();
     }

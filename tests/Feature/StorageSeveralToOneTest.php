@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
- * "Allow multiple select" of a column turned off: refused while a record has a value, for every kind of table and by every
+ * "Allow multiple select" of a column turned off: refused while a record has a list, for every kind of table and by every
  * way that saves the setting. A column changed before that check has lists in its records: they are shown, a list of one is
  * chosen in the form and saved as its value, a list of several stays until one of them is chosen. The other direction keeps
  * every value.
@@ -115,7 +115,7 @@ class StorageSeveralToOneTest extends ApiTestBase
     }
 
     #[DataProvider('kinds')]
-    public function testRefusedWhileARecordHasAValue(string $kind): void
+    public function testRefusedWhileARecordHasAList(string $kind): void
     {
         $table = $this->table($kind);
         $this->newRow($table, ['memo' => 'no value']);
@@ -325,6 +325,23 @@ class StorageSeveralToOneTest extends ApiTestBase
         $text = strval(exmtrans('custom_value.help.several_values_kept', ['count' => 2, 'values' => 'あ' . exmtrans('common.separate_word') . 'う']));
         $this->assertTrue(str_contains(html_entity_decode($html), $text), $text);
 
+        // shown only: every value
+        $showing = function (string $type) use ($block) {
+            foreach (CustomFormColumn::where('custom_form_block_id', $block->id)->get() as $formColumn) {
+                $formColumn->options = array_merge((array)$formColumn->options, ['field_showing_type' => $type]);
+                $formColumn->save();
+            }
+            System::clearCache();
+            System::clearRequestSession();
+        };
+        $showing('view_only');
+        $shown = html_entity_decode(strip_tags(strval($this->get(admin_url("data/{$parent->table_name}/{$row->id}/edit"))->assertStatus(200)->getContent())));
+        $users = $this->row($child, intval($lines[1]));
+        foreach (['sel', 'usr'] as $name) {
+            $this->assertTrue(str_contains($shown, strval($users->getValue($name, true))), "$name: " . strval($users->getValue($name, true)));
+        }
+        $showing('default');
+
         // the form is sent as it was opened: the only value, and the list
         preg_match('/name="([^"]+)\[' . $lines[0] . '\]\[value\]\[sel\]"/', $html, $m);
         $this->assertNotEmpty($m[1] ?? null, 'the name of the rows');
@@ -382,6 +399,33 @@ class StorageSeveralToOneTest extends ApiTestBase
         }
         $this->assertSame('two', $this->row($table, $two)->getValue('memo'));
         $this->assertSame('い', $this->row($table, $two)->getValue('sel_new', true));
+    }
+
+    /** Turned on by mistake and off again: nothing is in the way until a record is saved in between. */
+    public function testFromOneToSeveralAndBack(): void
+    {
+        $table = $this->table('json', false);
+        $asValues = array_map(fn ($list) => $list[0], self::ONE);
+        $id = $this->newRow($table, $asValues + ['memo' => 'before']);
+        $this->newRow($table, ['memo' => 'no value']);
+        foreach (['1', '0', '1'] as $several) {
+            foreach (array_keys($asValues) as $name) {
+                $this->switchTo($table, $name, $several);
+                $this->assertSame($several === '1', $this->column($this->fresh($table->table_name), $name)->isMultipleEnabled(), $name);
+            }
+            $this->assertEquals($asValues, $this->values($table, $id));
+        }
+        $empty = $this->newRow($table, ['memo' => 'emptied']);
+        DB::table(getDBTableName($table))->where('id', $empty)->update(['value' => json_encode(['ref' => [], 'memo' => 'emptied'])]);
+        $this->switchTo($table, 'ref', '0');
+        $this->switchTo($table, 'ref', '1');
+        $this->row($table, $id)->setValue('ref', ['1'])->save();
+        try {
+            $this->switchTo($table, 'ref', '0');
+            $this->fail('not refused');
+        } catch (StorageTypeChangeRefusedException $ex) {
+            $this->assertSame($this->refusal('ref', 1), $ex->reason());
+        }
     }
 
     /** From one to several: every value stays, is found by the filter and is chosen in the form. */

@@ -2933,7 +2933,7 @@ IP 주소: :ip
         ],
     ],
     'custom_column' => [
-        'multiple_to_single_refused' => '열 ":column"에 값이 있는 데이터가 :count건 있습니다(휴지통의 데이터도 포함). 여러 값을 선택하는 열은 하나만 선택하는 열로 바꿀 수 없습니다. 하나만 선택하는 새 열을 만들고 값을 옮긴 다음 기존 열을 삭제해 주세요.',
+        'multiple_to_single_refused' => '열 ":column"에는 여러 값을 선택하는 형식으로 저장된 데이터가 :count건 있습니다(휴지통의 데이터도 포함). 이 열은 하나만 선택하는 열로 바꿀 수 없습니다. 하나만 선택하는 새 열을 만들고 값을 옮긴 다음 기존 열을 삭제해 주세요.',
         'storage_multiple_change_refused' => '열 ":column"에는 이미 데이터가 있으므로 "다중 선택 허용"을 바꿀 수 없습니다. 새 열을 만들고 데이터를 옮겨 주세요.',
         'storage_type_change_refused' => '물리 열 테이블에서는 열 ":column"의 종류를 바꿀 수 없습니다(:old → :new).',
         'storage_type_change_refused_import' => '템플릿의 다른 내용도 가져오지 않았습니다(아무것도 바꾸지 않았습니다).',
@@ -3165,7 +3165,7 @@ IP 주소: :ip
             'select_table_deny' => '참조 대상 테이블 \'%s\'에 대한 권한이 없습니다. 시스템 관리자에게 문의하여 권한 추가를 요청하십시오.',
             'login_user_default' => 'YES로 설정하면 항목의 초기값이 로그인 사용자가 됩니다.',
             'multiple_enabled' => 'YES로 설정하면 이 열에 여러 값을 등록할 수 있습니다. ※ 일부 기능이 제한됩니다.',
-            'multiple_to_single' => '이 열에 값이 있는 데이터가 있으면 YES에서 NO로 바꿀 수 없습니다.',
+            'multiple_to_single' => '여러 값을 선택하는 형식으로 저장된 데이터가 있으면 YES에서 NO로 바꿀 수 없습니다.',
             'multiple_enabled_file' => 'YES로 설정하면 여러 파일을 업로드할 수 있습니다.',
             'accept_extensions' => '업로드를 허용할 파일의 확장자를 지정하려면 점 없이 확장자를 입력하십시오. 여러 개를 지정할 때는 쉼표로 구분하여 입력하십시오. 예: docx,pdf,xlsx',
             'check_radio_enabled' => 'YES로 설정하면 라디오 버튼 또는 체크박스 형식으로 표시됩니다. (여러 개 선택을 허용하면 체크박스 형식, 그 외에는 라디오 버튼 형식으로 표시됩니다)',

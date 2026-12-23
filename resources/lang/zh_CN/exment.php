@@ -2933,7 +2933,7 @@ IP 地址: :ip
         ],
     ],
     'custom_column' => [
-        'multiple_to_single_refused' => '列“:column”中有 :count 条数据含有值（包括回收站中的数据）。可选择多个值的列不能改为只选择一个值的列。请新建一个只选择一个值的列，移动数据后再删除原来的列。',
+        'multiple_to_single_refused' => '列“:column”中有 :count 条数据是以多选形式保存的（包括回收站中的数据）。此列不能改为只选择一个值的列。请新建一个只选择一个值的列，移动数据后再删除原来的列。',
         'storage_multiple_change_refused' => '列“:column”中已有数据，因此不能更改“允许多选”。请新建一列，并将数据移到该列。',
         'storage_type_change_refused' => '在以物理列存储的表中，不能更改列“:column”的类型（:old → :new）。',
         'storage_type_change_refused_import' => '模板的其他内容也未导入（未做任何更改）。',
@@ -3165,7 +3165,7 @@ IP 地址: :ip
             'select_table_deny' => '您没有被引用表“%s”的权限。请联系系统管理员申请添加权限。',
             'login_user_default' => '设为 YES 后，该项目的初始值将为登录用户。',
             'multiple_enabled' => '设为 YES 后，此列可登记多个值。※部分功能会受到限制。',
-            'multiple_to_single' => '此列中已有数据含有值时，不能从 YES 改为 NO。',
+            'multiple_to_single' => '已有以多选形式保存的数据时，不能从 YES 改为 NO。',
             'multiple_enabled_file' => '设为 YES 后，可上传多个文件。',
             'accept_extensions' => '指定允许上传的文件扩展名时，请输入不带点的扩展名。指定多个时，请以逗号分隔。例：docx,pdf,xlsx',
             'check_radio_enabled' => '设为 YES 后，将以单选按钮或复选框形式显示。（允许多选时以复选框形式显示，否则以单选按钮形式显示）',
