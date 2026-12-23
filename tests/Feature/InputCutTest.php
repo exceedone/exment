@@ -668,4 +668,20 @@ class InputCutTest extends FeatureTestBase
             $this->assertStringContainsString('10000', trans('exment::exment.system_require.type.max_input_vars.explain', [], $locale), $locale);
         }
     }
+
+    /**
+     * A file larger than its field takes is refused by the page alone (form_limit.js): it has the words, with the places
+     * for the name of the file and the largest size, in every language and with a public form.
+     */
+    public function testThePageHasTheWordsForAFileTooLarge(): void
+    {
+        $texts = [];
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+            app()->setLocale($locale);
+            $texts[$locale] = InputCut::scriptConfig()['textLarge'];
+            $this->assertStringContainsString(':name', $texts[$locale], $locale);
+            $this->assertStringContainsString(':max', $texts[$locale], $locale);
+        }
+        $this->assertCount(7, array_unique($texts));
+    }
 }

@@ -2,7 +2,8 @@
  * A form, before it is sent: when it has more fields or files than the server reads at once (PHP drops the
  * rest without an error: max_input_vars, max_file_uploads), or is larger than it takes (post_max_size), it
  * is not sent, and the user is told what to do; about the files also when they are chosen. The limits come with the page (window.exmentFormLimit) or with the first field
- * of a public form (Services\InputCut); the server refuses a form that arrived cut by itself.
+ * of a public form (Services\InputCut); the server refuses a form that arrived cut by itself. The same for a
+ * chosen file that is larger than its field takes (upload_max_filesize): the server never hears of that one.
  */
 (function () {
     'use strict';
@@ -93,9 +94,62 @@
     }
 
     /**
+     * The files of an input its plugin (bootstrap-fileinput) refused as too large, by input: names and the largest size.
+     * The plugin only shows a red text and empties the input, also of the smaller files chosen together, so the form would
+     * be saved without them. Until others are chosen, or these are taken out of the field.
+     */
+    var tooLarge = new WeakMap();
+    if (window.jQuery) {
+        // events of the plugin: files dropped or pasted come without an event of the browser. The handlers return nothing
+        window.jQuery(document).on('fileerror', 'input[type="file"]', function (ev, data) {
+            var plugin = window.jQuery(this).data('fileinput');
+            var max = plugin && !plugin.uploadUrl ? plugin.maxFileSize * 1024 : 0;
+            var names = Array.prototype.filter.call((data && data.files) || [], function (file) {
+                return max > 0 && file.size > max;
+            }).map(function (file) { return file.name; });
+            if (names.length > 0) {
+                tooLarge.set(this, { names: names, max: plugin.maxFileSizeHuman });
+            }
+        });
+        window.jQuery(document).on('filecleared fileremoved filereset', 'input[type="file"]', function () {
+            tooLarge.delete(this);
+        });
+    }
+
+    /**
+     * Whether the input is in a row of a child table that is taken out of the form: its files are not saved.
+     */
+    function isInRemovedRow(form, input) {
+        var row = /^[^\[]+\[[^\]]+\]/.exec(input.name);
+        var removed = row ? form.elements[row[0] + '[_remove_]'] : null;
+        return !!removed && removed.value === '1';
+    }
+
+    /**
+     * What the user is told about files refused as too large, or null.
+     */
+    function tooLargeFiles(form, limit) {
+        var names = [];
+        var max = '';
+        Array.prototype.forEach.call(form.elements, function (input) {
+            var refused = input.type === 'file' ? tooLarge.get(input) : null;
+            if (!refused || input.files.length > 0 || (input.disabled && !isLocked(input)) || isHidden(input) || isInRemovedRow(form, input)) {
+                return;
+            }
+            names = names.concat(refused.names);
+            max = refused.max;
+        });
+        return names.length > 0 ? fill(limit.textLarge, { max: max, name: names.join(', ') }) : null;
+    }
+
+    /**
      * What the user is told, or null when the form can be sent.
      */
     function problem(form, limit, submitter) {
+        var large = tooLargeFiles(form, limit);
+        if (large !== null) {
+            return large;
+        }
         var size = measure(form, submitter);
         var files = tooManyFiles(form, size.files, limit);
         if (files !== null) {
