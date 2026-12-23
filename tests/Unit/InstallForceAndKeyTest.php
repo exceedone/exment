@@ -14,10 +14,18 @@ use Symfony\Component\Console\Output\BufferedOutput;
  */
 class InstallForceAndKeyTest extends UnitTestBase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // a site whose .env has no key yet (the .env of the tests has one)
+        AppKey::$fileKeyReader = fn () => '';
+    }
+
     protected function tearDown(): void
     {
         AppKey::$envWriter = null;
         AppKey::$installed = null;
+        AppKey::$fileKeyReader = null;
         // made again with the key of the test
         app()->forgetInstance('encrypter');
         \Illuminate\Support\Facades\Crypt::clearResolvedInstance('encrypter');
@@ -113,6 +121,7 @@ class InstallForceAndKeyTest extends UnitTestBase
         $before = config('app.key');
         try {
             config(['app.key' => '']);
+            AppKey::$installed = fn () => false;
             $this->assertTrue(AppKey::ensure());
             $this->assertCount(1, $written);
             $this->assertMatchesRegularExpression('/^base64:[A-Za-z0-9+\/=]{40,}$/', $written[0]['APP_KEY']);
@@ -125,6 +134,51 @@ class InstallForceAndKeyTest extends UnitTestBase
             config(['app.key' => $before]);
         }
     }
+    /**
+     * The key read empty on an installed site: a request that did not read .env (a server with
+     * threads shares the environment between requests, or .env was being written). Never a new key:
+     * what is encrypted with the key of the site would not be read again.
+     */
+    public function testAnEmptyKeyOnAnInstalledSiteIsNotReplaced(): void
+    {
+        $written = [];
+        AppKey::$envWriter = function (array $values) use (&$written) {
+            $written[] = $values;
+        };
+        $before = config('app.key');
+        try {
+            config(['app.key' => '']);
+            AppKey::$installed = fn () => true;
+            $this->assertFalse(AppKey::ensure());
+            $this->assertSame([], $written);
+            $this->assertSame('', config('app.key'));
+        } finally {
+            config(['app.key' => $before]);
+        }
+    }
+
+    /**
+     * The key read empty, while the .env file has a key of its own (the marker of the install not
+     * there): kept.
+     */
+    public function testAnEmptyKeyIsNotReplacedWhenTheFileHasOne(): void
+    {
+        $written = [];
+        AppKey::$envWriter = function (array $values) use (&$written) {
+            $written[] = $values;
+        };
+        $before = config('app.key');
+        try {
+            config(['app.key' => '']);
+            AppKey::$installed = fn () => false;
+            AppKey::$fileKeyReader = fn () => 'base64:' . base64_encode(random_bytes(32));
+            $this->assertFalse(AppKey::ensure());
+            $this->assertSame([], $written);
+        } finally {
+            config(['app.key' => $before]);
+        }
+    }
+
     public function testTheKeyOfAZipIsReplacedBeforeTheInstall(): void
     {
         $before = [config('app.key'), config('exment.shipped_app_key_sha256')];
