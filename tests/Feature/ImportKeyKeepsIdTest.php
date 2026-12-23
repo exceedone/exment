@@ -581,6 +581,40 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         }
     }
 
+    /** A child table with two parent tables (a template can make one): the record of the other table with the same ID is not the one refused. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testAChildRowOfAnotherParentTableWithTheIdOfAParentThatIsNotSaved(string $kind): void
+    {
+        $this->prepare($kind);
+        $other = $this->makeTable($kind, 'iko', [['code', ColumnType::TEXT, []]]);
+        // the relation of the other table is the first one: the check of an import takes its name in parent_type
+        $relation = CustomRelation::query()->where('parent_custom_table_id', $this->main->id)->where('relation_type', RelationType::ONE_TO_MANY)->firstOrFail();
+        $relation->delete();
+        foreach ([$other, $this->main] as $parent) {
+            CustomRelation::create(['parent_custom_table_id' => $parent->id, 'child_custom_table_id' => $this->child->id, 'relation_type' => RelationType::ONE_TO_MANY]);
+        }
+        $this->main = $this->fresh($this->main->table_name);
+        $this->child = $this->fresh($this->child->table_name);
+        $record = $this->add($this->fresh($other->table_name), ['code' => 'other']);
+        getModelName($this->main)::saving(function () {
+            if (self::$refuse !== null) {
+                throw self::$refuse;
+            }
+        });
+        try {
+            self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
+            $error = $this->importError([
+                $this->main->table_name => [['id', 'value.code'], [$record, 'N']],
+                $this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], ['', $record, $other->table_name, 'of the other table']],
+            ]);
+        } finally {
+            self::$refuse = null;
+        }
+        $this->assertStringContainsString(strval(exmtrans('command.import.not_all', '1', '1', $this->main->table_name . ':3')), $error, $kind);
+        $this->assertStringNotContainsString(strval(exmtrans('custom_value.import.message.parent_not_saved')), $error, $kind);
+        $this->assertSame(['of the other table' => $record], $this->parents(), $kind);
+    }
+
     /** A child row without an ID and with a SUUID that is here already: a new one, not a second record with the same SUUID. */
     #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
     public function testANewRecordGetsANewSuuidWhenTheSuuidIsTaken(string $kind): void

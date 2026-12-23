@@ -387,7 +387,9 @@ class CustomTableAction implements ActionInterface
     {
         $isMain = $table_name == $this->custom_table->table_name;
         foreach ($isMain ? [] : $rows as $index => $row) {
-            if (isset($this->parentsNotSaved[intval($row['data']['parent_id'] ?? 0)])) {
+            // a record of another table can have the same ID; n:n relations have no parent_type
+            $type = $row['data']['parent_type'] ?? null;
+            if ((is_nullorempty($type) || $type == $this->custom_table->table_name) && isset($this->parentsNotSaved[intval($row['data']['parent_id'] ?? 0)])) {
                 $rows[$index]['not_saved'] = strval(exmtrans('custom_value.import.message.parent_not_saved'));
             }
         }
