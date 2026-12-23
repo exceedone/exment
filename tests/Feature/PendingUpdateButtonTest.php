@@ -36,6 +36,8 @@ class PendingUpdateButtonTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
         if ($this->dir !== '') {
+            // never recorded as run, whatever a test did (the next tests need it waiting)
+            \DB::table(config('database.migrations.table', 'migrations'))->where('migration', '2999_12_31_000000_exment_pending_update_test')->delete();
             array_map('unlink', glob($this->dir . '/*.php') ?: []);
             @rmdir($this->dir);
         }
@@ -89,19 +91,24 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
     }
 
-    /**
-     * The dashboard and the address as the person, as ajax for the address (the page of "no permission" ends the
-     * process for a page request).
-     *
-     * @return array{0: string, 1: int} the html of the dashboard, the status of the POST
-     */
-    protected function asPerson(string $loginId): array
+    /** The dashboard as the person. */
+    protected function dashboardAs(string $loginId): string
     {
         $this->be(LoginUser::findOrFail($loginId));
         System::clearRequestSession();
-        $html = (string) $this->get(admin_url(''))->getContent();
-        $status = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'))->getStatusCode();
-        return [$html, $status];
+        return (string) $this->get(admin_url(''))->getContent();
+    }
+
+    /**
+     * The status of the address as the person, as ajax (the page of "no permission" ends the process for a page
+     * request). Called only where nothing would run: a person refused, or nothing waiting (a person let in would
+     * run the update otherwise, and the pending migration of the test would be recorded as run).
+     */
+    protected function pressAs(string $loginId): int
+    {
+        $this->be(LoginUser::findOrFail($loginId));
+        System::clearRequestSession();
+        return $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'))->getStatusCode();
     }
 
     /**
@@ -129,13 +136,13 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->withoutRoles();
         $this->assertContains(strval(TestDefine::TESTDATA_USER_LOGINID_ADMIN), array_map('strval', (array) System::system_admin_users()), 'admin is in the list');
 
-        [$html] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->assertStringContainsString(e(admin_url('system/run_update')), $html, 'in the list: the button');
 
-        [$html, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->assertStringNotContainsString('system/run_update', $html, 'not in the list: no button');
         $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html, 'not in the list: no notice at all');
-        $this->assertSame(403, $status, 'not in the list: refused');
+        $this->assertSame(403, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_USER2), 'not in the list: refused');
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
     }
 
@@ -143,8 +150,8 @@ class PendingUpdateButtonTest extends FeatureTestBase
     public function testWithoutRolesTheAdministratorOfTheSettingsMayPress(): void
     {
         $this->withoutRoles();
-        [, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-        $this->assertSame(302, $status, 'let in (nothing was waiting)');
+        $this->assertSame([], PendingUpdate::migrations(), 'nothing waiting: pressing runs nothing');
+        $this->assertSame(302, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'let in (nothing was waiting)');
     }
 
     /** Without the roles and nobody in the list: nobody may press; everybody is told how to go on, without a button. */
@@ -153,10 +160,10 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->pendingMigration();
         $this->withoutRoles([]);
         foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
-            [$html, $status] = $this->asPerson($id);
+            $html = $this->dashboardAs($id);
             $this->assertStringNotContainsString('system/run_update', $html, "no button ($id)");
             $this->assertStringContainsString(e(exmtrans('system.pending_update_no_admin')), $html, "how to go on ($id)");
-            $this->assertSame(403, $status, "refused ($id)");
+            $this->assertSame(403, $this->pressAs($id), "refused ($id)");
         }
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
     }
@@ -164,12 +171,12 @@ class PendingUpdateButtonTest extends FeatureTestBase
     /** With the roles: the system administrators may press, the others not (as before). */
     public function testWithRolesTheAdministratorMayPressTheOthersNot(): void
     {
-        [, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-        $this->assertSame(302, $status, 'let in (nothing was waiting)');
+        $this->assertSame([], PendingUpdate::migrations(), 'nothing waiting: pressing runs nothing');
+        $this->assertSame(302, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'let in (nothing was waiting)');
         $this->pendingMigration();
-        [$html, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html);
-        $this->assertSame(403, $status);
+        $this->assertSame(403, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_USER2));
     }
 
     public function testOffWhereSomeoneElseRunsTheUpdates(): void
