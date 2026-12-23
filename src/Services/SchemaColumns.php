@@ -244,6 +244,47 @@ final class SchemaColumns
     }
 
     /**
+     * Read the columns of a table again: the database said that one of the kept list is not there (it was dropped by
+     * another process, or outside Exment). What this request and the store have of this table is forgotten; the other
+     * servers are not told, as nothing was changed here.
+     *
+     * @return bool whether the list is another one now
+     */
+    public static function readAgain(string $table): bool
+    {
+        $before = static::listing($table);
+        $version = static::version();
+        foreach (['' => 'columns:', 'collations:' => 'collations:', 'index_leads:' => 'index_leads:', 'generated_typed:' => 'generated_typed:'] as $request => $what) {
+            System::clearRequestSession(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $request . $table));
+            if ($version !== null) {
+                try {
+                    System::keptStore()->forget(static::storeKey($version, $what . $table, null));
+                } catch (\Throwable $e) {
+                    // no store: read from the schema
+                }
+            }
+        }
+        return static::listing($table) !== $before;
+    }
+
+    /**
+     * Columns this request knows to be there from somewhere else (the state of the storage, read under its lock): added to
+     * what it has listed. In a transaction begun before they were made, the database may still list the old ones.
+     *
+     * @param array<int, string> $columns
+     */
+    public static function areThere(string $table, array $columns): void
+    {
+        $listing = static::listing($table);
+        $missing = array_diff($columns, $listing);
+        if (count($missing) > 0) {
+            $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $table);
+            System::clearRequestSession($key);
+            System::requestSession($key, fn () => array_merge($listing, array_values($missing)));
+        }
+    }
+
+    /**
      * Whether a statement changes the schema (create, alter, drop or rename of a table, a column,
      * an index or a view).
      */
