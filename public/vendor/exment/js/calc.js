@@ -75,7 +75,7 @@ var Exment;
                 await Exment.WebApi.track(_a.calculate(calc_formula, $tos, columns, depth, no));
                 // not when a later one of the field was started: that one counts
                 fields.filter(field => _a.latest.get(field) === no).forEach(field => failed.delete(field));
-                if (_a.failed.size === 0) {
+                if (_a.failedKeys().length === 0) {
                     _a.closeNoAnswer();
                 }
             }
@@ -384,11 +384,11 @@ var Exment;
          * The record a formula reads could not be read (the server ended with an error, the connection): the field keeps the
          * number it had, and so does everything that was typed. The user is told once, until a calculation succeeds or
          * the message is closed. Not when the server refused the record (no right to see it, deleted): typing again
-         * would not help. Before a number is saved that was not worked out, holdSubmit() tells it too.
+         * would not help (408 and 429, too slow or too many, pass by waiting: told). Before a number is saved that was not worked out, holdSubmit() tells it too.
          */
         static tellNoAnswer(e) {
             const status = e.xhr ? e.xhr.status : null;
-            if (!hasValue(_a.noAnswer) || (status >= 400 && status < 500) || (e.xhr && e.xhr.statusText === 'abort')) {
+            if (!hasValue(_a.noAnswer) || (status >= 400 && status < 500 && status !== 408 && status !== 429) || (e.xhr && e.xhr.statusText === 'abort')) {
                 return;
             }
             // a firewall: its own message
@@ -398,19 +398,33 @@ var Exment;
             if (hasValue(_a.$noAnswer) && _a.$noAnswer.is(':visible')) {
                 return;
             }
-            if (hasValue(_a.$told)) {
-                toastr.clear(_a.$told, { force: true });
-                _a.$told = null;
-            }
+            _a.takeAway(_a.$told);
+            _a.$told = null;
             // it stays until it is closed, not longer than the page
-            $(document).off('pjax:start.exment_calc').on('pjax:start.exment_calc', _a.closeNoAnswer);
+            $(document).off('.exment_calc_told').on('pjax:start.exment_calc_told', _a.closeNoAnswer)
+                // the row that failed was deleted (hidden after this event): nothing is missing any more
+                .on('admin_hasmany_row_change.exment_calc_told', () => {
+                setTimeout(() => {
+                    if (_a.failedKeys().length === 0) {
+                        _a.closeNoAnswer();
+                    }
+                }, 0);
+            });
             _a.$noAnswer = toastr.error(_a.noAnswer, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true });
         }
         static closeNoAnswer() {
-            if (hasValue(_a.$noAnswer)) {
-                toastr.clear(_a.$noAnswer, { force: true });
-            }
+            _a.takeAway(_a.$noAnswer);
             _a.$noAnswer = null;
+        }
+        /**
+         * A message taken away at once: toastr.clear() fades it out for a second (two messages side by side), and one with the
+         * pointer above it comes back.
+         */
+        static takeAway($message) {
+            if (hasValue($message)) {
+                $message.stop(true, true).hide();
+                toastr.remove($message);
+            }
         }
         /** The columns with a field whose calculation failed (not of a row removed since). */
         static failedKeys() {
