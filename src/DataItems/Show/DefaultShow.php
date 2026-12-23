@@ -952,6 +952,14 @@ EOT;
         // loop below would iterate over strings. Normalize first, the same way
         // fileuploadTemp() does.
         $files_array = is_array($httpfiles) ? $httpfiles : [$httpfiles];
+        // a file that did not arrive whole: none of them is saved
+        $notReceived = \Exceedone\Exment\Validator\FileReceivedRule::notReceived($files_array);
+        if (!is_null($notReceived)) {
+            return getAjaxResponse([
+                'result'  => false,
+                'message' => \Exceedone\Exment\Validator\FileReceivedRule::text($notReceived->getClientOriginalName()),
+            ]);
+        }
         foreach (toArray($files_array) as $httpfile) {
             $filename = $httpfile->getClientOriginalName();
             $custom_value = $this->custom_value;

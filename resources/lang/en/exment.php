@@ -400,6 +400,7 @@ return [
         'email_multiline' => 'Contains lines that are not email addresses.',
         'duplicate_relation' => 'The table is already associated.',
         'filename_not_allow' => 'A prohibited character is used in :attribute. Please change the file name and try again.',
+        'file_not_received' => 'Nothing was saved, because the file of ":name" did not arrive. A file can be up to :size. Check the file and choose it again.',
 
         'not_match' => 'The value of :attribute1 and the value of :attribute2 are different.',
         'not_notmatch' => ':attribute1 and :attribute2 must have different values.',
