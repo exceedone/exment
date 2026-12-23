@@ -61,6 +61,9 @@ class StorageNumbersBetweenStatesTest extends ApiTestBase
     /** @var array<int, int> row index => id */
     private $ids = [];
 
+    /** @var string|null the table of the test, removed after it */
+    private $tableName;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -79,6 +82,7 @@ class StorageNumbersBetweenStatesTest extends ApiTestBase
             'table_view_name' => $name,
             'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1'],
         ]);
+        $this->tableName = $name;
         System::clearRequestSession();
         $table = CustomTable::getEloquent($name);
         $table->createTable();
@@ -283,7 +287,19 @@ class StorageNumbersBetweenStatesTest extends ApiTestBase
 
     protected function tearDown(): void
     {
+        // the table is made with DDL, so nothing takes it back: one left in a state of the conversion makes the page of the
+        // conversion reachable for every test after this one on the same database
+        if ($this->tableName !== null) {
+            DB::table('custom_tables')->where('table_name', $this->tableName)->update(['storage_mode' => StorageMode::JSON, 'storage_state' => StorageState::JSON]);
+            System::clearCache();
+            System::clearRequestSession();
+            $table = CustomTable::where('table_name', $this->tableName)->first();
+            if ($table !== null) {
+                $table->delete();
+            }
+        }
         System::clearCache();
+        System::clearRequestSession();
         parent::tearDown();
     }
 }
