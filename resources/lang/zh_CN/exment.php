@@ -412,6 +412,7 @@ return [
             'system_not_installed' => '系统数据尚未安装（缺少 Exment 的初始数据）。请先运行 "php artisan exment:install"，然后重新加载此页面。',
             'mistake_mysql_mariadb' => '您使用的数据库是 :database，但选择了 :database_select。请检查设置。',
             'not_require_php_version' => 'PHP 版本需要在 :min 以上且低于 :max。您当前使用的版本是 :current。',
+            'database_prefix' => '不能使用表名前缀（:prefix）。请将 config/database.php 中的 prefix（如果在 .env 的 DB_PREFIX 中设置，则为该值）清空，然后重新安装。目前尚未创建任何内容。',
             'not_require_database_version_min' => ':database 需要 :min 或更高版本。当前使用的版本是 :current。',
             'database_too_old_nothing_changed' => '请先升级数据库，然后再次执行。数据库和文件均未做任何更改。',
             'not_require_database_version_min_maxlt' => ':database 需要 :min 或更高且低于 :max_lt 的版本。当前使用的版本是 :current。',

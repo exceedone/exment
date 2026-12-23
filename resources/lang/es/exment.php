@@ -412,6 +412,7 @@ return [
             'system_not_installed' => 'Los datos del sistema aún no están instalados (faltan los datos iniciales de Exment). Ejecute primero "php artisan exment:install" y vuelva a cargar esta página.',
             'mistake_mysql_mariadb' => 'La base de datos que utiliza es :database, pero ha seleccionado :database_select. Revise la configuración.',
             'not_require_php_version' => 'Se requiere PHP versión :min o superior e inferior a :max. La versión que utiliza es :current.',
+            'database_prefix' => 'No se puede usar un prefijo para los nombres de las tablas (:prefix). Deje vacío "prefix" en config/database.php (o DB_PREFIX en .env, si se define allí) y vuelva a ejecutar la instalación. Todavía no se ha creado nada.',
             'not_require_database_version_min' => ':database requiere la versión :min o superior. La versión que utiliza es :current.',
             'database_too_old_nothing_changed' => 'Actualice la base de datos y vuelva a ejecutar el comando. No se ha cambiado nada en la base de datos ni en los archivos.',
             'not_require_database_version_min_maxlt' => ':database requiere la versión :min o superior e inferior a :max_lt. La versión que utiliza es :current.',
