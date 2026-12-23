@@ -31,11 +31,12 @@ class ColumnConverter
      * Convert one part.
      *
      * @param bool $onlyPlain the values that are not encrypted yet, and no other (no rotation)
-     * @return array{phase: string, after: int, done: bool, converted: int, unreadable: int}
+     * @param bool $write false: only say what would be done
+     * @return array{phase: string, after: int, done: bool, converted: int, unreadable: int, tooLong: array<int, int>}
      */
-    public static function step(CustomTable $table, string $column, bool $encrypt, string $phase = self::PHASE_ROWS, int $after = 0, int $limit = self::CHUNK, bool $onlyPlain = false): array
+    public static function step(CustomTable $table, string $column, bool $encrypt, string $phase = self::PHASE_ROWS, int $after = 0, int $limit = self::CHUNK, bool $onlyPlain = false, bool $write = true): array
     {
-        $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+        $result = ['phase' => $phase, 'after' => $after, 'done' => false, 'converted' => 0, 'unreadable' => 0, 'tooLong' => []];
         if ($phase === static::PHASE_ROWS) {
             $dbTable = getDBTableName($table);
             // a table whose rows may keep no JSON copy of the single-valued columns (CLEANING, CLEANED, REHYDRATING): the
@@ -49,7 +50,7 @@ class ColumnConverter
             }
             $rows = \DB::table($dbTable)->where('id', '>', $after)->orderBy('id')->limit($limit)->get($select);
             $convert = function (\stdClass $row, array &$result) use ($table, $typed, $column, $encrypt, $onlyPlain): ?string {
-                /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result */
+                /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int, tooLong: array<int, int>} $result */
                 $stored = $row->value;
                 if ($typed !== null) {
                     $completed = \Exceedone\Exment\Services\Storage\PublicValueResolver::completeStored($table, \Exceedone\Exment\Services\Storage\Projection::decode($row->value), (array)$row);
@@ -64,7 +65,7 @@ class ColumnConverter
                     $ids[] = intval($row->id);
                 }
             }
-            if (count($ids) > 0) {
+            if ($write && count($ids) > 0) {
                 // A table that is converted to typed columns (hybrid storage) keeps the value in its typed
                 // column and in value_original too: the part is written under the storage write protocol, and
                 // the typed column of each row follows its JSON, else the plain value stays there after the
@@ -111,12 +112,22 @@ class ColumnConverter
 
         $types = static::revisionTypes($table);
         $select = ['id', 'old_value', 'new_value'];
-        $convert = function (\stdClass $revision, array &$result) use ($column, $encrypt, $onlyPlain): array {
-            /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result */
-            return array_filter([
-                'old_value' => static::convertJson($revision->old_value, $column, $encrypt, $result, $onlyPlain),
-                'new_value' => static::convertJson($revision->new_value, $column, $encrypt, $result, $onlyPlain),
-            ], fn ($json) => $json !== null);
+        $size = new ColumnSize(\DB::connection(), 'revisions');
+        $convert = function (\stdClass $revision, array &$result) use ($column, $encrypt, $onlyPlain, $size): array {
+            /** @var array{phase: string, after: int, done: bool, converted: int, unreadable: int, tooLong: array<int, int>} $result */
+            $update = [];
+            foreach (['old_value', 'new_value'] as $field) {
+                $converted = $result['converted'];
+                $json = static::convertJson($revision->{$field}, $column, $encrypt, $result, $onlyPlain);
+                if ($json !== null && !$size->fits($field, $json)) {
+                    // it would be cut off (or refused, and the whole part with it): left as it is, and told
+                    $result['converted'] = $converted;
+                    $result['tooLong'] = array_values(array_unique(array_merge($result['tooLong'], [intval($revision->id)])));
+                } elseif ($json !== null) {
+                    $update[$field] = $json;
+                }
+            }
+            return $update;
         };
         $revisions = \DB::table('revisions')->whereIn('revisionable_type', $types)->where('key', 'value')
             ->where('id', '>', $after)->orderBy('id')->limit($limit)->get($select);
@@ -136,11 +147,11 @@ class ColumnConverter
             }
         }
         unset($revisions, $revision);
-        foreach ($writes as $ids) {
+        foreach ($write ? $writes : [] as $ids) {
             // in one transaction (a commit for each one is slow), locked and read again as the rows are: one that was
             // changed since it was read is converted as it is now, one that was deleted is not there
             static::again(fn () => \DB::transaction(function () use ($select, $ids, $convert) {
-                $counted = ['phase' => self::PHASE_REVISIONS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+                $counted = ['phase' => self::PHASE_REVISIONS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0, 'tooLong' => []];
                 foreach (\DB::table('revisions')->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $revision) {
                     $update = $convert($revision, $counted);
                     if (count($update) > 0) {
@@ -182,7 +193,7 @@ class ColumnConverter
      */
     protected static function locked(string $dbTable, array $select, array $ids, \Closure $convert): array
     {
-        $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0];
+        $counted = ['phase' => self::PHASE_ROWS, 'after' => 0, 'done' => false, 'converted' => 0, 'unreadable' => 0, 'tooLong' => []];
         $changed = [];
         foreach (\DB::table($dbTable)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get($select) as $row) {
             $json = $convert($row, $counted);
@@ -196,21 +207,38 @@ class ColumnConverter
     /**
      * Convert the whole column (the command, the tests).
      *
-     * @return array{converted: int, unreadable: int}
+     * @return array{converted: int, unreadable: int, tooLong: array<int, int>}
      */
     public static function all(CustomTable $table, string $column, bool $encrypt, int $limit = self::CHUNK, bool $onlyPlain = false): array
     {
-        $total = ['converted' => 0, 'unreadable' => 0];
+        $total = ['converted' => 0, 'unreadable' => 0, 'tooLong' => []];
         $phase = static::PHASE_ROWS;
         $after = 0;
         do {
             $step = static::step($table, $column, $encrypt, $phase, $after, $limit, $onlyPlain);
             $total['converted'] += $step['converted'];
             $total['unreadable'] += $step['unreadable'];
+            $total['tooLong'] = array_merge($total['tooLong'], $step['tooLong']);
             $phase = $step['phase'];
             $after = $step['after'];
         } while (!$step['done']);
         return $total;
+    }
+
+    /**
+     * The line about the entries of the history that were left as they are, as their text would not fit the column of the
+     * database. Their ids, never a value.
+     *
+     * @param string $column "table.column"
+     * @param array<int, int> $ids of the table revisions
+     */
+    public static function tooLongLine(string $column, array $ids, bool $encrypt = true): string
+    {
+        $shown = implode(', ', array_slice($ids, 0, 20)) . (count($ids) > 20 ? ' and ' . (count($ids) - 20) . ' more' : '');
+        return "{$column}: " . count($ids) . ' entries of the history were left as they are: '
+            . ($encrypt ? 'encrypted, they are too long for the column of the database. They still hold a value that is not encrypted (or has an older key); delete them if they are not needed'
+                : 'decrypted, they are too long for the column of the database. They stay encrypted')
+            . " (revisions.id: {$shown}).";
     }
 
     /**
@@ -228,7 +256,7 @@ class ColumnConverter
      * The json with the value of the column converted, null: not changed.
      *
      * @param mixed $json
-     * @param array{phase: string, after: int, done: bool, converted: int, unreadable: int} $result counted
+     * @param array{phase: string, after: int, done: bool, converted: int, unreadable: int, tooLong: array<int, int>} $result counted
      */
     protected static function convertJson($json, string $column, bool $encrypt, array &$result, bool $onlyPlain = false): ?string
     {
