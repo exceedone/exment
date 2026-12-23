@@ -33,6 +33,9 @@ final class ShadowlessQuery
      */
     public static function appliesTo(?CustomTable $table): bool
     {
+        if ($table !== null) {
+            TableStorage::keepCurrent($table);
+        }
         if (!($table instanceof CustomTable) || $table->getAttribute('storage_mode') !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
             return false;
         }

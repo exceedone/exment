@@ -217,6 +217,9 @@ abstract class CustomValue extends ModelBase
 
         return $this->getConnection()->transaction(function () use ($options, $table) {
             $storage = \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table);
+            if ($storage !== null) {
+                $this->readAgainWhenConverted($table, $storage);
+            }
             if (\Exceedone\Exment\Services\Storage\StorageWriteGate::classify($storage, $table) === \Exceedone\Exment\Services\Storage\StorageWriteGate::JSON_ONLY) {
                 return $this->saveUnderLock($options, $storage, null);
             }
@@ -284,6 +287,91 @@ abstract class CustomValue extends ModelBase
         });
     }
 
+    /** @var int|null TableStorage::learned() when the row was read */
+    private $readWhen = null;
+
+    /** Whether the row was read before this process learned that a table was converted: maybe in the form of before. */
+    public function readBeforeAChange(): bool
+    {
+        return $this->readWhen !== null && $this->readWhen !== \Exceedone\Exment\Services\Storage\TableStorage::learned();
+    }
+
+    /**
+     * A row that was read in another form than the table has now (another process converted it since: a script that reads and
+     * saves many records, a record held for hours) is read again, and only what was changed is put on it. Otherwise the
+     * values this process does not see would be written as empty. Under the lock of the save, before its events, so that they
+     * see the whole record. No query when the row has the form of the table.
+     *
+     * Refused when the values were not shown as they are (the row was read as JSON after its values had left the JSON): what
+     * the caller made of the empty values would be wrong.
+     *
+     * @param \Exceedone\Exment\Services\Storage\TableStorage $storage the state, as locked
+     */
+    private function readAgainWhenConverted(CustomTable $table, $storage): void
+    {
+        $known = \Exceedone\Exment\Services\Storage\TableStorage::fromModel($table);
+        if ($known->generation() !== $storage->generation() || $known->state() !== $storage->state()) {
+            \Exceedone\Exment\Services\Storage\TableStorage::learn($table, $storage);
+            $this->publicValueMemo = null;
+            $this->storageReadsPhysical = null;
+        }
+        if (!$this->exists || !array_key_exists('value', $this->original)) {
+            return;
+        }
+        $form = \Exceedone\Exment\Services\Storage\PublicValueResolver::formRead($table, \Exceedone\Exment\Services\Storage\Projection::decode($this->original['value']), $this->original);
+        // the row itself says it too: its values are on the side the table does not read
+        if (!$this->readBeforeAChange() && !($storage->readsPhysical() ? $form === 'json' || ($form === 'both' && $storage->isCleaned()) : $form === 'typed')) {
+            return;
+        }
+        $this->storageReadsPhysical = null;
+        $row = \DB::table($this->getTable())->where('id', $this->id)->lockForUpdate()->first();
+        if ($row === null) {
+            return;
+        }
+        $shown = $this->whatWasShown();
+        $now = $shown;
+        if (($this->attributes['value'] ?? null) !== ($this->original['value'] ?? null)) {
+            $now = (array)$this->value;
+        }
+        $others = array_filter($this->attributes, fn ($value, $name) => $name !== 'value' && !\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute(strval($name))
+            && (!array_key_exists($name, $this->original) || $this->original[$name] !== $value), ARRAY_FILTER_USE_BOTH);
+        $withoutTyped = $this->shownWithoutTyped;
+        $fresh = clone $this;
+        $fresh->setRawAttributes((array)$row, true);
+        $stored = (array)$fresh->value;
+        // the caller did not see the values the record has: what it made of that would be wrong
+        $typed = \Exceedone\Exment\Services\Storage\PublicValueResolver::typedColumns($table);
+        if (count(array_intersect_key($stored, $typed)) > 0 && ($withoutTyped || count(array_intersect_key($shown, $typed)) === 0)) {
+            throw new \Exceedone\Exment\Exceptions\StorageConversionException(
+                'write refused: ' . strval(exmtrans('storage_conversion.message_read_before_conversion', ['table' => strval($table->table_view_name), 'id' => strval($this->id)])),
+                ['table' => $table->table_name, 'id' => $this->id]
+            );
+        }
+        $this->setRawAttributes((array)$row, true);
+        $this->attributes = array_merge($this->attributes, $others);
+        $changed = array_filter($now, fn ($value, $name) => !array_key_exists($name, $shown) || json_encode($shown[$name]) !== json_encode($value), ARRAY_FILTER_USE_BOTH);
+        // (a key taken out of the value of a model does not empty its column, on any table)
+        if (count($changed) > 0) {
+            $this->value = array_merge($stored, $changed);
+        }
+    }
+
+    /**
+     * The value of the row as it was read, by what is in the row (its table may have been converted since).
+     *
+     * @return array<string, mixed>
+     */
+    private function whatWasShown(): array
+    {
+        $read = clone $this;
+        $read->setRawAttributes($this->original, true);
+        $read->readWhen = -1;
+        return (array)$read->value;
+    }
+
+    /** @var bool the value was shown without the ones of the typed columns, which the row has: read as a row of a JSON table */
+    public $shownWithoutTyped = false;
+
     /** @var array{0: \Exceedone\Exment\Services\Storage\TableStorage|null, 1: int}|null the state this save knows of its table, and when it was locked (StorageWriteGate::isHeld) */
     private $storageLock = null;
 
@@ -302,6 +390,8 @@ abstract class CustomValue extends ModelBase
             $this->storageLock = [$storage, $count];
             try {
                 $saved = parent::save($options);
+                // the row is in the form of now
+                $this->readWhen = \Exceedone\Exment\Services\Storage\TableStorage::learned();
                 // another one when the state was found changed before the statement (lockStorageAgain)
                 $context = $this->storageWriteContext ?? $context;
                 if ($context === null) {
@@ -347,7 +437,7 @@ abstract class CustomValue extends ModelBase
         $table = CustomTable::getEloquent($this->custom_table_name) ?? $table;
         if ($storage !== null) {
             // as it was read under the lock: a transaction somebody began before the change may still see the old state
-            $table->setRawAttributes(array_merge($table->getAttributes(), ['storage_mode' => $storage->mode(), 'storage_state' => $storage->state(), 'storage_generation' => $storage->generation()]), true);
+            \Exceedone\Exment\Services\Storage\TableStorage::learn($table, $storage);
         }
         $this->storageWriteContext = \Exceedone\Exment\Services\Storage\StorageWriteGate::classify($storage, $table) === \Exceedone\Exment\Services\Storage\StorageWriteGate::JSON_ONLY || $storage === null
             ? null : new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
@@ -473,6 +563,8 @@ abstract class CustomValue extends ModelBase
     public function setRawAttributes(array $attributes, $sync = false)
     {
         $this->publicValueMemo = null;
+        $this->readWhen = \Exceedone\Exment\Services\Storage\TableStorage::learned();
+        $this->shownWithoutTyped = false;
         return parent::setRawAttributes($attributes, $sync);
     }
 

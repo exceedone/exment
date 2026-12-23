@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Database\Query;
 
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalTextSearch;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValuePath;
 
 /**
@@ -24,6 +25,34 @@ trait WritesValuePaths
         if (!$this->writesValue($values)) {
             return parent::update($values);
         }
+        return $this->forTheStateOfNow(fn () => $this->updateOfValue($values));
+    }
+
+    /**
+     * A process that did not know yet that the table was converted makes the write for the state of before, which is refused
+     * under the lock. It is made once more, for the state of now.
+     *
+     * @template T
+     * @param \Closure(): T $write
+     * @return T
+     */
+    private function forTheStateOfNow(\Closure $write)
+    {
+        try {
+            return $write();
+        } catch (\Exceedone\Exment\Exceptions\StorageJustConvertedException $ex) {
+            if (!is_string($this->from) || !TableStorage::learnNow($this->from)) {
+                throw $ex;
+            }
+            return $write();
+        }
+    }
+
+    /**
+     * @param array<mixed> $values
+     */
+    private function updateOfValue(array $values): int
+    {
         $values = self::columnNames($values);
         // a copy: the check may hold an update of the first rows to the rows it looked at
         $target = clone $this;
@@ -124,10 +153,20 @@ trait WritesValuePaths
      */
     private function insertSplit(array $values, \Closure $insert)
     {
-        $list = is_array(reset($values));
         if (!is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
             return $insert($values);
         }
+        return $this->forTheStateOfNow(fn () => $this->insertOfValue($values, $insert));
+    }
+
+    /**
+     * @param array<mixed> $values
+     * @param \Closure $insert
+     * @return mixed
+     */
+    private function insertOfValue(array $values, \Closure $insert)
+    {
+        $list = is_array(reset($values));
         /** @var array<int, array<string, mixed>> $rows */
         $rows = array_map(fn ($row) => self::columnNames($row), $list ? $values : [$values]);
         $values = $list ? $rows : $rows[0];

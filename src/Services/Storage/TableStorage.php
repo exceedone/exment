@@ -124,6 +124,173 @@ final class TableStorage
         return new self($tableId, (string)$row->storage_mode, (string)$row->storage_state, (int)$row->storage_generation);
     }
 
+    /** @var float|null when the states were looked at last (the first use in this process counts as one) */
+    private static $lookedAt = null;
+    /** @var array<int, self> what was seen then */
+    private static $seen = [];
+    /** @var int how often this process learned that a table has another state than it knew */
+    private static $learned = 0;
+    /** @var int how often the states were looked at */
+    private static $looks = 0;
+
+    /**
+     * Seconds after which a process that runs for a long time (a script, a job, a long export) looks at the states of the
+     * tables again; 0: never. A conversion waits longer than this before it stops writing a form somebody may still read
+     * (waitForReaders()).
+     */
+    public static function lookSeconds(): float
+    {
+        $value = config('exment.storage_look_seconds');
+        if ($value === null) {
+            return app()->runningUnitTests() ? 0.0 : 2.0;
+        }
+        return max(0.0, min(10.0, floatval($value)));
+    }
+
+    /**
+     * A long process knows its tables as they were when it read them. Every lookSeconds() one query asks for the states, and
+     * the table as this process holds it is brought up to date, so that its reads and searches follow a conversion made by
+     * another process. A web request is shorter than that: no query.
+     */
+    public static function keepCurrent(CustomTable $table): void
+    {
+        static::lookWhenDue();
+        static::takeSeen($table);
+    }
+
+    private static function takeSeen(CustomTable $table): bool
+    {
+        $seen = self::$seen[(int)$table->id] ?? null;
+        if ($seen === null || $seen->generation() <= (int)($table->getAttribute('storage_generation') ?? 0)) {
+            return false;
+        }
+        static::learn($table, $seen);
+        return true;
+    }
+
+    /** Look at the states when the last look is older than lookSeconds(). */
+    public static function lookWhenDue(): void
+    {
+        $now = microtime(true);
+        if (self::$lookedAt === null) {
+            self::$lookedAt = $now;
+            return;
+        }
+        // the cheap comparison first: this is asked for every value that is read
+        if ($now - self::$lookedAt >= 1.0 && ($seconds = static::lookSeconds()) > 0 && $now - self::$lookedAt >= $seconds) {
+            static::look();
+        }
+    }
+
+    /** How often this process looked (lookWhenDue): a query made before the last look may name the columns of another state. */
+    public static function looks(): int
+    {
+        return self::$looks;
+    }
+
+    /** What was seen of the tables is forgotten (what is loaded next is newer: a restore, another job of a worker). */
+    public static function forgetSeen(): void
+    {
+        self::$seen = [];
+    }
+
+    /**
+     * Ask for the states of all tables now. In a transaction the answer is the one of its snapshot, as the rows it reads are:
+     * the two belong together, and nothing is locked.
+     *
+     * @param bool $current the state as it is now, also in a transaction (a shared lock until it ends)
+     */
+    public static function look(bool $current = false): void
+    {
+        self::$lookedAt = microtime(true);
+        self::$looks++;
+        try {
+            if (!static::installed()) {
+                return;
+            }
+            $query = DB::table('custom_tables');
+            if ($current && DB::transactionLevel() > 0) {
+                $query->sharedLock();
+            }
+            foreach ($query->get(['id', 'storage_mode', 'storage_state', 'storage_generation']) as $row) {
+                self::$seen[(int)$row->id] = new self((int)$row->id, (string)($row->storage_mode ?? StorageMode::JSON), (string)($row->storage_state ?? StorageState::JSON), (int)($row->storage_generation ?? 0));
+            }
+        } catch (\Throwable $ex) {
+            // asked again next time
+        }
+    }
+
+    /**
+     * A row says that this process may not know the state of its table: ask now (once a second for all such rows; a state
+     * stays much longer than that before a form of the rows is taken away, waitForReaders()).
+     *
+     * @return bool whether the table has another state than this process knew
+     */
+    public static function lookAgain(CustomTable $table): bool
+    {
+        $now = microtime(true);
+        if (self::$askedAt === null || $now - self::$askedAt >= 1.0) {
+            self::$askedAt = $now;
+            static::look(true);
+        }
+        return static::takeSeen($table);
+    }
+
+    /**
+     * A write was refused under the lock, as the table (its name in the database, maybe with an alias) has another state than
+     * this process knew.
+     *
+     * @return bool whether this process knows a newer state now
+     */
+    public static function learnNow(string $from): bool
+    {
+        $table = CustomTable::firstRecordCacheBy(['suuid'], [preg_split('/\s/u', substr($from, 5))[0] ?? '']);
+        if (!($table instanceof CustomTable)) {
+            return false;
+        }
+        static::look(true);
+        return static::takeSeen($table);
+    }
+
+    /** @var float|null when lookAgain() asked last */
+    private static $askedAt = null;
+
+    /** The table as this process holds it gets the state it has. */
+    public static function learn(CustomTable $table, self $storage): void
+    {
+        $names = ['storage_mode' => $storage->mode(), 'storage_state' => $storage->state(), 'storage_generation' => $storage->generation()];
+        // only these: the table may be one that is being changed
+        $table->forceFill($names)->syncOriginalAttributes(array_keys($names));
+        self::$learned++;
+        SchemaColumns::readAgain(getDBTableName($table));
+    }
+
+    /** How often learn() ran: a row read before the last time may be in the form of before (CustomValue). */
+    public static function learned(): int
+    {
+        return self::$learned;
+    }
+
+    /**
+     * Before a step after which a form of the rows is not written any more (the JSON copy, the typed columns): wait until every
+     * process had the time to learn the state that was there before (keepCurrent()), counted from the last change of the state.
+     */
+    public static function waitForReaders(int $tableId): void
+    {
+        $seconds = static::lookSeconds();
+        if ($seconds <= 0) {
+            return;
+        }
+        $last = DB::table('custom_table_storage_transitions')->where('custom_table_id', $tableId)->orderByDesc('id')->value('created_at');
+        if ($last === null) {
+            return;
+        }
+        $wait = \Carbon\Carbon::parse(strval($last))->getTimestamp() + $seconds + 2.0 - microtime(true);
+        if ($wait > 0) {
+            usleep((int)(min($wait, $seconds + 2.0) * 1000000));
+        }
+    }
+
     /**
      * The storage metadata as the (request/persistent-cached) CustomTable model holds it - for
      * READ routing only, never for guards or transitions. A stale value is safe for reads in
@@ -133,6 +300,7 @@ final class TableStorage
      */
     public static function fromModel(CustomTable $table): self
     {
+        static::keepCurrent($table);
         $mode = $table->getAttribute('storage_mode');
         $state = $table->getAttribute('storage_state');
         return new self(

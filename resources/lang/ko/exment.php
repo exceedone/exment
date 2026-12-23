@@ -8234,6 +8234,8 @@ IP 주소: :ip
         'message_row_changed_outside' => '테이블 :table의 행 :id을(를) 저장할 수 없습니다. :columns의 값이 Exment 외부(SQL 또는 프로그램)에서 변경되어 화면에 표시된 값과 다릅니다. 저장하면 그 변경을 덮어쓰므로 저장하지 않았습니다.',
         'message_value_lacks_columns' => 'value에 :columns 키가 없습니다. ID :id 행에는 값이 있으므로, 실수로 비우지 않도록 쓰기를 중단했습니다. 비우려면 키에 null을 쓰세요. 남기려면 바꿀 열만 쓰세요: update([\'value->column\' => ...]) 또는 $table->getValueModel(:id)->setValue(\'column\', ...)->save(). 직접 작성한 SQL(DB::select)로 읽은 value에는 이 열들이 없습니다. DB::table()이나 모델로 읽으세요.',
         'message_value_not_selected' => '테이블 :table의 데이터를 값이 들어 있는 열 없이 읽었습니다(식을 쓴 select(), distinct(), groupBy() 등). select() 없이 모든 열을 읽거나 필요한 열을 지정하세요: select(\'id\', \'value->column\').',
+        'message_list_before_conversion' => '데이터를 읽는 동안 테이블 :table이(가) 변환되었습니다. 나머지는 읽지 않았습니다. 처음부터 다시 실행하세요.',
+        'message_read_before_conversion' => '테이블 :table의 데이터(ID :id)가 테이블 변환 중에 값이 없는 상태로 읽혔습니다. 저장하지 않았습니다. 데이터를 다시 읽은 후 저장하세요.',
         'message_row_changed_outside_repair' => '시스템 관리자에게 어느 값이 올바른지 정한 뒤 서버에서 다음을 실행하도록 요청하십시오: php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run (화면에 표시된 값 유지) 또는 --take=json (변경된 값 사용). 결과를 확인한 뒤 --dry-run 없이 같은 명령을 실행합니다.',
         'cells_repaired_short' => '값을 복구했습니다 (exment:storage-clean --repair)',
         'message_cancelled' => '변환을 취소했습니다. 테이블은 "물리 열 준비됨" 상태입니다(읽기와 쓰기는 JSON 그대로이며 데이터는 없어지지 않습니다). 아직 JSON으로 돌아가지 않았습니다. JSON으로 되돌리려면 1 "스테이징 데이터 삭제"를 실행하고, 끝난 뒤 2 "물리 열을 삭제하고 JSON으로 되돌리기"를 실행하세요.',

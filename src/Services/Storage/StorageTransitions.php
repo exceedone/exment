@@ -78,6 +78,8 @@ class StorageTransitions
         $this->assertAvailable();
         DriverSupport::require(DriverSupport::BACKFILL);
         $attestation->assertComplete();
+        // a write that knows the table as JSON only is not seen by the run once its row was copied
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::DUALWRITE], StorageMode::JSON, StorageState::BACKFILLING, StorageMode::JSON, false, $actorUserId, ['drain' => $attestation->toArray()], function (TableStorage $locked) use ($attestation) {
             $since = DB::table('custom_table_storage_transitions')
                 ->where('custom_table_id', $locked->tableId())
@@ -127,6 +129,7 @@ class StorageTransitions
      */
     public function cancel(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, StorageState::dualWriteStates(), StorageMode::JSON, StorageState::PROVISIONED, StorageMode::JSON, true, $actorUserId, null);
     }
 
@@ -237,6 +240,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_start'],
             function (TableStorage $locked) use ($table) {
@@ -302,6 +306,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_resume'], function (TableStorage $locked) use ($table) {
                 $this->assertSchemaComplete($table, 'cleanup');

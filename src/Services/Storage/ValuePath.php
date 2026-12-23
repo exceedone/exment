@@ -775,7 +775,7 @@ final class ValuePath
 
     private static function beingConverted(CustomTable $table): StorageConversionException
     {
-        return new StorageConversionException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name]);
+        return new \Exceedone\Exment\Exceptions\StorageJustConvertedException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name]);
     }
 
     /**

@@ -1576,6 +1576,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Seconds after which a long process looks at the states of the tables again
+    |--------------------------------------------------------------------------
+    |
+    | A script, a job or an export that runs while a table is converted follows the conversion after this time. The
+    | conversion waits 2 seconds more than this before it takes a form of the rows away. 0: never (not recommended).
+    |
+    */
+    'storage_look_seconds' => env('EXMENT_STORAGE_LOOK_SECONDS'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: rows whose JSON has no copy of a single-valued column
     |--------------------------------------------------------------------------
     |
