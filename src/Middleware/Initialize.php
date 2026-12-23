@@ -45,6 +45,16 @@ class Initialize
             // from env() (with a config cache, env() does not read .env).
             if (InstalledState::isInstalled()) {
                 \Log::error('Database connection failed during initialization. Exment is installed, but the database is unreachable or has no system table.');
+                // the database may run: the connection is of another class than Exment's (another package replaced it)
+                if (!\ExmentDB::isExmentConnection()) {
+                    $class = null;
+                    try {
+                        $class = get_class(\ExmentDB::connection());
+                    } catch (\Throwable $e) {
+                    }
+                    \Log::error('The database connection "' . strval(config('database.default')) . '" is of the class ' . ($class ?? 'unknown')
+                        . ' (driver ' . (\ExmentDB::configuredDriver() ?? 'unknown') . '), not one of Exment\'s (' . implode(', ', \Exceedone\Exment\Facades\ExmentDBFacade::DRIVERS) . '): Exment cannot use it.');
+                }
                 abort(503, 'Database connection failed. Please check your database settings in .env');
             }
 
