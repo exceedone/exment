@@ -32,6 +32,8 @@ class StorageSaveLockLostTest extends FeatureTestBase
     private static $event = null;
 
     private bool $saveElsewhere = false;
+    private static bool $listening = false;
+    private static bool $fail = false;
 
     protected function setUp(): void
     {
@@ -43,6 +45,8 @@ class StorageSaveLockLostTest extends FeatureTestBase
     protected function tearDown(): void
     {
         self::$event = null;
+        self::$listening = false;
+        self::$fail = false;
         while (DB::transactionLevel() > 0) {
             DB::rollBack();
         }
@@ -331,25 +335,25 @@ class StorageSaveLockLostTest extends FeatureTestBase
             $table = $this->newTable('json');
             $class = getModelName($table);
             $holder = $this->other();
-            $fail = false;
-            $class::created(function () use (&$fail) {
-                if ($fail) {
+            self::$fail = false;
+            $class::created(function () {
+                if (self::$fail) {
                     throw new \RuntimeException('a plugin');
                 }
             });
             DB::statement('set innodb_lock_wait_timeout = 1');
             try {
-                DB::transaction(function () use ($table, $holder, $what, &$fail) {
+                DB::transaction(function () use ($table, $holder, $what) {
                     // written before the plugin commits: it stays, as on a site of 7.3
                     $this->fresh($table->table_name)->getValueModel()->setValue(['code' => 'first'])->save();
-                    self::$event = ['saving', function () use ($table, $holder, $what, &$fail) {
+                    self::$event = ['saving', function () use ($table, $holder, $what) {
                         DB::statement('alter table `' . getDBTableName($table) . '` add zz' . random_int(1000, 999999) . ' int null');
                         if ($what === 'the lock waits') {
                             $holder->beginTransaction();
                             $holder->exec("update custom_tables set storage_generation = storage_generation + 1 where id = {$table->id}");
                         } else {
                             $this->convertElsewhere($table, 'only');
-                            $fail = true;
+                            self::$fail = true;
                         }
                     }];
                     $this->fresh($table->table_name)->getValueModel()->setValue(self::VALUE)->save();
@@ -367,7 +371,7 @@ class StorageSaveLockLostTest extends FeatureTestBase
                 DB::statement('set innodb_lock_wait_timeout = 50');
             }
             $this->assertSame([0, false], [DB::transactionLevel(), DB::connection()->getPdo()->inTransaction()], $what);
-            $fail = false;
+            self::$fail = false;
             $rows = $this->fresh($table->table_name)->getValueModel()->query()->get();
             $this->assertSame(['first'], $rows->map(fn ($row) => $row->value['code'] ?? null)->all(), $what);
         }
@@ -406,9 +410,9 @@ class StorageSaveLockLostTest extends FeatureTestBase
     public function testASaveAsksNothingMoreAndHoldsItsLock(): void
     {
         $sql = [];
-        $listening = false;
-        DB::listen(function ($query) use (&$sql, &$listening) {
-            if ($listening) {
+        self::$listening = false;
+        DB::listen(function ($query) use (&$sql) {
+            if (self::$listening) {
                 $sql[] = $query->sql;
             }
         });
@@ -426,9 +430,9 @@ class StorageSaveLockLostTest extends FeatureTestBase
                     }
                 }];
                 $sql = [];
-                $listening = true;
+                self::$listening = true;
                 $model->setValue(['code' => 'n'] + self::VALUE)->save();
-                $listening = false;
+                self::$listening = false;
                 $this->assertTrue($waited, "$kind $what: the other process waits");
                 $this->assertCount($locks, array_filter($sql, fn ($q) => str_contains($q, '`storage_mode`')), "$kind $what: " . implode("\n", $sql));
             }
@@ -440,18 +444,80 @@ class StorageSaveLockLostTest extends FeatureTestBase
     {
         $table = $this->newTable('only');
         $asked = 0;
-        $listening = false;
-        DB::listen(function ($query) use (&$asked, &$listening) {
-            $asked += $listening && str_contains($query->sql, '`storage_mode`') ? 1 : 0;
+        self::$listening = false;
+        DB::listen(function ($query) use (&$asked) {
+            $asked += self::$listening && str_contains($query->sql, '`storage_mode`') ? 1 : 0;
         });
         foreach (['select 1' => 1, 'alter' => 2] as $what => $locks) {
             self::$event = ['saving', fn () => $what === 'alter' ? DB::statement('alter table `' . getDBTableName($table) . '` add zz' . random_int(1000, 999999) . ' int null') : DB::select($what)];
             $asked = 0;
-            $listening = true;
+            self::$listening = true;
             $table->getValueModel()->setValue(self::VALUE)->save();
-            $listening = false;
+            self::$listening = false;
             $this->assertSame($locks, $asked, $what);
         }
         $this->assertSame('cleaned', TableStorage::fresh($table)->state());
+    }
+
+    /**
+     * The two together: a form keeps the locks of its transaction (StorageWriteGate::keepLocks), so many rows read the state
+     * once; and the row whose event ended the transaction, and the rows after it, are written in the form the table has then.
+     */
+    public function testTheKeptLocksOfAFormAreForgottenWithItsTransaction(): void
+    {
+        $asked = 0;
+        self::$listening = false;
+        DB::listen(function ($query) use (&$asked) {
+            $asked += self::$listening && str_contains($query->sql, '`storage_mode`') ? 1 : 0;
+        });
+        // the first row; the row whose lock was lost, once more; the first row in the transaction begun again
+        foreach (['nothing' => 1, 'alter' => 3, 'commit' => 3] as $what => $locks) {
+            $table = $this->newTable('json');
+            $asked = 0;
+            self::$listening = true;
+            $ids = [];
+            \Exceedone\Exment\Services\Storage\StorageWriteGate::keepLocks(fn () => DB::transaction(function () use ($table, $what, &$ids) {
+                foreach (range(1, 4) as $i) {
+                    if ($i === 3 && $what !== 'nothing') {
+                        self::$event = ['saving', function () use ($table, $what) {
+                            $what === 'alter' ? DB::statement('alter table `' . getDBTableName($table) . '` add zz' . random_int(1000, 999999) . ' int null') : DB::statement('commit');
+                            $this->convertElsewhere($table, 'only');
+                        }];
+                    }
+                    /** @var CustomValue $row */
+                    $row = CustomTable::getEloquent($table->table_name)->getValueModel();
+                    $row->setValue(['code' => "row $i"] + self::VALUE)->save();
+                    $ids[] = intval($row->id);
+                }
+            }));
+            self::$listening = false;
+            $this->assertSame($locks, $asked, "$what: how often the state is read");
+            $this->assertSame([0, false], [DB::transactionLevel(), DB::connection()->getPdo()->inTransaction()], $what);
+            foreach ($ids as $i => $id) {
+                $this->assertStored($table, $id, ['code' => 'row ' . ($i + 1)] + self::VALUE, $what === 'nothing' ? 'json' : 'only', "$what, row $id");
+            }
+        }
+    }
+
+    /** One forgetLocks() for both, called by every sign that a transaction ended. */
+    public function testThereIsOneCountOfLostLocks(): void
+    {
+        $code = fn (string $class): string => (string)file_get_contents((string)(new \ReflectionClass($class))->getFileName());
+        foreach ([\Exceedone\Exment\Services\Storage\StorageWriteGate::class, \Exceedone\Exment\Database\ConnectionTrait::class] as $class) {
+            preg_match_all('/function\s+(\w+)\s*\(/', $code($class), $m);
+            $this->assertSame(array_values(array_unique($m[1])), $m[1], $class);
+        }
+        $this->assertStringContainsString('StorageWriteGate::keepsLocks()', $code(\Exceedone\Exment\Database\ConnectionTrait::class));
+        $this->assertStringContainsString('StorageWriteGate::forgetLocks()', $code(\Exceedone\Exment\Database\ConnectionTrait::class));
+        $this->assertSame(1, substr_count($code(\Exceedone\Exment\ExmentServiceProvider::class), 'StorageWriteGate::forgetLocks()'));
+        $gate = \Exceedone\Exment\Services\Storage\StorageWriteGate::class;
+        $this->assertSame([false, true, true], [$gate::keepsLocks(), $gate::keepLocks(fn () => $gate::keepsLocks()), $gate::holding(fn () => $gate::keepsLocks())]);
+        DB::transaction(function () use ($gate) {
+            $gate::holding(function (int $count) use ($gate) {
+                $this->assertTrue($gate::isHeld($count));
+                $gate::forgetLocks();
+                $this->assertFalse($gate::isHeld($count));
+            });
+        });
     }
 }

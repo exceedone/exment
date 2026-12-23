@@ -99,8 +99,8 @@ namespace Exment {
         private static started = 0;
         private static latest = new WeakMap<Element, number>();
 
-        /** The fields whose calculation failed: the column, and the number of the last calculation started then. */
-        private static failed = new Map<Element, { key: string, at: number }>();
+        /** The fields whose last calculation failed, and their column. */
+        private static failed = new Map<Element, string>();
 
         /** How many calculations led to the one going on (a value it sets starts the next one). */
         private static depth = 0;
@@ -175,10 +175,10 @@ namespace Exment {
             calculating[key] = (calculating[key] || 0) + 1;
             try {
                 await WebApi.track(CalcEvent.calculate(calc_formula, $tos, columns, depth, no));
-                // not a failure after this one started
-                fields.filter(field => failed.has(field) && failed.get(field).at < no).forEach(field => failed.delete(field));
+                // not when a later one of the field was started: that one counts
+                fields.filter(field => CalcEvent.latest.get(field) === no).forEach(field => failed.delete(field));
             } catch (e) {
-                fields.forEach(field => failed.set(field, { key: key, at: CalcEvent.started }));
+                fields.filter(field => CalcEvent.latest.get(field) === no).forEach(field => failed.set(field, key));
                 throw e;
             } finally {
                 calculating[key]--;
@@ -502,10 +502,10 @@ namespace Exment {
         /** The columns with a field whose calculation failed (not of a row removed since). */
         private static failedKeys(): string[] {
             const keys = [];
-            CalcEvent.failed.forEach((failure, field) => {
+            CalcEvent.failed.forEach((key, field) => {
                 const row = $(field).closest('.has-many-table-row,.has-many-form').get(0);
-                if (document.contains(field) && !(row && row.style.display === 'none') && keys.indexOf(failure.key) < 0) {
-                    keys.push(failure.key);
+                if (document.contains(field) && !(row && row.style.display === 'none') && keys.indexOf(key) < 0) {
+                    keys.push(key);
                 }
             });
             return keys;
