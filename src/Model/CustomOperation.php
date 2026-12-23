@@ -356,8 +356,9 @@ class CustomOperation extends ModelBase
     {
         $names = [];
         foreach ($this->custom_operation_input_columns as $operation_column) {
-            if ($operation_column->custom_column !== null) {
-                $names[] = strval($operation_column->custom_column->column_name);
+            $custom_column = $operation_column->custom_column;
+            if ($custom_column instanceof CustomColumn) {
+                $names[] = strval($custom_column->column_name);
             }
         }
         return $names;
