@@ -208,7 +208,7 @@ final class PhysicalOnlyTests
     public static function form(): ?string
     {
         // with the copy (EXMENT_TEST_FORCE_PHYSICAL_ONLY=copy) the JSON column holds every value: nothing is left out of
-        // the run for reading it, only what looks at the SQL of a JSON table
+        // the run for reading it (reason())
         if (PhysicalOnlyDefault::keepsCopyForTests()) {
             return self::COPY;
         }
@@ -230,7 +230,13 @@ final class PhysicalOnlyTests
     {
         $short = (string)preg_replace('/^Exceedone\\\\Exment\\\\Tests\\\\/', '', $class);
         if ($form === self::COPY) {
-            $list[$form] = array_intersect_key($list[self::FORCED] ?? [], [self::SQL_OF_JSON => true]);
+            // the tests that read the JSON column run here: it holds the values. These few do not
+            $list[$form] = array_diff_key($list[self::FORCED] ?? [], [self::READS_JSON => true]) + (isset($list[self::FORCED][self::READS_JSON]) ? [
+                'the test writes the whole value of a row with an SQL expression, which a table with typed columns refuses' => [
+                    'Unit\\CustomViewGridFilterTest' => ['testFuncFilterText', 'testFuncFilterEmail', 'testFuncFilterDate', 'testFuncFilterTime', 'testFuncFilterDateTime'],
+                ],
+                self::SQL_OF_JSON => ['Unit\\WorkflowReadConditionQueryTest' => ['testKeywordSearchIndexedAndJsonForMatchingAndNonMatchingUsers']],
+            ] : []);
         }
         $method = (string)preg_replace('/ with data set .*$/s', '', $name);
         foreach ($list[$form] ?? [] as $reason => $classes) {
