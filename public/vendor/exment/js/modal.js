@@ -454,6 +454,9 @@ var Exment;
         }).fail(function (res, textStatus, errorThrown) {
             // reomve class and prop
             Exment.ModalEvent.enableSubmit(button);
+            if (Exment.CommonEvent.isUnanswered(res, textStatus, form)) {
+                return;
+            }
             // an answer that is not Exment's (a firewall, a proxy): the notice says so
             if (Exment.CommonEvent.isBlockedAnswer(res)) {
                 return;
