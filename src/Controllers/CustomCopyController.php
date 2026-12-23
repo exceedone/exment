@@ -289,6 +289,11 @@ class CustomCopyController extends AdminControllerTableBase
 
         // validate before saving
         $form->saving(function (Form $form) use ($to_table) {
+            // the page opened without the choice of the table to copy to
+            if (!isset($to_table)) {
+                admin_toastr(trans('validation.required', ['attribute' => exmtrans('custom_copy.to_custom_table_view_name')]), 'error');
+                return back()->withInput();
+            }
             if (!is_null($form->custom_copy_columns)) {
                 $columns = collect($form->custom_copy_columns)
                     ->filter(function ($value) {

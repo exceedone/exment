@@ -4,9 +4,9 @@ name: phpunit
 # parts side by side, browser, the system tables, the skeleton). The conversion tests of the hybrid
 # storage (storage-N) run on a pull request only when it changes what they test (STORAGE_PATHS); a pull
 # request that changes only test files (tests/Feature|Unit|Browser/*Test.php) and documents runs unit
-# and the changed tests only. The whole matrix (MariaDB, the other versions of PHP, every storage shard)
-# runs after a merge into develop/* (push), every night, and by hand. A draft pull request, and one
-# stacked on another pull request (its base is not develop/* or master), runs nothing: it runs when
+# and the changed tests only. After a merge into develop/* (push) every test runs on MySQL; the whole matrix
+# (MariaDB and the other versions of PHP too) runs every night (nightly-full.yml of master) and by hand.
+# A draft pull request, and one stacked on another pull request (its base is not develop/* or master), runs nothing: it runs when
 # it is marked ready for review, or when its base becomes develop/*. A new push to a pull request
 # cancels its run before; runs after a merge, at night and by hand never cancel each other.
 on:
@@ -41,16 +41,25 @@ on:
       - 'resources/**'
       - 'src/**'
       - 'tests/**'
-  schedule:
+  schedule:   # from the default branch (master) only
     - cron: '0 17 * * *'   # every day 02:00 JST
+  # nightly-full.yml of master runs this file for a commit of this branch: GitHub starts "schedule" only from the
+  # default branch (master). "ref" is then the commit to test (github.sha is the commit of master)
+  workflow_call:
+    inputs:
+      ref:
+        description: 'the commit of Exment to test'
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       scope:
-        description: 'full: the whole matrix; pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only'
+        description: 'full: the whole matrix; merge: the jobs after a merge (MySQL); pr-physonly: the jobs of a pull request and the physical-only jobs; physonly: the physical-only jobs only'
         type: choice
         default: full
         options:
           - full
+          - merge
           - pr-physonly
           - physonly
 
@@ -117,8 +126,9 @@ jobs:
           # 8.5; 8.5 does not block until the dependencies of 8.0 (Laravel 13) are in
           MORE_PHP: '8.4'
           OPTIONAL_PHP: '8.5'
-          # workflow_dispatch: which jobs (full, pr-physonly, physonly); empty otherwise (full)
-          SCOPE: ${{ github.event.inputs.scope || '' }}
+          # workflow_dispatch: which jobs (full, merge, pr-physonly, physonly); after a merge: merge; empty: full, or
+          # the jobs of a pull request
+          SCOPE: ${{ github.event.inputs.scope || (github.event_name == 'push' && 'merge') || '' }}
           # a pull request runs the storage shards only when it changes one of these (fnmatch, * also matches /):
           # what the conversion tests and their script test, and the CI that runs them
           STORAGE_PATHS: >-
@@ -137,7 +147,7 @@ jobs:
           storage_parts = int(os.environ['STORAGE_PARTS'])
           full = os.environ['FULL'] == 'true'
           scope = os.environ.get('SCOPE') or ('full' if full else 'pr')
-          if scope in ('pr-physonly', 'physonly'):
+          if scope in ('merge', 'pr-physonly', 'physonly'):
               full = False
           tests = ['unit'] + [f'feature-{i}' for i in range(1, parts + 1)] + ['browser']
           jobs = []
@@ -201,8 +211,8 @@ jobs:
           # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts, on MySQL
           # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
           # JSON tables, which this mode does not make (a job physonly-storage-N still runs them so when added by hand)
-          if scope in ('full', 'pr-physonly', 'physonly'):
-              for db in ['mysql', 'mariadb']:
+          if scope in ('full', 'merge', 'pr-physonly', 'physonly'):
+              for db in (['mysql'] if scope == 'merge' else ['mysql', 'mariadb']):
                   for i in range(1, parts + 1):
                       add('default', default, db, f'physonly-feature-{i}', True)
           if full:
@@ -281,7 +291,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           path: ./docker-exment/exment-boilerplate/exment
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ inputs.ref || github.event.pull_request.head.sha }}
 
       # composer.dev.lock of exment-boilerplate installs exment-admin-core from the path ./exment-admin-core
       - uses: actions/checkout@v4
