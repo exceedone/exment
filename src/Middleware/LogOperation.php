@@ -174,6 +174,18 @@ class LogOperation extends BaseLogOperation
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',
+            // the secrets that were masked by the list of the config only (a site with its own config/exment.php may
+            // have shortened it): the passwords of the mail server, of the database and of the CRUD API of a plugin,
+            // the private key of SAML, the secrets of OAuth and of reCAPTCHA, the secret of an API client, the key of
+            // the search engine
+            'system_mail_password',
+            'custom_password',
+            'crud_auth_password',
+            'saml_sp_privatekey',
+            'oauth_client_secret',
+            'recaptcha_secret_key',
+            'secret',
+            'meili_key',
         ];
     }
 
