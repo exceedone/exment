@@ -1252,7 +1252,7 @@ return [
             'explain' => '선택한 설정을 이 화면에서 적용합니다. 서버 설정(OPcache, cron, 큐 등)은 아래 항목을 참고하여 서버 관리자가 설정하십시오.',
             'button' => '선택한 설정 적용',
             'install_help' => '선택한 설정을 설치 마지막에 적용합니다. 적용하지 않을 항목은 선택을 해제하십시오. 나중에 "설정: 시스템"의 "튜닝"에서도 적용할 수 있습니다.',
-            'config_cache_help' => '사용하면 설정이 캐시됩니다. 나중에 .env 를 직접 변경한 경우에는 php artisan config:clear(또는 config:cache)를 실행하십시오. Exment 화면에서 .env 를 쓴 경우에는 자동으로 삭제됩니다.',
+            'config_cache_help' => '사용하면 설정이 캐시됩니다. 나중에 .env 를 직접 변경한 경우에는 php artisan config:clear(또는 config:cache)를 실행하십시오. Exment 화면에서 .env 를 쓴 경우에는 자동으로 삭제됩니다. 직접 만든 플러그인이 env() 를 바로 사용하는 경우 동작하지 않을 수 있습니다. 그때는 php artisan config:clear 로 되돌릴 수 있습니다.',
             'confirm' => '다음 설정을 적용합니다. 계속하시겠습니까?(작업 로그에 기록됩니다)',
             'none_checked' => '적용할 설정을 선택하십시오.',
             'nothing' => '현재 적용할 수 있는 설정이 없습니다.',
@@ -5814,7 +5814,7 @@ IP 주소: :ip
             'success' => '비밀번호를 재설정했습니다.',
         ],
         'update' => [
-            'config_cache_advice' => 'Windows（XAMPP 등）에서는 설정을 캐시하면 동시에 많은 요청이 올 때의 오류를 막을 수 있습니다: php artisan config:cache（.env 를 바꾸면 다시 실행. 그만둘 때는 php artisan config:clear）',
+            'config_cache_advice' => 'Windows（XAMPP 등）에서는 설정을 캐시하면 동시에 많은 요청이 올 때의 오류를 막을 수 있습니다: php artisan config:cache（.env 를 바꾸면 다시 실행. 그만둘 때는 php artisan config:clear） 직접 만든 플러그인이 env() 를 바로 사용하는 경우 동작하지 않을 수 있습니다. 그때는 php artisan config:clear 로 되돌릴 수 있습니다.',
         ],
     ],
     'condition' => [

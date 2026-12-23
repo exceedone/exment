@@ -1273,7 +1273,7 @@ return [
             'explain' => 'チェックした設定を、この画面から適用します。サーバーの設定（OPcache・cron・キューなど）は、下の項目を参照して、サーバーの管理者が設定してください。',
             'button' => 'チェックした設定を適用',
             'install_help' => 'チェックした設定を、インストールの最後に適用します。適用しない設定はチェックを外してください。後から「設定：システム」の「チューニング」でも適用できます。',
-            'config_cache_help' => '有効にすると設定がキャッシュされます。あとで .env を手で変えたときは php artisan config:clear（または config:cache）を実行してください。Exment の画面から .env を書いたときは自動で消えます。',
+            'config_cache_help' => '有効にすると設定がキャッシュされます。あとで .env を手で変えたときは php artisan config:clear（または config:cache）を実行してください。Exment の画面から .env を書いたときは自動で消えます。自作のプラグインが env() をじかに使っているときは、動かなくなることがあります。そのときは php artisan config:clear で戻せます。',
             'confirm' => '次の設定を適用します。よろしいですか？（操作ログに記録されます）',
             'none_checked' => '適用する設定をチェックしてください。',
             'nothing' => '現在適用できる設定はありません。',
@@ -5865,7 +5865,7 @@ IPアドレス: :ip
             'success' => 'パスワードをリセットしました。',
         ],
         'update' => [
-            'config_cache_advice' => 'Windows（XAMPP など）では、設定をキャッシュすると、同時に多くのアクセスがあるときのエラーを防げます：php artisan config:cache（.env を変えたらもう一度。やめるときは php artisan config:clear）',
+            'config_cache_advice' => 'Windows（XAMPP など）では、設定をキャッシュすると、同時に多くのアクセスがあるときのエラーを防げます：php artisan config:cache（.env を変えたらもう一度。やめるときは php artisan config:clear）自作のプラグインが env() をじかに使っているときは、動かなくなることがあります。そのときは php artisan config:clear で戻せます。',
         ],
     ],
 

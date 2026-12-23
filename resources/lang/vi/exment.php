@@ -1252,7 +1252,7 @@ return [
             'explain' => 'Các cài đặt được đánh dấu sẽ được áp dụng từ màn hình này. Cài đặt máy chủ (OPcache, cron, hàng đợi...) do quản trị viên máy chủ thực hiện: vui lòng xem các mục bên dưới.',
             'button' => 'Áp dụng các cài đặt đã đánh dấu',
             'install_help' => 'Các cài đặt được đánh dấu sẽ được áp dụng ở cuối quá trình cài đặt. Vui lòng bỏ đánh dấu những mục không muốn áp dụng. Cũng có thể áp dụng sau tại "Cài đặt: Hệ thống" > "Tinh chỉnh hiệu năng".',
-            'config_cache_help' => 'Khi bật, cấu hình sẽ được lưu vào bộ nhớ đệm. Nếu sau đó bạn sửa .env bằng tay, hãy chạy php artisan config:clear (hoặc config:cache). Khi Exment ghi .env từ màn hình của Exment, bộ nhớ đệm sẽ tự động được xóa.',
+            'config_cache_help' => 'Khi bật, cấu hình sẽ được lưu vào bộ nhớ đệm. Nếu sau đó bạn sửa .env bằng tay, hãy chạy php artisan config:clear (hoặc config:cache). Khi Exment ghi .env từ màn hình của Exment, bộ nhớ đệm sẽ tự động được xóa. Plugin tự làm gọi env() trực tiếp có thể ngừng hoạt động; php artisan config:clear sẽ khôi phục lại.',
             'confirm' => 'Các cài đặt sau sẽ được áp dụng. Bạn có muốn tiếp tục không? (Sẽ được ghi vào nhật ký thao tác)',
             'none_checked' => 'Vui lòng đánh dấu các cài đặt cần áp dụng.',
             'nothing' => 'Hiện không có cài đặt nào có thể áp dụng.',
@@ -5814,7 +5814,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'success' => 'Đã đặt lại mật khẩu.',
         ],
         'update' => [
-            'config_cache_advice' => 'Trên Windows (XAMPP và các loại khác), bộ nhớ đệm cấu hình giúp tránh lỗi khi có nhiều yêu cầu cùng lúc: php artisan config:cache (chạy lại sau khi đổi .env; php artisan config:clear để quay lại)',
+            'config_cache_advice' => 'Trên Windows (XAMPP và các loại khác), bộ nhớ đệm cấu hình giúp tránh lỗi khi có nhiều yêu cầu cùng lúc: php artisan config:cache (chạy lại sau khi đổi .env; php artisan config:clear để quay lại). Plugin tự làm gọi env() trực tiếp có thể ngừng hoạt động; php artisan config:clear sẽ khôi phục lại.',
         ],
     ],
     'condition' => [
