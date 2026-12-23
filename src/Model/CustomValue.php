@@ -142,6 +142,41 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The attributes. For the code of a site (App\) the typed columns are left out, as in Exment 7, and `value` is the
+     * whole JSON, also on a table whose JSON keeps no copy of the single-valued columns: they were missing with no error.
+     * Asked by Exment or Laravel (a save, refresh()): the row as it is stored.
+     *
+     * @return array<string, mixed>
+     */
+    public function getAttributes()
+    {
+        $attributes = parent::getAttributes();
+        if (!$this->exists || !array_key_exists('value', $attributes) || !array_key_exists(\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL, $attributes)) {
+            return $attributes;
+        }
+        $callers = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);
+        $of = fn (int $i): bool => str_starts_with(strval($callers[$i]['class'] ?? ''), 'App\\');
+        if (!$of(1) && !(($callers[1]['function'] ?? '') === 'replicate' && $of(2))) {
+            return $attributes;
+        }
+        if (\Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
+            $value = $this->value;
+            $attributes['value'] = $value === null ? null : $this->encodeStorageJson((array)$value);
+        }
+        return array_filter($attributes, fn ($name) => !\Exceedone\Exment\Services\Storage\PhysicalNaming::isInternalAttribute(strval($name)), ARRAY_FILTER_USE_KEY);
+    }
+
+    /**
+     * The attributes as they are stored (getAttributes() gives the code of a site the whole `value`).
+     *
+     * @return array<string, mixed>
+     */
+    public function storedAttributes(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
      * Hybrid storage: the dual-write context of the save in progress (null: JSON-only save).
      *
      * @var \Exceedone\Exment\Services\Storage\DualWriteContext|null
@@ -183,7 +218,7 @@ abstract class CustomValue extends ModelBase
         return $this->getConnection()->transaction(function () use ($options, $table) {
             $storage = \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table);
             if (\Exceedone\Exment\Services\Storage\StorageWriteGate::classify($storage, $table) === \Exceedone\Exment\Services\Storage\StorageWriteGate::JSON_ONLY) {
-                return parent::save($options);
+                return $this->saveUnderLock($options, $storage, null);
             }
 
             // saveQuietly / withoutEvents included: the gate and the projection are not model
@@ -227,6 +262,10 @@ abstract class CustomValue extends ModelBase
             // A table that keeps no JSON copy of the single-valued columns: a key of one of them in the JSON was written
             // around Exment (Exment never writes it there), and the save would drop it. Refused and logged as above.
             if ($storage !== null && $storage->isCleaned()) {
+                // read without its values (select('id')), and given some: the others would be emptied
+                if ($this->exists && isset($this->attributes['value']) && !array_key_exists('value', $this->original) && !array_key_exists(\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL, $this->attributes)) {
+                    throw \Exceedone\Exment\Services\Storage\PublicValueResolver::notSelected($this);
+                }
                 $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this, $storage);
                 if (count($copies) > 0) {
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
@@ -241,8 +280,33 @@ abstract class CustomValue extends ModelBase
                 $before = $this->getRawOriginal('value');
                 $context->rememberStoredBefore(is_string($before) ? $before : null);
             }
+            return $this->saveUnderLock($options, $storage, $context);
+        });
+    }
+
+    /** @var array{0: \Exceedone\Exment\Services\Storage\TableStorage|null, 1: int}|null the state this save knows of its table, and when it was locked (StorageWriteGate::isHeld) */
+    private $storageLock = null;
+
+    /**
+     * The save with the state of its table known by a lock, and what follows it.
+     *
+     * @param array<mixed> $options
+     * @param \Exceedone\Exment\Services\Storage\TableStorage|null $storage
+     * @param \Exceedone\Exment\Services\Storage\DualWriteContext|null $context null: the JSON only
+     * @return bool
+     */
+    private function saveUnderLock(array $options, $storage, $context)
+    {
+        $outer = $this->storageLock;
+        return \Exceedone\Exment\Services\Storage\StorageWriteGate::holding(function (int $count) use ($options, $storage, $context, $outer) {
+            $this->storageLock = [$storage, $count];
             try {
                 $saved = parent::save($options);
+                // another one when the state was found changed before the statement (lockStorageAgain)
+                $context = $this->storageWriteContext ?? $context;
+                if ($context === null) {
+                    return $saved;
+                }
                 // no JSON copy: the row as loaded is the row as stored (the JSON without the single-valued columns), so
                 // that the next save of this instance checks and completes what is stored; `value` in memory stays whole
                 if ($context->wroteShadowFree()) {
@@ -250,12 +314,51 @@ abstract class CustomValue extends ModelBase
                     $this->publicValueMemo = null;
                 }
                 // a value its typed column cannot hold (a plugin or an import around the validation): logged with the row id
-                \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($table, $this->id, $context->reasons());
+                \Exceedone\Exment\Services\Storage\UnfitCells::logWrite($context->table(), $this->id, $context->reasons());
                 return $saved;
             } finally {
                 $this->storageWriteContext = null;
+                $this->storageLock = $outer;
             }
         });
+    }
+
+    /**
+     * Right before the statement of a save, after every event and listener: is the lock on the state of the table still
+     * held? An event may have ended the transaction (a column added to a table: ALTER TABLE commits; a commit; a deadlock
+     * it caught), and another process may have converted the table since. Then the lock is taken again and the statement
+     * is written in the form the table has now. No query while the lock is held.
+     */
+    private function lockStorageAgain(): void
+    {
+        if ($this->storageLock === null || \Exceedone\Exment\Services\Storage\StorageWriteGate::isHeld($this->storageLock[1])) {
+            return;
+        }
+        [$known] = $this->storageLock;
+        $table = $this->custom_table;
+        [$storage, $count] = \Exceedone\Exment\Services\Storage\StorageWriteGate::lockAgain($table);
+        $this->storageLock = [$storage, $count];
+        if ($storage?->toArray() === $known?->toArray()) {
+            return;
+        }
+        // what this request knows of the table and its columns is old
+        System::clearRequestSession();
+        \Exceedone\Exment\Services\SchemaColumns::readAgain($this->getTable());
+        $table = CustomTable::getEloquent($this->custom_table_name) ?? $table;
+        if ($storage !== null) {
+            // as it was read under the lock: a transaction somebody began before the change may still see the old state
+            $table->setRawAttributes(array_merge($table->getAttributes(), ['storage_mode' => $storage->mode(), 'storage_state' => $storage->state(), 'storage_generation' => $storage->generation()]), true);
+        }
+        $this->storageWriteContext = \Exceedone\Exment\Services\Storage\StorageWriteGate::classify($storage, $table) === \Exceedone\Exment\Services\Storage\StorageWriteGate::JSON_ONLY || $storage === null
+            ? null : new \Exceedone\Exment\Services\Storage\DualWriteContext($storage, $table);
+        $this->publicValueMemo = null;
+        $this->storageReadsPhysical = null;
+        if ($this->storageWriteContext !== null) {
+            \Exceedone\Exment\Services\SchemaColumns::areThere($this->getTable(), array_merge(
+                array_column(\Exceedone\Exment\Services\Storage\Projection::plan($table), 0),
+                [\Exceedone\Exment\Services\Storage\PhysicalNaming::VALUE_ORIGINAL]
+            ));
+        }
     }
 
     /**
@@ -266,7 +369,10 @@ abstract class CustomValue extends ModelBase
      */
     protected function getDirtyForUpdate()
     {
-        $dirty = ValueWriter::projectStatement($this, parent::getDirtyForUpdate(), false);
+        $changes = parent::getDirtyForUpdate();
+        // the values to write are the ones that were changed, also when the table has another form now
+        $this->lockStorageAgain();
+        $dirty = ValueWriter::projectStatement($this, $changes, false);
         // nothing to write: no UPDATE follows
         $this->updatesNow = count($dirty) > 0;
         return $dirty;
@@ -314,6 +420,7 @@ abstract class CustomValue extends ModelBase
      */
     protected function getAttributesForInsert()
     {
+        $this->lockStorageAgain();
         return ValueWriter::projectStatement($this, parent::getAttributesForInsert(), true);
     }
 
@@ -355,7 +462,57 @@ abstract class CustomValue extends ModelBase
     public function setAttribute($key, $value)
     {
         $this->publicValueMemo = null;
+        if ($key === 'value') {
+            $this->valueAssigned = true;
+        }
         return parent::setAttribute($key, $value);
+    }
+
+    /**
+     * @var bool whether `value` was assigned since the row was loaded. A row of a table whose JSON keeps no copy of the
+     *      single-valued columns that is emptied of them has the same JSON as before ({}): only this tells it from a
+     *      row as it was loaded, whose values are in its typed columns (assignedValueDiffers)
+     */
+    private $valueAssigned = false;
+
+    /**
+     * Whether an assigned `value` is not the one the row was loaded with, its typed columns included (loadedValue), on
+     * a table whose JSON keeps no copy of the single-valued columns. Every other table and row: no.
+     */
+    private function assignedValueDiffers(): bool
+    {
+        return $this->valueAssigned && $this->exists && array_key_exists('value', $this->original)
+            && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)
+            && !$this->isLoadedValue();
+    }
+
+    /**
+     * Whether `value` is the one the row was loaded with, its typed columns included (loadedValue). A number and its
+     * text are the same (a typed column gives back a number of a text column as its text); two texts only when they are
+     * equal: "01" is not "1", "1.10" not "1.1" (as == of PHP would have it).
+     */
+    private function isLoadedValue(): bool
+    {
+        $current = \Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? [];
+        return self::comparable($current) === self::comparable($this->loadedValue() ?? []);
+    }
+
+    /**
+     * A decoded value for ===: the numbers and yes / no as texts, the keys of the arrays sorted.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    private static function comparable($value)
+    {
+        if (is_array($value)) {
+            ksort($value);
+            return array_map(fn ($v) => self::comparable($v), $value);
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+        return is_int($value) || is_float($value) ? json_encode($value) : $value;
     }
 
     /**
@@ -366,7 +523,20 @@ abstract class CustomValue extends ModelBase
     public function setRawAttributes(array $attributes, $sync = false)
     {
         $this->publicValueMemo = null;
+        $this->valueAssigned = false;
         return parent::setRawAttributes($attributes, $sync);
+    }
+
+    /**
+     * The row as loaded again: nothing is assigned.
+     *
+     * @return $this
+     */
+    public function discardChanges()
+    {
+        $this->publicValueMemo = null;
+        $this->valueAssigned = false;
+        return parent::discardChanges();
     }
 
     /**
@@ -437,14 +607,15 @@ abstract class CustomValue extends ModelBase
         $current = $this->attributes['value'] ?? null;
         $original = $this->original['value'] ?? null;
         if ($current === $original) {
-            return false;
+            return $this->assignedValueDiffers();
         }
         if (!is_string($current) || !is_string($original)) {
             return true;
         }
         // MySQL also gives the keys of a JSON object back in its own order: compared without the order of the keys
         return static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($current))
-            !== static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($original));
+            !== static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($original))
+            || $this->assignedValueDiffers();
     }
 
     /**
@@ -554,11 +725,12 @@ abstract class CustomValue extends ModelBase
     {
         if ($key === 'value' && $this->exists && array_key_exists('value', $this->original)
             && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)) {
-            $current = \Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? [];
-            $loaded = $this->loadedValue() ?? [];
-            // compared as the stored values are (a typed column gives back a number of a text column as its text)
-            if ($current == $loaded) {
+            if ($this->isLoadedValue()) {
                 return true;
+            }
+            // the same JSON as stored, but emptied of its single-valued columns: a change
+            if ($this->valueAssigned) {
+                return false;
             }
         }
         return parent::originalIsEquivalent($key);

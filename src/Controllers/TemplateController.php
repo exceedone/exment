@@ -303,6 +303,10 @@ EOT);
         }
         $this->addTemplatePlugins($form);
         $form->hidden('_token')->default(csrf_token());
+        // MariaDB, large tables: the others wait with their saves while a template adds a column to one
+        if (!is_null($wait = \Exceedone\Exment\Services\Storage\AlterWaitNotice::templateMessage())) {
+            $content->row('<div class="callout callout-warning" id="exment-alter-wait-template">' . esc_html($wait) . '</div>');
+        }
         $content->row((new Box(exmtrans('template.header_import'), $form))->style('info'));
     }
 

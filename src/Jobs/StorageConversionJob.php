@@ -163,6 +163,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                 if ($result['outcome'] === 'created' && $result['remaining'] > 0 && !$this->superseded()) {
                     static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch);
                 }
+                if ($result['outcome'] === 'failed') {
+                    // the page says so and offers to run it again; no job after this one
+                    StorageJobFailure::record($this->tableId, $this->operation, StorageJobFailure::REASON_ERROR, strval($result['reason']));
+                }
                 return;
             }
 

@@ -243,8 +243,12 @@ class StorageKeyLookupTest extends ApiTestBase
                 } catch (\Throwable $ex) {
                     $found = get_class($ex);
                 }
-                // (an empty value - 0 too - is left out, and the text is the one of the file with its spaces, as in 7.3)
-                if ($found !== ($value === '0' || $value === '10 ' ? null : $name)) {
+                // (an empty value - 0 too - is left out, and the text is the one of the file with its spaces, as in 7.3.
+                // A date or a time in another form is the one a save stores: an import with it as its key updates the
+                // record, and does not make a second one of the same day; as from 7.3.22)
+                $dates = ['2026/01/10' => 'P10', '20260110' => 'P10', '2026-01-10 00:00:00' => 'P10', '10:00' => 'P10'];
+                $matchedName = in_array($column, ['kdt', 'kt'], true) ? ($dates[$value] ?? $name) : $name;
+                if ($found !== ($value === '0' || $value === '10 ' ? null : $matchedName)) {
                     $wrong[] = "getMatchedCustomValues $column '$value': " . json_encode($found);
                 }
             }
@@ -317,5 +321,94 @@ class StorageKeyLookupTest extends ApiTestBase
         $sql = \Exceedone\Exment\Services\Storage\KeyLookup::where(DB::table($db), $this->column($table, 'ki'), $key, '10')->toRawSql();
         $keys = array_map(fn ($row) => ((array)$row)['possible_keys'] ?? null, DB::select('explain ' . $sql));
         $this->assertStringContainsString('pcol_', strval($keys[0] ?? ''), $sql);
+    }
+
+    /**
+     * A record saved with a date in another form (2026/01/12, by a plugin) is named by that text, not by 2026-01-12, as in
+     * 7.3 - also one of a release candidate of 8.0, whose typed column is NULL: an import that does not find its key
+     * makes a second record.
+     */
+    #[DataProvider('kinds')]
+    public function testADateSavedInAnotherForm(string $kind): void
+    {
+        foreach (['1', '0'] as $index) {
+            $table = $this->parentTable($kind, $index);
+            $db = getDBTableName($table);
+            $id = intval(array_search('P12', $this->nameOf, true));
+            $pcol = $kind === 'json' ? null : 'pcol_' . $this->column($table, 'kdt')->suuid;
+            foreach ($pcol === null ? ['saved'] : ['saved', 'of a release candidate'] as $how) {
+                DB::table($db)->where('id', $id)->update(['value' => json_encode(['nm' => 'P12', 'ki' => '12', 'kd' => '12.5', 'kc' => '12.5', 'kdt' => '2026/01/12', 'kt' => '12:30:00'])]);
+                if ($pcol !== null) {
+                    $row = (array)DB::table($db)->where('id', $id)->first();
+                    $this->assertSame(['2026-01-12', ['kdt' => '2026/01/12']], [$row[$pcol], json_decode($row['value_original'], true)]);
+                    if ($how !== 'saved') {
+                        DB::table($db)->where('id', $id)->update([$pcol => null]);
+                    }
+                }
+                // another record of the same day, in the usual form
+                $other = $table->getValueModel();
+                $other->setValue(['nm' => 'other', 'kdt' => '2026-01-12'])->save();
+                $this->nameOf[intval($other->id)] = 'other';
+
+                $names = ['2026/01/12' => 'P12', '2026/01/12 ' => 'P12', '2026-01-12' => 'other', '2026/1/12' => null, '2026/01/13' => null, '2026-01-10' => 'P10', '2026/01/10' => null];
+                $texts = array_map('strval', array_keys($names));
+                $label = "$kind, index $index, $how";
+                $fresh = fn () => $this->fresh($table->table_name);
+                $this->assertSame($names, array_combine($texts, array_map(fn ($text) => $this->rowName($fresh()->findValue('kdt', $text)?->id), $texts)), "findValue: $label");
+                $lookup = new ImportParentLookup(array_map(fn ($text) => ['parent_id' => $text, 'parent_type' => $table->table_name], $texts));
+                $this->assertSame($names, array_combine($texts, array_map(function ($text) use ($lookup, $table) {
+                    $found = $lookup->resolve($table, 'kdt', $text);
+                    return ($found['found'] ?? false) ? $this->rowName($found['id'] ?? null) : null;
+                }, $texts)), "the parents of an import: $label");
+                $matched = $fresh()->getMatchedCustomValues(array_map('trim', $texts), 'value.kdt');
+                unset($names['2026/01/12 ']);
+                // no record with that text: the one of the day (as from 7.3.22)
+                $names = array_merge($names, ['2026/1/12' => 'other', '2026/01/10' => 'P10']);
+                $this->assertSame($names, array_combine(array_keys($names), array_map(fn ($text) => $this->rowName(($matched[$text] ?? null)?->id), array_keys($names))), "the records an import updates: $label");
+
+                // an import with the date as its key changes the record, and makes none
+                $before = DB::table($db)->count();
+                $sheet = [['id', 'suuid', 'value.nm', 'value.kdt'], ['ID', 'suuid', 'nm', 'kdt'], ['', '', 'P12 again', '2026/01/12']];
+                (new CustomTableAction(['custom_table' => $fresh(), 'primary_key' => 'value.kdt']))->import([$table->table_name => $sheet]);
+                $this->assertSame($before, DB::table($db)->count(), "a second record: $label");
+                $this->assertSame('P12 again', $fresh()->getValueModel($id)->value['nm'], $label);
+                DB::table($db)->where('id', $other->id)->delete();
+            }
+        }
+    }
+
+    /** The day of a record in another form in a file: the record is changed, and a column without duplicates refuses it. */
+    #[DataProvider('kinds')]
+    public function testADateOfAFileInAnotherForm(string $kind): void
+    {
+        $table = $this->parentTable($kind);
+        $db = getDBTableName($table);
+        $import = function (array $dates, string $key) use ($table): bool {
+            $sheet = [['id', 'suuid', 'value.nm', 'value.kdt'], ['ID', 'suuid', 'nm', 'kdt']];
+            foreach ($dates as $date) {
+                $sheet[] = ['', '', 'of the file', $date];
+            }
+            $result = (new CustomTableAction(['custom_table' => $this->fresh($table->table_name), 'primary_key' => $key]))->import([$table->table_name => $sheet]);
+            return is_array($result) && ($result['result'] ?? false) === true;
+        };
+        foreach (['0', '1'] as $unique) {
+            $this->column($table, 'kdt')->setOption('unique', $unique)->save();
+            foreach (['2026/01/12', '2026-1-12', '20260112'] as $date) {
+                DB::table($db)->where('id', '>', 3)->delete();
+                $this->assertTrue($import([$date], 'value.kdt'), "$kind $unique $date");
+                $this->assertSame(3, DB::table($db)->count(), "a second record: $kind $unique $date");
+                $changed = $this->fresh($table->table_name)->getValueModel(intval(array_search('P12', $this->nameOf, true)));
+                $this->assertSame(['of the file', '2026-01-12'], [$changed->value['nm'], $changed->value['kdt']]);
+                // without the key
+                $this->assertSame($unique === '0', $import([$date], 'id'), "$kind $unique $date");
+                $this->assertSame($unique === '0' ? 4 : 3, DB::table($db)->count());
+                $errors = $this->fresh($table->table_name)->validatorUniques(['value' => ['kdt' => $date]]);
+                $this->assertCount(intval($unique), $errors, "$kind $date");
+            }
+        }
+        // two rows of one file
+        $this->assertFalse($import(['2027/02/12', '2027-02-12'], 'id'), $kind);
+        $this->assertFalse($import(['20270212', '2027-02-12'], 'id'), $kind);
+        $this->assertTrue($import(['2027/02/12', '2027-02-13', '2027/2/14'], 'id'), $kind);
     }
 }

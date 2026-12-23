@@ -21,7 +21,7 @@ const LIMIT = { vars: 10, parts: 12, size: 5000, files: 20, recommendedFiles: 50
 /**
  * A form with n fields, and what happens when it is sent.
  */
-function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {} }) {
+function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', value = '1', own = false, before = () => {}, jQuery = null }) {
     const begin = '<input type="hidden" name="_exment_form" value="1"' + (own ? " data-form-limit='" + JSON.stringify(limit) + "'" : '') + '>';
     const inputs = Array.from({ length: n - 2 }, (x, i) => '<input name="f[' + i + ']" value="' + value + '">').join('');
     const dom = new JSDOM('<form ' + attributes + '>' + begin + inputs + '<input type="hidden" name="_exment_end" value="1">' + fields + '<button type="submit">x</button></form>', { runScripts: 'outside-only' });
@@ -30,6 +30,9 @@ function send({ n, attributes = 'method="post"', limit = LIMIT, fields = '', val
     window.toastr = { error: (text) => told.push(text) };
     if (!own) {
         window.exmentFormLimit = limit;
+    }
+    if (jQuery) {
+        window.jQuery = jQuery;
     }
     window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
     const sent = [];
@@ -144,8 +147,22 @@ test('the last field says how many files are sent, for this time only', { skip }
         el.addEventListener('submit', () => { value = el.querySelector('[name=_exment_end]').value; });
     } });
     assert.equal(value, 'files:20');
+    // sent again at once (held and sent on by another script): not the number of the time before
+    form.dispatchEvent(new form.ownerDocument.defaultView.Event('submit', { bubbles: true, cancelable: true }));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(form.querySelector('[name=_exment_end]').value, '1');
+});
+
+test('a file of a field its condition hides is not sent, also when it was hidden while it was read', { skip }, () => {
+    const field = (name, box, attributes) => '<div class="form-group" style="display:none"><div class="file-input' + box + '"><input type="file" name="' + name + '" ' + attributes + '></div></div>';
+    const { sent } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', fields: field('reading', ' is-locked', 'data-filter="{}"') + field('read', '', 'data-filter="{}"') + field('other_tab', '', ''), before: (window, form) => {
+        for (const name of ['reading', 'read', 'other_tab']) {
+            choose(window, form.querySelector('[name="' + name + '"]'), 1);
+        }
+        form.querySelector('[name="reading"]').disabled = true;
+    } });
+    const files = sent[0].filter((name) => ['reading', 'read', 'other_tab'].includes(name));
+    assert.deepEqual(files, ['other_tab'], 'hidden for another reason: sent');
 });
 
 test('a form that is too large is not sent', { skip }, () => {
@@ -167,4 +184,128 @@ test('a search (GET), and a page without the limits, are left alone', { skip }, 
     assert.equal(send({ n: 50, attributes: 'method="get"' }).sent.length, 1);
     assert.equal(send({ n: 50, limit: null }).sent.length, 1);
     assert.equal(send({ n: 50, limit: Object.assign({}, LIMIT, { vars: 0, size: 0 }) }).sent.length, 1);
+});
+
+/** What the user is told when what was sent ends like this. */
+const answered = async ({ status, textStatus = 'error', mark = null, type = 'POST', files = [], leave = null, direct = false, login = null, body = '' }) => {
+    const handlers = {};
+    let page = null;
+    let form = null;
+    const limit = Object.assign({}, LIMIT, { textGone: 'gone :name', textNoAnswer: 'no answer', textMaintenance: 'maintenance' });
+    const { told } = send({ n: 5, attributes: 'method="post" enctype="multipart/form-data"', limit, fields: '<input type="file" name="doc">', before: (window, el) => {
+        page = window;
+        form = el;
+        if (login !== null) {
+            el.insertAdjacentHTML('afterend', '<input id="admin_uri" value="https://example.com/admin/"><input id="exment_expired_error" value="expired">');
+            window.fetch = (url, options) => (login === 0 ? Promise.reject(new Error('off')) : Promise.resolve({ status: url === 'https://example.com/admin/webapi/version' && options.headers['X-Requested-With'] === 'XMLHttpRequest' ? login : 404 }));
+        }
+        if (files.length > 0) {
+            Object.defineProperty(el.querySelector('[name=doc]'), 'files', { configurable: true, value: files.map((ok) => ({ name: ok ? 'here.txt' : 'gone.txt', slice: () => ({ arrayBuffer: () => (ok ? Promise.resolve() : Promise.reject(new Error('gone'))) }) })) });
+        }
+    }, jQuery: () => ({ on: (name, selector, handler) => { handlers[name] = handler || selector; } }) });
+    if (leave) {
+        page.dispatchEvent(new page.Event(leave));
+    }
+    const xhr = { status, responseText: body, getResponseHeader: (name) => (name === 'X-Exment' ? mark : null) };
+    const said = direct ? page.exmentTellNoAnswer(xhr, textStatus, form) : handlers['pjax:error']({ relatedTarget: form }, xhr, textStatus, '', { type });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return direct ? [said, told] : told;
+};
+
+test('a save without an answer: it may have been saved, look before saving again', { skip }, async () => {
+    for (const status of [0, 500, 502, 503, 504, 520, 524]) {
+        assert.deepEqual(await answered({ status }), ['no answer'], String(status));
+    }
+    assert.deepEqual(await answered({ status: 504, direct: true }), [true, ['no answer']]);
+});
+
+test('no word of it: given up here, the page is left, a page opened, an answer of Exment', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, textStatus: 'abort' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'beforeunload' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'pagehide' }), []);
+    assert.deepEqual(await answered({ status: 0, leave: 'pageshow' }), ['no answer'], 'back from the cache');
+    assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
+    assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
+    assert.deepEqual(await answered({ status: 500, mark: '1', direct: true }), [false, []], 'an error of Exment');
+    for (const status of [403, 413, 419, 422]) {
+        assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
+    }
+});
+
+test('the login is over, and the browser stopped at the login of another site: the page has expired', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, login: 401 }), ['expired']);
+    assert.deepEqual(await answered({ status: 0, login: 200 }), ['no answer']);
+    assert.deepEqual(await answered({ status: 0, login: 0 }), ['no answer']);
+    assert.deepEqual(await answered({ status: 504, login: 401 }), ['no answer'], 'the server had it');
+});
+
+test('a chosen file that is gone comes first: nothing was sent', { skip }, async () => {
+    assert.deepEqual(await answered({ status: 0, files: [true, false] }), ['gone gone.txt']);
+    assert.deepEqual(await answered({ status: 0, files: [true] }), ['no answer']);
+    assert.deepEqual(await answered({ status: 504, files: [false] }), ['no answer'], 'it was sent');
+});
+
+test('the site is in maintenance: nothing was saved, and the same form can be sent again', { skip }, async () => {
+    const operator = JSON.stringify({ code: 'maintenance', message: 'Until 15:00', end_at: null });
+    // "down" of Laravel: a page for PJAX, JSON for the windows and the buttons
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: '<!DOCTYPE html><title>Service Unavailable</title>' }), ['maintenance']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: '{"message":"Service Unavailable"}', direct: true }), [true, ['maintenance']]);
+    // the maintenance of the administrator: with the message
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: operator }), ['maintenance Until 15:00']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', body: operator, direct: true }), [true, ['maintenance Until 15:00']]);
+    // the files are not asked for: it was sent
+    assert.deepEqual(await answered({ status: 503, mark: '1', files: [false] }), ['maintenance']);
+    assert.deepEqual(await answered({ status: 503, mark: '1', type: 'GET' }), [], 'a page opened');
+});
+
+test('a 503 with words of its own (a table being prepared) is left to the caller', { skip }, async () => {
+    const body = JSON.stringify({ result: false, code: 'table_initializing', message: 'prepared', toastr: 'prepared' });
+    assert.deepEqual(await answered({ status: 503, mark: '1', body, direct: true }), [false, []]);
+});
+
+/** A form sent with PJAX from its page, and the address and the state after the answer (jquery.pjax.js: pushState after the sending). */
+const address = ({ status, textStatus = 'error', type = 'POST', leave = null, other = false, times = 1 }) => {
+    const FORM = 'https://example.com/admin/data/t/create?x=1';
+    const dom = new JSDOM('<form method="post"></form>', { runScripts: 'outside-only', url: FORM });
+    const { window } = dom;
+    const handlers = {};
+    window.exmentFormLimit = Object.assign({}, LIMIT, { textNoAnswer: 'no answer', textMaintenance: 'maintenance' });
+    window.toastr = { error: () => ({ remove: () => {} }) };
+    window.jQuery = () => ({ on: (name, selector, handler) => { handlers[name] = handler || selector; } });
+    window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
+    window.history.replaceState({ id: 7, container: '#pjax-container' }, '');
+    const ev = { relatedTarget: window.document.querySelector('form') };
+    const from = [];
+    for (let i = 0; i < times; i++) {
+        const xhr = { status, responseText: '', getResponseHeader: () => null };
+        from.push(window.location.href);
+        handlers['pjax:beforeSend'](ev, xhr, { type });
+        window.history.pushState(null, '', '/admin/data/t');
+        if (leave) {
+            window.dispatchEvent(new window.Event(leave));
+        }
+        if (status !== 200) {
+            handlers['pjax:error'](ev, other ? {} : xhr, textStatus, '', { type });
+        }
+    }
+    return { page: window.location.href, state: window.history.state && window.history.state.id, from, FORM };
+};
+
+test('no answer: the page has the address of its form again, so a refused save after it comes back to the form', { skip }, () => {
+    for (const status of [0, 500, 502, 503, 504, 520, 524, 403, 419]) {
+        const { page, state, FORM } = address({ status });
+        assert.equal(page, FORM, String(status));
+        assert.equal(state, 7, 'the state of the form, for the back button');
+    }
+    const twice = address({ status: 504, times: 3 });
+    assert.deepEqual(twice.from, [twice.FORM, twice.FORM, twice.FORM], 'every save is sent from the form');
+});
+
+test('the address stays: an answer, a page opened, given up for another page, the page is left', { skip }, () => {
+    const list = 'https://example.com/admin/data/t';
+    assert.equal(address({ status: 200 }).page, list);
+    assert.equal(address({ status: 504, type: 'GET' }).page, list);
+    assert.equal(address({ status: 0, textStatus: 'abort' }).page, list);
+    assert.equal(address({ status: 0, leave: 'pagehide' }).page, list);
+    assert.equal(address({ status: 504, other: true }).page, list, 'another request');
 });

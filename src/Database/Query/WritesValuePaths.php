@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Database\Query;
 
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PhysicalTextSearch;
 use Exceedone\Exment\Services\Storage\ValuePath;
 
 /**
@@ -22,6 +24,7 @@ trait WritesValuePaths
         if (!$this->writesValue($values)) {
             return parent::update($values);
         }
+        $values = self::columnNames($values);
         // a copy: the check may hold an update of the first rows to the rows it looked at
         $target = clone $this;
         $split = ValuePath::update($target, $values);
@@ -49,6 +52,7 @@ trait WritesValuePaths
      */
     public function insertUsing(array $columns, $query)
     {
+        $columns = array_map(fn ($name) => is_string($name) ? PhysicalTextSearch::columnName($name) : $name, $columns);
         ValuePath::assertNoValue($this, $columns, 'an insert of a query');
         return parent::insertUsing($columns, $query);
     }
@@ -60,6 +64,7 @@ trait WritesValuePaths
      */
     public function insertOrIgnoreUsing(array $columns, $query)
     {
+        $columns = array_map(fn ($name) => is_string($name) ? PhysicalTextSearch::columnName($name) : $name, $columns);
         ValuePath::assertNoValue($this, $columns, 'an insert of a query');
         return parent::insertOrIgnoreUsing($columns, $query);
     }
@@ -103,6 +108,9 @@ trait WritesValuePaths
      */
     public function upsert(array $values, array|string $uniqueBy, ?array $update = null)
     {
+        $values = is_array(reset($values)) ? array_map(fn ($row) => self::columnNames((array)$row), $values) : self::columnNames($values);
+        $uniqueBy = array_map(fn ($name) => PhysicalTextSearch::columnName(strval($name)), (array)$uniqueBy);
+        $update = $update === null ? null : self::columnNames(array_map(fn ($name) => is_string($name) && str_contains($name, PhysicalNaming::STAGING_PREFIX) ? PhysicalTextSearch::columnName($name) : $name, $update));
         $first = reset($values);
         ValuePath::assertNoValue($this, array_merge(array_keys(is_array($first) ? $first : $values), array_values($update ?? []), array_keys($update ?? [])), 'an upsert');
         /** @phpstan-ignore argument.type (the arguments of the caller) */
@@ -121,7 +129,8 @@ trait WritesValuePaths
             return $insert($values);
         }
         /** @var array<int, array<string, mixed>> $rows */
-        $rows = $list ? $values : [$values];
+        $rows = array_map(fn ($row) => self::columnNames($row), $list ? $values : [$values]);
+        $values = $list ? $rows : $rows[0];
         $split = ValuePath::insert($this, $rows);
         if ($split === null) {
             return $insert($values);
@@ -130,7 +139,38 @@ trait WritesValuePaths
     }
 
     /**
-     * Whether an update names `value` (every update comes here: only the names are looked at).
+     * The names a write gives: the key of a text column (getQueryKey()) may have a COLLATE for its comparison, which is no
+     * part of the name (PhysicalTextSearch::binary()).
+     *
+     * @param array<mixed> $values
+     * @return array<mixed>
+     * @throws \Exceedone\Exment\Exceptions\StorageConversionException one column named twice with two values
+     */
+    private static function columnNames(array $values): array
+    {
+        $names = [];
+        foreach ($values as $key => $value) {
+            $name = is_string($key) ? PhysicalTextSearch::columnName($key) : $key;
+            if ($name === $key) {
+                continue;
+            }
+            if (array_key_exists($name, $values) && $values[$name] !== $value) {
+                throw new \Exceedone\Exment\Exceptions\StorageConversionException("write refused: two values for $name in one write", ['column' => $name]);
+            }
+            $names[$key] = $name;
+        }
+        if (count($names) === 0) {
+            return $values;
+        }
+        $out = [];
+        foreach ($values as $key => $value) {
+            $out[$names[$key] ?? $key] = $value;
+        }
+        return $out;
+    }
+
+    /**
+     * Whether an update names `value` or a typed column (every update comes here: only the names are looked at).
      *
      * @param array<mixed> $values
      */
@@ -140,7 +180,7 @@ trait WritesValuePaths
             return true;
         }
         foreach ($values as $key => $value) {
-            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value'))) {
+            if (is_string($key) && (str_contains($key, 'value->') || str_ends_with($key, '.value') || str_contains($key, PhysicalNaming::STAGING_PREFIX))) {
                 return true;
             }
         }

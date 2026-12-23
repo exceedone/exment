@@ -73,6 +73,17 @@ class Handler extends ExceptionHandler
     }
 
     /**
+     * A command that ran out of memory in an xlsx export says to use CSV too.
+     */
+    public function renderForConsole($output, Throwable $e)
+    {
+        parent::renderForConsole($output, $e);
+        if (!is_null($message = \Exceedone\Exment\Services\DataImportExport\ExportMemory::message($e))) {
+            $output->writeln($message);
+        }
+    }
+
+    /**
      * The OAuth error of the exception when the client caused it (an HTTP status 4xx), or null.
      *
      * @param Throwable $exception
