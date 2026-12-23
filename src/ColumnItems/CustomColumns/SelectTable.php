@@ -152,17 +152,8 @@ class SelectTable extends CustomItem
     private function withEveryId(\Closure $read)
     {
         $kept = $this->value;
-        $ids = [];
-        $found = false;
-        foreach (is_list($kept) ? $kept : [$kept] as $v) {
-            if (is_string($v) && str_contains($v, ',') && preg_match('/^\s*\d+(\s*,\s*\d+)+\s*$/', $v) === 1) {
-                $found = true;
-                array_push($ids, ...array_map('trim', explode(',', $v)));
-            } else {
-                $ids[] = $v;
-            }
-        }
-        if (!$found || !$this->isMultipleEnabled()) {
+        $ids = $this->idsOfTexts($kept);
+        if (is_null($ids)) {
             return $read();
         }
         $this->value = $ids;
@@ -171,6 +162,27 @@ class SelectTable extends CustomItem
         } finally {
             $this->value = $kept;
         }
+    }
+
+    /**
+     * The ids of a value that has a text of ids (["1,2"]), or null: no such text, or a column that takes one.
+     *
+     * @param mixed $value
+     * @return array<int, mixed>|null
+     */
+    private function idsOfTexts($value): ?array
+    {
+        $ids = [];
+        $found = false;
+        foreach (is_list($value) ? $value : [$value] as $v) {
+            if (is_string($v) && str_contains($v, ',') && preg_match('/^\s*\d+(\s*,\s*\d+)+\s*$/', $v) === 1) {
+                $found = true;
+                array_push($ids, ...array_map('trim', explode(',', $v)));
+            } else {
+                $ids[] = $v;
+            }
+        }
+        return $found && $this->isMultipleEnabled() ? $ids : null;
     }
 
     // @phpstan-ignore-next-line
@@ -404,6 +416,7 @@ class SelectTable extends CustomItem
             'target_view' => $this->target_view,
             'select_option' => $selectOption, // select option's option
             'as_modal' => array_get($this->options, 'as_modal'),
+            'chosen' => fn ($value) => $this->idsOfTexts($value), // every record of ["1,2"] is chosen in the form
         ]);
     }
 

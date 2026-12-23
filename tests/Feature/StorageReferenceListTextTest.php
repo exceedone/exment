@@ -4,6 +4,12 @@ namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\FormBlockType;
+use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Model\CustomForm;
+use Exceedone\Exment\Model\CustomFormBlock;
+use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
@@ -22,7 +28,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 /**
  * A column that takes several records, users or organizations, given a text of ids separated by commas ("1,2") by the API,
  * keeps it as one element (["1,2"]). Every one of them is shown, in the list, the detail, the API and getValue(), each with
- * the permission of the viewer; what is stored stays as it is. ISOLATED test database only (DDL, not transactional).
+ * the permission of the viewer, and chosen in the edit form; what is stored stays as it is until a user saves the form.
+ * ISOLATED test database only (DDL, not transactional).
  */
 class StorageReferenceListTextTest extends ApiTestBase
 {
@@ -136,6 +143,119 @@ class StorageReferenceListTextTest extends ApiTestBase
             $row->setValue(['refs' => [$other, "$seen"]]);
             $this->assertSame([$seen], self::idsOf($row->getValue('refs')), "'$other' is no list of ids");
         }
+    }
+
+    /**
+     * The options chosen in the boxes of a page, by the name of the column.
+     *
+     * @return array<string, array<int, string>>
+     */
+    private function chosen(string $address): array
+    {
+        $response = $this->get(admin_url($address));
+        $response->assertStatus(200);
+        $page = new \DOMDocument();
+        $this->assertTrue(@$page->loadHTML('<?xml encoding="UTF-8"?>' . $response->getContent()));
+        $chosen = [];
+        foreach ($page->getElementsByTagName('select') as $select) {
+            if (preg_match('/\[(refs|users|orgs)\]\[\]$/', $select->getAttribute('name'), $m) !== 1) {
+                continue;
+            }
+            // of every row: the row a form keeps for a new line has none chosen
+            $chosen[$m[1]] ??= [];
+            foreach ($select->getElementsByTagName('option') as $option) {
+                if ($option->hasAttribute('selected')) {
+                    $chosen[$m[1]][] = $option->getAttribute('value');
+                }
+            }
+        }
+        ksort($chosen);
+        return $chosen;
+    }
+
+    /** The edit form has every record of the text chosen, as for the same ids given as a list; saved unchanged, it is that list. */
+    #[DataProvider('kinds')]
+    public function testTheEditFormKeepsEveryRecord(string $kind): void
+    {
+        [$seen, $hidden] = $this->seenAndHidden(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $table = $this->table($kind);
+        $make = function (array $values) use ($table): int {
+            $row = $this->fresh($table->table_name)->getValueModel();
+            $row->setValue($values)->save();
+            return intval($row->id);
+        };
+        $asText = ['refs' => "$seen,$hidden", 'users' => '2,3', 'orgs' => '1,2', 'memo' => 'x'];
+        $asList = ['refs' => ["$seen", "$hidden"], 'users' => ['2', '3'], 'orgs' => ['1', '2'], 'memo' => 'x'];
+        [$text, $list] = [$make($asText), $make($asList)];
+        $form = CustomForm::getDefault($this->fresh($table->table_name));
+        $as = [];
+        foreach ([TestDefine::TESTDATA_USER_LOGINID_USER2, TestDefine::TESTDATA_USER_LOGINID_ADMIN] as $user) {
+            $this->as($user);
+            $as[$user] = $this->chosen("data/{$table->table_name}/$text/edit");
+            $this->assertSame($this->chosen("data/{$table->table_name}/$list/edit"), $as[$user], "as the list, user $user");
+        }
+        $chosen = $as[TestDefine::TESTDATA_USER_LOGINID_ADMIN];
+        $this->assertEqualsCanonicalizing(["$seen", "$hidden"], $chosen['refs'] ?? null);
+        $this->assertEqualsCanonicalizing(['2', '3'], $chosen['users'] ?? null);
+        $this->assertEqualsCanonicalizing(['1', '2'], $chosen['orgs'] ?? null);
+
+        // saved as opened by the user who does not see the second record: as for the list
+        $this->as(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $after = [];
+        foreach ([$make($asText), $make($asList)] as $id) {
+            $this->put(admin_url("data/{$table->table_name}/$id"), ['formid' => $form->suuid, 'value' => $as[TestDefine::TESTDATA_USER_LOGINID_USER2] + ['memo' => 'user2']])->assertStatus(302);
+            $value = $this->row($table, $id)->value;
+            $this->assertSame('user2', $value['memo'] ?? null, 'saved');
+            $after[] = array_map('strval', array_values(toArray($value['refs'] ?? null)));
+        }
+        $this->assertSame($after[1], $after[0], 'the text after the save is the list after the save');
+        $this->as(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+
+        // only another column saved: what is stored stays
+        $row = $this->row($table, $text);
+        $row->setValue('memo', 'other')->save();
+        $this->assertSame(["$seen,$hidden"], array_values(toArray($this->row($table, $text)->value['refs'])));
+        // saved as the form was opened
+        $this->put(admin_url("data/{$table->table_name}/$text"), ['formid' => $form->suuid, 'value' => $chosen + ['memo' => 'saved']])->assertStatus(302);
+        $value = $this->row($table, $text)->value;
+        $this->assertSame('saved', $value['memo'] ?? null);
+        foreach ($chosen as $column => $ids) {
+            $this->assertEqualsCanonicalizing($ids, array_values(toArray($value[$column] ?? null)), "$column is a list now");
+        }
+    }
+
+    /** The same in the rows of a child table in the form of the parent. */
+    public function testTheRowsOfAChildTableToo(): void
+    {
+        // of the test data: the class of a table made here does not learn of a relation made after it
+        $parent = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $child = $this->fresh(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $target = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT);
+        foreach (['refs' => ColumnType::SELECT_TABLE, 'users' => ColumnType::USER, 'orgs' => ColumnType::ORGANIZATION] as $name => $type) {
+            CustomColumn::create(['custom_table_id' => $child->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => $type, 'options' => ['multiple_enabled' => '1'] + ($name === 'refs' ? ['select_target_table' => $target?->id] : [])]);
+        }
+        $child = $this->fresh($child->table_name);
+        $this->as(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $form = $this->fresh($parent->table_name)->getPriorityForm();
+        $block = CustomFormBlock::where('custom_form_id', $form->id)->where('form_block_type', FormBlockType::ONE_TO_MANY)->where('form_block_target_table_id', $child->id)->first()
+            ?? CustomFormBlock::create(['custom_form_id' => $form->id, 'form_block_view_name' => 'rows', 'form_block_type' => FormBlockType::ONE_TO_MANY, 'form_block_target_table_id' => $child->id, 'available' => 1]);
+        DB::table('custom_form_blocks')->where('id', $block->id)->update(['available' => 1]);
+        foreach (['refs', 'users', 'orgs'] as $i => $name) {
+            $column = CustomFormColumn::where('custom_form_block_id', $block->id)->where('form_column_target_id', $this->column($child, $name)->id)->first() ?? new CustomFormColumn();
+            $column->forceFill(['custom_form_block_id' => $block->id, 'form_column_type' => FormColumnType::COLUMN, 'form_column_target_id' => $this->column($child, $name)->id, 'row_no' => 1, 'column_no' => 1, 'order' => $i + 1])->save();
+        }
+        $row = $this->fresh($parent->table_name)->getValueModel();
+        $row->setValue(['text' => 'parent'])->save();
+        $line = $this->fresh($child->table_name)->getValueModel();
+        $line->setValue(['refs' => '1,2', 'users' => '2,3', 'orgs' => '1,2']);
+        $line->parent_id = $row->id;
+        $line->parent_type = $parent->table_name;
+        $line->save();
+        $this->as(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $chosen = $this->chosen("data/{$parent->table_name}/{$row->id}/edit");
+        $this->assertEqualsCanonicalizing(['1', '2'], $chosen['refs'] ?? null);
+        $this->assertEqualsCanonicalizing(['2', '3'], $chosen['users'] ?? null);
+        $this->assertEqualsCanonicalizing(['1', '2'], $chosen['orgs'] ?? null);
     }
 
     /** A table with such a text is converted: nothing is refused, counted as not fitting or lost, on the way to typed columns only. */
