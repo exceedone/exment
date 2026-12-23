@@ -1004,7 +1004,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Số lượng tham số POST tối đa mỗi lần',
-                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: từ 3000 trở lên)',
+                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: 10000. Dưới 3000 sẽ có cảnh báo)',
                 'warning' => 'Giới hạn số tham số có thể POST mỗi lần thấp hơn giá trị khuyến nghị. Nếu số này nhỏ, một số màn hình có thể không lưu giá trị đúng cách. Khuyến nghị thay đổi cài đặt giới hạn.',
             ],
             'file_upload_size' => [
