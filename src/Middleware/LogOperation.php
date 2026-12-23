@@ -97,6 +97,16 @@ class LogOperation extends BaseLogOperation
             'verify_code',
             'access_token',
             'refresh_token',
+            // the secrets of the settings pages, which the operation log kept as they were: the passwords of the mail
+            // server, of the database and of the CRUD API of a plugin, the private key of SAML, the secrets of OAuth and
+            // of reCAPTCHA, the secret of an API client
+            'system_mail_password',
+            'custom_password',
+            'crud_auth_password',
+            'saml_sp_privatekey',
+            'oauth_client_secret',
+            'recaptcha_secret_key',
+            'secret',
         ];
     }
 }
