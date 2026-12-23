@@ -287,4 +287,26 @@ final class StorageConversionStatus
                 return $row;
             })->all();
     }
+
+    /**
+     * What is told before a conversion begins (the keys storage_conversion.before_...): the programs that began before
+     * the conversion was switched on (StorageWriteGate::skipsGate) and SQL written by hand always, the
+     * databases where the locks between a conversion and the saves do not reach everybody only there.
+     *
+     * @return array<int, string>
+     */
+    public static function beforeYouBegin(): array
+    {
+        $lines = ['workers', 'sql'];
+        try {
+            if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+                $lines[] = 'sqlsrv';
+            } elseif (strtoupper(strval(\Illuminate\Support\Facades\DB::selectOne("show variables like 'wsrep_on'")->Value ?? '')) === 'ON') {
+                $lines[] = 'galera';
+            }
+        } catch (\Throwable $e) {
+            // a notice only: never in the way of the page
+        }
+        return $lines;
+    }
 }

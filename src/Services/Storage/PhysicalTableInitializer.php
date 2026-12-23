@@ -126,7 +126,7 @@ final class PhysicalTableInitializer
                 throw new StorageConversionException('storage state changed concurrently', []);
             }
             // raw: soft-deleted rows count, and no scope hides a row
-            if (DB::table($db)->exists()) {
+            if (PhysicalSchemaManager::storedRows($db)->exists()) {
                 throw new StorageConversionException('initialization refused: the table already has records (including deleted ones); use the conversion workflow', []);
             }
             StorageAudit::record((int)$table->id, StorageState::JSON, StorageState::INITIALIZING, $locked->generation(), $next->generation(),
@@ -159,7 +159,7 @@ final class PhysicalTableInitializer
             if ($locked->state() !== StorageState::INITIALIZING || $locked->mode() !== StorageMode::JSON) {
                 throw new StorageConversionException("publication refused: storage is {$locked->mode()}/{$locked->state()}", []);
             }
-            if (DB::table($db)->exists()) {
+            if (PhysicalSchemaManager::storedRows($db)->exists()) {
                 throw new StorageConversionException('publication refused: a record appeared while the table was initializing', []);
             }
             $next = $locked->transitionTo($target, StorageMode::PHYSICAL, true);
@@ -205,7 +205,7 @@ final class PhysicalTableInitializer
             if ($locked->state() !== StorageState::JSON || $locked->mode() !== StorageMode::JSON) {
                 return false;
             }
-            if (DB::connection()->getSchemaBuilder()->hasTable($db) && DB::table($db)->exists()) {
+            if (DB::connection()->getSchemaBuilder()->hasTable($db) && PhysicalSchemaManager::storedRows($db)->exists()) {
                 return false;
             }
             $next = $locked->transitionTo(StorageState::INITIALIZING, StorageMode::JSON, true);
@@ -253,7 +253,7 @@ final class PhysicalTableInitializer
         if ($storage->state() !== StorageState::INITIALIZING) {
             throw new StorageConversionException('cancel needs state initializing, storage is ' . $storage->mode() . '/' . $storage->state(), []);
         }
-        if (DB::table($db)->exists()) {
+        if (PhysicalSchemaManager::storedRows($db)->exists()) {
             throw new StorageConversionException('cancel refused: the table has records', []);
         }
         [, $dropped] = $this->schema->dropEmptyStagingColumns($table);
