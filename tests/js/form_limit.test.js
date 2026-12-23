@@ -262,3 +262,50 @@ test('a 503 with words of its own (a table being prepared) is left to the caller
     const body = JSON.stringify({ result: false, code: 'table_initializing', message: 'prepared', toastr: 'prepared' });
     assert.deepEqual(await answered({ status: 503, mark: '1', body, direct: true }), [false, []]);
 });
+
+/** A form sent with PJAX from its page, and the address and the state after the answer (jquery.pjax.js: pushState after the sending). */
+const address = ({ status, textStatus = 'error', type = 'POST', leave = null, other = false, times = 1 }) => {
+    const FORM = 'https://example.com/admin/data/t/create?x=1';
+    const dom = new JSDOM('<form method="post"></form>', { runScripts: 'outside-only', url: FORM });
+    const { window } = dom;
+    const handlers = {};
+    window.exmentFormLimit = Object.assign({}, LIMIT, { textNoAnswer: 'no answer', textMaintenance: 'maintenance' });
+    window.toastr = { error: () => ({ remove: () => {} }) };
+    window.jQuery = () => ({ on: (name, selector, handler) => { handlers[name] = handler || selector; } });
+    window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
+    window.history.replaceState({ id: 7, container: '#pjax-container' }, '');
+    const ev = { relatedTarget: window.document.querySelector('form') };
+    const from = [];
+    for (let i = 0; i < times; i++) {
+        const xhr = { status, responseText: '', getResponseHeader: () => null };
+        from.push(window.location.href);
+        handlers['pjax:beforeSend'](ev, xhr, { type });
+        window.history.pushState(null, '', '/admin/data/t');
+        if (leave) {
+            window.dispatchEvent(new window.Event(leave));
+        }
+        if (status !== 200) {
+            handlers['pjax:error'](ev, other ? {} : xhr, textStatus, '', { type });
+        }
+    }
+    return { page: window.location.href, state: window.history.state && window.history.state.id, from, FORM };
+};
+
+test('no answer: the page has the address of its form again, so a refused save after it comes back to the form', { skip }, () => {
+    for (const status of [0, 500, 502, 503, 504, 520, 524, 403, 419]) {
+        const { page, state, FORM } = address({ status });
+        assert.equal(page, FORM, String(status));
+        assert.equal(state, 7, 'the state of the form, for the back button');
+    }
+    const twice = address({ status: 504, times: 3 });
+    assert.deepEqual(twice.from, [twice.FORM, twice.FORM, twice.FORM], 'every save is sent from the form');
+});
+
+test('the address stays: an answer, a page opened, given up for another page, the page is left', { skip }, () => {
+    const list = 'https://example.com/admin/data/t';
+    assert.equal(address({ status: 200 }).page, list);
+    assert.equal(address({ status: 504, type: 'GET' }).page, list);
+    assert.equal(address({ status: 0, textStatus: 'abort' }).page, list);
+    assert.equal(address({ status: 0, leave: 'pagehide' }).page, list);
+    assert.equal(address({ status: 504, other: true }).page, list, 'another request');
+});

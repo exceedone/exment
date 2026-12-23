@@ -291,10 +291,31 @@
     }
     // the windows and the buttons that save by themselves (modal.ts, common.ts, the kanban)
     window.exmentTellNoAnswer = tellNoAnswer;
+
+    /**
+     * PJAX gives the page the address the form is sent to, before the answer. When there is only an error, the form
+     * stays, so its own address is put back: the next save tells the server where it came from (Referer), and a
+     * refused one (a value that is there already) goes back to that page with what was typed. With the state of the
+     * form as well: the back button then finds the page it is on and leaves it alone.
+     */
+    function putAddressBack(page) {
+        if (page && !leaving && window.location.href !== page.address) {
+            window.history.replaceState(page.state, '', page.address);
+        }
+    }
+
     if (window.jQuery) {
+        /** The page of the form sent last, and the request. */
+        var sent = null;
         // the form of the page (PJAX); a page that is only opened (GET) saves nothing
+        window.jQuery(document).on('pjax:beforeSend', function (ev, xhr, options) {
+            sent = options && String(options.type).toUpperCase() !== 'GET'
+                ? { xhr: xhr, address: window.location.href, state: window.history.state } : null;
+        });
         window.jQuery(document).on('pjax:error', function (ev, xhr, textStatus, error, options) {
             if (options && String(options.type).toUpperCase() !== 'GET') {
+                // given up: another page is being opened, with its own address
+                putAddressBack(sent && sent.xhr === xhr && textStatus !== 'abort' ? sent : null);
                 tellNoAnswer(xhr, textStatus, ev.relatedTarget);
             }
         });
