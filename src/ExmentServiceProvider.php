@@ -565,6 +565,9 @@ class ExmentServiceProvider extends ServiceProvider
                 return;
             }
             \Exceedone\Exment\Model\System::clearRequestSession();
+            // and the generation of the cache, read again: a job within a second of the one before would read the
+            // values of before a change made meanwhile from a store that keeps them (redis)
+            \Exceedone\Exment\Model\System::forgetCacheGeneration();
         });
 
         // register global middleware.
