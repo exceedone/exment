@@ -249,7 +249,7 @@ return [
         'file_deleted' => '(gelöscht)',
     ],
     'error' => [
-        'calc_not_ended' => 'Die Berechnung ist noch nicht abgeschlossen. Prüfen Sie die Beträge und klicken Sie dann erneut auf Speichern.',
+        'calc_not_ended' => 'Die Berechnung war nicht möglich, daher sind Beträge und Summen noch die alten. Ändern Sie die Menge (oder die anderen Werte) auf einen anderen Wert und wieder zurück, dann wird neu berechnet. Wenn Sie jetzt erneut auf Speichern klicken, werden die alten Beträge gespeichert.',
         'input_cut' => 'Das Formular wurde unterwegs abgeschnitten, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Felder auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',
         'input_cut_kept' => 'Das Ende Ihrer Eingaben kann auf dieser Seite fehlen.',
         'input_too_many' => 'Es sind zu viele Felder, daher wurde noch nichts gespeichert (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie weniger Zeilen auf einmal oder bitten Sie den Administrator des Servers, max_input_vars von PHP auf mindestens :recommend zu setzen.',

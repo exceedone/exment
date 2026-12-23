@@ -254,7 +254,7 @@ return [
     ],
 
     'error' => [
-        'calc_not_ended' => 'The calculation has not finished. Check the amounts, then press Save again.',
+        'calc_not_ended' => 'The calculation could not be done, so the amounts and totals are still the old ones. Change the quantity (or the other values) to something else and back, and they are calculated again. If you press Save again now, the old amounts are saved.',
         'input_cut' => 'The form was cut on the way, so nothing was saved (this server takes at most :max fields at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
         'input_cut_kept' => 'The end of what you typed may be missing on this page.',
         'input_too_many' => 'There are too many fields, so nothing has been saved yet (this page has :count, this server takes at most :max at once). Save fewer rows at a time, or ask the administrator of the server to set max_input_vars of PHP to :recommend or more.',
