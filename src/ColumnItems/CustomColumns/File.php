@@ -516,7 +516,7 @@ class File extends CustomItem
     {
         // enable multiple
         $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"))
-            ->help(exmtrans("custom_column.help.multiple_enabled_file"));
+            ->help(exmtrans("custom_column.help.multiple_enabled_file") . $this->multipleToSingleHelp());
 
         // Accept extension
         if (isMatchString(get_class($this), \Exceedone\Exment\ColumnItems\CustomColumns\File::class)) {

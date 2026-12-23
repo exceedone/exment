@@ -2933,6 +2933,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_column' => [
+        'multiple_to_single' => 'Đổi cột chọn nhiều giá trị thành cột chọn một giá trị',
+        'multiple_to_single_refused' => 'Cột ":column" có giá trị trong :count dữ liệu (tính cả dữ liệu trong thùng rác). Không thể đổi cột chọn được nhiều giá trị thành cột chỉ chọn một giá trị. Vui lòng tạo cột mới chỉ chọn một giá trị, chuyển giá trị sang cột đó rồi xóa cột cũ.',
         'storage_multiple_change_refused' => 'Cột ":column" đã có dữ liệu nên không thể thay đổi "Cho phép chọn nhiều". Vui lòng tạo cột mới và chuyển dữ liệu sang cột đó.',
         'storage_type_change_refused' => 'Không thể đổi loại của cột ":column" ở bảng lưu bằng cột vật lý (:old → :new).',
         'storage_type_change_refused_import' => 'Các nội dung khác của mẫu cũng chưa được nhập (chưa có gì thay đổi).',
@@ -3164,6 +3166,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'select_table_deny' => 'Bạn không có quyền đối với bảng được tham chiếu \'%s\'. Vui lòng liên hệ quản trị viên hệ thống để yêu cầu cấp thêm quyền.',
             'login_user_default' => 'Nếu chọn YES, giá trị mặc định của mục sẽ là người dùng đăng nhập.',
             'multiple_enabled' => 'Nếu chọn YES, có thể đăng ký nhiều giá trị cho cột này. *Một số chức năng sẽ bị hạn chế.',
+            'multiple_to_single' => 'Khi đã có dữ liệu chứa giá trị trong cột này thì không thể đổi từ YES sang NO.',
             'multiple_enabled_file' => 'Nếu chọn YES, có thể tải lên nhiều tệp.',
             'accept_extensions' => 'Khi chỉ định phần mở rộng của tệp được phép tải lên, vui lòng nhập phần mở rộng không kèm dấu chấm. Nếu chỉ định nhiều phần mở rộng, vui lòng phân cách bằng dấu phẩy. Ví dụ: docx,pdf,xlsx',
             'check_radio_enabled' => 'Nếu chọn YES, mục sẽ hiển thị dạng nút radio hoặc hộp kiểm. (Nếu cho phép chọn nhiều, mục sẽ hiển thị dạng hộp kiểm; thông thường hiển thị dạng nút radio)',
@@ -5308,6 +5311,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'data_detail' => 'Xác nhận dữ liệu',
         'auto_number_create' => '(*Sau khi lưu, giá trị sẽ được đăng ký tự động)',
         'help' => [
+            'several_values_kept' => 'Dữ liệu này có :count giá trị (:values). Các giá trị được giữ nguyên cho đến khi bạn chọn một giá trị và lưu. Để xóa trống, hãy chọn một giá trị rồi lưu, sau đó xóa trống.',
             'no_columns_admin' => 'Chưa có cột tùy chỉnh nào được đăng ký. Vui lòng đăng ký cột tùy chỉnh trước.',
             'no_columns_user' => 'Chưa có cột tùy chỉnh nào được đăng ký. Vui lòng liên hệ quản trị viên để yêu cầu thêm cột tùy chỉnh.',
             'reference_error' => 'Không thể xóa dữ liệu này vì đang được tham chiếu từ bảng khác.',

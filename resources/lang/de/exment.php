@@ -2933,6 +2933,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_column' => [
+        'multiple_to_single' => 'Eine Spalte von mehreren Werten auf einen umstellen',
+        'multiple_to_single_refused' => 'Die Spalte ":column" enthält in :count Datensätzen einen Wert (Datensätze im Papierkorb werden mitgezählt). Eine Spalte mit mehreren Werten kann nicht in eine Spalte mit einem einzigen Wert geändert werden. Bitte legen Sie eine neue Spalte für einen Wert an, übertragen Sie die Werte und löschen Sie dann die alte Spalte.',
         'storage_multiple_change_refused' => 'Die Spalte ":column" enthält bereits Daten, daher kann „Mehrfachauswahl zulassen“ nicht geändert werden. Bitte legen Sie eine neue Spalte an und übertragen Sie die Daten.',
         'storage_type_change_refused' => 'Der Typ der Spalte ":column" kann in einer Tabelle mit physischen Spalten nicht geändert werden (:old → :new).',
         'storage_type_change_refused_import' => 'Auch nichts anderes aus der Vorlage wurde importiert (nichts wurde geändert).',
@@ -3164,6 +3166,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'select_table_deny' => 'Sie haben keine Berechtigung für die referenzierte Tabelle „%s“. Bitte wenden Sie sich an Ihren Systemadministrator, um zusätzliche Berechtigungen anzufordern.',
             'login_user_default' => 'Bei JA ist der Anfangswert des Felds der Login-Benutzer.',
             'multiple_enabled' => 'Bei JA können in dieser Spalte mehrere Werte registriert werden. *Einige Funktionen sind eingeschränkt.',
+            'multiple_to_single' => 'JA kann nicht in NEIN geändert werden, solange Datensätze in dieser Spalte einen Wert haben.',
             'multiple_enabled_file' => 'Bei JA können mehrere Dateien hochgeladen werden.',
             'accept_extensions' => 'Um die zulässigen Dateierweiterungen für Uploads festzulegen, geben Sie die Erweiterung ohne Punkt ein. Mehrere Erweiterungen trennen Sie durch Kommas. Bsp.: docx,pdf,xlsx',
             'check_radio_enabled' => 'Bei JA erfolgt die Anzeige als Optionsfelder oder Kontrollkästchen. (Bei erlaubter Mehrfachauswahl als Kontrollkästchen, sonst als Optionsfelder.)',
@@ -5308,6 +5311,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'data_detail' => 'Datenprüfung',
         'auto_number_create' => '(Nach dem Speichern wird dieser Wert automatisch vergeben)',
         'help' => [
+            'several_values_kept' => 'Dieser Datensatz hat :count Werte (:values). Sie bleiben unverändert, bis Sie einen auswählen und speichern. Um die Spalte zu leeren, wählen Sie zuerst einen aus und speichern Sie, danach können Sie sie leeren.',
             'no_columns_admin' => 'Es wurde keine benutzerdefinierte Spalte registriert. Bitte registrieren Sie zuerst eine benutzerdefinierte Spalte.',
             'no_columns_user' => 'Es wurde keine benutzerdefinierte Spalte registriert. Bitte wenden Sie sich an Ihren Administrator und bitten Sie um das Hinzufügen benutzerdefinierter Spalten.',
             'reference_error' => 'Diese Daten können nicht gelöscht werden, da aus einer anderen Tabelle darauf verwiesen wird.',

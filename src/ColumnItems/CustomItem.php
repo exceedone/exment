@@ -764,6 +764,7 @@ abstract class CustomItem implements ItemInterface
         }
         // append help
         $this->appendHelp($field);
+        \Exceedone\Exment\Services\SeveralToOne::showIn($field, $this, $this->custom_column);
 
         $field->attribute(['data-column_type' => $this->custom_column->column_type]);
 

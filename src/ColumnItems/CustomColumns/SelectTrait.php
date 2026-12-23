@@ -19,6 +19,13 @@ trait SelectTrait
         return boolval(array_get($this->custom_column, 'options.multiple_enabled', false));
     }
 
+    /** Under the switch "allow multiple select": not turned off once records have values, and where the manual says what to do. */
+    protected function multipleToSingleHelp(): string
+    {
+        return ' ' . exmtrans('custom_column.help.multiple_to_single')
+            . exmtrans('common.help.more_help_here', getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.multiple_to_single')));
+    }
+
     /**
      * Get default type and value
      *
