@@ -752,7 +752,7 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertStringNotContainsString('    id ', $this->commandOutput);
     }
 
-    /** It asks at a terminal only; without one it prints the same and goes on. */
+    /** It asks at a terminal; with --force it prints the same; without both it changes nothing. */
     public function testTheQuestionBeforeItStarts(): void
     {
         $table = $this->physicalTable('hyb_clq_');
@@ -788,10 +788,17 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(0, $code, $output);
         $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
 
-        // an automatic run: nobody answers
+        // an automatic run: nobody can answer, so nothing is changed without --force
         [$code, $output] = $run(null, ['--no-interaction' => true]);
+        $this->assertSame(1, $code, $output);
+        $this->assertTrue($has(exmtrans('storage_conversion.clean_needs_force'), $output) && !$has($ask, $output), $output);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        [$code, $output] = $run(null, ['--no-interaction' => true, '--dry-run' => true]);
         $this->assertSame(0, $code, $output);
-        $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
+        [$code, $output] = $run(null, ['--no-interaction' => true, '--force' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertTrue($has($notice, $output), $output);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
     }
 
     /**

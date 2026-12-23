@@ -47,8 +47,8 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *  5. a snapshot after, compared with the one before; any difference is reported (exit code 1), with the rows whose
  *     values were there before and are empty now (a process that knew the table as it was before can empty them; a user
  *     can too, so: to be looked at), and the rows with a value in the JSON alone, which the screens do not show.
- * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --force and
- * without a terminal (cron, a job) nothing is asked: the same is printed.
+ * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --force
+ * nothing is asked: the same is printed. Without a terminal (cron, a job) and without --force nothing is changed (exit code 1).
  * A run that finds rows whose JSON says something else than their typed columns (written around Exment) leaves them
  * as they are and stops with their ids and columns; the table stays in its state. Every table the command does not
  * clean (rehydrate) says why, and a summary at the end lists each table with its state and the reason; each differing
@@ -135,12 +135,18 @@ class StorageCleanCommand extends Command
             $this->info('no table to ' . ($rehydrate ? 'rehydrate' : 'clean'));
             return 0;
         }
+        $force = boolval($this->option('force'));
+        if (!$dryRun && !$force && !$this->hasTerminal()) {
+            // it takes the copy out: not on its own because the question cannot be asked
+            $this->error(exmtrans('storage_conversion.clean_needs_force'));
+            return 1;
+        }
         if (!$dryRun) {
             $names = implode(', ', array_map(function ($t) {
                 return $t->table_name;
             }, $tables));
             $this->warn(exmtrans('storage_conversion.clean_before', ['tables' => $names]));
-            if (!boolval($this->option('force')) && $this->hasTerminal() && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
+            if (!$force && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
                 $this->info('nothing changed');
                 return 1;
             }
@@ -184,7 +190,7 @@ class StorageCleanCommand extends Command
         return $failed > 0 ? 1 : 0;
     }
 
-    /** Whether somebody can answer: a terminal, or an input a program gives. Without it (cron, a job) nothing is asked. */
+    /** Whether somebody can answer: a terminal, or an input a program gives. Without it (cron, a job) nothing can be asked. */
     private function hasTerminal(): bool
     {
         if (!$this->input->isInteractive()) {
