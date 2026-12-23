@@ -152,7 +152,7 @@ class HiddenReferencesTest extends FeatureTestBase
         $this->assertInstanceOf(CustomValue::class, $record);
         $value = $record->value;
         $one = $value['one'] ?? null;
-        // an operation sent empty leaves one empty entry, which every screen shows as nothing
+        // an operation sent empty leaves one empty entry, as before
         $many = array_filter(array_map('strval', toArray($value['many'] ?? [])), fn ($id) => $id !== '');
         return [array_values($many), is_nullorempty($one) ? null : strval($one)];
     }
