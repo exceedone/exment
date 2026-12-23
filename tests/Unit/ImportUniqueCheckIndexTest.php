@@ -161,6 +161,9 @@ class ImportUniqueCheckIndexTest extends TestCase
             [['code' => ''], ['code' => null]],          // legacy: '' == null => duplicated (unsafe, legacy scan)
             [['code' => null], ['code' => 0]],           // legacy: null == 0 => duplicated
             [['code' => '0'], ['code' => null]],
+            [['code' => '0'], ['code' => '00']],
+            [['code' => '-0'], ['code' => '0.0']],
+            [['code' => '0'], ['code' => '']],
             [['code' => '0'], ['code' => 0]],
             [['code' => ''], ['code' => '']],
             [[], []],                                    // missing keys
@@ -251,7 +254,7 @@ class ImportUniqueCheckIndexTest extends TestCase
     {
         mt_srand(20260716);
         $safePool = [null, 'A', 'B', 'a', 'ORD1', '2026-01-01', 1, 2, '1', '2', '01', '2.0', 2.0, 'あ', '-5', -5, 3.5, '3.50', 'x y'];
-        $unsafePool = ['', 0, '0', false, true, ' 1', '1e1', 10, [], '123456789012345678901'];
+        $unsafePool = ['', 0, '0', '0.0', false, true, ' 1', '1e1', 10, [], '123456789012345678901'];
         $nameSets = [
             ['value.a'], ['value.a', 'value.b'], ['parent_id', 'value.a'], ['value.a', 'value.b', 'value.c'], ['parent_id', 'value.a', 'value.b'],
         ];
@@ -286,6 +289,25 @@ class ImportUniqueCheckIndexTest extends TestCase
         $this->assertGreaterThan(1000, $total);
         $this->assertGreaterThan(100, $withDuplicate, 'the generated data must contain duplicates');
         $this->assertGreaterThan(300, $noScan, 'the index must answer without the legacy scan for safe data');
+    }
+
+    /** A row that cannot be hashed is looked at with each row; the others are still found by the hash. */
+    public function testARowThatCannotBeHashedDoesNotTurnTheIndexOff(): void
+    {
+        $rows = array_map(fn ($i) => ['code' => 'K' . $i], range(1, 300));
+        $rows[10] = ['code' => '1234567890123456789012'];
+        $rows[20] = ['code' => 0];
+        $index = new ImportUniqueCheckIndex($this->objects($rows));
+        $looked = 0;
+        foreach ($this->objects($rows) as $key => $row) {
+            [$found] = $index->findDuplicate(['value.code'], $row['data'], $key, function ($siblings) use (&$looked) {
+                $looked += iterator_count($siblings);
+                return [false, []];
+            });
+            $this->assertFalse($found);
+        }
+        // 298 rows with 2 each, and 2 rows with the 299 others
+        $this->assertSame(298 * 2 + 2 * 299, $looked);
     }
 
     public function testInputDifferentFromStoredRowAndNonArrayRows(): void

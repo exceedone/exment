@@ -1580,6 +1580,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Seconds after which a long process looks at the states of the tables again
+    |--------------------------------------------------------------------------
+    |
+    | A script, a job or an export that runs while a table is converted follows the conversion after this time. The
+    | conversion waits 2 seconds more than this before it takes a form of the rows away. 0: never (not recommended).
+    |
+    | storage_switch_wait_seconds: how long a command or the jobs of a conversion wait for a long process that writes to the
+    | table (an import in one transaction, for example). After that the step ends with a message and can be started again.
+    |
+    */
+    'storage_look_seconds' => env('EXMENT_STORAGE_LOOK_SECONDS'),
+    'storage_switch_wait_seconds' => env('EXMENT_STORAGE_SWITCH_WAIT_SECONDS', 600),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: rows whose JSON has no copy of a single-valued column
     |--------------------------------------------------------------------------
     |
@@ -1626,6 +1641,19 @@ return [
     |
     */
     'storage_json_null_as_text' => env('EXMENT_STORAGE_JSON_NULL_AS_TEXT', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: rows saved in the old form while a table was converted
+    |--------------------------------------------------------------------------
+    |
+    | On (the default): after a table was converted (or converted back), Exment looks for rows that a save
+    | begun before wrote in the old form, and writes them in the new one: right after, 10 minutes, an hour,
+    | a day and 7 days later, and at each update. Off: they are shown with their values all the same, but
+    | searches and sorts do not find them until they are saved.
+    |
+    */
+    'storage_late_rows' => env('EXMENT_STORAGE_LATE_ROWS', true),
 
     /*
     |--------------------------------------------------------------------------

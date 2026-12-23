@@ -163,6 +163,8 @@ final class StorageConversionStatus
             'runs' => $runs,
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
+            // rows that differ in some columns, found by LateRows and left
+            'late_rows' => LateRows::left()[(int)$table->id] ?? null,
             'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
             // back in provisioned by a cancel of this generation, and the staging cleanup of it not finished: the typed
             // columns may still hold values, so the return to JSON (deprovision) waits for the cleanup
@@ -284,5 +286,27 @@ final class StorageConversionStatus
                 $row['step'] = is_array($details) && is_string($details['step'] ?? null) ? $details['step'] : null;
                 return $row;
             })->all();
+    }
+
+    /**
+     * What is told before a conversion begins (the keys storage_conversion.before_...): the programs that began before
+     * the conversion was switched on (StorageWriteGate::skipsGate) and SQL written by hand always, the
+     * databases where the locks between a conversion and the saves do not reach everybody only there.
+     *
+     * @return array<int, string>
+     */
+    public static function beforeYouBegin(): array
+    {
+        $lines = ['workers', 'sql'];
+        try {
+            if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+                $lines[] = 'sqlsrv';
+            } elseif (strtoupper(strval(\Illuminate\Support\Facades\DB::selectOne("show variables like 'wsrep_on'")->Value ?? '')) === 'ON') {
+                $lines[] = 'galera';
+            }
+        } catch (\Throwable $e) {
+            // a notice only: never in the way of the page
+        }
+        return $lines;
     }
 }
