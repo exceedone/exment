@@ -40,10 +40,18 @@ class LogOperationSecretInputsTest extends TestCase
             }
             $source = (string) file_get_contents($file->getPathname());
             $where = substr($file->getPathname(), strlen($root) + 1);
-            // the password inputs of the forms
-            if (preg_match_all('/->password\(\s*[\'"]([A-Za-z0-9_]+)[\'"]/', $source, $m)) {
+            // the password inputs of the forms (->password, ->encpassword)
+            if (preg_match_all('/->(?:enc)?password\(\s*[\'"]([A-Za-z0-9_]+)[\'"]/i', $source, $m)) {
                 foreach ($m[1] as $name) {
                     $names[$name] = $where;
+                }
+            }
+            // the text inputs whose name says it is a secret (a key pasted as text: the private key of SAML)
+            if (preg_match_all('/->(?:text|textarea)\(\s*[\'"]([A-Za-z0-9_]*(?:secret|token|password|privatekey)[A-Za-z0-9_]*)[\'"]/i', $source, $m)) {
+                foreach ($m[1] as $name) {
+                    if (!in_array($name, ['cost_max_output_tokens'], true)) {
+                        $names[$name] = $where;
+                    }
                 }
             }
             // the hidden inputs whose name says it is a secret

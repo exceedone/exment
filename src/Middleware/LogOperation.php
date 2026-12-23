@@ -222,8 +222,10 @@ class LogOperation extends BaseLogOperation
             // the config has
             'system_mail_password',
             'custom_password',
-            // the new key of each AI service on the settings of BYO AI (ai_key_new_<provider>, AiGuardController)
-            ...array_map(fn ($provider) => 'ai_key_new_' . $provider, \Exceedone\Exment\Services\Ai\AiProviders::PROVIDERS),
+            // the private key of SAML (a text pasted on the login settings) and the password of the CRUD API of a
+            // plugin (->encpassword)
+            'saml_sp_privatekey',
+            'crud_auth_password',
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',
