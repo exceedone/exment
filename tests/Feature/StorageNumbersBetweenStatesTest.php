@@ -70,6 +70,10 @@ class StorageNumbersBetweenStatesTest extends ApiTestBase
         if (!NumericIndexColumn::engineSupported()) {
             $this->markTestSkipped('MySQL 8.0+ / MariaDB 10.11+ only (the numeric index column)');
         }
+        // the states here read the JSON, so the table is made as a JSON table and its JSON has the values, also where every
+        // table of the tests is made in typed columns only (EXMENT_TEST_FORCE_PHYSICAL_ONLY). A site gets from such a table
+        // to these states only after its values were written back to the JSON (StorageState::REHYDRATING)
+        config(['exment.test_force_physical_only' => false, 'exment.storage_new_table_mode' => 'json']);
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         System::clearRequestSession();
     }
@@ -113,6 +117,9 @@ class StorageNumbersBetweenStatesTest extends ApiTestBase
             $model->save();
             $this->ids[$k] = (int)$model->id;
         }
+        $this->assertTrue(TableStorage::fromModel($table)->isJson(), 'made as a JSON table');
+        $json = json_decode(strval(DB::table(getDBTableName($table))->where('id', $this->ids[0])->value('value')), true);
+        $this->assertEquals(self::ROWS[0][0], $json['qty'] ?? null, 'its JSON has the values');
         return $table;
     }
 
