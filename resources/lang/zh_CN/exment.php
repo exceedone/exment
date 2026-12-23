@@ -260,6 +260,9 @@ return [
         'input_too_large' => '内容过大，因此尚未保存（约 :size MB，此服务器一次最多接收 :max MB）。请使用较小的文件，或分几次保存。上限为 PHP 的 post_max_size。',
         'input_files_cut' => '部分文件未送达，因此未保存任何内容（此服务器一次最多接收 :max 个文件）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。请重新选择文件。',
         'input_too_many_files' => '文件过多，无法这样保存（本页面有 :count 个，此服务器一次最多接收 :max 个）。请分几次保存，或请服务器管理员将 PHP 的 max_file_uploads 设为 :recommend 以上。',
+        'input_file_gone' => '无法读取所选文件，因此未保存任何内容（:name）。如果文件已被移动、删除或更改，请重新选择。',
+        'no_answer_of_save' => '服务器没有响应。数据可能已经保存。再次保存之前，请稍等片刻，然后在另一个标签页中打开列表或该数据进行确认。',
+        'maintenance_of_save' => '现在正在维护，无法保存。没有保存任何内容。请稍等片刻，然后再次保存。',
         'undefined_error' => '发生了意外错误。',
         'header' => '发生错误',
         'description' => '发生了错误。请查看错误内容。',
@@ -289,7 +292,7 @@ return [
         'expired_error' => '页面已过期。请刷新页面。',
         'expired_error_reinput' => '页面已过期。给您带来不便，敬请谅解，请重新输入。',
         'lazy_relation_load_failed' => '加载关联数据失败。请重试。',
-        'calc_not_ended' => '计算尚未完成。请确认金额后再次点击保存。',
+        'calc_not_ended' => '未能完成计算，金额和合计仍是旧值。请将数量等先改为其他值再改回来，系统会重新计算。如果现在直接再次点击保存，将按旧金额保存。',
         'maintenance' => '网站当前正在维护中。此页面主要在 Exment 更新期间显示。<br />※如果此页面一直显示，请按照以下 URL 中的步骤解除维护。',
         'maintenance_id' => '解除维护模式',
         'check_error_log' => '错误详情已输出到日志文件。请联系管理员。',
@@ -1321,7 +1324,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => '一次可 POST 的最大数量',
-                'explain' => '为运行 PHP 分配的 POST 参数数量上限。（推荐值：3000 或以上）',
+                'explain' => '为运行 PHP 分配的 POST 参数数量上限。（推荐值：10000。低于 3000 时会显示警告）',
                 'warning' => '一次可 POST 的参数上限低于推荐值。如果该数量过小，部分界面可能无法正常保存值。建议修改上限设置。',
             ],
             'file_upload_size' => [

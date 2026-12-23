@@ -260,6 +260,9 @@ return [
         'input_too_large' => 'Biểu mẫu quá lớn nên chưa có gì được lưu (khoảng :size MB, máy chủ này nhận tối đa :max MB mỗi lần). Hãy dùng tệp nhỏ hơn hoặc lưu thành nhiều lần. Giới hạn là post_max_size của PHP.',
         'input_files_cut' => 'Một số tệp không đến nơi nên không có gì được lưu (máy chủ này nhận tối đa :max tệp mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên. Vui lòng chọn lại các tệp.',
         'input_too_many_files' => 'Có quá nhiều tệp nên không thể lưu như vậy (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu thành nhiều lần, hoặc nhờ quản trị viên máy chủ đặt max_file_uploads của PHP từ :recommend trở lên.',
+        'input_file_gone' => 'Không đọc được tệp đã chọn nên không có gì được lưu (:name). Nếu tệp đã được chuyển, xóa hoặc thay đổi, vui lòng chọn lại.',
+        'no_answer_of_save' => 'Máy chủ không trả lời. Dữ liệu có thể đã được lưu. Trước khi lưu lại, vui lòng chờ một lát, rồi mở danh sách hoặc dữ liệu đó trong một tab khác để kiểm tra.',
+        'maintenance_of_save' => 'Hiện không thể lưu (đang bảo trì). Chưa có gì được lưu. Vui lòng chờ một lát rồi lưu lại.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
         'header' => 'Đã xảy ra lỗi',
         'description' => 'Đã xảy ra lỗi. Vui lòng kiểm tra nội dung lỗi.',
@@ -289,7 +292,7 @@ return [
         'expired_error' => 'Trang đã hết hạn. Vui lòng làm mới màn hình.',
         'expired_error_reinput' => 'Trang đã hết hạn. Xin lỗi vì sự bất tiện, vui lòng nhập lại.',
         'lazy_relation_load_failed' => 'Tải dữ liệu quan hệ thất bại. Vui lòng thử lại.',
-        'calc_not_ended' => 'Việc tính toán chưa hoàn tất. Vui lòng kiểm tra số tiền rồi nhấn Lưu lần nữa.',
+        'calc_not_ended' => 'Không tính toán được nên số tiền và tổng cộng vẫn là giá trị cũ. Hãy đổi số lượng (hoặc các giá trị khác) sang giá trị khác rồi nhập lại, hệ thống sẽ tính lại. Nếu nhấn Lưu lần nữa ngay bây giờ, số tiền cũ sẽ được lưu.',
         'maintenance' => 'Trang web hiện đang bảo trì. Màn hình này chủ yếu hiển thị trong quá trình cập nhật Exment.<br />* Nếu màn hình này hiển thị mãi không tắt, vui lòng làm theo hướng dẫn tại URL dưới đây để hủy chế độ bảo trì.',
         'maintenance_id' => 'Hủy chế độ bảo trì',
         'check_error_log' => 'Chi tiết lỗi đã được ghi vào tệp nhật ký. Vui lòng liên hệ quản trị viên.',
@@ -1321,7 +1324,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Số lượng tham số POST tối đa mỗi lần',
-                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: từ 3000 trở lên)',
+                'explain' => 'Số lượng tham số POST tối đa được cấp để chạy PHP. (Giá trị khuyến nghị: 10000. Dưới 3000 sẽ có cảnh báo)',
                 'warning' => 'Giới hạn số tham số có thể POST mỗi lần thấp hơn giá trị khuyến nghị. Nếu số này nhỏ, một số màn hình có thể không lưu giá trị đúng cách. Khuyến nghị thay đổi cài đặt giới hạn.',
             ],
             'file_upload_size' => [

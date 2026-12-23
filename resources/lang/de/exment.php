@@ -260,6 +260,9 @@ return [
         'input_too_large' => 'Das Formular ist zu groß, daher wurde noch nichts gespeichert (etwa :size MB, dieser Server nimmt höchstens :max MB auf einmal an). Verwenden Sie kleinere Dateien oder speichern Sie in mehreren Schritten. Die Grenze ist post_max_size von PHP.',
         'input_files_cut' => 'Einige Dateien sind nicht angekommen, daher wurde nichts gespeichert (dieser Server nimmt höchstens :max Dateien auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen. Bitte wählen Sie die Dateien erneut aus.',
         'input_too_many_files' => 'Es sind zu viele Dateien, so kann nicht gespeichert werden (diese Seite hat :count, dieser Server nimmt höchstens :max auf einmal an). Speichern Sie in mehreren Schritten oder bitten Sie den Administrator des Servers, max_file_uploads von PHP auf mindestens :recommend zu setzen.',
+        'input_file_gone' => 'Eine ausgewählte Datei kann nicht gelesen werden, daher wurde nichts gespeichert (:name). Wenn sie verschoben, gelöscht oder geändert wurde, wählen Sie sie bitte erneut aus.',
+        'no_answer_of_save' => 'Der Server hat nicht geantwortet. Möglicherweise wurde trotzdem gespeichert. Bevor Sie erneut speichern, warten Sie bitte einen Moment, öffnen Sie dann die Liste oder den Datensatz in einem anderen Tab und prüfen Sie es.',
+        'maintenance_of_save' => 'Speichern ist gerade nicht möglich (Wartung). Es wurde nichts gespeichert. Bitte warten Sie einen Moment und speichern Sie dann erneut.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
         'header' => 'Ein Fehler ist aufgetreten',
         'description' => 'Ein Fehler ist aufgetreten. Bitte prüfen Sie den Inhalt des Fehlers.',
@@ -289,7 +292,7 @@ return [
         'expired_error' => 'Die Seite ist abgelaufen. Bitte aktualisieren Sie den Bildschirm.',
         'expired_error_reinput' => 'Die Seite ist abgelaufen. Bitte entschuldigen Sie die Unannehmlichkeiten und geben Sie die Daten erneut ein.',
         'lazy_relation_load_failed' => 'Die Relationsdaten konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
-        'calc_not_ended' => 'Die Berechnung ist noch nicht abgeschlossen. Prüfen Sie die Beträge und klicken Sie dann erneut auf Speichern.',
+        'calc_not_ended' => 'Die Berechnung war nicht möglich, daher sind Beträge und Summen noch die alten. Ändern Sie die Menge (oder die anderen Werte) auf einen anderen Wert und wieder zurück, dann wird neu berechnet. Wenn Sie jetzt erneut auf Speichern klicken, werden die alten Beträge gespeichert.',
         'maintenance' => 'Die Website wird derzeit gewartet. Dieser Bildschirm wird hauptsächlich während eines Exment-Updates angezeigt.<br />* Falls dieser Bildschirm dauerhaft angezeigt wird, beenden Sie die Wartung gemäß dem Verfahren unter der folgenden URL.',
         'maintenance_id' => 'Wartungsmodus beenden',
         'check_error_log' => 'Die Fehlerdetails wurden in die Protokolldatei geschrieben. Bitte wenden Sie sich an den Administrator.',
@@ -1321,7 +1324,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximale Anzahl von POST-Parametern pro Anfrage',
-                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 3000 oder mehr)',
+                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 10000. Unter 3000 erscheint eine Warnung)',
                 'warning' => 'Die Obergrenze der gleichzeitig per POST übertragbaren Parameter liegt unter dem empfohlenen Wert. Ist diese Zahl zu klein, werden Werte auf manchen Seiten möglicherweise nicht korrekt gespeichert. Wir empfehlen, die Obergrenze zu ändern.',
             ],
             'file_upload_size' => [

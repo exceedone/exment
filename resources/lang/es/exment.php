@@ -260,6 +260,9 @@ return [
         'input_too_large' => 'El formulario es demasiado grande, por lo que todavía no se ha guardado nada (unos :size MB; este servidor acepta como máximo :max MB a la vez). Use archivos más pequeños o guarde en varios pasos. El límite es post_max_size de PHP.',
         'input_files_cut' => 'Algunos archivos no llegaron, por lo que no se ha guardado nada (este servidor acepta como máximo :max archivos a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más. Vuelva a elegir los archivos.',
         'input_too_many_files' => 'Hay demasiados archivos y así no se puede guardar (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde en varios pasos o pida al administrador del servidor que ponga max_file_uploads de PHP en :recommend o más.',
+        'input_file_gone' => 'No se puede leer un archivo elegido, por lo que no se ha guardado nada (:name). Si se movió, se borró o se cambió, vuelva a elegirlo.',
+        'no_answer_of_save' => 'El servidor no ha respondido. Es posible que se haya guardado de todos modos. Antes de volver a guardar, espere un momento, abra la lista o el registro en otra pestaña y compruébelo.',
+        'maintenance_of_save' => 'Ahora no se puede guardar (mantenimiento). No se ha guardado nada. Espere un momento y vuelva a guardar.',
         'undefined_error' => 'Se produjo un error inesperado.',
         'header' => 'Se produjo un error',
         'description' => 'Se produjo un error. Revise el contenido del error.',
@@ -289,7 +292,7 @@ return [
         'expired_error' => 'La página ha caducado. Actualice la pantalla.',
         'expired_error_reinput' => 'La página ha caducado. Disculpe las molestias, pero vuelva a introducir los datos.',
         'lazy_relation_load_failed' => 'No se pudieron cargar los datos de la relación. Inténtelo de nuevo.',
-        'calc_not_ended' => 'El cálculo no ha terminado. Compruebe los importes y pulse Guardar de nuevo.',
+        'calc_not_ended' => 'No se pudo realizar el cálculo, por lo que los importes y totales siguen siendo los anteriores. Cambie la cantidad (o los demás valores) por otro valor y vuelva a ponerla para que se calculen de nuevo. Si pulsa Guardar otra vez ahora, se guardarán los importes anteriores.',
         'maintenance' => 'El sitio está actualmente en mantenimiento. Esta pantalla se muestra principalmente durante la actualización de Exment.<br />* Si esta pantalla se sigue mostrando indefinidamente, siga el procedimiento de la URL indicada a continuación para desactivar el mantenimiento.',
         'maintenance_id' => 'Desactivar el modo de mantenimiento',
         'check_error_log' => 'Los detalles del error se han escrito en el archivo de registro. Póngase en contacto con el administrador.',
@@ -1321,7 +1324,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Número máximo de parámetros POST a la vez',
-                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 3000 o más)',
+                'explain' => 'Número máximo de parámetros POST que se pueden asignar para ejecutar PHP. (Valor recomendado: 10000. Por debajo de 3000 se muestra una advertencia)',
                 'warning' => 'El límite de parámetros que se pueden enviar por POST a la vez es inferior al valor recomendado. Si este número es pequeño, es posible que los valores no se guarden correctamente en algunas pantallas. Se recomienda cambiar el límite.',
             ],
             'file_upload_size' => [

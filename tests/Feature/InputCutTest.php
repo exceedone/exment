@@ -656,4 +656,16 @@ class InputCutTest extends FeatureTestBase
             return implode(' ', $messages);
         }, $error->toArray())) : strval(json_encode($error));
     }
+
+    /**
+     * The value to ask the administrator for: the one of the manual, more for a form that is larger.
+     */
+    public function testTheValueRecommended(): void
+    {
+        $this->assertSame([10000, 10000, 13000], [InputCut::recommend(1001), InputCut::recommend(8000), InputCut::recommend(10001)]);
+        $this->assertSame(10000, InputCut::scriptConfig()['recommended']);
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+            $this->assertStringContainsString('10000', trans('exment::exment.system_require.type.max_input_vars.explain', [], $locale), $locale);
+        }
+    }
 }

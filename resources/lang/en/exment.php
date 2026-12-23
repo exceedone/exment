@@ -265,6 +265,9 @@ return [
         'input_too_large' => 'The form is too large, so nothing has been saved yet (about :size MB, this server takes at most :max MB at once). Use smaller files, or save in several steps. The limit is post_max_size of PHP.',
         'input_files_cut' => 'Some of the files did not arrive, so nothing was saved (this server takes at most :max files at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more. Please choose the files again.',
         'input_too_many_files' => 'There are too many files, so this cannot be saved as it is (this page has :count, this server takes at most :max at once). Save them in several steps, or ask the administrator of the server to set max_file_uploads of PHP to :recommend or more.',
+        'input_file_gone' => 'A chosen file cannot be read, so nothing was saved (:name). If it was moved, removed or changed, please choose it again.',
+        'no_answer_of_save' => 'The server did not answer. It may have been saved anyway. Before you save again, wait a moment, then open the list or the record in another tab and check.',
+        'maintenance_of_save' => 'It cannot be saved right now (maintenance). Nothing was saved. Wait a little, then save again.',
         'undefined_error' => 'Undefined Error.',
         'header' => 'An error occurred',
         'description' => 'An error has occurred. Please check the content of the error.',
@@ -294,7 +297,7 @@ return [
         'expired_error' => 'The page has expired. Please update the screen.',
         'expired_error_reinput' => 'The page has expired. Sorry to trouble you, but please re-enter.',
         'lazy_relation_load_failed' => 'Failed to load relation data. Please try again.',
-        'calc_not_ended' => 'The calculation has not finished. Check the amounts, then press Save again.',
+        'calc_not_ended' => 'The calculation could not be done, so the amounts and totals are still the old ones. Change the quantity (or the other values) to something else and back, and they are calculated again. If you press Save again now, the old amounts are saved.',
         'maintenance' => 'The site is currently under maintenance. This screen is mainly displayed during the Exment update.<br />* If this screen is displayed forever, follow the procedure at the URL below to cancel the maintenance.',
         'maintenance_id' => 'Release maintenance mode',
         'check_error_log' => 'The error details are output to the log file. Please contact the administrator.',
@@ -1344,7 +1347,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximum number of POST at one time',
-                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 3000 or more)',
+                'explain' => 'The maximum number of POST parameters that can be allocated to run PHP. (Recommended value: 10000. Below 3000 there is a warning)',
                 'warning' => 'The upper limit of the parameters that can be POSTed at one time is below the recommended value. If this number is small, the value may not be saved normally on some screens. We recommend changing the upper limit setting.',
             ],
             'file_upload_size' => [
