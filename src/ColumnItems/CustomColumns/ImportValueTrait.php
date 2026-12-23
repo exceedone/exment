@@ -64,30 +64,14 @@ trait ImportValueTrait
     // @phpstan-ignore-next-line
     protected function matchValue($v, $options)
     {
-        // find value function
-        $findFunc = function ($v, ...$keys) {
-            foreach ($keys as $key) {
-                if (strcmp_ex($v, $key) == 0) {
-                    return $key;
-                }
-            }
-
-            return null;
-        };
-
+        // the values of all choices first: the label of a choice before can be the same text as the value of a later one
         foreach ($options as $key => $option) {
-            $matchV = $findFunc($v, $key, $option);
-            // if(is_vector($options)){
-            //     // is vector (Ex. ['a', 'b', 'c',]), only value
-            //     $matchV = $findFunc($v, $option);
-            // }
-            // else{
-            //     // is not vector (Ex. ['foo' => 0, 'bar' => 1]), key and value
-            //     $matchV = $findFunc($v, $key, $option);
-            // }
-
-            // if find, return $option's key.
-            if (!is_null($matchV)) {
+            if (strcmp_ex($v, $key) == 0) {
+                return $key;
+            }
+        }
+        foreach ($options as $key => $option) {
+            if (strcmp_ex($v, $option) == 0) {
                 return $key;
             }
         }
