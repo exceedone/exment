@@ -992,7 +992,7 @@ class CustomColumnValidationTest extends UnitTestBase
         $this->executeTestAllColumns(ColumnType::SELECT_TABLE, [
             ColumnType::SELECT_TABLE => '1,2',
         ], $typed ? [
-            ColumnType::SELECT_TABLE => [exmtrans('validation.single_reference', ['value' => '1,2'])],
+            ColumnType::SELECT_TABLE => [exmtrans('validation.single_reference', ['attribute' => ColumnType::SELECT_TABLE, 'value' => '1,2'])],
         ] : []);
     }
     /**
