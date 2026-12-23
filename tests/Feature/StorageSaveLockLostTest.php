@@ -475,8 +475,8 @@ class StorageSaveLockLostTest extends FeatureTestBase
             $table = $this->newTable('json');
             $asked = 0;
             self::$listening = true;
-            $ids = [];
-            \Exceedone\Exment\Services\Storage\StorageWriteGate::keepLocks(fn () => DB::transaction(function () use ($table, $what, &$ids) {
+            $ids = \Exceedone\Exment\Services\Storage\StorageWriteGate::keepLocks(fn () => DB::transaction(function () use ($table, $what) {
+                $ids = [];
                 foreach (range(1, 4) as $i) {
                     if ($i === 3 && $what !== 'nothing') {
                         self::$event = ['saving', function () use ($table, $what) {
@@ -489,9 +489,11 @@ class StorageSaveLockLostTest extends FeatureTestBase
                     $row->setValue(['code' => "row $i"] + self::VALUE)->save();
                     $ids[] = intval($row->id);
                 }
+                return $ids;
             }));
             self::$listening = false;
             $this->assertSame($locks, $asked, "$what: how often the state is read");
+            $this->assertCount(4, $ids);
             $this->assertSame([0, false], [DB::transactionLevel(), DB::connection()->getPdo()->inTransaction()], $what);
             foreach ($ids as $i => $id) {
                 $this->assertStored($table, $id, ['code' => 'row ' . ($i + 1)] + self::VALUE, $what === 'nothing' ? 'json' : 'only', "$what, row $id");
@@ -502,6 +504,7 @@ class StorageSaveLockLostTest extends FeatureTestBase
     /** One forgetLocks() for both, called by every sign that a transaction ended. */
     public function testThereIsOneCountOfLostLocks(): void
     {
+        /** @param class-string $class */
         $code = fn (string $class): string => (string)file_get_contents((string)(new \ReflectionClass($class))->getFileName());
         foreach ([\Exceedone\Exment\Services\Storage\StorageWriteGate::class, \Exceedone\Exment\Database\ConnectionTrait::class] as $class) {
             preg_match_all('/function\s+(\w+)\s*\(/', $code($class), $m);
