@@ -176,8 +176,8 @@ class CustomTableAction implements ActionInterface
                 }
             }
 
-            if (isset($options['command']) && !is_null($message = $this->otherIdMessage($provider))) {
-                $options['command']->line('    - ' . $message);
+            if (isset($options['command']) && $provider instanceof Import\DefaultTableProvider && ($count = $provider->getOtherIdCount()) > 0) {
+                $options['command']->line('    - ' . exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $count]));
             }
         }
 
@@ -249,12 +249,15 @@ class CustomTableAction implements ActionInterface
                 ], 400);
             }
             $data_imports[] = [
+                // a file with several sheets has a line 3 in each
+                'sheet' => count($datalist) > 1 ? "$table_name:" : '',
                 'provider' => $provider,
                 'data_import' => $data_import
             ];
         }
 
         $saved = 0;
+        $otherIds = 0;
         $refused = [];
         foreach ($data_imports as $data_import) {
             // execute imoport
@@ -273,11 +276,14 @@ class CustomTableAction implements ActionInterface
                     return response([
                         'result' => false,
                         'toastr' => exmtrans('common.message.import_error'),
-                        'errors' => ['import_error_message' => ['type' => 'input', 'message' => $stopped]],
+                        'errors' => ['import_error_message' => ['type' => 'input', 'message' => $data_import['sheet'] . $stopped]],
                     ], 400);
                 }
                 $saved += count($data_import['data_import']) - count($notSaved);
-                $refused += $notSaved;
+                $otherIds += count(array_filter($data_import['data_import'], fn ($row) => ($row['other_id'] ?? false) && !isset($notSaved[$row['line']])));
+                foreach ($notSaved as $line => $message) {
+                    $refused[$data_import['sheet'] . $line] = $message;
+                }
             } finally {
                 // also when a row throws: earlier rows stay written
                 if (is_object($provider) && method_exists($provider, 'afterImportData')) {
@@ -286,17 +292,14 @@ class CustomTableAction implements ActionInterface
             }
         }
 
+        $messages = $otherIds > 0 ? [exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $otherIds])] : [];
         if (count($refused) > 0) {
             return response([
                 'result' => false,
                 'toastr' => exmtrans('common.message.import_error'),
-                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $this->notAllSaved($saved, $refused)]],
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => implode("\r\n", array_merge([$this->notAllSaved($saved, $refused)], $messages))]],
             ], 400);
         }
-
-        $messages = array_filter(array_map(function ($data_import) {
-            return $this->otherIdMessage($data_import['provider']);
-        }, $data_imports));
 
         return [
             'result' => true,
@@ -345,15 +348,6 @@ class CustomTableAction implements ActionInterface
         }
         unset($row);
         return $dataObject;
-    }
-
-    /**
-     * @param mixed $provider
-     */
-    protected function otherIdMessage($provider): ?string
-    {
-        $count = $provider instanceof Import\DefaultTableProvider ? $provider->getOtherIdCount() : 0;
-        return $count > 0 ? exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $count]) : null;
     }
 
     /**

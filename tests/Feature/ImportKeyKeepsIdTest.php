@@ -14,7 +14,10 @@ use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
 use Illuminate\Console\Command;
 use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 /**
  * A record an import finds by a key column keeps its ID and its SUUID, whatever the file says (a file of another site has
@@ -316,6 +319,114 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $message = $this->import([$this->main->table_name => [['id', 'value.code', 'value.name'], [$a + 70, 'N1', 'with an ID'], ['', 'N2', 'without']]]);
         $this->assertSame(exmtrans('common.message.import_success'), $message);
         $this->assertSame([$a => ['A', 'first'], $a + 70 => ['N1', 'with an ID'], $a + 71 => ['N2', 'without']], $this->records());
+    }
+
+    /** @var \Throwable|null what a record named "refuse" is refused with */
+    private static $refuse = null;
+
+    /** A file with several sheets, the child sheet first: the rows saved before are counted over the sheets, each row with its sheet. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testTheRowsThatAreNotSaved(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $b = $this->add($this->main, ['code' => 'B', 'name' => 'second']);
+        foreach ([[$this->main, 'name'], [$this->child, 'label']] as [$table, $column]) {
+            getModelName($table)::saving(function ($model) use ($column) {
+                if (self::$refuse !== null && $model->getValue($column) === 'refuse') {
+                    throw self::$refuse;
+                }
+            });
+        }
+        $type = $this->main->table_name;
+        $child = $this->child->table_name;
+        [$head, $rowOfA, $rowOfB] = [['id', 'parent_id', 'parent_type', 'value.label'], ['', $b, $type, 'of A'], ['', $a, $type, 'of B']];
+        $main = [['id', 'value.code', 'value.name'], [$b, 'A', 'changed'], [$a, 'B', 'refuse']];
+        try {
+            self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
+            $error = $this->importError([$child => [$head, $rowOfA, ['', $a, $type, 'refuse'], $rowOfB], $type => $main]);
+            $this->assertStringContainsString(strval(exmtrans('command.import.not_all', '3', '2', "$child:4, $type:4")), $error, $kind);
+            // A was saved, B was not
+            $this->assertStringEndsWith("\r\n" . $this->notUsed(1), $error, $kind);
+            $this->assertSame([$a => ['A', 'changed'], $b => ['B', 'second']], $this->records(), $kind);
+            $this->assertSame(['of A' => $a, 'of B' => $b], $this->parents(), $kind);
+
+            // another error stops the import: the 2 child rows saved before and the row of A are counted
+            self::$refuse = new \RuntimeException('an error of a test');
+            $this->assertSame("$type:" . exmtrans('command.import.stopped', '4', '3'), $this->importError([$child => [$head, $rowOfA, $rowOfB], $type => $main]), $kind);
+        } finally {
+            self::$refuse = null;
+        }
+    }
+
+    /** The files of the screen, an xlsx file and a zip of csv files, of another site: the child rows a parent has stay with it. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testTheFilesOfTheScreen(string $kind): void
+    {
+        $this->prepare($kind);
+        $type = $this->main->table_name;
+        $head = [['id', 'suuid', 'value.code', 'value.name'], ['id', 'suuid', 'parent_id', 'parent_type', 'value.label']];
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $b = $this->add($this->main, ['code' => 'B', 'name' => 'second']);
+        $ofA = $this->add($this->child, ['label' => 'present of A'], $a);
+        $ofB = $this->add($this->child, ['label' => 'present of B'], $b);
+        $suuids = $this->suuids();
+        $other = fn (string $text) => strtolower(substr(md5($text), 0, 20));
+
+        foreach (['xlsx', 'zip'] as $format) {
+            $main = [$head[0], [$b + 900, $other('b'), 'B', "$format b"], [$b, $other('a'), 'A', "$format a"]];
+            $before = [$this->records(), $this->parents()];
+
+            // with the IDs of the child rows of the other site: each of them is of another parent here
+            $answer = $this->post(admin_urls('data', $type, 'import'), ['select_primary_key' => 'value.code', 'custom_table_file' => $this->file($format, [
+                $type => $main,
+                $this->child->table_name => [$head[1], [$ofA, $other('1'), $b + 900, $type, 'file'], [$ofB, $other('2'), $b, $type, 'file']],
+            ])]);
+            $answer->assertStatus(400);
+            $error = strval($answer->json('errors.import_error_message.message'));
+            $this->assertSame(2, substr_count($error, strval(exmtrans('custom_value.import.message.child_of_other_parent'))), "$kind, $format: $error");
+            System::clearRequestSession();
+            $this->assertSame($before, [$this->records(), $this->parents()], "$kind, $format: nothing is saved");
+
+            // without them
+            $answer = $this->post(admin_urls('data', $type, 'import'), ['select_primary_key' => 'value.code', 'custom_table_file' => $this->file($format, [
+                $type => $main,
+                $this->child->table_name => [$head[1], ['', '', $b + 900, $type, "$format of B"], ['', '', $b, $type, "$format of A"]],
+            ])]);
+            $answer->assertOk()->assertJson(['result' => true, 'toastrStay' => true]);
+            $this->assertStringContainsString($this->notUsed(2), strval($answer->json('toastr')));
+            $this->assertSame([$a => ['A', "$format a"], $b => ['B', "$format b"]], $this->records(), "$kind, $format");
+            $this->assertSame($suuids, $this->suuids(), "$kind, $format");
+            $this->assertEquals(array_merge($before[1], ["$format of B" => $b, "$format of A" => $a]), $this->parents(), "$kind, $format: the present child rows stay");
+        }
+    }
+
+    /**
+     * @param array<string, array<int, array<int, mixed>>> $sheets
+     */
+    private function file(string $format, array $sheets): UploadedFile
+    {
+        System::clearRequestSession();
+        $path = strval(tempnam(sys_get_temp_dir(), 'exm'));
+        if ($format === 'zip') {
+            $zip = new \ZipArchive();
+            $zip->open($path, \ZipArchive::OVERWRITE);
+            foreach ($sheets as $name => $rows) {
+                $lines = array_map(fn ($row) => '"' . implode('","', $row) . '"', $this->sheet($rows));
+                $zip->addFromString("$name.csv", "\xEF\xBB\xBF" . implode("\r\n", $lines) . "\r\n");
+            }
+            $zip->close();
+        } else {
+            $book = new Spreadsheet();
+            $book->removeSheetByIndex(0);
+            foreach ($sheets as $name => $rows) {
+                $book->createSheet()->setTitle($name)->fromArray($this->sheet($rows));
+            }
+            (new Xlsx($book))->save($path);
+        }
+        $content = strval(file_get_contents($path));
+        @unlink($path);
+        return UploadedFile::fake()->createWithContent($this->main->table_name . ".$format", $content);
     }
 
     /** The import of a command, in parts of two rows: the same, and one line about it. */

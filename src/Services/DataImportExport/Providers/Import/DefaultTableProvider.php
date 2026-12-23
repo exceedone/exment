@@ -171,9 +171,10 @@ class DefaultTableProvider extends ProviderBase
                 continue;
             }
             $model->saved_notify(false);
+            $count = $this->otherIdCount;
             $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
-            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1];
+            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
         }
 
         return $results;
