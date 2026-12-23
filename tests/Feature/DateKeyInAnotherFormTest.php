@@ -82,7 +82,7 @@ class DateKeyInAnotherFormTest extends ApiTestBase
     public function testAnImportFindsTheRecordOfTheDate(): void
     {
         foreach ([true, false] as $unique) {
-            foreach (['2031/01/12', '2031-1-12', '20310112', '2031/1/12', '2031-01-12'] as $date) {
+            foreach (['1/12/2031', '12 Jan 2031', '2031/01/12', '2031-1-12', '20310112', '2031/1/12', '2031-01-12'] as $date) {
                 DB::beginTransaction();
                 $table = $this->table($unique);
                 $id = $this->record($table, '2031-01-12');
@@ -129,7 +129,7 @@ class DateKeyInAnotherFormTest extends ApiTestBase
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE]);
         $post = fn (string $date) => $this->withHeaders(['Authorization' => "Bearer $token"])
             ->postJson(exment_api_urls('api', 'data', $table->table_name), ['value' => ['text' => 'api', 'date' => $date]])->baseResponse->getStatusCode();
-        $this->assertSame([400, 400, 201], [$post('2031-01-12'), $post('2031/01/12'), $post('2031/01/14')]);
+        $this->assertSame([400, 400, 400, 201, 400], [$post('2031-01-12'), $post('2031/01/12'), $post('1/12/2031'), $post('1/14/2031'), $post('2031/01/14')]);
         $this->assertSame([$id => '2031-01-12'], $this->stored($table));
     }
 
@@ -151,7 +151,7 @@ class DateKeyInAnotherFormTest extends ApiTestBase
     public function testTheRowsOfAFileAreComparedAsOneByOne(): void
     {
         $table = $this->table(true);
-        $dates = [null, null, '2031-01-12', '2031/01/12', '2031/1/12', '20310112', 20310112, '20310112.0', '2031/1/12 0:00', '2031-01-13', '2031/01/13', '', 'x', '2031/02/30', 0, '2031-01-14', '2031-01-15'];
+        $dates = [null, null, '2031-01-12', '1/12/2031', '12.01.2031', '2031/01/12', '2031/1/12', '20310112', 20310112, '20310112.0', '2031/1/12 0:00', '2031-01-13', '2031/01/13', '', 'x', '2031/02/30', 0, '2031-01-14', '2031-01-15'];
         mt_srand(20261223);
         $duplicates = 0;
         for ($round = 0; $round < 40; $round++) {
@@ -171,12 +171,35 @@ class DateKeyInAnotherFormTest extends ApiTestBase
         $this->assertGreaterThan(100, $duplicates);
     }
 
+    /** Whatever text of a date the rules of the column accept: found as the record its own save makes. */
+    public function testEveryFormIsReadAsTheSaveReadsIt(): void
+    {
+        $table = $this->table(true);
+        $db = getDBTableName($table);
+        foreach (['2031-01-12', '1/12/2031', '12/1/2031', '1-12-2031', '12.01.2031', 'January 12, 2031', '12 Jan 2031', '12-Jan-2031', '2031/1/12 23:59', '2031-01-12T10:00:00Z', '20310112',
+            '2031012', '1/12/31', '2031-01', 'Sunday 2031-01-12', '12/13/2031', '13/12/2031', '1/12', 'tomorrow', '2031', '2031-02-30'] as $text) {
+            $accepted = \Validator::make(['x' => $text], ['x' => 'date'])->passes();
+            DB::beginTransaction();
+            $id = $this->record($table, $text);
+            $stored = strval($table->getValueModel($id)->value['date'] ?? '');
+            System::clearRequestSession();
+            if ($accepted) {
+                $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $stored, $text);
+                $this->assertSame($stored, $table->uniqueForm(CustomColumn::getEloquent('date', $table), $text), $text);
+                $this->assertSame(['date'], array_keys($table->validatorUniques(['value.date' => $text])), "$text: the unique check");
+                $this->assertSame([$text], array_map('strval', array_keys(array_intersect_key($table->getMatchedCustomValues([$text], 'value.date'), [$text => 1]))), "$text: the key of an import");
+                $this->assertSame([], $table->validatorUniques(['value.date' => '1/13/2031']), $text);
+            }
+            DB::rollBack();
+        }
+    }
+
     public function testTheFormASaveStores(): void
     {
         $cases = [
-            'date' => ['2026/01/12' => '2026-01-12', '2026-1-2' => '2026-01-02', '20260112' => '2026-01-12', '2026/1/2 10:20' => '2026-01-02', '2026-01-12' => null, '2026/02/30' => null, '2026/01-12' => null, '12/01/2026' => null, 'tomorrow' => null, 'abc' => null, '' => null, '2026' => null, '1234567' => null],
-            'datetime' => ['2026/01/12 9:05' => '2026-01-12 09:05:00', '2026-01-12' => '2026-01-12 00:00:00', '2026-01-12T10:11:12' => '2026-01-12 10:11:12', '2026-01-12 10:11:12' => null, '2026/01/12 25:00' => null, 'now' => null],
-            'time' => ['9:05' => '09:05:00', '09:05' => '09:05:00', '09:05:00' => null, '25:00' => null, '2026/01/12' => null],
+            'date' => ['2026/01/12' => '2026-01-12', '2026-1-2' => '2026-01-02', '20260112' => '2026-01-12', '2026/1/2 10:20' => '2026-01-02', '2026-01-12' => null, '2026/02/30' => null, '2026/01-12' => null, '12/01/2026' => '2026-12-01', '1/2/2026' => '2026-01-02', '2 Jan 2026' => '2026-01-02', '02.01.2026' => '2026-01-02', '13/01/2026' => null, '1/2' => null, 'tomorrow' => null, 'abc' => null, '' => null, '2026' => null, '1234567' => null],
+            'datetime' => ['2026/01/12 9:05' => '2026-01-12 09:05:00', '2026-01-12' => '2026-01-12 00:00:00', '2026-01-12T10:11:12' => '2026-01-12 10:11:12', '2026-01-12 10:11:12' => null, '2026/01/12 25:00' => null, 'now' => null, '1/2/2026 9:05 PM' => '2026-01-02 21:05:00'],
+            'time' => ['9:05' => '09:05:00', '09:05' => '09:05:00', '0905' => '09:05:00', '09:05:00' => null, '25:00' => null, '2560' => null, '2026/01/12' => null],
         ];
         foreach ($cases as $type => $values) {
             $column = new CustomColumn();
