@@ -5319,7 +5319,7 @@ IPアドレス: :ip
                 'permission_not_exists' => '権限「%s」は存在しません。',
                 'user_org_not_exists' => '指定された%sは存在しません。',
                 'id_of_file_not_used' => ':count件は、IDとSUUIDの欄を使わず、キーで見つけたデータを更新しました。',
-                'child_of_other_parent' => 'この明細は、ほかの親データの明細です。新しい明細として入れるときは、明細のIDの欄を空にしてください。',
+                'child_id_of_another' => 'この明細のIDは、ほかの明細のものです。新しい明細として入れるときは、明細のIDの欄を空にしてください（同じファイルをもう一度取りこむと、二重になります）。',
             ],
         ],
         'sendmail' => [

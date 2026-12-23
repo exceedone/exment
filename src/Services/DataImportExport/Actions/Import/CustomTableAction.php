@@ -316,7 +316,7 @@ class CustomTableAction implements ActionInterface
      * @param string $table_name
      * @param mixed $parent_provider
      * @param array<mixed> $setting
-     * @param array<int, string>|null $errors the child rows that belong to another parent
+     * @param array<int, string>|null $errors the child rows whose ID is another child row's
      * @return array<int, mixed>
      */
     protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting, &$errors = null)
@@ -338,12 +338,13 @@ class CustomTableAction implements ActionInterface
             $new = $byId && $parent_provider->isNewId($id);
             $row['data']['parent_id'] = $id = $byId ? $parent_provider->idOfRecord($id) : $id;
 
-            // the file of another site has the child IDs of that site: this one found the child row of another parent. In a
-            // file of the same site the row is moved
+            // the file of another site has the child IDs of that site: this one found a child row of another parent, or another
+            // one of the same parent (its SUUID tells). In a file of the same site the row is moved
             $child = $row['model'] ?? null;
-            if (isset($child) && $child->exists && ($new || ($child->parent_id != $id
-                && ($parent_provider->hasOtherIdInFile($child->parent_id) || $parent_provider->hasOtherIdInFile($id))))) {
-                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $line_no + 1, exmtrans('custom_value.import.message.child_of_other_parent'));
+            if (isset($child) && $child->exists && ($new
+                || (($child->parent_id != $id || !in_array($row['data']['suuid'] ?? '', ['', $child->suuid], true))
+                    && ($parent_provider->hasOtherIdInFile($child->parent_id) || $parent_provider->hasOtherIdInFile($id))))) {
+                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $line_no + 1, exmtrans('custom_value.import.message.child_id_of_another'));
             }
         }
         unset($row);

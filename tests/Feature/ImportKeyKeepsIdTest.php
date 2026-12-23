@@ -296,7 +296,7 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $before = [$this->records(), $this->parents()];
         foreach ($refused as $case => [$parents, $rows, $setting]) {
             $error = $this->importError([$type => $parents, $this->child->table_name => $rows] + $setting);
-            $this->assertStringContainsString(exmtrans('custom_value.import.message.child_of_other_parent'), $error, "$kind, $case");
+            $this->assertStringContainsString(exmtrans('custom_value.import.message.child_id_of_another'), $error, "$kind, $case");
             $this->assertSame($before, [$this->records(), $this->parents()], "$kind, $case: nothing is saved");
         }
 
@@ -384,7 +384,7 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
             ])]);
             $answer->assertStatus(400);
             $error = strval($answer->json('errors.import_error_message.message'));
-            $this->assertSame(2, substr_count($error, strval(exmtrans('custom_value.import.message.child_of_other_parent'))), "$kind, $format: $error");
+            $this->assertSame(2, substr_count($error, strval(exmtrans('custom_value.import.message.child_id_of_another'))), "$kind, $format: $error");
             System::clearRequestSession();
             $this->assertSame($before, [$this->records(), $this->parents()], "$kind, $format: nothing is saved");
 
@@ -399,6 +399,46 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
             $this->assertSame($suuids, $this->suuids(), "$kind, $format");
             $this->assertEquals(array_merge($before[1], ["$format of B" => $b, "$format of A" => $a]), $this->parents(), "$kind, $format: the present child rows stay");
         }
+    }
+
+    /** The same file of another site twice: the child rows of the first time are found again. Another child of the same parent is not taken for one. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testTheSameFileOfAnotherSiteTwice(string $kind): void
+    {
+        $this->prepare($kind);
+        $type = $this->main->table_name;
+        $child = $this->child->table_name;
+        $suuid = fn (string $text) => strtolower(substr(md5($text), 0, 20));
+        $childSuuids = fn () => DB::table(getDBTableName($this->child))->orderBy('id')->pluck('suuid', 'id')->all();
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $present = $this->add($this->child, ['label' => 'present'], $a);
+        $row = ['id', 'suuid', 'parent_id', 'parent_type', 'value.label'];
+        $post = fn (string $format, array $sheets) => $this->post(admin_urls('data', $type, 'import'), ['select_primary_key' => 'value.code', 'custom_table_file' => $this->file($format, $sheets)]);
+
+        foreach (['xlsx' => 100, 'zip' => 200] as $format => $free) {
+            $sheets = [
+                $type => [['id', 'suuid', 'value.code', 'value.name'], [$a + 900, $suuid('a'), 'A', $format], [$a + $free, $suuid("n$format"), "N$format", 'new']],
+                $child => [$row, [$present + $free, $suuid("1$format"), $a + 900, $type, "$format of A"], [$present + $free + 1, $suuid("2$format"), $a + $free, $type, "$format of N"]],
+            ];
+            $post($format, $sheets)->assertOk();
+            $parents = $this->parents();
+            $this->assertSame([$a, $a + $free], [$parents["$format of A"], $parents["$format of N"]], "$kind, $format");
+            // a new child row has the SUUID of the file: that is how it is known the second time
+            $suuids = $childSuuids();
+            $this->assertSame($suuid("1$format"), $suuids[$present + $free], "$kind, $format");
+
+            $post($format, $sheets)->assertOk();
+            $this->assertSame([$parents, $suuids], [$this->parents(), $childSuuids()], "$kind, $format: the second time");
+
+            // the ID is that of another child row of the same parent
+            $answer = $post($format, [$type => $sheets[$type], $child => [$row, [$present, $suuid('other'), $a + 900, $type, 'over it']]]);
+            $answer->assertStatus(400);
+            $this->assertStringContainsString(strval(exmtrans('custom_value.import.message.child_id_of_another')), strval($answer->json('errors.import_error_message.message')));
+            $this->assertSame([$parents, $suuids], [$this->parents(), $childSuuids()], "$kind, $format: nothing is saved");
+        }
+        // without a SUUID in the file only the parent tells
+        $post('xlsx', [$type => [['id', 'value.code'], [$a + 900, 'A']], $child => [$row, [$present, '', $a + 900, $type, 'changed']]])->assertOk();
+        $this->assertSame($a, $this->parents()['changed']);
     }
 
     /**

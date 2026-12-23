@@ -5289,7 +5289,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'permission_not_exists' => 'Quyền "%s" không tồn tại.',
                 'user_org_not_exists' => '%s đã chỉ định không tồn tại.',
                 'id_of_file_not_used' => 'Đã cập nhật :count dữ liệu được tìm thấy bằng khóa. Không sử dụng ID và SUUID trong tệp.',
-                'child_of_other_parent' => 'Dòng chi tiết này thuộc về dữ liệu cha khác. Hãy để trống cột ID để thêm thành dòng chi tiết mới.',
+                'child_id_of_another' => 'ID của dòng chi tiết này thuộc về dòng chi tiết khác. Để thêm thành dòng chi tiết mới, hãy để trống cột ID (nếu nhập lại cùng tệp, dữ liệu sẽ bị trùng).',
             ],
         ],
         'sendmail' => [
