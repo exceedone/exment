@@ -213,7 +213,7 @@ const answered = async ({ status, textStatus = 'error', mark = null, type = 'POS
 };
 
 test('a save without an answer: it may have been saved, look before saving again', { skip }, async () => {
-    for (const status of [0, 502, 503, 504, 520, 524]) {
+    for (const status of [0, 500, 502, 503, 504, 520, 524]) {
         assert.deepEqual(await answered({ status }), ['no answer'], String(status));
     }
     assert.deepEqual(await answered({ status: 504, direct: true }), [true, ['no answer']]);
@@ -226,7 +226,8 @@ test('no word of it: given up here, the page is left, a page opened, an answer o
     assert.deepEqual(await answered({ status: 0, leave: 'pageshow' }), ['no answer'], 'back from the cache');
     assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
     assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
-    for (const status of [403, 413, 419, 422, 500]) {
+    assert.deepEqual(await answered({ status: 500, mark: '1', direct: true }), [false, []], 'an error of Exment');
+    for (const status of [403, 413, 419, 422]) {
         assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
     }
 });

@@ -207,14 +207,14 @@
 
     /**
      * What was sent got no answer: the connection broke, or something in front of the site gave up waiting
-     * (nginx: 502, 504; Cloudflare: 520, 524; Apache, when PHP ended in the middle: 503). Not when it was given
-     * up here, nor an answer of Exment.
+     * (nginx: 502, 504; Cloudflare: 520, 524), or PHP ended in the middle (500, with Apache also 503). Not when
+     * it was given up here, nor an answer of Exment.
      */
     function isUnanswered(xhr, textStatus) {
         if (!xhr || textStatus === 'abort' || textStatus === 'canceled' || leaving) {
             return false;
         }
-        return xhr.status === 0 || ([502, 503, 504, 520, 524].indexOf(xhr.status) !== -1 && !isOfExment(xhr));
+        return xhr.status === 0 || ([500, 502, 503, 504, 520, 524].indexOf(xhr.status) !== -1 && !isOfExment(xhr));
     }
 
     function isOfExment(xhr) {
