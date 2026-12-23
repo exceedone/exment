@@ -185,6 +185,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
             if (($status['status'] ?? null) === StorageRunRepository::STATUS_COMPLETED && ($status['result'] ?? null) === StorageRunRepository::RESULT_PASSED) {
                 if ($this->operation === self::OP_SHADOW_CLEANUP) {
                     app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishCleanup($table);
+                    \Exceedone\Exment\Services\Storage\LateRows::lookDue(5.0);
                 } elseif ($this->operation === self::OP_REHYDRATE) {
                     app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishRehydrate($table);
                 }
