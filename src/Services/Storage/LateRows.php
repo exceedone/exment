@@ -379,8 +379,10 @@ final class LateRows
         while ($condition !== null && !$stopped && $from < $max) {
             $to = $from + self::PORTION;
             do {
-                // @phpstan-ignore-next-line (the names of columns, wrapped; the values are bound)
-                $ids = DB::table($db)->where('id', '>', $from)->where('id', '<=', $to)->whereRaw($condition[0], $condition[1])->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
+                $ids = DB::table($db)->where('id', '>', $from)->where('id', '<=', $to)
+                    // @phpstan-ignore-next-line (the names of columns, wrapped; the values are bound)
+                    ->whereRaw($condition[0], $condition[1])
+                    ->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
                 foreach ($ids as $id) {
                     try {
                         $columns = static::repairAgain($table, intval($id), $storage, $backSince);
