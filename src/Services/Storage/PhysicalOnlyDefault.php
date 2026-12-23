@@ -28,7 +28,7 @@ final class PhysicalOnlyDefault
     public static function enabled(): bool
     {
         if (self::forcedForTests()) {
-            return true;
+            return !self::keepsCopyForTests();
         }
         $value = config('exment.storage_physical_only', true);
         $on = is_bool($value) ? $value : (filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? boolval($value));
@@ -44,7 +44,7 @@ final class PhysicalOnlyDefault
     public static function forPluginConfig(array $config): bool
     {
         if (self::forcedForTests()) {
-            return true;
+            return !self::keepsCopyForTests();
         }
         return self::enabled() && PhysicalOnlyPlugins::isReady($config);
     }
@@ -57,7 +57,7 @@ final class PhysicalOnlyDefault
     public static function forCaller(): bool
     {
         if (self::forcedForTests()) {
-            return true;
+            return !self::keepsCopyForTests();
         }
         if (!NewTableStorage::calledFromPlugin()) {
             return self::enabled();
@@ -111,6 +111,15 @@ final class PhysicalOnlyDefault
     public static function forcedForSystemTables(): bool
     {
         return self::forcedForTests() && strtolower(trim(strval(config('exment.test_force_physical_only')))) === 'all';
+    }
+
+    /**
+     * Tests only: EXMENT_TEST_FORCE_PHYSICAL_ONLY=copy makes the same tables in typed columns WITH the JSON copy
+     * (PHYSICAL_READ), the form a table converted from JSON has until its copy is taken out.
+     */
+    public static function keepsCopyForTests(): bool
+    {
+        return self::forcedForTests() && strtolower(trim(strval(config('exment.test_force_physical_only')))) === 'copy';
     }
 
     /** Whether EXMENT_STORAGE_PHYSICAL_ONLY is set in the environment (not the default of the config). */
@@ -190,7 +199,7 @@ final class PhysicalOnlyDefault
                 }, $blockers))));
                 return;
             }
-            $initializer->initialize($table, null, true, true);
+            $initializer->initialize($table, null, true, !self::keepsCopyForTests());
         } catch (\Throwable $ex) {
             self::tellSkipped($table, get_class($ex) . ': ' . $ex->getMessage());
             try {

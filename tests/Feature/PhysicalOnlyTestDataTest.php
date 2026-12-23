@@ -3,11 +3,13 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionEligibility;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -40,12 +42,15 @@ class PhysicalOnlyTestDataTest extends FeatureTestBase
                 continue;
             }
             $seen++;
-            if (!ShadowlessQuery::appliesTo($table)) {
+            $asAsked = PhysicalOnlyDefault::keepsCopyForTests()
+                ? TableStorage::fresh($table)->state() === StorageState::PHYSICAL_READ
+                : ShadowlessQuery::appliesTo($table);
+            if (!$asAsked) {
                 $json[] = $name;
             }
         }
         $this->assertGreaterThan(10, $seen, 'the tables of the test data are looked at');
-        $this->assertSame([], $json, 'these tables keep the JSON copy: the tests on them prove nothing in this mode');
+        $this->assertSame([], $json, 'these tables are not in the form this run asks for: the tests on them prove nothing in this mode');
     }
 
     /** Every column type has rows in typed columns: a new type, or a type left out of the table, is noticed. */

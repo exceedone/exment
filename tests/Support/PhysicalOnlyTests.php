@@ -26,6 +26,7 @@ final class PhysicalOnlyTests
 {
     public const FORCED = 'forced';
     public const NEW_SITE = 'new_site';
+    public const COPY = 'copy';
 
     private const SQL_OF_JSON = 'the SQL of a JSON table (its index columns, value->column) is what the test is about';
 
@@ -206,6 +207,11 @@ final class PhysicalOnlyTests
     /** The form the tests run in now, or null (the tables of the tests keep the JSON copy). */
     public static function form(): ?string
     {
+        // with the copy (EXMENT_TEST_FORCE_PHYSICAL_ONLY=copy) the JSON column holds every value: nothing is left out of
+        // the run for reading it, only what looks at the SQL of a JSON table
+        if (PhysicalOnlyDefault::keepsCopyForTests()) {
+            return self::COPY;
+        }
         if (PhysicalOnlyDefault::forcedForTests()) {
             return self::FORCED;
         }
@@ -223,6 +229,9 @@ final class PhysicalOnlyTests
     public static function reason(array $list, string $form, string $class, string $name): ?string
     {
         $short = (string)preg_replace('/^Exceedone\\\\Exment\\\\Tests\\\\/', '', $class);
+        if ($form === self::COPY) {
+            $list[$form] = array_intersect_key($list[self::FORCED] ?? [], [self::SQL_OF_JSON => true]);
+        }
         $method = (string)preg_replace('/ with data set .*$/s', '', $name);
         foreach ($list[$form] ?? [] as $reason => $classes) {
             $names = $classes[$short] ?? [];
