@@ -240,6 +240,75 @@ class StorageTrashRevisionTest extends ApiTestBase
         $this->assertSame($values['json'], $values['cleaned']);
     }
 
+    /**
+     * A revision of a delete or a restore that has none of the single-valued columns (as some were written on a table
+     * without the JSON copy): going back to it gives the values the record had then, whatever was done after it.
+     */
+    public function testARevisionWithoutTheTypedColumns(): void
+    {
+        $single = array_diff_key(self::COLUMNS, ['tags' => 1, 'docs' => 1]);
+        foreach (['physical', 'cleaned'] as $mode) {
+            // with columns of several values, and without: nothing is left in the revision then
+            $tables = ['tags' => $this->tableOf($mode, 'trn', self::COLUMNS), '{}' => $this->tableOf($mode, 'tro', $single), 'null' => $this->tableOf($mode, 'trl', $single)];
+            foreach ($this->partCases($tables) as [$table, $left, $case]) {
+                $id = $this->add($table, array_intersect_key($this->values(), $left === 'tags' ? self::COLUMNS : $single));
+                $saved = $this->valueOf($table, $id);
+                $this->row($table, $id)->delete();
+                $this->row($table, $id)->restore();
+                $part = ['tags' => json_encode(array_intersect_key($saved, ['tags' => 1, 'docs' => 1])), '{}' => '{}', 'null' => null][$left];
+                foreach ($this->trashRevisions($table, $id) as $revision) {
+                    DB::table('revisions')->where('id', $revision->getKey())->update(['new_value' => $part]);
+                }
+                if ($case !== 'not edited') {
+                    $this->row($table, $id)->setValue($case === 'edited after' ? ['text' => 'Beta', 'int' => '3', 'day' => null] : array_fill_keys(array_keys($saved), null))->save();
+                    $this->row($table, $id)->setValue('text', 'Gamma')->save();
+                }
+                foreach ($this->trashRevisions($table, $id) as $revision) {
+                    $this->assertSame($saved, self::sorted($this->row($table, $id)->setRevision($revision->getAttribute('suuid'))->value), "$mode, $left, $case: compared");
+                    $this->row($table, $id)->setRevision($revision->getAttribute('suuid'))->restore_revision()->save();
+                    $this->assertSame($saved, $this->valueOf($table, $id), "$mode, $left, $case: every value is back");
+                }
+            }
+        }
+    }
+
+    /**
+     * @param array<string, CustomTable> $tables
+     * @return array<int, array{0: CustomTable, 1: string, 2: string}>
+     */
+    private function partCases(array $tables): array
+    {
+        $cases = [];
+        foreach ($tables as $left => $table) {
+            foreach (['edited after', 'not edited', 'emptied after'] as $case) {
+                $cases[] = [$table, (string)$left, $case];
+            }
+        }
+        return $cases;
+    }
+
+    /** A record that had no single-valued value then: going back empties these columns, as always. */
+    public function testARevisionOfAnEmptyRecord(): void
+    {
+        foreach (self::MODES as $mode) {
+            $table = $this->tableOf($mode, 'trz', ['text' => self::COLUMNS['text'], 'int' => self::COLUMNS['int'], 'tags' => self::COLUMNS['tags']]);
+            $id = $this->add($table, ['tags' => ['a']]);
+            $this->row($table, $id)->setValue('text', 'Alpha')->save();
+            $this->row($table, $id)->setValue('text', null)->save();
+            $this->row($table, $id)->delete();
+            $this->row($table, $id)->restore();
+            $empty = self::withoutNull($this->valueOf($table, $id));
+            $this->assertSame(['tags' => ['a']], $empty, $mode);
+            $revisions = $this->row($table, $id)->revisionHistory()->orderBy('id')->get();
+            $this->assertCount(5, $revisions, "$mode: the creation, two saves, the delete and the restore");
+            foreach ([0, 2, 3, 4] as $i) {
+                $this->row($table, $id)->setValue(['text' => 'Beta', 'int' => '2', 'tags' => ['b']])->save();
+                $this->row($table, $id)->setRevision($revisions[$i]?->getAttribute('suuid'))->restore_revision()->save();
+                $this->assertSame($empty, self::withoutNull($this->valueOf($table, $id)), "$mode: the revision $i");
+            }
+        }
+    }
+
     /** The delete and the restore of a record read its row no more than on a JSON table. */
     public function testTheNumberOfQueries(): void
     {
@@ -291,6 +360,15 @@ class StorageTrashRevisionTest extends ApiTestBase
             'sel' => 'b', 'yesno' => '1', 'usr' => '1', 'email' => str_repeat('m', 300) . '@example.com',
             'doc' => 'trash/one.txt', 'none' => null, 'tags' => ['a', 'b'], 'docs' => ['trash/two.txt', 'trash/three.txt'],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $value
+     * @return array<string, mixed>
+     */
+    private static function withoutNull(array $value): array
+    {
+        return array_filter($value, fn ($v) => $v !== null);
     }
 
     /**

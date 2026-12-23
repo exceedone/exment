@@ -2689,12 +2689,44 @@ abstract class CustomValue extends ModelBase
     // @phpstan-ignore-next-line
     public function setRevision($revision_suuid)
     {
-        $revision_value = $this->revisionHistory()->where('suuid', $revision_suuid)->first()->new_value;
+        $revision = $this->revisionHistory()->where('suuid', $revision_suuid)->first();
+        $revision_value = $revision->new_value;
         if (is_json($revision_value)) {
             $revision_value = \json_decode_ex($revision_value, true);
         }
-        ValueWriter::replace($this, $revision_value);
+        ValueWriter::replace($this, $this->wholeRevisionValue($revision, $revision_value));
         return $this;
+    }
+
+    /**
+     * The value of a revision. The revisions of a delete and of a restore written before 8.0.0 on a table whose JSON
+     * keeps no copy of the single-valued columns have none of these columns. Neither changes the values, so what the row
+     * had is known: the value before the next save, or without a later save the value it has now. Every other revision
+     * (a column it does not have was empty) is taken as it is.
+     *
+     * @param \Exceedone\Exment\Revisionable\Revision $revision
+     * @param mixed $value its decoded new_value
+     * @return mixed
+     */
+    private function wholeRevisionValue($revision, $value)
+    {
+        // only a delete, a restore and the creation have no value before
+        if (!(is_array($value) || $value === null) || $revision->getAttribute('old_value') !== null || !$this->storageReadsPhysical()) {
+            return $value;
+        }
+        $typed = \Exceedone\Exment\Services\Storage\PublicValueResolver::plan($this->custom_table)['typed'];
+        if (count($typed) === 0 || count(array_intersect_key($value ?? [], $typed)) > 0) {
+            return $value;
+        }
+        $history = $this->revisionHistory()->where('key', 'value')->orderBy('id')->get(['id', 'old_value', 'deleted_at']);
+        $before = $history->where('id', '<', $revision->getKey())->last();
+        $isDelete = $revision->getAttribute('deleted_at') !== null;
+        if (!$isDelete && $before?->getAttribute('deleted_at') === null) {
+            return $value;
+        }
+        $next = $history->where('id', '>', $revision->getKey())->whereNotNull('old_value')->first();
+        $stored = $next === null ? $this->loadedValue() : json_decode_ex(strval($next->getAttribute('old_value')), true);
+        return is_array($stored) ? ($value ?? []) + array_intersect_key($stored, $typed) : $value;
     }
 
     /**
