@@ -128,7 +128,7 @@ cd exment
 composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239
 ~~~
 
-- `composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only this one advisory.
+- `composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only these two advisories.
 - `PKSA-fzw3-cjhk-3239` is an advisory about openspout, which reads the xlsx and ods files of an import: a file made for it uses up the memory of that import. Temporary, until openspout 4.x is corrected: without it the later `composer require exceedone/exment` stops too. Until then let only people you trust import such files.
 
 - Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use. A new Laravel project has the DB_ lines commented out: remove the # at the beginning of those lines.
