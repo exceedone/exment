@@ -40,6 +40,21 @@ class Integer extends CustomItem
         return strval(intval($rmv));
     }
 
+    /**
+     * @param mixed $value
+     * @param \Exceedone\Exment\Model\CustomValue|null $custom_value
+     * @return mixed
+     */
+    public function savedForm($value, ?\Exceedone\Exment\Model\CustomValue $custom_value = null)
+    {
+        // the form IntegerCommaRule takes, up to the digits a number of PHP holds
+        if ((!is_string($value) && !is_int($value)) || preg_match('/^-?[\d\s,]*\d[\d\s,]*$/', strval($value)) !== 1 || strlen(strval($value)) > 24) {
+            return $value;
+        }
+        $number = rmcomma(strval($value));
+        return strlen(ltrim(trim($number), '-0')) > 18 ? $value : strval(intval($number));
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {

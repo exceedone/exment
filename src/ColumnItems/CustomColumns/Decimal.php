@@ -132,6 +132,37 @@ class Decimal extends CustomItem
     }
 
     /**
+     * As saving() writes it: plain digits, cut after the decimal places of the column.
+     *
+     * @param mixed $value
+     * @param \Exceedone\Exment\Model\CustomValue|null $custom_value
+     * @return mixed
+     */
+    public function savedForm($value, ?\Exceedone\Exment\Model\CustomValue $custom_value = null)
+    {
+        if ((!is_string($value) && !is_int($value) && !is_float($value)) || $value === '') {
+            return $value;
+        }
+        $all = DecimalText::plain($value);
+        // the value the record has already keeps all its digits (storedValueIfUnchanged)
+        if ($custom_value !== null && $custom_value->exists) {
+            $stored = DecimalText::plain(array_get($custom_value->value, $this->custom_column->column_name));
+            if (is_string($stored) && $stored === $all) {
+                return $stored;
+            }
+        }
+        if (!is_string($all) || !is_numeric($all)) {
+            // the form DecimalCommaRule takes, with a space in it: saved as the number it begins with
+            if (preg_match('/^-?[\d\s,\.]*\d[\d\s,\.]*$/', strval($value)) !== 1) {
+                return $value;
+            }
+            $all = DecimalText::plain($this->_format($value));
+        }
+        $plain = DecimalText::plain($all, $this->decimalDigit());
+        return is_string($plain) && is_numeric($plain) ? $plain : $value;
+    }
+
+    /**
      * The stored value of this column in plain text with all its digits, when the value given to this save is the same
      * number (the row as it was loaded); null when it is a new row, a changed value or not one number.
      */

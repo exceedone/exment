@@ -37,7 +37,7 @@ class StorageTextCollationCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Bring the collation of the typed text columns (hybrid storage) to the one that compares as the JSON side (D-6).';
+    protected $description = 'Bring the collation of the typed text columns (hybrid storage) to the one that compares as the JSON side (D-6). Best run when nobody uses the table, or during maintenance (especially on a site that runs plugins).';
 
     public function handle(): int
     {
