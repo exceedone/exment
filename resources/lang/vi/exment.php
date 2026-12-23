@@ -247,6 +247,7 @@ return [
             'help' => 'Vui lòng chọn dữ liệu phù hợp ở cột bên trái và chuyển sang cột bên phải.',
         ],
         'file_deleted' => '(đã xóa)',
+        'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
         'calc_not_ended' => 'Không tính toán được nên số tiền và tổng cộng vẫn là giá trị cũ. Hãy đổi số lượng (hoặc các giá trị khác) sang giá trị khác rồi nhập lại, hệ thống sẽ tính lại. Nếu nhấn Lưu lần nữa ngay bây giờ, số tiền cũ sẽ được lưu.',

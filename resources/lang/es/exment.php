@@ -247,6 +247,7 @@ return [
             'help' => 'En la columna de la izquierda, seleccione los datos correspondientes y muévalos a la columna de la derecha.',
         ],
         'file_deleted' => '(eliminado)',
+        'manual' => 'Manual',
     ],
     'error' => [
         'calc_not_ended' => 'No se pudo realizar el cálculo, por lo que los importes y totales siguen siendo los anteriores. Cambie la cantidad (o los demás valores) por otro valor y vuelva a ponerla para que se calculen de nuevo. Si pulsa Guardar otra vez ahora, se guardarán los importes anteriores.',

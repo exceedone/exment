@@ -247,6 +247,7 @@ return [
             'help' => 'Wählen Sie in der linken Spalte die gewünschten Daten aus und verschieben Sie sie in die rechte Spalte.',
         ],
         'file_deleted' => '(gelöscht)',
+        'manual' => 'Handbuch',
     ],
     'error' => [
         'calc_not_ended' => 'Die Berechnung war nicht möglich, daher sind Beträge und Summen noch die alten. Ändern Sie die Menge (oder die anderen Werte) auf einen anderen Wert und wieder zurück, dann wird neu berechnet. Wenn Sie jetzt erneut auf Speichern klicken, werden die alten Beträge gespeichert.',
