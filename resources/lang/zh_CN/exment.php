@@ -8205,6 +8205,7 @@ IP 地址: :ip
         'unfit_effect' => '无法放入的值不会用于物理列的比较、排序和汇总。值本身会保留，并在画面和 API 中显示。',
         'actions' => '操作',
         'convert_when_quiet' => '建议在无人使用时或维护期间转换表（运行插件的站点尤其如此）。',
+        'convert_when_quiet_saves' => '转换期间保存时，极少数情况下会显示“请重新执行”（此时，该次保存的内容均未保存）。导入可能会中途停止。',
         'convert_when_quiet_queue' => '使用维护模式时，请取消勾选“:label”。队列停止时，转换不会继续进行。',
         'action_provision' => '准备物理列',
         'action_dualwrite' => '开始双写',
