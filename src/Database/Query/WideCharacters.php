@@ -123,13 +123,13 @@ final class WideCharacters
 
     /**
      * The value itself behind the index column (or the typed column) of a text, as SQL that compares it exactly; null for
-     * any other key.
+     * any other key, and for a key without its table when $query does not say which one it is (tableIn()).
      *
      * @param mixed $key
      */
-    public static function exact(Grammar $grammar, $key): ?string
+    public static function exact(Grammar $grammar, $key, ?Builder $query = null): ?string
     {
-        $names = static::names($grammar, $key);
+        $names = static::names($grammar, $key, $query);
         return $names === null ? null : $names[1] . ' collate ' . PhysicalTextSearch::BINARY_COLLATION;
     }
 
@@ -225,6 +225,9 @@ final class WideCharacters
      * SQL, the column, and whether the key is the value itself (`value->code`): MySQL compares it with the index column when
      * there is one. Null: anything else, and SQL Server, whose nvarchar has every character.
      *
+     * The name of an index column is the only one in the whole database, so it is used without its table, also where tables
+     * are joined; `value` is a column of every custom table, and always gets its table here.
+     *
      * @param mixed $key
      * @return array{0: string, 1: string, 2: CustomColumn, 3: bool}|null
      */
@@ -252,8 +255,41 @@ final class WideCharacters
         if ($m[2] === PhysicalNaming::STAGING_PREFIX) {
             return PhysicalTextSearch::isTextType(PhysicalColumnType::of($column)) ? [$typed, $typed, $column, false] : null;
         }
-        $text = ShadowlessQuery::key($column, true) !== null ? $typed : $grammar->wrap($table . CustomColumn::jsonValuePath($column->column_name));
+        if (ShadowlessQuery::key($column, true) !== null) {
+            $text = $typed;
+        } else {
+            $of = $table !== '' ? $table : static::tableIn($query, getDBTableName($column->custom_table_cache));
+            if ($of === null) {
+                return null;
+            }
+            $text = $grammar->wrap($of . CustomColumn::jsonValuePath($column->column_name));
+        }
         return [$grammar->wrap($table . PhysicalNaming::virtualColumn($column)), $text, $column, false];
+    }
+
+    /**
+     * The name (with a dot) a query gives to a table: the table itself or its alias, in its "from", in one of its joins, or as
+     * the table of a join being written. Null: not found there (a condition in a closure knows the "from" of the query, not
+     * its joins; a subquery does not know the tables outside of it), and the condition stays the one of Laravel.
+     */
+    private static function tableIn(?Builder $query, string $dbTableName): ?string
+    {
+        if ($query === null) {
+            return null;
+        }
+        $tables = [$query instanceof \Illuminate\Database\Query\JoinClause ? $query->table : null, $query->from];
+        foreach ($query->joins ?? [] as $join) {
+            $tables[] = $join->table;
+        }
+        foreach ($tables as $table) {
+            if ($table instanceof \Illuminate\Contracts\Database\Query\Expression) {
+                $table = $table->getValue($query->getGrammar());
+            }
+            if (is_string($table) && preg_match('/^(\S+?)(?:\s+as\s+(\S+))?(?:\s+use index\b.*)?$/i', str_replace('`', '', $table), $m) === 1 && $m[1] === $dbTableName) {
+                return (($m[2] ?? '') !== '' ? $m[2] : $m[1]) . '.';
+            }
+        }
+        return null;
     }
 
     /**

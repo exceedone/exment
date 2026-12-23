@@ -112,6 +112,48 @@ class StorageWideCharactersTest extends FeatureTestBase
         $this->assertStringContainsString("index_$key", strval($plan));
     }
 
+    /**
+     * The key of a column with the search index is used without the name of its table, also where tables are joined: every
+     * table has a column `value`.
+     */
+    #[DataProvider('kinds')]
+    public function testTheKeyWithoutItsTableWhereTablesAreJoined(string $kind): void
+    {
+        $table = $this->rows($kind);
+        $other = $this->rows($kind);
+        [$from, $joined] = [getDBTableName($table), getDBTableName($other)];
+        $key = $this->column($table, 'name')->getQueryKey();
+        $otherKey = $this->column($other, 'name')->getQueryKey();
+        $marks = $this->column($table, 'marks')->getQueryKey();
+        $query = fn () => DB::table($from)->join($joined, "$joined.id", '=', "$from.id")->select("$from.id");
+        $first = DB::table($from)->min('id');
+        foreach (['𠮷野' => 4, '?絵' => 3, 'q?' => 9] as $value => $at) {
+            $expected = [$first + $at];
+            $this->assertEquals($expected, $query()->where($key, $value)->pluck('id')->all(), "= $value");
+            $this->assertEquals($expected, $query()->where($key, 'like', "$value%")->pluck('id')->all(), "like $value");
+            $this->assertEquals($expected, $query()->whereIn($key, [$value, '😂'])->pluck('id')->all(), "in $value");
+            // the column of the joined table, and a key in an expression
+            $this->assertEquals($expected, $query()->where($otherKey, $value)->pluck('id')->all(), "joined = $value");
+            $this->assertEquals($expected, $query()->where(DB::raw("`$key`"), $value)->pluck('id')->all(), "raw = $value");
+            // a closure: its builder knows the "from" only
+            $this->assertEquals($expected, $query()->where(fn ($q) => $q->where($key, $value)->orWhere($key, '😂'))->pluck('id')->all(), "closure = $value");
+            // the join after the condition, and the condition in the join
+            $this->assertEquals($expected, DB::table($from)->where($key, $value)->join($joined, "$joined.id", '=', "$from.id")->pluck("$from.id")->all(), "join after = $value");
+            $this->assertEquals($expected, DB::table($from)->join($joined, fn ($join) => $join->on("$joined.id", '=', "$from.id")->where($otherKey, $value))->pluck("$from.id")->all(), "in the join = $value");
+            // another name of the table
+            $this->assertEquals($expected, DB::table("$from as a")->join("$joined as b", 'b.id', '=', 'a.id')->where($key, $value)->where($otherKey, $value)->pluck('a.id')->all(), "alias = $value");
+        }
+        $this->assertEquals([$first], $query()->whereInArrayString($marks, [\ExmentDB::isUseUnicodeMultipleColumn() ? json_list_item('😀') : '😀'])->pluck('id')->all(), 'a list');
+        // a "?" in a closure on the column of the joined table: the closure does not know that table, the condition of before
+        $this->assertContainsEquals($first + 9, $query()->where(fn ($q) => $q->where($otherKey, 'q?'))->pluck('id')->all());
+        $this->assertEquals([$first + 9], DB::table($from)->whereExists(fn ($q) => $q->selectRaw('1')->from($joined)->whereColumn("$joined.id", "$from.id")->where($otherKey, 'q?'))->pluck('id')->all());
+        // rows changed and deleted with a join
+        $this->assertSame(1, $query()->where($key, '𠮷野')->update(["$from.suuid" => 'x']));
+        $this->assertEquals([$first + 4], DB::table($from)->where('suuid', 'x')->pluck('id')->all());
+        $this->assertSame(1, $query()->where($key, '𠮷野')->delete());
+        $this->assertSame(count(self::ROWS) - 1, DB::table($from)->count());
+    }
+
     #[DataProvider('kinds')]
     public function testAListOfChoices(string $kind): void
     {
