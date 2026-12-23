@@ -92,8 +92,9 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         }
 
         $url = admin_url('column/' . $table->table_name);
-        $list = strval($this->get($url)->assertOk()->getContent());
+        // the words of the question are set for the request; here both are in one process
         $create = strval($this->get("$url/create")->assertOk()->getContent());
+        $list = strval($this->get($url)->assertOk()->getContent());
         foreach ([$list, $create] as $page) {
             $this->assertStringContainsString($table->table_name, $page);
             $this->assertSame($told, strpos($page, 'id="exment-alter-wait"') !== false);
@@ -106,7 +107,7 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
             $this->assertStringContainsString($delete, $list);
             $this->assertStringNotContainsString($delete, $create);
             config(['exment.storage_alter_wait_rows' => 100]);
-            $this->assertStringNotContainsString($delete, strval($this->get($url)->assertOk()->getContent()), 'a small table');
+            $this->assertNull(AlterWaitNotice::deleteMessage($table), 'a small table');
             return;
         }
         $this->assertStringContainsString('id="exment-alter-wait-template"', strval($this->get(admin_url('template'))->assertOk()->getContent()));
