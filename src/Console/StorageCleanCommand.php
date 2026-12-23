@@ -36,7 +36,8 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  * For each table:
  *  1. refused unless the state fits (physical_read, or cleaning to go on; with --rehydrate cleaned, cleaning or
  *     rehydrating), the database is MySQL or MariaDB, and (cleanup) no active plugin that uses the table lacks
- *     "storage_physical_only_ready" in its config.json, and the typed text columns have the collation the search
+ *     "storage_physical_only_ready" in its config.json (a plugin that only names the table in its code, or whose tables are
+ *     not known, stops it too: --force goes on), and the typed text columns have the collation the search
  *     needs without the copy (TextCollationCheck; else: run exment:storage-text-collation first; --force goes on with a
  *     warning). --dry-run says the same;
  *  2. a snapshot before: the number of rows (deleted ones included), a checksum of the public value of every row (in
@@ -89,7 +90,7 @@ class StorageCleanCommand extends Command
         {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
         {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
         {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay)}
-        {--force : as --yes, and go on although the text columns do not have the collation of the search (a warning)}';
+        {--force : as --yes, and go on although the text columns do not have the collation of the search, or a plugin that does not declare that it works without the copy may use the table (a warning)}';
 
     /**
      * @var string
@@ -262,6 +263,17 @@ class StorageCleanCommand extends Command
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
                 return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
+            }
+            $maybe = PhysicalOnlyPlugins::maybeNotReady($table);
+            foreach ([['clean_plugin_named', array_map(fn ($name) => "{$name} ({$maybe['named'][$name]})", array_keys($maybe['named']))], ['clean_plugin_unknown', $maybe['unknown']]] as [$key, $names]) {
+                if (count($names) === 0) {
+                    continue;
+                }
+                $text = strval(exmtrans('storage_conversion.' . $key, ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $names)]));
+                if (!boolval($this->option('force'))) {
+                    return 'refused: ' . $text . ' ' . strval(exmtrans('storage_conversion.clean_plugin_todo'));
+                }
+                $this->warn('  --force: ' . $text);
             }
             // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
             $collations = TextCollationCheck::mismatches($table);

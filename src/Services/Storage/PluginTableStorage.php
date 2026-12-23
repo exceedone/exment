@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  * of the conversion warns about a table whose plugin has not declared "storage_column_ready": true: a plugin that
  * writes the JSON of its tables straight would leave the typed columns wrong. It only warns: the administrator may
  * know the plugin, and the attestation of the conversion (no_raw_or_plugin_value_writers) is asked anyway.
- * Tables created before 8.0 have no record: nothing is said about them.
+ * Tables created before 8.0 have no record: the files of the plugins say which one uses them (PluginTableNames).
  */
 final class PluginTableStorage
 {
@@ -77,18 +77,39 @@ final class PluginTableStorage
     public static function warning(CustomTable $table, ?Collection $plugins = null): ?string
     {
         $uuid = $table->getOption(self::CREATOR_OPTION);
+        $plugins = $plugins ?? static::plugins();
         if (is_nullorempty($uuid)) {
+            foreach ($plugins as $plugin) {
+                if (boolval($plugin->active_flg) && !static::declaresColumns((array)($plugin->options ?? [])) && ($place = PluginTableNames::place($plugin, $table)) !== null) {
+                    return strval(exmtrans('storage_conversion.plugin_names_table', ['plugin' => strval($plugin->plugin_view_name ?: $plugin->plugin_name), 'place' => $place]));
+                }
+            }
             return null;
         }
-        $plugins = $plugins ?? static::plugins();
         $plugin = $plugins->first(function ($plugin) use ($uuid) {
             return strcasecmp(strval($plugin->uuid), strval($uuid)) === 0;
         });
-        if ($plugin instanceof Plugin && NewTableStorage::forPluginConfig((array)($plugin->options ?? [])) === NewTableStorage::SITE_DEFAULT) {
+        if ($plugin instanceof Plugin && static::declaresColumns((array)($plugin->options ?? []))) {
             return null;
         }
         $name = $plugin instanceof Plugin ? strval($plugin->plugin_view_name ?: $plugin->plugin_name) : strval($uuid);
         return strval(exmtrans('storage_conversion.plugin_not_ready', ['plugin' => $name]));
+    }
+
+    /**
+     * The words for the plugins of whose tables nothing can be said, on the page of one table, or null: none, or the table
+     * has the record of its plugin.
+     */
+    public static function unknownWarning(CustomTable $table): ?string
+    {
+        $names = PhysicalOnlyPlugins::maybeNotReady($table, fn (array $options): bool => static::declaresColumns($options))['unknown'];
+        return count($names) === 0 ? null : strval(exmtrans('storage_conversion.plugins_unknown_tables', ['plugins' => implode(', ', $names)]));
+    }
+
+    /** @param array<string, mixed> $options the options of a plugin */
+    private static function declaresColumns(array $options): bool
+    {
+        return NewTableStorage::forPluginConfig($options) === NewTableStorage::SITE_DEFAULT;
     }
 
     /**
