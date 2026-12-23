@@ -5814,7 +5814,7 @@ IP 地址: :ip
             'success' => '已重置密码。',
         ],
         'update' => [
-            'config_cache_advice' => '在 Windows（XAMPP 等）上，缓存配置可以避免同时有大量访问时的错误：php artisan config:cache（修改 .env 后请再执行一次；恢复时执行 php artisan config:clear）自制插件直接使用 env() 时可能无法运行。此时可以用 php artisan config:clear 恢复。',
+            'config_cache_advice' => '在 Windows（XAMPP 等）上，缓存配置可以避免同时有大量访问时的错误：php artisan config:cache（修改 .env 后请再执行一次；恢复时执行 php artisan config:clear）。自制插件直接使用 env() 时可能无法运行。此时可以用 php artisan config:clear 恢复。',
         ],
     ],
     'condition' => [

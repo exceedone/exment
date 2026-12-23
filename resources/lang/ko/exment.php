@@ -5814,7 +5814,7 @@ IP 주소: :ip
             'success' => '비밀번호를 재설정했습니다.',
         ],
         'update' => [
-            'config_cache_advice' => 'Windows（XAMPP 등）에서는 설정을 캐시하면 동시에 많은 요청이 올 때의 오류를 막을 수 있습니다: php artisan config:cache（.env 를 바꾸면 다시 실행. 그만둘 때는 php artisan config:clear） 직접 만든 플러그인이 env() 를 바로 사용하는 경우 동작하지 않을 수 있습니다. 그때는 php artisan config:clear 로 되돌릴 수 있습니다.',
+            'config_cache_advice' => 'Windows（XAMPP 등）에서는 설정을 캐시하면 동시에 많은 요청이 올 때의 오류를 막을 수 있습니다: php artisan config:cache（.env 를 바꾸면 다시 실행. 그만둘 때는 php artisan config:clear）. 직접 만든 플러그인이 env() 를 바로 사용하는 경우 동작하지 않을 수 있습니다. 그때는 php artisan config:clear 로 되돌릴 수 있습니다.',
         ],
     ],
     'condition' => [

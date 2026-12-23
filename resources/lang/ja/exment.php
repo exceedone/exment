@@ -5865,7 +5865,7 @@ IPアドレス: :ip
             'success' => 'パスワードをリセットしました。',
         ],
         'update' => [
-            'config_cache_advice' => 'Windows（XAMPP など）では、設定をキャッシュすると、同時に多くのアクセスがあるときのエラーを防げます：php artisan config:cache（.env を変えたらもう一度。やめるときは php artisan config:clear）自作のプラグインが env() をじかに使っているときは、動かなくなることがあります。そのときは php artisan config:clear で戻せます。',
+            'config_cache_advice' => 'Windows（XAMPP など）では、設定をキャッシュすると、同時に多くのアクセスがあるときのエラーを防げます：php artisan config:cache（.env を変えたらもう一度。やめるときは php artisan config:clear）。自作のプラグインが env() をじかに使っているときは、動かなくなることがあります。そのときは php artisan config:clear で戻せます。',
         ],
     ],
 
