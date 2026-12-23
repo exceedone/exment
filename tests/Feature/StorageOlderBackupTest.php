@@ -232,13 +232,14 @@ class StorageOlderBackupTest extends FeatureTestBase
     public function testTheMigrationEmptiesTheRecordsOfTheFirstTryOnly(): void
     {
         $rows = DB::table('custom_tables')->get(array_merge(['id'], self::NOW));
-        $tables = ['custom_table_storage_runs', 'custom_table_storage_pending_rows', 'custom_table_storage_transitions', 'login_2factor_devices'];
+        $devices = Schema::hasTable('login_2factor_devices');
+        $tables = array_merge(['custom_table_storage_runs', 'custom_table_storage_pending_rows', 'custom_table_storage_transitions'], $devices ? ['login_2factor_devices'] : []);
         $kept = array_map(fn ($name) => array_map(fn ($row) => (array)$row, DB::table($name)->get()->all()), array_combine($tables, $tables));
-        $fill = function (): void {
+        $fill = function () use ($devices): void {
             $run = StorageRunRepository::create(1, StorageRunRepository::KIND_BACKFILL, 1, 0);
             StorageRunRepository::addPending($run, 1, 1, 'conflict');
             DB::table('custom_table_storage_transitions')->insert(['custom_table_id' => 1, 'from_state' => 'json', 'to_state' => 'dualwrite', 'from_generation' => 0, 'to_generation' => 1]);
-            DB::table('login_2factor_devices')->insert(['login_user_id' => 1, 'selector' => substr(md5(uniqid('', true)), 0, 24), 'token_hash' => str_repeat('0', 64), 'expires_at' => now()->addDay()]);
+            !$devices || DB::table('login_2factor_devices')->insert(['login_user_id' => 1, 'selector' => substr(md5(uniqid('', true)), 0, 24), 'token_hash' => str_repeat('0', 64), 'expires_at' => now()->addDay()]);
         };
         $counts = fn () => array_map(fn ($name) => DB::table($name)->count(), $tables);
         $migration = require dirname(__DIR__, 2) . '/database/migrations/2026_11_25_000000_add_storage_columns_to_custom_tables.php';
@@ -250,10 +251,10 @@ class StorageOlderBackupTest extends FeatureTestBase
             Schema::table('custom_tables', fn ($blueprint) => $blueprint->dropColumn(self::NOW));
             SchemaColumns::changed();
             $migration->up();
-            $this->assertSame([0, 0, 0, 0], $counts());
+            $this->assertSame(array_fill(0, count($tables), 0), $counts());
             $fill();
             $migration->up();
-            $this->assertSame([1, 1, 1, 1], $counts(), 'once only');
+            $this->assertSame(array_fill(0, count($tables), 1), $counts(), 'once only');
         } finally {
             if (!Schema::hasColumn('custom_tables', 'storage_generation')) {
                 $migration->up();
