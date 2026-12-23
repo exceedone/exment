@@ -41,7 +41,9 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Console\OutputStyle;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\PendingCommand;
@@ -686,6 +688,115 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     }
 
     /** the update does the same: one line with the counts, nothing when there is nothing, never an error */
+    /** @return array<int, CustomValue> records whose history is not converted yet (two entries each) */
+    protected function recordsWithAPlainHistory(int $count): array
+    {
+        $this->encrypted(false);
+        $records = [];
+        for ($i = 0; $i < $count; $i++) {
+            $record = $this->record(['integer' => random_int(100000, 900000)]);
+            $record->setValue('text', static::OTHER)->save();
+            $records[] = $record;
+        }
+        $this->encrypted(true);
+        return $records;
+    }
+
+    /** @return array{phase: string, after: int, done: bool, converted: int, unreadable: int} one part of the history, from the first of a record on */
+    protected function convertTheHistory(CustomValue $record): array
+    {
+        $first = DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $record->id)->min('id');
+        return ColumnConverter::step($this->table(), 'text', true, ColumnConverter::PHASE_REVISIONS, intval($first) - 1);
+    }
+
+    /** the history is written together, not with a commit for each entry of it */
+    public function testTheHistoryIsWrittenInOneTransaction(): void
+    {
+        $records = $this->recordsWithAPlainHistory(3);
+        $outside = DB::transactionLevel();
+        $begun = 0;
+        $levels = [];
+        Event::listen(TransactionBeginning::class, function () use (&$begun) {
+            $begun++;
+        });
+        DB::listen(function ($query) use (&$levels) {
+            if (str_starts_with($query->sql, 'update `revisions`')) {
+                $levels[] = DB::transactionLevel();
+            }
+        });
+        $result = $this->convertTheHistory($records[0]);
+        $this->assertGreaterThanOrEqual(6, count($levels));
+        $this->assertSame([$outside + 1], array_values(array_unique($levels)));
+        $this->assertSame(1, $begun);
+        // each entry has a new text, all but the first an old one too
+        $this->assertGreaterThanOrEqual(9, $result['converted']);
+        foreach ($records as $record) {
+            foreach ($this->revisions($record) as $revision) {
+                $this->assertNotCount(0, $this->ciphers($revision));
+            }
+        }
+    }
+
+    /** an entry of the history changed or deleted by somebody else since it was read */
+    public function testAnEntryOfTheHistoryChangedMeanwhileIsNotLost(): void
+    {
+        $record = $this->recordsWithAPlainHistory(1)[0];
+        $other = $this->recordsWithAPlainHistory(1)[0];
+        $ids = DB::table('revisions')->where('revisionable_type', static::TABLE)->whereIn('revisionable_id', [$record->id, $other->id])->where('key', 'value')->orderBy('id')->pluck('id')->all();
+        $this->assertGreaterThanOrEqual(4, count($ids));
+        $done = false;
+        DB::listen(function ($query) use (&$done, $ids) {
+            if (!$done && str_contains($query->sql, '`revisions`') && str_contains($query->sql, 'limit')) {
+                $done = true;
+                DB::table('revisions')->where('id', $ids[1])->update(['new_value' => json_encode(['text' => 'changed meanwhile', 'integer' => 99])]);
+                DB::table('revisions')->where('id', $ids[2])->delete();
+            }
+        });
+        $this->convertTheHistory($record);
+        $this->assertTrue($done);
+        $changed = json_decode(strval(DB::table('revisions')->where('id', $ids[1])->value('new_value')), true);
+        $this->assertSame(['changed meanwhile', 99], [EncryptedValue::decrypt($changed['text']), $changed['integer']]);
+        $this->assertFalse(DB::table('revisions')->where('id', $ids[2])->exists());
+        foreach (array_merge($this->revisions($record), $this->revisions($other)) as $revision) {
+            $this->assertNotCount(0, $this->ciphers($revision));
+        }
+    }
+
+    /** the database broke the part off for the save of somebody else: the whole part once more, each text encrypted once */
+    public function testAPartOfTheHistoryBrokenOffIsWrittenAgain(): void
+    {
+        // the part is written again only outside a transaction of the caller: this test takes its rows away itself
+        while (DB::transactionLevel() > 0) {
+            DB::commit();
+        }
+        $records = [];
+        try {
+            $records = $this->recordsWithAPlainHistory(2);
+            $updates = 0;
+            DB::connection()->beforeExecuting(function ($query) use (&$updates) {
+                if (str_starts_with($query, 'update `revisions`') && ++$updates === 3) {
+                    throw new \RuntimeException('Deadlock found when trying to get lock; try restarting transaction');
+                }
+            });
+            $this->convertTheHistory($records[0]);
+            $this->assertGreaterThanOrEqual(3 + 4, $updates, 'two were written, the third broke it off, then all of them again');
+            foreach ($records as $record) {
+                foreach ($this->revisions($record) as $revision) {
+                    foreach ($this->ciphers($revision) as $text) {
+                        $this->assertContains(EncryptedValue::decrypt($text), [static::SECRET, static::OTHER], 'encrypted once');
+                    }
+                }
+            }
+        } finally {
+            foreach ($records as $record) {
+                DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $record->id)->delete();
+                DB::table(getDBTableName($this->table()))->where('id', $record->id)->delete();
+            }
+            $this->encrypted(false);
+            DB::beginTransaction();
+        }
+    }
+
     /** a worker that started before the table was made: it does not know the name of the table for the class of its rows */
     public function testAWorkerOlderThanTheTableConvertsTheHistory(): void
     {

@@ -49,6 +49,7 @@ class PlainLogs
         $query = $model::query()->select($select);
         $where($query);
         $query->chunkById(1000, function ($logs) use (&$count, $model, $field, $write) {
+            $changed = [];
             foreach ($logs as $log) {
                 $data = json_decode(strval($log->getAttributes()[$field] ?? ''), true);
                 if (!is_array($data)) {
@@ -60,10 +61,15 @@ class PlainLogs
                     continue;
                 }
                 $count++;
-                if ($write) {
-                    // the entry stays as old as it is
-                    $model::query()->toBase()->where('id', $log->getKey())->update([$field => json_encode($masked, JSON_UNESCAPED_UNICODE)]);
-                }
+                $changed[$log->getKey()] = json_encode($masked, JSON_UNESCAPED_UNICODE);
+            }
+            if ($write && count($changed) > 0) {
+                $model::query()->getConnection()->transaction(function () use ($model, $field, $changed) {
+                    foreach ($changed as $id => $json) {
+                        // the entry stays as old as it is
+                        $model::query()->toBase()->where('id', $id)->update([$field => $json]);
+                    }
+                });
             }
         });
         return $count;

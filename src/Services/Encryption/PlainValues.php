@@ -256,6 +256,7 @@ class PlainValues
             $query->where('custom_table_name', $only->table_name);
         }
         $query->chunkById(50, function ($archives) use (&$count, $write) {
+            $changed = [];
             foreach ($archives as $archive) {
                 /** @var DeletedArchive $archive */
                 $name = strval($archive->custom_table_name);
@@ -273,8 +274,15 @@ class PlainValues
                     $archive->value = array_merge((array)$archive->value, ['value' => $row['row']['value']]);
                     $archive->revisions = $row['row']['revisions'];
                     $archive->children = $row['row']['children'];
-                    $archive->save();
+                    $changed[] = $archive;
                 }
+            }
+            if (count($changed) > 0) {
+                \DB::transaction(function () use ($changed) {
+                    foreach ($changed as $archive) {
+                        $archive->save();
+                    }
+                });
             }
         });
         return $count;
