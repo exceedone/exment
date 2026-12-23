@@ -1207,24 +1207,17 @@ EOT;
         $custom_column = CustomColumn::getEloquent($del_column_name, $this->custom_table);
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
+        // another person saved the record of the page since it was opened: nothing is deleted
+        $page_value = $this->valueOfThePage($request);
+        if (is_null($page_value)) {
+            return getAjaxResponse(['result' => false, 'error' => exmtrans('custom_value.help.lock_error')]);
+        }
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
             $custom_item->setCustomValue($this->custom_value)->deleteFile($del_key);
         }
 
-        // Reget custom value and updated_at
-        $updated_at = null;
-        $parent_value = $this->custom_value->getParentValue();
-        $referer = $request->header('referer');
-        
-        if ($parent_value && $referer && Str::contains($referer, '/' . $parent_value->custom_table->table_name . '/')) {
-            $updated_value = $parent_value->custom_table->getValueQuery()
-                ->select(['updated_at'])
-                ->find($parent_value->id);
-            $updated_at = $updated_value->updated_at ?? null;
-        } else {
-            $updated_value = getModelName($this->custom_table)::find($this->custom_value->id);
-            $updated_at = $updated_value->updated_at ?? null;
-        }
+        // Reget updated_at
+        $updated_at = $this->updatedAtOf($page_value);
 
         return getAjaxResponse([
             'result'  => true,
@@ -1256,6 +1249,47 @@ EOT;
 
         admin_toastr(trans('admin.save_succeeded'));
         return redirect($url);
+    }
+
+    /**
+     * The record of the form that asks for the deletion of a file: the record of the file, or its parent when the file is one
+     * of a row in the form of the parent. Null when that record was saved since the page was opened.
+     *
+     * The page (file-required.js) sends the updated time it has and the address of its form, which names the record - not the
+     * address of the page: a form opens in a window over another page too, and a browser may not tell it. An address that
+     * names neither: the record that has the time. A page that sends no time (an old script in the browser) is not checked,
+     * and gets the time of the record its address names, as before.
+     */
+    protected function valueOfThePage(Request $request): ?CustomValue
+    {
+        $own = $this->custom_value;
+        $parent = $own->getParentValue();
+        $parent = $parent instanceof CustomValue ? $parent : null;
+        $opened = $request->header('X-Exment-Updated-At');
+        if (!is_string($opened) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $opened) !== 1) {
+            $referer = $request->header('referer');
+            return isset($parent) && $referer && Str::contains($referer, '/' . $parent->custom_table->table_name . '/') ? $parent : $own;
+        }
+        $action = rtrim(rawurldecode(strval(parse_url(strval($request->header('X-Exment-Form-Action')), PHP_URL_PATH))), '/');
+        $values = isset($parent) ? [$own, $parent] : [$own];
+        $named = array_values(array_filter($values, fn (CustomValue $value) => Str::endsWith($action, "/data/{$value->custom_table->table_name}/{$value->id}")));
+        foreach (count($named) > 0 ? $named : $values as $value) {
+            $updated_at = $this->updatedAtOf($value);
+            if (is_null($updated_at) || $updated_at->format('Y-m-d H:i:s') === $opened) {
+                return $value;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The updated time of a record in the database now.
+     *
+     * @return \Carbon\Carbon|null
+     */
+    protected function updatedAtOf(CustomValue $custom_value)
+    {
+        return $custom_value->custom_table->getValueModel()->query()->select(['updated_at'])->find($custom_value->id)->updated_at ?? null;
     }
 
 

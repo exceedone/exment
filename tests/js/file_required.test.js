@@ -109,7 +109,8 @@ function plugin($, id) {
         self.ajaxAborted.then((result) => {
             if (!result) {
                 self.request = $.Deferred();
-                const jqXHR = self.request.promise({});
+                const headers = self.headers = {};
+                const jqXHR = self.request.promise({ setRequestHeader: (name, value) => { headers[name] = value; } });
                 self.ajaxAborted = false;
                 raise('filepredelete', ['uuid', jqXHR, {}]);
                 self.started = !self.ajaxAborted;
@@ -198,6 +199,26 @@ test('a handler that returns something to "filedeleted" does not stop the form',
     assert.equal(p.stops(), true);
     await wait(20);
     assert.equal(p.stops(), false);
+});
+
+test('the deletion sends the updated time the page has, the one of the answer before it, and the address of its form', options, async () => {
+    const [$, p] = await start(field('a', false, ['f1', 'f2']));
+    $('#a').closest('form').attr('action', 'http://localhost/admin/data/parent/7');
+    const sent = (time) => ({ 'X-Exment-Updated-At': time, 'X-Exment-Form-Action': 'http://localhost/admin/data/parent/7' });
+    const { request: first } = await p.press();
+    assert.deepEqual(p.headers, sent('before'));
+    first.resolve({ result: true, updateValue: { updated_at: 'after' } });
+    await wait(20);
+    await p.press();
+    assert.deepEqual(p.headers, sent('after'));
+
+    // a form without the time (a new record): nothing is sent
+    const q = plugin(await page(field('a', false, ['f1'])), 'a');
+    q.click();
+    await wait(20);
+    q.confirm();
+    await wait(20);
+    assert.deepEqual(q.headers, {});
 });
 
 test('a deletion that failed lets the form go and changes no field', options, async () => {
