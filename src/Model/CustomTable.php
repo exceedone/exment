@@ -24,6 +24,7 @@ use Exceedone\Exment\Enums\ShowPositionType;
 use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\AuthUserOrgHelper;
+use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Validator\EmptyRule;
@@ -1031,6 +1032,37 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
 
+    /** @var array<string, array<string, mixed>> column id and its decimal places => value given => the form a save stores (uniqueForm) */
+    protected static $uniqueForms = [];
+
+    /**
+     * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
+     * saved as "1" and "1000", so it is compared as that. Every other type: the value as it is.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
+    {
+        if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            return $value;
+        }
+        $item = $column->column_item;
+        if (!($item instanceof \Exceedone\Exment\ColumnItems\CustomItem)) {
+            return $value;
+        }
+        if (!is_string($value) || $custom_value !== null) {
+            return $item->savedForm($value, $custom_value);
+        }
+        // an import compares each row with the others: each text is worked out once
+        $id = $column->id . ':' . json_encode($column->getOption('decimal_digit'));
+        if (!isset(static::$uniqueForms[$id]) || count(static::$uniqueForms[$id]) > 50000) {
+            static::$uniqueForms[$id] = [];
+        }
+        $key = 's' . $value;
+        return static::$uniqueForms[$id][$key] ?? (static::$uniqueForms[$id][$key] = $item->savedForm($value));
+    }
+
     /**
      * Validate unique single and multiple.
      *
@@ -1050,6 +1082,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'appendErrorAllColumn' => false, // if error, append error message for all column
             'uniqueCheckSiblings' => [], // unique validation Siblings. Please mremove myself values.
             'uniqueCheckIgnoreIds' => [], // ignore ids.
+            'uniqueCheckIndex' => null, // (import) ImportUniqueCheckIndex. If set, siblings are checked by the index instead of 'uniqueCheckSiblings'.
+            'uniqueCheckRowKey' => null, // (import) current row's key in 'uniqueCheckIndex'.
         ], $options);
 
         $errors = [];
@@ -1063,41 +1097,26 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         foreach ($unique_columns as $unique_column) {
-            $column_keys = [];
-
             // check input data
-            $is_duplicate = collect($options['uniqueCheckSiblings'])
-                ->contains(function ($row) use ($input, $unique_column, $prefix, &$column_keys) {
-                    foreach ([1,2,3] as $key) {
-                        if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
-                            continue;
-                        }
-                        $column = null;
-                        if ($column_id == SystemColumn::PARENT_ID) {
-                            $column_name = SystemColumn::PARENT_ID;
-                        } else {
-                            $column = CustomColumn::getEloquent($column_id);
-                            if (is_null($column)) {
-                                continue;
-                            }
-                            $column_name = $prefix . $column->column_name;
-                        }
-                        // get input value
-                        $value = array_get($input, $column_name);
-                        $other = array_get($row, $column_name);
-                        if (is_null($value) && is_null($other)) {
-                            continue;
-                        }
-                        if ($value != $other) {
-                            return false;
-                        }
-                        $column_keys[] = $column ?? $column_name;
-                    }
-                    return !empty($column_keys);
-                });
+            if ($options['uniqueCheckIndex'] instanceof ImportUniqueCheckIndex) {
+                list($is_duplicate, $column_keys) = $options['uniqueCheckIndex']->findDuplicate(
+                    $this->getUniqueSiblingNames($unique_column, $prefix),
+                    $input,
+                    $options['uniqueCheckRowKey'],
+                    function ($siblings) use ($input, $unique_column, $prefix) {
+                        return $this->scanUniqueSiblings($siblings, $input, $unique_column, $prefix);
+                    },
+                    $this->getUniqueSiblingForms($unique_column, $prefix)
+                );
+            } else {
+                list($is_duplicate, $column_keys) = $this->scanUniqueSiblings($options['uniqueCheckSiblings'], $input, $unique_column, $prefix);
+            }
 
             if (!$is_duplicate) {
                 $column_keys = [];
+                // a record that keeps its values: only the same text is a duplicate, as before (another record may have
+                // the number in another spelling already, and the other columns can still be changed)
+                $unchanged = $this->keepsUniqueValues($unique_column, $input, $custom_value, $prefix);
                 $query = \DB::table(getDBTableName($this->table_name));
                 foreach ([1,2,3] as $key) {
                     if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
@@ -1134,7 +1153,14 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                             $value = json_encode(array_filter($value));
                         }
     
-                        $query->where($column->getQueryKey(), $value);
+                        // as it will be saved ("01" is 1), and as it is given (a value a plugin stored so)
+                        $key_name = $column->getQueryKey();
+                        $form = $this->uniqueForm($column, $value, $custom_value);
+                        if (!$unchanged && is_scalar($form) && strval($form) !== strval($value)) {
+                            $query->whereIn($key_name, [strval($form), strval($value)]);
+                        } else {
+                            $query->where($key_name, $value);
+                        }
     
                         $column_keys[] = $column;
                     }
@@ -1194,6 +1220,140 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             }
         }
         return $errors;
+    }
+
+    /**
+     * Whether a save gives a record the values of a unique definition it has already (the number written in another way
+     * is the same).
+     *
+     * @param array<string, mixed> $unique_column
+     * @param array<string, mixed> $input
+     */
+    protected function keepsUniqueValues($unique_column, $input, ?CustomValue $custom_value, string $prefix): bool
+    {
+        if (is_null($custom_value) || !$custom_value->exists) {
+            return false;
+        }
+        foreach ([1,2,3] as $key) {
+            if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
+                continue;
+            }
+            if ($column_id == SystemColumn::PARENT_ID) {
+                if (array_has($input, SystemColumn::PARENT_ID) && array_get($input, SystemColumn::PARENT_ID) != $custom_value->{SystemColumn::PARENT_ID}) {
+                    return false;
+                }
+                continue;
+            }
+            $column = CustomColumn::getEloquent($column_id);
+            if (is_null($column) || !array_has($input, $prefix . $column->column_name)) {
+                continue;
+            }
+            $value = array_get($input, $prefix . $column->column_name);
+            $stored = $custom_value->getValue($column->column_name, ValueType::PURE_VALUE);
+            if ($value != $stored && $this->uniqueForm($column, $value) != $this->uniqueForm($column, $stored)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Get value names (e.g. "value.code", "parent_id") of the unique definition, in the same order and
+     * with the same skipping rules as scanUniqueSiblings.
+     *
+     * @param array<string, mixed> $unique_column
+     * @param string $prefix
+     * @return array<int, string>
+     */
+    protected function getUniqueSiblingNames($unique_column, string $prefix): array
+    {
+        $names = [];
+        foreach ([1,2,3] as $key) {
+            if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
+                continue;
+            }
+            if ($column_id == SystemColumn::PARENT_ID) {
+                $names[] = SystemColumn::PARENT_ID;
+                continue;
+            }
+            $column = CustomColumn::getEloquent($column_id);
+            if (is_null($column)) {
+                continue;
+            }
+            $names[] = $prefix . $column->column_name;
+        }
+        return $names;
+    }
+
+    /**
+     * The number columns of the unique definition: value name => the form a save stores (uniqueForm).
+     *
+     * @param array<string, mixed> $unique_column
+     * @param string $prefix
+     * @return array<string, \Closure(mixed): mixed>
+     */
+    protected function getUniqueSiblingForms($unique_column, string $prefix): array
+    {
+        $forms = [];
+        foreach ([1,2,3] as $key) {
+            $column_id = array_get($unique_column, "unique{$key}");
+            $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
+            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+                $forms[$prefix . $column->column_name] = function ($value) use ($column) {
+                    return $this->uniqueForm($column, $value);
+                };
+            }
+        }
+        return $forms;
+    }
+
+    /**
+     * Scan siblings in order and find the first duplicated one, by loose comparison.
+     * $column_keys intentionally accumulates across siblings (legacy behavior, reflected in the error text).
+     *
+     * @param iterable<mixed> $siblings
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $unique_column
+     * @param string $prefix
+     * @return array{0: bool, 1: array<int, mixed>} [is duplicate, matched columns]
+     */
+    protected function scanUniqueSiblings($siblings, $input, $unique_column, string $prefix): array
+    {
+        $column_keys = [];
+
+        foreach ($siblings as $row) {
+            foreach ([1,2,3] as $key) {
+                if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
+                    continue;
+                }
+                $column = null;
+                if ($column_id == SystemColumn::PARENT_ID) {
+                    $column_name = SystemColumn::PARENT_ID;
+                } else {
+                    $column = CustomColumn::getEloquent($column_id);
+                    if (is_null($column)) {
+                        continue;
+                    }
+                    $column_name = $prefix . $column->column_name;
+                }
+                // get input value
+                $value = array_get($input, $column_name);
+                $other = array_get($row, $column_name);
+                if (is_null($value) && is_null($other)) {
+                    continue;
+                }
+                if ($value != $other && (is_null($column) || $this->uniqueForm($column, $value) != $this->uniqueForm($column, $other))) {
+                    continue 2;
+                }
+                $column_keys[] = $column ?? $column_name;
+            }
+
+            if (!empty($column_keys)) {
+                return [true, $column_keys];
+            }
+        }
+
+        return [false, $column_keys];
     }
 
     /**
