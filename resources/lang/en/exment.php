@@ -5320,6 +5320,7 @@ If it was not you, change your password and tell the administrators.",
                 'permission_not_exists' => 'Permission "%s" does not exist.',
                 'user_org_not_exists' => 'The specified %s does not exist.',
                 'id_of_file_not_used' => ':count record(s) were found by the key and updated. The ID and SUUID in the file were not used.',
+                'child_of_other_parent' => 'This child row belongs to another parent. Leave its ID column empty to add it as a new child row.',
             ],
         ],
         'sendmail' => [

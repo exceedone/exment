@@ -57,6 +57,20 @@ class DefaultTableProvider extends ProviderBase
     protected $idsOfRecords = [];
 
     /**
+     * The records that have another ID in the file: a file of another site.
+     *
+     * @var array<int, true>
+     */
+    protected $otherIds = [];
+
+    /**
+     * The IDs in the file of the new records (not found by their key).
+     *
+     * @var array<int|string, true>
+     */
+    protected $newIds = [];
+
+    /**
      * How many rows were found by their key and had another ID or SUUID in the file.
      *
      * @var int
@@ -176,16 +190,20 @@ class DefaultTableProvider extends ProviderBase
      */
     protected function keepIdOfRecord(array $data, $model): array
     {
+        $id = array_get($data, 'id');
+        if (!$model->exists && $this->primary_key != 'id' && !is_nullorempty($id)) {
+            $this->newIds[static::idKey($id)] = true;
+        }
         if (!$model->exists || $this->primary_key == 'id') {
             return $data;
         }
 
-        $id = array_get($data, 'id');
         $suuid = array_get($data, 'suuid');
         $otherId = !is_nullorempty($id) && !(is_numeric($id) && $id == $model->id);
         $otherSuuid = !is_nullorempty($suuid) && strval($suuid) !== strval($model->suuid);
         if ($otherId) {
             $this->idsOfRecords[static::idKey($id)] = intval($model->id);
+            $this->otherIds[intval($model->id)] = true;
             $data['id'] = $model->id;
         }
         if ($otherSuuid) {
@@ -215,6 +233,26 @@ class DefaultTableProvider extends ProviderBase
     public function idOfRecord($id)
     {
         return is_scalar($id) ? ($this->idsOfRecords[static::idKey($id)] ?? $id) : $id;
+    }
+
+    /**
+     * Whether the row with this ID in the file makes a new record.
+     *
+     * @param mixed $id
+     */
+    public function isNewId($id): bool
+    {
+        return is_scalar($id) && isset($this->newIds[static::idKey($id)]);
+    }
+
+    /**
+     * Whether the record has another ID in the file.
+     *
+     * @param mixed $id the ID of the record
+     */
+    public function hasOtherIdInFile($id): bool
+    {
+        return isset($this->otherIds[intval($id)]);
     }
 
     public function getOtherIdCount(): int

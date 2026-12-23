@@ -219,15 +219,16 @@ class CustomTableAction implements ActionInterface
         $parent_provider = $sheets[$this->custom_table->table_name]['provider'] ?? null;
         foreach (array_keys($sheets) as $table_name) {
             $provider = $sheets[$table_name]['provider'];
-            $dataObject = $this->pointToRecords($sheets[$table_name]['dataObject'], $table_name, $parent_provider, $sheets[$table_name]['setting']);
+            $dataObject = $this->pointToRecords($sheets[$table_name]['dataObject'], $table_name, $parent_provider, $sheets[$table_name]['setting'], $child_errors);
             // the rows of a sheet are not kept longer than they are needed
             unset($sheets[$table_name]);
 
             // validate data
             list($data_import, $error_data) = $provider->validateImportData($dataObject);
+            $error_data = array_merge($child_errors, $error_data ?? []);
 
             // if has error data, return error data
-            if (is_array($error_data) && count($error_data) > 0) {
+            if (count($error_data) > 0) {
                 return response([
                     'result' => false,
                     'toastr' => exmtrans('common.message.import_error'),
@@ -280,27 +281,35 @@ class CustomTableAction implements ActionInterface
      * @param string $table_name
      * @param mixed $parent_provider
      * @param array<mixed> $setting
+     * @param array<int, string>|null $errors the child rows that belong to another parent
      * @return array<int, mixed>
      */
-    protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting)
+    protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting, &$errors = null)
     {
-        if (!($parent_provider instanceof Import\DefaultTableProvider)
-            || $parent_provider->getOtherIdCount() === 0
-            || $table_name == $this->custom_table->table_name) {
+        $errors = [];
+        if (!($parent_provider instanceof Import\DefaultTableProvider) || $table_name == $this->custom_table->table_name) {
             return $dataObject;
         }
-        foreach ($setting as $item) {
-            if (array_get($item, 'column_name') == Define::PARENT_ID_NAME && !is_nullorempty(array_get($item, 'target_column_name'))) {
-                return $dataObject;
-            }
-        }
+        $byId = count(array_filter($setting, function ($item) {
+            return array_get($item, 'column_name') == Define::PARENT_ID_NAME && !is_nullorempty(array_get($item, 'target_column_name'));
+        })) === 0;
 
-        foreach ($dataObject as &$row) {
+        foreach ($dataObject as $line_no => &$row) {
             // a sheet of n:n relations has no parent_type
-            if (!isset($row['data']['parent_id']) || ($row['data']['parent_type'] ?? $this->custom_table->table_name) != $this->custom_table->table_name) {
+            if (!array_key_exists('parent_id', $row['data']) || ($row['data']['parent_type'] ?? $this->custom_table->table_name) != $this->custom_table->table_name) {
                 continue;
             }
-            $row['data']['parent_id'] = $parent_provider->idOfRecord($row['data']['parent_id']);
+            $id = $row['data']['parent_id'];
+            $new = $byId && $parent_provider->isNewId($id);
+            $row['data']['parent_id'] = $id = $byId ? $parent_provider->idOfRecord($id) : $id;
+
+            // the file of another site has the child IDs of that site: this one found the child row of another parent. In a
+            // file of the same site the row is moved
+            $child = $row['model'] ?? null;
+            if (isset($child) && $child->exists && ($new || ($child->parent_id != $id
+                && ($parent_provider->hasOtherIdInFile($child->parent_id) || $parent_provider->hasOtherIdInFile($id))))) {
+                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $line_no + 1, exmtrans('custom_value.import.message.child_of_other_parent'));
+            }
         }
         unset($row);
         return $dataObject;

@@ -149,6 +149,19 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         return $result['toastr'];
     }
 
+    /**
+     * @param array<string, array<int, array<int, mixed>>> $sheets
+     * @return string the error of the answer
+     */
+    private function importError(array $sheets): string
+    {
+        System::clearRequestSession();
+        $result = (new CustomTableAction(['custom_table' => $this->main, 'primary_key' => 'value.code']))->import(array_map(fn ($rows) => $this->sheet($rows), $sheets));
+        $this->assertInstanceOf(Response::class, $result);
+        $this->assertSame(400, $result->getStatusCode());
+        return strval(json_decode(strval($result->getContent()), true)['errors']['import_error_message']['message'] ?? '');
+    }
+
     private function notUsed(int $count): string
     {
         return exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $count]);
@@ -252,6 +265,46 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
             Define::SETTING_SHEET_NAME => [['table_name', 'column_name', 'target_column_name'], [$this->child->table_name, 'parent_id', 'code']],
         ]);
         $this->assertEquals(['of A' => $a, 'of B' => $b], $this->parents(), $kind);
+    }
+
+    /** A child row found by its ID that belongs to another parent: moved in a file of the same site, an error in one of another site. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testAChildRowOfAnotherParent(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $b = $this->add($this->main, ['code' => 'B', 'name' => 'second']);
+        $ofA = $this->add($this->child, ['label' => 'of A'], $a);
+        $ofB = $this->add($this->child, ['label' => 'of B'], $b);
+        $type = $this->main->table_name;
+        $main = fn ($idOfA, $idOfB) => [['id', 'value.code', 'value.name'], [$idOfA, 'A', 'changed'], [$idOfB, 'B', 'changed']];
+        $child = fn ($id, $parent) => [['id', 'parent_id', 'parent_type', 'value.label'], [$id, $parent, $type, 'changed']];
+        $code = [['table_name', 'column_name', 'target_column_name'], [$this->child->table_name, 'parent_id', 'code']];
+
+        $refused = [
+            'another site, the ID is of the child row of B' => [$main($b, $a), $child($ofB, $b), []],
+            'only the present parent has another ID' => [$main($a + 900, $b), $child($ofA, $b), []],
+            'only the parent of the file has another ID' => [$main($a + 900, $b), $child($ofB, $a + 900), []],
+            'the parent by its code' => [$main($a + 900, $b), $child($ofB, 'A'), [Define::SETTING_SHEET_NAME => $code]],
+            'a new parent whose ID is taken' => [[['id', 'value.code', 'value.name'], [$b, 'N', 'new']], $child($ofA, $b), []],
+            'a new parent with a free ID' => [[['id', 'value.code', 'value.name'], [$b + 700, 'N', 'new']], $child($ofA, $b + 700), []],
+            'a new parent, and the ID is that of the present one' => [[['id', 'value.code', 'value.name'], [$a, 'N', 'new']], $child($ofA, $a), []],
+        ];
+        $before = [$this->records(), $this->parents()];
+        foreach ($refused as $case => [$parents, $rows, $setting]) {
+            $error = $this->importError([$type => $parents, $this->child->table_name => $rows] + $setting);
+            $this->assertStringContainsString(exmtrans('custom_value.import.message.child_of_other_parent'), $error, "$kind, $case");
+            $this->assertSame($before, [$this->records(), $this->parents()], "$kind, $case: nothing is saved");
+        }
+
+        // the same parent, in a file of another site
+        $this->import([$type => $main($a + 900, $b), $this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], [$ofA, $a + 900, $type, 'of A, changed']]]);
+        $this->assertSame(['of A, changed' => $a, 'of B' => $b], $this->parents(), $kind);
+        // a file of the same site moves the row
+        $this->import([$type => $main($a, $b), $this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], [$ofA, $b, $type, 'moved']]]);
+        $this->assertSame(['moved' => $b, 'of B' => $b], $this->parents(), $kind);
+        $this->import([$type => $main('', ''), $this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], [$ofA, 'A', $type, 'moved back']], Define::SETTING_SHEET_NAME => $code]);
+        $this->assertSame(['moved back' => $a, 'of B' => $b], $this->parents(), $kind);
     }
 
     /** Nothing found by the key: a new record, with the ID of the file. */

@@ -5289,6 +5289,7 @@ IP 주소: :ip
                 'permission_not_exists' => '권한 "%s"이(가) 존재하지 않습니다.',
                 'user_org_not_exists' => '지정한 %s이(가) 존재하지 않습니다.',
                 'id_of_file_not_used' => ':count건은 ID와 SUUID 열을 사용하지 않고 키로 찾은 데이터를 업데이트했습니다.',
+                'child_of_other_parent' => '이 하위 데이터는 다른 상위 데이터에 속합니다. ID 열을 비우면 새 하위 데이터로 추가됩니다.',
             ],
         ],
         'sendmail' => [

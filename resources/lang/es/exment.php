@@ -5289,6 +5289,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
                 'permission_not_exists' => 'El permiso "%s" no existe.',
                 'user_org_not_exists' => 'No existe el/la %s especificado/a.',
                 'id_of_file_not_used' => 'Se encontraron por la clave y se actualizaron :count registros. No se usaron el ID ni el SUUID del archivo.',
+                'child_of_other_parent' => 'Esta fila de detalle pertenece a otro registro principal. Deje vacía su columna de ID para agregarla como fila nueva.',
             ],
         ],
         'sendmail' => [
