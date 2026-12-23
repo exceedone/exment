@@ -5804,7 +5804,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'error_info' => 'Thông tin lỗi: ',
             'success_message' => '. Hoàn tất. Tệp: %s Số lượng: %s',
             'error_table' => 'Không tìm thấy bảng đối tượng %s.',
-            'stopped' => 'Việc nhập đã dừng ở dòng %s. Số dòng đã lưu trước đó:%s',
+            'stopped' => 'Việc nhập đã dừng ở dòng %s của tệp (tính cả 2 dòng tiêu đề). Số dòng đã lưu trước đó: %s. Trước khi nhập lại, hãy bỏ các dòng đã lưu khỏi tệp: ví dụ, các dòng có khóa chính trống (thường là ID) có thể bị thêm hai lần.',
             'not_all' => 'Có dòng chưa được lưu. Đã lưu:%s Chưa lưu:%s Các dòng chưa lưu:%s',
             'error_info_ex' => 'Đã xảy ra lỗi trong quá trình xử lý. Đã có dữ liệu được nhập.%s',
         ],

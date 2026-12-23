@@ -5804,7 +5804,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'error_info' => 'Fehlerinformationen: ',
             'success_message' => '. Abgeschlossen. Datei:%s Anzahl:%s',
             'error_table' => 'Die Zieltabelle %s wurde nicht gefunden.',
-            'stopped' => 'Der Import wurde in Zeile %s abgebrochen. Davor gespeichert:%s',
+            'stopped' => 'Der Import wurde in Zeile %s der Datei abgebrochen (die 2 Kopfzeilen mitgezählt). Davor gespeichert: %s. Entfernen Sie die gespeicherten Zeilen aus der Datei, bevor Sie sie erneut importieren: Zeilen mit leerem Primärschlüssel (meist die ID) zum Beispiel können doppelt angelegt werden.',
             'not_all' => 'Nicht alle Zeilen wurden gespeichert. Gespeichert:%s Nicht gespeichert:%s Nicht gespeicherte Zeilen:%s',
             'error_info_ex' => 'Während der Verarbeitung ist ein Fehler aufgetreten. Einige Daten wurden bereits importiert.%s',
         ],
