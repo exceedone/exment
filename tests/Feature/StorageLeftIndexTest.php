@@ -270,7 +270,7 @@ class StorageLeftIndexTest extends FeatureTestBase
         DB::statement("alter table `$db` add index `index_$column` (deleted_at, `$column`), add unique index `mine` (suuid, id), add index `mine_2` (deleted_at, `$other`, id),"
             . ' add index `index_pcol_0123456789abcdef0123` (deleted_at, id)');
         $stay = ["index_$column", 'mine', 'mine_2', "index_$other"];
-        $expression = DB::connection()->getDriverName() === 'mysql' && !DB::connection()->getSchemaBuilder()->isMariaDB();
+        $expression = PhysicalSchemaManager::driverFamily() === 'mysql';
         if ($expression) {
             DB::statement("alter table `$db` add index `index_pcol_aaaaaaaaaaaaaaaaaaaa` ((lower(suuid)), id), add index `index_column_bbbbbbbbbbbbbbbbbbbb` (deleted_at, (upper(suuid)))");
             array_push($stay, 'index_pcol_aaaaaaaaaaaaaaaaaaaa', 'index_column_bbbbbbbbbbbbbbbbbbbb');
