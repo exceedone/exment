@@ -4016,30 +4016,6 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/ImportSelectTablePreloadTest.php
 
 		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$dataAndModel with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$dataObjects with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) has parameter \$validate_columns with no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
-
-		-
-			message: '#^Method Exceedone\\Exment\\Services\\DataImportExport\\Providers\\Import\\DefaultTableProvider@anonymous/vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest\.php\:99\:\:validateDataRow\(\) return type has no value type specified in iterable type array\.$#'
-			identifier: missingType.iterableValue
-			count: 1
-			path: vendor/exceedone/exment/tests/Unit/ImportStep2CompatibilityTest.php
-
-		-
 			message: '#^Method Exceedone\\Exment\\Tests\\Unit\\ImportStep2CompatibilityTest\:\:normalize\(\) has no return type specified\.$#'
 			identifier: missingType.return
 			count: 1

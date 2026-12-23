@@ -97,6 +97,13 @@ class ImportStep2CompatibilityTest extends UnitTestBase
 
         // the pre-Step-2 per-row rule build: the descriptors stay null for every row
         return new class($args) extends DefaultTableProvider {
+            /**
+             * @param mixed $line_no
+             * @param array<mixed> $dataAndModel
+             * @param array<mixed> $validate_columns
+             * @param array<mixed> $dataObjects
+             * @return array<mixed>|true
+             */
             public function validateDataRow($line_no, $dataAndModel, $validate_columns, $dataObjects)
             {
                 $this->validationDescriptors = null;
