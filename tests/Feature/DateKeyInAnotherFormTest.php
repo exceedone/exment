@@ -73,8 +73,9 @@ class DateKeyInAnotherFormTest extends ApiTestBase
     /** @return array<int, string> id => the date stored, of the records of these days */
     protected function stored(CustomTable $table): array
     {
-        return DB::table(getDBTableName($table))->whereIn('value->date', ['2031-01-12', '2031/01/12', '2031-1-12'])->orderBy('id')->get()
-            ->mapWithKeys(fn ($row) => [intval($row->id) => json_decode($row->value, true)['date']])->all();
+        // through the model: a table with typed columns only has no date in its JSON
+        return $table->getValueModel()->query()->whereIn('value->date', ['2031-01-12', '2031/01/12', '2031-1-12'])->orderBy('id')->get()
+            ->mapWithKeys(fn ($row) => [intval($row->id) => $row->value['date']])->all();
     }
 
     public function testAnImportFindsTheRecordOfTheDate(): void
