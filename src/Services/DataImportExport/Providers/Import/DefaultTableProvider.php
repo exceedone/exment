@@ -173,7 +173,7 @@ class DefaultTableProvider extends ProviderBase
             $model->saved_notify(false);
             $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
-            $results[] = ['data' => $value_custom, 'model' => $model];
+            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1];
         }
 
         return $results;
