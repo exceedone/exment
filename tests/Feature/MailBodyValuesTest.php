@@ -282,7 +282,7 @@ class MailBodyValuesTest extends FeatureTestBase
         config(['mail.default' => 'array', 'queue.default' => 'sync', 'mail.from.address' => 'exment-from@example.com']);
         Notification::swap(new \Illuminate\Notifications\ChannelManager(app()));
         $mails = [];
-        \Event::listen(\Illuminate\Mail\Events\MessageSending::class, function ($event) use (&$mails) {
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, function ($event) use (&$mails) {
             $mails[] = $event->message;
             return false;
         });
