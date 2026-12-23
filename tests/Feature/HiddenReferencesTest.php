@@ -284,7 +284,7 @@ class HiddenReferencesTest extends FeatureTestBase
             CustomOperationColumn::create(['custom_operation_id' => $operation->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $table->id,
                 'view_column_target_id' => $column->id, 'operation_column_type' => $type, 'update_value_text' => $value, 'options' => ['operation_update_type' => 'default']]);
             $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
-            return CustomOperation::findOrFail($operation->id);
+            return CustomOperation::query()->where('id', $operation->id)->firstOrFail();
         };
         $input = $button(CopyColumnType::INPUT, null);
         $dialog = fn ($id): string => strval($this->get(admin_url("data/{$table->table_name}/operationModal") . '?' . http_build_query(['suuid' => $input->suuid, 'id' => $id]),
