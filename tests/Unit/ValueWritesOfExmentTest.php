@@ -18,6 +18,7 @@ class ValueWritesOfExmentTest extends UnitTestBase
         'Services/DataMaintenance/AttachmentCleanup.php' => ['StorageBulkWrite::run(', 1],
         'Services/Encryption/ColumnConverter.php' => ['StorageBulkWrite::run(', 2],
         'Services/SafetyCheck/SafetyCheckSender.php' => ['StorageBulkWrite::run(', 1],
+        'Services/Storage/LateRows.php' => ['StorageBulkWrite::run(', 2],
         'Services/Storage/ShadowCopyRunner.php' => ['ValuePath::asItIs(', 1],
         'Services/Storage/StorageCellRepair.php' => ['ValuePath::asItIs(', 1],
     ];
