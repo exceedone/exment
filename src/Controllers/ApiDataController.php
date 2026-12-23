@@ -24,6 +24,8 @@ use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Grid\Tools\GridInlineEditor;
 use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
+use Exceedone\Exment\Services\Storage\PhysicalColumnType;
+use Exceedone\Exment\Services\Storage\PhysicalQueryRouting;
 use Exceedone\Exment\Services\UserTimezone;
 use Carbon\Carbon;
 use Validator;
@@ -1765,8 +1767,12 @@ class ApiDataController extends AdminControllerTableBase
                 // a number column with its numeric index column, or its typed column on a table reading them: in
                 // the order of the numbers (9, 10, 89, 100), not of the text (10, 100, 89, 9)
                 $numeric = NumericIndexColumn::numberKey($column);
-                // a long text by the column it is sorted by
-                $column_name = $numeric ?? \Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortKey($column) ?? ColumnQueryKey::index($column)->expression();
+                // a long text by the column it is sorted by; a date or a time of a table reading its typed columns by the
+                // typed one, as a list sorts it: the same order as the text of the index column, and a smaller sort
+                $column_name = $numeric ?? \Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortKey($column)
+                    ?? (in_array(PhysicalColumnType::of($column), [PhysicalColumnType::DATE, PhysicalColumnType::DATETIME, PhysicalColumnType::TIME], true)
+                        ? PhysicalQueryRouting::typedKeyFor($column, CustomColumn::QUERY_PURPOSE_SORT) : null)
+                    ?? ColumnQueryKey::index($column)->expression();
             }
             // @phpstan-ignore-next-line
             $orderby_list[] = [$column_name, count($values) > 1 ? $values[1] : 'asc', $numeric !== null];
