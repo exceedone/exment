@@ -281,7 +281,7 @@ class HiddenReferencesTest extends FeatureTestBase
                 'options' => ['condition_join' => 'and', 'active_flg' => 1]]);
             $column = CustomColumn::getEloquent('many', $table);
             $this->assertInstanceOf(CustomColumn::class, $column);
-            CustomOperationColumn::create(['custom_operation_id' => $operation->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $table->id,
+            CustomOperationColumn::create(['custom_operation_id' => $operation->id, 'view_column_type' => ConditionType::COLUMN,
                 'view_column_target_id' => $column->id, 'operation_column_type' => $type, 'update_value_text' => $value, 'options' => ['operation_update_type' => 'default']]);
             $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
             return CustomOperation::query()->where('id', $operation->id)->firstOrFail();
