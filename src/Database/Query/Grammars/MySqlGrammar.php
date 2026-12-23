@@ -177,7 +177,7 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
         $index = $this->wrap($column);
         if (count(array_filter(is_list($values) ? toArray($values) : [$values], [WideCharacters::class, 'has'])) > 0) {
             // the index column holds "?" for an emoji: the value itself
-            $index = WideCharacters::exact($this, $column, $builder instanceof \Illuminate\Database\Eloquent\Builder ? $builder->getQuery() : $builder) ?? $index;
+            $index = WideCharacters::exact($this, $column, $builder) ?? $index;
         }
 
         if ($isNot) {

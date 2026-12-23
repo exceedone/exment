@@ -126,10 +126,12 @@ final class WideCharacters
      * any other key, and for a key without its table when $query does not say which one it is (tableIn()).
      *
      * @param mixed $key
+     * @param mixed $query the query, also of a model
      */
-    public static function exact(Grammar $grammar, $key, ?Builder $query = null): ?string
+    public static function exact(Grammar $grammar, $key, $query = null): ?string
     {
-        $names = static::names($grammar, $key, $query);
+        $query = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getQuery() : $query;
+        $names = static::names($grammar, $key, $query instanceof Builder ? $query : null);
         return $names === null ? null : $names[1] . ' collate ' . PhysicalTextSearch::BINARY_COLLATION;
     }
 

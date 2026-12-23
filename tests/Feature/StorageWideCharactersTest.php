@@ -134,6 +134,7 @@ class StorageWideCharactersTest extends FeatureTestBase
             $this->assertEquals($expected, $query()->whereIn($key, [$value, '😂'])->pluck('id')->all(), "in $value");
             // the column of the joined table, and a key in an expression
             $this->assertEquals($expected, $query()->where($otherKey, $value)->pluck('id')->all(), "joined = $value");
+            // @phpstan-ignore argument.type (the name of a column, quoted)
             $this->assertEquals($expected, $query()->where(DB::raw("`$key`"), $value)->pluck('id')->all(), "raw = $value");
             // a closure: its builder knows the "from" only
             $this->assertEquals($expected, $query()->where(fn ($q) => $q->where($key, $value)->orWhere($key, '😂'))->pluck('id')->all(), "closure = $value");
@@ -143,7 +144,7 @@ class StorageWideCharactersTest extends FeatureTestBase
             // another name of the table
             $this->assertEquals($expected, DB::table("$from as a")->join("$joined as b", 'b.id', '=', 'a.id')->where($key, $value)->where($otherKey, $value)->pluck('a.id')->all(), "alias = $value");
         }
-        $this->assertEquals([$first], $query()->whereInArrayString($marks, [\ExmentDB::isUseUnicodeMultipleColumn() ? json_list_item('😀') : '😀'])->pluck('id')->all(), 'a list');
+        $this->assertEquals([$first], $table->getValueQuery()->join($joined, "$joined.id", '=', "$from.id")->whereInArrayString($marks, [\ExmentDB::isUseUnicodeMultipleColumn() ? json_list_item('😀') : '😀'])->pluck("$from.id")->all(), 'a list');
         // a "?" in a closure on the column of the joined table: the closure does not know that table, the condition of before
         $this->assertContainsEquals($first + 9, $query()->where(fn ($q) => $q->where($otherKey, 'q?'))->pluck('id')->all());
         $this->assertEquals([$first + 9], DB::table($from)->whereExists(fn ($q) => $q->selectRaw('1')->from($joined)->whereColumn("$joined.id", "$from.id")->where($otherKey, 'q?'))->pluck('id')->all());
@@ -170,6 +171,7 @@ class StorageWideCharactersTest extends FeatureTestBase
             'from' => fn (string $k) => DB::query()->fromSub(clone $inner, 'sub')->where($k, 'q?'),
             'from, the name of the table' => fn (string $k) => DB::query()->fromSub(clone $inner, $from)->where($k, 'q?'),
             'in a closure' => fn (string $k) => DB::query()->fromSub(clone $inner, 'sub')->where(fn ($q) => $q->where($k, 'q?')->orWhereIn($k, ['q?', 'Abc'])),
+            // @phpstan-ignore argument.type (names of columns, quoted)
             'an expression' => fn (string $k) => DB::query()->from(DB::raw("(select id, `$key` from `$from`) as sub"))->where($k, 'q?'),
         ];
         foreach ($queries as $what => $query) {
