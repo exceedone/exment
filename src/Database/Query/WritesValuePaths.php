@@ -22,30 +22,115 @@ trait WritesValuePaths
      */
     public function update(array $values)
     {
+        $this->namesColumnsOfNow();
         if (!$this->writesValue($values)) {
-            return parent::update($values);
+            return (int)$this->underLocks($this->valueTables(false, $this->sqlIn($values)), fn () => parent::update($values));
         }
-        return $this->forTheStateOfNow(fn () => $this->updateOfValue($values));
+        return (int)$this->underLocks($this->valueTables(true, $this->sqlIn($values)), fn () => $this->updateOfValue($values));
     }
 
     /**
-     * A process that did not know yet that the table was converted makes the write for the state of before, which is refused
-     * under the lock. It is made once more, for the state of now.
+     * @param mixed $id
+     * @return int
+     */
+    public function delete($id = null)
+    {
+        $this->namesColumnsOfNow();
+        return (int)$this->underLocks($this->valueTables(false), fn () => parent::delete($id));
+    }
+
+    /**
+     * A write under the shared locks of the state of every table whose values it names (ValuePath::underLocks). A process that
+     * did not know yet that one of them was converted made the write for the state of before: it is made once more for the
+     * state of now. The write of a save is under the lock of the save.
      *
      * @template T
+     * @param array<int, string> $tables
      * @param \Closure(): T $write
      * @return T
      */
-    private function forTheStateOfNow(\Closure $write)
+    private function underLocks(array $tables, \Closure $write)
     {
-        try {
-            return $write();
-        } catch (\Exceedone\Exment\Exceptions\StorageJustConvertedException $ex) {
-            if (!is_string($this->from) || !TableStorage::learnNow($this->from)) {
-                throw $ex;
-            }
+        if (count($tables) === 0 || $this->ofSave || $this->connection !== \Illuminate\Support\Facades\DB::connection()) {
             return $write();
         }
+        for ($try = 0; ; $try++) {
+            try {
+                return ValuePath::underLocks($tables, $write);
+            } catch (\Exceedone\Exment\Exceptions\StorageJustConvertedException $ex) {
+                // each time one more table is known as it is now
+                if ($try >= count($tables) || !TableStorage::learnNow($ex->dbTableName() ?? strval($tables[0]))) {
+                    throw $ex;
+                }
+            } catch (\Throwable $ex) {
+                // a column was added to the table between the look and the write (1412, MySQL and MariaDB): the transaction was
+                // only the one of this write, so it can be made again
+                if ($try >= 3 || !($ex instanceof \Illuminate\Database\QueryException) || intval($ex->errorInfo[1] ?? 0) !== 1412 || $this->connection->transactionLevel() > 0) {
+                    throw $ex;
+                }
+            }
+        }
+    }
+
+    /**
+     * The value tables a write has to lock: none when it is found by its id and writes no value (the delete of a record).
+     *
+     * @param bool $writesValue
+     * @param string $sql what else is in the statement (the SELECT of an INSERT, an expression)
+     * @return array<int, string>
+     */
+    private function valueTables(bool $writesValue, string $sql = ''): array
+    {
+        if (!is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
+            return $sql === '' ? [] : self::namesIn($sql);
+        }
+        $own = preg_split('/\s/u', $this->from)[0] ?? $this->from;
+        if ($sql === '' && empty($this->joins) && self::areSimple($this->wheres)) {
+            return $writesValue ? [$own] : [];
+        }
+        return array_values(array_unique(array_merge([$own], self::namesIn($this->toSql() . ' ' . $sql))));
+    }
+
+    /** @return array<int, string> */
+    private static function namesIn(string $sql): array
+    {
+        return preg_match_all('/\bexm__\w+/u', $sql, $m) > 0 ? array_values(array_unique($m[0])) : [];
+    }
+
+    /**
+     * Whether conditions name neither a value nor another query.
+     *
+     * @param array<int, array<string, mixed>> $wheres
+     */
+    private static function areSimple(array $wheres): bool
+    {
+        foreach ($wheres as $where) {
+            $column = $where['column'] ?? null;
+            if (!in_array($where['type'] ?? '', ['Basic', 'In', 'NotIn', 'InRaw', 'NotInRaw', 'Null', 'NotNull', 'between'], true) || !is_string($column)
+                || preg_match('/value|' . PhysicalNaming::VIRTUAL_PREFIX . '|' . PhysicalNaming::STAGING_PREFIX . '/u', $column) === 1
+                || ($where['value'] ?? null) instanceof \Illuminate\Contracts\Database\Query\Expression) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The SQL written in the values of an update.
+     *
+     * @param array<mixed> $values
+     */
+    private function sqlIn(array $values): string
+    {
+        $sql = '';
+        foreach ($values as $value) {
+            if ($value instanceof \Illuminate\Contracts\Database\Query\Expression) {
+                $sql .= ' ' . strval($value->getValue($this->getGrammar()));
+            } elseif ($value instanceof \Illuminate\Database\Query\Builder || $value instanceof \Illuminate\Database\Eloquent\Builder) {
+                $sql .= ' ' . $value->toSql();
+            }
+        }
+        return trim($sql);
     }
 
     /**
@@ -82,8 +167,14 @@ trait WritesValuePaths
     public function insertUsing(array $columns, $query)
     {
         $columns = array_map(fn ($name) => is_string($name) ? PhysicalTextSearch::columnName($name) : $name, $columns);
-        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
-        return parent::insertUsing($columns, $query);
+        if ($query instanceof \Closure) {
+            $query($query = $this->forSubQuery());
+        }
+        $names = $this->valueTables(true, is_string($query) ? $query : $query->toSql());
+        return (int)$this->underLocks($names, function () use ($columns, $query) {
+            ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+            return parent::insertUsing($columns, $query);
+        });
     }
 
     /**
@@ -94,8 +185,14 @@ trait WritesValuePaths
     public function insertOrIgnoreUsing(array $columns, $query)
     {
         $columns = array_map(fn ($name) => is_string($name) ? PhysicalTextSearch::columnName($name) : $name, $columns);
-        ValuePath::assertNoValue($this, $columns, 'an insert of a query');
-        return parent::insertOrIgnoreUsing($columns, $query);
+        if ($query instanceof \Closure) {
+            $query($query = $this->forSubQuery());
+        }
+        $names = $this->valueTables(true, is_string($query) ? $query : $query->toSql());
+        return (int)$this->underLocks($names, function () use ($columns, $query) {
+            ValuePath::assertNoValue($this, $columns, 'an insert of a query');
+            return parent::insertOrIgnoreUsing($columns, $query);
+        });
     }
 
     /**
@@ -141,9 +238,12 @@ trait WritesValuePaths
         $uniqueBy = array_map(fn ($name) => PhysicalTextSearch::columnName(strval($name)), (array)$uniqueBy);
         $update = $update === null ? null : self::columnNames(array_map(fn ($name) => is_string($name) && str_contains($name, PhysicalNaming::STAGING_PREFIX) ? PhysicalTextSearch::columnName($name) : $name, $update));
         $first = reset($values);
-        ValuePath::assertNoValue($this, array_merge(array_keys(is_array($first) ? $first : $values), array_values($update ?? []), array_keys($update ?? [])), 'an upsert');
-        /** @phpstan-ignore argument.type (the arguments of the caller) */
-        return parent::upsert($values, $uniqueBy, $update);
+        $named = array_merge(array_keys(is_array($first) ? $first : $values), array_values($update ?? []), array_keys($update ?? []));
+        return (int)$this->underLocks(in_array('value', $named, true) ? $this->valueTables(true) : [], function () use ($named, $values, $uniqueBy, $update) {
+            ValuePath::assertNoValue($this, $named, 'an upsert');
+            /** @phpstan-ignore argument.type (the arguments of the caller) */
+            return parent::upsert($values, $uniqueBy, $update);
+        });
     }
 
     /**
@@ -156,7 +256,9 @@ trait WritesValuePaths
         if (!is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
             return $insert($values);
         }
-        return $this->forTheStateOfNow(fn () => $this->insertOfValue($values, $insert));
+        $first = is_array(reset($values)) ? reset($values) : $values;
+        $names = count(preg_grep('/(?:^|\.)value$|' . PhysicalNaming::STAGING_PREFIX . '/u', array_map('strval', array_keys($first))) ?: []) > 0 ? [$this->from] : [];
+        return $this->underLocks($names, fn () => $this->insertOfValue($values, $insert));
     }
 
     /**

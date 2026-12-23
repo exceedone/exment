@@ -167,6 +167,19 @@ class AdminNotices
             ];
         }
 
+        // converted tables with rows that say something else in their JSON (Services\Storage\LateRows): once per table and count
+        foreach (\Exceedone\Exment\Services\Storage\LateRows::left() as $id => $left) {
+            $table = \Exceedone\Exment\Model\CustomTable::getEloquent($id);
+            if ($table instanceof \Exceedone\Exment\Model\CustomTable) {
+                $notices["late_rows:$id:" . $left['count'] . ($left['failed'] > 0 ? ':' . $left['failed'] : '')] = [
+                    'subject' => strval(exmtrans('storage_conversion.late_rows_subject', ['table' => strval($table->table_view_name)])),
+                    'body' => implode("\n\n", \Exceedone\Exment\Services\Storage\LateRows::texts($left))
+                        . "\n\n" . admin_url('storage_conversion/' . $id),
+                    'mail' => false,
+                ];
+            }
+        }
+
         $features = static::newFeatures();
         if (count($features) > 0) {
             sort($features);

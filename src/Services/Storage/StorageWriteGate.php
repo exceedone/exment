@@ -46,6 +46,11 @@ final class StorageWriteGate
      * model unless it was converted, and only a site where the conversion is available converts
      * (and clears that cache). A site where it was converted and then became unavailable has a
      * table that is not JSON, and keeps the gate.
+     *
+     * A process that began before the conversion was switched on goes on without the lock until it sees that the table is
+     * being prepared (TableStorage::lookWhenDue(), every 2 seconds; the first step after that waits longer). In a transaction
+     * it may never see it, and its rows are written when it ends: one that is open for longer than that takes the lock, once
+     * for each table.
      */
     public static function skipsGate(CustomTable $table): bool
     {
@@ -53,7 +58,15 @@ final class StorageWriteGate
             return false;
         }
         $storage = TableStorage::fromModel($table);
-        return $storage->mode() === StorageMode::JSON && $storage->state() === StorageState::JSON;
+        if ($storage->mode() !== StorageMode::JSON || $storage->state() !== StorageState::JSON) {
+            return false;
+        }
+        $seconds = TableStorage::lookSeconds();
+        if ($seconds > 0 && static::$transactionBegan !== null && DB::transactionLevel() > 0 && hrtime(true) / 1e9 - static::$transactionBegan >= $seconds) {
+            $storage = static::lockOnce($table);
+            return $storage === null || $storage->isJson();
+        }
+        return true;
     }
 
     /**
@@ -63,6 +76,7 @@ final class StorageWriteGate
      */
     public static function lock(CustomTable $table): ?TableStorage
     {
+        static::assertNotRefused();
         $id = (int)$table->id;
         if (static::$kept === null) {
             return TableStorage::lockedForWrite($id);
@@ -88,11 +102,12 @@ final class StorageWriteGate
     private static $kept = null;
 
     /**
-     * Whether somebody wants to know that a transaction ended: keepLocks() or a save (holding()) runs.
+     * Whether somebody wants to know that a transaction ended: keepLocks() or a save (holding()) runs, or a table was locked
+     * once for the transaction (lockOnce()).
      */
     public static function keepsLocks(): bool
     {
-        return static::$kept !== null || static::$holding > 0;
+        return static::$kept !== null || static::$holding > 0 || count(static::$once) > 0;
     }
 
     /**
@@ -121,9 +136,81 @@ final class StorageWriteGate
     public static function forgetLocks(): void
     {
         static::$ended++;
+        static::$once = [];
         if (static::$kept !== null) {
             static::$kept = [];
         }
+    }
+
+    /** @var float|null when the open transaction began (hrtime(), seconds) */
+    private static $transactionBegan = null;
+
+    public static function transactionBegan(?float $at): void
+    {
+        static::$transactionBegan = $at;
+    }
+
+    /** @var StorageConversionException|null why the open transaction can write no value any more, and is not committed */
+    private static $refused = null;
+
+    /**
+     * The open transaction sees the rows of before a step of a conversion (TableStorage::assertRowsOfNow()). Code that catches
+     * the error of one record and goes on with the next would commit a part: it is refused until it is rolled back.
+     */
+    public static function refuseTransaction(CustomTable $table): StorageConversionException
+    {
+        return static::$refused = new StorageConversionException(
+            'write refused: ' . strval(exmtrans('storage_conversion.message_changed_in_transaction', ['table' => strval($table->table_view_name)])),
+            ['table' => $table->table_name]
+        );
+    }
+
+    private static function assertNotRefused(): void
+    {
+        if (static::$refused !== null) {
+            throw static::$refused;
+        }
+    }
+
+    /** The transaction ended: with the refusal (false), or now, instead of its commit (true). */
+    public static function endRefused(\Illuminate\Database\Connection $connection, bool $committing): void
+    {
+        if (static::$refused === null || $connection->getName() !== DB::getDefaultConnection()) {
+            return;
+        }
+        $ex = static::$refused;
+        static::$refused = null;
+        if ($committing) {
+            if ($connection->getPdo()->inTransaction()) {
+                $connection->getPdo()->rollBack();
+            }
+            static::forgetLocks();
+            throw $ex;
+        }
+    }
+
+    /** @var array<int, TableStorage> the locks lockOnce() took in the open transaction */
+    private static $once = [];
+
+    /**
+     * The state of a table for a write with the query builder: locked once in a transaction, however many statements follow
+     * (the shared lock is held until the transaction ends).
+     */
+    public static function lockOnce(CustomTable $table): ?TableStorage
+    {
+        $id = (int)$table->id;
+        if (static::$kept !== null) {
+            return static::lock($table);
+        }
+        static::assertNotRefused();
+        if (isset(static::$once[$id]) && DB::connection()->getPdo()->inTransaction()) {
+            return static::$once[$id];
+        }
+        $storage = TableStorage::lockedForWrite($id);
+        if ($storage !== null) {
+            static::$once[$id] = $storage;
+        }
+        return $storage;
     }
 
     /** @var int saves that hold a lock and run the code of others now (events) */

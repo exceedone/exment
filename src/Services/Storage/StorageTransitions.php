@@ -63,6 +63,8 @@ class StorageTransitions
                 ($plan->valueOriginal()['action'] ?? null) === 'exists' ? [] : [PhysicalNaming::VALUE_ORIGINAL]
             )]);
         }
+        // from the preparation on every write takes the lock, also in a process that began while the conversion was off
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::PROVISIONED], StorageMode::JSON, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId, null, function (TableStorage $locked) {
             if (StorageRunRepository::running($locked->tableId(), StagingCleanup::KIND, $locked->generation())) {
                 throw new StorageConversionException('dual-write refused: a staging cleanup of this generation is running', []);
@@ -80,6 +82,7 @@ class StorageTransitions
         $attestation->assertComplete();
         // a write that knows the table as JSON only is not seen by the run once its row was copied
         TableStorage::waitForReaders((int)$table->id);
+        LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, [StorageState::DUALWRITE], StorageMode::JSON, StorageState::BACKFILLING, StorageMode::JSON, false, $actorUserId, ['drain' => $attestation->toArray()], function (TableStorage $locked) use ($attestation) {
             $since = DB::table('custom_table_storage_transitions')
                 ->where('custom_table_id', $locked->tableId())
@@ -130,6 +133,7 @@ class StorageTransitions
     public function cancel(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
         TableStorage::waitForReaders((int)$table->id);
+        LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, StorageState::dualWriteStates(), StorageMode::JSON, StorageState::PROVISIONED, StorageMode::JSON, true, $actorUserId, null);
     }
 
@@ -346,8 +350,13 @@ class StorageTransitions
      */
     private function transition(CustomTable $table, array $from, string $fromMode, string $to, string $toMode, bool $bumpGeneration, ?int $actorUserId, ?array $audit, ?\Closure $check = null): TableStorage
     {
-        return DB::transaction(function () use ($table, $from, $fromMode, $to, $toMode, $bumpGeneration, $actorUserId, $audit, $check) {
+        if (\Exceedone\Exment\Services\BackupRestore\BackupRuns::restoringStatus() !== null) {
+            throw new \Exceedone\Exment\Exceptions\StorageStepWaitedException(strval(exmtrans('storage_conversion.message_restore_runs')), []);
+        }
+        $before = null;
+        $changed = DB::transaction(function () use ($table, $from, $fromMode, $to, $toMode, $bumpGeneration, $actorUserId, $audit, $check, &$before) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
+            $before = $locked->state();
             if (!in_array($locked->state(), $from, true) || $locked->mode() !== $fromMode) {
                 throw new StorageConversionException("transition to $to refused: storage is {$locked->mode()}/{$locked->state()}", []);
             }
@@ -370,6 +379,8 @@ class StorageTransitions
             ]);
             return $next;
         });
+        LateRows::watch($changed, strval($before));
+        return $changed;
     }
 
     private function assertAvailable(): void

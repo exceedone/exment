@@ -84,6 +84,8 @@ abstract class PhpSpreadSheet extends FormatBase
             $sheet = new ExportWorksheet($spreadsheet, $sheet_name);
             $spreadsheet->addSheet($sheet);
             $this->fillSheet($sheet, $outputs);
+            // the cells have the values now: the rows are not kept while the file is written
+            unset($outputs, $data);
 
             if ($this->isOutputAsZip()) {
                 $spreadsheet->removeSheetByIndex(0);

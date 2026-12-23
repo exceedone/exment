@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
 
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Font;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -40,6 +41,28 @@ class ExportWorksheet extends Worksheet
 
     /** the most widths of texts kept */
     protected const KEEP_TEXTS = 20000;
+
+    /**
+     * The empty cell the cells of the sheet are copies of (ExportCell).
+     *
+     * @var ExportCell|null
+     */
+    protected $emptyCell;
+
+    /**
+     * A new cell as the library makes it, but as an ExportCell, which needs about 190 bytes less.
+     */
+    public function createNewCell(string $coordinate): Cell
+    {
+        $made = parent::createNewCell($coordinate);
+        $this->emptyCell = $this->emptyCell ?? new ExportCell(null, DataType::TYPE_NULL, $this);
+        $cell = clone $this->emptyCell;
+        if ($made->getXfIndex() !== 0) {
+            $cell->setXfIndexNoUpdate($made->getXfIndex());
+        }
+
+        return $this->getCellCollection()->add($coordinate, $cell);
+    }
 
     /**
      * Whether the widths are worked out once for each text of a style

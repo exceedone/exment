@@ -26,6 +26,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * whole (TableStorage::keepCurrent, waitForReaders, CustomValue::readAgainWhenConverted). Before, the process went on with the
  * form it knew: it read empty values, and its saves wrote them.
  *
+ * LONG_ALL=1: every way in every direction (about 20 minutes).
+ *
  * ISOLATED test database only (DDL, two processes): run by tests/Support/run-storage-tests.sh.
  */
 class StorageLongProcessTest extends FeatureTestBase
@@ -48,7 +50,8 @@ class StorageLongProcessTest extends FeatureTestBase
         require getcwd() . '/vendor/autoload.php';
         $app = require getcwd() . '/bootstrap/app.php';
         $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-        $app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, new class () implements \Exceedone\Exment\Services\Storage\ConversionAvailability {
+        // off: the process began before the conversion was switched on
+        $_SERVER['argv'][4] === 'off' or $app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, new class () implements \Exceedone\Exment\Services\Storage\ConversionAvailability {
             public function isAvailable(): bool
             {
                 return true;
@@ -69,6 +72,33 @@ class StorageLongProcessTest extends FeatureTestBase
                 $out = ['saved' => [], 'empty' => 0, 'errors' => []];
                 $held = $how === 'held' ? $t->getValueModel()->query()->orderBy('id')->get()->keyBy('id') : null;
                 echo "ready\n";
+                if ($how === 'exment:import') {
+                    // a row takes 100 ms: the command runs while the table is converted
+                    getModelName($t)::saving(function () {
+                        usleep(100000);
+                    });
+                    $code = \Artisan::call('exment:import', ['dir' => $name]);
+                    return $code === 0 ? ['saved' => $ids] + $out : ['errors' => [$code . ': ' . \Artisan::output()]] + $out;
+                }
+                if ($how === 'a transaction') {
+                    // 5 records at a time: open for longer than a look
+                    foreach (array_chunk($ids, 5) as $part) {
+                        $out = \DB::transaction(function () use ($t, $part, $db, $out) {
+                            usleep(1200000);
+                            return self::loop($t, $part, $db, 'a model', null, $out);
+                        });
+                    }
+                    return $out;
+                }
+                if ($how === 'a job') {
+                    \Exceedone\Exment\Tests\Support\LongJob::$work = fn () => self::loop($t, $ids, $db, 'a model', null, $out);
+                    \Exceedone\Exment\Tests\Support\LongJob::dispatchSync();
+                    return \Exceedone\Exment\Tests\Support\LongJob::$did;
+                }
+                return self::loop($t, $ids, $db, $how, $held, $out);
+            }
+            private static function loop($t, array $ids, string $db, string $how, $held, array $out): array
+            {
                 foreach ($ids as $n => $id) {
                     // until the conversion is over, and some rows more
                     if ($held !== null && $n === 0) {
@@ -103,24 +133,33 @@ class StorageLongProcessTest extends FeatureTestBase
         echo json_encode(Batch::run($_SERVER['argv'][1], $_SERVER['argv'][2])), "\n";
         PHP;
 
-    /** @return array<string, array{0: string, 1: string, 2: string}> */
+    /** @return array<string, array{0: string, 1: string, 2: string, 3?: string}> */
     public static function runs(): array
     {
         $out = [];
         foreach (['json' => ['only', 'copy'], 'copy' => ['only', 'json'], 'only' => ['copy', 'json']] as $from => $all) {
             foreach ($all as $to) {
-                foreach (['a model', 'held', 'DB::table()', 'value->x'] as $how) {
-                    if (in_array($how, ['a model', 'held'], true) || "$from $to" === 'json only') {
+                foreach (['a model', 'held', 'exment:import', 'a job', 'DB::table()', 'value->x'] as $how) {
+                    if (in_array($how, ['a model', 'held', 'exment:import', 'a job'], true) || "$from $to" === 'json only') {
                         $out["$from to $to, $how"] = [$from, $to, $how];
                     }
                 }
             }
         }
+        foreach (['exment:import', 'a model', 'held', 'a job', 'DB::table()', 'value->x', 'a transaction'] as $how) {
+            $out["json to only, $how, begun while the conversion was off"] = ['json', 'only', $how, 'off'];
+        }
+        if (!getenv('LONG_ALL')) {
+            // the ways that lost values before, once each: every run takes about 10 seconds
+            $out = array_intersect_key($out, array_flip(['json to only, a model', 'json to only, exment:import', 'json to only, a job', 'json to only, DB::table()', 'json to only, value->x',
+                'copy to only, held', 'only to json, a model', 'only to copy, held',
+                'json to only, exment:import, begun while the conversion was off', 'json to only, a transaction, begun while the conversion was off']));
+        }
         return $out;
     }
 
     #[DataProvider('runs')]
-    public function testNoValueIsLostInALongProcess(string $from, string $to, string $how): void
+    public function testNoValueIsLostInALongProcess(string $from, string $to, string $how, string $switch = 'on'): void
     {
         $table = $this->makeTable($from, 'hyb_lpr_', [
             ['title', ColumnType::TEXT, ['index_enabled' => '1']], ['qty', ColumnType::INTEGER, []], ['memo', ColumnType::TEXTAREA, []], ['day', ColumnType::DATE, []],
@@ -128,13 +167,20 @@ class StorageLongProcessTest extends FeatureTestBase
         ]);
         $db = getDBTableName($table);
         $value = fn (int $i): array => ['title' => "title $i", 'qty' => (string)$i, 'memo' => "memo $i", 'day' => '2027-02-01', 'tags' => ['a', 'b']];
-        foreach (range(1, self::ROWS) as $i) {
+        $rows = $how === 'exment:import' ? 130 : self::ROWS; // more than one part of the import (100 rows)
+        foreach (range(1, $rows) as $i) {
             DB::table($db)->insert(['id' => $i, 'suuid' => "lpr$i", 'value' => json_encode($value($i)), 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $dir = storage_path('app/import/' . $table->table_name);
+        if ($how === 'exment:import') {
+            // the id and one column: the others are not in the file
+            \File::makeDirectory($dir, 0777, true, true);
+            file_put_contents("$dir/{$table->table_name}.csv", "id,value.qty\nid,qty\n" . implode("\n", array_map(fn ($i) => "$i,5$i", range(1, $rows))) . "\n");
         }
         $file = storage_path('app/zz_long_' . $table->id . '.php');
         $over = $file . '.over';
         file_put_contents($file, self::CHILD);
-        $process = proc_open([PHP_BINARY, $file, $table->table_name, $how, $over], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), array_merge(getenv(), ['EXMENT_STORAGE_LOOK_SECONDS' => '1']));
+        $process = proc_open([PHP_BINARY, $file, $table->table_name, $how, $over, $switch], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path(), array_merge(getenv(), ['EXMENT_STORAGE_LOOK_SECONDS' => '1']));
         $this->assertIsResource($process);
         try {
             $this->assertSame("ready\n", fgets($pipes[1]));
@@ -144,16 +190,18 @@ class StorageLongProcessTest extends FeatureTestBase
             $line = strval(stream_get_contents($pipes[1]));
             $error = strval(stream_get_contents($pipes[2]));
         } finally {
+            touch($over); // also after an error here: the other process waits for it
             proc_close($process);
             @unlink($file);
             @unlink($over);
+            \File::deleteDirectory($dir);
         }
         $said = json_decode(trim($line), true);
         $this->assertIsArray($said, $line . $error);
         $label = "$from to $to, $how: " . mb_substr((string)json_encode(['empty' => $said['empty'], 'saved' => count($said['saved']), 'errors' => $said['errors']]), 0, 600);
         $this->assertSame([], $said['errors'], $label);
         $this->assertSame(0, $said['empty'], $label);
-        $this->assertCount(self::ROWS, $said['saved'], $label);
+        $this->assertCount($rows, $said['saved'], $label);
         $fresh = $this->fresh($table->table_name);
         foreach ($fresh->getValueModel()->query()->orderBy('id')->get() as $row) {
             /** @var CustomValue $row */
@@ -265,7 +313,7 @@ class StorageLongProcessTest extends FeatureTestBase
         $this->convert($this->fresh($name), $to);
     }
 
-    /** A long transaction sees the rows and the state as they were when it began: whole. Its save writes the form of now. */
+    /** A long transaction sees the rows and the state as they were when it began: whole. Its save is refused, or writes the form of now. */
     public function testALongTransactionReadsWholeRecordsAndSavesThem(): void
     {
         foreach (['json' => 'only', 'only' => 'copy'] as $from => $to) {
@@ -286,7 +334,7 @@ class StorageLongProcessTest extends FeatureTestBase
                 TableStorage::look();
                 $this->assertSame(['title 2', 'memo 2'], $names($m(2)), "$from to $to: read in the old snapshot");
                 $held->setValue('qty', '33')->save();
-            } catch (\Illuminate\Database\QueryException $ex) {
+            } catch (\Illuminate\Database\QueryException|\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
                 // "Table definition has changed, please retry transaction": the database says so itself
                 $error = $ex->getMessage();
             }
@@ -294,7 +342,7 @@ class StorageLongProcessTest extends FeatureTestBase
             $row = $this->fresh($table->table_name)->getValueModel()->query()->findOrFail(3);
             $this->assertSame(['title 3', 'memo 3', $error === null ? '33' : '3'], [$row->getValue('title'), $row->getValue('memo'), strval($row->getValue('qty', \Exceedone\Exment\Enums\ValueType::PURE_VALUE))], "$from to $to: $error");
             if ($error !== null) {
-                $this->assertStringContainsString('1412', $error);
+                $this->assertTrue(str_contains($error, '1412') || str_contains($error, 'write refused'), $error);
             }
         }
     }
@@ -439,5 +487,576 @@ class StorageLongProcessTest extends FeatureTestBase
         $this->assertSame(1, (clone $byKey)->count("id"));
         $this->expectException(\Exceedone\Exment\Exceptions\StorageConversionException::class);
         (clone $byColumn)->get();
+    }
+
+    /** @var \Throwable|null what the record 2 is refused with */
+    private static $refuse = null;
+
+    /** An import with a row that is refused: it is not "Done", and it says how many rows are saved and which are not. */
+    public function testAnImportWithARefusedRowSaysSo(): void
+    {
+        $table = $this->small('json');
+        $dir = storage_path('app/import/' . $table->table_name);
+        \File::makeDirectory($dir, 0777, true, true);
+        file_put_contents("$dir/{$table->table_name}.csv", "id,value.qty\nid,qty\n1,51\n2,52\n3,53\n");
+        $class = getModelName($table);
+        $class::saving(function ($model) {
+            if (intval($model->id) === 2 && self::$refuse !== null) {
+                throw self::$refuse;
+            }
+        });
+        try {
+            self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
+            $this->assertSame(1, \Artisan::call('exment:import', ['dir' => $table->table_name]));
+            $said = \Artisan::output();
+            $this->assertStringContainsString(strval(exmtrans('command.import.not_all', '2', '1', '4')), $said);
+            $this->assertStringContainsString(sprintf(strval(exmtrans('custom_value.import.import_error_format')), 4, 'write refused: a test'), $said);
+            $this->assertStringNotContainsString(strval(exmtrans('command.import.success_message', "{$table->table_name}.csv", '2')), $said);
+            $this->assertSame(['51', '2', '53'], [$this->three($table, 1)[2], $this->three($table, 2)[2], $this->three($table, 3)[2]]);
+            // any other error stops the import, as before; the rows before it are told
+            self::$refuse = new \RuntimeException('an error of a test');
+            $this->assertSame(-1, \Artisan::call('exment:import', ['dir' => $table->table_name]));
+            $said = \Artisan::output();
+            $this->assertStringContainsString(strval(exmtrans('command.import.stopped', '4', '1')), $said);
+            $this->assertStringContainsString('an error of a test', $said);
+            self::$refuse = null;
+            $this->assertSame(0, \Artisan::call('exment:import', ['dir' => $table->table_name]));
+            $this->assertSame('52', $this->three($table, 2)[2]);
+        } finally {
+            \File::deleteDirectory($dir);
+        }
+    }
+
+    /** On the way back the typed columns keep what they held: it is not taken for what a record shows. */
+    public function testAValueLikeTheOldOneOfTheTypedColumn(): void
+    {
+        $table = $this->small('copy');
+        app(StorageTransitions::class)->rollback($table, new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test'), true);
+        $table = $this->fresh($table->table_name);
+        app(StorageTransitions::class)->cancel($table);
+        $table = $this->fresh($table->table_name);
+        $row = $table->getValueModel()->query()->findOrFail(1);
+        $row->setValue(['title' => null, 'memo' => null, 'qty' => null, 'day' => null])->save();
+        foreach (['read' => fn ($row) => $row->getValue('qty'), 'not read' => fn ($row) => null] as $label => $first) {
+            $row = $this->fresh($table->table_name)->getValueModel()->query()->findOrFail(1);
+            $first($row);
+            $row->setValue('qty', $label === 'read' ? '1' : '7')->save();
+            $this->assertSame(['', '', $label === 'read' ? '1' : '7'], $this->three($table, 1), $label);
+        }
+    }
+
+    /** A long list by an indexed column, read in parts, while the index column loses the JSON it is made of: not a short list. */
+    public function testAListInPartsByAnIndexedColumn(): void
+    {
+        $table = $this->makeTable('json', 'hyb_lpr_', [['title', ColumnType::TEXT, ['index_enabled' => '1']], ['qty', ColumnType::INTEGER, ['index_enabled' => '1']]]);
+        $db = getDBTableName($table);
+        foreach (range(1, 40) as $i) {
+            DB::table($db)->insert(['id' => $i, 'suuid' => "lpx$i", 'value' => json_encode(['title' => 'same', 'qty' => (string)$i]), 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $column = $table->custom_columns_cache->firstWhere('column_name', 'qty');
+        $this->assertNotNull($column);
+        $this->assertStringContainsString('column_', $column->getIndexColumnName());
+        $read = 0;
+        $error = null;
+        try {
+            $table->getValueModel()->query()->where($column->getIndexColumnName(), '>', 0)->orderBy('id')->chunk(10, function ($rows) use (&$read, $table) {
+                if ($read === 0) {
+                    $this->convertElsewhere($table, 'only');
+                    sleep(1);
+                    TableStorage::look();
+                }
+                $read += count($rows);
+            });
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $error = $ex->getMessage();
+        }
+        $this->assertTrue($read === 40 || $error !== null, "$read of 40 rows, and no word");
+        if ($error !== null) {
+            $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_list_before_conversion', ['table' => $table->table_view_name])), $error);
+        }
+        fwrite(STDERR, "\nFACT parts: $read of 40, " . json_encode($error) . "\n");
+    }
+
+    /** A process that used no table for a while after it started looks at once. */
+    public function testTheFirstUseAfterALongStartLooks(): void
+    {
+        foreach (['lookedAt' => null, 'seen' => [], 'learned' => []] as $name => $value) {
+            (new \ReflectionProperty(TableStorage::class, $name))->setValue(null, $value);
+        }
+        $began = $_SERVER['REQUEST_TIME_FLOAT'];
+        $table = $this->small('json');
+        try {
+            foreach ([[30.0, 1], [0.2, 0], [-60.0, 1]] as [$ago, $expected]) {
+                (new \ReflectionProperty(TableStorage::class, 'lookedAt'))->setValue(null, null);
+                $_SERVER['REQUEST_TIME_FLOAT'] = microtime(true) - $ago;
+                $looks = TableStorage::looks();
+                TableStorage::fromModel($table);
+                TableStorage::fromModel($table);
+                $this->assertSame($expected, TableStorage::looks() - $looks, "the process began $ago seconds ago");
+            }
+        } finally {
+            $_SERVER['REQUEST_TIME_FLOAT'] = $began;
+        }
+    }
+
+    /**
+     * A transaction that began before the conversion with another table: it sees the state and the rows of then until it ends.
+     * What it writes goes to the rows of now.
+     */
+    public function testAFirstWriteInAnOldTransaction(): void
+    {
+        $value = ['title' => 'title 2', 'qty' => '99', 'memo' => 'memo 2', 'tags' => ['a']];
+        $new = fn (string $name): array => ['suuid' => "lpo$name", 'value' => json_encode(['title' => $name] + $value), 'created_at' => now(), 'updated_at' => now()];
+        $ways = [
+            'a model' => fn (CustomTable $table, string $db) => $table->getValueModel()->query()->findOrFail(2)->setValue('qty', '99')->save(),
+            'update of value->x' => fn (CustomTable $table, string $db) => DB::table($db)->where('id', 2)->update(['value->qty' => '99']),
+            'update of the whole value' => fn (CustomTable $table, string $db) => DB::table($db)->where('id', 2)->update(['value' => json_encode($value)]),
+            'insert' => fn (CustomTable $table, string $db) => DB::table($db)->insert($new('insert')),
+            'insertGetId' => fn (CustomTable $table, string $db) => DB::table($db)->insertGetId($new('insertGetId')),
+            'insertOrIgnore' => fn (CustomTable $table, string $db) => DB::table($db)->insertOrIgnore([$new('insertOrIgnore')]),
+            'upsert' => fn (CustomTable $table, string $db) => DB::table($db)->upsert([['id' => 2] + $new('upsert')], ['id'], ['value']),
+        ];
+        $done = [];
+        $runs = [['json', 'only', 'repeatable read'], ['only', 'json', 'repeatable read'], ['json', 'only', 'read committed']];
+        foreach ($runs as [$from, $to, $level]) {
+            foreach ($ways as $way => $write) {
+                if (!getenv('LONG_ALL') && !in_array("$level $way", ['repeatable read a model', 'repeatable read update of value->x', 'repeatable read insert', 'read committed upsert', 'read committed insert'], true)) {
+                    continue;
+                }
+                $table = $this->small($from);
+                $db = getDBTableName($table);
+                $this->assertSame($from === 'json' ? 'json' : 'cleaned', TableStorage::fromModel($table)->state());
+                DB::statement("set session transaction isolation level $level");
+                DB::beginTransaction();
+                $this->assertGreaterThan(0, DB::table('users')->count() + DB::table('custom_tables')->count());
+                $error = null;
+                try {
+                    $this->convertElsewhere($table, $to);
+                    $write($table, $db);
+                    DB::commit();
+                } catch (\Throwable $ex) {
+                    DB::rollBack();
+                    $error = get_class($ex) . ': ' . $ex->getMessage();
+                } finally {
+                    DB::statement('set session transaction isolation level repeatable read');
+                }
+                $label = "$level, $from to $to, $way";
+                $rows = $this->fresh($table->table_name)->getValueModel()->query()->orderBy('id')->get();
+                foreach ($rows as $row) {
+                    /** @var CustomValue $row */
+                    $shown = (array)$row->value;
+                    $id = intval($row->id);
+                    $title = $id > 3 ? $way : "title $id";
+                    $this->assertSame([$title, $id > 3 ? 'memo 2' : "memo $id", ['a']], [$shown['title'] ?? null, $shown['memo'] ?? null, $shown['tags'] ?? null], "$label: row $id, $error");
+                    $written = $error === null && ($id > 3 || ($id === 2 && !str_starts_with($way, 'insert')));
+                    $this->assertSame($written ? '99' : (string)$id, strval($shown['qty'] ?? ''), "$label: row $id, $error");
+                    $this->assertSame([], \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($row), $label);
+                }
+                $this->assertCount($error === null && str_starts_with($way, 'insert') ? 4 : 3, $rows, "$label: $error");
+                $done[$label] = $error === null ? 'written' : mb_substr($error, 0, 160);
+            }
+        }
+        fwrite(STDERR, "\nFACT old transaction: " . json_encode($done, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . "\n");
+        // written, or refused in words; an upsert of a whole value is refused on a table with typed columns
+        foreach ($done as $label => $said) {
+            $this->assertTrue($said === 'written' || str_contains($said, 'write refused') || str_contains($said, '1412'), "$label: $said");
+            if (str_starts_with($label, 'read committed') && !str_ends_with($label, 'upsert')) {
+                $this->assertSame('written', $said, $label); // its rows are the ones of now
+            }
+        }
+    }
+
+    /** A step waits for a process that writes in one long transaction, gives up in words, and goes on when it is started again. */
+    public function testAStepThatIsGivenUpAndStartedAgain(): void
+    {
+        config(['database.connections.zz_other' => config('database.connections.' . DB::getDefaultConnection()), 'exment.storage_switch_wait_seconds' => 3]);
+        $table = $this->small('copy');
+        $attest = fn () => new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test');
+        $steps = app(StorageTransitions::class);
+        $this->ran(app(StorageVerifier::class)->again()->run($table));
+        $timeout = fn (): int => intval(DB::selectOne('select @@session.innodb_lock_wait_timeout as v')->v);
+        $before = $timeout();
+        $other = DB::connection('zz_other');
+        $copy = fn (): ?string => json_decode(strval(DB::table(getDBTableName($table))->where('id', 1)->value('value')), true)['memo'] ?? null;
+        try {
+            foreach ([
+                StorageState::PHYSICAL_READ => [fn () => $steps->startCleanup($table, $attest()), 'memo 1'],
+                StorageState::CLEANING => [fn () => app(StorageCleanup::class)->run($table), 'memo 1'],
+            ] as $state => [$step, $memo]) {
+                $other->beginTransaction();
+                $other->table('custom_tables')->where('id', $table->id)->sharedLock()->first(['id']); // as a save does
+                $began = microtime(true);
+                try {
+                    $step();
+                    $this->fail("$state: went on");
+                } catch (\Exceedone\Exment\Exceptions\StorageStepWaitedException $ex) {
+                    $this->assertSame(strval(exmtrans('storage_conversion.message_step_waited', ['table' => $table->table_view_name])), $ex->getMessage());
+                }
+                $this->assertGreaterThan(1.0, microtime(true) - $began);
+                $this->assertLessThan(20.0, microtime(true) - $began);
+                $this->assertSame([$state, $memo, $before], [TableStorage::fresh($table)->state(), $copy(), $timeout()]);
+                $other->rollBack();
+                $step();
+            }
+        } finally {
+            while ($other->transactionLevel() > 0) {
+                $other->rollBack();
+            }
+            DB::purge('zz_other');
+        }
+        $steps->finishCleanup($table);
+        $this->assertSame([StorageState::CLEANED, null], [TableStorage::fresh($table)->state(), $copy()]);
+        $this->assertSame(['title 1', 'memo 1', '1'], $this->three($table, 1));
+    }
+
+    /** A queued step that waits is put back into the queue, and fails in the end. */
+    public function testAQueuedStepThatWaits(): void
+    {
+        $table = $this->small('copy');
+        $steps = app(StorageTransitions::class);
+        $this->ran(app(StorageVerifier::class)->again()->run($table));
+        $steps->startCleanup($table, new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test'));
+        config(['database.connections.zz_other' => config('database.connections.' . DB::getDefaultConnection()), 'exment.storage_switch_wait_seconds' => 100]);
+        $other = DB::connection('zz_other');
+        $other->beginTransaction();
+        $other->table('custom_tables')->where('id', $table->id)->sharedLock()->first(['id']);
+        try {
+            \Illuminate\Support\Facades\Queue::fake();
+            $job = fn (?int $since) => new \Exceedone\Exment\Jobs\StorageConversionJob((int)$table->id, 'shadow_cleanup', TableStorage::fresh($table)->generation(), true, null, $since);
+            $job(null)->handle();
+            \Illuminate\Support\Facades\Queue::assertPushed(\Exceedone\Exment\Jobs\StorageConversionJob::class, fn ($pushed) => $pushed->waitingSince !== null && time() - $pushed->waitingSince < 60);
+            $reason = fn (): string => strval(collect(\Exceedone\Exment\Services\Storage\StorageJobFailure::latest((int)$table->id))->get('reason'));
+            $this->assertSame('', $reason());
+            $job(time() - 200)->handle();
+            \Illuminate\Support\Facades\Queue::assertPushed(\Exceedone\Exment\Jobs\StorageConversionJob::class, 1);
+            $this->assertSame('refused', $reason());
+        } finally {
+            $other->rollBack();
+            DB::purge('zz_other');
+        }
+        $this->assertSame(StorageState::CLEANING, TableStorage::fresh($table)->state());
+    }
+
+    /** One long insert of a process that knows the table as JSON: the change of the state waits for its end. */
+    public function testAStatementThatTakesLongerThanTheWait(): void
+    {
+        $table = $this->small('json');
+        app(PhysicalSchemaManager::class)->provision($table);
+        $db = getDBTableName($table);
+        $file = storage_path('app/zz_slow_' . $table->id . '.php');
+        file_put_contents($file, '<?php namespace App\Plugins\ZzSlow; require getcwd() . "/vendor/autoload.php"; $app = require getcwd() . "/bootstrap/app.php"; $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();'
+            . '$app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, new class () implements \Exceedone\Exment\Services\Storage\ConversionAvailability { public function isAvailable(): bool { return true; } public function missing(): array { return []; } });'
+            . 'echo "go\n"; $rows = \DB::table(\DB::raw("(select 1 n union all select 2 union all select 3 union all select 4 union all select 5 union all select 6) x"))'
+            . '->selectRaw("concat(\'lpq\', n), json_object(\'title\', if(sleep(1) = 0, \'slow\', \'\'), \'memo\', \'m\', \'qty\', \'5\'), now(), now()");'
+            . '\DB::table($argv[1])->insertUsing(["suuid", "value", "created_at", "updated_at"], $rows);');
+        $process = proc_open([PHP_BINARY, $file, $db], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, base_path());
+        $this->assertIsResource($process);
+        try {
+            $this->assertSame("go\n", fgets($pipes[1]));
+            usleep(500000);
+            $began = microtime(true);
+            app(StorageTransitions::class)->startDualWrite($this->fresh($table->table_name));
+            $this->assertGreaterThan(3.0, microtime(true) - $began, 'waited for the insert');
+            $this->convert($this->fresh($table->table_name), 'only');
+        } finally {
+            $error = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+            proc_close($process);
+            @unlink($file);
+        }
+        $rows = $this->fresh($table->table_name)->getValueModel()->query()->where('id', '>', 3)->get();
+        $this->assertCount(6, $rows, $error);
+        foreach ($rows as $row) {
+            $this->assertSame(['slow', 'm', '5'], [$row->getValue('title'), $row->getValue('memo'), strval($row->getValue('qty'))]);
+            $this->assertSame([], \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($row));
+        }
+    }
+
+    /** 50 writes in one transaction ask for the state once; outside of one each of them does. */
+    public function testTheQueriesOfAWriteWithTheQueryBuilder(): void
+    {
+        $table = $this->small('json');
+        $asked = 0;
+        DB::listen(function ($query) use (&$asked) {
+            $asked += preg_match('/from `custom_tables`.*(?:lock in share mode|for share)/', $query->sql) === 1 ? 1 : 0;
+        });
+        $write = function () use ($table) {
+            foreach (range(1, 50) as $i) {
+                DB::table(getDBTableName($table))->where('id', 1)->update(['value->qty' => (string)$i]);
+            }
+        };
+        DB::transaction($write);
+        $once = $asked;
+        $write();
+        $this->assertSame([1, 51], [$once, $asked]);
+        $this->assertSame('50', $this->three($table, 1)[2]);
+    }
+
+    /**
+     * An import in one transaction that looks for the parent of a record, while the parent's table is converted: the parent is
+     * found, or it is refused; it is never "not there".
+     */
+    public function testATableThatIsOnlyReadInATransaction(): void
+    {
+        foreach (['json' => 'only', 'only' => 'copy'] as $from => $to) {
+            $parent = $this->small($from);
+            $child = $this->small('json');
+            if ($from === 'json') {
+                app(PhysicalSchemaManager::class)->provision($parent);
+                $parent = $this->fresh($parent->table_name);
+            }
+            $child = $this->fresh($child->table_name);
+            $find = [
+                'a model' => fn (string $title) => $parent->getValueModel()->query()->where('value->title', $title)->first()?->id,
+                'DB::table()' => fn (string $title) => DB::table(getDBTableName($parent))->where('value->title', $title)->value('id'),
+            ];
+            DB::beginTransaction();
+            try {
+                foreach ($find as $way => $of) {
+                    $this->assertSame(1, intval($of('title 1')), "$from to $to, $way, before");
+                }
+                $this->convertElsewhere($parent, $to);
+                TableStorage::look();
+                foreach ([2, 3] as $n) {
+                    foreach ($find as $way => $of) {
+                        $this->assertSame($n, intval($of("title $n")), "$from to $to, $way, after");
+                    }
+                    $child->getValueModel()->setValue(['title' => "child $n", 'qty' => (string)intval($find['a model']("title $n"))])->save();
+                    TableStorage::look();
+                }
+                DB::commit();
+                $error = null;
+            } catch (\Illuminate\Database\QueryException|\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                DB::rollBack();
+                $error = $ex->getMessage();
+            }
+            $this->assertTrue($error === null || str_contains($error, '1412') || str_contains($error, 'refused'), strval($error));
+            $this->assertSame($error === null ? 5 : 3, DB::table(getDBTableName($child))->count());
+            fwrite(STDERR, "\nFACT only read, $from to $to: " . json_encode($error) . "\n");
+        }
+    }
+
+    /** A transaction that was refused stays so: the next writes and its commit too, and nothing of it is stored. */
+    public function testARefusedTransactionIsRolledBackWhole(): void
+    {
+        foreach (['DB::transaction()' => true, 'DB::commit()' => false] as $label => $closure) {
+            $table = $this->small('json');
+            app(PhysicalSchemaManager::class)->provision($table);
+            $table = $this->fresh($table->table_name);
+            $other = $this->small('json');
+            $other = $this->fresh($other->table_name);
+            $refused = 0;
+            $work = function () use ($table, $other, &$refused) {
+                $this->assertGreaterThan(0, DB::table('users')->count() + DB::table('custom_tables')->count());
+                $other->getValueModel()->setValue(['title' => 'before'])->save();
+                $this->convertElsewhere($table, 'only');
+                // an import that catches the error of one record and goes on
+                foreach ([[$table, 1], [$table, 2], [$other, 1]] as [$t, $id]) {
+                    try {
+                        $t->getValueModel()->query()->findOrFail($id)->setValue('qty', '77')->save();
+                    } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                        $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_changed_in_transaction', ['table' => $table->table_view_name])), $ex->getMessage());
+                        $refused++;
+                    }
+                }
+                DB::table(getDBTableName($other))->where('id', 3)->update(['updated_user_id' => 77]);
+            };
+            $error = null;
+            try {
+                if ($closure) {
+                    DB::transaction($work);
+                } else {
+                    DB::beginTransaction();
+                    $work();
+                    DB::commit();
+                }
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $error = $ex->getMessage();
+                if (DB::transactionLevel() > 0) {
+                    DB::rollBack();
+                }
+            }
+            $this->assertSame(3, $refused, $label);
+            $this->assertStringContainsString('write refused', strval($error), $label);
+            $this->assertSame([0, false], [DB::transactionLevel(), DB::connection()->getPdo()->inTransaction()], $label);
+            $this->assertSame([3, 0], [DB::table(getDBTableName($other))->count(), DB::table(getDBTableName($other))->where('updated_user_id', 77)->count()], $label);
+            foreach ([$table, $other] as $t) {
+                $this->assertSame(['title 1', 'memo 1', '1'], $this->three($t, 1), $label);
+            }
+            // the next transaction is an ordinary one
+            $this->fresh($table->table_name)->getValueModel()->query()->findOrFail(1)->setValue('qty', '8')->save();
+            $this->assertSame(['title 1', 'memo 1', '8'], $this->three($table, 1), $label);
+        }
+    }
+
+    /** INSERT ... SELECT and UPDATE ... JOIN: the table that is read is converted too, and this process does not know it. */
+    public function testAWriteThatReadsAnotherTable(): void
+    {
+        config(['exment.storage_look_seconds' => 0]);
+        foreach (['json' => 'only', 'only' => 'json'] as $from => $to) {
+            $read = $this->small($from);
+            $written = $this->fresh($this->small('json')->table_name);
+            $read = $this->fresh($read->table_name);
+            [$r, $w] = [getDBTableName($read), getDBTableName($written)];
+            $this->assertSame('title 1', DB::table($r)->where('id', 1)->value('value->title'));
+            $this->convertElsewhere($read, $to);
+            $this->assertNotSame(TableStorage::fresh($read)->generation(), TableStorage::fromModel($read)->generation(), 'this process does not know');
+            $rows = DB::table($r)->where('value->title', 'title 2')->selectRaw("concat('lpw', id), json_object('title', 'copied', 'memo', 'm', 'qty', '6'), now(), now()");
+            DB::table($w)->insertUsing(['suuid', 'value', 'created_at', 'updated_at'], $rows);
+            $this->assertSame(1, DB::table($w)->where('suuid', 'lpw2')->count(), "$from to $to: the condition on the table that is read");
+            // the other way round: this process knows it now; the next one is converted back
+            $this->assertSame(TableStorage::fresh($read)->generation(), TableStorage::fromModel($read)->generation());
+            $this->convertElsewhere($read, $from === 'json' ? 'json' : 'only');
+            $changed = DB::table("$w as w")->join("$r as r", 'r.id', '=', 'w.id')->where('r.value->title', 'title 3')->update(['w.value->memo' => 'joined']);
+            $this->assertSame(1, $changed, "$from to $to: joined");
+            $this->assertSame(['title 3', 'joined', '3'], $this->three($written, 3));
+            // a delete by a value
+            $this->assertSame(1, DB::table($w)->where('value->title', 'copied')->delete());
+        }
+    }
+
+    /** No step of a conversion while a backup is restored. */
+    public function testNoStepWhileABackupIsRestored(): void
+    {
+        $table = $this->small('json');
+        app(PhysicalSchemaManager::class)->provision($table);
+        $path = \Exceedone\Exment\Services\BackupRestore\BackupRuns::statusPath('00000000-0000-4000-8000-0000000000aa');
+        \File::ensureDirectoryExists(dirname($path));
+        file_put_contents($path, json_encode(['active' => true, 'kind' => \Exceedone\Exment\Model\BackupRun::KIND_RESTORE, 'uuid' => '00000000-0000-4000-8000-0000000000aa']));
+        try {
+            app(StorageTransitions::class)->startDualWrite($table);
+            $this->fail('started');
+        } catch (\Exceedone\Exment\Exceptions\StorageStepWaitedException $ex) {
+            $this->assertSame(strval(exmtrans('storage_conversion.message_restore_runs')), $ex->getMessage());
+        } finally {
+            @unlink($path);
+        }
+        app(StorageTransitions::class)->startDualWrite($table);
+        $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($table)->state());
+    }
+
+    /** The definitions are thrown away in the middle of a transaction and loaded as they are now: its rows are the old ones. */
+    public function testDefinitionsLoadedAgainInAnOldTransaction(): void
+    {
+        foreach (['a model', 'DB::table()'] as $way) {
+            $table = $this->small('json');
+            app(PhysicalSchemaManager::class)->provision($table);
+            $table = $this->fresh($table->table_name);
+            DB::beginTransaction();
+            try {
+                $this->assertSame(3, DB::table(getDBTableName($table))->count());
+                $this->convertElsewhere($table, 'only');
+                \Exceedone\Exment\Model\System::clearRequestSession();
+                $now = CustomTable::getEloquent($table->table_name);
+                $this->assertInstanceOf(CustomTable::class, $now);
+                try {
+                    $way === 'a model' ? $now->getValueModel()->setValue(['title' => 'new'])->save() : DB::table(getDBTableName($now))->insert(['suuid' => 'lpn1', 'value' => json_encode(['title' => 'new'])]);
+                    $this->fail("$way: written");
+                } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                    $this->assertStringContainsString('write refused', $ex->getMessage());
+                }
+            } finally {
+                DB::rollBack();
+            }
+            $this->assertSame(3, DB::table(getDBTableName($table))->count());
+        }
+    }
+
+    /** A record read before and saved in an afterCommit callback, when the table was converted in between. */
+    public function testASaveAfterACommit(): void
+    {
+        foreach (['json' => 'only', 'only' => 'json'] as $from => $to) {
+            foreach ([false, true] as $kept) {
+                $table = $this->small($from);
+                $other = $this->small('json');
+                if ($from === 'json') {
+                    app(PhysicalSchemaManager::class)->provision($table);
+                    $table = $this->fresh($table->table_name);
+                }
+                $row = $table->getValueModel()->query()->findOrFail(2);
+                $this->assertSame('title 2', $row->getValue('title'));
+                $work = fn () => DB::transaction(function () use ($row, $table, $other, $to) {
+                    $this->fresh($other->table_name)->getValueModel()->query()->findOrFail(1)->setValue('qty', '5')->save();
+                    DB::afterCommit(function () use ($row, $table, $to) {
+                        $this->convertElsewhere($table, $to);
+                        $row->setValue('qty', '22')->save();
+                    });
+                });
+                $kept ? \Exceedone\Exment\Services\Storage\StorageWriteGate::keepLocks($work) : $work();
+                $this->assertSame(['title 2', 'memo 2', '22'], $this->three($table, 2), "$from to $to");
+                $stored = $this->fresh($table->table_name)->getValueModel()->query()->findOrFail(2);
+                $this->assertSame([], \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($stored));
+                $json = json_decode(strval(DB::table(getDBTableName($table))->where('id', 2)->value('value')), true);
+                $this->assertSame($to === 'json', array_key_exists('memo', $json), "$from to $to: the form of now");
+            }
+        }
+    }
+
+    /** A record read in an afterCommit callback of a transaction that began before the conversion: read whole, and saved whole. */
+    public function testARecordReadAfterTheCommitOfAnOldTransaction(): void
+    {
+        foreach (['json' => 'only', 'only' => 'copy'] as $from => $to) {
+            foreach (['a model', 'DB::table()'] as $way) {
+                $table = $this->small($from);
+                if ($from === 'json') {
+                    app(PhysicalSchemaManager::class)->provision($table);
+                    $table = $this->fresh($table->table_name);
+                }
+                $db = getDBTableName($table);
+                $seen = null;
+                DB::transaction(function () use ($table, $db, $to, $way, &$seen) {
+                    $this->assertSame('title 1', $table->getValueModel()->query()->findOrFail(1)->getValue('title'));
+                    $this->convertElsewhere($table, $to);
+                    TableStorage::look(); // a look in the transaction sees the state of its beginning
+                    DB::afterCommit(function () use ($table, $db, $way, &$seen) {
+                        if ($way === 'a model') {
+                            $row = $table->getValueModel()->query()->findOrFail(2);
+                            $seen = $row->getValue('title');
+                            $row->setValue('qty', '22')->save();
+                        } else {
+                            $seen = DB::table($db)->where('id', 2)->value('value->title');
+                            DB::table($db)->where('id', 2)->update(['value->qty' => '22']);
+                        }
+                    });
+                });
+                $this->assertSame('title 2', $seen, "$from to $to, $way");
+                $this->assertSame(['title 2', 'memo 2', '22'], $this->three($table, 2), "$from to $to, $way");
+            }
+        }
+    }
+
+    /**
+     * A conversion was cancelled, so the typed columns hold what they held then; a person emptied a record since. It stays
+     * empty for a process that read it, whatever that process learns next, and an old value typed again is saved.
+     */
+    public function testAnEmptiedRecordAfterACancelledConversion(): void
+    {
+        $empty = ['title' => null, 'memo' => null, 'qty' => null, 'day' => null];
+        foreach (['nothing', 'another table', 'copy', 'only'] as $news) {
+            $table = $this->small('copy');
+            app(StorageTransitions::class)->rollback($table, new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test'), true);
+            app(StorageTransitions::class)->cancel($this->fresh($table->table_name));
+            $table = $this->fresh($table->table_name);
+            foreach ([1, 2, 3] as $id) {
+                $table->getValueModel()->query()->findOrFail($id)->setValue($empty)->save();
+            }
+            $rows = $table->getValueModel()->query()->orderBy('id')->get()->keyBy('id');
+            $this->assertNull($rows[1]->getValue('qty'));
+            if ($news === 'another table') {
+                $other = $this->fresh($this->small('json')->table_name);
+                $this->assertSame('title 1', $other->getValueModel()->query()->findOrFail(1)->getValue('title'));
+                $this->convertElsewhere($other, 'copy');
+            } elseif ($news !== 'nothing') {
+                $this->convertElsewhere($table, $news);
+            }
+            TableStorage::look();
+            foreach ([1, 2] as $id) { // the value was looked at before, and not
+                $this->assertNull($rows[$id]->getValue('qty'), "$news: record $id");
+                $this->assertNull($rows[$id]->getValue('title'), "$news: record $id");
+                $rows[$id]->setValue('qty', (string)$id)->save();
+                $this->assertSame(['', '', (string)$id], $this->three($table, $id), "$news: record $id, the old value again");
+            }
+            $rows[3]->setValue('memo', 'new')->save();
+            $this->assertSame(['', 'new', ''], $this->three($table, 3), $news);
+        }
     }
 }

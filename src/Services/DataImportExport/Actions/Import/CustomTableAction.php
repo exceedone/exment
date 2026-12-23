@@ -10,6 +10,8 @@ use Exceedone\Exment\Enums\RelationType;
 
 class CustomTableAction implements ActionInterface
 {
+    use SavesRows;
+
     /**
      * target custom table
      */
@@ -55,6 +57,7 @@ class CustomTableAction implements ActionInterface
     {
         $messages = [];
         $data_import_cnt = 0;
+        $refused = [];
 
         foreach ($datalist as $table_name => &$data) {
             if ($table_name == Define::SETTING_SHEET_NAME) {
@@ -136,15 +139,11 @@ class CustomTableAction implements ActionInterface
                 }
 
                 try {
-                    foreach ($data_import as $index => &$row) {
-                        // call dataProcessing if method exists
-                        if (method_exists($provider, 'dataProcessing')) {
-                            // @phpstan-ignore-next-line
-                            $row['data'] = $provider->dataProcessing(array_get($row, 'data'));
+                    $notSaved = $this->saveRows($provider, $data_import, $data_import_cnt, function (string $message) use ($options) {
+                        if (isset($options['command'])) {
+                            $options['command']->error($message);
                         }
-
-                        $provider->importData($row);
-                    }
+                    });
                 } finally {
                     // per chunk, and also when a row throws: earlier rows stay written
                     if (is_object($provider) && method_exists($provider, 'afterImportData')) {
@@ -153,8 +152,12 @@ class CustomTableAction implements ActionInterface
                 }
 
                 // $get_index++;
-                $data_import_cnt += count($data_import);
-                $table_import_cnt += count($data_import);
+                foreach ($notSaved as $line => $message) {
+                    // the lines are of one file; an xlsx file with several sheets says the sheet too
+                    $refused[count($datalist) > 1 ? "$table_name:$line" : $line] = $message;
+                }
+                $data_import_cnt += count($data_import) - count($notSaved);
+                $table_import_cnt += count($data_import) - count($notSaved);
                 $import_loop_count++;
 
                 // Clear Select table's request session
@@ -165,6 +168,16 @@ class CustomTableAction implements ActionInterface
                     }
                 }
             }
+        }
+
+        if (count($refused) > 0) {
+            if (isset($options['command'])) {
+                $options['command']->error($this->notAllSaved($data_import_cnt, $refused));
+            }
+            return [
+                'result' => false,
+                'data_import_cnt' => $data_import_cnt,
+            ];
         }
 
         return [
@@ -215,25 +228,44 @@ class CustomTableAction implements ActionInterface
             ];
         }
 
+        $saved = 0;
+        $refused = [];
         foreach ($data_imports as $data_import) {
             // execute imoport
             $provider = $data_import['provider'];
             try {
-                foreach ($data_import['data_import'] as $index => &$row) {
-                    // call dataProcessing if method exists
-                    if (method_exists($provider, 'dataProcessing')) {
-                        // @phpstan-ignore-next-line
-                        $row['data'] = $provider->dataProcessing(array_get($row, 'data'));
+                $stopped = null;
+                try {
+                    $notSaved = $this->saveRows($provider, $data_import['data_import'], $saved, function (string $message) use (&$stopped) {
+                        $stopped = $message;
+                    });
+                } catch (\Throwable $ex) {
+                    if ($stopped === null) {
+                        throw $ex;
                     }
-
-                    $provider->importData($row);
+                    \Log::error($ex);
+                    return response([
+                        'result' => false,
+                        'toastr' => exmtrans('common.message.import_error'),
+                        'errors' => ['import_error_message' => ['type' => 'input', 'message' => $stopped]],
+                    ], 400);
                 }
+                $saved += count($data_import['data_import']) - count($notSaved);
+                $refused += $notSaved;
             } finally {
                 // also when a row throws: earlier rows stay written
                 if (is_object($provider) && method_exists($provider, 'afterImportData')) {
                     $provider->afterImportData();
                 }
             }
+        }
+
+        if (count($refused) > 0) {
+            return response([
+                'result' => false,
+                'toastr' => exmtrans('common.message.import_error'),
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $this->notAllSaved($saved, $refused)]],
+            ], 400);
         }
 
         return [

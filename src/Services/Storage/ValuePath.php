@@ -775,7 +775,7 @@ final class ValuePath
 
     private static function beingConverted(CustomTable $table): StorageConversionException
     {
-        return new \Exceedone\Exment\Exceptions\StorageJustConvertedException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name]);
+        return new \Exceedone\Exment\Exceptions\StorageJustConvertedException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name], getDBTableName($table));
     }
 
     /**
@@ -1121,6 +1121,47 @@ final class ValuePath
         if ($table !== null && !StorageBulkWrite::isRunning($table)) {
             throw static::refusedWhole($table, "$what cannot fill the columns of it: use insert() and update(), or updateOrInsert().");
         }
+    }
+
+    /**
+     * A write by the code of a site that names the values of tables: the state of each is locked as for a save (shared, in the
+     * order of the ids), so no step of a conversion comes between the look and the write, and it has to be the one the write
+     * is made for. (StorageWriteGate::skipsGate: no lock where nothing can be converted.)
+     *
+     * @template T
+     * @param array<int, string> $names
+     * @param \Closure(): T $write
+     * @return T
+     * @throws \Exceedone\Exment\Exceptions\StorageJustConvertedException this process knew another state of a table
+     */
+    public static function underLocks(array $names, \Closure $write)
+    {
+        if (self::$asItIs || !static::enabled() || !TableStorage::installed()) {
+            return $write();
+        }
+        $tables = [];
+        foreach ($names as $name) {
+            $table = CustomTable::firstRecordCacheBy(['suuid'], [substr($name, 5)]);
+            if ($table instanceof CustomTable && !StorageBulkWrite::isRunning($table) && !StorageBulkWrite::isLocked($table) && !StorageWriteGate::skipsGate($table)) {
+                $tables[(int)$table->id] = $table;
+            }
+        }
+        if (count($tables) === 0) {
+            return $write();
+        }
+        ksort($tables);
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($tables, $write) {
+            foreach ($tables as $table) {
+                $storage = StorageWriteGate::lockOnce($table);
+                if ($storage !== null && $storage->generation() !== TableStorage::fromModel($table)->generation()) {
+                    throw static::beingConverted($table);
+                }
+                if ($storage !== null) {
+                    TableStorage::assertRowsOfNow($table, $storage);
+                }
+            }
+            return $write();
+        });
     }
 
     /**
