@@ -167,6 +167,17 @@ class UpdateCommand extends Command
         } catch (\Throwable $e) {
         }
 
+        // the indexes an older version left when their column was dropped (a table converted and brought back to JSON)
+        try {
+            $left = \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeftOnUpdate();
+            if ($left['dropped'] > 0) {
+                $this->info(strval(exmtrans('storage_conversion.message_left_indexes', ['count' => $left['dropped']])));
+            }
+            $this->tellTablesToReindex($left['tables']);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the indexes left without their column were not looked at (' . $e->getMessage() . ')');
+        }
+
         // 8.0: the tables created from now on are typed columns (StorageDefaults): told at the end
         try {
             if (\Exceedone\Exment\Services\Storage\StorageDefaults::noticePending()) {
