@@ -164,11 +164,44 @@ final class TableStorage
             if (isset(self::$last[$id]) && self::$last[$id][0] >= $generation) {
                 return;
             }
+            // in a transaction the rows may be older than what was loaded now: the state its rows belong to
+            if (DB::transactionLevel() > 0 && static::lookSeconds() > 0 && !($generation === 0 && !isset(self::$last[$id]) && StorageWriteGate::neverConverts())) {
+                $generation = static::ofTheRows($table);
+                if (isset(self::$last[$id]) && self::$last[$id][0] >= $generation) {
+                    return;
+                }
+            }
             if (isset(self::$last[$id])) {
                 static::count(getDBTableName($table), self::$last[$id][1]);
             }
             self::$last[$id] = [$generation, static::known($table)->readsPhysical()];
         }
+    }
+
+    /**
+     * The table as this process holds it gets the state that the rows of the open transaction belong to: the one an ordinary
+     * SELECT in it gives. It was loaded in the transaction, maybe as another process converted it since the beginning.
+     *
+     * @return int its generation
+     */
+    private static function ofTheRows(CustomTable $table): int
+    {
+        $row = DB::table('custom_tables')->useWritePdo()->where('id', $table->id)->first(['id', 'storage_mode', 'storage_state', 'storage_generation']);
+        $known = (int)($table->getAttribute('storage_generation') ?? 0);
+        if ($row === null || (int)($row->storage_generation ?? 0) >= $known) {
+            return $known;
+        }
+        static::saw($row);
+        self::$sawAnOldState = true; // the present one is asked for after the transaction
+        static::fill($table, self::$seen[(int)$row->id]);
+        return (int)$row->storage_generation;
+    }
+
+    private static function fill(CustomTable $table, self $storage): void
+    {
+        $names = ['storage_mode' => $storage->mode(), 'storage_state' => $storage->state(), 'storage_generation' => $storage->generation()];
+        // only these: the table may be one that is being changed
+        $table->forceFill($names)->syncOriginalAttributes(array_keys($names));
     }
 
     /** @var array<int, array{0: int, 1: bool}> the generation this process knew last, and whether the table read its typed columns */
@@ -180,6 +213,24 @@ final class TableStorage
         $when = static::learned($name);
         self::$physicalAt[$name][$when] = $wasPhysical;
         self::$learned[$name] = $when + 1;
+        self::$changedAt[$name] = ++self::$changes;
+    }
+
+    /** @var int how often this process learned anything (count()) */
+    private static $changes = 0;
+    /** @var array<string, int> changes() when the state of a table changed last, as this process knows it */
+    private static $changedAt = [];
+
+    public static function changes(): int
+    {
+        return self::$changes;
+    }
+
+    /** Whether this process learned another state of a table after $changes. */
+    public static function changedSince(CustomTable $table, int $changes): bool
+    {
+        static::keepCurrent($table);
+        return (self::$changedAt[getDBTableName($table)] ?? 0) > $changes;
     }
 
     private static function takeSeen(CustomTable $table): bool
@@ -365,9 +416,7 @@ final class TableStorage
         $id = (int)$table->id;
         static::count($name, self::$last[$id][1] ?? static::known($table)->readsPhysical());
         self::$last[$id] = [$storage->generation(), $storage->readsPhysical()];
-        $names = ['storage_mode' => $storage->mode(), 'storage_state' => $storage->state(), 'storage_generation' => $storage->generation()];
-        // only these: the table may be one that is being changed
-        $table->forceFill($names)->syncOriginalAttributes(array_keys($names));
+        static::fill($table, $storage);
         SchemaColumns::readAgain($name);
     }
 
@@ -651,14 +700,11 @@ final class TableStorage
         return new self($tableId, (string)$row->storage_mode, (string)$row->storage_state, (int)$row->storage_generation);
     }
 
-    /** Seconds between the rounds of tries to lock the row of a table; the last one again and again. */
-    private const PAUSES = [1.0, 3.0, 10.0, 30.0];
-    /** The tries of a round, 50 ms apart: on a busy table there is nearly always a moment without a save. */
-    private const TRIES = 20;
-
     /**
-     * The lock of a step. It is asked for without waiting (NOWAIT): a waiting one would hold up every save that comes after it,
-     * and could end one of them with a deadlock. In the end nothing was changed, and the step can be started again.
+     * The lock of a step. It is asked for without waiting (NOWAIT), every 50 ms: a waiting one holds up every save that comes
+     * after it, and may end one of them with a deadlock. Nobody waits for the tries, so there are no pauses between them: on a
+     * table where many people save there are only short moments without a save. In the end nothing was changed, and the step can
+     * be started again.
      */
     private static function lockWhenFree(int $tableId): ?\stdClass
     {
@@ -668,25 +714,21 @@ final class TableStorage
             return $query()->lockForUpdate()->first($columns);
         }
         $end = static::clock() + (self::$waitAtMost ?? (app()->runningInConsole() ? static::waitSeconds() : 15.0));
-        for ($round = 0; ; $round++) {
-            for ($try = 0; $try < self::TRIES; $try++) {
-                try {
-                    return $query()->lock('for update nowait')->first($columns);
-                } catch (\Illuminate\Database\QueryException $ex) {
-                    if (!DdlLockTimeout::isLockWait($ex)) {
-                        throw $ex;
-                    }
+        while (true) {
+            try {
+                return $query()->lock('for update nowait')->first($columns);
+            } catch (\Illuminate\Database\QueryException $ex) {
+                if (!DdlLockTimeout::isLockWait($ex)) {
+                    throw $ex;
                 }
-                usleep(50000);
             }
-            $pause = self::PAUSES[$round] ?? max(self::PAUSES);
             // (a server set to end the transaction at such an error: innodb_rollback_on_timeout)
-            if (static::clock() + $pause > $end || !DB::connection()->getPdo()->inTransaction()) {
+            if (static::clock() > $end || !DB::connection()->getPdo()->inTransaction()) {
                 throw new \Exceedone\Exment\Exceptions\StorageStepWaitedException(strval(exmtrans('storage_conversion.message_step_waited', [
                     'table' => strval(CustomTable::getEloquent($tableId)->table_view_name ?? $tableId),
                 ])), []);
             }
-            usleep((int)($pause * 1000000));
+            usleep(50000);
         }
     }
 
@@ -706,7 +748,9 @@ final class TableStorage
         if (!static::installed()) {
             throw new \RuntimeException('the storage columns of custom_tables are not installed (run the migrations)');
         }
-        $generation = $bumpGeneration ? $this->generation + 1 : $this->generation;
+        // Above every generation the table has records of: with an older custom_tables imported over the database (a backup
+        // from before a conversion) the numbers would come again, and the runs of then would count for the ones of now.
+        $generation = $bumpGeneration ? max($this->generation, static::recordedGeneration($this->tableId)) + 1 : $this->generation;
         $updated = DB::table('custom_tables')
             ->where('id', $this->tableId)
             ->where('storage_state', $this->state)
@@ -748,6 +792,19 @@ final class TableStorage
     public function generation(): int
     {
         return $this->generation;
+    }
+
+    /** The highest generation the runs and the history of the conversions of a table have. */
+    public static function recordedGeneration(int $tableId): int
+    {
+        $schema = DB::connection()->getSchemaBuilder();
+        $highest = 0;
+        foreach (['custom_table_storage_runs' => 'generation', 'custom_table_storage_transitions' => 'to_generation'] as $name => $column) {
+            if ($schema->hasTable($name)) {
+                $highest = max($highest, (int)DB::table($name)->where('custom_table_id', $tableId)->max($column));
+            }
+        }
+        return $highest;
     }
 
     /** Plain JSON table: the only state in which existing behaviour applies unchanged. */

@@ -20,7 +20,13 @@ trait ReadsWholeValue
     /** @var bool the query of a model (ModelBase::newEloquentBuilder) */
     public $ofModel = false;
 
-    /** @var int|null TableStorage::looks() when the query was begun */
+    /**
+     * @var bool a question of the conversion itself about a column by its name in the database (does it hold a value?): what is
+     *      stored is the answer, whatever the state of the table is
+     */
+    public $ofStoredColumns = false;
+
+    /** @var array{0: int, 1: int, 2: int}|null when the query was begun: TableStorage::looks(), changes(), hrtime() */
     private $begunAt = null;
 
     /**
@@ -30,7 +36,7 @@ trait ReadsWholeValue
      */
     public function from($table, $as = null)
     {
-        $this->begunAt = TableStorage::looks();
+        $this->begunAt = [TableStorage::looks(), TableStorage::changes(), hrtime(true)];
         return parent::from($table, $as);
     }
 
@@ -39,14 +45,18 @@ trait ReadsWholeValue
      * columns of a table that has gone back to JSON, or an index column (column_...) made of the JSON of a table whose JSON
      * keeps no copy any more. Its answer would be empty too, and a list would end in the middle: refused in words. (A key like
      * `value->code` is made into SQL when the query runs, for the state of then.)
+     *
+     * Only when the state of the table changed since the query was made; and not in the first second of a query: its columns were
+     * chosen by a state that is still good then (TableStorage::waitForReaders()).
      */
     private function namesColumnsOfNow(): void
     {
-        if ($this->begunAt === null || !is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
+        if ($this->ofStoredColumns || $this->begunAt === null || !is_string($this->from) || !str_starts_with($this->from, 'exm__')) {
             return;
         }
         TableStorage::lookWhenDue();
-        if ($this->begunAt === TableStorage::looks()) {
+        [$looks, $changes, $at] = $this->begunAt;
+        if (($looks === TableStorage::looks() && $changes === TableStorage::changes()) || hrtime(true) - $at < 1e9) {
             return;
         }
         $sql = $this->toSql();
@@ -56,7 +66,7 @@ trait ReadsWholeValue
         }
         foreach (array_unique($names[1]) as $suuid) {
             $table = CustomTable::firstRecordCacheBy(['suuid'], [$suuid]);
-            if ($table instanceof CustomTable && count(array_intersect(ShadowlessQuery::emptyNow($table), $columns[0])) > 0) {
+            if ($table instanceof CustomTable && TableStorage::changedSince($table, $changes) && count(array_intersect(ShadowlessQuery::emptyNow($table), $columns[0])) > 0) {
                 throw new \Exceedone\Exment\Exceptions\StorageConversionException(
                     'read refused: ' . strval(exmtrans('storage_conversion.message_list_before_conversion', ['table' => strval($table->table_view_name)])),
                     ['table' => $table->table_name]

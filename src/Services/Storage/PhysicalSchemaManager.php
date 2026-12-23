@@ -978,6 +978,16 @@ class PhysicalSchemaManager
         return ['state' => $next->toArray(), 'dropped' => $drop, 'kept' => array_values($kept)];
     }
 
+    /** Whether a column of a value table holds a value in any row, asked of the database itself. */
+    private static function holdsValues(string $db_table_name, string $column): bool
+    {
+        $query = DB::table($db_table_name)->whereNotNull($column);
+        if ($query instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder) {
+            $query->ofStoredColumns = true;
+        }
+        return $query->exists();
+    }
+
     /**
      * Drop the staging columns of the table's current columns and value_original - only when every one is
      * ours (not generated, expected type) AND empty; otherwise nothing is dropped. Shared by deprovision()
@@ -1006,14 +1016,14 @@ class PhysicalSchemaManager
             if (!empty($live['generation']) || !PhysicalColumnType::matches((string)$entry['physical_type'], $live, $family)) {
                 throw new StorageConversionException("$name is not a staging column of this code; nothing dropped", ['column' => $live]);
             }
-            if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
+            if (self::holdsValues($db_table_name, $name)) {
                 throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }
         if (($plan->valueOriginal()['action'] ?? null) === 'exists') {
             $name = PhysicalNaming::VALUE_ORIGINAL;
-            if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
+            if (self::holdsValues($db_table_name, $name)) {
                 throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;

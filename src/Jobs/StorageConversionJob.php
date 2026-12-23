@@ -81,7 +81,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     public const IDLE_DELAY_SECONDS = 60;
     /** Seconds a job waits for a long process that writes to the table; then it is queued again (retry_after is often 90) */
     private const WAIT_IN_A_JOB = 20.0;
-    private const WAIT_DELAY_SECONDS = 30;
+    private const WAIT_DELAY_SECONDS = 5;
 
     /** @var int */
     public $tableId;

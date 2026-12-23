@@ -1150,7 +1150,7 @@ final class ValuePath
             return $write();
         }
         ksort($tables);
-        return \Illuminate\Support\Facades\DB::transaction(function () use ($tables, $write) {
+        $locked = function () use ($tables, $write) {
             foreach ($tables as $table) {
                 $storage = StorageWriteGate::lockOnce($table);
                 if ($storage !== null && $storage->generation() !== TableStorage::fromModel($table)->generation()) {
@@ -1161,7 +1161,9 @@ final class ValuePath
                 }
             }
             return $write();
-        });
+        };
+        // in a transaction that has the locks already, the write is one statement more (no savepoint for each)
+        return StorageWriteGate::hasAll(array_keys($tables)) ? $locked() : \Illuminate\Support\Facades\DB::transaction($locked);
     }
 
     /**

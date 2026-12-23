@@ -361,6 +361,7 @@ class File extends CustomItem
     {
         $options = $this->custom_column->options;
 
+        $validates[] = new Validator\FileReceivedRule(strval(array_get($this->form_column_options, 'form_column_view_name') ?? $this->custom_column->column_view_name));
         if ($this->required()) {
             $validates[] = new Validator\FileRequredRule($this->custom_column, $this->custom_value);
         }

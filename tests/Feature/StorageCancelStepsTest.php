@@ -43,6 +43,8 @@ class StorageCancelStepsTest extends FeatureTestBase
 
     private function setState(CustomTable $table, string $state, int $generation): void
     {
+        // no history of its creation: the generations of a table only go up
+        \DB::table('custom_table_storage_transitions')->where('custom_table_id', $table->id)->delete();
         \DB::table('custom_tables')->where('id', $table->id)->update(['storage_state' => $state, 'storage_mode' => 'json', 'storage_generation' => $generation]);
         System::clearCache();
     }

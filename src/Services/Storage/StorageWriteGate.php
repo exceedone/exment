@@ -54,7 +54,7 @@ final class StorageWriteGate
      */
     public static function skipsGate(CustomTable $table): bool
     {
-        if (app(ConversionAvailability::class)->isAvailable()) {
+        if (!static::neverConverts()) {
             return false;
         }
         $storage = TableStorage::fromModel($table);
@@ -67,6 +67,12 @@ final class StorageWriteGate
             return $storage === null || $storage->isJson();
         }
         return true;
+    }
+
+    /** Whether the conversion is switched off on this site, as this process knows it. */
+    public static function neverConverts(): bool
+    {
+        return !app(ConversionAvailability::class)->isAvailable();
     }
 
     /**
@@ -181,9 +187,8 @@ final class StorageWriteGate
         $ex = static::$refused;
         static::$refused = null;
         if ($committing) {
-            if ($connection->getPdo()->inTransaction()) {
-                $connection->getPdo()->rollBack();
-            }
+            // as a whole, for Laravel too: its callbacks for after the commit are thrown away, and its count of the levels is 0
+            $connection->rollBack(0);
             static::forgetLocks();
             throw $ex;
         }
@@ -211,6 +216,17 @@ final class StorageWriteGate
             static::$once[$id] = $storage;
         }
         return $storage;
+    }
+
+    /**
+     * Whether the open transaction has the locks of all these tables (lockOnce(), keepLocks()).
+     *
+     * @param array<int, int> $ids
+     */
+    public static function hasAll(array $ids): bool
+    {
+        $held = static::$kept ?? static::$once;
+        return count(array_diff_key(array_flip($ids), $held)) === 0 && DB::connection()->getPdo()->inTransaction();
     }
 
     /** @var int saves that hold a lock and run the code of others now (events) */
