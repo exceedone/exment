@@ -15,6 +15,16 @@ use DMS\PHPUnitExtensions\ArraySubset\ArraySubsetAsserts;
 
 trait TestTrait
 {
+    /**
+     * Called by Laravel for every test that uses this trait. exment:update does not run composer
+     * on the site of the tests, whatever the environment a test sets. SiteUpgradeTest turns it on
+     * for a folder and a runner of its own.
+     */
+    protected function setUpTestTrait(): void
+    {
+        config(['exment.update_runs_composer' => false]);
+    }
+
     // use ArraySubsetAsserts;
 
     /**
