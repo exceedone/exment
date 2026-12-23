@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\PlainValues;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
@@ -221,14 +222,21 @@ class UpdateCommand extends Command
             DataKeys::reset();
             $until = microtime(true) + $this->secondsForPlainValues();
             $start = $position = PlainValues::position();
-            $found = PlainValues::run(null, null, true, $until, $position);
+            $tooLong = $more = [];
+            $found = PlainValues::run(null, null, true, $until, $position, $tooLong);
             if ($start !== null && $position === null) {
                 // from the beginning too: rows before that place may have to be converted again (another version was in use for a while)
-                foreach (PlainValues::run(null, null, true, $until, $position) as $name => $count) {
+                foreach (PlainValues::run(null, null, true, $until, $position, $more) as $name => $count) {
                     $found[$name] = ['rows' => ($found[$name]['rows'] ?? 0) + $count['rows'], 'revisions' => ($found[$name]['revisions'] ?? 0) + $count['revisions']];
                 }
             }
             PlainValues::keepPosition($position);
+            foreach (array_keys($tooLong + $more) as $name) {
+                // every update tells them: they are looked at again, and never stop it
+                $line = 'Encrypted columns: ' . ColumnConverter::tooLongLine($name, array_values(array_unique(array_merge($tooLong[$name] ?? [], $more[$name] ?? []))));
+                $this->warn($line);
+                \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+            }
             if (count($found) > 0) {
                 $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
                 $line = 'Encrypted columns: values that were not encrypted yet are encrypted now (' . implode('; ', $counts) . ')';

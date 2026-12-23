@@ -48,7 +48,8 @@ class PlainLogs
         $count = 0;
         $query = $model::query()->select($select);
         $where($query);
-        $query->chunkById(1000, function ($logs) use (&$count, $model, $field, $write) {
+        $size = new ColumnSize((new $model())->getConnection(), (new $model())->getTable());
+        $query->chunkById(1000, function ($logs) use (&$count, $model, $field, $write, $size) {
             $changed = [];
             foreach ($logs as $log) {
                 $data = json_decode(strval($log->getAttributes()[$field] ?? ''), true);
@@ -61,7 +62,12 @@ class PlainLogs
                     continue;
                 }
                 $count++;
-                $changed[$log->getKey()] = json_encode($masked, JSON_UNESCAPED_UNICODE);
+                $json = strval(json_encode($masked, JSON_UNESCAPED_UNICODE));
+                if (!$size->fits($field, $json)) {
+                    // the mask is longer than a very short value, and the entry was full: nothing in place of the value
+                    $json = strval(json_encode(static::masked($data, $names, ''), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+                }
+                $changed[$log->getKey()] = $json;
             }
             if ($write && count($changed) > 0) {
                 $model::query()->getConnection()->transaction(function () use ($model, $field, $changed) {
@@ -80,14 +86,14 @@ class PlainLogs
      * @param array<int, string> $names
      * @return array<mixed>
      */
-    protected static function masked(array $data, array $names): array
+    protected static function masked(array $data, array $names, string $mask = LogPrivacy::MASK): array
     {
         foreach ($data as $key => $value) {
             if (is_array($value)) {
-                $data[$key] = static::masked($value, $names);
+                $data[$key] = static::masked($value, $names, $mask);
             } elseif (in_array($key, $names, true) && !is_null($value) && $value !== '' && $value !== LogPrivacy::MASK
                 && !EncryptedColumns::isMaskLike($value) && !EncryptedValue::isEncrypted($value)) {
-                $data[$key] = LogPrivacy::MASK;
+                $data[$key] = $mask;
             }
         }
         return $data;

@@ -76,6 +76,9 @@ class EncryptColumnCommand extends Command
         if ($result['unreadable'] > 0) {
             $this->warn("{$result['unreadable']} values have a key that is not in DATA_ENCRYPTION_KEYS: left as they are.");
         }
+        if (count($result['tooLong']) > 0) {
+            $this->warn(ColumnConverter::tooLongLine("{$table->table_name}.{$column->column_name}", $result['tooLong'], $encrypt));
+        }
         return 0;
     }
 
@@ -103,9 +106,14 @@ class EncryptColumnCommand extends Command
         }
         try {
             $total = 0;
-            foreach (PlainValues::run($table, is_null($only) ? null : strval($only), !$check) as $column => $counts) {
+            $position = null;
+            $tooLong = [];
+            foreach (PlainValues::run($table, is_null($only) ? null : strval($only), !$check, null, $position, $tooLong) as $column => $counts) {
                 $this->line("{$column}: {$counts['rows']} rows, {$counts['revisions']} in the history");
                 $total += array_sum($counts);
+            }
+            foreach ($tooLong as $column => $ids) {
+                $this->warn(ColumnConverter::tooLongLine($column, $ids));
             }
             if ($check || boolval($this->option('archives'))) {
                 $archives = PlainValues::archives($table, !$check);

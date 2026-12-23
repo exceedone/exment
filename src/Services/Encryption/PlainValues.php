@@ -44,15 +44,19 @@ class PlainValues
      * @param string|null $column only this one
      * @param float|null $until stop after the part that ends later (microtime(true)); null: to the end
      * @param string|null $position in: where to go on (null: from the beginning); out: where it stopped, null: at the end
+     * @param array<string, array<int, int>> $tooLong out: "table.column" => the entries of the history (revisions.id) that
+     *     stay plain, as the encrypted text does not fit the column; counted in the result only when nothing is written
      * @return array<string, array{rows: int, revisions: int}> "table.column" => how many
      * @throws \RuntimeException when $write and there is no key, or it does not fit the values: nothing is changed then
      */
-    public static function run(?CustomTable $only, ?string $column, bool $write, ?float $until = null, ?string &$position = null): array
+    public static function run(?CustomTable $only, ?string $column, bool $write, ?float $until = null, ?string &$position = null, array &$tooLong = []): array
     {
         $start = explode(':', strval($position)) + ['', '', ''];
         $position = null;
         $found = [];
+        $tooLong = [];
         $keyFits = false;
+        $canTell = !$write && DataKeys::hasKey() && DataKeys::unavailable() === null;
         foreach (static::tables($only) as $table) {
             if ($start[0] !== '' && intval($table->id) < intval($start[0])) {
                 continue;
@@ -68,14 +72,20 @@ class PlainValues
                     $part = static::look($table, $names, $phase, $after);
                     foreach (array_filter($part['plain']) as $name => $count) {
                         $key = $table->table_name . '.' . $name;
-                        $found[$key] = $found[$key] ?? ['rows' => 0, 'revisions' => 0];
-                        $found[$key][$phase] += $count;
-                        if ($write) {
-                            if (!$keyFits) {
-                                static::assertKey();
-                                $keyFits = true;
+                        if ($write && !$keyFits) {
+                            static::assertKey();
+                            $keyFits = true;
+                        }
+                        if ($write || ($canTell && $phase === ColumnConverter::PHASE_REVISIONS)) {
+                            $left = ColumnConverter::step($table, $name, true, $phase, $after, ColumnConverter::CHUNK, true, $write)['tooLong'];
+                            if (count($left) > 0) {
+                                $tooLong[$key] = array_merge($tooLong[$key] ?? [], $left);
+                                $count -= $write ? count($left) : 0;
                             }
-                            ColumnConverter::step($table, $name, true, $phase, $after, ColumnConverter::CHUNK, true);
+                        }
+                        if ($count > 0) {
+                            $found[$key] = $found[$key] ?? ['rows' => 0, 'revisions' => 0];
+                            $found[$key][$phase] += $count;
                         }
                     }
                     $after = $part['after'];
@@ -121,7 +131,12 @@ class PlainValues
     {
         try {
             if (count(static::tables($table)) > 0) {
-                static::run($table, null, true);
+                $position = null;
+                $tooLong = [];
+                static::run($table, null, true, null, $position, $tooLong);
+                foreach ($tooLong as $column => $ids) {
+                    \Log::warning('[Exment] ' . ColumnConverter::tooLongLine($column, $ids));
+                }
             }
         } catch (\Throwable $e) {
             \Log::warning("[Exment] the encrypted columns of {$table->table_name} were not checked after the restore: " . $e->getMessage());

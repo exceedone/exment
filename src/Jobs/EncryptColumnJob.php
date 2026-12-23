@@ -55,6 +55,9 @@ class EncryptColumnJob implements ShouldQueue
                 'table' => $table->table_name, 'column' => $column->column_name, 'count' => $step['unreadable'],
             ]);
         }
+        if (count($step['tooLong']) > 0) {
+            Log::warning('[Exment] ' . ColumnConverter::tooLongLine("{$table->table_name}.{$column->column_name}", $step['tooLong'], $this->encrypt));
+        }
         if (!$step['done']) {
             static::dispatch($this->columnId, $this->encrypt, $step['phase'], $step['after']);
         }

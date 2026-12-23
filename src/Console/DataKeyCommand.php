@@ -152,6 +152,9 @@ class DataKeyCommand extends Command
             $result = ColumnConverter::all($table, $column->column_name, true);
             $unreadable += $result['unreadable'];
             $this->line("{$table->table_name}.{$column->column_name}: {$result['converted']}");
+            if (count($result['tooLong']) > 0) {
+                $this->warn(ColumnConverter::tooLongLine("{$table->table_name}.{$column->column_name}", $result['tooLong']));
+            }
         }
         if ($unreadable > 0) {
             $this->warn("{$unreadable} values have a key that is not in DATA_ENCRYPTION_KEYS: left as they are.");

@@ -29,6 +29,7 @@ use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
 use Exceedone\Exment\Services\Encryption\ColumnConverter;
+use Exceedone\Exment\Services\Encryption\ColumnSize;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
@@ -702,7 +703,7 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         return $records;
     }
 
-    /** @return array{phase: string, after: int, done: bool, converted: int, unreadable: int} one part of the history, from the first of a record on */
+    /** @return array{phase: string, after: int, done: bool, converted: int, unreadable: int, tooLong: array<int, int>} one part of the history, from the first of a record on */
     protected function convertTheHistory(CustomValue $record): array
     {
         $first = DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $record->id)->min('id');
@@ -794,6 +795,117 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
             }
             $this->encrypted(false);
             DB::beginTransaction();
+        }
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function sqlModes(): array
+    {
+        return ['not strict (as Exment sets it)' => ['NO_ENGINE_SUBSTITUTION'], 'strict' => ['STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION']];
+    }
+
+    /** an encrypted text that is too long for the column of the history: left as it is and told, the others are encrypted */
+    #[DataProvider('sqlModes')]
+    public function testAnEntryTooLongForTheHistoryIsLeftAndTold(string $mode): void
+    {
+        $this->command('exment:encrypt-column', ['--all' => true])->run();
+        $before = strval(DB::selectOne('select @@session.sql_mode as m')->m);
+        DB::statement('set session sql_mode = ?', [$mode]);
+        try {
+            $records = $this->recordsWithAPlainHistory(3);
+            $id = intval(DB::table('revisions')->where('revisionable_type', static::TABLE)->where('revisionable_id', $records[1]->id)->where('key', 'value')->max('id'));
+            $long = strval(json_encode(['text' => 'LONG' . str_repeat('x', 40000), 'integer' => 7]));
+            // Japanese as Exment writes it, and as another program may have written it (fewer bytes before than after)
+            $japanese = strval(json_encode(['text' => str_repeat('あ', 10000)]));
+            $raw = strval(json_encode(['text' => str_repeat('あ', 15000)], JSON_UNESCAPED_UNICODE));
+            $entry = fn (string $old, string $new) => DB::table('revisions')->insertGetId([
+                'suuid' => short_uuid(), 'revisionable_type' => static::TABLE, 'revisionable_id' => $records[1]->id, 'revision_no' => 9,
+                'key' => 'value', 'old_value' => $old, 'new_value' => $new, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('revisions')->where('id', $id)->update(['old_value' => json_encode(['text' => static::SECRET]), 'new_value' => $long]);
+            $fits = $entry($japanese, $japanese);
+            $rawId = $entry($raw, strval(json_encode(['text' => static::OTHER])));
+            $name = static::TABLE . '.text';
+            $value = fn (int $id, string $field) => strval(DB::table('revisions')->where('id', $id)->value($field));
+
+            // the check says which ones cannot be encrypted, and why
+            $this->command('exment:encrypt-column', ['--all' => true, '--check' => true])
+                ->expectsOutputToContain("(revisions.id: {$id}, {$rawId})")->assertExitCode(0);
+
+            foreach ([1, 2] as $time) {
+                $position = null;
+                $tooLong = [];
+                $found = PlainValues::run(null, null, true, null, $position, $tooLong);
+                $this->assertSame([$name => [$id, $rawId]], $tooLong, "time {$time}");
+                $this->assertNull($position);
+                $time === 1 ? $this->assertGreaterThanOrEqual(6, $found[$name]['revisions']) : $this->assertSame([], $found);
+                // as it was, to the last character; the other text of the same entry is encrypted
+                $this->assertSame($long, $value($id, 'new_value'));
+                $this->assertSame($raw, $value($rawId, 'old_value'));
+                $this->assertSame(static::SECRET, EncryptedValue::decrypt(json_decode($value($id, 'old_value'), true)['text']));
+                $this->assertSame(static::OTHER, EncryptedValue::decrypt(json_decode($value($rawId, 'new_value'), true)['text']));
+                foreach (['old_value', 'new_value'] as $field) {
+                    $this->assertSame(str_repeat('あ', 10000), EncryptedValue::decrypt(json_decode($value($fits, $field), true)['text']));
+                }
+                foreach ([$records[0], $records[2]] as $record) {
+                    foreach ($this->revisions($record) as $revision) {
+                        $this->assertNotCount(0, $this->ciphers($revision));
+                    }
+                }
+            }
+
+            // each update tells them again and comes to its end; no value is shown
+            foreach ([1, 2] as $time) {
+                $told = $this->update();
+                $this->assertStringContainsString("{$name}: 2 entries of the history were left as they are", $told);
+                $this->assertStringContainsString("(revisions.id: {$id}, {$rawId})", $told);
+                $this->assertStringNotContainsString('LONG', $told);
+                $this->assertStringNotContainsString('are encrypted now', $told);
+                $this->assertStringNotContainsString('not all rows were looked at', $told);
+                $this->assertEmpty(System::encrypted_values_position());
+            }
+
+            // away when the entries are deleted
+            DB::table('revisions')->whereIn('id', [$id, $rawId])->delete();
+            $this->assertStringNotContainsString('left as they are', $this->update());
+        } finally {
+            DB::statement('set session sql_mode = ?', [$before]);
+        }
+    }
+
+    /** the size is the one the column has in the database of the site */
+    public function testTheSizeOfAColumnIsReadFromTheDatabase(): void
+    {
+        $history = new ColumnSize(DB::connection(), 'revisions');
+        $this->assertTrue($history->fits('new_value', str_repeat('x', 65535)));
+        $this->assertFalse($history->fits('new_value', str_repeat('x', 65536)));
+        $this->assertFalse($history->fits('new_value', str_repeat('あ', 21846)), 'bytes, not characters');
+        $this->assertFalse($history->fits('via', str_repeat('x', 17)));
+        // no size: JSON, a number, a column there is not
+        $this->assertTrue($history->fits('id', str_repeat('x', 70000)));
+        $this->assertTrue((new ColumnSize(DB::connection(), getDBTableName($this->table())))->fits('value', str_repeat('x', 70000)));
+        $this->assertTrue($history->fits('none', str_repeat('x', 70000)));
+    }
+
+    /** a log that is full: the mask is longer than the value it is for */
+    #[DataProvider('sqlModes')]
+    public function testAFullLogIsMaskedToo(string $mode): void
+    {
+        $before = strval(DB::selectOne('select @@session.sql_mode as m')->m);
+        DB::statement('set session sql_mode = ?', [$mode]);
+        try {
+            $this->encrypted(true);
+            $input = ['value' => ['text' => 'a', 'textarea' => '']];
+            $input['value']['textarea'] = str_repeat('/', 65535 - strlen(strval(json_encode($input, JSON_UNESCAPED_SLASHES))));
+            $id = DB::table('admin_operation_log')->insertGetId([
+                'user_id' => 1, 'path' => 'admin/data/' . static::TABLE . '/1', 'method' => 'PUT', 'ip' => '::1', 'input' => json_encode($input, JSON_UNESCAPED_SLASHES), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->command('exment:encrypt-column', ['--all' => true, '--logs' => true])->assertExitCode(0);
+            $masked = json_decode(strval(DB::table('admin_operation_log')->where('id', $id)->value('input')), true);
+            $this->assertSame('', $masked['value']['text'] ?? null);
+            $this->assertSame($input['value']['textarea'], $masked['value']['textarea']);
+        } finally {
+            DB::statement('set session sql_mode = ?', [$before]);
         }
     }
 
