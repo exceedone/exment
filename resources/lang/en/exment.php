@@ -3026,6 +3026,7 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'custom_column' => [
+        'multiple_to_single_refused' => 'The column ":column" has :count records saved while it takes several values (records in the trash are counted too). It cannot be changed to a column that takes a single value. Please create a new column that takes one value, move the values to it, and then delete the old column.',
         'storage_multiple_change_refused' => 'The column ":column" already has data, so "Approval Multiple Select" cannot be changed. Please create a new column and move the data to it.',
         'storage_type_change_refused' => 'The type of the column ":column" cannot change on a table stored in columns (:old → :new).',
         'storage_type_change_refused_import' => 'Nothing else of the template was imported (nothing was changed).',
@@ -3257,6 +3258,7 @@ If it was not you, change your password and tell the administrators.",
             'select_table_deny' => "You don't have the permissions for the referenced table '%s'. Please contact your system administrator to request additional permissions.",
             'login_user_default' => 'If set to YES, the initial value of the item will be the login user.',
             'multiple_enabled' => 'By setting to YES, you can register multiple values in this column. *Some functions are limited.',
+            'multiple_to_single' => 'YES cannot be changed to NO once records have been saved with several values allowed.',
             'multiple_enabled_file' => 'If set to YES, multiple files can be uploaded.',
             'accept_extensions' => 'When specifying the extension of the file that is allowed to be uploaded, enter the extension without dots. If you specify more than one, enter them separated by commas. Ex:docx,pdf,xlsx',
             'check_radio_enabled' => 'If set to YES, it will be displayed in radio button format or check box format. (If multiple selections are allowed, it will be displayed in checkbox format, usually in radio button format)',
@@ -5340,6 +5342,7 @@ If it was not you, change your password and tell the administrators.",
         'auto_number_create' => '(After saving, this value will be registered automatically)',
 
         'help' => [
+            'several_values_kept' => 'This record has :count values (:values). They stay as they are until you choose one and save. To empty the column, choose one and save, then empty it.',
             'no_columns_admin' => 'Custom column has not been registered. Please register a custom column first.',
             'no_columns_user' => 'Custom column has not been registered. Please contact your administrator and request additional custom columns.',
             'reference_error' => 'This data can not be deleted because it is referenced from another table.',

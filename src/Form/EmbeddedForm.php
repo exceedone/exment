@@ -114,7 +114,7 @@ class EmbeddedForm extends EmbeddedFormBase
      */
     protected function prepareValue($key, $record, bool $asConfirm = false)
     {
-        $value = parent::prepareValue($key, $record, $asConfirm);
+        $value = \Exceedone\Exment\Services\SeveralToOne::keepUnchosen($this->fields, $key, parent::prepareValue($key, $record, $asConfirm), $this->original);
         return $asConfirm ? $value : \Exceedone\Exment\Services\HiddenReferences::keepInForm($this->fields, $key, $value, $this->original);
     }
 }
