@@ -22,6 +22,9 @@ class FileTextReader
     /** @var (callable(string, string): ?array{0: string, 1: string})|null for the tests */
     public static $runner = null;
 
+    /** The beginning of the argument of the name of the file (see command()). */
+    public const NAME_PREFIX = 'name:';
+
     /**
      * The text of a file: [text, status] (status: done, none, too_large, failed).
      *
@@ -104,15 +107,14 @@ class FileTextReader
     }
 
     /**
-     * The command of the child: PHP with the memory limit, the hidden command. "--" before the arguments: the name
-     * of a file is written by a person, and a name such as "--env=x.txt" must stay a name, not become an option of
-     * artisan.
+     * The command of the child: PHP with the memory limit, the hidden command. The name of a file goes with a fixed
+     * beginning (NAME_PREFIX, taken off by the child), so that it is always read as a name.
      *
      * @return array<int, string>
      */
     public static function command(string $local, string $name): array
     {
-        return [static::php(), '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', '--', $local, $name];
+        return [static::php(), '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', '--', $local, static::NAME_PREFIX . $name];
     }
 
     /**

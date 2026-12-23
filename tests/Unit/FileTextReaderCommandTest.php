@@ -11,8 +11,8 @@ use Symfony\Component\Console\Input\InputOption;
 use Tests\TestCase;
 
 /**
- * The child that reads the text of a file gets the name of the file as a name, whatever it is: a name such as
- * "--env=x.txt" (written by the person who uploaded the file) does not become an option of artisan.
+ * The child that reads the text of a file gets the name of the file as a name, whatever it is, also one that looks
+ * like an option of the command.
  */
 class FileTextReaderCommandTest extends TestCase
 {
@@ -31,37 +31,45 @@ class FileTextReaderCommandTest extends TestCase
         return new ArgvInput(array_merge(['artisan'], $arguments), $definition);
     }
 
-    public function testANameThatLooksLikeAnOptionStaysAName(): void
+    public function testNoArgumentOfTheChildBeginsWithADash(): void
     {
         $command = FileTextReader::command('/tmp/exm_meili_1', '--env=x.txt');
         $at = array_search(base_path('artisan'), $command, true);
         $this->assertIsInt($at);
         $arguments = array_slice($command, $at + 1);
-        $this->assertSame(['exment:meili-extract-text', '--', '/tmp/exm_meili_1', '--env=x.txt'], $arguments);
+        foreach ($arguments as $argument) {
+            if ($argument !== '--') {
+                $this->assertStringStartsNotWith('-', $argument, 'no argument of the child begins with "-"');
+            }
+        }
+        // as Laravel looks for the environment: not there
+        $this->assertFalse((new ArgvInput(array_merge(['artisan'], $arguments)))->hasParameterOption('--env'));
 
         $input = $this->input($arguments);
         $this->assertSame('/tmp/exm_meili_1', $input->getArgument('path'));
-        $this->assertSame('--env=x.txt', $input->getArgument('name'));
+        $this->assertSame(FileTextReader::NAME_PREFIX . '--env=x.txt', $input->getArgument('name'));
         $this->assertNull($input->getOption('env'));
-
-        // without "--" the name would be the option --env of artisan, and the name would be missing
-        $without = array_values(array_diff($arguments, ['--']));
-        $this->expectException(\Symfony\Component\Console\Exception\RuntimeException::class);
-        $input = $this->input($without);
-        $input->validate();
     }
 
-    public function testTheChildReadsAFileWithSuchAName(): void
+    /**
+     * With a file ".env.x.txt" there (it would be read as the environment "x.txt"), the child still reads the
+     * file with the ordinary environment: that file is broken, and the child would stop if it read it.
+     */
+    public function testTheChildReadsAFileWithSuchANameInTheOrdinaryEnvironment(): void
     {
         $local = tempnam(sys_get_temp_dir(), 'exm_meili_');
         $this->assertIsString($local);
         file_put_contents($local, 'the text of the file, read by the child');
+        $envFile = base_path('.env.x.txt');
+        $this->assertFileDoesNotExist($envFile);
+        file_put_contents($envFile, "BROKEN=\"never closed\n");
         try {
             $result = FileTextReader::extract($local, '--env=x.txt');
-            $this->assertIsArray($result, 'the child read the file');
+            $this->assertIsArray($result, 'the child read the file (without the environment of the name)');
             $this->assertStringContainsString('read by the child', $result[0]);
         } finally {
             @unlink($local);
+            @unlink($envFile);
         }
     }
 }

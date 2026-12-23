@@ -18,7 +18,11 @@ class NewRoutesPermissionTest extends FeatureTestBase
 {
     use DatabaseTransactions;
 
-    /** @var array<int, array{0: string, 1: string, 2: string}> method, uri below the admin prefix, new / new* / gone */
+    /**
+     * A route added later is not found by this test by itself: add it here by hand (with the comparison of the routes).
+     *
+     * @var array<int, array{0: string, 1: string, 2: string}> method, uri below the admin prefix, new / new* / gone
+     */
     protected const ROUTES = [
         ['GET', 'ai_agent_runs', 'new'],
         ['GET', 'ai_agent_runs/{id}', 'new'],
@@ -157,18 +161,18 @@ class NewRoutesPermissionTest extends FeatureTestBase
      * or the row themselves (tested elsewhere). A prefix of the uri => the reason.
      */
     protected const OPEN = [
-        'auth-2factor/' => 'every user: the two-factor login of oneself',
-        'auth/setting/' => 'every user: the remembered devices of oneself',
-        'byo_ai_chat' => 'every user: the chatbot; the feature decides (off: 404)',
-        'contracts' => 'every user: the page of a pack reads only the rows the user may read (off: 404)',
+        'auth-2factor/*' => 'every user: the two-factor login of oneself',
+        'auth/setting/*' => 'every user: the remembered devices of oneself',
+        'byo_ai_chat*' => 'every user: the chatbot; the feature decides',
+        'contracts' => 'every user: the page of a pack reads only the rows the user may read',
         'sales_board' => 'the same',
         'asset_board' => 'the same',
         'hr_board' => 'the same',
         'expense_board' => 'the same',
         'general_board' => 'the same',
-        'data/{tableKey}/' => 'the permission of the table, and of the row in the page (AiAgentPermissionsTest, ByoAiOcrTest)',
+        'data/{tableKey}/*' => 'the permission of the table, and of the row in the page (AiAgentPermissionsTest, ByoAiOcrTest, AutomationTriggersTest)',
         'plugins/{pluginPath}' => 'the permission of the plugin; this method answers 404',
-        'oauth/token' => 'the token of OAuth: the API, not a page (its own tests)',
+        'oauth/token' => 'the token of OAuth: the API, not a page (its own tests); only this one: oauth/tokens and oauth/token/refresh are gone',
     ];
 
     protected function setUp(): void
@@ -187,10 +191,11 @@ class NewRoutesPermissionTest extends FeatureTestBase
         Features::reset();
     }
 
+    /** The reason of OPEN for the uri: a key ending in "*" is a beginning, any other key the whole uri. */
     protected static function open(string $uri): ?string
     {
-        foreach (static::OPEN as $prefix => $reason) {
-            if (strpos($uri, $prefix) === 0) {
+        foreach (static::OPEN as $key => $reason) {
+            if (str_ends_with($key, '*') ? str_starts_with($uri, substr($key, 0, -1)) : $uri === $key) {
                 return $reason;
             }
         }
