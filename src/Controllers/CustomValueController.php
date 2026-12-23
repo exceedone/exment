@@ -46,6 +46,7 @@ use Exceedone\Exment\Services\FormHelper;
 use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Storage\StorageWriteGate;
 use Exceedone\Exment\Services\TableService;
 use Exceedone\Exment\Services\Workflow\WorkflowBulkService;
 use Exceedone\Exment\Enums\WorkflowCommentType;
@@ -136,7 +137,9 @@ class CustomValueController extends AdminControllerTableBase
         if (($response = $this->firstFlow($request, CustomValuePageType::EDIT, $id)) instanceof Response) {
             return $response;
         }
-        $response = $this->updateTrait($tableKey, $id);
+        $response = StorageWriteGate::keepLocks(function () use ($tableKey, $id) {
+            return $this->updateTrait($tableKey, $id);
+        });
 
         if ($request->has(static::FORM_FRAME_KEY)) {
             // Sent by the window the form is in. It is staying on screen
@@ -171,7 +174,9 @@ class CustomValueController extends AdminControllerTableBase
         if (($response = $this->firstFlow($request, CustomValuePageType::CREATE)) instanceof Response) {
             return $response;
         }
-        return $this->storeTrait();
+        return StorageWriteGate::keepLocks(function () {
+            return $this->storeTrait();
+        });
     }
 
     /**
