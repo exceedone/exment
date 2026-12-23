@@ -1357,6 +1357,7 @@ return [
             'edit_filename_confirm' => '编辑文件名',
             'edit_filename_text' => '请输入备份文件的文件名。※部分字符不可使用。',
             'same_filename' => '已存在该文件名的备份文件。',
+            'no_administrator' => '要使用此画面，请在系统设置中选择系统管理员（在不使用权限管理的站点上，只有系统管理员可以使用）。使用命令备份（php artisan exment:backup）与以前相同。',
             'notfound_file' => '未找到该文件。',
             'restore_caution' => '迁移到其他环境时，可能会因原环境与目标环境的差异而出现问题。<br>特别是操作系统（Windows 或 Linux）、数据库类型（MySQL 或 MariaDB）、版本等不同时，可能会因各种因素而无法正常完成。<br>请务必事先确认。',
             'cmd_check_error' => '以下命令未能正常完成。请参阅手册，重新检查服务器设置和数据库设置。:cmd',

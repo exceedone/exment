@@ -1357,6 +1357,7 @@ return [
             'edit_filename_confirm' => 'Editar nombre de archivo',
             'edit_filename_text' => 'Introduzca el nombre del archivo de copia de seguridad. Algunos caracteres no se pueden usar.',
             'same_filename' => 'Ya existe un archivo de copia de seguridad con ese nombre.',
+            'no_administrator' => 'Para usar esta página, elija un administrador del sistema en la configuración del sistema (en un sitio que no usa la gestión de permisos, solo los administradores del sistema pueden usarla). La copia de seguridad por comando (php artisan exment:backup) funciona como antes.',
             'notfound_file' => 'No se encontró el archivo.',
             'restore_caution' => 'Al migrar a otro entorno, pueden surgir problemas debido a las diferencias entre el entorno de origen y el de destino.<br>En particular, si el sistema operativo (Windows o Linux), el tipo de base de datos (MySQL o MariaDB), la versión, etc. son distintos, es posible que no se complete correctamente por diversos motivos.<br>Compruébelo siempre con antelación.',
             'cmd_check_error' => 'El siguiente comando no se completó correctamente. Consulte el manual y vuelva a comprobar la configuración del servidor y de la base de datos. :cmd',

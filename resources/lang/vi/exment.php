@@ -1357,6 +1357,7 @@ return [
             'edit_filename_confirm' => 'Sửa tên tệp',
             'edit_filename_text' => 'Vui lòng nhập tên tệp của bản sao lưu. *Không thể sử dụng một số ký tự.',
             'same_filename' => 'Đã có bản sao lưu với tên tệp này.',
+            'no_administrator' => 'Để dùng màn hình này, hãy chọn quản trị viên hệ thống trong cài đặt hệ thống (trên trang không dùng quản lý quyền, chỉ quản trị viên hệ thống mới dùng được). Sao lưu bằng lệnh (php artisan exment:backup) vẫn hoạt động như trước.',
             'notfound_file' => 'Không tìm thấy tệp.',
             'restore_caution' => 'Khi chuyển sang môi trường khác, có thể phát sinh sự cố do khác biệt giữa môi trường gốc và môi trường đích.<br>Đặc biệt, khi hệ điều hành (Windows hoặc Linux), loại cơ sở dữ liệu (MySQL hoặc MariaDB), phiên bản... khác nhau, quá trình có thể không hoàn tất bình thường do nhiều nguyên nhân.<br>Vui lòng nhất định kiểm tra trước.',
             'cmd_check_error' => 'Lệnh sau chưa hoàn tất thành công. Vui lòng xem hướng dẫn và kiểm tra lại cài đặt máy chủ, cài đặt cơ sở dữ liệu. :cmd',
