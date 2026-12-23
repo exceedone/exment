@@ -410,7 +410,7 @@ final class FilterValue
         }
         if (count(array_filter($values, [WideCharacters::class, 'has'])) > 0) {
             // the index column holds "?" for an emoji: the value itself
-            $list = str_replace($expr, WideCharacters::exact(\DB::getQueryGrammar(), $expr) ?? $expr, $list);
+            $list = str_replace($expr, WideCharacters::exact(\DB::getQueryGrammar(), $expr, $query) ?? $expr, $list);
         }
         $query->whereRaw('(' . implode(' OR ', array_fill(0, count($values), "FIND_IN_SET(?, {$list}) > 0")) . ')', $values);
     }

@@ -138,6 +138,8 @@ class StorageWideCharactersTest extends FeatureTestBase
             $this->assertEquals($expected, $query()->where(DB::raw("`$key`"), $value)->pluck('id')->all(), "raw = $value");
             // a closure: its builder knows the "from" only
             $this->assertEquals($expected, $query()->where(fn ($q) => $q->where($key, $value)->orWhere($key, '😂'))->pluck('id')->all(), "closure = $value");
+            // the column of the joined table there, with the name of its table
+            $this->assertEquals($expected, $query()->where(fn ($q) => $q->where("$joined.$otherKey", $value)->orWhere("$joined.$otherKey", '😂'))->pluck('id')->all(), "closure, joined = $value");
             // the join after the condition, and the condition in the join
             $this->assertEquals($expected, DB::table($from)->where($key, $value)->join($joined, "$joined.id", '=', "$from.id")->pluck("$from.id")->all(), "join after = $value");
             $this->assertEquals($expected, DB::table($from)->join($joined, fn ($join) => $join->on("$joined.id", '=', "$from.id")->where($otherKey, $value))->pluck("$from.id")->all(), "in the join = $value");
@@ -184,6 +186,78 @@ class StorageWideCharactersTest extends FeatureTestBase
         foreach ([$key, "sub.$key"] as $k) {
             $this->assertStringNotContainsString('collate', (clone $joined)->where($k, 'q?')->toSql(), "a joined subquery: $k");
         }
+    }
+
+    /**
+     * A name the query does not know (a query in a closure does not know the joins outside of it): the condition of Laravel, to
+     * the letter, whether the name is one of a subquery without `value` or of a table.
+     */
+    #[DataProvider('kinds')]
+    public function testANameTheQueryDoesNotKnow(string $kind): void
+    {
+        $table = $this->rows($kind);
+        $other = $this->rows($kind);
+        [$from, $joined] = [getDBTableName($table), getDBTableName($other)];
+        $key = $this->column($other, 'name')->getQueryKey();
+        $marks = $this->column($other, 'marks')->getQueryKey();
+        $inner = DB::table($joined)->select(["$joined.id", "$joined.$key", "$joined.$marks"]);
+        $first = DB::table($from)->min('id');
+        $shapes = [
+            'a subquery' => fn () => $table->getValueQuery()->joinSub(clone $inner, 'sub', 'sub.id', '=', "$from.id"),
+            'a table' => fn () => $table->getValueQuery()->join("$joined as sub", 'sub.id', '=', "$from.id"),
+        ];
+        $conditions = [
+            '=' => fn ($q, string $v) => $q->where("sub.$key", $v),
+            'like' => fn ($q, string $v) => $q->where("sub.$key", 'like', "$v%"),
+            'in' => fn ($q, string $v) => $q->whereIn("sub.$key", [$v, 'nothing']),
+            'between' => fn ($q, string $v) => $q->whereBetween("sub.$key", [$v, $v]),
+            'without the name' => fn ($q, string $v) => $q->where($key, $v),
+            'a list' => fn ($q, string $v) => $q->whereInArrayString("sub.$marks", [$v]),
+        ];
+        foreach ($shapes as $shape => $query) {
+            foreach ($conditions as $what => $condition) {
+                $asked = fn (string $v) => $query()->where(fn ($q) => $condition($q, $v));
+                foreach (['q?', 'a?b', '😀'] as $value) {
+                    $this->assertSame($asked('Abc')->toSql(), $asked($value)->toSql(), "$shape, $what: $value");
+                }
+                $this->assertEquals($what === 'a list' ? [] : [$first + 9], $asked('q?')->pluck("$from.id")->all(), "$shape, $what");
+                $this->assertSame([], $asked('a?b')->pluck("$from.id")->all(), "$shape, $what");
+            }
+        }
+        // the condition in the inner query: found, on every kind of table
+        foreach (['😀絵' => 2, '?絵' => 1, 'q?' => 1] as $value => $count) {
+            $sub = DB::table($joined)->select(["$joined.id"])->where($key, $value);
+            $this->assertCount($count, $table->getValueQuery()->joinSub($sub, 'sub', 'sub.id', '=', "$from.id")->get(), "the inner query: $value");
+        }
+    }
+
+    /**
+     * A summary view grouped by a text of the table a reference goes to: Exment joins that table under a name of its own.
+     */
+    public function testASummaryViewByAColumnOfAReference(): void
+    {
+        $master = $this->rows('json');
+        $table = $this->makeTable('json', 'wider_', [['ref', ColumnType::SELECT_TABLE, ['index_enabled' => '1', 'select_target_table' => $master->id]]]);
+        foreach ($master->getValueModel()->newQuery()->orderBy('id')->limit(4)->pluck('id') as $id) {
+            $row = $table->getValueModel();
+            $row->setValue(['ref' => $id]);
+            $row->save();
+        }
+        $pivot = ['view_pivot_table_id' => $table->id, 'view_pivot_column_id' => $this->column($table, 'ref')->id];
+        $target = ['view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $master->id, 'view_column_target_id' => $this->column($master, 'name')->id, 'options' => $pivot];
+        $view = CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => uniqid(), 'view_type' => 0, 'view_kind_type' => ViewKindType::AGGREGATE]);
+        CustomViewColumn::create(['custom_view_id' => $view->id, 'order' => 1] + $target);
+        CustomViewSummary::create(['custom_view_id' => $view->id, 'view_summary_condition' => SummaryCondition::COUNT] + $target);
+        System::clearCache();
+        $view = CustomView::getEloquent($view->id);
+        $this->assertInstanceOf(CustomView::class, $view);
+        $counts = [];
+        foreach ($view->grid_item->getQuery($this->fresh(strval($table->table_name))->getValueModel()->newQuery())->get() as $row) {
+            $cells = array_values($row->getAttributes());
+            $counts[strval($cells[0])] = intval($cells[1]);
+        }
+        ksort($counts);
+        $this->assertSame(['?絵' => 1, '😀絵' => 2, '😁絵' => 1], $counts);
     }
 
     #[DataProvider('kinds')]

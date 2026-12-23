@@ -123,7 +123,7 @@ final class WideCharacters
 
     /**
      * The value itself behind the index column (or the typed column) of a text, as SQL that compares it exactly; null for
-     * any other key, and for a key without its table when $query does not say which one it is (tableIn()).
+     * any other key, and when it is not surely known which table is meant (tableName()).
      *
      * @param mixed $key
      * @param mixed $query the query, also of a model
@@ -140,12 +140,13 @@ final class WideCharacters
      * "?" for a character, else the index column, with the collation of the index column; and the second key to group by
      * (apart()). Null: any other key, also a list, a number and a typed column.
      *
-     * @param mixed $key
+     * @param mixed $key the key of the item of a column (ItemTrait::getTableColumn()): with the name Exment itself joins the
+     *     table under
      * @return array{0: string, 1: string}|null
      */
     public static function grouped(Grammar $grammar, $key): ?array
     {
-        $names = static::names($grammar, $key);
+        $names = static::names($grammar, $key, null, true);
         if ($names === null || $names[0] === $names[1]
             || ($column = $names[2])->isMultipleEnabled() || !PhysicalTextSearch::isTextType(PhysicalColumnType::of($column))) {
             return null;
@@ -231,9 +232,10 @@ final class WideCharacters
      * are joined; `value` is a column of every custom table, and always gets its table here.
      *
      * @param mixed $key
+     * @param bool $known the name of the table in the key is a name of that table (grouped()); else tableName() says it
      * @return array{0: string, 1: string, 2: CustomColumn, 3: bool}|null
      */
-    private static function names(Grammar $grammar, $key, ?Builder $query = null): ?array
+    private static function names(Grammar $grammar, $key, ?Builder $query = null, bool $known = false): ?array
     {
         if (!($grammar instanceof \Illuminate\Database\Query\Grammars\MySqlGrammar)) {
             return null;
@@ -251,70 +253,62 @@ final class WideCharacters
         if (!($column instanceof CustomColumn)) {
             return null;
         }
-        $table = str_replace('`', '', $m[1]);
-        if ($table !== '' && $query !== null && static::isSubquery($query, $table)) {
+        $name = str_replace('`', '', $m[1]);
+        $of = $known && $name !== '' ? $name : static::tableName($query, $name, getDBTableName($column->custom_table_cache));
+        if ($of === null) {
             return null;
         }
-        $table = $table === '' ? '' : $table . '.';
+        $table = $name === '' ? '' : $name . '.';
         $typed = $grammar->wrap($table . PhysicalNaming::stagingColumn($column));
         if ($m[2] === PhysicalNaming::STAGING_PREFIX) {
             return PhysicalTextSearch::isTextType(PhysicalColumnType::of($column)) ? [$typed, $typed, $column, false] : null;
         }
-        if (ShadowlessQuery::key($column, true) !== null) {
-            $text = $typed;
-        } else {
-            $of = $table !== '' ? $table : static::tableIn($query, getDBTableName($column->custom_table_cache));
-            if ($of === null) {
-                return null;
-            }
-            $text = $grammar->wrap($of . CustomColumn::jsonValuePath($column->column_name));
-        }
+        $text = ShadowlessQuery::key($column, true) !== null ? $typed : $grammar->wrap($of . '.' . CustomColumn::jsonValuePath($column->column_name));
         return [$grammar->wrap($table . PhysicalNaming::virtualColumn($column)), $text, $column, false];
     }
 
     /**
-     * The name (with a dot) a query gives to a table: the table itself or its alias, in its "from", in one of its joins, or as
-     * the table of a join being written. Null: not found there (a condition in a closure knows the "from" of the query, not
-     * its joins; a subquery does not know the tables outside of it), and the condition stays the one of Laravel.
+     * The name under which a query has the table of a column, for a key with the name $name ("": a key without one). Only what
+     * is surely known is answered:
+     *  - the name of a table, or its alias, in the "from" or a join of this very query (or of the join being written);
+     *  - else the name of the table itself: a query in a closure, or a subquery, does not know the joins and the tables outside
+     *    of it, and their tables have it.
+     * Null for everything else (a subquery of fromSub or joinSub, an alias this query does not know, a key without a name whose
+     * table this query does not have): the condition stays the one of Laravel, to the letter.
      */
-    private static function tableIn(?Builder $query, string $dbTableName): ?string
+    private static function tableName(?Builder $query, string $name, string $dbTableName): ?string
     {
-        if ($query === null) {
-            return null;
+        $tables = $query === null ? [] : static::tablesOf($query);
+        if ($name === '') {
+            $found = array_search($dbTableName, $tables, true);
+            return $found === false ? null : strval($found);
         }
-        foreach (static::tablesOf($query) as $table) {
-            if (preg_match('/^(\S+?)(?:\s+as\s+(\S+))?(?:\s+use index\b.*)?$/i', $table, $m) === 1 && $m[1] === $dbTableName) {
-                return (($m[2] ?? '') !== '' ? $m[2] : $m[1]) . '.';
-            }
-        }
-        return null;
-    }
-
-    /** Whether a name is the one a query gives to a subquery (fromSub, joinSub): it has the columns selected in it, not `value`. */
-    private static function isSubquery(Builder $query, string $name): bool
-    {
-        foreach (static::tablesOf($query) as $table) {
-            if (str_starts_with($table, '(') && str_ends_with(strtolower($table), ' as ' . strtolower($name))) {
-                return true;
-            }
-        }
-        return false;
+        return (array_key_exists($name, $tables) ? $tables[$name] : $name) === $dbTableName ? $name : null;
     }
 
     /**
-     * What a query reads from, as it is written, without the quotes: its "from", its joins, the table of a join being written.
+     * What a query reads from (its "from", its joins, the table of a join being written), by the names it gives: the table, or
+     * null for a subquery. Anything written in another way is left out.
      *
-     * @return array<int, string>
+     * @return array<string, string|null>
      */
     private static function tablesOf(Builder $query): array
     {
-        $tables = [$query instanceof \Illuminate\Database\Query\JoinClause ? $query->table : null, $query->from];
+        $sources = [$query instanceof \Illuminate\Database\Query\JoinClause ? $query->table : null, $query->from];
         foreach ($query->joins ?? [] as $join) {
-            $tables[] = $join->table;
+            $sources[] = $join->table;
         }
-        $grammar = $query->getGrammar();
-        $written = array_map(fn ($table) => $table instanceof \Illuminate\Contracts\Database\Query\Expression ? $table->getValue($grammar) : $table, $tables);
-        return array_map(fn ($table) => trim(str_replace('`', '', $table)), array_values(array_filter($written, 'is_string')));
+        $tables = [];
+        foreach ($sources as $source) {
+            $source = $source instanceof \Illuminate\Contracts\Database\Query\Expression ? $source->getValue($query->getGrammar()) : $source;
+            $source = is_string($source) ? trim(str_replace('`', '', $source)) : '';
+            if (preg_match('/^([^\s()]+)(?:\s+as\s+(\S+))?(?:\s+use index\s*\([^()]*\))?$/i', $source, $m) === 1) {
+                $tables[($m[2] ?? '') !== '' ? $m[2] : $m[1]] = $m[1];
+            } elseif (preg_match('/\)\s+as\s+(\S+)$/i', $source, $m) === 1) {
+                $tables[$m[1]] = null;
+            }
+        }
+        return $tables;
     }
 
     /**

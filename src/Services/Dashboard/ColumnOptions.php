@@ -269,7 +269,7 @@ final class ColumnOptions
     private static function withWideCharacters($query, string $expr, $stored)
     {
         [$marked, $others] = $stored->partition(fn ($v) => is_string($v) && str_contains($v, '?'));
-        $exact = $marked->isEmpty() ? null : WideCharacters::exact(\DB::getQueryGrammar(), $expr);
+        $exact = $marked->isEmpty() ? null : WideCharacters::exact(\DB::getQueryGrammar(), $expr, $query);
         if ($exact === null) {
             return $stored;
         }
