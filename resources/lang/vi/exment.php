@@ -299,7 +299,7 @@ return [
         'expired_error' => 'Trang đã hết hạn. Vui lòng làm mới màn hình.',
         'expired_error_reinput' => 'Trang đã hết hạn. Xin lỗi vì sự bất tiện, vui lòng nhập lại.',
         'lazy_relation_load_failed' => 'Tải dữ liệu quan hệ thất bại. Vui lòng thử lại.',
-        'calc_not_ended' => 'Việc tính toán chưa hoàn tất. Vui lòng kiểm tra số tiền rồi nhấn Lưu lần nữa.',
+        'calc_not_ended' => 'Không tính toán được nên số tiền và tổng cộng vẫn là giá trị cũ. Hãy đổi số lượng (hoặc các giá trị khác) sang giá trị khác rồi nhập lại, hệ thống sẽ tính lại. Nếu nhấn Lưu lần nữa ngay bây giờ, số tiền cũ sẽ được lưu.',
         'maintenance' => 'Trang web hiện đang bảo trì. Màn hình này chủ yếu hiển thị trong quá trình cập nhật Exment.<br />* Nếu màn hình này hiển thị mãi không tắt, vui lòng làm theo hướng dẫn tại URL dưới đây để hủy chế độ bảo trì.',
         'maintenance_id' => 'Hủy chế độ bảo trì',
         'check_error_log' => 'Chi tiết lỗi đã được ghi vào tệp nhật ký. Vui lòng liên hệ quản trị viên.',
