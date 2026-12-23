@@ -196,7 +196,7 @@ class PlainValues
             }
             return ['plain' => $plain, 'after' => $after, 'last' => $read < ColumnConverter::CHUNK];
         }
-        $revisions = \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->where('key', 'value')
+        $revisions = \DB::table('revisions')->whereIn('revisionable_type', ColumnConverter::revisionTypes($table))->where('key', 'value')
             ->where('id', '>', $after)->orderBy('id')->limit(ColumnConverter::CHUNK)->get(['id', 'old_value', 'new_value']);
         foreach ($revisions as $revision) {
             $after = intval($revision->id);

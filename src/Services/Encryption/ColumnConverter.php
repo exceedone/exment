@@ -106,8 +106,8 @@ class ColumnConverter
             return $result;
         }
 
-        $type = static::morphClass($table);
-        $revisions = \DB::table('revisions')->where('revisionable_type', $type)->where('key', 'value')
+        $types = static::revisionTypes($table);
+        $revisions = \DB::table('revisions')->whereIn('revisionable_type', $types)->where('key', 'value')
             ->where('id', '>', $after)->orderBy('id')->limit($limit)->get(['id', 'old_value', 'new_value']);
         foreach ($revisions as $revision) {
             $result['after'] = intval($revision->id);
@@ -188,12 +188,14 @@ class ColumnConverter
     }
 
     /**
-     * The revisionable_type of the rows of a table.
+     * The revisionable_type of the history of a table: its name, and the class of its rows. A worker that started before
+     * the table was made does not know the name for the class (the morph map is read at the start), and writes the class.
+     *
+     * @return array<int, string>
      */
-    public static function morphClass(CustomTable $table): string
+    public static function revisionTypes(CustomTable $table): array
     {
-        $model = $table->getValueModel();
-        return isset($model) ? $model->getMorphClass() : $table->table_name;
+        return array_values(array_unique([strval($table->table_name), ltrim(strval(getModelName($table, true)), '\\')]));
     }
 
     /**

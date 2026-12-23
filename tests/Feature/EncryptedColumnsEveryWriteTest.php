@@ -28,6 +28,8 @@ use Exceedone\Exment\Services\DataArchive\ArchiveStore;
 use Exceedone\Exment\Services\DataArchive\DataArchiver;
 use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
+use Exceedone\Exment\Services\Encryption\ColumnConverter;
+use Exceedone\Exment\Services\Encryption\DataKeyCheck;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
@@ -38,6 +40,7 @@ use Exceedone\Exment\Services\TrashPurge;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Console\OutputStyle;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
@@ -363,7 +366,7 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         $this->assertSame('', $this->update());
     }
 
-    /** the API and a program: a value not sent stays, a masked one stays, null or an empty text empties the column on purpose */
+    /** a program and the API with a token: a value not sent stays, a masked one stays, null or an empty text empties the column on purpose (a page's own request to webapi counts as the form: isFormPost()) */
     #[DataProvider('rowsAndWays')]
     public function testTheApiKeepsOrEmptiesTheValue(bool $plain, string $way): void
     {
@@ -683,6 +686,45 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     }
 
     /** the update does the same: one line with the counts, nothing when there is nothing, never an error */
+    /** a worker that started before the table was made: it does not know the name of the table for the class of its rows */
+    public function testAWorkerOlderThanTheTableConvertsTheHistory(): void
+    {
+        $map = Relation::morphMap();
+        try {
+            // the history of a row, with the name of the table and (written by such a worker) with the class
+            $this->encrypted(false);
+            $record = $this->record(['integer' => random_int(100000, 900000)]);
+            $record->setValue('text', static::OTHER)->save();
+            $class = get_class($record);
+            Relation::morphMap(array_diff($map, [$class]), false);
+            $this->assertSame($class, $record->getMorphClass());
+            $this->find($record)->setValue('text', static::SECRET)->save();
+            $history = fn () => DB::table('revisions')->whereIn('revisionable_type', [static::TABLE, $class])->where('revisionable_id', $record->id)->where('key', 'value')->get(['revisionable_type', 'old_value', 'new_value']);
+            // the part of the job with this row, then the one with its history
+            $convert = function (bool $encrypt) use ($record, $class) {
+                $first = DB::table('revisions')->whereIn('revisionable_type', [static::TABLE, $class])->where('revisionable_id', $record->id)->min('id');
+                foreach ([ColumnConverter::PHASE_ROWS => $record->id, ColumnConverter::PHASE_REVISIONS => $first] as $phase => $id) {
+                    (new EncryptColumnJob($this->column('text')->id, $encrypt, $phase, intval($id) - 1))->handle();
+                }
+            };
+            $this->assertSame([static::TABLE, $class], $history()->pluck('revisionable_type')->unique()->sort()->reverse()->values()->all());
+
+            $this->encrypted(true);
+            $convert(true);
+            foreach ($history() as $revision) {
+                $this->assertNotCount(0, $this->ciphers((array)$revision));
+            }
+            $this->assertSame(['k1'], array_values(array_unique(DataKeyCheck::usedIds())));
+
+            // turned off again: plain text, the history too
+            $this->encrypted(false);
+            $convert(false);
+            $this->assertStringNotContainsString(EncryptedValue::PREFIX, strval(json_encode($history())));
+        } finally {
+            Relation::morphMap($map, false);
+        }
+    }
+
     public function testTheUpdateEncryptsThePlainValues(): void
     {
         $this->command('exment:encrypt-column', ['--all' => true])->run();
