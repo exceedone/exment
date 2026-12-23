@@ -104,13 +104,15 @@ class FileTextReader
     }
 
     /**
-     * The command of the child: PHP with the memory limit, the hidden command.
+     * The command of the child: PHP with the memory limit, the hidden command. "--" before the arguments: the name
+     * of a file is written by a person, and a name such as "--env=x.txt" must stay a name, not become an option of
+     * artisan.
      *
      * @return array<int, string>
      */
     public static function command(string $local, string $name): array
     {
-        return [static::php(), '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', $local, $name];
+        return [static::php(), '-d', 'memory_limit=' . static::MEMORY, '-d', 'max_execution_time=' . static::TIMEOUT, base_path('artisan'), 'exment:meili-extract-text', '--', $local, $name];
     }
 
     /**
