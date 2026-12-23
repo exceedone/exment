@@ -33,6 +33,13 @@ class CustomTableAction implements ActionInterface
     // @phpstan-ignore-next-line
     protected $primary_key;
 
+    /**
+     * The IDs in the file of the new records of the sheet of the parents that were not saved.
+     *
+     * @var array<int, true>
+     */
+    private $parentsNotSaved = [];
+
     // @phpstan-ignore-next-line
     public function __construct($args = [])
     {
@@ -147,7 +154,7 @@ class CustomTableAction implements ActionInterface
                 }
 
                 try {
-                    $notSaved = $this->saveRows($provider, $data_import, $data_import_cnt, function (string $message) use ($options) {
+                    $notSaved = $this->saveSheet($provider, $table_name, $data_import, $data_import_cnt, function (string $message) use ($options) {
                         if (isset($options['command'])) {
                             $options['command']->error($message);
                         }
@@ -252,9 +259,16 @@ class CustomTableAction implements ActionInterface
             $data_imports[] = [
                 // a file with several sheets has a line 3 in each
                 'sheet' => count($datalist) > 1 ? "$table_name:" : '',
+                'table_name' => $table_name,
                 'provider' => $provider,
                 'data_import' => $data_import
             ];
+        }
+
+        // child rows of new records wait for them: only then it is known whether the parent is saved
+        $isMain = fn ($data_import) => $data_import['table_name'] == $this->custom_table->table_name;
+        if (count(array_filter($data_imports, fn ($data_import) => $isMain($data_import) && count($this->newIds($data_import['data_import'])) > 0)) > 0) {
+            usort($data_imports, fn ($a, $b) => $isMain($b) <=> $isMain($a));
         }
 
         $saved = 0;
@@ -266,7 +280,7 @@ class CustomTableAction implements ActionInterface
             try {
                 $stopped = null;
                 try {
-                    $notSaved = $this->saveRows($provider, $data_import['data_import'], $saved, function (string $message) use (&$stopped) {
+                    $notSaved = $this->saveSheet($provider, $data_import['table_name'], $data_import['data_import'], $saved, function (string $message) use (&$stopped) {
                         $stopped = $message;
                     });
                 } catch (\Throwable $ex) {
@@ -350,6 +364,40 @@ class CustomTableAction implements ActionInterface
         }
         unset($row);
         return $dataObject;
+    }
+
+    /**
+     * @param array<int, mixed> $rows
+     * @return array<int, int> index of the row => ID in the file, of the new records
+     */
+    private function newIds(array $rows): array
+    {
+        return array_filter(array_map(fn ($row) => isset($row['model']) && !$row['model']->exists ? intval(array_get($row['data'], 'id')) : 0, $rows));
+    }
+
+    /**
+     * Save the rows of a sheet. The child rows and n:n relations of a new parent that was not saved are not saved either:
+     * they would be of no record.
+     *
+     * @param \Exceedone\Exment\Services\DataImportExport\Providers\Import\ProviderBase $provider
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, string> as saveRows()
+     */
+    private function saveSheet($provider, string $table_name, array $rows, int $before, \Closure $say): array
+    {
+        $isMain = $table_name == $this->custom_table->table_name;
+        foreach ($isMain ? [] : $rows as $index => $row) {
+            if (isset($this->parentsNotSaved[intval($row['data']['parent_id'] ?? 0)])) {
+                $rows[$index]['not_saved'] = strval(exmtrans('custom_value.import.message.parent_not_saved'));
+            }
+        }
+        $notSaved = $this->saveRows($provider, $rows, $before, $say);
+        foreach ($isMain && count($notSaved) > 0 ? $this->newIds($rows) : [] as $index => $id) {
+            if (isset($notSaved[$rows[$index]['line']])) {
+                $this->parentsNotSaved[$id] = true;
+            }
+        }
+        return $notSaved;
     }
 
     /**
