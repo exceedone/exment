@@ -50,7 +50,10 @@ class SelectNumericListTest extends ApiTestBase
         return $record;
     }
 
-    /** @param array<string, mixed> $body */
+    /**
+     * @param array<string, mixed> $body
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
+     */
     private function putRecord(CustomValue $record, array $body): \Illuminate\Testing\TestResponse
     {
         $token = $this->getAdminAccessToken([ApiScope::VALUE_WRITE]);
@@ -73,7 +76,7 @@ class SelectNumericListTest extends ApiTestBase
         $this->putRecord($record, ['value' => ['text' => 'changed']])->assertStatus(200);
 
         $this->assertSame('changed', $this->stored($record)->getValue('text'));
-        $this->assertEquals(['1', '3'], collect($this->stored($record)->getValue(self::COLUMN))->all());
+        $this->assertEquals(['1', '3'], toArray($this->stored($record)->getValue(self::COLUMN)));
     }
 
     public function testAnotherColumnIsSavedByAScreen(): void
@@ -83,7 +86,7 @@ class SelectNumericListTest extends ApiTestBase
         $this->putRecord($record, ['value' => ['text' => 'moved'], GridInlineEditor::SCREEN_WRITE_KEY => 1])->assertStatus(200);
 
         $this->assertSame('moved', $this->stored($record)->getValue('text'));
-        $this->assertEquals(['2'], collect($this->stored($record)->getValue(self::COLUMN))->all());
+        $this->assertEquals(['2'], toArray($this->stored($record)->getValue(self::COLUMN)));
     }
 
     public function testAChoiceThatIsNotThereIsStillRefused(): void
