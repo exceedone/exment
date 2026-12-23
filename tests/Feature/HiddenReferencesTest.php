@@ -277,7 +277,7 @@ class HiddenReferencesTest extends FeatureTestBase
         $ids = $first->id . ',' . $second->id;
         $button = function (int $type, ?string $value) use ($table): CustomOperation {
             $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
-            $operation = CustomOperation::create(['custom_table_id' => $table->id, 'operation_name' => 'many', 'operation_type' => [CustomOperationType::BULK_UPDATE],
+            $operation = CustomOperation::create(['custom_table_id' => $table->id, 'operation_name' => 'many', 'operation_type' => [CustomOperationType::BUTTON, CustomOperationType::BULK_UPDATE],
                 'options' => ['condition_join' => 'and', 'active_flg' => 1]]);
             $column = CustomColumn::getEloquent('many', $table);
             $this->assertInstanceOf(CustomColumn::class, $column);
@@ -298,6 +298,15 @@ class HiddenReferencesTest extends FeatureTestBase
         $this->assertTrue($input->execute($this->fresh($table->table_name), $ids, ['many' => [$b]]));
         $this->assertSame([$x, $b], $this->stored($table->table_name, $first)[0]);
         $this->assertSame([$y, $b], $this->stored($table->table_name, $second)[0]);
+        // the dialog opens empty. Sent so, a box of several empties the column, as it did: what the person sees goes, the hidden ones stay
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $plain = $this->row($table, ['title' => 't', 'many' => [$a, $b]]);
+        foreach ([[$first, [$x]], [$plain, []]] as [$record, $left]) {
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+            $this->post(admin_url("data/{$table->table_name}/{$record->id}/operationClick"), ['suuid' => $input->suuid, 'many' => ['']], ['X-Requested-With' => 'XMLHttpRequest'])
+                ->assertOk()->assertJson(['result' => true]);
+            $this->assertSame($left, $this->stored($table->table_name, $record)[0]);
+        }
         $operation = $button(CopyColumnType::DEFAULT, $a);
         $this->assertTrue($operation->execute($this->fresh($table->table_name), $ids));
         $this->assertSame([$a], $this->stored($table->table_name, $first)[0]);
