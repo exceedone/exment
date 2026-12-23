@@ -91,9 +91,9 @@ class AiAgentRunController extends AdminControllerBase
     public function undo(Request $request, $tableKey, $id, $runId)
     {
         [$run, $record] = $this->runOfRow($tableKey, $id, $runId);
-        // as the button: who may edit the row, and only who the AI worker names to undo or stop its work
-        $view = AiAgentReview::view($run, $record, false);
-        if (!$view['can_undo']) {
+        // the person as the button: who may edit the row, and only who the AI worker names to undo or stop its work;
+        // the state of the work (undone already, nothing written) is said by the undo itself
+        if (!AiAgentReview::mayHandle($run, $record) || $record->enableEdit() !== true) {
             abort(403);
         }
         try {

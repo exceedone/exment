@@ -292,7 +292,13 @@ class AiAgentController extends AdminControllerBase
                         return back()->withInput()->withErrors([$key => exmtrans('ai_agent.not_readable_table', ['value' => $value])]);
                     }
                 }
-                // the ones kept that the editor does not see in the list (not offered to them) are not dropped
+                // who is not a system administrator: the ones kept that they do not see in the list (not offered to
+                // them) are not dropped. A system administrator sees every table that can be given: what is not in their
+                // list (a table deleted, hidden from AI, a column that cannot be written) goes when they save
+                $user = \Exment::user();
+                if (isset($user) && $user->isAdministrator()) {
+                    continue;
+                }
                 $unseen = array_values(array_diff($kept, $allowed));
                 if (count($unseen) > 0) {
                     $form->input($key, array_values(array_unique(array_merge($posted, $unseen))));

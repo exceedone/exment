@@ -218,6 +218,9 @@ class AiAgentPermissionsTest extends FeatureTestBase
         $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $this->post($undo)->assertRedirect();
         $this->assertNotNull($run->refresh()->undone_at, 'undone by the reviewer');
+        // pressed twice: the person may, the work says it is undone already (not a refusal)
+        $this->post($undo)->assertRedirect();
+        $this->assertNotSame(403, $this->post($undo, [], ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode());
 
         // the administrator undoes another work of the same AI worker
         [$run2, $row2] = $this->writtenWork($table, 'text', ['review_users' => [intval($user1->base_user_id)]]);
@@ -262,5 +265,15 @@ class AiAgentPermissionsTest extends FeatureTestBase
         $agent->refresh();
         $this->assertSame('Renamed by a manager', $agent->name);
         $this->assertContains($closed->table_name, array_map('strval', (array)$agent->read_tables), 'kept');
+
+        // a system administrator removes what is not in the list any more (a table deleted, hidden from AI)
+        $agent->read_tables = [$open->table_name, 'no_such_table_any_more'];
+        $agent->save();
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->put(admin_url('ai_agents/' . $agent->id), ['name' => 'Renamed again', 'mode' => AiAgentRun::MODE_MCP, 'read_tables' => [$open->table_name, '']]);
+        $this->assertContains('no_such_table_any_more', array_map('strval', (array)$agent->refresh()->read_tables), 'kept by who is not a system administrator');
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->put(admin_url('ai_agents/' . $agent->id), ['name' => 'Cleaned by the administrator', 'mode' => AiAgentRun::MODE_MCP, 'read_tables' => [$open->table_name, '']]);
+        $this->assertSame([$open->table_name], array_values(array_map('strval', (array)$agent->refresh()->read_tables)), 'removed by a system administrator');
     }
 }

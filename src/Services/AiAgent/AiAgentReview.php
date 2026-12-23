@@ -105,13 +105,7 @@ class AiAgentReview
         ];
         if (isset($record)) {
             $view['url'] = admin_urls('data', $record->custom_table_name, $record->id);
-            $editable = $record->enableEdit() === true || AiAgentWorkflow::actorOfStep($record);
-            // when the AI worker names who may undo or stop its work, only they (BYO AI)
-            $agent = isset($run->ai_agent_id) ? \Exceedone\Exment\Model\AiAgent::query()->find($run->ai_agent_id) : null;
-            $user = \Exment::user();
-            if ($agent instanceof \Exceedone\Exment\Model\AiAgent && (!$user instanceof LoginUser || !$agent->mayReview($user))) {
-                $editable = false;
-            }
+            $editable = static::mayHandle($run, $record);
             $view['can_undo'] = $editable && $run->status === AiAgentRun::DONE && isset($run->written_at)
                 && !isset($run->undone_at) && (count($values) > 0 || count($view['children']) > 0) && $record->enableEdit() === true;
             $view['can_cancel'] = $editable && in_array($run->status, [AiAgentRun::PENDING, AiAgentRun::RUNNING], true);
@@ -121,6 +115,21 @@ class AiAgentReview
             AiMasking::takeCounts();
         }
         return $view;
+    }
+
+    /**
+     * Whether who looks may undo or stop the work of the row, whatever the state of the work: who may edit the row (or
+     * acts on its step of a workflow) and, when the AI worker names who may undo or stop its work, only they (BYO AI).
+     */
+    public static function mayHandle(AiAgentRun $run, CustomValue $record): bool
+    {
+        $editable = $record->enableEdit() === true || AiAgentWorkflow::actorOfStep($record);
+        $agent = isset($run->ai_agent_id) ? \Exceedone\Exment\Model\AiAgent::query()->find($run->ai_agent_id) : null;
+        $user = \Exment::user();
+        if ($agent instanceof \Exceedone\Exment\Model\AiAgent && (!$user instanceof LoginUser || !$agent->mayReview($user))) {
+            return false;
+        }
+        return $editable;
     }
 
     /**

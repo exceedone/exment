@@ -706,11 +706,10 @@ class McpTools
     }
 
     /**
-     * Making a table: the feature, a system administrator, and the scope table_write.
-     */
-    /**
-     * How each tool keeps to the tables of a key limited to some tables (UserApiKeys::allowsTable), as the API does
-     * (UserApiKeys::allowsRoute):
+     * How each tool keeps to the tables of a key limited to some tables (UserApiKeys::allowsTable), close to the API
+     * (UserApiKeys::allowsRoute). Not quite the same for the members: the API refuses their routes to such a key even when
+     * the users and the organizations are among its tables (they name no table: not in ROUTES_WITHOUT_TABLE); here a
+     * key with both tables reads them:
      * - table: the table of its arguments (table(): refused when it is not one of the key)
      * - filtered: lists only the tables of the key
      * - task: the work of a row of a table of the key only (AiTaskTools)
@@ -751,6 +750,9 @@ class McpTools
         }
     }
 
+    /**
+     * Making a table: the feature, a system administrator, and the scope table_write.
+     */
     protected function needBuild(): void
     {
         if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {

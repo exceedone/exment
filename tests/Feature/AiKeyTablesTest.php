@@ -192,7 +192,11 @@ class AiKeyTablesTest extends ApiTestBase
         [, $run] = $this->work();
         $limited = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [static::OTHER]);
         $names = McpTools::names();
-        $this->assertGreaterThanOrEqual(29, count($names), 'all the tools are on: ' . implode(', ', $names));
+        $sorted = $names;
+        sort($sorted);
+        $listed = array_keys(McpTools::KEY_TABLES);
+        sort($listed);
+        $this->assertSame($listed, $sorted, 'every tool registered (all the features on), and only those, are in McpTools::KEY_TABLES');
         $checked = [];
         foreach ($names as $name) {
             $this->assertArrayHasKey($name, McpTools::KEY_TABLES, "the tool $name says how it keeps to the tables of a key (McpTools::KEY_TABLES)");
@@ -227,6 +231,11 @@ class AiKeyTablesTest extends ApiTestBase
             $checked[] = $name;
         }
         $this->assertSame($names, $checked);
+
+        // a table outside the key in a second argument: the child of a relation, the target of a reference column
+        $this->assertStringContainsString('No such table', $this->error($this->tool($limited, 'plan_relation', ['parent' => static::OTHER, 'child' => static::TABLE, 'relation_type' => 'one_to_many']), 'plan_relation child'));
+        $this->assertStringContainsString('No such table', $this->error($this->tool($limited, 'plan_columns', ['table' => static::OTHER,
+            'columns' => [['name' => 'ref_outside', 'label' => 'ref outside', 'type' => 'select_table', 'target' => static::TABLE]]]), 'plan_columns target'));
 
         // the members with a key that has the users and the organizations
         $members = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [static::OTHER, 'user', 'organization']);
