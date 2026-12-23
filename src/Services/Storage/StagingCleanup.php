@@ -82,6 +82,7 @@ class StagingCleanup extends StorageRunner
         if ($storage->state() !== StorageState::PROVISIONED || $storage->mode() !== StorageMode::JSON) {
             throw new StorageConversionException('staging cleanup refused: storage is ' . $storage->mode() . '/' . $storage->state() . ', JSON-authoritative provisioned required', []);
         }
+        LateRows::lookBeforeTypedAreLost($table);
         $runId = $this->start($table);
         StorageAudit::record($storage->tableId(), StorageState::PROVISIONED, StorageState::PROVISIONED, $storage->generation(), $storage->generation(),
             ['operation' => 'staging_cleanup_start', 'run_id' => $runId], (int)\Exment::getUserId());

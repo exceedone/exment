@@ -53,6 +53,7 @@ class ScheduledJobs
         'exment:queue-heartbeat' => 'queue_heartbeat',
         'exment:queue-cron' => 'queue_cron',
         'exment:tuning-data' => 'tuning_data',
+        'exment:storage-late-rows --due' => 'storage_late_rows',
         'exment:db-maintenance scheduled' => 'db_maintenance',
         'exment:insights' => 'insights',
         'exment:automation-schedule' => 'automation_schedule',

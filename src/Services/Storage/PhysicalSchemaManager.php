@@ -1338,6 +1338,9 @@ class PhysicalSchemaManager
                     });
                 });
             }
+            foreach ($names as $name) {
+                IndexesOfColumns::dropLeft($db_table_name, "index_$name");
+            }
             DdlLockTimeout::run(function () use ($grammar, $db_table_name, $add) {
                 DB::statement('ALTER TABLE ' . $grammar->wrapTable($db_table_name) . ' ' . implode(', ', $add));
             });

@@ -172,6 +172,9 @@ class UpdateCommand extends Command
             $left = \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeftOnUpdate();
             if ($left['dropped'] > 0) {
                 $this->info(strval(exmtrans('storage_conversion.message_left_indexes', ['count' => $left['dropped']])));
+                foreach ($left['names'] as $name) {
+                    $this->line('  ' . $name);
+                }
             }
             $this->tellTablesToReindex($left['tables']);
         } catch (\Throwable $e) {
@@ -192,6 +195,16 @@ class UpdateCommand extends Command
             $this->tellTablesToReindex(app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeSortColumnsOnUpdate());
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('storage: the columns to sort by were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
+        }
+
+        // the rows a save wrote in the old form while a table was converted (Services\Storage\LateRows)
+        try {
+            $rows = \Exceedone\Exment\Services\Storage\LateRows::lookAll(60.0);
+            if ($rows > 0) {
+                $this->info($rows . ' rows saved while a table was converted were written in the form of now');
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the rows written late were not looked for (' . $e->getMessage() . ')');
         }
 
         // the empty index columns of the tables without the JSON copy made by an older version: room for more columns

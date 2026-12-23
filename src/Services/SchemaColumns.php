@@ -164,8 +164,12 @@ final class SchemaColumns
     {
         $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'mediumtexts:' . $table);
         return static::kept($key, 'mediumtexts:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
             $out = [];
-            foreach (DB::connection()->getSchemaBuilder()->getColumns($table) as $c) {
+            foreach ($columns as $c) {
                 if (strtolower($c['type_name']) === 'mediumtext') {
                     $out[] = strval($c['name']);
                 }

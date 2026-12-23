@@ -611,6 +611,27 @@ class StorageRowRoomTest extends FeatureTestBase
         }
     }
 
+    /** The indexes (column, deleted_at, id) of sort columns that were dropped are in the way of the new ones: they go first */
+    public function testTheSortColumnsAreMadeWhereOldIndexesAreLeft(): void
+    {
+        $on = ['index_enabled' => '1'];
+        $table = $this->import(StorageMode::PHYSICAL, [['a', ColumnType::TEXT, $on], ['b', ColumnType::TEXTAREA, $on], ['c', ColumnType::URL, $on]]);
+        $db = getDBTableName($table);
+        foreach (['a', 'b', 'c'] as $name) {
+            $column = PhysicalNaming::virtualColumn($this->column($name, $table));
+            \DB::statement("alter table $db drop index index_$column, add index index_$column ($column, deleted_at, id)");
+            \DB::statement("alter table $db drop column $column");
+        }
+        SchemaColumns::changed();
+        $this->assertCount(3, \Exceedone\Exment\Services\Storage\IndexesOfColumns::left($db));
+        app(PhysicalSchemaManager::class)->makeSortColumnsAtOnce($this->fresh($table->table_name));
+        app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->ensureSearchIndexes($this->fresh($table->table_name));
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\IndexesOfColumns::left($db));
+        foreach (['a', 'b', 'c'] as $name) {
+            $this->assertTrue(SchemaColumns::leadsIndex($db, PhysicalNaming::virtualColumn($this->column($name, $table))), $name);
+        }
+    }
+
     /** A table takes no more columns than a full record can hold: also on MariaDB, which would add the column and refuse the record */
     public function testEveryColumnOfAFullTableCanBeFilled(): void
     {
@@ -719,5 +740,7 @@ class StorageRowRoomTest extends FeatureTestBase
         $this->assertSame(0, \Artisan::call('exment:storage-clean', ['table' => $name, '--force' => true]), \Artisan::output());
         $table = $this->fresh($name);
         $this->assertSame([PhysicalNaming::virtualColumn($this->column('title', $table)) => PhysicalSchemaManager::driverFamily() === 'mariadb' ? 'stored' : 'virtual'], $this->generated($table));
+        // their indexes were (column, deleted_at, id): nothing of them is left
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\IndexesOfColumns::left(getDBTableName($table)));
     }
 }
