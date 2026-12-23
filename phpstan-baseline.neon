@@ -3668,12 +3668,6 @@ parameters:
 			path: vendor/exceedone/exment/tests/Unit/CustomItemQueryPurposeTest.php
 
 		-
-			message: '#^Parameter \#1 \$value of static method Illuminate\\Database\\Connection\:\:raw\(\) expects float\|int\|literal\-string, non\-falsy\-string given\.$#'
-			identifier: argument.type
-			count: 9
-			path: vendor/exceedone/exment/tests/Unit/CustomViewGridFilterTest.php
-
-		-
 			message: '#^Call to an undefined method Illuminate\\Database\\Query\\Builder\:\:whereDateMarkExment\(\)\.$#'
 			identifier: method.notFound
 			count: 1
