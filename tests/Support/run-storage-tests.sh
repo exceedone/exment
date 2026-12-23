@@ -171,7 +171,9 @@ for file in $FILES; do
     esac
 
     ran=$((ran + 1))
-    php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never >"$LOG/$name.out" 2>&1
+    # (night survey) every data set of this test by its name: it has to run, not to skip
+    named=; unset LONG_ALL; [ "$name" != StorageLongProcessTest ] || { named="--testdox-text $LOG/$name.names"; export LONG_ALL=1; }
+    php -d memory_limit=3G vendor/bin/phpunit "$file" --no-progress --colors=never $named >"$LOG/$name.out" 2>&1
     took="($(( $(date +%s) - started )) s, of which the database $init_took s)"
     # PHPUnit 11 prints "OK (n tests, ...)", or "OK, but ..." / "Tests: ..." with FAILURES!, ERRORS! or warnings.
     # A test that ends the process leaves no summary at all: that is a failure too.
@@ -200,6 +202,7 @@ for file in $FILES; do
     fi
     # what a test measured on this database (lines "FACT ..." on its standard error), shown pass or fail
     grep -E '^FACT ' "$LOG/$name.out" | head -40 || true
+    [ ! -s "$LOG/$name.names" ] || { echo "NAMES of $name:"; grep -iE 'value is lost' "$LOG/$name.names" || echo "NAMES none"; }
 done
 
 echo "files run: $ran, failed: $failed, $(( ($(date +%s) - all_started) / 60 )) min (logs: $LOG)"
