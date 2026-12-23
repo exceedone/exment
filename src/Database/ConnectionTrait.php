@@ -61,8 +61,8 @@ trait ConnectionTrait
     }
 
     /**
-     * Run a statement. The save of a form keeps the locks it has in its transaction (StorageWriteGate::keepLocks);
-     * they are asked for again after what may have ended that transaction without Laravel noticing it:
+     * Run a statement. A save knows the state of its table by a lock in its transaction (StorageWriteGate::holding);
+     * the lock is asked for again after what may have ended that transaction without Laravel noticing it:
      *  - a statement that fails: at a deadlock the database rolls back the whole transaction, and there is no
      *    event of it when somebody catches the exception of a nested one;
      *  - a statement that does not read or write rows: ALTER, CREATE and TRUNCATE commit, and COMMIT,

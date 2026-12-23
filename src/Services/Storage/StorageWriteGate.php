@@ -88,11 +88,11 @@ final class StorageWriteGate
     private static $kept = null;
 
     /**
-     * Whether keepLocks() runs.
+     * Whether somebody wants to know that a transaction ended: keepLocks() or a save (holding()) runs.
      */
     public static function keepsLocks(): bool
     {
-        return static::$kept !== null;
+        return static::$kept !== null || static::$holding > 0;
     }
 
     /**
@@ -120,9 +120,79 @@ final class StorageWriteGate
      */
     public static function forgetLocks(): void
     {
+        static::$ended++;
         if (static::$kept !== null) {
             static::$kept = [];
         }
+    }
+
+    /** @var int saves that hold a lock and run the code of others now (events) */
+    private static $holding = 0;
+    /** @var int how often a transaction ended, or may have */
+    private static $ended = 0;
+
+    /**
+     * Run a save that holds the lock of its table: what may end its transaction is counted meanwhile (forgetLocks()).
+     *
+     * @param \Closure(int): mixed $save gets the count to ask isHeld() with
+     * @return mixed what $save gives
+     */
+    public static function holding(\Closure $save)
+    {
+        static::$holding++;
+        try {
+            return $save(static::$ended);
+        } finally {
+            static::$holding--;
+        }
+    }
+
+    /**
+     * Whether the transaction in which the lock was taken is still the open one. No query: the database says with every
+     * answer whether a transaction is open (an ALTER TABLE of MySQL / MariaDB ends it, and Laravel does not notice).
+     */
+    public static function isHeld(int $count): bool
+    {
+        return static::$ended === $count && DB::connection()->getPdo()->inTransaction();
+    }
+
+    /**
+     * Take the lock again, after isHeld() said no: in a transaction, which is begun again when it is gone, so that the
+     * lock holds until the statement is written and the save ends.
+     *
+     * @return array{0: TableStorage|null, 1: int} the state now, and the count for isHeld()
+     */
+    public static function lockAgain(CustomTable $table): array
+    {
+        static::openAgain();
+        $storage = TableStorage::lockedForWrite((int)$table->id);
+        // after a deadlock somebody caught, only the next answer of the database says that the transaction is gone
+        if (static::openAgain()) {
+            $storage = TableStorage::lockedForWrite((int)$table->id);
+        }
+        return [$storage, static::$ended];
+    }
+
+    /** Begin a transaction where the save has none any more. The end of the save commits it. */
+    private static function openAgain(): bool
+    {
+        $connection = DB::connection();
+        if ($connection->getPdo()->inTransaction()) {
+            return false;
+        }
+        if ($connection->transactionLevel() === 0) {
+            // committed with DB::commit(): the transaction() of the save commits the level it finds
+            $connection->beginTransaction();
+        } else {
+            $connection->getPdo()->beginTransaction();
+            // the savepoints of the transactions inside of it, as Laravel names them: an error rolls back to one
+            for ($level = 2; $level <= $connection->transactionLevel() && $connection->getQueryGrammar()->supportsSavepoints(); $level++) {
+                $connection->getPdo()->exec($connection->getQueryGrammar()->compileSavepoint('trans' . $level));
+            }
+        }
+        // a save around this one has lost its lock too
+        static::forgetLocks();
+        return true;
     }
 
     /**

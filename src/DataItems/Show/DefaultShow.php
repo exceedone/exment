@@ -445,7 +445,7 @@ class DefaultShow extends ShowBase
                     // in the order of the rows in the form, when the block keeps one (#1595)
                     $sortColumn = $custom_form_block->getSortColumn();
                     if (isset($sortColumn)) {
-                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKey());
+                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_SORT));
                     }
                 }
                 // many to many

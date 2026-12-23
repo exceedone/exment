@@ -485,7 +485,7 @@ class ExmentServiceProvider extends ServiceProvider
         Services\Site\RoutePrefixes::warnIfWrong();
         $this->bootSchedule();
         $this->bootMeilisearch();
-        // a transaction ended: the locks of its tables too (StorageWriteGate::keepLocks). Also when a new one
+        // a transaction ended: the locks of its tables too (StorageWriteGate::holding). Also when a new one
         // begins: the callbacks after a commit run before its event, and a commit that fails has none
         \Illuminate\Support\Facades\Event::listen([\Illuminate\Database\Events\TransactionBeginning::class, \Illuminate\Database\Events\TransactionCommitted::class, \Illuminate\Database\Events\TransactionRolledBack::class], function ($event) {
             $level = $event->connection->transactionLevel();
