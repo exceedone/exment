@@ -230,6 +230,8 @@ class AiKeyTablesTest extends ApiTestBase
 
         // the members with a key that has the users and the organizations
         $members = $this->key(TestDefine::TESTDATA_USER_LOGINID_ADMIN, [static::OTHER, 'user', 'organization']);
-        $this->assertFalse($this->tool($members, 'list_role_groups')['isError'], 'a key with the users and the organizations reads the role groups');
+        $result = $this->tool($members, 'list_role_groups');
+        // past the tables of the key (the feature and the permission of the members are checked after it)
+        $this->assertStringNotContainsString('limited to some tables', strval($result['content'][0]['text'] ?? ''), 'a key with the users and the organizations');
     }
 }

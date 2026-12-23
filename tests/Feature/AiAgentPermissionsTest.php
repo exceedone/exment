@@ -105,13 +105,18 @@ class AiAgentPermissionsTest extends FeatureTestBase
     /**
      * A work written on a row of the table: the value "Secret 4271" (not a pattern the masking hides).
      *
+     * @param array<string, mixed> $agentAttributes
      * @return array{0: AiAgentRun, 1: CustomValue, 2: AiAgent}
      */
     protected function writtenWork(CustomTable $table, string $column, array $agentAttributes = []): array
     {
         $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        // a new row of the table (the test data has none in some tables)
         /** @var CustomValue $row */
-        $row = $table->getValueModel()->query()->orderBy('id')->firstOrFail();
+        $row = $table->getValueModel();
+        $row->setValue([$column => 'before']);
+        $row->save();
+        System::clearRequestSession();
         $agent = AiAgent::query()->create($agentAttributes + ['name' => 'Permissions ' . $table->table_name, 'write_columns' => [$table->table_name . '.' . $column]]);
         $run = AiAgentRun::start([
             'source' => AiAgentRun::SOURCE_PLUGIN,
@@ -152,14 +157,13 @@ class AiAgentPermissionsTest extends FeatureTestBase
      */
     public function testTheValuesOfAWorkOnlyToWhoReadsTheRow(): void
     {
-        $user1 = $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
-        $table = $this->unreadableFor($user1);
+        $auditor = $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $table = $this->unreadableFor($auditor);
         $column = $table->custom_columns_cache->first(fn ($c) => $c->column_type === 'text');
         if (!isset($column)) {
             $this->markTestSkipped('no text column in ' . $table->table_name);
         }
-        // the user of the AI may write the row (it reads with its own permissions): a role of the table for all users is
-        // not given; the table stays closed to user1, so it is opened for the AI user only through the admin's run
+        // the user of the AI may write the row (it reads with its own permissions); the table stays closed to the auditor
         $agentPermissions = function (AiAgent $agent) use ($table) {
             $group = RoleGroup::create(['role_group_name' => 'ai_perm_agent_' . $agent->id, 'role_group_view_name' => 'ai perm agent']);
             RoleGroupPermission::create(['role_group_id' => $group->id, 'role_group_permission_type' => RoleType::TABLE, 'role_group_target_id' => $table->id, 'permissions' => [Permission::CUSTOM_VALUE_EDIT_ALL]]);
@@ -181,15 +185,15 @@ class AiAgentPermissionsTest extends FeatureTestBase
         $admin->assertSee('Secret 4271');
 
         // Audit, who may not read the row
-        $this->grant($user1, Permission::AUDIT);
-        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $this->grant($auditor, Permission::AUDIT);
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2));
         $audit = $this->get(admin_url('ai_agent_runs/' . $run->id));
         $audit->assertOk();
         $audit->assertDontSee('Secret 4271');
         $audit->assertSee(strval(exmtrans('ai_agent.run.values_hidden')));
 
         // an ordinary person (no Audit, no manage)
-        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER2));
+        $this->be($this->login(TestDefine::TESTDATA_USER_LOGINID_USER1));
         $this->assertNotSame(200, $this->get(admin_url('ai_agent_runs/' . $run->id), ['X-Requested-With' => 'XMLHttpRequest'])->getStatusCode());
     }
 
