@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -23,7 +24,11 @@ class RefusedSaveKeepsTheFormTest extends FeatureTestBase
         $this->actingAs(LoginUser::find(1), 'admin');
         $table = CustomTable::create(['table_name' => self::NAME, 'table_view_name' => self::NAME, 'options' => ['all_user_editable_flg' => '1']]);
         System::clearRequestSession();
-        Relation::morphMap([self::NAME => ltrim(getModelName($table, true), '\\')]);
+        $model = $table->getValueModel();
+        if (!$model instanceof CustomValue) {
+            $this->fail('the table has a model');
+        }
+        Relation::morphMap([self::NAME => get_class($model)]);
         CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'code', 'column_view_name' => 'code', 'column_type' => ColumnType::TEXT, 'options' => ['unique' => '1']]);
         CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'memo', 'column_view_name' => 'memo', 'column_type' => ColumnType::TEXT, 'options' => []]);
         System::clearCache();
