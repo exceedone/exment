@@ -8281,6 +8281,7 @@ IP 地址: :ip
         'message_table_busy' => '该表当前正在被使用，因此无法更改列。未保存任何内容。请稍候再试。',
         'alter_wait_title' => '更改列期间，其他人的保存需要等待',
         'alter_wait' => '此表约有 :rows 条数据。添加或删除列期间，其他人的保存需要等待约 :seconds 秒（仍可查看数据）。建议在使用人数较少时进行。此页面也会等待，请在完成之前不要关闭。',
+        'alter_wait_delete' => '删除列期间，其他人的保存需要等待。建议在使用人数较少时进行。',
         'alter_wait_copy' => '清理此表的 JSON 副本（服务器命令 exment:storage-clean）后，等待时间会缩短。',
         'alter_wait_table' => ':table（约 :rows 条，约 :seconds 秒）',
         'alter_wait_template' => '导入向以下表添加列的模板时，其他人的保存需要等待（仍可查看数据）：:tables。建议在使用人数较少时进行。',
