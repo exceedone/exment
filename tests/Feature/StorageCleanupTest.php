@@ -758,9 +758,9 @@ class StorageCleanupTest extends ApiTestBase
     public function testEveryIdIsKept(): void
     {
         $files = fn (): array => glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [];
-        $logged = [];
-        \Illuminate\Support\Facades\Log::listen(function ($message) use (&$logged) {
-            $logged[] = $message;
+        $log = new \ArrayObject();
+        \Illuminate\Support\Facades\Log::listen(function ($message) use ($log) {
+            $log->append($message);
         });
         foreach (['file', 'log'] as $where) {
             $table = $this->physicalTable('hyb_clf_');
@@ -778,7 +778,7 @@ class StorageCleanupTest extends ApiTestBase
                 DB::table($db)->update([$pcol => null]);
             });
             $before = $files();
-            $logged = [];
+            $log->exchangeArray([]);
             $storage = storage_path();
             if ($where === 'log') {
                 app()->useStoragePath($storage . '/no_such_folder');
@@ -790,7 +790,7 @@ class StorageCleanupTest extends ApiTestBase
             }
             $written = array_values(array_diff($files(), $before));
             $this->assertSame(StorageCleanCommand::LISTED_CELLS, substr_count($this->commandOutput, ': text (updated_at'));
-            $logged = array_values(array_filter($logged, fn ($message) => str_contains($message->message, 'rows to check')));
+            $logged = array_values(array_filter($log->getArrayCopy(), fn ($message) => str_contains($message->message, 'rows to check')));
             $this->assertCount(1, $logged);
             if ($where === 'file') {
                 $this->assertCount(1, $written);
