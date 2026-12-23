@@ -922,13 +922,20 @@ final class ValuePath
     public static function insert(Builder $query, array $rows): ?array
     {
         $first = reset($rows);
-        if (self::$asItIs || !is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first)
-            || !array_key_exists('value', $first) || !static::enabled()) {
+        if (self::$asItIs || !is_string($query->from) || !str_starts_with($query->from, 'exm__') || !is_array($first) || !static::enabled()) {
+            return null;
+        }
+        $whole = array_key_exists('value', $first);
+        // only typed columns named (pcol_x): the JSON copy of the table is made of them below
+        if (!$whole && count(array_filter(array_keys($first), fn ($name) => str_starts_with(strval($name), PhysicalNaming::STAGING_PREFIX))) === 0) {
             return null;
         }
         $table = static::withTypedColumns($query->from);
-        if ($table === null || StorageBulkWrite::isRunning($table)) {
+        if ($table === null || StorageBulkWrite::isRunning($table) || (!$whole && ShadowlessQuery::appliesTo($table))) {
             return null;
+        }
+        if (!$whole) {
+            $rows = array_map(fn ($row) => $row + ['value' => null], $rows);
         }
         static::assertNotRehydrating($table);
         foreach ($rows as $i => $row) {

@@ -297,4 +297,77 @@ class StorageWholeValueReadTest extends FeatureTestBase
             $this->assertSame('{"qty": "0007"}', str_replace('":"', '": "', strval(DB::table($db)->where('id', 1)->value('value_original'))));
         }
     }
+
+    /** The key of a text column may have a COLLATE for its comparison (PhysicalTextSearch::binary()): no part of the name. */
+    public function testAKeyWithACollationNamesTheColumn(): void
+    {
+        foreach (['copy', 'only'] as $kind) {
+            $table = $this->tables()[$kind];
+            $db = getDBTableName($table);
+            $key = fn (string $name) => \Exceedone\Exment\Services\Storage\PhysicalTextSearch::binary(\Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent($name, $table)));
+            $qty = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent('qty', $table));
+            $code = $key('code');
+            $empty = $key('empty');
+            $writes = [
+                "update(['$code' => 'x'])" => ['code' => 'x'],
+                "update(['$code' => ''])" => ['code' => ''],
+                "update(['$code' => null])" => ['code' => null],
+                "update(['$db.$code' => 'y'])" => ['code' => 'y'],
+                "update(['$code' => 'z', '$empty' => 'e'])" => ['code' => 'z', 'empty' => 'e'],
+                "increment('$qty', 2, ['$code' => 'with'])" => ['code' => 'with', 'qty' => '5'],
+                "updateOrInsert(['$code' => 'with'], ['$empty' => 'f'])" => ['code' => 'with', 'empty' => 'f'],
+                "update(['value' => '{}', '$code' => 'beside'])" => $kind === 'only' ? ['code' => 'beside', 'tags' => null] : null,
+            ];
+            foreach ($writes as $write => $expected) {
+                if ($expected === null) {
+                    continue;
+                }
+                $before = $this->shown($table);
+                $this->asPlugin('return \DB::table($db)->where("id", 1)->' . $write . ';', $db);
+                $after = $this->shown($table);
+                $this->assertEquals(array_filter(array_merge($before[1], $expected), fn ($v) => $v !== null), $after[1], "$kind $write");
+                $this->assertEquals($before[2], $after[2], "$kind $write: the other rows");
+                if ($kind === 'copy') {
+                    $this->assertSame([], \Exceedone\Exment\Services\Storage\PublicValueResolver::divergentColumns($table->getValueModel()->query()->find(1)), $write);
+                }
+            }
+            $this->asPlugin("return \\DB::table(\$db)->insert(['id' => 30, 'suuid' => 'c30', 'value' => '{\"qty\":\"1\"}', '$code' => 'inserted']);", $db);
+            $this->assertEquals(['code' => 'inserted', 'qty' => '1'], $this->shown($table)[30], $kind);
+            try {
+                $this->asPlugin("return \\DB::table(\$db)->where('id', 1)->update(['$code' => 'a', '" . explode(' ', $code)[0] . "' => 'b']);", $db);
+                $this->fail($kind);
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $this->assertStringContainsString('two values', $ex->getMessage());
+            }
+        }
+    }
+
+    /** A value kept in value_original (the number 12 in a text, 007, a date with slashes) goes with a write by the key of its column. */
+    public function testAWriteByTheKeyTakesTheKeptTextAway(): void
+    {
+        foreach (['copy', 'only'] as $kind) {
+            $table = $this->tables()[$kind];
+            $db = getDBTableName($table);
+            $binary = \Exceedone\Exment\Services\Storage\PhysicalTextSearch::BINARY_SUFFIX;
+            foreach (['code' => [12, 'new', $binary], 'qty' => ['007', '8', ''], 'price' => ['1.50', '2.5', ''], 'day' => ['2026/1/2', '2027-03-04', '']] as $name => [$kept, $new, $suffix]) {
+                $key = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn(\Exceedone\Exment\Model\CustomColumn::getEloquent($name, $table)) . $suffix;
+                $writes = [
+                    'DB::table()' => "return \\DB::table(\$db)->where('id', 1)->update(['$key' => '$new']);",
+                    'the query of a model' => "return \\Exceedone\\Exment\\Model\\CustomTable::getEloquent('{$table->table_name}')->getValueQuery()->where('id', 1)->update(['$key' => '$new']);",
+                ] + (in_array($name, ['qty', 'price'], true) ? ['increment' => "return \\DB::table(\$db)->where('id', 1)->increment('$key');"] : []);
+                foreach ($writes as $how => $write) {
+                    DB::table($db)->where('id', 1)->update(["value->$name" => $kept]);
+                    $this->assertArrayHasKey($name, Projection::decode(DB::table($db)->where('id', 1)->value('value_original')) ?? [], "$kind $name");
+                    $this->asPlugin($write, $db);
+                    $label = "$kind $name $how";
+                    $expected = $how === 'increment' ? ($name === 'qty' ? '8' : '2.5') : $new;
+                    $this->assertArrayNotHasKey($name, Projection::decode(DB::table($db)->where('id', 1)->value('value_original')) ?? [], $label);
+                    $row = $table->getValueModel()->query()->find(1);
+                    $this->assertSame($expected, strval($row->getValue($name, \Exceedone\Exment\Enums\ValueType::PURE_VALUE)), $label);
+                    $this->assertSame($expected, strval($this->shown($table)[1][$name]), "$label: a list");
+                    $row->setValue('empty', $how)->save();
+                }
+            }
+        }
+    }
 }
