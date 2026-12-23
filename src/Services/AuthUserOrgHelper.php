@@ -17,6 +17,7 @@ use Exceedone\Exment\Enums\JoinedOrgFilterType;
 use Exceedone\Exment\Enums\JoinedMultiUserFilterType;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\CustomValueModelScope;
+use Exceedone\Exment\Services\Notify\NotifyRunner;
 
 /**
  * Role, user , organization helper
@@ -165,8 +166,9 @@ class AuthUserOrgHelper
             };
 
             // Explicit permission checks and unauthenticated contexts must not use persistent cache.
+            // The notifications of one save ask the same for every record (NotifyRunner::keep).
             $target_ids = isset($tablePermission)
-                ? $resolver()
+                ? NotifyRunner::keep('role.' . $key . '.' . json_encode($tablePermission), $resolver)
                 : (!is_null($userId) ? System::cache($key, $resolver) : System::requestSession($key, $resolver));
         }
 
@@ -235,21 +237,25 @@ class AuthUserOrgHelper
 
             foreach ($ids as $idkey => $idvalue) {
                 // get custom table's user ids(contains all table and permission role group)
-                $func = $idkey == SystemTableName::USER ? 'getRoleUserAndOrgBelongsUserQueryTable' : 'getRoleOrganizationQueryTable';
-                $queryTable = static::{$func}($custom_table, $tablePermission);
-                if (!is_nullorempty($queryTable)) {
+                $table_ids = NotifyRunner::keep('table.' . $idkey . '.' . $custom_table->id . '.' . json_encode($tablePermission), function () use ($idkey, $custom_table, $tablePermission) {
+                    $func = $idkey == SystemTableName::USER ? 'getRoleUserAndOrgBelongsUserQueryTable' : 'getRoleOrganizationQueryTable';
+                    $queryTable = static::{$func}($custom_table, $tablePermission);
+                    if (is_nullorempty($queryTable)) {
+                        return [];
+                    }
                     $queryTable->withoutGlobalScope(CustomValueModelScope::class);
-
                     $tablename = getDBTableName($idkey);
-                    $ids[$idkey] = array_merge($queryTable->pluck("$tablename.id")->toArray(), $ids[$idkey]);
-                }
+                    return $queryTable->pluck("$tablename.id")->toArray();
+                });
+                $ids[$idkey] = array_merge($table_ids, $ids[$idkey]);
 
                 // get real value
-                $results[$idkey] = getModelName($idkey)::query()
-                    ->withoutGlobalScope(CustomValueModelScope::class)
-                    ->whereIn('id', $ids[$idkey])
-                    ->get()
-                    ->unique();
+                $results[$idkey] = NotifyRunner::keep('models.' . $idkey . '.' . implode(',', $ids[$idkey]), function () use ($idkey, $ids) {
+                    return getModelName($idkey)::query()
+                        ->withoutGlobalScope(CustomValueModelScope::class)
+                        ->whereIn('id', $ids[$idkey])
+                        ->get();
+                })->unique();
             }
 
             if (!isset($tablePermission)) {

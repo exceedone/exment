@@ -301,6 +301,8 @@ class StorageCleanCommand extends Command
                     return $reason . '; the verification of physical_read must pass before the copy is taken out: nothing was changed (the table stays physical_read)'
                         . (boolval($this->option('repair')) && $this->take() !== null ? '' : '; see the hint of each cell above (--repair takes the cells that hold the same value in another form to what Exment shows now; a cell whose JSON says another value needs --repair --take=typed or --take=json, try it with --dry-run first)');
                 }
+                // indexes left without their column by an older version
+                \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeft(getDBTableName($table));
                 $transitions->startCleanup(self::fresh($table), $this->attestation(), $actor);
                 $this->line('  state: cleaning');
             }

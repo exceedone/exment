@@ -1144,13 +1144,17 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
     /**
      * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
-     * saved as "1" and "1000", so it is compared as that. Every other type: the value as it is.
+     * saved as "1" and "1000", so it is compared as that; a date in another spelling (2026/01/12) as 2026-01-12
+     * (storedDateForm()). Every other type: the value as it is.
      *
      * @param mixed $value
      * @return mixed
      */
     public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
     {
+        if (!is_null($stored = $this->storedDateForm($column, $value))) {
+            return $stored;
+        }
         if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
             return $value;
         }
@@ -1357,7 +1361,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
-     * The number columns of the unique definition: value name => the form a save stores (uniqueForm).
+     * The number and date columns of the unique definition: value name => the form a save stores (uniqueForm).
      *
      * @param array<string, mixed> $unique_column
      * @param string $prefix
@@ -1369,7 +1373,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         foreach ([1,2,3] as $key) {
             $column_id = array_get($unique_column, "unique{$key}");
             $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
-            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY, ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME], true)) {
                 $forms[$prefix . $column->column_name] = function ($value) use ($column) {
                     return $this->uniqueForm($column, $value);
                 };
@@ -2511,6 +2515,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $values = array_filter($values);
 
+        // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
+        $dates = [];
+        if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/i', $keyName, $matches)) {
+            $date_column = CustomColumn::getEloquent($matches[1], $this);
+            foreach ($values as $value) {
+                if (!is_null($stored = $this->storedDateForm($date_column, $value))) {
+                    $dates[strval($value)] = $stored;
+                }
+            }
+            $values = array_merge(array_values($values), array_values($dates));
+        }
+
         foreach (collect($values)->chunk(100) as $chunk) {
             $query = $this->getValueQuery();
 
@@ -2548,7 +2564,26 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             });
         }
 
+        // a record with the text as it is given comes first
+        foreach ($dates as $value => $stored) {
+            if (!isset($result[$value]) && isset($result[$stored])) {
+                $result[$value] = $result[$stored];
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * A date, a date with a time or a time written in another way as a save of the column stores it, or null.
+     *
+     * @param CustomColumn|null $column
+     * @param mixed $value
+     */
+    protected function storedDateForm(?CustomColumn $column, $value): ?string
+    {
+        $item = is_string($value) && isset($column) && in_array($column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME]) ? $column->column_item : null;
+        return $item instanceof \Exceedone\Exment\ColumnItems\CustomColumns\Date ? $item->storedForm($value) : null;
     }
 
     /**

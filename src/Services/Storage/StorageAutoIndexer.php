@@ -358,11 +358,15 @@ class StorageAutoIndexer
         // 3. DDL outside any transaction, outcome from the actual schema
         $error = null;
         try {
+            // the name may be taken by an index that was left without its column
+            IndexesOfColumns::dropLeft($db_table_name, (string)$next['index_name']);
             self::createIndexDdl($db_table_name, $next, $claim['sqlsrv_mode']);
         } catch (\Illuminate\Database\QueryException $ex) {
             $error = PhysicalSchemaManager::dbErrorCode($ex);
         }
-        if ($this->indexExists($db_table_name, $next['index_name'])) {
+        // The name alone does not say that the column has its index. Nothing but an index that begins with the column takes it
+        // off the list of the ones to make (plan()), and only then is the next job queued: the jobs come to an end.
+        if (IndexesOfColumns::leads($db_table_name, (string)$next['index_name'], (string)$next['staging_column'])) {
             $this->finish($runId, $next, 'created', $error === null ? null : 'existed_after_error');
             $remaining = $this->remaining($table);
             $upgraded = [];
@@ -551,11 +555,12 @@ class StorageAutoIndexer
             }
             $error = null;
             try {
+                IndexesOfColumns::dropLeft($db_table_name, (string)$entry['index_name']);
                 self::createIndexDdl($db_table_name, $entry, $sqlsrvMode);
             } catch (\Illuminate\Database\QueryException $ex) {
                 $error = PhysicalSchemaManager::dbErrorCode($ex);
             }
-            if ($this->indexExists($db_table_name, (string)$entry['index_name'])) {
+            if (IndexesOfColumns::leads($db_table_name, (string)$entry['index_name'], (string)$entry['staging_column'])) {
                 return 'created';
             }
             Log::warning('storage: the index of a column of the search index was not made; exment:storage-reindex makes it', ['table_id' => $table->id, 'column' => $entry['column'], 'db_error' => $error]);
@@ -1057,7 +1062,7 @@ class StorageAutoIndexer
     {
         $counts = Projection::decode($run->counts ?? null) ?? [];
         $name = (string)($counts['index_name'] ?? '');
-        if ($name !== '' && $this->indexExists(getDBTableName($table), $name)) {
+        if ($name !== '' && IndexesOfColumns::leads(getDBTableName($table), $name, (string)($counts['staging_column'] ?? ''))) {
             $this->finish((int)$run->id, $counts, 'created', 'reconciled');
             return 'created';
         }
@@ -1082,16 +1087,6 @@ class StorageAutoIndexer
             }
         }
         return null;
-    }
-
-    private function indexExists(string $db_table_name, string $name): bool
-    {
-        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $i) {
-            if ((string)$i['name'] === $name) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private function remaining(CustomTable $table): int

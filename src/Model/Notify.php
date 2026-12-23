@@ -162,7 +162,9 @@ class Notify extends ModelBase
         $mail_template_id = array_get($this, 'mail_template_id');
 
         if (isset($mail_template_id)) {
-            return getModelName(SystemTableName::MAIL_TEMPLATE)::find($mail_template_id);
+            return NotifyRunner::keep('mail_template.' . $mail_template_id, function () use ($mail_template_id) {
+                return getModelName(SystemTableName::MAIL_TEMPLATE)::find($mail_template_id);
+            });
         }
     }
 

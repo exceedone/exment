@@ -266,6 +266,29 @@ trait BuilderTrait
     }
 
     /**
+     * Run a change of a table. A column of a value table that is dropped takes the index named after it along: the database
+     * would keep the index with its other columns (IndexesOfColumns).
+     *
+     * @param Blueprint $blueprint
+     * @return void
+     */
+    protected function build(Blueprint $blueprint)
+    {
+        $columns = [];
+        $indexes = [];
+        foreach ($blueprint->getCommands() as $command) {
+            if ($command->get('name') === 'dropColumn') {
+                $columns = array_merge($columns, array_map('strval', (array)$command->get('columns')));
+            } elseif ($command->get('name') === 'dropIndex') {
+                // dropped by the change itself
+                $indexes[] = strval($command->get('index'));
+            }
+        }
+        \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropOf($blueprint->getTable(), array_values(array_filter($columns, fn ($column) => !in_array('index_' . $column, $indexes, true))));
+        parent::build($blueprint);
+    }
+
+    /**
      *  Add Virtual Column and Index
      *
      * @param string $db_table_name
@@ -285,6 +308,8 @@ trait BuilderTrait
         $db_table_name = $this->connection->getTablePrefix().$db_table_name;
 
         $sqls = $this->grammar->compileAlterIndexColumn($db_table_name, $db_column_name, $index_name, $json_column_name, $custom_column);
+        // an index of that name left without its column (made by an older version) has its place
+        \Exceedone\Exment\Services\Storage\IndexesOfColumns::dropLeft(getDBTableName($custom_column->custom_table_cache), $index_name);
 
         foreach ($sqls as $sql) {
             $this->connection->statement($sql);
