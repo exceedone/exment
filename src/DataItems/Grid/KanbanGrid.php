@@ -23,6 +23,7 @@ use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\UserTimezone;
 
 /**
@@ -716,7 +717,9 @@ class KanbanGrid extends GridBase
                 }
                 $item->setCustomValue($record);
                 $raw = $item->value();
-                $values[$column_name] = static::normalizeKey($raw);
+                // the values are in the source of the page: an encrypted column as it is shown, masked
+                $values[$column_name] = static::normalizeKey(EncryptedColumns::isEncrypted($custom_column) && is_scalar($raw)
+                    ? EncryptedColumns::masked($custom_column, $raw) : $raw);
                 // a date and time in the time zone of the user, as its text and the edit of the deadline (ISS02835)
                 if (isset($datetime_columns[$column_name])) {
                     $values[$column_name] = UserTimezone::formatToUser($values[$column_name]);
