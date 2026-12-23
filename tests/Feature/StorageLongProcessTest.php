@@ -593,7 +593,6 @@ class StorageLongProcessTest extends FeatureTestBase
         if ($error !== null) {
             $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_list_before_conversion', ['table' => $table->table_view_name])), $error);
         }
-        fwrite(STDERR, "\nFACT parts: $read of 40, " . json_encode($error) . "\n");
     }
 
     /** A process that used no table for a while after it started looks at once. */
@@ -675,7 +674,6 @@ class StorageLongProcessTest extends FeatureTestBase
                 $done[$label] = $error === null ? 'written' : mb_substr($error, 0, 160);
             }
         }
-        fwrite(STDERR, "\nFACT old transaction: " . json_encode($done, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) . "\n");
         // written, or refused in words; an upsert of a whole value is refused on a table with typed columns
         foreach ($done as $label => $said) {
             $this->assertTrue($said === 'written' || str_contains($said, 'write refused') || str_contains($said, '1412'), "$label: $said");
@@ -850,7 +848,6 @@ class StorageLongProcessTest extends FeatureTestBase
             }
             $this->assertTrue($error === null || str_contains($error, '1412') || str_contains($error, 'refused'), strval($error));
             $this->assertSame($error === null ? 5 : 3, DB::table(getDBTableName($child))->count());
-            fwrite(STDERR, "\nFACT only read, $from to $to: " . json_encode($error) . "\n");
         }
     }
 
@@ -1111,7 +1108,6 @@ class StorageLongProcessTest extends FeatureTestBase
         $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column);
         $db = getDBTableName($table);
         $ask = fn () => DB::table($db)->where($pcol, '>', 0)->count();
-        eval('namespace App\\Plugins\\ZzLongName; class Asks { public static function run(string $db, string $name): int { return \\DB::table($db)->where($name, ">", 0)->count(); } }');
         $this->assertSame(3, $ask());
         app(StorageTransitions::class)->startRehydrate($this->fresh($table->table_name));
         $this->ran(app(StorageRehydrate::class)->again()->run($this->fresh($table->table_name)));
@@ -1127,12 +1123,44 @@ class StorageLongProcessTest extends FeatureTestBase
         } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
             $this->assertStringContainsString('read refused', $ex->getMessage());
         }
-        // known by now
+        // known by now: refused for any code but Exment's
+        $dir = storage_path('app/zz_long_name');
+        \File::makeDirectory($dir, 0777, true, true);
+        $codes = [
+            'a plugin' => 'namespace App\Plugins\ZzLongName; class Asks { public static function run($db, $name) { return \DB::table($db)->where($name, ">", 0)->count(); } } return Asks::run($db, $name);',
+            'a package' => 'namespace Vendor\ZzLongName; class Asks { public static function run($db, $name) { return \DB::table($db)->where($name, ">", 0)->count(); } } return Asks::run($db, $name);',
+            'a script without a class' => 'return \DB::table($db)->where($name, ">", 0)->count();',
+            'a closure in a transaction' => 'return \DB::transaction(function () use ($db, $name) { return tap(\DB::table($db)->where($name, ">", 0), fn ($q) => null)->count(); });',
+            'a model in a script' => 'return $table->getValueModel()->query()->where($name, ">", 0)->count();',
+        ];
         try {
-            $this->fail('answered: ' . intval((new \ReflectionMethod('App\\Plugins\\ZzLongName\\Asks::run'))->invoke(null, $db, $pcol)));
-        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
-            $this->assertStringContainsString('read refused', $ex->getMessage());
+            foreach (array_values($codes) as $n => $code) {
+                file_put_contents("$dir/$n.php", "<?php $code");
+                try {
+                    $answer = (function (string $file, string $db, string $name, CustomTable $table) {
+                        return include $file;
+                    })("$dir/$n.php", $db, $pcol, $table);
+                    $this->fail(array_keys($codes)[$n] . ' got ' . json_encode($answer));
+                } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                    $this->assertStringContainsString('read refused', $ex->getMessage(), array_keys($codes)[$n]);
+                }
+            }
+        } finally {
+            \File::deleteDirectory($dir);
         }
+        // Exment's own code is not asked about the past: the columns of now, by their keys (a list of the screens)
+        $grid = new \ExmentAdminCore\Admin\Grid($table->getValueModel());
+        /** @var \ExmentAdminCore\Admin\Grid\Model $model */
+        $model = $grid->model();
+        $model->usePaginate(false);
+        /** @phpstan-ignore arguments.count (handed to the query by __call) */
+        $model->where($column->getQueryKey(), '>', 1)->orderBy('id');
+        $ids = [];
+        foreach ($model->buildData(false) as $record) {
+            $ids[] = intval(array_get($record, 'id'));
+        }
+        $this->assertSame([2, 3], $ids);
+        $this->deprovision($this->fresh($table->table_name));
         $this->assertSame(1, DB::table($db)->where('value->title', 'title 2')->count());
     }
 
@@ -1171,7 +1199,7 @@ class StorageLongProcessTest extends FeatureTestBase
     {
         config(['database.connections.zz_other' => config('database.connections.' . DB::getDefaultConnection())]);
         DB::listen(function ($query) {
-            if (self::$afterTheLook !== null && preg_match('/^select `storage_generation` from `custom_tables`/', $query->sql) === 1) {
+            if (self::$afterTheLook !== null && preg_match('/from `custom_tables`.*(?:lock in share mode|for share)/', $query->sql) === 1) {
                 [$then, self::$afterTheLook] = [self::$afterTheLook, null];
                 $then();
             }
@@ -1190,6 +1218,7 @@ class StorageLongProcessTest extends FeatureTestBase
                 $revisions = fn (): int => DB::table('revisions')->where('revisionable_type', $table->table_name)->where('revisionable_id', 1)->count();
                 $before = $revisions();
                 self::$afterTheLook = function () use ($db) {
+                    DB::table('users')->count(); // the transaction sees the tables as they are now from here on
                     DB::connection('zz_other')->statement("alter table `$db` add zz_more int null");
                 };
                 $save = fn () => $row->setValue('qty', '9')->save();
@@ -1210,12 +1239,58 @@ class StorageLongProcessTest extends FeatureTestBase
                     $this->assertSame([0, 0], [$events, $revisions() - $before], $where);
                 }
                 $this->assertSame(['title 1', 'memo 1', $error === null ? '9' : '1'], $this->three($table, 1), $where);
-                fwrite(STDERR, "\nFACT a column added, $where: " . json_encode($error === null ? 'saved' : mb_substr($error, 0, 90)) . "\n");
             }
         } finally {
             self::$afterTheLook = null;
             DB::purge('zz_other');
         }
+    }
+
+    /** @var int|null which look at the state from now on fails with error 1412 */
+    private static $failsAt = null;
+
+    /**
+     * An event of a save saves the same record again, and that one fails with 1412 before its own events: the outer save does
+     * not begin again, as its events have run.
+     */
+    public function testASaveInItsOwnEventThatFails(): void
+    {
+        DB::listen(function ($query) {
+            if (self::$failsAt !== null && preg_match('/from `custom_tables`.*(?:lock in share mode|for share)/', $query->sql) === 1 && --self::$failsAt === 0) {
+                self::$failsAt = null;
+                $error = new \PDOException('SQLSTATE[HY000]: General error: 1412 Table definition has changed, please retry transaction');
+                $error->errorInfo = ['HY000', 1412, 'Table definition has changed, please retry transaction'];
+                throw new \Illuminate\Database\QueryException('mysql', $query->sql, [], $error);
+            }
+        });
+        $table = $this->small('only');
+        $events = 0;
+        $class = getModelName($table);
+        $class::saving(function ($model) use (&$events) {
+            $events++;
+            if ($events === 1) {
+                $model->save();
+            }
+        });
+        $row = $table->getValueModel()->query()->findOrFail(1);
+        self::$failsAt = 2;
+        try {
+            $row->setValue('qty', '9')->save();
+            $this->fail('saved');
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $this->assertStringContainsString('1412', $ex->getMessage());
+        } finally {
+            self::$failsAt = null;
+        }
+        $this->assertSame([1, 0], [$events, DB::transactionLevel()]);
+        $this->assertSame(['title 1', 'memo 1', '1'], $this->three($table, 1));
+        // the first look of a save that fails so: made again, with its events once
+        $events = 1;
+        self::$failsAt = 1;
+        $row = $table->getValueModel()->query()->findOrFail(1);
+        $row->setValue('qty', '9')->save();
+        $this->assertSame(2, $events);
+        $this->assertSame(['title 1', 'memo 1', '9'], $this->three($table, 1));
     }
 
     /** @var bool a look is due after every query */

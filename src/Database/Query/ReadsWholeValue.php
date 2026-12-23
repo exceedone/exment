@@ -46,7 +46,7 @@ trait ReadsWholeValue
      * keeps no copy any more. Its answer would be empty too, and a list would end in the middle: refused in words. (A key like
      * `value->code` is made into SQL when the query runs, for the state of then.)
      *
-     * Only when this process learned another state of the table since the query was made; for the code of a site also when it
+     * Only when this process learned another state of the table since the query was made; for any code but Exment's also when it
      * learned it before: the name of a column may have been taken long ago (`$key = $column->getQueryKey()` before a loop).
      */
     private function namesColumnsOfNow(): void
@@ -67,13 +67,30 @@ trait ReadsWholeValue
         foreach (array_unique($names[1]) as $suuid) {
             $table = CustomTable::firstRecordCacheBy(['suuid'], [$suuid]);
             if ($table instanceof CustomTable && TableStorage::changedSince($table, 0) && count(array_intersect(ShadowlessQuery::emptyNow($table), $columns[0])) > 0
-                && (TableStorage::changedSince($table, $changes) || WholeValueRead::askedByTheSite())) {
+                && (TableStorage::changedSince($table, $changes) || self::askedOutsideOfExment())) {
                 throw new \Exceedone\Exment\Exceptions\StorageConversionException(
                     'read refused: ' . strval(exmtrans('storage_conversion.message_list_before_conversion', ['table' => strval($table->table_view_name)])),
                     ['table' => $table->table_name]
                 );
             }
         }
+    }
+
+    /**
+     * Whether the code that asks is not Exment's: the nearest file on the stack that is none of Laravel, of the admin screens
+     * (they ask for whoever called them) or of the query builder of Exment. A plugin, a package, a script without a class.
+     */
+    private static function askedOutsideOfExment(): bool
+    {
+        $exment = str_replace('\\', '/', dirname(__DIR__, 3)) . '/';
+        foreach (debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 60) as $frame) {
+            $file = str_replace('\\', '/', strval($frame['file'] ?? ''));
+            if ($file === '' || str_starts_with($file, $exment . 'src/Database/') || preg_match('#/(?:vendor/laravel|vendor/illuminate|laravel-admin|exment-admin-core)/#u', $file) === 1) {
+                continue;
+            }
+            return !str_starts_with($file, $exment);
+        }
+        return false;
     }
 
     /** @return bool */

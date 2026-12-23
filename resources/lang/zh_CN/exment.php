@@ -661,6 +661,7 @@ return [
         'pending_update_running' => '正在更新...',
         'pending_update_done' => '更新已完成。',
         'pending_update_none' => '没有待执行的更新。',
+        'pending_update_no_admin' => '请在系统设置中选择系统管理员，或使用命令执行更新。',
         'pending_update_failed' => '更新失败。请在服务器上执行 php artisan exment:update。详情请查看日志。',
         'pending_update_backup_failed' => '更新前的备份失败，因此没有进行更新。请查看备份页面及其日志。',
         'pending_update_backup_taken' => '更新前已创建备份“:name”。如果更新后出现问题，可以在备份页面用此备份恢复。',

@@ -676,6 +676,7 @@ return [
         'pending_update_running' => 'Updating...',
         'pending_update_done' => 'The update is done.',
         'pending_update_none' => 'No update is waiting.',
+        'pending_update_no_admin' => 'Choose a system administrator in the system settings, or run the update with the command.',
         'pending_update_failed' => 'The update failed. Run php artisan exment:update on the server. See the log for details.',
         'pending_update_backup_failed' => 'The backup before the update failed, so nothing was updated. See the backup page and its log.',
         'pending_update_backup_taken' => 'A backup ":name" was taken before the update. If something goes wrong after the update, you can go back with this backup on the backup page.',

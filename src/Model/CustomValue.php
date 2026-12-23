@@ -215,6 +215,21 @@ abstract class CustomValue extends ModelBase
             return $this->saveWithoutLock($options);
         }
 
+        $outer = $this->eventsBegan;
+        try {
+            return $this->saveInTransactions($options, $table);
+        } finally {
+            // a save of the same record in an event of its save: the outer one goes on, and its events have begun
+            $this->eventsBegan = $outer;
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @return bool
+     */
+    private function saveInTransactions(array $options, CustomTable $table)
+    {
         for ($try = 1; ; $try++) {
             $this->eventsBegan = false;
             try {

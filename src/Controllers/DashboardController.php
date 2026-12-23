@@ -653,11 +653,23 @@ class DashboardController extends AdminControllerBase
         if (!boolval(config('exment.pending_update_button', true))) {
             return;
         }
-        if (!\Exment::user()->hasPermission(Permission::SYSTEM)) {
+        // the system administrators (without the roles: those of the settings, PendingUpdate::mayRun()); when a site
+        // without the roles has none, everybody is told how to go on (without a button)
+        $mayRun = \Exceedone\Exment\Services\Update\PendingUpdate::mayRun(\Exment::user());
+        $noAdministrator = !$mayRun && \Exceedone\Exment\Services\Update\PendingUpdate::noAdministrator();
+        if (!$mayRun && !$noAdministrator) {
             return;
         }
         $pending = \Exceedone\Exment\Services\Update\PendingUpdate::migrations();
         if (count($pending) === 0) {
+            return;
+        }
+        if ($noAdministrator) {
+            admin_warning(
+                exmtrans('system.pending_update_title'),
+                admin_html_message(e(exmtrans('system.pending_update_message', ['count' => count($pending)])) . '<br>'
+                    . e(exmtrans('system.pending_update_no_admin')))
+            );
             return;
         }
         // a database too old for this version: the update would stop (after a backup for nothing),

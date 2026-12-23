@@ -26,9 +26,9 @@ class ImportUniqueCheckIndex
     protected $ignoreIds = [];
 
     /**
-     * Index per column-name signature. false = not indexable, otherwise tuple key => first row keys.
+     * Index per column-name signature: tuple key => first row keys, and the keys of the rows that cannot be hashed.
      *
-     * @var array<string, array<string, array<int, int|string>>|false>
+     * @var array<string, array{0: array<string, array<int, int|string>>, 1: array<int, int|string>}>
      */
     protected $indexes = [];
 
@@ -70,9 +70,14 @@ class ImportUniqueCheckIndex
             return $scan([]);
         }
 
-        $index = $this->getIndex($names, $forms);
-        $tuple = $index === false ? null : static::tupleOf($names, $input, $forms);
+        $tuple = static::tupleOf($names, $input, $forms);
         if ($tuple === null) {
+            return $scan($this->siblings($currentKey));
+        }
+        [$map, $others] = $this->getIndex($names, $forms);
+
+        // the rows that cannot be hashed (usually none) are looked at one by one
+        if (count($others) > 0 && $scan($this->rowsOf($others, $currentKey))[0]) {
             return $scan($this->siblings($currentKey));
         }
 
@@ -82,7 +87,7 @@ class ImportUniqueCheckIndex
         }
 
         $hitKey = null;
-        foreach ($index[$tuple[0]] ?? [] as $key) {
+        foreach ($map[$tuple[0]] ?? [] as $key) {
             if ($key != $currentKey) {
                 $hitKey = $key;
                 break;
@@ -117,9 +122,23 @@ class ImportUniqueCheckIndex
     }
 
     /**
+     * @param array<int, int|string> $keys
+     * @param int|string|null $currentKey
+     * @return \Generator
+     */
+    protected function rowsOf(array $keys, $currentKey)
+    {
+        foreach ($keys as $key) {
+            if ($key != $currentKey) {
+                yield $this->rows[$key];
+            }
+        }
+    }
+
+    /**
      * @param array<int, string> $names
      * @param array<string, \Closure(mixed): mixed> $forms
-     * @return array<string, array<int, int|string>>|false
+     * @return array{0: array<string, array<int, int|string>>, 1: array<int, int|string>}
      */
     protected function getIndex(array $names, array $forms = [])
     {
@@ -133,15 +152,17 @@ class ImportUniqueCheckIndex
     /**
      * @param array<int, string> $names
      * @param array<string, \Closure(mixed): mixed> $forms
-     * @return array<string, array<int, int|string>>|false
+     * @return array{0: array<string, array<int, int|string>>, 1: array<int, int|string>}
      */
     protected function buildIndex(array $names, array $forms = [])
     {
         $map = [];
+        $others = [];
         foreach ($this->rows as $key => $row) {
             $tuple = static::tupleOf($names, $row, $forms);
             if ($tuple === null) {
-                return false;
+                $others[] = $key;
+                continue;
             }
             if (!$tuple[1]) {
                 continue;
@@ -153,7 +174,7 @@ class ImportUniqueCheckIndex
                 $map[$tuple[0]][] = $key;
             }
         }
-        return $map;
+        return [$map, $others];
     }
 
     /**
@@ -168,6 +189,11 @@ class ImportUniqueCheckIndex
         $hasValue = false;
         foreach ($names as $name) {
             $value = array_get($values, $name);
+            // the number 0 equals an empty value (null == 0), its form '0' does not; and a large float equals the texts
+            // of the whole numbers next to it
+            if (($value === 0 || $value === 0.0 || (is_float($value) && abs($value) >= 1e14)) && isset($forms[$name])) {
+                return null;
+            }
             $canonical = static::canonicalize(isset($forms[$name]) ? $forms[$name]($value) : $value);
             if ($canonical === false) {
                 return null;
@@ -185,7 +211,7 @@ class ImportUniqueCheckIndex
     /**
      * Canonical key such that, for two canonicalizable values, a == b (PHP 8 loose comparison) is true
      * if and only if both keys are equal (or both are null).
-     * Returns false for values that are not provably so: empty string, zero, bool, array, object,
+     * Returns false for values that are not provably so: empty string, the number 0 (not the text '0'), bool, array, object,
      * floats in exponent form, numeric strings with whitespace/exponent, long decimals, and integers over 18 digits.
      *
      * @param mixed $value
@@ -197,6 +223,7 @@ class ImportUniqueCheckIndex
             return null;
         }
 
+        $isText = is_string($value);
         $isFloat = is_float($value);
         if (is_int($value) || $isFloat) {
             if ($isFloat && !is_finite($value)) {
@@ -219,7 +246,8 @@ class ImportUniqueCheckIndex
         $hasDecimalPoint = isset($m[3]);
         $fraction = $hasDecimalPoint ? rtrim($m[3], '0') : '';
         if ($int === '' && $fraction === '') {
-            return false;
+            // null == 0, but null != '0'
+            return $isText ? 'D0' : false;
         }
 
         // Decimal syntax is compared as float by PHP: keep it within the exact 15 significant digits.

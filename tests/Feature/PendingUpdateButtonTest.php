@@ -16,17 +16,28 @@ class PendingUpdateButtonTest extends FeatureTestBase
 {
     protected string $dir = '';
 
+    /** @var mixed the system administrators of the settings before the test (put back after it) */
+    protected $administrators = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         System::clearRequestSession();
+        $this->administrators = System::system_admin_users();
     }
 
     protected function tearDown(): void
     {
         \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::$database = null;
+        // the settings changed by a test (no transaction here)
+        System::permission_available(true);
+        System::system_admin_users($this->administrators);
+        System::clearCache();
+        System::clearRequestSession();
         if ($this->dir !== '') {
+            // never recorded as run, whatever a test did (the next tests need it waiting)
+            \DB::table(config('database.migrations.table', 'migrations'))->where('migration', '2999_12_31_000000_exment_pending_update_test')->delete();
             array_map('unlink', glob($this->dir . '/*.php') ?: []);
             @rmdir($this->dir);
         }
@@ -78,6 +89,94 @@ class PendingUpdateButtonTest extends FeatureTestBase
         $this->assertNotSame(302, $status, 'not run (it redirects to the dashboard when run)');
         $this->assertGreaterThanOrEqual(400, $status, 'refused for a user');
         $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
+
+    /** The dashboard as the person. */
+    protected function dashboardAs(string $loginId): string
+    {
+        $this->be(LoginUser::findOrFail($loginId));
+        System::clearRequestSession();
+        return (string) $this->get(admin_url(''))->getContent();
+    }
+
+    /**
+     * The status of the address as the person, as ajax (the page of "no permission" ends the process for a page
+     * request). Called only where nothing would run: a person refused, or nothing waiting (a person let in would
+     * run the update otherwise, and the pending migration of the test would be recorded as run).
+     */
+    protected function pressAs(string $loginId): int
+    {
+        $this->be(LoginUser::findOrFail($loginId));
+        System::clearRequestSession();
+        return $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'))->getStatusCode();
+    }
+
+    /**
+     * A site without the roles: the system administrators of the settings (the rule of the backup).
+     *
+     * @param array<int, string>|null $administrators null: as they are
+     */
+    protected function withoutRoles(?array $administrators = null): void
+    {
+        System::permission_available(false);
+        if ($administrators !== null) {
+            System::system_admin_users($administrators);
+        }
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
+    /**
+     * Without the roles everybody who logs in passes the pages: the update from the screen is for the system
+     * administrators of the settings only. In the list: the button; not in the list: nothing at all, and 403.
+     */
+    public function testWithoutRolesOnlyTheAdministratorsOfTheSettings(): void
+    {
+        $this->pendingMigration();
+        $this->withoutRoles();
+        $this->assertContains(strval(TestDefine::TESTDATA_USER_LOGINID_ADMIN), array_map('strval', (array) System::system_admin_users()), 'admin is in the list');
+
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertStringContainsString(e(admin_url('system/run_update')), $html, 'in the list: the button');
+
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertStringNotContainsString('system/run_update', $html, 'not in the list: no button');
+        $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html, 'not in the list: no notice at all');
+        $this->assertSame(403, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_USER2), 'not in the list: refused');
+        $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
+
+    /** In the list, without the roles: the address lets the person in (nothing waiting: back to the dashboard). */
+    public function testWithoutRolesTheAdministratorOfTheSettingsMayPress(): void
+    {
+        $this->withoutRoles();
+        $this->assertSame([], PendingUpdate::migrations(), 'nothing waiting: pressing runs nothing');
+        $this->assertSame(302, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'let in (nothing was waiting)');
+    }
+
+    /** Without the roles and nobody in the list: nobody may press; everybody is told how to go on, without a button. */
+    public function testWithoutRolesAndNoAdministratorNobodyMayPress(): void
+    {
+        $this->pendingMigration();
+        $this->withoutRoles([]);
+        foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
+            $html = $this->dashboardAs($id);
+            $this->assertStringNotContainsString('system/run_update', $html, "no button ($id)");
+            $this->assertStringContainsString(e(exmtrans('system.pending_update_no_admin')), $html, "how to go on ($id)");
+            $this->assertSame(403, $this->pressAs($id), "refused ($id)");
+        }
+        $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
+
+    /** With the roles: the system administrators may press, the others not (as before). */
+    public function testWithRolesTheAdministratorMayPressTheOthersNot(): void
+    {
+        $this->assertSame([], PendingUpdate::migrations(), 'nothing waiting: pressing runs nothing');
+        $this->assertSame(302, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'let in (nothing was waiting)');
+        $this->pendingMigration();
+        $html = $this->dashboardAs(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html);
+        $this->assertSame(403, $this->pressAs(TestDefine::TESTDATA_USER_LOGINID_USER2));
     }
 
     public function testOffWhereSomeoneElseRunsTheUpdates(): void
