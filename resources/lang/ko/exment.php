@@ -8052,7 +8052,7 @@ IP 주소: :ip
         'execution_unavailable_back_help' => '예외: JSON으로 되돌리는 작업(취소, 롤백, 정리, 열 삭제)은 지금도 실행할 수 있습니다. JSON이 아닌 테이블이 있으면 복원이 거부되기 때문입니다.',
         'cutover_sqlsrv_index_refused' => '이 SQL Server는 인덱스를 온라인으로 만들 수 없으므로 컷오버 후 물리 열의 인덱스가 만들어지지 않습니다. 큰 테이블에서는 해당 열의 필터가 느릴 수 있습니다. 유지보수 시간에 인덱스를 만들거나 EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE=true를 설정하세요(오프라인 생성은 실행 중 테이블을 잠급니다).',
         'cutover_sqlsrv_index_offline' => '이 SQL Server는 인덱스를 온라인으로 만들 수 없습니다. 인덱스는 오프라인으로 만들어집니다(EXMENT_STORAGE_AUTO_INDEX_SQLSRV_ALLOW_OFFLINE이 켜져 있음). 각 인덱스를 만드는 동안 테이블이 잠기므로 컷오버는 유지보수 시간에 실행하세요.',
-        'execution_queue_inline' =>'큐가 요청 안에서 작업을 실행합니다(QUEUE_CONNECTION=sync). 백필과 검증을 하기 전에 큐 드라이버를 설정하고 워커(php artisan queue:work --queue=:queues)를 시작하세요.',
+        'execution_queue_inline' => '큐가 동기(QUEUE_CONNECTION=sync)이므로 물리 열 준비, 백필, 검증을 시작할 수 없습니다. 큐 드라이버를 설정하고 워커(php artisan queue:work --queue=:queues)를 실행한 뒤 다시 시도하세요.',
         'queue_worker_required' => '이 단계에는 큐 워커가 필요합니다. QUEUE_CONNECTION을 sync 이외로 설정하고 php artisan queue:work --queue=:queues 로 워커를 실행하세요.',
         'missing_integration_verification' => '통합 테스트 및 드라이버 검증이 완료되지 않았습니다',
         'missing_raw_writer_enforcement' => 'SQL 직접 쓰기, 플러그인, 이전 코드로 실행 중인 프로세스는 기술적으로 차단할 수 없습니다(운영상 확인만 가능)',
