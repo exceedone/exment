@@ -770,9 +770,11 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKey()
     {
-        // a table without the JSON copy of the single-valued columns: the typed column by its plain name, which is
-        // also the attribute of the row (callers use this key as a name: the safety check list), no DDL
-        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
+        // a table without the JSON copy of the single-valued columns: the typed column, no DDL. By its plain name for a
+        // column with the search index (as the index column, also an attribute of the row); a text without it compares
+        // as `value->XXXX` does: `pcol_... COLLATE utf8mb4_bin`, which is valid wherever a column of a query is (where,
+        // order by, group by, also in SQL written by hand), and as `value->XXXX` no name of an attribute
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, boolval($this->index_enabled))
             ?? ($this->index_enabled ? $this->getIndexColumnName() : $this->getJsonQueryKey());
     }
 
@@ -851,7 +853,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
      */
     public function getQueryKeyWithoutAlter(): string
     {
-        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, true)
+        return \Exceedone\Exment\Services\Storage\ShadowlessQuery::key($this, boolval($this->index_enabled))
             ?? ($this->index_enabled ? $this->getIndexColumnName(false) : $this->getJsonQueryKey());
     }
 
