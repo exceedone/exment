@@ -4935,7 +4935,7 @@ IPアドレス: :ip
         ],
         'message' => [
             'one_child_taken' => '親「:parent」のこのデータには、もう子のデータがあります（子は 1 件までです）。',
-            'one_child_same_file' => '「:parent」の同じ親の明細が :count 行あります（行 :rows）。子は 1 件までです。',
+            'one_child_same_file' => '「:parent」の同じ親の子のデータが :count 行あります（行 :rows）。子は 1 件までです。',
             'one_child_rows' => '「:child」は 1 件までです。',
             'one_child_existing' => '子のデータが 2 件以上ある親が :count 件あるので、「子は 1 件まで」にできません。先に子のデータを 1 件にしてください。',
         ],
