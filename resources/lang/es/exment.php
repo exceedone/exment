@@ -250,6 +250,7 @@ return [
         'manual' => 'Manual',
     ],
     'error' => [
+        'calc_not_ended' => 'No se pudo realizar el cálculo, por lo que los importes y totales siguen siendo los anteriores. Cambie la cantidad (o los demás valores) por otro valor y vuelva a ponerla para que se calculen de nuevo. Si pulsa Guardar otra vez ahora, se guardarán los importes anteriores.',
         'input_cut' => 'El formulario se cortó por el camino, por lo que no se ha guardado nada (este servidor acepta como máximo :max campos a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',
         'input_cut_kept' => 'En esta página puede faltar el final de lo que escribió.',
         'input_too_many' => 'Hay demasiados campos, por lo que todavía no se ha guardado nada (esta página tiene :count y este servidor acepta como máximo :max a la vez). Guarde menos filas cada vez o pida al administrador del servidor que ponga max_input_vars de PHP en :recommend o más.',

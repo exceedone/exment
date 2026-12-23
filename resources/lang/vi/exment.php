@@ -250,6 +250,7 @@ return [
         'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
+        'calc_not_ended' => 'Không tính toán được nên số tiền và tổng cộng vẫn là giá trị cũ. Hãy đổi số lượng (hoặc các giá trị khác) sang giá trị khác rồi nhập lại, hệ thống sẽ tính lại. Nếu nhấn Lưu lần nữa ngay bây giờ, số tiền cũ sẽ được lưu.',
         'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
         'input_cut_kept' => 'Phần cuối của nội dung đã nhập có thể không còn trên trang này.',
         'input_too_many' => 'Có quá nhiều trường nên chưa có gì được lưu (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',

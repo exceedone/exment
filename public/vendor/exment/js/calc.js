@@ -9,12 +9,39 @@ var Exment;
      * $targetBox : Set calc result field.
      */
     class CalcEvent {
+        /** The key of a column of a block of the form. */
+        static columnKey(block, column) {
+            return (hasValue(block) ? block : 'default') + '/' + column;
+        }
+        /**
+         * Calculate, counted as something the fields wait for (WebApi.isWaiting) until it has ended.
+         */
+        static async setCalc(calc_formula, $trigger = null, columns = []) {
+            if (!hasValue(calc_formula)) {
+                return;
+            }
+            const key = _a.columnKey(calc_formula.target_block, calc_formula.target_column);
+            // of this form: another one may be shown when the answer comes (setCalcEvent)
+            const { calculating, failed } = _a;
+            calculating[key] = (calculating[key] || 0) + 1;
+            try {
+                await Exment.WebApi.track(_a.calculate(calc_formula, $trigger, columns));
+                delete failed[key];
+            }
+            catch (e) {
+                failed[key] = true;
+                throw e;
+            }
+            finally {
+                calculating[key]--;
+            }
+        }
         /**
          * set calc
          * data : has "to" and "options". options has properties "val" and "type"
          *
          */
-        static async setCalc(calc_formula, $trigger = null, columns = []) {
+        static async calculate(calc_formula, $trigger = null, columns = []) {
             if (!hasValue(calc_formula)) {
                 return;
             }
@@ -250,6 +277,116 @@ var Exment;
         static resetLoopConnt() {
             _a.loopcount = 0;
         }
+        /**
+         * Look at the submit of the form of this page when it has calculated columns, before every other
+         * handler (the question, PJAX, the format of the numbers). Nothing is added to another form.
+         */
+        static setHoldSubmit() {
+            const has = _a.allFormulas().length > 0;
+            _a.calcForm = has ? Exment.CommonEvent.getDefaultBox().closest('form').get(0) : null;
+            document.removeEventListener('submit', _a.holdSubmit, true);
+            if (_a.calcForm) {
+                document.addEventListener('submit', _a.holdSubmit, true);
+            }
+        }
+        /** The formulas of every block of the form (setCalcEvent). */
+        static allFormulas() {
+            const formulas = [];
+            for (let block_name in _a.calcDataList) {
+                const blockData = _a.calcDataList[block_name] || {};
+                formulas.push(...Object.values(blockData.calc_formulas || {}), ...Object.values(blockData.calc_counts || {}));
+            }
+            return formulas;
+        }
+        /**
+         * Whether a calculation that failed, or has not ended, leaves an old number that is saved: in a
+         * column the server does not work out itself ("by_server", CalcService::isWorkedOutByServer), or
+         * in one calculated from it.
+         */
+        static leavesOldNumber() {
+            const formulas = _a.allFormulas();
+            const keys = Object.keys(_a.failed).concat(Object.keys(_a.calculating).filter(key => _a.calculating[key] > 0));
+            // only a value another column fills in is waited for: every column may be calculated from it
+            if (keys.length === 0) {
+                return Exment.WebApi.isWaiting() && formulas.some(formula => !formula.by_server);
+            }
+            for (let i = 0; i < keys.length; i++) {
+                for (const formula of formulas) {
+                    const target = _a.columnKey(formula.target_block, formula.target_column);
+                    if (target === keys[i] && !formula.by_server) {
+                        return true;
+                    }
+                    if (hasValue(formula.trigger_column) && _a.columnKey(formula.trigger_block, formula.trigger_column) === keys[i] && keys.indexOf(target) < 0) {
+                        keys.push(target);
+                    }
+                }
+            }
+            return false;
+        }
+        /**
+         * A form sent while a calculation is still going on (the save button right after a number was
+         * typed): it is held until the calculations have ended, and then sent once, with the same button.
+         * When one failed or takes too long, the user is told, unless the server works the numbers out
+         * itself; pressed once more, the form is sent as it is. Nothing changes for a form with no
+         * calculation going on.
+         */
+        static holdSubmit(ev) {
+            const form = ev.target;
+            if (form !== _a.calcForm || _a.sendingForm === form) {
+                return;
+            }
+            const waits = _a.waitingForm === form;
+            const open = Exment.WebApi.isWaiting() || Object.keys(_a.failed).length > 0;
+            if (!waits && !open) {
+                return;
+            }
+            // told already, and nothing was calculated since
+            if (!waits && _a.toldForm === form && _a.toldAt === Exment.WebApi.tracked) {
+                _a.toldForm = null;
+                return;
+            }
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            // pressed again while it waits: sent once
+            if (waits) {
+                return;
+            }
+            _a.waitingForm = form;
+            const submitter = ev.submitter;
+            const buttons = $(form).find(':submit:enabled').prop('disabled', true);
+            const start = Date.now();
+            const send = () => {
+                if (form.isConnected && Exment.WebApi.isWaiting() && Date.now() - start < _a.SUBMIT_WAIT) {
+                    setTimeout(send, 20);
+                    return;
+                }
+                _a.waitingForm = null;
+                buttons.prop('disabled', false);
+                // another page was opened meanwhile
+                if (!form.isConnected) {
+                    return;
+                }
+                if (_a.leavesOldNumber()) {
+                    _a.toldForm = form;
+                    _a.toldAt = Exment.WebApi.tracked;
+                    toastr.warning(_a.notEnded, '', { timeOut: 10000 });
+                    return;
+                }
+                _a.sendingForm = form;
+                try {
+                    if (typeof form.requestSubmit === 'function') {
+                        form.requestSubmit(submitter && form.contains(submitter) ? submitter : undefined);
+                    }
+                    else {
+                        $(form).trigger('submit');
+                    }
+                }
+                finally {
+                    _a.sendingForm = null;
+                }
+            };
+            setTimeout(send, 20);
+        }
     }
     _a = CalcEvent;
     CalcEvent.calcDataList = [];
@@ -257,9 +394,16 @@ var Exment;
     CalcEvent.showLoopError = false;
     /**
      * Set calc event
+     *
+     * notEnded: what the user is told when a form is sent and a calculation has not ended (holdSubmit)
      */
-    CalcEvent.setCalcEvent = (datalist, columns = []) => {
+    CalcEvent.setCalcEvent = (datalist, columns = [], notEnded = '') => {
         _a.calcDataList = datalist;
+        _a.failed = {};
+        _a.calculating = {};
+        Exment.WebApi.forgetWaiting();
+        _a.notEnded = notEnded;
+        _a.setHoldSubmit();
         // reset calc event
         $(document).off('change.exment_calc').off('click.exment_calc_plusminus');
         // +/- buttons of a number field (bootstrapNumber): they set the value from the script, so the
@@ -318,5 +462,19 @@ var Exment;
             }
         }
     };
+    /** The columns being calculated (with how many times), and the ones whose last calculation failed. */
+    CalcEvent.calculating = {};
+    CalcEvent.failed = {};
+    /** The form with calculated columns on this page: only its submit is looked at (holdSubmit). */
+    CalcEvent.calcForm = null;
+    /** The longest time a form waits for its calculations before it is sent, in milliseconds. */
+    CalcEvent.SUBMIT_WAIT = 10000;
+    /** The form that waits to be sent, and the one sent now after it waited. */
+    CalcEvent.waitingForm = null;
+    CalcEvent.sendingForm = null;
+    /** The form whose user was told that a calculation has not ended, and WebApi.tracked then. */
+    CalcEvent.toldForm = null;
+    CalcEvent.toldAt = 0;
+    CalcEvent.notEnded = '';
     Exment.CalcEvent = CalcEvent;
 })(Exment || (Exment = {}));
