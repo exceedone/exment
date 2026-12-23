@@ -279,13 +279,21 @@ class UpdateCommand extends Command
         return is_file($this->laravel->getCachedConfigPath());
     }
 
+    /** @var bool|null tests: whether the server is Windows (null: PHP_OS_FAMILY) */
+    public static $onWindows = null;
+
     /**
      * Make the config cache again when there was one: the same routine as the tuning
-     * (readable by the owner and the group only). A site without one gets none.
+     * (readable by the owner and the group only). A site without one gets none; on Windows it is
+     * told how to make one (PHP in threads, as Apache of XAMPP, reads .env into the environment of
+     * the whole process without it, and many requests at once can see each other's values).
      */
     public function restoreConfigCache(bool $configCached): void
     {
         if (!$configCached) {
+            if (static::$onWindows ?? (PHP_OS_FAMILY === 'Windows')) {
+                $this->line(strval(exmtrans('command.update.config_cache_advice')));
+            }
             return;
         }
         try {

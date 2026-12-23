@@ -5813,6 +5813,9 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'notify_password' => 'Đã đặt lại mật khẩu. Mật khẩu mới: %s',
             'success' => 'Đã đặt lại mật khẩu.',
         ],
+        'update' => [
+            'config_cache_advice' => 'Trên Windows (XAMPP và các loại khác), bộ nhớ đệm cấu hình giúp tránh lỗi khi có nhiều yêu cầu cùng lúc: php artisan config:cache (chạy lại sau khi đổi .env; php artisan config:clear để quay lại)',
+        ],
     ],
     'condition' => [
         'condition_target' => 'Mục điều kiện',

@@ -5813,6 +5813,9 @@ IP 주소: :ip
             'notify_password' => '비밀번호를 재설정했습니다. 새 비밀번호: %s',
             'success' => '비밀번호를 재설정했습니다.',
         ],
+        'update' => [
+            'config_cache_advice' => 'Windows（XAMPP 등）에서는 설정을 캐시하면 동시에 많은 요청이 올 때의 오류를 막을 수 있습니다: php artisan config:cache（.env 를 바꾸면 다시 실행. 그만둘 때는 php artisan config:clear）',
+        ],
     ],
     'condition' => [
         'condition_target' => '조건 항목',

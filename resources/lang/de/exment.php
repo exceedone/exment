@@ -5813,6 +5813,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'notify_password' => 'Das Passwort wurde zurückgesetzt. Neues Passwort: %s',
             'success' => 'Das Passwort wurde zurückgesetzt.',
         ],
+        'update' => [
+            'config_cache_advice' => 'Unter Windows (XAMPP und andere) vermeidet ein Konfigurations-Cache Fehler, wenn viele Anfragen gleichzeitig kommen: php artisan config:cache (nach einer Änderung der .env erneut ausführen; php artisan config:clear, um zurückzukehren)',
+        ],
     ],
     'condition' => [
         'condition_target' => 'Bedingungsfeld',

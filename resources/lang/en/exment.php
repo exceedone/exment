@@ -5865,6 +5865,9 @@ If it was not you, change your password and tell the administrators.",
             'notify_password' => 'Executed password reset. A new password is : %s',
             'success' => 'Executed password reset.',
         ],
+        'update' => [
+            'config_cache_advice' => 'On Windows (XAMPP and others), a config cache avoids errors when many requests come at once: php artisan config:cache (run it again after changing .env; php artisan config:clear to go back)',
+        ],
     ],
     
     'condition' => [

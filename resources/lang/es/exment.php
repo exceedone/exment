@@ -5813,6 +5813,9 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
             'notify_password' => 'Se ha restablecido la contraseña. La nueva contraseña es: %s',
             'success' => 'Se ha restablecido la contraseña.',
         ],
+        'update' => [
+            'config_cache_advice' => 'En Windows (XAMPP y otros), una caché de configuración evita errores cuando llegan muchas solicitudes a la vez: php artisan config:cache (vuelva a ejecutarlo después de cambiar .env; php artisan config:clear para volver)',
+        ],
     ],
     'condition' => [
         'condition_target' => 'Elemento de condición',

@@ -5813,6 +5813,9 @@ IP 地址: :ip
             'notify_password' => '已重置密码。新密码：%s',
             'success' => '已重置密码。',
         ],
+        'update' => [
+            'config_cache_advice' => '在 Windows（XAMPP 等）上，缓存配置可以避免同时有大量访问时的错误：php artisan config:cache（修改 .env 后请再执行一次；恢复时执行 php artisan config:clear）',
+        ],
     ],
     'condition' => [
         'condition_target' => '条件项目',

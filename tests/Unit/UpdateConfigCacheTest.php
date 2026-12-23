@@ -10,7 +10,7 @@ use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * exment:update clears the config cache: a site that had one gets it again (0640), a site
- * without one gets none.
+ * without one gets none; on Windows, a site without one is told how to make one.
  */
 class UpdateConfigCacheTest extends UnitTestBase
 {
@@ -19,6 +19,9 @@ class UpdateConfigCacheTest extends UnitTestBase
 
     /** @var array<int, string> */
     private $commands = [];
+
+    /** @var BufferedOutput */
+    private $output;
 
     protected function setUp(): void
     {
@@ -37,6 +40,7 @@ class UpdateConfigCacheTest extends UnitTestBase
     protected function tearDown(): void
     {
         AutoTuning::$artisan = null;
+        UpdateCommand::$onWindows = null;
         @unlink($this->cachePath);
         unset($_SERVER['APP_CONFIG_CACHE'], $_ENV['APP_CONFIG_CACHE']);
         putenv('APP_CONFIG_CACHE');
@@ -47,7 +51,8 @@ class UpdateConfigCacheTest extends UnitTestBase
     {
         $command = app(UpdateCommand::class);
         $command->setLaravel(app());
-        $command->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
+        $this->output = new BufferedOutput();
+        $command->setOutput(new OutputStyle(new ArrayInput([]), $this->output));
         return $command;
     }
 
@@ -78,5 +83,30 @@ class UpdateConfigCacheTest extends UnitTestBase
 
         $this->assertSame([], $this->commands);
         $this->assertFileDoesNotExist($this->cachePath);
+    }
+
+    public function testOnWindowsASiteWithoutAConfigCacheIsToldHowToMakeOne(): void
+    {
+        $advice = strval(exmtrans('command.update.config_cache_advice'));
+        $this->assertStringContainsString('php artisan config:cache', $advice);
+        $this->assertStringContainsString('php artisan config:clear', $advice);
+
+        // Windows, no config cache: the line, and still no cache made
+        UpdateCommand::$onWindows = true;
+        $this->command()->restoreConfigCache(false);
+        $this->assertStringContainsString($advice, $this->output->fetch());
+        $this->assertSame([], $this->commands);
+        $this->assertFileDoesNotExist($this->cachePath);
+
+        // another server, no config cache: nothing said
+        UpdateCommand::$onWindows = false;
+        $this->command()->restoreConfigCache(false);
+        $this->assertStringNotContainsString($advice, $this->output->fetch());
+
+        // Windows with a config cache: it is made again, and nothing said
+        UpdateCommand::$onWindows = true;
+        $this->command()->restoreConfigCache(true);
+        $this->assertStringNotContainsString($advice, $this->output->fetch());
+        $this->assertSame(['config:cache'], $this->commands);
     }
 }
