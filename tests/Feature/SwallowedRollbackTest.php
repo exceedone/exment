@@ -24,6 +24,7 @@ class SwallowedRollbackTest extends ApiTestBase
         parent::setUp();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->rememberDatabase();
         DB::table('plugins')->update(['active_flg' => 0]);
         // as on a site where the conversion can be used: every save is a transaction of its own
         $this->app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, new \Exceedone\Exment\Services\Storage\EnabledConversion());
@@ -32,11 +33,15 @@ class SwallowedRollbackTest extends ApiTestBase
 
     protected function tearDown(): void
     {
-        while (DB::transactionLevel() > 0) {
-            DB::rollBack();
+        try {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $this->dropDeadlockTable();
+        } finally {
+            $this->restoreDatabase();
+            parent::tearDown();
         }
-        $this->dropDeadlockTable();
-        parent::tearDown();
     }
 
     private function onlyOnMySql(): void

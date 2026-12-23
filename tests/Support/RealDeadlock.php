@@ -12,6 +12,54 @@ trait RealDeadlock
 {
     private static string $deadlockTable = 'zz_swallowed_a';
 
+    /** @var array<string, int> the last id of each table before the test */
+    private array $lastIds = [];
+
+    /** @var array<int, mixed> the plugins that were on before the test */
+    private array $pluginsOn = [];
+
+    /** These tests really commit. What they add and turn off is put back by restoreDatabase(), or the tests after them see it. */
+    private function rememberDatabase(): void
+    {
+        $this->pluginsOn = DB::table('plugins')->where('active_flg', 1)->pluck('id')->all();
+        $this->lastIds = [];
+        foreach ($this->tablesWithId() as $table) {
+            $this->lastIds[$table] = intval(DB::table($table)->max('id'));
+        }
+    }
+
+    private function restoreDatabase(): void
+    {
+        DB::table('plugins')->whereIn('id', $this->pluginsOn)->update(['active_flg' => 1]);
+        $touched = [];
+        DB::getSchemaBuilder()->withoutForeignKeyConstraints(function () use (&$touched) {
+            foreach (array_intersect($this->tablesWithId(), array_keys($this->lastIds)) as $table) {
+                if (DB::table($table)->where('id', '>', $this->lastIds[$table])->delete() > 0) {
+                    $touched[] = $table;
+                }
+            }
+        });
+        // the next id too: some tests know the id their record gets
+        foreach ($touched as $table) {
+            DB::statement(DB::getDriverName() === 'sqlsrv'
+                ? "dbcc checkident ('$table', reseed, {$this->lastIds[$table]})"
+                : "alter table `$table` auto_increment = " . ($this->lastIds[$table] + 1));
+        }
+    }
+
+    /**
+     * Not by getTables(): MySQL keeps what it read there for a day, the next ids too, and tests after this one ask for them.
+     *
+     * @return array<int, string>
+     */
+    private function tablesWithId(): array
+    {
+        $schema = DB::getDriverName() === 'sqlsrv' ? 'schema_name()' : 'database()';
+        $rows = DB::select("select c.table_name as name from information_schema.columns c where c.table_schema = $schema and c.column_name = 'id'"
+            . " and c.data_type in ('int', 'bigint') and c.table_name <> ? and c.table_name not in (select v.table_name from information_schema.views v where v.table_schema = $schema)", [self::$deadlockTable]);
+        return array_column($rows, 'name');
+    }
+
     /** DDL: not inside the transaction of a test. */
     private function makeDeadlockTable(): void
     {

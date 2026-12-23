@@ -175,6 +175,7 @@ class SalesAmountsApiTest extends ApiTestBase
         Features::reset();
         $this->assertTrue(\Exceedone\Exment\Services\Document\DocumentLayouts::enabled());
         $this->be(\Exceedone\Exment\Model\LoginUser::find(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $this->rememberDatabase();
         $this->makeDeadlockTable();
         try {
             $quotes = fn () => CustomTable::getEloquent('sales_quote')->getValueModel()->newQuery()->orderBy('id')->get()->map(fn ($quote) => $quote->getValue('quote_no'))->all();
@@ -215,6 +216,7 @@ class SalesAmountsApiTest extends ApiTestBase
             $this->assertSame(3, CustomTable::getEloquent('sales_quote_detail')->getValueModel()->newQuery()->count());
         } finally {
             $this->dropDeadlockTable();
+            $this->restoreDatabase();
         }
     }
 }
