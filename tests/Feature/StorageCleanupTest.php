@@ -763,7 +763,7 @@ class StorageCleanupTest extends ApiTestBase
             $this->seedRows($table);
             $name = $table->table_name;
             $db = getDBTableName($table);
-            $columns = implode(', ', array_map(fn ($column) => "`{$column}`", array_values(array_diff(DB::getSchemaBuilder()->getColumnListing($db), ['id', 'suuid']))));
+            $columns = implode(', ', array_map(fn ($column) => "`{$column}`", array_filter(DB::getSchemaBuilder()->getColumnListing($db), fn ($column) => !in_array($column, ['id', 'suuid'], true) && !str_starts_with($column, 'column_'))));
             $first = intval(DB::table($db)->min('id'));
             for ($i = 0; $i < StorageCleanCommand::LISTED_CELLS + 20; $i++) {
                 DB::statement("insert into `{$db}` (`suuid`, {$columns}) select ?, {$columns} from `{$db}` where `id` = ?", [substr(md5($name . $i), 0, 20), $first]);
@@ -820,7 +820,9 @@ class StorageCleanupTest extends ApiTestBase
                 $model::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
             }],
             'added' => [0, 1, 0, function (string $model, array $ids) {
-                (new $model())->setValue(['text' => 'added by a user'])->save();
+                $row = new $model();
+                $this->assertInstanceOf(CustomValue::class, $row);
+                $row->setValue(['text' => 'added by a user'])->save();
             }],
             'deleted' => [0, 0, 1, function (string $model, array $ids) {
                 $model::find($ids[1])->delete();

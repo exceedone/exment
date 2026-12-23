@@ -347,7 +347,7 @@ class StorageCleanCommand extends Command
                         $found = $rowsBefore->compare($rowsRepaired);
                         $touched = array_merge($found['changed'], $found['deleted'], array_keys($found['emptied']));
                         // the rows it did not repair: saved by others meanwhile
-                        $wrong = array_merge(array_intersect($touched, $repairedIds), static::readOtherwise($modelBefore, $modelRepaired, $touched));
+                        $wrong = array_merge(array_intersect($touched, $repairedIds), self::readOtherwise($modelBefore, $modelRepaired, $touched));
                         if ($takenFromJson > 0) {
                             // --take=json changed what Exment shows in the cells listed above (and only there: each row
                             // was checked as it was written); the cleanup must leave the new values as they are
@@ -356,7 +356,7 @@ class StorageCleanCommand extends Command
                             $rowsBefore = $rowsRepaired;
                             $modelBefore = $modelRepaired;
                         } elseif (count($wrong) > 0) {
-                            return 'the repair changed what Exment shows in the rows ' . static::ids($wrong) . '; nothing was cleaned (the table stays physical_read): restore the backup of the rows. '
+                            return 'the repair changed what Exment shows in the rows ' . self::ids($wrong) . '; nothing was cleaned (the table stays physical_read): restore the backup of the rows. '
                                 . exmtrans('storage_conversion.clean_restore_loses');
                         }
                     }
@@ -386,7 +386,7 @@ class StorageCleanCommand extends Command
             $modelAfter = $rowsBefore->again();
             $after = static::snapshot(self::fresh($table), $rowsAfter, $modelAfter, $jsonOnly);
             $found = $rowsBefore->compare($rowsAfter);
-            $otherwise = static::readOtherwise($modelBefore, $modelAfter, array_merge($found['changed'], $found['deleted'], array_keys($found['emptied'])));
+            $otherwise = self::readOtherwise($modelBefore, $modelAfter, array_merge($found['changed'], $found['deleted'], array_keys($found['emptied'])));
             if (count($otherwise) === 0) {
                 break;
             }
@@ -405,7 +405,7 @@ class StorageCleanCommand extends Command
         if ($saved > 0) {
             $this->line('  ' . exmtrans('storage_conversion.clean_saved', ['changed' => count($found['changed']), 'added' => count($found['added']), 'deleted' => count($found['deleted'])]));
             if (count($found['changed']) > 0) {
-                $this->line('    ' . exmtrans('storage_conversion.clean_saved_ids', ['ids' => static::ids($found['changed'])]));
+                $this->line('    ' . exmtrans('storage_conversion.clean_saved_ids', ['ids' => self::ids($found['changed'])]));
             }
         }
         $reasons = [];
@@ -416,7 +416,7 @@ class StorageCleanCommand extends Command
             $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them).' . $jsonOnlyAt;
         }
         if (count($otherwise) > 0) {
-            $reasons[] = 'the API and the export read these rows otherwise than before although their values are the same: ' . static::ids($otherwise);
+            $reasons[] = 'the API and the export read these rows otherwise than before although their values are the same: ' . self::ids($otherwise);
         }
         $state = TableStorage::fresh($table)->state();
         $wanted = $rehydrate ? StorageState::PHYSICAL_READ : StorageState::CLEANED;
@@ -552,7 +552,7 @@ class StorageCleanCommand extends Command
         }
         Log::info('storage: exment:storage-clean --repair', ['table_id' => $table->id, 'take' => $take, 'repaired' => $result['repaired'],
             'taken' => array_map('array_keys', $result['taken']), 'left' => array_map('array_keys', $result['left'])]);
-        return [array_map('intval', array_values(array_keys($result['repaired']))), $fromJson];
+        return [array_keys($result['repaired']), $fromJson];
     }
 
     /**
@@ -775,7 +775,7 @@ class StorageCleanCommand extends Command
             $this->line('    ... ' . (count($rows) - count($listed)) . ' more');
         }
         $context = ['table_id' => $table->id, 'why' => $message, 'count' => count($rows)];
-        $path = static::writeRows($table, $rows, $kind);
+        $path = self::writeRows($table, $rows, $kind);
         if ($path !== null) {
             Log::warning('storage: exment:storage-clean, rows to check', $context + ['file' => $path]);
             $where = exmtrans('storage_conversion.clean_ids_file', ['path' => $path]);
