@@ -293,4 +293,25 @@ class HiddenReferencesTest extends FeatureTestBase
         $this->assertTrue($operation->execute($this->fresh($table->table_name), $ids));
         $this->assertSame([$a], $this->stored($table->table_name, $first)[0]);
     }
+
+    /** A column that took several and takes one now (SeveralToOne): the list of a record stays, also with a hidden one in it. */
+    public function testAnOldListOfAColumnThatTakesOneNowStays(): void
+    {
+        [$table] = $this->tables(StorageState::JSON);
+        [$a, $b] = $this->seen;
+        [$x] = $this->hidden;
+        $lists = [[$a, $x], [$x]];
+        $rows = array_map(fn ($list) => $this->row($table, ['title' => 't', 'many' => $list]), $lists);
+        $column = CustomColumn::getEloquent('many', $table);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $options = json_decode(strval(DB::table('custom_columns')->where('id', $column->id)->value('options')), true);
+        DB::table('custom_columns')->where('id', $column->id)->update(['options' => json_encode(array_merge($options, ['multiple_enabled' => '0']))]);
+        foreach ($rows as $i => $row) {
+            $this->save($table, $row, ['value' => ['title' => 'changed', 'many' => '', 'one' => '']]);
+            $this->assertSame($lists[$i], $this->stored($table->table_name, $row)[0]);
+        }
+        // another one chosen takes the place of the list
+        $this->save($table, $rows[0], ['value' => ['title' => 'changed', 'many' => $b, 'one' => '']]);
+        $this->assertSame([$b], $this->stored($table->table_name, $rows[0])[0]);
+    }
 }
