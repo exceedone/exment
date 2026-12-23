@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\CopiedRows;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\LateRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\Projection;
@@ -325,6 +326,7 @@ class StorageCleanCommand extends Command
                 return $reason . '; the table stays in cleaning: repair the rows and run the command again, or write the copy back with --rehydrate';
             }
             $transitions->finishCleanup(self::fresh($table), $actor);
+            LateRows::lookDue(5.0);
             $this->line('  state: cleaned');
         }
 

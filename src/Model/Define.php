@@ -188,6 +188,8 @@ class Define
         'site_id' => ['type' => 'string', 'default' => null],
         // the notices told to the system administrators (Services\PluginDistribution\AdminNotices)
         'admin_notices_sent' => ['type' => 'json', 'default' => []],
+        // the converted tables to look at for rows written late (Services\Storage\LateRows)
+        'storage_late_rows' => ['type' => 'json', 'default' => []],
         // the scheduled jobs told to the system administrators as failing, until they run well (Services\ScheduledJobs\Recorder)
         'scheduled_job_alerted' => ['type' => 'json', 'default' => []],
         // the counts of the data for the tuning page, made every night (Services\SystemRequire\Tuning\DataStats)
