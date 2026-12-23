@@ -235,6 +235,12 @@ class LogOperation extends BaseLogOperation
             'lookup_japanpost_secret_key_new',
             'lookup_nta_app_id',
             'lookup_nta_app_id_new',
+            // the passwords of the mail server and of the database of a plugin, the private key of SAML (a text pasted
+            // on the login settings) and the password of the CRUD API of a plugin: here, whatever the list of the config has
+            'system_mail_password',
+            'custom_password',
+            'saml_sp_privatekey',
+            'crud_auth_password',
         ];
     }
 
