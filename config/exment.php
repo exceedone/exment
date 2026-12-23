@@ -1629,6 +1629,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Hybrid storage: rows saved in the old form while a table was converted
+    |--------------------------------------------------------------------------
+    |
+    | On (the default): after a table was converted (or converted back), Exment looks for rows that a save
+    | begun before wrote in the old form, and writes them in the new one: right after, 10 minutes, an hour,
+    | a day and 7 days later, and at each update. Off: they are shown with their values all the same, but
+    | searches and sorts do not find them until they are saved.
+    |
+    */
+    'storage_late_rows' => env('EXMENT_STORAGE_LATE_ROWS', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: value->column in the queries of plugins
     |--------------------------------------------------------------------------
     |

@@ -567,7 +567,7 @@ abstract class CustomValue extends ModelBase
         // stored json, and for a table reading physical (its typed columns hold the encrypted text).
         if (is_array($public) && count($plan['encrypted']) > 0
             && ((is_string($raw) && str_contains($raw, \Exceedone\Exment\Services\Encryption\EncryptedValue::PREFIX))
-                || $this->storageReadsPhysical)) {
+                || $this->storageReadsPhysical || $plan['wayBack'])) {
             $public = \Exceedone\Exment\Services\Encryption\EncryptedColumns::decryptNamed($public, $plan['encrypted']);
         }
         // a decimal stored in the exponent form by an earlier version ("5.0E-5", Decimal::saving through strval) is read

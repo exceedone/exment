@@ -167,9 +167,15 @@ final class StorageBulkWrite
         if (!$row) {
             return 0;
         }
-        $projection = Projection::ofColumn($column, [$column_name => $value]);
-        $update = static::cellUpdate($projection, $column_name, $row->{PhysicalNaming::VALUE_ORIGINAL});
         $json = Projection::decode($row->value);
+        // a row written late, in the form of before (LateRows): whole first, so that its other values are not left in the JSON
+        if (is_array($json) && count(array_diff_key(array_intersect_key($json, PublicValueResolver::typedColumns($table)), [$column_name => true])) > 0) {
+            LateRows::repairRow($table, intval($id));
+            $row = DB::table($db_table_name)->where('id', $id)->lockForUpdate()->first(['value', PhysicalNaming::VALUE_ORIGINAL]);
+            $json = $row ? Projection::decode($row->value) : null;
+        }
+        $projection = Projection::ofColumn($column, [$column_name => $value]);
+        $update = static::cellUpdate($projection, $column_name, $row->{PhysicalNaming::VALUE_ORIGINAL} ?? null);
         if (is_array($json) && array_key_exists($column_name, $json)) {
             unset($json[$column_name]);
             $update['value'] = static::encodeJson($json);

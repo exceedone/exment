@@ -163,6 +163,8 @@ final class StorageConversionStatus
             'runs' => $runs,
             'l5_report' => $l5,
             'transitions' => $this->transitions((int)$table->id),
+            // rows that differ in some columns, found by LateRows and left
+            'late_rows' => LateRows::left()[(int)$table->id] ?? null,
             'created_physical' => $state === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ && static::createdPhysical((int)$table->id),
             // back in provisioned by a cancel of this generation, and the staging cleanup of it not finished: the typed
             // columns may still hold values, so the return to JSON (deprovision) waits for the cleanup

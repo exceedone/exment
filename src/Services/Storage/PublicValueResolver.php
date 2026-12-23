@@ -42,13 +42,13 @@ final class PublicValueResolver
      * its plan once per row and gives them here.
      *
      * @param array<string, mixed>|null $json the decoded `value` attribute
-     * @param array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>} $plan
+     * @param array{storage: TableStorage, readsPhysical: bool, wayBack: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>} $plan
      * @return array<string, mixed>|null
      */
     public static function resolveWith(CustomValue $model, ?array $json, array $plan): ?array
     {
         if (!$model->storageReadsPhysical()) {
-            return $json;
+            return $plan['wayBack'] ? static::ofLateTyped($model, $json, $plan['typed']) : $json;
         }
         $storage = $plan['storage'];
         if (!$model->exists || $model->valueChangedInMemory()) {
@@ -72,6 +72,34 @@ final class PublicValueResolver
             throw static::notSelected($model);
         }
         return static::assemble($columns, $json, $attributes);
+    }
+
+    /**
+     * The value of a row of a table that went back to JSON: the JSON, and of a row written late, as on a table without the
+     * copy (LateRows), with the values of its typed columns. A row a person emptied has none there either.
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, array{pcol: string, type: string}> $columns
+     * @return array<string, mixed>|null
+     */
+    private static function ofLateTyped(CustomValue $model, ?array $json, array $columns): ?array
+    {
+        if (!$model->exists || $model->valueChangedInMemory()) {
+            return $json;
+        }
+        return static::lateTyped($model, $json, $columns, $model->getAttributes());
+    }
+
+    /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, array{pcol: string, type: string}> $columns
+     * @param array<string, mixed> $raw
+     * @return array<string, mixed>|null
+     */
+    private static function lateTyped(CustomValue $model, ?array $json, array $columns, array $raw): ?array
+    {
+        $table = $model->custom_table;
+        return $table instanceof CustomTable && LateRows::wholeRow($columns, $json, $raw) === LateRows::TYPED_SIDE ? static::completeStored($table, $json, $raw) : $json;
     }
 
     /**
@@ -117,8 +145,10 @@ final class PublicValueResolver
         // the driver is asked once per row (before the first value rendered, as render() did), not once per column
         $driverChecked = false;
         $public = $json ?? [];
+        $any = false;
         foreach ($columns as $name => $c) {
             if (array_key_exists($name, $original)) {
+                $any = true;
                 $public[$name] = $original[$name];
                 continue;
             }
@@ -131,7 +161,13 @@ final class PublicValueResolver
                 DriverSupport::require(DriverSupport::VERIFY);
                 $driverChecked = true;
             }
+            $any = true;
             $public[$name] = PublicValueRenderer::renderSupported($c['type'], $typed);
+        }
+        // no typed column has a value, and the JSON has: a row written in the form of before, after the table was converted
+        // (LateRows). Its values are the ones of the JSON; the next save of it writes it in the form of now.
+        if (!$any && $json !== null && LateRows::wholeRow($columns, $json, $attributes) === LateRows::JSON_SIDE) {
+            return $json;
         }
         return ($json === null && empty($public)) ? null : $public;
     }
@@ -153,10 +189,14 @@ final class PublicValueResolver
      */
     public static function withLoadedTyped(CustomValue $model, ?array $json): ?array
     {
-        if (!$model->exists || !$model->storageReadsPhysical() || !ShadowlessRead::appliesTo($model->custom_table)) {
+        $table = $model->custom_table;
+        if ($model->exists && !$model->storageReadsPhysical() && $table instanceof CustomTable) {
+            $plan = static::plan($table);
+            return $plan['wayBack'] ? static::lateTyped($model, $json, $plan['typed'], $model->getRawOriginal()) : $json;
+        }
+        if (!$model->exists || !$model->storageReadsPhysical() || !ShadowlessRead::appliesTo($table)) {
             return $json;
         }
-        $table = $model->custom_table;
         if (!($table instanceof CustomTable)) {
             return $json;
         }
@@ -225,6 +265,10 @@ final class PublicValueResolver
             return [];
         }
         $json = Projection::decode($raw['value']) ?? [];
+        // the whole row was written late (LateRows): its values are the ones shown, this save writes it in the form of now
+        if (LateRows::wholeRow(static::typedColumns($table), $json, $raw) === LateRows::JSON_SIDE) {
+            return [];
+        }
         $found = [];
         foreach (array_keys(static::typedColumns($table)) as $name) {
             if (array_key_exists($name, $json)) {
@@ -256,7 +300,7 @@ final class PublicValueResolver
      * cleared, a transition, a column added or changed and saved) gets a new plan, so it says what fromModel(),
      * typedColumns() and namesOf() would say of the same model.
      *
-     * @return array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}
+     * @return array{storage: TableStorage, readsPhysical: bool, wayBack: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}
      */
     public static function plan(CustomTable $table): array
     {
@@ -282,6 +326,8 @@ final class PublicValueResolver
         $plan = [
             'storage' => $storage,
             'readsPhysical' => $readsPhysical,
+            // reads its JSON again, and a row may have been written late without its values in it (LateRows)
+            'wayBack' => LateRows::onTheWayBack($storage),
             'typed' => static::typedColumns($table),
             'encrypted' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table),
             // the decimal and currency columns: a value stored in the exponent form ("5.0E-5") is read as plain text
@@ -307,7 +353,7 @@ final class PublicValueResolver
         return $names;
     }
 
-    /** @var \WeakMap<CustomTable, array{columns: mixed, key: array<int, mixed>, plan: array{storage: TableStorage, readsPhysical: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}}>|null */
+    /** @var \WeakMap<CustomTable, array{columns: mixed, key: array<int, mixed>, plan: array{storage: TableStorage, readsPhysical: bool, wayBack: bool, typed: array<string, array{pcol: string, type: string}>, encrypted: array<int, string>, decimals: array<int, string>}}>|null */
     private static $plans;
 
     /** @var int how many times plan() worked a plan out (not taken from what it kept); read by the tests */
@@ -350,6 +396,9 @@ final class PublicValueResolver
         }
 
         $json = Projection::decode($raw['value']) ?? [];
+        if (LateRows::wholeRow($columns, $json, $raw) !== null) {
+            return []; // written late, not changed outside Exment: shown with its values, this save writes both sides
+        }
         $original = Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL]) ?? [];
         // a key missing from the JSON is no copy of the column, not a change made outside Exment (ShadowlessRead; the
         // rows of a table whose copy is being taken out or written back)
@@ -422,7 +471,7 @@ final class PublicValueResolver
      *
      * @return array<string, array{pcol: string, type: string}> keyed by column_name
      */
-    private static function typedColumns(CustomTable $table): array
+    public static function typedColumns(CustomTable $table): array
     {
         $columns = $table->custom_columns_cache;
         if (static::$typedColumnsCache === null) {

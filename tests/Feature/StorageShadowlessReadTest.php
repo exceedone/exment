@@ -252,14 +252,17 @@ class StorageShadowlessReadTest extends ApiTestBase
         System::clearRequestSession();
     }
 
-    /** The switch off: nothing changes (a row whose JSON has no copy is refused on save, as before). */
+    /**
+     * The switch off: a row whose JSON lacks some of the columns is refused on save, as before. (One that lacks them all was
+     * written by a save of a table without the copy, late: it is saved whole, StorageLateRowsTest.)
+     */
     public function testWithTheSwitchOffASaveIsRefusedAsBefore(): void
     {
         config(['exment.storage_shadowless_read' => false]);
         [$table, $ids] = $this->physicalTableWithRows('hyb_sho_' . substr(md5((string)microtime(true)), 0, 6));
         $id = $ids['typical'];
         $before = $this->valuesOf($table, $id);
-        $this->removeSingleValuedKeys($table, [$id]);
+        $this->removeSingleValuedKeysOf(getDBTableName($table), $id, ['text']);
         $table = $this->freshTable($table->table_name);
         $this->assertSame($before, $this->valuesOf($table, $id), 'the value of a loaded row is read from its typed columns');
 
