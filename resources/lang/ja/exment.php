@@ -3027,7 +3027,6 @@ IPアドレス: :ip
     ],
     
     'custom_column' => [
-        'multiple_to_single' => '複数選べる列を、1 つだけ選ぶ列にするとき',
         'multiple_to_single_refused' => '列「:column」には、値の入ったデータが :count 件あります（ごみ箱のデータも数えています）。複数の値を選べる列は、1 つだけ選ぶ列に変えられません。新しい列（1 つだけ選ぶ列）を作り、値を移してから、もとの列を消してください。',
         'storage_multiple_change_refused' => '列「:column」にはすでにデータがあるので、「複数選択を許可する」は変えられません。新しい列を作り、データを移してください。',
         'storage_type_change_refused' => '列「:column」の種類は、物理列のテーブルでは変えられません（:old → :new）。',

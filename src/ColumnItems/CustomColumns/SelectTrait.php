@@ -23,7 +23,14 @@ trait SelectTrait
     protected function multipleToSingleHelp(): string
     {
         return ' ' . exmtrans('custom_column.help.multiple_to_single')
-            . exmtrans('common.help.more_help_here', getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.multiple_to_single')));
+            . exmtrans('common.help.more_help_here', static::manualOfSeveralToOne());
+    }
+
+    /** The heading has a mark of its own, which stays when its text changes: not the "?id=" of getManualUrl() with the text. */
+    private static function manualOfSeveralToOne(): string
+    {
+        $base = explode('#', strval(config('exment.manual_url')))[0];
+        return rtrim($base, '/') . (config('app.locale') == 'ja' ? '/ja' : '') . '/column.html#several-to-one';
     }
 
     /**

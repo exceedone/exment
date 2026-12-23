@@ -2933,7 +2933,6 @@ IP 地址: :ip
         ],
     ],
     'custom_column' => [
-        'multiple_to_single' => '将可多选的列改为单选列',
         'multiple_to_single_refused' => '列“:column”中有 :count 条数据含有值（包括回收站中的数据）。可选择多个值的列不能改为只选择一个值的列。请新建一个只选择一个值的列，移动数据后再删除原来的列。',
         'storage_multiple_change_refused' => '列“:column”中已有数据，因此不能更改“允许多选”。请新建一列，并将数据移到该列。',
         'storage_type_change_refused' => '在以物理列存储的表中，不能更改列“:column”的类型（:old → :new）。',

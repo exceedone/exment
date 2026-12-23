@@ -2933,7 +2933,6 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
     ],
     'custom_column' => [
-        'multiple_to_single' => 'Đổi cột chọn nhiều giá trị thành cột chọn một giá trị',
         'multiple_to_single_refused' => 'Cột ":column" có giá trị trong :count dữ liệu (tính cả dữ liệu trong thùng rác). Không thể đổi cột chọn được nhiều giá trị thành cột chỉ chọn một giá trị. Vui lòng tạo cột mới chỉ chọn một giá trị, chuyển giá trị sang cột đó rồi xóa cột cũ.',
         'storage_multiple_change_refused' => 'Cột ":column" đã có dữ liệu nên không thể thay đổi "Cho phép chọn nhiều". Vui lòng tạo cột mới và chuyển dữ liệu sang cột đó.',
         'storage_type_change_refused' => 'Không thể đổi loại của cột ":column" ở bảng lưu bằng cột vật lý (:old → :new).',

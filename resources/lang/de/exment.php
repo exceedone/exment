@@ -2933,7 +2933,6 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
     ],
     'custom_column' => [
-        'multiple_to_single' => 'Eine Spalte von mehreren Werten auf einen umstellen',
         'multiple_to_single_refused' => 'Die Spalte ":column" enthält in :count Datensätzen einen Wert (Datensätze im Papierkorb werden mitgezählt). Eine Spalte mit mehreren Werten kann nicht in eine Spalte mit einem einzigen Wert geändert werden. Bitte legen Sie eine neue Spalte für einen Wert an, übertragen Sie die Werte und löschen Sie dann die alte Spalte.',
         'storage_multiple_change_refused' => 'Die Spalte ":column" enthält bereits Daten, daher kann „Mehrfachauswahl zulassen“ nicht geändert werden. Bitte legen Sie eine neue Spalte an und übertragen Sie die Daten.',
         'storage_type_change_refused' => 'Der Typ der Spalte ":column" kann in einer Tabelle mit physischen Spalten nicht geändert werden (:old → :new).',

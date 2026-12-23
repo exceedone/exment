@@ -3026,7 +3026,6 @@ If it was not you, change your password and tell the administrators.",
     ],
     
     'custom_column' => [
-        'multiple_to_single' => 'Changing a column from several values to one',
         'multiple_to_single_refused' => 'The column ":column" has a value in :count records (records in the trash are counted too). A column that takes several values cannot be changed to one that takes a single value. Please create a new column that takes one value, move the values to it, and then delete the old column.',
         'storage_multiple_change_refused' => 'The column ":column" already has data, so "Approval Multiple Select" cannot be changed. Please create a new column and move the data to it.',
         'storage_type_change_refused' => 'The type of the column ":column" cannot change on a table stored in columns (:old → :new).',

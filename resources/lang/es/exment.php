@@ -2933,7 +2933,6 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
     ],
     'custom_column' => [
-        'multiple_to_single' => 'Cambiar una columna de varios valores a uno solo',
         'multiple_to_single_refused' => 'La columna ":column" tiene un valor en :count registros (se cuentan también los de la papelera). Una columna que admite varios valores no se puede cambiar a una de un solo valor. Cree una columna nueva de un solo valor, pase los valores a ella y elimine después la columna anterior.',
         'storage_multiple_change_refused' => 'La columna ":column" ya tiene datos, por lo que no se puede cambiar "Permitir selección múltiple". Cree una columna nueva y pase los datos a ella.',
         'storage_type_change_refused' => 'El tipo de la columna ":column" no puede cambiar en una tabla con columnas físicas (:old → :new).',

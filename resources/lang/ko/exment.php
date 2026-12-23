@@ -2933,7 +2933,6 @@ IP 주소: :ip
         ],
     ],
     'custom_column' => [
-        'multiple_to_single' => '여러 값을 선택하는 열을 하나만 선택하는 열로 바꾸기',
         'multiple_to_single_refused' => '열 ":column"에 값이 있는 데이터가 :count건 있습니다(휴지통의 데이터도 포함). 여러 값을 선택하는 열은 하나만 선택하는 열로 바꿀 수 없습니다. 하나만 선택하는 새 열을 만들고 값을 옮긴 다음 기존 열을 삭제해 주세요.',
         'storage_multiple_change_refused' => '열 ":column"에는 이미 데이터가 있으므로 "다중 선택 허용"을 바꿀 수 없습니다. 새 열을 만들고 데이터를 옮겨 주세요.',
         'storage_type_change_refused' => '물리 열 테이블에서는 열 ":column"의 종류를 바꿀 수 없습니다(:old → :new).',
