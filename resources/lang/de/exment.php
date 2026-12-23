@@ -1538,7 +1538,7 @@ return [
             ],
             'max_input_vars' => [
                 'label' => 'Maximale Anzahl von POST-Parametern pro Anfrage',
-                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 3000 oder mehr)',
+                'explain' => 'Die maximale Anzahl von POST-Parametern, die für die Ausführung von PHP zugewiesen werden kann. (Empfohlener Wert: 10000. Unter 3000 erscheint eine Warnung)',
                 'warning' => 'Die Obergrenze der gleichzeitig per POST übertragbaren Parameter liegt unter dem empfohlenen Wert. Ist diese Zahl zu klein, werden Werte auf manchen Seiten möglicherweise nicht korrekt gespeichert. Wir empfehlen, die Obergrenze zu ändern.',
             ],
             'file_upload_size' => [
