@@ -171,6 +171,12 @@ test('a form that is too large is not sent', { skip }, () => {
     assert.match(told[0], /^too large /);
 });
 
+test('the size is counted in bytes, not in letters', { skip }, () => {
+    const form = { n: 3, attributes: 'method="post" enctype="multipart/form-data"' };
+    assert.equal(send({ ...form, value: 'x'.repeat(4000) }).sent.length, 1);
+    assert.match(send({ ...form, value: '\u3042'.repeat(1600) }).told[0], /^too large /);
+});
+
 test('the last field stays the last one', { skip }, () => {
     const { sent } = send({ n: 5, before: (window, form) => {
         const added = window.document.createElement('input');
@@ -227,6 +233,9 @@ test('no word of it: given up here, the page is left, a page opened, an answer o
     assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
     assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
     assert.deepEqual(await answered({ status: 500, mark: '1', direct: true }), [false, []], 'an error of Exment');
+    // 413 with a message: larger than the server takes, the page stays
+    assert.deepEqual(await answered({ status: 413, mark: '1', body: '{"result":false,"message":"too much"}' }), ['too much']);
+    assert.deepEqual(await answered({ status: 413, body: '<html>of a proxy</html>' }), [], 'blocked_notice.js');
     for (const status of [403, 413, 419, 422]) {
         assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
     }

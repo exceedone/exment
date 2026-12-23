@@ -178,7 +178,8 @@ class Exment
         // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
         $message = null;
         $isEndMissing = false;
-        if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException) {
+        $isTooLarge = $exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException;
+        if ($isTooLarge) {
             $message = function () use ($request) {
                 return \Exceedone\Exment\Services\InputCut::messageTooLarge($request);
             };
@@ -189,7 +190,10 @@ class Exment
             };
         }
         if (!is_null($message)) {
-            $answer = function ($request) use ($message, $isEndMissing) {
+            $answer = function ($request) use ($message, $isEndMissing, $isTooLarge) {
+                if ($isTooLarge && !is_null($response = $this->inputTooLargeResponse($request, $message))) {
+                    return $response;
+                }
                 return $this->inputCutResponse($request, $message, $isEndMissing);
             };
             if ($this->isApiEndpoint()) {
@@ -360,6 +364,35 @@ class Exment
         }
         admin_error(exmtrans('common.error'), $message);
         return $response ?? back();
+    }
+
+    /**
+     * The answer to a form larger than post_max_size when what was typed can stay with the user (nothing of it arrived,
+     * so it cannot be given back). With pjax: 413 with the message, the page stays (form_limit.js). A public form: a page
+     * with the message and the way back in the browser, which has what was typed. Null: another form.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Closure(): string $message made when the language of the user is set
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|null
+     */
+    protected function inputTooLargeResponse($request, \Closure $message)
+    {
+        // PHP warned about the size into the page (display_errors): the status cannot be given any more, the way back can
+        if (PHP_SAPI !== 'cli' && headers_sent()) {
+            return null;
+        }
+        if ($request->pjax()) {
+            $this->applyUserLocale($request);
+            return response()->json(['result' => false, 'message' => $message()], 413);
+        }
+        if ($request->ajax() || $request->expectsJson() || !$this->isPublicFormEndpoint() || is_null($public_form = PublicForm::getPublicFormByRequest())) {
+            return null;
+        }
+        $this->applyUserLocale($request);
+        $content = new \Exceedone\Exment\Form\PublicContent();
+        $public_form->setContentOption($content);
+        $content->row(view('exment::public-form.too_large', ['message' => $message()]));
+        return response($content->render(), 413);
     }
 
     /**

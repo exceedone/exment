@@ -399,6 +399,12 @@ class File extends CustomItem
             }
             return array_get($custom_value->value, $custom_column->column_name);
         });
+        // a field of several files does not ask for it (MultipleFile::render of admin-core): after a refused save it has
+        // the stored files from here, as what was typed (old()) has no files
+        if ($field instanceof Field\MultipleFile && isset($custom_value) && !is_nullorempty(old())
+            && !is_nullorempty($files = array_get($custom_value->value, $custom_column->column_name))) {
+            $field->value($files);
+        }
 
         return $field;
     }
