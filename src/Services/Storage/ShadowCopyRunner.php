@@ -119,7 +119,7 @@ abstract class ShadowCopyRunner extends StorageRunner
         foreach (Projection::plan($table) as [$pcol, $name]) {
             $typed[$name] = $pcol;
         }
-        DualWriter::assertColumnsExist($db, array_values($typed));
+        DualWriter::assertColumnsExist($db, array_values($typed), false);
         $select = array_merge(['id', 'value', PhysicalNaming::VALUE_ORIGINAL], array_values($typed));
 
         $locked = [];

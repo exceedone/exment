@@ -57,7 +57,7 @@ class StorageBackfill extends StorageRunner
     {
         $db_table_name = getDBTableName($table);
         $outcomes = [];
-        DualWriter::assertColumnsExist($db_table_name, array_keys(Projection::of($table, null)->typed()));
+        DualWriter::assertColumnsExist($db_table_name, array_keys(Projection::of($table, null)->typed()), false);
         foreach ($rows as $row) {
             $id = (int)$row->id;
             $raw = $row->value === null ? null : (string)$row->value;

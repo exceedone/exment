@@ -79,8 +79,9 @@ final class DualWriter
      * missing one refuses the write instead of skipping it. Uses the cached column listing.
      *
      * @param array<int, string> $pcols
+     * @param bool $saving somebody saves a record: told in words (a column is being added, or was not), the names go to the log
      */
-    public static function assertColumnsExist(string $db_table_name, array $pcols): void
+    public static function assertColumnsExist(string $db_table_name, array $pcols, bool $saving = true): void
     {
         $missing = [];
         foreach (array_merge($pcols, [PhysicalNaming::VALUE_ORIGINAL]) as $name) {
@@ -89,7 +90,11 @@ final class DualWriter
             }
         }
         if (!empty($missing)) {
-            throw new StorageConversionException("dual-write refused: $db_table_name lacks " . implode(', ', $missing), []);
+            $technical = "dual-write refused: $db_table_name lacks " . implode(', ', $missing);
+            if ($saving) {
+                \Illuminate\Support\Facades\Log::warning($technical);
+            }
+            throw new StorageConversionException($saving ? strval(exmtrans('storage_conversion.message_columns_missing')) : $technical, []);
         }
     }
 }

@@ -8232,6 +8232,8 @@ IP 地址: :ip
         'cells_repaired_short' => '已修复值（exment:storage-clean --repair）',
         'message_cancelled' => '已取消转换。表现在为「物理列已准备」（读写仍使用 JSON，数据不会丢失）。表尚未恢复为 JSON。要恢复为 JSON，请执行 1「删除暂存数据」，完成后再执行 2「删除物理列并返回 JSON」。',
         'message_deprovision_holds_values' => '物理列中仍有值，因此无法删除列。请先执行「删除暂存数据」，完成后再试一次。未删除任何内容。',
+        'message_columns_missing' => '此表的列尚未准备完成，因此没有保存。请稍候再保存。如果反复出现，请告知系统管理员。',
+        'message_cleanup_running' => '正在删除此表物理列中的值。请在完成后重试。',
         'message_table_busy' => '该表当前正在被使用，因此无法更改列。未保存任何内容。请稍候再试。',
         'alter_wait_title' => '更改列期间，其他人的保存需要等待',
         'alter_wait' => '此表约有 :rows 条数据。添加或删除列期间，其他人的保存需要等待约 :seconds 秒（仍可查看数据）。建议在使用人数较少时进行。此页面也会等待，请在完成之前不要关闭。',

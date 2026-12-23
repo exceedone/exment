@@ -65,7 +65,7 @@ class StorageTransitions
         }
         return $this->transition($table, [StorageState::PROVISIONED], StorageMode::JSON, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId, null, function (TableStorage $locked) {
             if (StorageRunRepository::running($locked->tableId(), StagingCleanup::KIND, $locked->generation())) {
-                throw new StorageConversionException('dual-write refused: a staging cleanup of this generation is running', []);
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.message_cleanup_running')), []);
             }
         });
     }

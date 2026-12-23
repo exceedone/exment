@@ -282,6 +282,27 @@ class StorageRowRoomTest extends FeatureTestBase
         $this->assertNull($add('after'));
     }
 
+    /** A new record is saved while a typed column is not there (yet): refused in words on the screen, by the API and by an import */
+    public function testASaveWithoutATypedColumnIsRefusedInWords(): void
+    {
+        config(['exment.api' => true]);
+        $table = $this->import(StorageMode::PHYSICAL, [['a', ColumnType::INTEGER], ['b', ColumnType::INTEGER]]);
+        $name = $table->table_name;
+        \DB::statement('alter table ' . \DB::connection()->getQueryGrammar()->wrapTable(getDBTableName($table)) . ' drop column ' . PhysicalNaming::stagingColumn($this->column('b', $table)));
+        SchemaColumns::changed();
+        $this->fresh($name);
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $words = strval(exmtrans('storage_conversion.message_columns_missing'));
+        $toastr = function () { return implode(' ', (array)(session('toastr') ? session('toastr')->get('message') : [])); };
+        $this->postJson(admin_urls('webapi', 'data', $name), ['value' => ['a' => 5]])->assertStatus(422)->assertJson(['message' => $words]);
+        $this->post(admin_urls('data', $name), ['value' => ['a' => 5]]);
+        $this->assertStringContainsString($words, $toastr());
+        $csv = "id,value.a\nID,a\n,5\n";
+        $answer = $this->post(admin_urls('data', $name, 'import'), ['custom_table_file' => \Illuminate\Http\UploadedFile::fake()->createWithContent("$name.csv", $csv), 'select_primary_key' => 'id'], ['X-Requested-With' => 'XMLHttpRequest']);
+        $this->assertStringContainsString($words, strval(json_encode($answer->json(), JSON_UNESCAPED_UNICODE)));
+        $this->assertSame(0, \DB::table(getDBTableName($table))->count());
+    }
+
     /** The same on a JSON table (more searched columns than the setting allows: a template, a plugin) */
     public function testAJsonTableWithoutRoomKeepsNothingOfTheColumn(): void
     {
