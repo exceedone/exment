@@ -55,6 +55,7 @@ class CustomTableAction implements ActionInterface
     {
         $messages = [];
         $data_import_cnt = 0;
+        $parent_provider = null;
 
         foreach ($datalist as $table_name => &$data) {
             if ($table_name == Define::SETTING_SHEET_NAME) {
@@ -71,6 +72,9 @@ class CustomTableAction implements ActionInterface
             if (!isset($provider)) {
                 continue;
             }
+            if ($table_name == $this->custom_table->table_name) {
+                $parent_provider = $provider;
+            }
 
             $import_loop_count = 0;
             $take = $options['take'] ?? 100;
@@ -85,6 +89,7 @@ class CustomTableAction implements ActionInterface
                 if (empty($dataObject)) {
                     break;
                 }
+                $dataObject = $this->pointToRecords($dataObject, $table_name, $parent_provider, $options['setting'] ?? []);
 
                 // execute command: the rows of this chunk, not a range past the last row (the sheet
                 // has 2 lines of headers before the rows)
@@ -165,6 +170,10 @@ class CustomTableAction implements ActionInterface
                     }
                 }
             }
+
+            if (isset($options['command']) && !is_null($message = $this->otherIdMessage($provider))) {
+                $options['command']->line('    - ' . $message);
+            }
         }
 
         return [
@@ -177,6 +186,7 @@ class CustomTableAction implements ActionInterface
     public function import($datalist, $options = [])
     {
         // get target data and model list
+        $sheets = [];
         $data_imports = [];
 
         foreach ($datalist as $table_name => &$data) {
@@ -196,7 +206,18 @@ class CustomTableAction implements ActionInterface
                 continue;
             }
 
-            $dataObject = $provider->getDataObject($data, $options);
+            $sheets[$table_name] = [
+                'provider' => $provider,
+                'dataObject' => $provider->getDataObject($data, $options),
+                'setting' => $options['setting'] ?? [],
+            ];
+        }
+
+        // all sheets are read first: a child sheet may stand before the sheet of its parents
+        $parent_provider = $sheets[$this->custom_table->table_name]['provider'] ?? null;
+        foreach ($sheets as $table_name => $sheet) {
+            $provider = $sheet['provider'];
+            $dataObject = $this->pointToRecords($sheet['dataObject'], $table_name, $parent_provider, $sheet['setting']);
 
             // validate data
             list($data_import, $error_data) = $provider->validateImportData($dataObject);
@@ -236,10 +257,58 @@ class CustomTableAction implements ActionInterface
             }
         }
 
+        $messages = array_filter(array_map(function ($data_import) {
+            return $this->otherIdMessage($data_import['provider']);
+        }, $data_imports));
+
         return [
             'result' => true,
-            'toastr' => exmtrans('common.message.import_success')
+            'toastr' => implode('<br />', array_merge([exmtrans('common.message.import_success')], $messages)),
         ];
+    }
+
+    /**
+     * The rows of a child sheet or of a sheet of n:n relations name their parent by its ID in the file. When the parent is
+     * in the file too and was found by its key, they get the ID of that record. A parent named by another column (the sheet
+     * of the settings) is the ID of a record already.
+     *
+     * @param array<int, mixed> $dataObject
+     * @param string $table_name
+     * @param mixed $parent_provider
+     * @param array<mixed> $setting
+     * @return array<int, mixed>
+     */
+    protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting)
+    {
+        if (!($parent_provider instanceof Import\DefaultTableProvider)
+            || $parent_provider->getOtherIdCount() === 0
+            || $table_name == $this->custom_table->table_name) {
+            return $dataObject;
+        }
+        foreach ($setting as $item) {
+            if (array_get($item, 'column_name') == Define::PARENT_ID_NAME && !is_nullorempty(array_get($item, 'target_column_name'))) {
+                return $dataObject;
+            }
+        }
+
+        foreach ($dataObject as &$row) {
+            // a sheet of n:n relations has no parent_type
+            if (!isset($row['data']['parent_id']) || ($row['data']['parent_type'] ?? $this->custom_table->table_name) != $this->custom_table->table_name) {
+                continue;
+            }
+            $row['data']['parent_id'] = $parent_provider->idOfRecord($row['data']['parent_id']);
+        }
+        unset($row);
+        return $dataObject;
+    }
+
+    /**
+     * @param mixed $provider
+     */
+    protected function otherIdMessage($provider): ?string
+    {
+        $count = $provider instanceof Import\DefaultTableProvider ? $provider->getOtherIdCount() : 0;
+        return $count > 0 ? exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $count]) : null;
     }
 
     /**

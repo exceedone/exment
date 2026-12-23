@@ -48,6 +48,21 @@ class DefaultTableProvider extends ProviderBase
      * @var ImportValidationDescriptors|null
      */
     protected $validationDescriptors;
+
+    /**
+     * The rows found by their key whose ID in the file is not the ID of the record: ID in the file => ID of the record.
+     *
+     * @var array<int|string, int>
+     */
+    protected $idsOfRecords = [];
+
+    /**
+     * How many rows were found by their key and had another ID in the file.
+     *
+     * @var int
+     */
+    protected $otherIdCount = 0;
+
     // @phpstan-ignore-next-line
     public function __construct($args = [])
     {
@@ -142,11 +157,58 @@ class DefaultTableProvider extends ProviderBase
                 continue;
             }
             $model->saved_notify(false);
+            $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
             $results[] = ['data' => $value_custom, 'model' => $model];
         }
 
         return $results;
+    }
+
+    /**
+     * A record found by its key keeps its ID: the ID of the file (often of another site) is not used. Its child rows,
+     * relations, files, shares, workflow and history point to the ID.
+     *
+     * @param array<string, mixed> $data
+     * @param \Exceedone\Exment\Model\CustomValue $model
+     * @return array<string, mixed>
+     */
+    protected function keepIdOfRecord(array $data, $model): array
+    {
+        $id = array_get($data, 'id');
+        if (!$model->exists || is_nullorempty($id) || (is_numeric($id) && $id == $model->id)) {
+            return $data;
+        }
+
+        $this->idsOfRecords[static::idKey($id)] = intval($model->id);
+        $this->otherIdCount++;
+        $data['id'] = $model->id;
+        return $data;
+    }
+
+    /**
+     * @param mixed $id an ID as the file has it (12, "12", "12.0")
+     */
+    protected static function idKey($id): string
+    {
+        return is_numeric($id) && $id == intval($id) ? strval(intval($id)) : strval($id);
+    }
+
+    /**
+     * The ID of the record a row of this sheet was saved to, for the other sheets of the file which name the row by its ID
+     * in the file. The same ID when the row was not found by its key, or is not in the sheet.
+     *
+     * @param mixed $id
+     * @return mixed
+     */
+    public function idOfRecord($id)
+    {
+        return is_scalar($id) ? ($this->idsOfRecords[static::idKey($id)] ?? $id) : $id;
+    }
+
+    public function getOtherIdCount(): int
+    {
+        return $this->otherIdCount;
     }
 
     /**

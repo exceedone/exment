@@ -5288,6 +5288,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'target_table_not_found' => 'Die Tabelle für die angegebene Berechtigung existiert nicht.',
                 'permission_not_exists' => 'Die Berechtigung „%s“ existiert nicht.',
                 'user_org_not_exists' => '%s existiert nicht.',
+                'id_of_file_not_used' => ':count Datensätze wurden über den Schlüssel gefunden und aktualisiert. Die ID in der Datei wurde nicht verwendet.',
             ],
         ],
         'sendmail' => [

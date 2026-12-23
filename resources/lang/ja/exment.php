@@ -5318,6 +5318,7 @@ IPアドレス: :ip
                 'target_table_not_found' => '指定された権限対象のテーブルが存在しません。',
                 'permission_not_exists' => '権限「%s」は存在しません。',
                 'user_org_not_exists' => '指定された%sは存在しません。',
+                'id_of_file_not_used' => ':count件は、IDの欄を使わず、キーで見つけたデータを更新しました。',
             ],
         ],
         'sendmail' => [
