@@ -679,8 +679,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
                 if (!static::isDuplicateSchemaObject($ex)) {
                     throw $ex;
                 }
-                System::clearCache(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $db_table_name));
-                if (!hasColumn($db_table_name, $name)) {
+                if (!static::hasColumnReadAgain($db_table_name, $name)) {
                     throw $ex;
                 }
             } finally {
@@ -688,6 +687,16 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             }
         }
         return $name;
+    }
+
+    /**
+     * Whether the table has the column, read from the database again (what this request knew of the columns of the
+     * table is forgotten first): after another request may have added it.
+     */
+    protected static function hasColumnReadAgain(string $db_table_name, string $name): bool
+    {
+        System::clearCache(sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, $db_table_name));
+        return hasColumn($db_table_name, $name);
     }
 
     /**
