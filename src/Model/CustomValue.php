@@ -318,7 +318,28 @@ abstract class CustomValue extends ModelBase
     public function setAttribute($key, $value)
     {
         $this->publicValueMemo = null;
+        if ($key === 'value') {
+            $this->valueAssigned = true;
+        }
         return parent::setAttribute($key, $value);
+    }
+
+    /**
+     * @var bool whether `value` was assigned since the row was loaded. A row of a table whose JSON keeps no copy of the
+     *      single-valued columns that is emptied of them has the same JSON as before ({}): only this tells it from a
+     *      row as it was loaded, whose values are in its typed columns (assignedValueDiffers)
+     */
+    private $valueAssigned = false;
+
+    /**
+     * Whether an assigned `value` is not the one the row was loaded with, its typed columns included (loadedValue), on
+     * a table whose JSON keeps no copy of the single-valued columns. Every other table and row: no.
+     */
+    private function assignedValueDiffers(): bool
+    {
+        return $this->valueAssigned && $this->exists && array_key_exists('value', $this->original)
+            && \Exceedone\Exment\Services\Storage\ShadowlessRead::appliesTo($this->custom_table)
+            && (\Exceedone\Exment\Services\Storage\Projection::decode($this->attributes['value'] ?? null) ?? []) != ($this->loadedValue() ?? []);
     }
 
     /**
@@ -329,7 +350,20 @@ abstract class CustomValue extends ModelBase
     public function setRawAttributes(array $attributes, $sync = false)
     {
         $this->publicValueMemo = null;
+        $this->valueAssigned = false;
         return parent::setRawAttributes($attributes, $sync);
+    }
+
+    /**
+     * The row as loaded again: nothing is assigned.
+     *
+     * @return $this
+     */
+    public function discardChanges()
+    {
+        $this->publicValueMemo = null;
+        $this->valueAssigned = false;
+        return parent::discardChanges();
     }
 
     /**
@@ -400,14 +434,15 @@ abstract class CustomValue extends ModelBase
         $current = $this->attributes['value'] ?? null;
         $original = $this->original['value'] ?? null;
         if ($current === $original) {
-            return false;
+            return $this->assignedValueDiffers();
         }
         if (!is_string($current) || !is_string($original)) {
             return true;
         }
         // MySQL also gives the keys of a JSON object back in its own order: compared without the order of the keys
         return static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($current))
-            !== static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($original));
+            !== static::sortedJson(\Exceedone\Exment\Services\Storage\Projection::decode($original))
+            || $this->assignedValueDiffers();
     }
 
     /**
@@ -522,6 +557,10 @@ abstract class CustomValue extends ModelBase
             // compared as the stored values are (a typed column gives back a number of a text column as its text)
             if ($current == $loaded) {
                 return true;
+            }
+            // the same JSON as stored, but emptied of its single-valued columns: a change
+            if ($this->valueAssigned) {
+                return false;
             }
         }
         return parent::originalIsEquivalent($key);
