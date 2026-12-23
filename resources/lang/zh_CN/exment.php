@@ -4922,6 +4922,7 @@ IP 地址: :ip
         ],
         'message' => [
             'one_child_taken' => '父表「:parent」的这条数据已经有子数据了（子数据最多 1 条）。',
+            'one_child_same_file' => '文件中有 :count 行属于父表「:parent」的同一条数据（第 :rows 行）。子数据最多 1 条。',
             'one_child_rows' => '「:child」最多 1 行。',
             'one_child_existing' => '有 :count 条父数据拥有 2 条以上的子数据，不能设为「子数据最多 1 条」。请先把子数据减到 1 条。',
         ],

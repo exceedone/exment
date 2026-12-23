@@ -4922,6 +4922,7 @@ IP 주소: :ip
         ],
         'message' => [
             'one_child_taken' => '부모 「:parent」의 이 데이터에는 이미 자식 데이터가 있습니다 (자식은 1 건까지).',
+            'one_child_same_file' => '같은 부모 「:parent」의 자식 데이터가 :count 행 있습니다 (행 :rows). 자식은 1 건까지입니다.',
             'one_child_rows' => '「:child」는 1 건까지입니다.',
             'one_child_existing' => '자식 데이터가 2 건 이상인 부모가 :count 건 있어 「자식은 1 건까지」로 할 수 없습니다. 먼저 자식 데이터를 1 건으로 줄이세요.',
         ],

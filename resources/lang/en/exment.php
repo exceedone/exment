@@ -4935,6 +4935,7 @@ If it was not you, change your password and tell the administrators.",
         ],
         'message' => [
             'one_child_taken' => 'This record of the parent ":parent" has a child already (one child per parent).',
+            'one_child_same_file' => 'The file has :count rows with the same parent of ":parent" (rows :rows). One child per parent.',
             'one_child_rows' => '":child" takes one row at most.',
             'one_child_existing' => ':count parents have two children or more: "One child per parent" cannot be turned on. Leave one child for each first.',
         ],

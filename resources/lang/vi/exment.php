@@ -4922,6 +4922,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         ],
         'message' => [
             'one_child_taken' => 'Bản ghi này của bảng cha «:parent» đã có dữ liệu con (mỗi cha chỉ 1 con).',
+            'one_child_same_file' => 'Tệp có :count dòng cùng một dữ liệu cha «:parent» (dòng :rows). Mỗi cha chỉ 1 con.',
             'one_child_rows' => '«:child» chỉ được tối đa 1 dòng.',
             'one_child_existing' => 'Có :count bản ghi cha có từ 2 con trở lên nên không bật được «Mỗi cha chỉ 1 con». Hãy để lại mỗi cha 1 con trước.',
         ],

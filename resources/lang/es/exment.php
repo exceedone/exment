@@ -4922,6 +4922,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         ],
         'message' => [
             'one_child_taken' => 'Este registro del padre «:parent» ya tiene un hijo (un hijo por padre).',
+            'one_child_same_file' => 'El archivo tiene :count filas con el mismo padre de «:parent» (filas :rows). Un hijo por padre.',
             'one_child_rows' => '«:child» admite una fila como máximo.',
             'one_child_existing' => ':count padres tienen dos hijos o más: no se puede activar «Un hijo por padre». Deje primero un solo hijo en cada uno.',
         ],
