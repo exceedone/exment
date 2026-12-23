@@ -3,6 +3,9 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\ConditionType;
+use Exceedone\Exment\Enums\CopyColumnType;
+use Exceedone\Exment\Enums\CustomOperationType;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
 use Exceedone\Exment\Enums\RelationType;
@@ -13,6 +16,8 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomFormBlock;
 use Exceedone\Exment\Model\CustomFormColumn;
+use Exceedone\Exment\Model\CustomOperation;
+use Exceedone\Exment\Model\CustomOperationColumn;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
@@ -256,5 +261,36 @@ class HiddenReferencesTest extends FeatureTestBase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $this->put($url, ['value' => ['many' => [$b]]])->assertOk();
         $this->assertSame([$b], $this->stored($table->table_name, $row)[0]);
+    }
+
+    /**
+     * A button that updates many records at once: what is entered in its dialog keeps them, in every record; a value set in the
+     * button is written as it is. (The bulk edit of the list writes like the board: the test above.)
+     */
+    public function testAButtonForManyRecordsKeepsThem(): void
+    {
+        [$table] = $this->tables(StorageState::JSON);
+        [$a, $b] = $this->seen;
+        [$x, $y] = $this->hidden;
+        $first = $this->row($table, ['title' => 't', 'many' => [$a, $x]]);
+        $second = $this->row($table, ['title' => 't', 'many' => [$y]]);
+        $ids = $first->id . ',' . $second->id;
+        $button = function (int $type, ?string $value) use ($table): CustomOperation {
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            $operation = CustomOperation::create(['custom_table_id' => $table->id, 'operation_name' => 'many', 'operation_type' => [CustomOperationType::BULK_UPDATE],
+                'options' => ['condition_join' => 'and', 'active_flg' => 1]]);
+            $column = CustomColumn::getEloquent('many', $table);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            CustomOperationColumn::create(['custom_operation_id' => $operation->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $table->id,
+                'view_column_target_id' => $column->id, 'operation_column_type' => $type, 'update_value_text' => $value, 'options' => ['operation_update_type' => 'default']]);
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+            return CustomOperation::findOrFail($operation->id);
+        };
+        $this->assertTrue($button(CopyColumnType::INPUT, null)->execute($this->fresh($table->table_name), $ids, ['many' => [$b]]));
+        $this->assertSame([$x, $b], $this->stored($table->table_name, $first)[0]);
+        $this->assertSame([$y, $b], $this->stored($table->table_name, $second)[0]);
+        $operation = $button(CopyColumnType::DEFAULT, $a);
+        $this->assertTrue($operation->execute($this->fresh($table->table_name), $ids));
+        $this->assertSame([$a], $this->stored($table->table_name, $first)[0]);
     }
 }

@@ -325,7 +325,13 @@ class CustomOperation extends ModelBase
         try {
             foreach ($custom_values as $custom_value) {
                 $updates = $this->getUpdateValues($custom_value, $inputs);
-                $custom_value->setValueStrictly($updates)->save();
+                $original = $custom_value->value;
+                $custom_value->setValueStrictly($updates);
+                // what a person enters in the dialog: the references this person may not see stay (HiddenReferences). The values
+                // of the button itself are written as they are set
+                $entered = array_intersect_key($updates, array_flip($this->inputColumnNames()));
+                $custom_value->setValue(\Exceedone\Exment\Services\HiddenReferences::keepOnScreen($custom_table, $entered, $original));
+                $custom_value->save();
             }
             \DB::commit();
         } catch (\Exception $ex) {
@@ -339,6 +345,22 @@ class CustomOperation extends ModelBase
         }
 
         return true;
+    }
+
+    /**
+     * The columns a person enters in the dialog of the button.
+     *
+     * @return array<int, string>
+     */
+    protected function inputColumnNames(): array
+    {
+        $names = [];
+        foreach ($this->custom_operation_input_columns as $operation_column) {
+            if ($operation_column->custom_column !== null) {
+                $names[] = strval($operation_column->custom_column->column_name);
+            }
+        }
+        return $names;
     }
 
     /**
