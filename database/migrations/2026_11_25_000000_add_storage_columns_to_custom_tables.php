@@ -31,6 +31,14 @@ return new class extends Migration
             Schema::table('custom_tables', function (Blueprint $table) {
                 $table->string('storage_mode', 16)->default('json');
             });
+            // Tables of 8.0 that are there already: 8.0 ran on this database before, and a backup of an older version was
+            // imported over it. What they say of tables and users is of then, and the numbers are given again: the
+            // conversions done, and the browsers remembered for the 2-step verification (a user enters a code once more).
+            foreach (['custom_table_storage_pending_rows', 'custom_table_storage_runs', 'custom_table_storage_transitions', 'login_2factor_devices'] as $name) {
+                if (Schema::hasTable($name)) {
+                    DB::table($name)->delete();
+                }
+            }
         }
         if (!Schema::hasColumn('custom_tables', 'storage_state')) {
             Schema::table('custom_tables', function (Blueprint $table) {
