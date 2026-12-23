@@ -8250,6 +8250,8 @@ IP 地址: :ip
         'clean_after' => '请立即重启队列工作进程以及之前正在运行的自制程序。未重启的进程此后写入的内容，本命令无法检查。',
         'clean_emptied' => '有 :count 条数据在命令开始时有值，而现在为空。请检查：可能是正在运行的进程清空的，也可能是用户清空的。',
         'clean_json_only' => '有 :count 条数据的 JSON 中含有画面上不显示的值。请检查：命令运行期间有进程直接写入了 JSON。',
+        'clean_ids_file' => '所有 ID 及其列名：:path',
+        'clean_ids_log' => '无法写入包含所有 ID 的文件，ID 已写入日志。',
         'clean_saved' => '命令运行期间保存的数据：更改 :changed 条，新增 :added 条，删除 :deleted 条。',
         'clean_saved_ids' => '运行期间保存的数据，需要时请查看：:ids',
         'clean_nothing_to_do' => '该表已处理完成。由于运行期间有数据被保存，前后的值不同。无需任何操作。',

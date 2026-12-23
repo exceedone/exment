@@ -51,6 +51,7 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *     to be looked at), the rows with a value in the JSON alone, which the screens do not show, and rows the API and the
  *     export read otherwise although their values are the same. Rows that others changed, added or deleted meanwhile are
  *     their work: counted, the first ids listed, exit code 0 - to go back would lose them.
+ * All ids to be looked at are in a file in storage/logs (no values); its path is in the summary and in the log.
  * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --yes
  * (that is the answer, nothing else) or --force nothing is asked: the same is printed. Without a terminal (cron, a job) and
  * without one of them nothing is changed (exit code 1).
@@ -395,10 +396,10 @@ class StorageCleanCommand extends Command
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after,
             'differences' => static::compare($before, $after), 'changed' => count($found['changed']), 'added' => count($found['added']), 'deleted' => count($found['deleted']),
             'emptied' => count($found['emptied']), 'read_otherwise' => array_slice($otherwise, 0, self::LISTED_CELLS)]);
-        $this->printRows($table, 'storage_conversion.clean_emptied', $found['emptied']);
+        $emptiedAt = $this->printRows($table, 'storage_conversion.clean_emptied', $found['emptied'], 'emptied');
         // on the way back the JSON is meant to hold them
         $jsonOnly = $rehydrate ? [] : $jsonOnly;
-        $this->printRows($table, 'storage_conversion.clean_json_only', $jsonOnly);
+        $jsonOnlyAt = $this->printRows($table, 'storage_conversion.clean_json_only', $jsonOnly, 'json_only');
 
         $saved = count($found['changed']) + count($found['added']) + count($found['deleted']);
         if ($saved > 0) {
@@ -409,10 +410,10 @@ class StorageCleanCommand extends Command
         }
         $reasons = [];
         if (count($found['emptied']) > 0) {
-            $reasons[] = count($found['emptied']) . ' row(s) had values before and are empty there now (listed above, please check them)';
+            $reasons[] = count($found['emptied']) . ' row(s) had values before and are empty there now (listed above, please check them).' . $emptiedAt;
         }
         if (count($jsonOnly) > 0) {
-            $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them)';
+            $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them).' . $jsonOnlyAt;
         }
         if (count($otherwise) > 0) {
             $reasons[] = 'the API and the export read these rows otherwise than before although their values are the same: ' . static::ids($otherwise);
@@ -752,14 +753,17 @@ class StorageCleanCommand extends Command
     }
 
     /**
-     * The rows to look at, with their columns and when they were saved last.
+     * The rows to look at, with their columns and when they were saved last: the first ones on the screen, all of them in
+     * a file (ids and column names, no values), or in the log when the file cannot be written.
      *
      * @param array<int, array<int, string>> $rows id => column names
+     * @param string $kind the end of the name of the file
+     * @return string where all ids are, for the summary
      */
-    private function printRows(CustomTable $table, string $message, array $rows): void
+    private function printRows(CustomTable $table, string $message, array $rows, string $kind): string
     {
         if (count($rows) === 0) {
-            return;
+            return '';
         }
         $this->error('  ' . exmtrans($message, ['count' => count($rows)]));
         $listed = array_slice($rows, 0, self::LISTED_CELLS, true);
@@ -770,7 +774,50 @@ class StorageCleanCommand extends Command
         if (count($rows) > count($listed)) {
             $this->line('    ... ' . (count($rows) - count($listed)) . ' more');
         }
-        Log::warning('storage: exment:storage-clean, rows to check', ['table_id' => $table->id, 'why' => $message, 'count' => count($rows), 'rows' => $listed]);
+        $context = ['table_id' => $table->id, 'why' => $message, 'count' => count($rows)];
+        $path = static::writeRows($table, $rows, $kind);
+        if ($path !== null) {
+            Log::warning('storage: exment:storage-clean, rows to check', $context + ['file' => $path]);
+            $where = exmtrans('storage_conversion.clean_ids_file', ['path' => $path]);
+        } else {
+            foreach (array_chunk(array_keys($rows), 5000) as $ids) {
+                Log::warning('storage: exment:storage-clean, rows to check', $context + ['ids' => implode(',', $ids)]);
+            }
+            $where = exmtrans('storage_conversion.clean_ids_log');
+        }
+        $this->warn('  ' . $where);
+        return ' ' . $where;
+    }
+
+    /**
+     * @param array<int, array<int, string>> $rows id => column names
+     * @return string|null the path of the file, null when it could not be written
+     */
+    private static function writeRows(CustomTable $table, array $rows, string $kind): ?string
+    {
+        $name = strval(preg_replace('/[^A-Za-z0-9_\-]/', '_', strval($table->table_name)));
+        // no .log: the pages of the logs and their clean-up take these
+        $path = storage_path('logs/storage-clean_' . $name . '_' . now()->format('Ymd_His') . "_{$kind}.csv");
+        $file = @fopen($path, 'xb');
+        if ($file === false) {
+            return null;
+        }
+        $done = fwrite($file, "id,columns\n") !== false;
+        foreach ($rows as $id => $columns) {
+            $line = $id . ',' . implode(' ', $columns) . "\n";
+            $done = $done && fwrite($file, $line) === strlen($line);
+        }
+        $done = fclose($file) && $done;
+        if (!$done) {
+            @unlink($path);
+            return null;
+        }
+        // as the log: its setting, else what the server gives a new file
+        $permission = config('logging.channels.' . strval(config('logging.default')) . '.permission');
+        if (is_int($permission)) {
+            @chmod($path, $permission);
+        }
+        return $path;
     }
 
     /** The table read again (its storage state changed: the cached model holds the old one). */

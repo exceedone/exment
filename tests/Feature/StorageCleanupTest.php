@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Console\StorageCleanCommand;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageState;
@@ -732,6 +733,14 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_after'), $this->commandOutput);
     }
 
+    protected function tearDown(): void
+    {
+        foreach (glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [] as $file) {
+            unlink($file);
+        }
+        parent::tearDown();
+    }
+
     /** What $write does while the command runs, once, just before the table is marked as cleaned. */
     private function whileItRuns(\Closure $write): void
     {
@@ -743,6 +752,64 @@ class StorageCleanupTest extends ApiTestBase
             $done = true;
             $write();
         });
+    }
+
+    /** More rows than the screen lists: every id is in a file, without values; without the file, in the log. */
+    public function testEveryIdIsKept(): void
+    {
+        $files = fn (): array => glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [];
+        foreach (['file', 'log'] as $where) {
+            $table = $this->physicalTable('hyb_clf_');
+            $this->seedRows($table);
+            $name = $table->table_name;
+            $db = getDBTableName($table);
+            $columns = implode(', ', array_map(fn ($column) => "`{$column}`", array_values(array_diff(DB::getSchemaBuilder()->getColumnListing($db), ['id', 'suuid']))));
+            $first = intval(DB::table($db)->min('id'));
+            for ($i = 0; $i < StorageCleanCommand::LISTED_CELLS + 20; $i++) {
+                DB::statement("insert into `{$db}` (`suuid`, {$columns}) select ?, {$columns} from `{$db}` where `id` = ?", [substr(md5($name . $i), 0, 20), $first]);
+            }
+            $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+            $all = DB::table($db)->orderBy('id')->pluck('id')->map(fn ($id) => intval($id))->all();
+            $this->whileItRuns(function () use ($db, $pcol) {
+                DB::table($db)->update([$pcol => null]);
+            });
+            $before = $files();
+            $logged = [];
+            \Illuminate\Support\Facades\Log::listen(function ($message) use (&$logged) {
+                $logged[] = $message;
+            });
+            $storage = storage_path();
+            if ($where === 'log') {
+                app()->useStoragePath($storage . '/no_such_folder');
+            }
+            try {
+                $this->assertSame(1, $this->clean($name), $this->commandOutput);
+            } finally {
+                app()->useStoragePath($storage);
+            }
+            $written = array_values(array_diff($files(), $before));
+            $this->assertSame(StorageCleanCommand::LISTED_CELLS, substr_count($this->commandOutput, ': text (updated_at'));
+            $logged = array_values(array_filter($logged, fn ($message) => str_contains($message->message, 'rows to check')));
+            $this->assertCount(1, $logged);
+            if ($where === 'file') {
+                $this->assertCount(1, $written);
+                $lines = file($written[0], FILE_IGNORE_NEW_LINES);
+                $this->assertSame(array_merge(['id,columns'], array_map(fn ($id) => "{$id},text", $all)), $lines, 'ids and names of columns, no values');
+                $this->assertSame(2, substr_count(str_replace('\\', '/', $this->commandOutput), basename($written[0])) - 1, 'below the list, in the message of the table and in the summary');
+                $this->assertSame(basename($written[0]), basename($logged[0]->context['file']));
+                unlink($written[0]);
+                continue;
+            }
+            $this->assertSame([], $written);
+            $this->assertSame(implode(',', $all), $logged[0]->context['ids']);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_ids_log'), $this->commandOutput);
+        }
+        // nothing is written by a dry run
+        $before = $files();
+        $table = $this->physicalTable('hyb_cld_');
+        $this->seedRows($table);
+        $this->assertSame(0, $this->clean($table->table_name, ['--dry-run' => true]), $this->commandOutput);
+        $this->assertSame($before, $files());
     }
 
     /** Records changed, added and deleted by others meanwhile are their work: counted, and nothing to do. */
