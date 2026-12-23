@@ -63,7 +63,7 @@ class LogOperationSecretInputsTest extends TestCase
             }
         }
         foreach (Define::SYSTEM_SETTING_NAME_VALUE as $name => $setting) {
-            if (is_array($setting) && ($setting['type'] ?? null) === 'password') {
+            if (($setting['type'] ?? null) === 'password') {
                 $names[strval($name)] = 'Define::SYSTEM_SETTING_NAME_VALUE';
             }
         }
@@ -98,12 +98,6 @@ class LogOperationSecretInputsTest extends TestCase
      */
     protected static function logged(array $input, string $path): string
     {
-        if (!method_exists(LogOperation::class, 'maskInputArray')) {
-            // a text of JSON, masked by hidePasswords()
-            $method = new \ReflectionMethod(LogOperation::class, 'hidePasswords');
-            $method->setAccessible(true);
-            return strval($method->invoke(new LogOperation(), json_encode($input)));
-        }
         return strval(json_encode(LogOperation::maskInputArray($input, $path)));
     }
 
@@ -132,8 +126,8 @@ class LogOperationSecretInputsTest extends TestCase
     {
         config(['exment.operation_log.mask_columns' => [], 'exment.operation_log.mask_columns_by_uri' => []]);
         foreach (array_keys(static::PAGE_ONLY) as $name) {
-            $this->assertStringNotContainsString('plain-value', static::logged([$name => 'plain-value'], static::PAGE_ONLY[$name]), $name);
-            $this->assertStringContainsString('plain-value', static::logged([$name => 'plain-value'], static::DATA_PAGE), $name);
+            $this->assertStringNotContainsString('plain-value', static::logged([$name => 'plain-value'], static::PAGE_ONLY[$name]), strval($name));
+            $this->assertStringContainsString('plain-value', static::logged([$name => 'plain-value'], static::DATA_PAGE), strval($name));
         }
     }
 
