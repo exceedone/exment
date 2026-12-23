@@ -273,7 +273,8 @@ final class ColumnOptions
         if ($exact === null) {
             return $stored;
         }
-        $rows = $query->whereRaw("{$expr} in (" . implode(', ', array_fill(0, $marked->count(), '?')) . ')', $marked->values()->all())
+        $marks = implode(', ', array_fill(0, $marked->count(), '?'));
+        $rows = $query->whereRaw("{$expr} in ({$marks})", $marked->values()->all())
             ->selectRaw("{$expr} as v, if({$expr} = {$exact}, '', {$exact}) as w")
             ->distinct()
             ->toBase()
