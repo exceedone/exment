@@ -1262,13 +1262,16 @@ EOT;
      */
     protected function valueOfThePage(Request $request): ?CustomValue
     {
-        $values = array_values(array_filter([$this->custom_value, $this->custom_value->getParentValue()], fn ($value) => $value instanceof CustomValue));
+        $own = $this->custom_value;
+        $parent = $own->getParentValue();
+        $parent = $parent instanceof CustomValue ? $parent : null;
         $opened = $request->header('X-Exment-Updated-At');
         if (!is_string($opened) || preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', $opened) !== 1) {
             $referer = $request->header('referer');
-            return isset($values[1]) && $referer && Str::contains($referer, '/' . $values[1]->custom_table->table_name . '/') ? $values[1] : $values[0];
+            return isset($parent) && $referer && Str::contains($referer, '/' . $parent->custom_table->table_name . '/') ? $parent : $own;
         }
         $action = rtrim(rawurldecode(strval(parse_url(strval($request->header('X-Exment-Form-Action')), PHP_URL_PATH))), '/');
+        $values = isset($parent) ? [$own, $parent] : [$own];
         $named = array_values(array_filter($values, fn (CustomValue $value) => Str::endsWith($action, "/data/{$value->custom_table->table_name}/{$value->id}")));
         foreach (count($named) > 0 ? $named : $values as $value) {
             $updated_at = $this->updatedAtOf($value);
