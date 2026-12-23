@@ -273,6 +273,47 @@ class SwallowedRollbackTest extends ApiTestBase
         }
     }
 
+    /** A queue in the database: fetching the next job is a transaction too, so the one left over ends before it (Looping). */
+    public function testAWorkerOfTheDatabaseQueueGoesOn(): void
+    {
+        $made = !\Illuminate\Support\Facades\Schema::hasTable('jobs');
+        if ($made) {
+            \Illuminate\Support\Facades\Schema::create('jobs', function (\Illuminate\Database\Schema\Blueprint $table) {
+                $table->bigIncrements('id');
+                $table->string('queue')->index();
+                $table->longText('payload');
+                $table->unsignedTinyInteger('attempts');
+                $table->unsignedInteger('reserved_at')->nullable();
+                $table->unsignedInteger('available_at');
+                $table->unsignedInteger('created_at');
+            });
+        }
+        config(['queue.default' => 'database', 'queue.connections.database.table' => 'jobs', 'queue.connections.database.connection' => null]);
+        $k = uniqid('wk');
+        SwallowedRollbackTestJob::$works = [
+            'dies' => function () use ($k) {
+                DB::beginTransaction();
+                $this->make($k . 'a');
+                $this->swallowed();
+            },
+            'next' => fn () => $this->make($k . 'b'),
+        ];
+        try {
+            foreach (['dies', 'next'] as $name) {
+                app(\Illuminate\Contracts\Queue\Factory::class)->connection('database')->push(new SwallowedRollbackTestJob($name), '', $k);
+            }
+            // one process, as a worker of a site
+            \Illuminate\Support\Facades\Artisan::call('queue:work', ['connection' => 'database', '--queue' => $k, '--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096]);
+            $this->assertSame([0, 1, 0], [$this->stored($k . 'a'), $this->stored($k . 'b'), DB::transactionLevel()]);
+        } finally {
+            SwallowedRollbackTestJob::$works = [];
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            $made ? \Illuminate\Support\Facades\Schema::drop('jobs') : DB::table('jobs')->where('queue', $k)->delete();
+        }
+    }
+
     /** A transaction somebody left open that the database did not roll back is left as it is, as before. */
     public function testAnOpenTransactionIsLeftOpen(): void
     {
@@ -525,5 +566,22 @@ class SwallowedRollbackTest extends ApiTestBase
         });
         $this->assertSame(array_fill_keys(array_keys($ways), TransactionRolledBackException::class), $told);
         $this->assertSame([TransactionRolledBackException::class, 300, 0], [$all, DB::table($t)->count(), DB::table($t)->where('n', 7)->count()]);
+    }
+}
+
+class SwallowedRollbackTestJob implements \Illuminate\Contracts\Queue\ShouldQueue
+{
+    use \Illuminate\Queue\InteractsWithQueue;
+
+    /** @var array<string, \Closure> */
+    public static $works = [];
+
+    public function __construct(private string $name)
+    {
+    }
+
+    public function handle(): void
+    {
+        (self::$works[$this->name])();
     }
 }
