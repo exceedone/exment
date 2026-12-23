@@ -33,12 +33,28 @@ class PendingUpdate
     }
 
     /**
-     * Whether the update from the screen is refused because the site does not use the roles: there everybody who
-     * logs in counts as a system administrator. The command `php artisan exment:update` runs it.
+     * Whether the person may run the update from the screen (and see that it is waiting). The rule of the backup
+     * (BackupController::denyUnlessSystem()): with the roles, the permission of the system; without the roles,
+     * where everybody who logs in passes the pages, only the system administrators of the settings.
      */
-    public static function refusedWithoutRoles(): bool
+    public static function mayRun(?\Exceedone\Exment\Model\LoginUser $user): bool
     {
-        return !boolval(\Exceedone\Exment\Model\System::permission_available());
+        if (!isset($user)) {
+            return false;
+        }
+        return boolval(\Exceedone\Exment\Model\System::permission_available())
+            ? boolval($user->hasPermission(\Exceedone\Exment\Enums\Permission::SYSTEM))
+            : boolval($user->isAdministrator());
+    }
+
+    /**
+     * A site without the roles and with no system administrator in the settings: nobody may run the update from the
+     * screen, and the notice tells everybody how to go on.
+     */
+    public static function noAdministrator(): bool
+    {
+        return !boolval(\Exceedone\Exment\Model\System::permission_available())
+            && count(array_filter((array) \Exceedone\Exment\Model\System::system_admin_users())) === 0;
     }
 
     /**

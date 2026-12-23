@@ -660,7 +660,7 @@ return [
         'pending_update_running' => 'Actualizando...',
         'pending_update_done' => 'La actualización ha terminado.',
         'pending_update_none' => 'No hay actualizaciones pendientes.',
-        'pending_update_no_roles' => 'Este sitio no usa roles, por lo que todas las personas que inician sesión son administradores: la actualización no se puede ejecutar desde la pantalla. Ejecútela con el comando o active los roles.',
+        'pending_update_no_admin' => 'Elija un administrador del sistema en la configuración del sistema o ejecute la actualización con el comando.',
         'pending_update_failed' => 'La actualización ha fallado. Ejecute php artisan exment:update en el servidor. Consulte el registro para más detalles.',
         'pending_update_backup_failed' => 'La copia de seguridad previa a la actualización falló, así que no se actualizó nada. Consulte la página de copias de seguridad y su registro.',
         'pending_update_backup_taken' => 'Antes de la actualización se creó la copia de seguridad ":name". Si algo va mal después, puede volver con esta copia desde la página de copias de seguridad.',

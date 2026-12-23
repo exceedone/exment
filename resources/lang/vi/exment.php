@@ -660,7 +660,7 @@ return [
         'pending_update_running' => 'Đang cập nhật...',
         'pending_update_done' => 'Đã cập nhật xong.',
         'pending_update_none' => 'Không còn bản cập nhật nào.',
-        'pending_update_no_roles' => 'Trang này không dùng vai trò, nên mọi người đăng nhập đều là quản trị viên: không thể cập nhật từ màn hình. Hãy cập nhật bằng lệnh, hoặc bật vai trò.',
+        'pending_update_no_admin' => 'Hãy chọn quản trị viên hệ thống trong cài đặt hệ thống, hoặc cập nhật bằng lệnh.',
         'pending_update_failed' => 'Cập nhật thất bại. Hãy chạy php artisan exment:update trên máy chủ. Xem nhật ký để biết chi tiết.',
         'pending_update_backup_failed' => 'Sao lưu trước khi cập nhật đã thất bại nên chưa cập nhật gì. Hãy xem màn hình sao lưu và nhật ký của nó.',
         'pending_update_backup_taken' => 'Đã tạo bản sao lưu ":name" trước khi cập nhật. Nếu có vấn đề sau khi cập nhật, bạn có thể quay lại bằng bản sao lưu này ở màn hình sao lưu.',

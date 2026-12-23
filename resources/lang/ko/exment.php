@@ -660,7 +660,7 @@ return [
         'pending_update_running' => '업데이트 중...',
         'pending_update_done' => '업데이트가 끝났습니다.',
         'pending_update_none' => '남은 업데이트가 없습니다.',
-        'pending_update_no_roles' => '역할을 사용하지 않는 설정에서는 로그인한 모든 사람이 관리자가 되므로 화면에서 업데이트할 수 없습니다. 명령으로 업데이트하거나 역할을 사용하는 설정으로 바꿔 주세요.',
+        'pending_update_no_admin' => '시스템 설정에서 시스템 관리자를 선택하거나, 명령으로 업데이트해 주세요.',
         'pending_update_failed' => '업데이트에 실패했습니다. 서버에서 php artisan exment:update를 실행하십시오. 자세한 내용은 로그를 확인하십시오.',
         'pending_update_backup_failed' => '업데이트 전 백업이 실패하여 업데이트하지 않았습니다. 백업 화면과 로그를 확인하십시오.',
         'pending_update_backup_taken' => '업데이트 전에 백업 ":name"을 만들었습니다. 업데이트 후 문제가 있으면 백업 화면에서 이 백업으로 되돌릴 수 있습니다.',

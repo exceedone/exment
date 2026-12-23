@@ -660,7 +660,7 @@ return [
         'pending_update_running' => 'Wird aktualisiert...',
         'pending_update_done' => 'Die Aktualisierung ist abgeschlossen.',
         'pending_update_none' => 'Es steht keine Aktualisierung aus.',
-        'pending_update_no_roles' => 'Diese Website verwendet keine Rollen, daher ist jeder, der sich anmeldet, Administrator: Die Aktualisierung kann nicht über den Bildschirm ausgeführt werden. Führen Sie sie mit dem Befehl aus oder aktivieren Sie die Rollen.',
+        'pending_update_no_admin' => 'Wählen Sie in den Systemeinstellungen einen Systemadministrator aus oder führen Sie die Aktualisierung mit dem Befehl aus.',
         'pending_update_failed' => 'Die Aktualisierung ist fehlgeschlagen. Führen Sie php artisan exment:update auf dem Server aus. Einzelheiten stehen im Protokoll.',
         'pending_update_backup_failed' => 'Die Sicherung vor der Aktualisierung ist fehlgeschlagen, daher wurde nichts aktualisiert. Siehe die Sicherungsseite und ihr Protokoll.',
         'pending_update_backup_taken' => 'Vor der Aktualisierung wurde die Sicherung „:name“ erstellt. Falls nach der Aktualisierung etwas nicht stimmt, können Sie mit dieser Sicherung auf der Sicherungsseite zurückkehren.',

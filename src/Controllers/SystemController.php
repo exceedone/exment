@@ -672,14 +672,10 @@ class SystemController extends AdminControllerBase
         if (!boolval(config('exment.pending_update_button', true))) {
             abort(404);
         }
-        // the system administrators only (the button is shown to them only)
-        if (!\Exment::user()->hasPermission(Enums\Permission::SYSTEM)) {
+        // the system administrators only (the button is shown to them only); without the roles, those of the
+        // settings (PendingUpdate::mayRun(), the rule of the backup)
+        if (!\Exceedone\Exment\Services\Update\PendingUpdate::mayRun(\Exment::user())) {
             abort(403);
-        }
-        // a site that does not use the roles: everybody who logs in counts as a system administrator, so the update
-        // is not run from the screen there (the command, or the roles on)
-        if (\Exceedone\Exment\Services\Update\PendingUpdate::refusedWithoutRoles()) {
-            abort(403, strval(exmtrans('system.pending_update_no_roles')));
         }
         if (!\Exceedone\Exment\Services\Update\PendingUpdate::waiting()) {
             admin_toastr(exmtrans('system.pending_update_none'));

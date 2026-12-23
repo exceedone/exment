@@ -16,16 +16,25 @@ class PendingUpdateButtonTest extends FeatureTestBase
 {
     protected string $dir = '';
 
+    /** @var mixed the system administrators of the settings before the test (put back after it) */
+    protected $administrators = null;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         System::clearRequestSession();
+        $this->administrators = System::system_admin_users();
     }
 
     protected function tearDown(): void
     {
         \Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity::$database = null;
+        // the settings changed by a test (no transaction here)
+        System::permission_available(true);
+        System::system_admin_users($this->administrators);
+        System::clearCache();
+        System::clearRequestSession();
         if ($this->dir !== '') {
             array_map('unlink', glob($this->dir . '/*.php') ?: []);
             @rmdir($this->dir);
@@ -81,32 +90,86 @@ class PendingUpdateButtonTest extends FeatureTestBase
     }
 
     /**
-     * A site that does not use the roles: everybody who logs in counts as a system administrator, so no button and
-     * the address refuses (403 with the reason); nothing is run. The notice that an update is waiting stays.
+     * The dashboard and the address as the person, as ajax for the address (the page of "no permission" ends the
+     * process for a page request).
+     *
+     * @return array{0: string, 1: int} the html of the dashboard, the status of the POST
      */
-    public function testNotFromTheScreenOnASiteWithoutRoles(): void
+    protected function asPerson(string $loginId): array
+    {
+        $this->be(LoginUser::findOrFail($loginId));
+        System::clearRequestSession();
+        $html = (string) $this->get(admin_url(''))->getContent();
+        $status = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'))->getStatusCode();
+        return [$html, $status];
+    }
+
+    /**
+     * A site without the roles: the system administrators of the settings (the rule of the backup).
+     *
+     * @param array<int, string>|null $administrators null: as they are
+     */
+    protected function withoutRoles(?array $administrators = null): void
+    {
+        System::permission_available(false);
+        if ($administrators !== null) {
+            System::system_admin_users($administrators);
+        }
+        System::clearCache();
+        System::clearRequestSession();
+    }
+
+    /**
+     * Without the roles everybody who logs in passes the pages: the update from the screen is for the system
+     * administrators of the settings only. In the list: the button; not in the list: nothing at all, and 403.
+     */
+    public function testWithoutRolesOnlyTheAdministratorsOfTheSettings(): void
     {
         $this->pendingMigration();
-        System::permission_available(false);
-        System::clearRequestSession();
-        try {
-            foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
-                $this->be(LoginUser::findOrFail($id));
-                $html = (string) $this->get(admin_url(''))->getContent();
-                $this->assertStringNotContainsString('system/run_update', $html, "no button ($id)");
-                $this->assertStringContainsString(e(exmtrans('system.pending_update_no_roles')), $html, "the reason instead ($id)");
+        $this->withoutRoles();
+        $this->assertContains(strval(TestDefine::TESTDATA_USER_LOGINID_ADMIN), array_map('strval', (array) System::system_admin_users()), 'admin is in the list');
 
-                $response = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post(admin_url('system/run_update'));
-                $this->assertSame(403, $response->getStatusCode(), "refused ($id)");
-                $reason = strval(exmtrans('system.pending_update_no_roles'));
-                $content = (string) $response->getContent();
-                $this->assertTrue(str_contains($content, $reason) || str_contains($content, substr(strval(json_encode($reason)), 1, -1)), "with the reason ($id): $content");
-                $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
-            }
-        } finally {
-            System::permission_available(true);
-            System::clearRequestSession();
+        [$html] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertStringContainsString(e(admin_url('system/run_update')), $html, 'in the list: the button');
+
+        [$html, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertStringNotContainsString('system/run_update', $html, 'not in the list: no button');
+        $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html, 'not in the list: no notice at all');
+        $this->assertSame(403, $status, 'not in the list: refused');
+        $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
+
+    /** In the list, without the roles: the address lets the person in (nothing waiting: back to the dashboard). */
+    public function testWithoutRolesTheAdministratorOfTheSettingsMayPress(): void
+    {
+        $this->withoutRoles();
+        [, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertSame(302, $status, 'let in (nothing was waiting)');
+    }
+
+    /** Without the roles and nobody in the list: nobody may press; everybody is told how to go on, without a button. */
+    public function testWithoutRolesAndNoAdministratorNobodyMayPress(): void
+    {
+        $this->pendingMigration();
+        $this->withoutRoles([]);
+        foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
+            [$html, $status] = $this->asPerson($id);
+            $this->assertStringNotContainsString('system/run_update', $html, "no button ($id)");
+            $this->assertStringContainsString(e(exmtrans('system.pending_update_no_admin')), $html, "how to go on ($id)");
+            $this->assertSame(403, $status, "refused ($id)");
         }
+        $this->assertNotSame([], PendingUpdate::migrations(), 'still waiting: nothing was run');
+    }
+
+    /** With the roles: the system administrators may press, the others not (as before). */
+    public function testWithRolesTheAdministratorMayPressTheOthersNot(): void
+    {
+        [, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->assertSame(302, $status, 'let in (nothing was waiting)');
+        $this->pendingMigration();
+        [$html, $status] = $this->asPerson(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->assertStringNotContainsString(e(exmtrans('system.pending_update_title')), $html);
+        $this->assertSame(403, $status);
     }
 
     public function testOffWhereSomeoneElseRunsTheUpdates(): void
