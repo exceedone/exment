@@ -100,8 +100,8 @@ class AssetApp
                         if (isset($date) && $date->lessThanOrEqualTo($today->copy()->addDays(static::SOON_DAYS))) {
                             $due[] = static::row($item, [
                                 'date' => $date, 'kind' => $column, 'late' => $date->lessThan($today),
-                                'name' => trim(strval($item->getValue('asset_no')) . ' ' . strval($item->getValue('asset_name'))),
-                                'category' => $category, 'location' => strval($item->getValue('location')),
+                                'name' => trim(strval($item->getValue('asset_no', true)) . ' ' . strval($item->getValue('asset_name', true))),
+                                'category' => $category, 'location' => strval($item->getValue('location', true)),
                             ]);
                         }
                     }

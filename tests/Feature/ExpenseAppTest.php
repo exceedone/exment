@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Tests\Feature;
 use Carbon\Carbon;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\RoleType;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\RoleGroup;
@@ -15,6 +16,7 @@ use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowAction;
 use Exceedone\Exment\Model\WorkflowStatus;
 use Exceedone\Exment\Model\WorkflowValue;
+use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\ExpenseApp;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
@@ -154,6 +156,42 @@ class ExpenseAppTest extends FeatureTestBase
             ->assertSee('data-expense-waiting="' . $applied . '"', false)
             ->assertSee('X-OLD');
         $this->get(admin_url('data/' . ExpenseApp::EXPENSE))->assertOk()->assertSee('id="expense-app-open"', false);
+    }
+
+    /** a title that is kept encrypted is shown masked in the list of the claims that wait */
+    public function testAnEncryptedTitleIsMasked(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-06-15 10:00'));
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        $column = $before = null;
+        try {
+            $this->installPack();
+            $column = CustomColumn::getEloquent('title', ExpenseApp::EXPENSE);
+            $this->assertInstanceOf(CustomColumn::class, $column);
+            $before = $column->options;
+            foreach (['index_enabled' => '0', 'encrypted' => '1'] as $option => $value) {
+                $column->setOption($option, $value);
+            }
+            $column->save();
+            System::clearCache();
+            System::clearRequestSession();
+            $this->claim('PPE-HIDDEN-7777', '2027-06-10', 1, ['travel' => 3000], '申請中');
+            $this->get(admin_url('expense_board'))->assertOk()->assertSee('****7777')->assertDontSee('PPE-HIDDEN');
+        } finally {
+            // the table stays (made with DDL): the column as it was, and no value of the key of this test
+            if ($column instanceof CustomColumn && isset($before)) {
+                \DB::table(getDBTableName(ExpenseApp::EXPENSE))->delete();
+                \DB::table('revisions')->where('revisionable_type', ExpenseApp::EXPENSE)->delete();
+                // (an option left out of the array would stay)
+                foreach (['index_enabled', 'encrypted'] as $option) {
+                    $column->setOption($option, $before[$option] ?? '0');
+                }
+                $column->save();
+            }
+            config(['exment.data_encryption_keys' => '']);
+            DataKeys::reset();
+        }
     }
 
     /** An applicant (edit, not all): their own claims only. */
