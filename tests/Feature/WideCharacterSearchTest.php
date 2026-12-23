@@ -21,17 +21,19 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  */
 class WideCharacterSearchTest extends ApiTestBase
 {
-    private const NAME = 'wide_characters';
+    /** a table of its own for each test: creating one ends the transaction, so the rows stay */
+    private string $name = '';
 
     private const VALUES = ['𠮷野', '𡈽野', '?野', '😀', '😁', 'Abc?', 'a😀b', 'plain', '吉野'];
 
     private function prepare(): CustomTable
     {
         $this->initAllTest();
+        $this->name = 'wide_' . strtolower(substr(uniqid(), -8));
         $this->actingAs(LoginUser::find(1), 'admin');
-        $table = CustomTable::create(['table_name' => self::NAME, 'table_view_name' => self::NAME, 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1']]);
+        $table = CustomTable::create(['table_name' => $this->name, 'table_view_name' => $this->name, 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1']]);
         System::clearRequestSession();
-        Relation::morphMap([self::NAME => ltrim(getModelName($table, true), '\\')]);
+        Relation::morphMap([$this->name => ltrim(getModelName($table, true), '\\')]);
         foreach (['found' => ['index_enabled' => '1', 'freeword_search' => '1'], 'only' => ['index_enabled' => '1', 'unique' => '1'], 'without' => []] as $name => $options) {
             CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => ColumnType::TEXT, 'options' => $options]);
         }
@@ -46,7 +48,7 @@ class WideCharacterSearchTest extends ApiTestBase
 
     private function table(): CustomTable
     {
-        return CustomTable::getEloquent(self::NAME);
+        return CustomTable::getEloquent($this->name);
     }
 
     /**
@@ -135,7 +137,7 @@ class WideCharacterSearchTest extends ApiTestBase
             foreach (app('router')->getRoutes()->getRoutes() as $route) {
                 $route->flushController();
             }
-            $response = $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'data', self::NAME, $address) . '?q=' . rawurlencode($q));
+            $response = $this->withHeaders(['Authorization' => "Bearer $token"])->get(admin_urls('api', 'data', $this->name, $address) . '?q=' . rawurlencode($q));
             $response->assertStatus(200);
             return self::sorted(array_map(fn ($row) => strval(array_get($row, 'value.found')), (array)$response->json('data')));
         };
@@ -158,10 +160,10 @@ class WideCharacterSearchTest extends ApiTestBase
         }
         $count = fn () => $table->getValueModel()::count();
         $before = $count();
-        $this->post(admin_url('data/' . self::NAME), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
+        $this->post(admin_url('data/' . $this->name), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
         $this->assertSame($before + 1, $count(), 'a new record is saved');
         $this->assertSame('𠮷田', $table->getValueModel()::orderByDesc('id')->first()->getValue('only'));
-        $this->post(admin_url('data/' . self::NAME), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
+        $this->post(admin_url('data/' . $this->name), ['value' => ['found' => 'x', 'only' => '𠮷田', 'without' => 'x']]);
         $this->assertSame($before + 1, $count(), 'the same again is refused');
     }
 
