@@ -237,7 +237,13 @@ class Exment
                 return $callback($request, $exception);
             }
 
+            // the place of the files cannot be reached: said in plain words (the exception itself is in the log)
+            $unreachable = $this->isFileStorageUnreachable($exception) ? exmtrans('error.file_storage_unreachable') : null;
+
             if (!$request->pjax() && $request->ajax()) {
+                if (!is_null($unreachable)) {
+                    return getAjaxResponse(['result' => false, 'toastr' => $unreachable, 'errors' => []]);
+                }
                 // if memory error, throw ajax response
                 if (strpos($exception->getMessage(), 'Allowed memory size of') === 0) {
                     $manualUrl = getManualUrl('quickstart_more');
@@ -292,7 +298,7 @@ class Exment
             }
 
             $errorController = app(\Exceedone\Exment\Controllers\ErrorController::class);
-            return $errorController->error($request, $exception);
+            return $errorController->error($request, $exception, $unreachable);
         } catch (\Exception $ex) {
             // @phpstan-ignore-next-line
             return $callback($request, $exception);
@@ -300,6 +306,27 @@ class Exment
             // @phpstan-ignore-next-line
             return $callback($request, $exception);
         }
+    }
+
+    /**
+     * Whether an exception comes from a place of the files (SFTP, FTP, S3, Azure) that cannot be reached: no connection, or
+     * the login of Exment to it was refused.
+     */
+    public function isFileStorageUnreachable(\Throwable $exception): bool
+    {
+        $ofFiles = false;
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            $ofFiles = $ofFiles || $cause instanceof \League\Flysystem\FilesystemException;
+            if ($cause instanceof \League\Flysystem\PhpseclibV3\UnableToConnectToSftpHost
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToAuthenticate
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToEstablishAuthenticityOfHost
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToLoadPrivateKey
+                || $cause instanceof \League\Flysystem\Ftp\FtpConnectionException
+                || ($ofFiles && $cause instanceof \GuzzleHttp\Exception\ConnectException)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

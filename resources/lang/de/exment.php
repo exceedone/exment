@@ -267,6 +267,7 @@ return [
         'no_answer_of_save' => 'Der Server hat nicht geantwortet. Möglicherweise wurde trotzdem gespeichert. Bevor Sie erneut speichern, warten Sie bitte einen Moment, öffnen Sie dann die Liste oder den Datensatz in einem anderen Tab und prüfen Sie es.',
         'maintenance_of_save' => 'Speichern ist gerade nicht möglich (Wartung). Es wurde nichts gespeichert. Bitte warten Sie einen Moment und speichern Sie dann erneut.',
         'undefined_error' => 'Ein unerwarteter Fehler ist aufgetreten.',
+        'file_storage_unreachable' => 'Der Speicherort der Dateien ist nicht erreichbar. Bitte informieren Sie Ihren Administrator.',
         'table_initializing_header' => 'Tabelle wird vorbereitet',
         'table_initializing' => 'Diese Tabelle wird gerade vorbereitet. Bitte öffnen Sie sie in einigen Sekunden erneut.',
         'table_initializing_reload' => 'Wird in :seconds Sekunden automatisch erneut geöffnet.',

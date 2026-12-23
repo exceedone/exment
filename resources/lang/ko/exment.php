@@ -267,6 +267,7 @@ return [
         'no_answer_of_save' => '서버가 응답하지 않습니다. 저장되었을 수도 있습니다. 다시 저장하기 전에 잠시 기다린 다음, 다른 탭에서 목록이나 해당 데이터를 열어 확인해 주십시오.',
         'maintenance_of_save' => '지금은 점검 중이라 저장할 수 없습니다. 아무것도 저장되지 않았습니다. 잠시 기다린 다음 다시 저장해 주십시오.',
         'undefined_error' => '예기치 않은 오류가 발생했습니다.',
+        'file_storage_unreachable' => '파일 저장 위치에 연결할 수 없습니다. 관리자에게 알려 주세요.',
         'table_initializing_header' => '테이블 준비 중',
         'table_initializing' => '이 테이블은 준비 중입니다. 몇 초 후에 다시 열어 주세요.',
         'table_initializing_reload' => ':seconds초 후에 자동으로 다시 엽니다.',

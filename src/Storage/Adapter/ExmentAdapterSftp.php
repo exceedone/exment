@@ -47,6 +47,6 @@ class ExmentAdapterSftp extends SftpAdapter implements ExmentAdapterInterface
         $mergeFrom = array_get($config, 'mergeFrom');
         $mergeConfig = static::mergeFileConfig('filesystems.disks.sftp', "filesystems.disks.$mergeFrom", $mergeFrom);
         $mergeConfig['driver'] = 'sftp';
-        return $mergeConfig;
+        return static::withNumbers($mergeConfig, ['port', 'timeout', 'maxTries']);
     }
 }

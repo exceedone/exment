@@ -272,6 +272,7 @@ return [
         'no_answer_of_save' => 'サーバーの返事がありません。保存されているかもしれません。もう一度保存する前に、少し待ってから、別のタブで一覧かそのデータを開いて、確かめてください。',
         'maintenance_of_save' => '今はメンテナンス中のため、保存できません。何も保存していません。少し待ってから、もう一度保存してください。',
         'undefined_error' => '予期せぬエラーが発生しました。',
+        'file_storage_unreachable' => 'ファイルの保存先につながりません。管理者に知らせてください。',
         'table_initializing_header' => 'テーブルの準備中',
         'table_initializing' => 'このテーブルは準備中です。数秒後にもう一度開いてください。',
         'table_initializing_reload' => 'あと :seconds 秒で、自動でもう一度開きます。',
