@@ -191,29 +191,34 @@ trait DataImportExportServiceTrait
             return $this->pluginExportAction->execute();
         }
 
-        // a file in the Excel format too large to be made: not started, the list tells why
-        $this->checkExportSize(
-            ($action == 'view_export' && isset($this->viewExportAction)) ? $this->viewExportAction : $this->exportAction,
-            $formatObj
-        );
+        try {
+            // a file in the Excel format too large to be made: not started, the list tells why
+            $this->checkExportSize(
+                ($action == 'view_export' && isset($this->viewExportAction)) ? $this->viewExportAction : $this->exportAction,
+                $formatObj
+            );
 
-        // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
-        // The rows are read while the file is written (exportDatalist), so the file is made inside.
-        $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
-            if ($action == 'view_export' && isset($this->viewExportAction)) {
-                $datalist = $this->exportDatalist($this->viewExportAction);
-            } else {
-                $datalist = $this->exportDatalist($this->exportAction);
-            }
+            // the date and times in the time zone of the site, or of the user when chosen (ISS02835).
+            // The rows are read while the file is written (exportDatalist), so the file is made inside.
+            $files = UserTimezone::runData(request()->get('timezone') === 'user', function () use ($action, $formatObj) {
+                if ($action == 'view_export' && isset($this->viewExportAction)) {
+                    $datalist = $this->exportDatalist($this->viewExportAction);
+                } else {
+                    $datalist = $this->exportDatalist($this->exportAction);
+                }
 
-            return $formatObj
-                ->datalist($datalist)
-                ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
-                ->createFile();
-        });
+                return $formatObj
+                    ->datalist($datalist)
+                    ->filebasename(convert_to_valid_filename($this->exportAction->filebasename()))
+                    ->createFile();
+            });
 
-        /** @phpstan-ignore-next-line  */
-        $formatObj->sendResponse($files);
+            /** @phpstan-ignore-next-line  */
+            $formatObj->sendResponse($files);
+        } finally {
+            // also after a refusal or an exception: the process can go on with other work
+            ExportMemory::end();
+        }
     }
 
     /**
@@ -238,6 +243,9 @@ trait DataImportExportServiceTrait
         if (!in_array($formatObj->getFormat(), ['xlsx', 'excel'], true)) {
             return;
         }
+        if (!($formatObj instanceof SpOut)) {
+            ExportMemory::start();
+        }
         if (!is_object($exportAction) || !method_exists($exportAction, 'estimateSize')) {
             return;
         }
@@ -258,19 +266,31 @@ trait DataImportExportServiceTrait
             return;
         }
 
-        throw new ExportTooLargeException(exmtrans('custom_value.export_xlsx_too_large', [
+        $message = strval(exmtrans('custom_value.export_xlsx_too_large', [
             'rows' => number_format($rows),
             'columns' => number_format($columns),
             'excel_rows' => number_format(ExportTooLargeException::XLSX_MAX_ROWS),
-        ]), $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
+        ]));
+        // how to raise the limit: to who can (an administrator, a command), and only when it is the limit of the site
+        $user = \Exment::user();
+        if ($overCells && $rows <= ExportTooLargeException::XLSX_MAX_ROWS && (is_null($user) || $user->isAdministrator())) {
+            $message .= "\n" . strval(exmtrans('custom_value.export_xlsx_too_large_admin', ['max' => number_format($max)]));
+        }
+
+        throw new ExportTooLargeException($message, $rows, $columns, method_exists($exportAction, 'exportTableName') ? $exportAction->exportTableName() : null, $inMemory ? $max : 0);
     }
 
-    /** the cells of an xlsx export for each MB of the memory limit of PHP (a test server: 10,000 rows x 40 columns in about 390 MB) */
-    public const XLSX_CELLS_PER_MB = 600;
+    /**
+     * The cells of an xlsx export for each MB of the memory limit of PHP: more than the most that can be made, so only
+     * an export that is sure to stop on the limit is refused. What a cell needs depends on the data: measured with
+     * 512M and 1G, 1,250 to 1,800 cells for each MB with numbers and choices, 570 to 680 with texts of 200
+     * characters, 1,650 to 2,000 with most of the columns empty.
+     */
+    public const XLSX_CELLS_PER_MB = 2200;
 
     /**
      * The most cells of an xlsx export made in memory ("exment.export_xlsx_max_cells"; 0: no limit). Not set: from
-     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 614,400 for 1G), no limit when PHP has none.
+     * the memory limit of PHP (XLSX_CELLS_PER_MB for each MB: 2,252,800 for 1G), no limit when PHP has none.
      */
     public static function xlsxMaxCells(): int
     {
@@ -478,36 +498,41 @@ trait DataImportExportServiceTrait
         \Exment::setTimeLimitLong();
         $formatObj = $this->getFormatClass(ExportImportLibrary::PHP_SPREAD_SHEET, true);
 
-        // a file in the Excel format too large to be made: not started (the command prints why)
-        $this->checkExportSize($this->exportAction, $formatObj);
+        try {
+            // a file in the Excel format too large to be made: not started (the command prints why)
+            $this->checkExportSize($this->exportAction, $formatObj);
 
-        $datalist = $this->exportDatalist($this->exportAction);
+            $datalist = $this->exportDatalist($this->exportAction);
 
-        $files = $formatObj
-            ->output_aszip(false)
-            ->background()
-            ->datalist($datalist)
-            ->filebasename($this->filebasename() ?? $this->exportAction->filebasename())
-            ->createFile();
+            $files = $formatObj
+                ->output_aszip(false)
+                ->background()
+                ->datalist($datalist)
+                ->filebasename($this->filebasename() ?? $this->exportAction->filebasename())
+                ->createFile();
 
-        // the rows are read while the file is written: the count is known now
-        $datacount = $this->exportAction->getCount();
+            // the rows are read while the file is written: the count is known now
+            $datacount = $this->exportAction->getCount();
 
-        if ($datacount == 0 && boolval(array_get($options, 'breakIfEmpty', false))) {
+            if ($datacount == 0 && boolval(array_get($options, 'breakIfEmpty', false))) {
+                return [
+                    'status' => 1,
+                    'message' => exmtrans('common.message.notfound'),
+                ];
+            }
+
+            /** @phpstan-ignore-next-line */
+            $formatObj->saveAsFile($options['dirpath'], $files);
+
             return [
-                'status' => 1,
-                'message' => exmtrans('common.message.notfound'),
+                'status' => 0,
+                'message' => exmtrans('command.export.success_message', $options['dirpath']),
+                'dirpath' => $options['dirpath'],
             ];
+        } finally {
+            // also after a refusal or an exception: the process can go on with other work
+            ExportMemory::end();
         }
-
-        /** @phpstan-ignore-next-line */
-        $formatObj->saveAsFile($options['dirpath'], $files);
-
-        return [
-            'status' => 0,
-            'message' => exmtrans('command.export.success_message', $options['dirpath']),
-            'dirpath' => $options['dirpath'],
-        ];
     }
 
     /**

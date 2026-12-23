@@ -5234,6 +5234,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'import_export' => 'Import/Export',
         'export' => 'Export',
         'export_xlsx_too_large' => 'Diese Daten sind zu groß für den Export im Excel-Format (ca. :rows Zeilen × :columns Spalten). Exportieren Sie sie als CSV oder grenzen Sie die Zeilen mit einer Ansicht oder einem Filter ein. Ein Excel-Tabellenblatt fasst höchstens :excel_rows Zeilen.',
+        'export_xlsx_too_large_admin' => 'Für Administratoren: Die Grenze liegt derzeit bei :max Zellen (Zeilen × Spalten). Ändern Sie sie mit EXMENT_EXPORT_XLSX_MAX_CELLS in .env (0: keine Grenze); sie steigt auch mit dem memory_limit von PHP. Auch bei einer höheren Einstellung bricht der Export ab, wenn der Speicher nicht ausreicht.',
+        'export_xlsx_out_of_memory' => 'Der Speicher reichte nicht aus, um die Datei im Excel-Format zu erstellen. Exportieren Sie die Daten als CSV oder grenzen Sie die Zeilen mit einer Ansicht oder einem Filter ein.',
         'default_export' => 'Export (alle System-/benutzerdefinierten Spalten)',
         'export_all_comment' => 'Alle (mit Kommentaren)',
         'view_export' => 'Export (als Ansicht)',
