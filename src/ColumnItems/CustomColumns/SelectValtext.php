@@ -94,6 +94,29 @@ class SelectValtext extends Select
     }
 
     /**
+     * The values of choices that are the label of another choice too (or the same number as its label).
+     *
+     * @param array<int|string, mixed> $options the labels, by the value of the choice
+     * @return array<int|string, int|string> by such a value, the value of the first choice with that label
+     */
+    public static function overlaps(array $options): array
+    {
+        $overlaps = [];
+        foreach (array_keys($options) as $value) {
+            foreach ($options as $key => $label) {
+                // loose, as a save compared them before 8.0.0
+                if (strval($value) == strval($label)) {
+                    if (strval($key) !== strval($value)) {
+                        $overlaps[$value] = $key;
+                    }
+                    break;
+                }
+            }
+        }
+        return $overlaps;
+    }
+
+    /**
      * @param int|float|string|bool $value
      * @param array<int|string, mixed> $options
      */

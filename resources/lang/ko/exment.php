@@ -3207,6 +3207,7 @@ IP 주소: :ip
         'error' => [
             'select_valtext_notkeyvalue' => '%s행: 값과 표시명이 설정되지 않았습니다. 예시에 따라 값과 표시명을 모두 설정하십시오.',
             'select_valtext_notkey' => '%s행: 값을 비워 둘 수 없습니다.',
+            'select_valtext_overlap' => '선택지를 저장했지만, 다른 선택지의 값과 같은 표시명이 있습니다(%s). 가져오기 등에서는 먼저 값으로 읽습니다. 혼동을 피하려면 표시명을 바꾸는 것이 좋습니다.',
             'select_valtext_toocomma' => '%s행: 쉼표가 너무 많습니다. 값과 표시명을 확인하십시오.',
         ],
     ],

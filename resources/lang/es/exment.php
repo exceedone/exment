@@ -3207,6 +3207,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'error' => [
             'select_valtext_notkeyvalue' => 'Línea %s: no se han establecido el valor ni la etiqueta. Siga el ejemplo y establezca tanto el valor como la etiqueta.',
             'select_valtext_notkey' => 'Línea %s: el valor no puede estar vacío.',
+            'select_valtext_overlap' => 'Las opciones se han guardado, pero algunas etiquetas son iguales al valor de otra opción (%s). Una importación, por ejemplo, lee ese texto primero como valor. Cambiar esas etiquetas evita confusiones.',
             'select_valtext_toocomma' => 'Línea %s: hay demasiadas comas. Revise los valores y las etiquetas.',
         ],
     ],

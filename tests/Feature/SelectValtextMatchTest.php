@@ -304,6 +304,36 @@ class SelectValtextMatchTest extends ApiTestBase
         }
     }
 
+    public function testTheOverlapsOfTheChoices(): void
+    {
+        $this->assertSame([], SelectValtext::overlaps(['a' => 'A', 'b' => 'B', '1' => '1']));
+        $this->assertEquals(['2' => '1', '3' => '2'], SelectValtext::overlaps(['1' => '2', '2' => '3', '3' => '4']));
+        $this->assertEquals(['1' => 'a'], SelectValtext::overlaps(['a' => '01', '1' => 'x']));
+    }
+
+    /** The column settings: the choices are saved, and a warning names the values that are a label too. */
+    public function testTheSettingsWarn(): void
+    {
+        // a table with fewer indexes: one with more than 20 is refused by the settings
+        $column = CustomColumn::getEloquent('select_valtext', TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+
+        foreach (["1,2\r\n2,3" => '2', "1,x\r\n2,y" => null] as $items => $named) {
+            session()->forget('warning');
+            $options = array_merge($column->options, ['select_item_valtext' => $items]);
+            $this->put(admin_url('column/' . TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS . "/{$column->id}"), ['column_view_name' => $column->column_view_name, 'options' => $options])->assertSessionHasNoErrors();
+            System::clearCache();
+            $this->assertSame($items, CustomColumn::query()->where('id', $column->id)->firstOrFail()->getOption('select_item_valtext'), 'saved');
+            $warning = strval(json_encode(session('warning'), JSON_UNESCAPED_UNICODE));
+            if (is_null($named)) {
+                $this->assertSame('null', $warning);
+            } else {
+                $this->assertStringContainsString(exmtrans('custom_column.error.select_valtext_overlap', $named), $warning);
+            }
+        }
+    }
+
     public function testTheRuleRefusesWhatTheSaveCannotPlace(): void
     {
         $rule = new SelectValTextRule(['a' => '01', 'b' => '1.0', 'c' => '02']);

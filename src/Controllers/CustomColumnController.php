@@ -22,6 +22,7 @@ use Exceedone\Exment\Model\CustomViewColumn;
 use Exceedone\Exment\Model\CellStylePreset;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Form\Tools;
+use Exceedone\Exment\ColumnItems\CustomColumns\SelectValtext;
 use Exceedone\Exment\Enums\MultisettingType;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
@@ -533,6 +534,11 @@ class CustomColumnController extends AdminControllerTableBase
         $form->saved(function (Form $form) use ($wasEncrypted) {
             $model = $form->model();
             $this->addColumnAfterSaved($model);
+            // a warning only: the choices are saved
+            if ($model instanceof CustomColumn && $model->column_type == ColumnType::SELECT_VALTEXT
+                && count($overlaps = SelectValtext::overlaps($model->createSelectOptions())) > 0) {
+                admin_warning(exmtrans('custom_column.options.select_item'), exmtrans('custom_column.error.select_valtext_overlap', implode(exmtrans('common.separate_word'), array_keys($overlaps))));
+            }
             if ($model instanceof CustomColumn && EncryptedColumns::isEncrypted($model) !== $wasEncrypted) {
                 EncryptColumnJob::dispatch($model->id, !$wasEncrypted);
                 // who said a copy of the key is kept apart, and when (ISS03002, the security check)
