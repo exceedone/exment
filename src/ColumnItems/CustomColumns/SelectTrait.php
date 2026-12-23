@@ -22,15 +22,9 @@ trait SelectTrait
     /** Under the switch "allow multiple select": not turned off once records have values, and where the manual says what to do. */
     protected function multipleToSingleHelp(): string
     {
-        return ' ' . exmtrans('custom_column.help.multiple_to_single')
-            . exmtrans('common.help.more_help_here', static::manualOfSeveralToOne());
-    }
-
-    /** The heading has a mark of its own, which stays when its text changes: not the "?id=" of getManualUrl() with the text. */
-    private static function manualOfSeveralToOne(): string
-    {
-        $base = explode('#', strval(config('exment.manual_url')))[0];
-        return rtrim($base, '/') . (config('app.locale') == 'ja' ? '/ja' : '') . '/column.html#several-to-one';
+        // the heading has a mark of its own, which stays when its text changes: not the "?id=" of getManualUrl() with the text
+        $manual = rtrim(explode('#', strval(config('exment.manual_url')))[0], '/') . (config('app.locale') == 'ja' ? '/ja' : '') . '/column.html#several-to-one';
+        return ' ' . exmtrans('custom_column.help.multiple_to_single') . exmtrans('common.help.more_help_here', $manual);
     }
 
     /**
