@@ -503,6 +503,16 @@ class UserApiKeys
     }
 
     /**
+     * Whether the login user of the request uses a key limited to some tables (an OAuth token, or a key
+     * without tables: no).
+     */
+    public static function limitsTables(LoginUser $user): bool
+    {
+        $token = $user->token();
+        return $token instanceof UserApiKeyToken && isset($token->key()->tables);
+    }
+
+    /**
      * Stop a key at once.
      */
     public static function revoke(UserApiKey $key, ?int $byUserId = null): void
