@@ -154,6 +154,36 @@ class StorageWideCharactersTest extends FeatureTestBase
         $this->assertSame(count(self::ROWS) - 1, DB::table($from)->count());
     }
 
+    /**
+     * A subquery that gives the index column under its own name and has no `value`: the condition on it is the one of Laravel.
+     */
+    #[DataProvider('kinds')]
+    public function testASubqueryThatHasNoValue(string $kind): void
+    {
+        $table = $this->rows($kind);
+        $from = getDBTableName($table);
+        $key = $this->column($table, 'name')->getQueryKey();
+        $inner = DB::table($from)->select(["$from.id", "$from.$key"]);
+        $first = DB::table($from)->min('id');
+        $queries = [
+            // also under the name of the table itself
+            'from' => fn (string $k) => DB::query()->fromSub(clone $inner, 'sub')->where($k, 'q?'),
+            'from, the name of the table' => fn (string $k) => DB::query()->fromSub(clone $inner, $from)->where($k, 'q?'),
+            'in a closure' => fn (string $k) => DB::query()->fromSub(clone $inner, 'sub')->where(fn ($q) => $q->where($k, 'q?')->orWhereIn($k, ['q?', 'Abc'])),
+            'an expression' => fn (string $k) => DB::query()->from(DB::raw("(select id, `$key` from `$from`) as sub"))->where($k, 'q?'),
+        ];
+        foreach ($queries as $what => $query) {
+            foreach ([$key, ($what === 'from, the name of the table' ? $from : 'sub') . ".$key"] as $k) {
+                $this->assertStringNotContainsString('collate', $query($k)->toSql(), "$what: $k");
+                $this->assertContainsEquals($first + 9, $query($k)->pluck('id')->all(), "$what: $k");
+            }
+        }
+        $joined = DB::table('users as u0')->joinSub(clone $inner, 'sub', fn ($join) => $join->whereRaw('1 = 1'));
+        foreach ([$key, "sub.$key"] as $k) {
+            $this->assertStringNotContainsString('collate', (clone $joined)->where($k, 'q?')->toSql(), "a joined subquery: $k");
+        }
+    }
+
     #[DataProvider('kinds')]
     public function testAListOfChoices(string $kind): void
     {

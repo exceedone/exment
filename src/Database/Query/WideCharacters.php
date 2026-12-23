@@ -250,6 +250,9 @@ final class WideCharacters
             return null;
         }
         $table = str_replace('`', '', $m[1]);
+        if ($table !== '' && $query !== null && static::isSubquery($query, $table)) {
+            return null;
+        }
         $table = $table === '' ? '' : $table . '.';
         $typed = $grammar->wrap($table . PhysicalNaming::stagingColumn($column));
         if ($m[2] === PhysicalNaming::STAGING_PREFIX) {
@@ -277,19 +280,39 @@ final class WideCharacters
         if ($query === null) {
             return null;
         }
-        $tables = [$query instanceof \Illuminate\Database\Query\JoinClause ? $query->table : null, $query->from];
-        foreach ($query->joins ?? [] as $join) {
-            $tables[] = $join->table;
-        }
-        foreach ($tables as $table) {
-            if ($table instanceof \Illuminate\Contracts\Database\Query\Expression) {
-                $table = $table->getValue($query->getGrammar());
-            }
-            if (is_string($table) && preg_match('/^(\S+?)(?:\s+as\s+(\S+))?(?:\s+use index\b.*)?$/i', str_replace('`', '', $table), $m) === 1 && $m[1] === $dbTableName) {
+        foreach (static::tablesOf($query) as $table) {
+            if (preg_match('/^(\S+?)(?:\s+as\s+(\S+))?(?:\s+use index\b.*)?$/i', $table, $m) === 1 && $m[1] === $dbTableName) {
                 return (($m[2] ?? '') !== '' ? $m[2] : $m[1]) . '.';
             }
         }
         return null;
+    }
+
+    /** Whether a name is the one a query gives to a subquery (fromSub, joinSub): it has the columns selected in it, not `value`. */
+    private static function isSubquery(Builder $query, string $name): bool
+    {
+        foreach (static::tablesOf($query) as $table) {
+            if (str_starts_with($table, '(') && str_ends_with(strtolower($table), ' as ' . strtolower($name))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * What a query reads from, as it is written, without the quotes: its "from", its joins, the table of a join being written.
+     *
+     * @return array<int, string>
+     */
+    private static function tablesOf(Builder $query): array
+    {
+        $tables = [$query instanceof \Illuminate\Database\Query\JoinClause ? $query->table : null, $query->from];
+        foreach ($query->joins ?? [] as $join) {
+            $tables[] = $join->table;
+        }
+        $grammar = $query->getGrammar();
+        $written = array_map(fn ($table) => $table instanceof \Illuminate\Contracts\Database\Query\Expression ? $table->getValue($grammar) : $table, $tables);
+        return array_map(fn ($table) => trim(str_replace('`', '', $table)), array_values(array_filter($written, 'is_string')));
     }
 
     /**
