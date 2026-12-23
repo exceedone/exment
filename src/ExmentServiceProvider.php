@@ -485,6 +485,14 @@ class ExmentServiceProvider extends ServiceProvider
         Services\Site\RoutePrefixes::warnIfWrong();
         $this->bootSchedule();
         $this->bootMeilisearch();
+        // a transaction ended: the locks of its tables too (StorageWriteGate::holding). Also when a new one
+        // begins: the callbacks after a commit run before its event, and a commit that fails has none
+        \Illuminate\Support\Facades\Event::listen([\Illuminate\Database\Events\TransactionBeginning::class, \Illuminate\Database\Events\TransactionCommitted::class, \Illuminate\Database\Events\TransactionRolledBack::class], function ($event) {
+            $level = $event->connection->transactionLevel();
+            if ($event instanceof \Illuminate\Database\Events\TransactionRolledBack || $level === ($event instanceof \Illuminate\Database\Events\TransactionBeginning ? 1 : 0)) {
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::forgetLocks();
+            }
+        });
         // when the user signed in to the pages (SSO too): a user of SSO makes an API key only soon after
         // "php artisan cache:clear" keeps the restart signal of the queue (ISS02908)
         \Illuminate\Support\Facades\Event::listen('cache:clearing', function () {

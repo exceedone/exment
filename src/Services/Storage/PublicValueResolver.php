@@ -55,7 +55,7 @@ final class PublicValueResolver
             return $json;
         }
 
-        $attributes = $model->getAttributes();
+        $attributes = $model->storedAttributes();
         $columns = $plan['typed'];
         $loaded = array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $attributes);
         foreach ($columns as $c) {
@@ -65,7 +65,11 @@ final class PublicValueResolver
             if ($storage->hasCompleteShadow()) {
                 return $json;
             }
-            throw new \Exceedone\Exment\Exceptions\StorageConversionException('public value refused: typed columns not selected and no complete JSON shadow', []);
+            if (!array_key_exists('value', $attributes)) {
+                // `value` was not asked for (select('id')): none, as on a JSON table
+                return $json;
+            }
+            throw static::notSelected($model);
         }
         return static::assemble($columns, $json, $attributes);
     }
@@ -457,5 +461,15 @@ final class PublicValueResolver
             }
         }
         return $out;
+    }
+
+    /** A row was read without the columns its values are in. */
+    public static function notSelected(CustomValue $model): \Exceedone\Exment\Exceptions\StorageConversionException
+    {
+        $table = strval($model->custom_table?->table_name);
+        return new \Exceedone\Exment\Exceptions\StorageConversionException(
+            'public value refused: ' . strval(exmtrans('storage_conversion.message_value_not_selected', ['table' => $table])),
+            ['table' => $table]
+        );
     }
 }

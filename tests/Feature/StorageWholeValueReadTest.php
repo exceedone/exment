@@ -220,9 +220,10 @@ class StorageWholeValueReadTest extends FeatureTestBase
         // a column added while the plugin runs
         $name = $this->asPlugin('\DB::table($db)->first(); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->string("zz_added")->nullable()); $r = array_key_exists("zz_added", (array)\DB::table($db)->first()); \Illuminate\Support\Facades\Schema::table($db, fn ($t) => $t->dropColumn("zz_added")); return $r;', $db);
         $this->assertTrue($name);
-        // Exment itself, a model, a subquery and an "insert ... select": as before
+        // Exment itself, the attributes of a model in its code (a plugin sees the ones of Exment 7), a subquery and an "insert ... select": as before
         $this->assertArrayHasKey($pcol, (array)DB::table($db)->first());
-        $this->assertArrayHasKey($pcol, $this->asPlugin('return \Exceedone\Exment\Model\CustomTable::getEloquent("' . $tables['only']->table_name . '")->getValueModel()->query()->first()->getAttributes();', $db));
+        $this->assertArrayHasKey($pcol, $tables['only']->getValueModel()->query()->findOrFail(1)->getAttributes());
+        $this->assertArrayNotHasKey($pcol, $this->asPlugin('return \Exceedone\Exment\Model\CustomTable::getEloquent("' . $tables['only']->table_name . '")->getValueModel()->query()->first()->getAttributes();', $db));
         $this->assertSame(1, $this->asPlugin('return \DB::query()->fromSub(\DB::table($db)->select("*"), "s")->where("' . $pcol . '", "back")->where("id", 1)->count();', $db));
     }
 
@@ -368,6 +369,67 @@ class StorageWholeValueReadTest extends FeatureTestBase
                     $row->setValue('empty', $how)->save();
                 }
             }
+        }
+    }
+
+    /** `value` alone, through the model: the typed columns are read with it, and not shown. */
+    public function testAModelReadsTheValueAlone(): void
+    {
+        $pick = 'function ($v) { $v = array_filter((array)$v, fn ($x) => $x !== null); ksort($v); return $v; }';
+        $reads = [
+            'pluck' => '$m->newQuery()->orderBy("id")->pluck("value")->map($p)->all()',
+            'pluck with a key' => '$m->newQuery()->orderBy("id")->pluck("value", "id")->map($p)->all()',
+            'pluck, by another column' => '$m->newQuery()->orderBy("id")->pluck("value", "suuid")->map($p)->all()',
+            'pluck, the table in front' => '$m->newQuery()->orderBy("id")->pluck("$db.value")->map($p)->all()',
+            'find' => '$p($m->newQuery()->select(["id", "value"])->find(1)->value)',
+            'find of columns' => '$p($m->newQuery()->find(1, ["id", "value"])->value)',
+            'first' => '$p($m->newQuery()->where("id", 1)->first(["value"])->value)',
+            'value()' => '$p($m->newQuery()->where("id", 1)->value("value"))',
+            'get' => '$m->newQuery()->orderBy("id")->get(["id", "value"])->map(fn ($r) => [$r->id, $p($r->value), $r->getValue("code")])->all()',
+            'the table in front' => '$m->newQuery()->orderBy("$db.id")->get(["$db.id", "$db.value"])->map(fn ($r) => $p($r->value))->all()',
+            'join' => '$m->newQuery()->join("$db as b", "b.id", "=", "$db.id")->orderBy("$db.id")->get(["$db.id", "$db.value"])->map(fn ($r) => $p($r->value))->all()',
+            'alias' => '$m->newQuery()->from("$db as t")->withoutGlobalScopes()->orderBy("t.id")->get(["t.id", "t.value"])->map(fn ($r) => $p($r->value))->all()',
+            'cursor' => 'collect(iterator_to_array($m->newQuery()->select("id", "value")->orderBy("id")->cursor()))->map(fn ($r) => $p($r->value))->all()',
+            'lazy' => '$m->newQuery()->select("id", "value")->orderBy("id")->lazy(2)->map(fn ($r) => $p($r->value))->all()',
+            'chunk' => '(function () use ($m, $p) { $o = []; $m->newQuery()->select("id", "value")->orderBy("id")->chunk(1, function ($rows) use (&$o, $p) { foreach ($rows as $r) { $o[] = $p($r->value); } }); return $o; })()',
+            'paginate' => 'collect($m->newQuery()->orderBy("id")->paginate(2, ["id", "value"])->items())->map(fn ($r) => $p($r->value))->all()',
+            'toArray()' => 'array_keys($m->newQuery()->select("id", "value")->find(1)->toArray())',
+            'getAttributes()' => '(function () use ($m, $p) { $o = []; foreach ([["*"], ["id", "value"]] as $c) { $a = $m->newQuery()->select($c)->find(1)->getAttributes(); $o[] = [$p(json_decode($a["value"], true)), array_filter(array_keys($a), fn ($n) => str_starts_with($n, "pcol_") || $n === "value_original")]; } return $o; })()',
+            'refresh()' => '(function () use ($m, $p) { $r = $m->newQuery()->find(1); $r->refresh(); return $p($r->value); })()',
+            'json_encode' => '$p(json_decode(json_encode($m->newQuery()->select("id", "value")->find(1)), true)["value"])',
+            'id alone' => '[$m->newQuery()->select("id")->find(1)->value, $m->newQuery()->find(1, ["id"])->toArray()]',
+            'saved again' => '(function () use ($m, $p) { $r = $m->newQuery()->select("id", "value")->find(1); $r->setValue("code", "by itself")->save(); return $p($m->newQuery()->find(1)->value); })()',
+        ];
+        /** @var array<string, array<string, mixed>> $answers */
+        $answers = [];
+        foreach ($this->tables() as $kind => $table) {
+            foreach ($reads as $label => $body) {
+                DB::beginTransaction();
+                $answers[$kind][$label] = $this->asPlugin("\$p = $pick; \$m = \\Exceedone\\Exment\\Model\\CustomTable::getEloquent('{$table->table_name}')->getValueModel(); return $body;", getDBTableName($table));
+                DB::rollBack();
+            }
+        }
+        foreach ($reads as $label => $body) {
+            $this->assertNotEmpty($answers['json'][$label], $label);
+            foreach (['copy', 'only'] as $kind) {
+                $this->assertEquals($answers['json'][$label], $answers[$kind][$label], "$label ($kind)");
+            }
+        }
+        // read without its values, given one and saved: refused where the others would go
+        $only = $this->tables()['only'];
+        $row = $only->getValueModel()->newQuery()->select('id')->find(1);
+        try {
+            $row->setValue('code', 'x')->save();
+            $this->fail('saved');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString($only->table_name, $ex->getMessage());
+        }
+        // where the columns cannot be added: said, with the way out
+        try {
+            $this->tables()['only']->getValueModel()->newQuery()->distinct()->first(['id', 'value'])->value;
+            $this->fail('distinct');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString("select('id', 'value->", $ex->getMessage());
         }
     }
 }
