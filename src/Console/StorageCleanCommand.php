@@ -48,9 +48,10 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it);
  *  5. a snapshot after, compared row by row with the one before. Reported with exit code 1: the rows whose values were
  *     there before and are empty now (a process that knew the table as it was before can empty them; a user can too, so:
- *     to be looked at), the rows with a value in the JSON alone, which the screens do not show, and rows the API and the
- *     export read otherwise although their values are the same. Rows that others changed, added or deleted meanwhile are
- *     their work: counted, the first ids listed, exit code 0 - to go back would lose them.
+ *     to be looked at), the rows with a value in the JSON alone, which the screens do not show, the rows with another value
+ *     and no save since the start (updated_at: nothing of this command writes it), and rows the API and the export read
+ *     otherwise although their values are the same. Rows that others changed, added or deleted meanwhile are their work:
+ *     counted, the first ids listed, exit code 0 - to go back would lose them.
  * All ids to be looked at are in a file in storage/logs (no values); its path is in the summary and in the log.
  * Before it starts it asks whether a backup was taken and imports, scripts and queue workers are stopped. With --yes
  * (that is the answer, nothing else) or --force nothing is asked: the same is printed. Without a terminal (cron, a job) and
@@ -302,6 +303,9 @@ class StorageCleanCommand extends Command
             }
         }
 
+        // before the first row is read, and in the clock updated_at is written with (now(), the time zone of the site, whole
+        // seconds). A web server whose clock is behind gives a save an older time: reported then, rather than kept quiet
+        $began = now()->startOfSecond()->format('Y-m-d H:i:s');
         $rowsBefore = new RowSnapshot($table->custom_columns_cache->pluck('column_name')->map(fn ($name) => strval($name))->all());
         $modelBefore = $rowsBefore->again();
         $before = static::snapshot($table, $rowsBefore, $modelBefore);
@@ -395,11 +399,17 @@ class StorageCleanCommand extends Command
         $this->printSnapshot('after', $after);
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after,
             'differences' => static::compare($before, $after), 'changed' => count($found['changed']), 'added' => count($found['added']), 'deleted' => count($found['deleted']),
-            'emptied' => count($found['emptied']), 'read_otherwise' => array_slice($otherwise, 0, self::LISTED_CELLS)]);
+            'emptied' => count($found['emptied']), 'began' => $began, 'read_otherwise' => array_slice($otherwise, 0, self::LISTED_CELLS)]);
         $emptiedAt = $this->printRows($table, 'storage_conversion.clean_emptied', $found['emptied'], 'emptied');
         // on the way back the JSON is meant to hold them
         $jsonOnly = $rehydrate ? [] : $jsonOnly;
         $jsonOnlyAt = $this->printRows($table, 'storage_conversion.clean_json_only', $jsonOnly, 'json_only');
+
+        // another value, and no save: a fault of this command, or a write around Exment
+        $silent = self::notSavedSince($table, array_merge($found['changed'], $found['deleted']), $began);
+        $silentAt = $this->printRows($table, 'storage_conversion.clean_changed_silently', array_fill_keys($silent, []), 'changed');
+        $found['changed'] = array_values(array_diff($found['changed'], $silent));
+        $found['deleted'] = array_values(array_diff($found['deleted'], $silent));
 
         $saved = count($found['changed']) + count($found['added']) + count($found['deleted']);
         if ($saved > 0) {
@@ -414,6 +424,9 @@ class StorageCleanCommand extends Command
         }
         if (count($jsonOnly) > 0) {
             $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them).' . $jsonOnlyAt;
+        }
+        if (count($silent) > 0) {
+            $reasons[] = count($silent) . ' row(s) have other values than before, and their updated_at is older (listed above, please check them).' . $silentAt;
         }
         if (count($otherwise) > 0) {
             $reasons[] = 'the API and the export read these rows otherwise than before although their values are the same: ' . self::ids($otherwise);
@@ -740,7 +753,27 @@ class StorageCleanCommand extends Command
     private static function readOtherwise(RowSnapshot $before, RowSnapshot $after, array $touched): array
     {
         $model = $before->compare($after);
-        return array_values(array_diff(array_merge($model['changed'], array_keys($model['emptied'])), $touched));
+        // deleted: in the table, and not returned by the model any more
+        return array_values(array_diff(array_merge($model['changed'], $model['deleted'], array_keys($model['emptied'])), $touched));
+    }
+
+    /**
+     * The rows of these that are in the table and were not saved since: an older updated_at, or none.
+     *
+     * @param array<int, int> $ids
+     * @return array<int, int>
+     */
+    private static function notSavedSince(CustomTable $table, array $ids, string $began): array
+    {
+        $silent = [];
+        foreach (array_chunk($ids, 1000) as $chunk) {
+            foreach (DB::table(getDBTableName($table))->whereIn('id', $chunk)->orderBy('id')->pluck('updated_at', 'id') as $id => $savedAt) {
+                if ($savedAt === null || strval($savedAt) < $began) {
+                    $silent[] = intval($id);
+                }
+            }
+        }
+        return $silent;
     }
 
     /**
@@ -769,7 +802,7 @@ class StorageCleanCommand extends Command
         $listed = array_slice($rows, 0, self::LISTED_CELLS, true);
         $saved = DB::table(getDBTableName($table))->whereIn('id', array_keys($listed))->pluck('updated_at', 'id');
         foreach ($listed as $id => $columns) {
-            $this->line("    id {$id}: " . implode(', ', $columns) . ' (updated_at ' . strval($saved[$id] ?? '-') . ')');
+            $this->line("    id {$id}" . (count($columns) > 0 ? ': ' . implode(', ', $columns) : '') . ' (updated_at ' . strval($saved[$id] ?? '-') . ')');
         }
         if (count($rows) > count($listed)) {
             $this->line('    ... ' . (count($rows) - count($listed)) . ' more');

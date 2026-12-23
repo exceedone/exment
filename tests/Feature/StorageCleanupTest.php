@@ -723,13 +723,15 @@ class StorageCleanupTest extends ApiTestBase
             DB::statement("update `{$db}` set `value` = json_set(`value`, '$.text', 'around Exment') where `id` = ?", [$ids[2]]);
             DB::table($db)->where('id', $ids[3])->update([$pcol => 'another value']);
         });
+        $this->savedLongAgo($table);
         $this->assertSame(1, $this->clean($table->table_name), $this->commandOutput);
         $this->assertTrue($done);
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_emptied', ['count' => 1]), $this->commandOutput);
         $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_json_only', ['count' => 1]), $this->commandOutput);
         $this->assertStringContainsString("id {$ids[2]}: text (updated_at", $this->commandOutput);
-        $this->assertStringNotContainsString("id {$ids[3]}: ", $this->commandOutput, 'a value changed by somebody is not empty');
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_changed_silently', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[3]} (updated_at 2020-01-02 03:04:05)", $this->commandOutput, 'another value, and nobody saved it');
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_after'), $this->commandOutput);
     }
 
@@ -739,6 +741,54 @@ class StorageCleanupTest extends ApiTestBase
             unlink($file);
         }
         parent::tearDown();
+    }
+
+    /** The rows as they are after years: the time of the save is not the time of the test. */
+    private function savedLongAgo(CustomTable $table): void
+    {
+        DB::table(getDBTableName($table))->update(['updated_at' => '2020-01-02 03:04:05']);
+    }
+
+    /** Another value in the typed column and no save: not the work of a user, alone and together with one. */
+    public function testAValueChangedWithoutASaveIsReported(): void
+    {
+        foreach ([false, true] as $together) {
+            $table = $this->physicalTable('hyb_cls_');
+            $ids = $this->seedRows($table);
+            $this->savedLongAgo($table);
+            DB::table(getDBTableName($table))->where('id', $ids[2])->update(['updated_at' => null]);
+            $name = $table->table_name;
+            $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+            $this->whileItRuns(function () use ($name, $ids, $pcol, $together) {
+                DB::table(getDBTableName(CustomTable::getEloquent($name)))->whereIn('id', [$ids[1], $ids[2]])->update([$pcol => 'cut']);
+                if ($together) {
+                    getModelName(CustomTable::getEloquent($name))::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+                }
+            });
+            $this->assertSame(1, $this->clean($name), $this->commandOutput);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_changed_silently', ['count' => 2]), $this->commandOutput);
+            $this->assertStringContainsString("id {$ids[1]} (updated_at 2020-01-02 03:04:05)", $this->commandOutput);
+            $this->assertStringContainsString("id {$ids[2]} (updated_at -)", $this->commandOutput);
+            $this->assertStringContainsString('_changed.csv', $this->commandOutput);
+            $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
+            $listed = exmtrans('storage_conversion.clean_saved_ids', ['ids' => strval($ids[0])]);
+            $this->assertSame($together, str_contains($this->commandOutput, $listed), $this->commandOutput);
+        }
+    }
+
+    /** The time of the last save is how a save is told from a fault: the command never writes it. */
+    public function testTheTimeOfTheLastSaveStays(): void
+    {
+        $table = $this->physicalTable('hyb_clt_');
+        $this->seedRows($table);
+        $this->savedLongAgo($table);
+        $times = fn () => DB::table(getDBTableName($table))->distinct()->pluck('updated_at')->all();
+        $was = $times();
+        $this->assertCount(1, $was);
+        $this->assertSame(0, $this->clean($table->table_name, ['--repair' => true]), $this->commandOutput);
+        $this->assertSame($was, $times());
+        $this->assertSame(0, $this->clean($table->table_name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame($was, $times());
     }
 
     /** What $write does while the command runs, once, just before the table is marked as cleaned. */
@@ -836,6 +886,7 @@ class StorageCleanupTest extends ApiTestBase
         foreach ($saves as $what => [$changed, $added, $deleted, $save]) {
             $table = $this->physicalTable('hyb_clo_');
             $ids = $this->seedRows($table);
+            $this->savedLongAgo($table);
             $name = $table->table_name;
             $this->whileItRuns(fn () => $save(getModelName(CustomTable::getEloquent($name)), $ids));
             $this->assertSame(0, $this->clean($name), $what . $this->commandOutput);
