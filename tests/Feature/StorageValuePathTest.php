@@ -798,6 +798,12 @@ class StorageValuePathTest extends FeatureTestBase
                 $table->getValueModel()->query()->find($id)->setValue('code', 'saved')->save();
                 $this->assertEquals($expected + ['code' => 'saved'], $shown($id));
             }
+            // without `value`: the JSON copy is made of them
+            $id = $insert([$pcol('qty') => '12', $pcol('text') => 'typed']);
+            $this->assertEquals(['qty' => '12', 'text' => 'typed'], $shown($id), $kind);
+            $this->assertEquals($kind === 'copy' ? ['qty' => '12', 'text' => 'typed'] : [], array_filter($json($id)), $kind);
+            $table->getValueModel()->query()->find($id)->setValue('code', 'saved')->save();
+            $this->assertEquals(['qty' => '12', 'text' => 'typed', 'code' => 'saved'], $shown($id));
             // two rows at once, one with the column and one with a null
             DB::table($db)->insert([
                 ['suuid' => 'zzn1' . $kind, 'value' => '{"text":"a"}', $pcol('qty') => 5] + $now,

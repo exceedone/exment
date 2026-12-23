@@ -64,6 +64,36 @@ final class WholeValueRead
     }
 
     /**
+     * The columns of the query of a model that names `value` (`select(['id', 'value'])`) on a table without the copy: with
+     * the typed columns and value_original the model makes its value of. Null: nothing to add. They are not shown in
+     * toArray() (CustomValue).
+     *
+     * @return array<int, mixed>|null
+     */
+    public static function columnsOfModel(Builder $query): ?array
+    {
+        if (!is_string($query->from) || !str_starts_with($query->from, 'exm__') || $query->columns === null || $query->distinct !== false
+            || !is_null($query->aggregate) || !empty($query->groups) || !empty($query->unions)) {
+            return null;
+        }
+        $names = preg_split('/\s+(?:as\s+)?/i', trim($query->from)) ?: [$query->from];
+        $from = $names[1] ?? $names[0];
+        $named = false;
+        foreach ($query->columns as $column) {
+            if (!is_string($column)) {
+                continue;
+            }
+            $name = str_replace('`', '', $column);
+            if ($name === PhysicalNaming::VALUE_ORIGINAL || $name === "$from." . PhysicalNaming::VALUE_ORIGINAL || $name === '*' || $name === "$from.*") {
+                return null;
+            }
+            $named = $named || $name === 'value' || $name === "$from.value" || $name === "$names[0].value";
+        }
+        $typed = $named ? ShadowlessQuery::valueSelectColumns(ValuePath::tableIn($query, null), $from) : [];
+        return count($typed) === 0 ? null : array_merge($query->columns, $typed);
+    }
+
+    /**
      * The columns of a `*` as Exment 7 has them: by name, without the typed columns and value_original (the values are in
      * `value`; named in a select they are given as any other). They made a row about 1.7 times as large.
      *
