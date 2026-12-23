@@ -398,6 +398,10 @@ var Exment;
             if (hasValue(_a.$noAnswer) && _a.$noAnswer.is(':visible')) {
                 return;
             }
+            if (hasValue(_a.$told)) {
+                toastr.clear(_a.$told, { force: true });
+                _a.$told = null;
+            }
             // it stays until it is closed, not longer than the page
             $(document).off('pjax:start.exment_calc').on('pjax:start.exment_calc', _a.closeNoAnswer);
             _a.$noAnswer = toastr.error(_a.noAnswer, '', { timeOut: 0, extendedTimeOut: 0, closeButton: true });
@@ -490,7 +494,9 @@ var Exment;
                 if (_a.leavesOldNumber()) {
                     _a.toldForm = form;
                     _a.toldAt = Exment.WebApi.tracked;
-                    toastr.warning(_a.notEnded, '', { timeOut: 10000 });
+                    // in place of the message of tellNoAnswer(): this one says what saving does now
+                    _a.closeNoAnswer();
+                    _a.$told = toastr.warning(_a.notEnded, '', { timeOut: 10000 });
                     return;
                 }
                 _a.sendingForm = form;
@@ -616,5 +622,7 @@ var Exment;
     /** What is shown when a record could not be read, and the message shown now. */
     CalcEvent.noAnswer = '';
     CalcEvent.$noAnswer = null;
+    /** The message of holdSubmit() shown last. Only one of the two is on the page. */
+    CalcEvent.$told = null;
     Exment.CalcEvent = CalcEvent;
 })(Exment || (Exment = {}));

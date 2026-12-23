@@ -528,6 +528,9 @@ namespace Exment {
         private static noAnswer = '';
         private static $noAnswer: JQuery = null;
 
+        /** The message of holdSubmit() shown last. Only one of the two is on the page. */
+        private static $told: JQuery = null;
+
         /**
          * The record a formula reads could not be read (the server ended with an error, the connection): the field keeps the
          * number it had, and so does everything that was typed. The user is told once, until a calculation succeeds or
@@ -545,6 +548,10 @@ namespace Exment {
             }
             if (hasValue(CalcEvent.$noAnswer) && CalcEvent.$noAnswer.is(':visible')) {
                 return;
+            }
+            if (hasValue(CalcEvent.$told)) {
+                toastr.clear(CalcEvent.$told, { force: true });
+                CalcEvent.$told = null;
             }
             // it stays until it is closed, not longer than the page
             $(document).off('pjax:start.exment_calc').on('pjax:start.exment_calc', CalcEvent.closeNoAnswer);
@@ -643,7 +650,9 @@ namespace Exment {
                 if (CalcEvent.leavesOldNumber()) {
                     CalcEvent.toldForm = form;
                     CalcEvent.toldAt = WebApi.tracked;
-                    toastr.warning(CalcEvent.notEnded, '', { timeOut: 10000 });
+                    // in place of the message of tellNoAnswer(): this one says what saving does now
+                    CalcEvent.closeNoAnswer();
+                    CalcEvent.$told = toastr.warning(CalcEvent.notEnded, '', { timeOut: 10000 });
                     return;
                 }
                 CalcEvent.sendingForm = form;

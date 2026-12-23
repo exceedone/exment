@@ -200,7 +200,12 @@ test('a record that is not answered: said once, what was typed stays, and it goe
                 shown.push(text);
                 return p.$('<div class="toast-shown">').appendTo('body');
             };
+            p.window.toastr.warning = (text) => {
+                p.told.push(text);
+                return p.$('<div class="toast-shown toast-save">').appendTo('body');
+            };
             p.window.toastr.clear = ($toast) => $toast.remove();
+            const onPage = () => Array.from(p.$('.toast-shown').toArray(), (element) => (p.$(element).hasClass('toast-save') ? 'save' : 'calc'));
             // jsdom has no layout
             p.$.expr.pseudos.visible = (element) => element.isConnected;
             p.type('6');
@@ -213,10 +218,15 @@ test('a record that is not answered: said once, what was typed stays, and it goe
             p.save();
             await sleep(50);
             assert.deepEqual([p.sent.length, p.told], [0, ['not ended']], name);
+            // one message, never both: the one of the save, and after the next failure the one of the calculation
+            assert.deepEqual(onPage(), ['save'], name);
+            p.type('9');
+            await sleep(30);
+            assert.deepEqual(onPage(), [times === 1 ? 'calc' : 'save'], name);
             next = later(5);
             p.type('8');
             await sleep(60);
-            assert.deepEqual([p.$('.amount').val(), p.$('.toast-shown').length], ['600', 0], name);
+            assert.deepEqual([p.$('.amount').val(), onPage()], ['600', times === 1 ? [] : ['save']], name);
         }
         assert.deepEqual(lost, []);
     } finally {
