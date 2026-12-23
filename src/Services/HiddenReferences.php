@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services;
 
 use Exceedone\Exment\ColumnItems\CustomColumns\SelectTable;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use ExmentAdminCore\Admin\Form\Field;
 
@@ -45,6 +46,29 @@ final class HiddenReferences
         // one is there: the person need not choose another to save
         $field->removeRule('required');
         $field->removeAttribute('required');
+    }
+
+    /**
+     * The box of the dialog of an operation: the same line, with the number in all the records it updates (keepOnScreen()
+     * keeps them). The records are read as this person may see them.
+     *
+     * @param mixed $field
+     * @param mixed $column
+     * @param mixed $ids of the records, one or several (separated by commas)
+     */
+    public static function showInDialog($field, CustomTable $table, $column, $ids): void
+    {
+        $item = $column instanceof CustomColumn ? $column->column_item : null;
+        if (!($field instanceof Field) || !($item instanceof SelectTable) || !$item->isMultipleEnabled()) {
+            return;
+        }
+        $count = 0;
+        foreach ($table->getValueModel()->newQuery()->whereIn('id', static::ids($ids))->get() as $record) {
+            $count += count(static::of($item->getSelectTable(), array_get($record->getAttribute('value'), strval($column->column_name))));
+        }
+        if ($count > 0) {
+            $field->appendHelp(esc_html(exmtrans('custom_value.help.hidden_references', ['count' => $count])));
+        }
     }
 
     /**
