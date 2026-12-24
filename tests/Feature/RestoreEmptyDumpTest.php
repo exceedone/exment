@@ -18,6 +18,9 @@ class RestoreEmptyDumpTest extends FeatureTestBase
     protected const FOOT = "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;\n\n-- Dump completed on 2026-12-24 10:00:00\n";
     protected const MARIADB_HEAD = "/*M!999999\\- enable the sandbox mode */ \n-- MariaDB dump 10.19-11.8.9-MariaDB, for debian-linux-gnu (aarch64)\n--\n/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n";
 
+    /** a table of this test, which a backup does not have */
+    protected const TABLE = 'exm__restoreemptydump0000';
+
     /** @var string|null */
     protected $zip = null;
 
@@ -37,6 +40,7 @@ class RestoreEmptyDumpTest extends FeatureTestBase
         if (isset($this->zip)) {
             $this->backup()->disk()->delete('list/' . $this->zip . '.zip');
         }
+        \DB::statement('DROP TABLE IF EXISTS `' . static::TABLE . '`');
         foreach ($this->folders as $folder) {
             \File::deleteDirectory($folder);
         }
@@ -96,6 +100,27 @@ class RestoreEmptyDumpTest extends FeatureTestBase
         $this->connection()->checkRestore($this->makeFolder(['plugin.txt' => 'a file of a folder']));
         // nothing was refused
         $this->addToAssertionCount(3);
+    }
+
+    /**
+     * mysqldump of a user without SHOW VIEW stops at the first view: the tables after it (workflow_*)
+     * are not in the definition, but their data are in the backup. They are not dropped.
+     */
+    public function testATableNotInADefinitionCutShortIsKept(): void
+    {
+        $mysql = $this->makeFolder(['mysql' => "#!/bin/sh\nexit 0\n"]);
+        chmod($mysql . '/mysql', 0700);
+        config(['exment.backup_info.mysql_dir' => $mysql]);
+        // every table there is, but not the one of this test
+        $definition = implode('', array_map(function ($table) {
+            return "CREATE TABLE `{$table}` (`id` int);\n";
+        }, array_diff(\Schema::getTableListing(), [static::TABLE])));
+
+        foreach (['' => true, self::FOOT => false] as $end => $kept) {
+            \DB::statement('CREATE TABLE IF NOT EXISTS `' . static::TABLE . '` (`id` int)');
+            $this->connection()->restoreDatabase($this->makeFolder(['table_definition.sql' => self::HEAD . $definition . $end]));
+            $this->assertSame($kept, \Schema::hasTable(static::TABLE), $kept ? 'cut short: kept' : 'whole: dropped, as before');
+        }
     }
 
     /**
