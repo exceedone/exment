@@ -2,13 +2,15 @@
 
 namespace Exceedone\Exment\Tests\Browser;
 
-use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Meili\ExmentIndexer;
 use Exceedone\Exment\Services\Meili\MeiliClientFactory;
 use Exceedone\Exment\Services\Meili\MeiliIndexOwnership;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\MeiliServer;
+use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * The search screens as a browser gets them: the rendered DOM, and forms
@@ -26,6 +28,7 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 class JMeiliSearchTest extends ExmentKitTestCase
 {
     use DatabaseTransactions;
+    use MeiliServer;
 
     /** @var array<int,string> indexes made here, dropped in tearDown */
     private array $created = [];
@@ -52,6 +55,10 @@ class JMeiliSearchTest extends ExmentKitTestCase
             }
             $this->created = [];
         }
+        // the table of the export was made with DDL, which ended the transaction of the test
+        $this->dropMeiliIndex();
+        $this->dropMeiliTables();
+        $this->dropMeiliRoleGroups();
 
         ExmentIndexer::forgetIndexProbes();
         System::clearCache();
@@ -65,7 +72,7 @@ class JMeiliSearchTest extends ExmentKitTestCase
     public function testSearchPageRendersTheFilterSidebar(): void
     {
         // the table group is built from the counts Meilisearch answers
-        $this->requireMeilisearch();
+        $this->indexedTable();
 
         $this->visit(admin_url('search') . '?query=test')
             ->seeElement('div[class="meili-filter"]')
@@ -80,7 +87,7 @@ class JMeiliSearchTest extends ExmentKitTestCase
      */
     public function testPressingFilterWithATableTickedShowsTheChip(): void
     {
-        $this->requireMeilisearch();
+        $this->indexedTable();
 
         $this->visit(admin_url('search') . '?query=test');
 
@@ -99,21 +106,29 @@ class JMeiliSearchTest extends ExmentKitTestCase
     /**
      * The export of a search whose matches run past the cap has to come back as
      * a refusal on screen, not as a file that quietly holds a fraction of the
-     * rows. meili_bulk is granted to login_user 12 record by record (see
-     * tools/meili-testdata), so the viewer's rows are scattered past the cap.
+     * rows. The viewer has only the records they made themselves, so their rows
+     * are scattered past the cap.
      */
     public function testExportOfTooManyMatchesComesBackAsAMessage(): void
     {
-        if (LoginUser::find(12) === null || CustomTable::getEloquent('meili_bulk') === null) {
-            $this->markTestSkipped('needs the data of tools/meili-testdata (login user 12, table meili_bulk)');
-        }
         $this->requireMeilisearch();
+        config(['meilisearch.permission_scan_cap' => 5]);
 
-        $this->login(12);
+        $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->actAs($admin);
+        $table = $this->makeMeiliTable('meili_test_bulk', [['title', ColumnType::TEXT, self::searched()]]);
+        $viewer = $this->viewerOf($table, ['custom_value_view', 'custom_value_edit', 'custom_value_export']);
+        foreach (range(1, 12) as $i) {
+            $this->actAs($i % 2 === 0 ? $viewer : $admin);
+            $table->getValueModel()->setValue(['title' => "bulk record $i"])->save();
+        }
+        $this->makeMeiliIndex($table);
+
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
 
         $url = admin_url('search/export') . '?' . http_build_query([
             'query' => '',
-            'table_name' => 'meili_bulk',
+            'table_name' => 'meili_test_bulk',
             'format' => 'csv',
         ]);
 
@@ -171,14 +186,22 @@ class JMeiliSearchTest extends ExmentKitTestCase
             ->dontSeeElement('input[name="facets[]"]');
     }
 
-    /** Skips the test where no Meilisearch answers, as on the CI. */
+    /** A table with one record the word "test" finds, and its index. */
+    private function indexedTable(): void
+    {
+        $this->requireMeilisearch();
+        $admin = LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $this->actAs($admin);
+        $table = $this->makeMeiliTable('meili_test_sidebar', [['title', ColumnType::TEXT, self::searched()]]);
+        $table->getValueModel()->setValue(['title' => 'a test record'])->save();
+        $this->makeMeiliIndex($table);
+        $this->login();
+    }
+
+    /** Skips the test where no Meilisearch answers (MeiliServer). */
     private function requireMeilisearch(): void
     {
-        try {
-            MeiliClientFactory::make()->health();
-        } catch (\Throwable $e) {
-            $this->markTestSkipped('needs a running Meilisearch: ' . $e->getMessage());
-        }
+        $this->meiliClient();
     }
 
     /** A throwaway index whose owner marker names a different installation. */

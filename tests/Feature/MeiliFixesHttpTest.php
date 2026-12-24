@@ -8,6 +8,7 @@ use Exceedone\Exment\Services\Meili\ExmentIndexer;
 use Exceedone\Exment\Services\Meili\MeiliClientFactory;
 use Exceedone\Exment\Services\Meili\MeiliIndexOwnership;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\MeiliServer;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
 
@@ -24,6 +25,7 @@ class MeiliFixesHttpTest extends FeatureTestBase
 {
     use TestTrait;
     use DatabaseTransactions;
+    use MeiliServer;
 
     /** @var array<int,string> indexes created here, dropped in tearDown */
     private array $created = [];
@@ -137,13 +139,7 @@ class MeiliFixesHttpTest extends FeatureTestBase
     /** A throwaway index whose owner marker names a different installation. */
     private function foreignOwnedIndex(): string
     {
-        $client = MeiliClientFactory::make();
-
-        try {
-            $client->health();
-        } catch (\Throwable $e) {
-            $this->markTestSkipped('needs a running Meilisearch: ' . $e->getMessage());
-        }
+        $client = $this->meiliClient();
 
         $index = 'exment_test_foreign_' . substr(md5((string) mt_rand()), 0, 8);
         $marker = MeiliIndexOwnership::markerIndexName($index);
@@ -175,6 +171,6 @@ class MeiliFixesHttpTest extends FeatureTestBase
             }
         }
 
-        $this->markTestSkipped('no non-administrator login user in the test data');
+        $this->meiliMissing('no non-administrator login user in the test data');
     }
 }
