@@ -8,8 +8,14 @@ use Exceedone\Exment\Controllers\FileServerController;
 use Exceedone\Exment\Controllers\FileShareController;
 use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\FileNode;
+use Exceedone\Exment\Model\FileShareLink;
+use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\FileServer\Access;
+use Exceedone\Exment\Services\FileServer\Library;
+use Exceedone\Exment\Services\FileServer\ShareLinks;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -53,16 +59,67 @@ class FileErrorStatusTest extends FeatureTestBase
     }
 
     /** The storage of the files; a broken one says that a file is there, and does not read it. */
-    private function storage(bool $broken): void
+    private function storage(bool $broken, bool $throw = true): void
     {
         $adapter = !$broken ? new LocalFilesystemAdapter($this->dir) : new class ($this->dir) extends LocalFilesystemAdapter {
             public function mimeType(string $path): \League\Flysystem\FileAttributes
             {
                 throw UnableToRetrieveMetadata::mimeType($path, 'cannot be read');
             }
+
+            public function readStream(string $path)
+            {
+                throw \League\Flysystem\UnableToReadFile::fromLocation($path, 'cannot be read');
+            }
         };
-        $config = ['root' => $this->dir, 'throw' => true];
+        $config = ['root' => $this->dir, 'throw' => $throw];
         Storage::set(strval(config('admin.upload.disk')), new FilesystemAdapter(new Filesystem($adapter, $config), $adapter, $config));
+    }
+
+    /** @return array{0: FileWorkspace, 1: FileNode} a file of the file server */
+    private function node(): array
+    {
+        $library = new Library(new Access(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id), true));
+        $workspace = $library->createWorkspace(['name' => 'errors']);
+        $local = $this->dir . '/a.txt';
+        file_put_contents($local, 'the file');
+        return [$workspace, $library->storeFile($workspace, null, 'a.txt', $local)];
+    }
+
+    /** Its size and its place are known, it is only not read: nothing is sent, not the beginning of a file. */
+    public function testAFileOfTheFileServerThatCannotBeRead(): void
+    {
+        [$workspace, $node] = $this->node();
+        $url = admin_urls('file_server', $workspace->id, 'nodes', $node->id, 'download');
+        $this->assertSame('the file', $this->get($url)->assertOk()->streamedContent());
+        foreach ([true, false] as $throw) {
+            $this->storage(true, $throw);
+            $this->assertOnlyTheNumber($url, 'cannot be read');
+        }
+    }
+
+    public function testAFileOfASharedLinkThatCannotBeRead(): void
+    {
+        [$workspace, $node] = $this->node();
+        $links = new ShareLinks(new Library(new Access(intval(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN)->base_user_id), true)));
+        $url = '/' . ShareLinks::basePath() . '/' . $links->create($workspace, $node, FileShareLink::KIND_SHARE)->plainToken() . '/download';
+        $this->assertSame('the file', $this->get($url)->assertOk()->streamedContent());
+        $this->storage(true);
+        $this->assertOnlyTheNumber($url, 'cannot be read');
+
+        // a person who is not logged in: the page of the framework, with the number, as before
+        auth()->guard('admin')->logout();
+        $this->assertSame(500, $this->get($url)->getStatusCode());
+    }
+
+    /** The selected files as a zip are a form: the page says what happened, and has the number too. */
+    public function testAZipThatCannotBeMade(): void
+    {
+        [$workspace, $node] = $this->node();
+        $this->storage(true);
+        $answer = $this->post(admin_urls('file_server', $workspace->id, 'download'), ['ids' => [$node->id]]);
+        $this->assertSame(500, $answer->getStatusCode());
+        $answer->assertSee('cannot be read');
     }
 
     private function file(string $content = '0123456789'): ExmentFile

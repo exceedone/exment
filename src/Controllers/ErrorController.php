@@ -57,7 +57,7 @@ class ErrorController extends Controller
                 ;
             }
             $content->row(new Box(exmtrans("error.header"), $form));
-        }), static::statusCode($exception));
+        }), static::isOfAFile($request, $exception) ? 500 : static::statusCode($exception));
     }
 
     /**
