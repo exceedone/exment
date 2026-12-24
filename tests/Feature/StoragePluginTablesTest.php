@@ -15,6 +15,7 @@ use Exceedone\Exment\Services\DataArchive\TableArchiver;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\PluginTableNames;
 use Exceedone\Exment\Services\Storage\PluginTableStorage;
+use Exceedone\Exment\Services\Storage\PluginValueNotices;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Illuminate\Support\Facades\Artisan;
@@ -173,6 +174,101 @@ class StoragePluginTablesTest extends FeatureTestBase
         $this->assertNull(PluginTableStorage::unknownWarning($table));
         [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
         $this->assertSame(0, $code, $output);
+    }
+
+    /** A file of a plugin that is large is read too; one that was not read says nothing about the tables, so nothing is known. */
+    public function testALargeFileOfAPlugin(): void
+    {
+        $x = strtolower(\Illuminate\Support\Str::random(5));
+        [$named, $free] = ["ppl_ticket_$x", "ppl_order_$x"];
+        $table = $this->table($named);
+        $other = $this->table($free);
+        $fill = fn (int $bytes) => str_repeat('// ' . str_repeat('x', 96) . "\n", intdiv($bytes, 100) + 1);
+        $code = "\$q->whereRaw(\"json_extract(value, '\$.code') = 1\");\n";
+
+        // 280 KB, as the controller of a real one: its SQL and the name after it are found
+        $large = $this->plugin('ZzTablesL', ['Controller.php' => "<?php\n" . $fill(286720) . $code . "\$t = '$named';\n"]);
+        $this->assertGreaterThan(PluginValueNotices::MAX_BYTES, strlen(strval(Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->get($large->getPath() . '/Controller.php'))));
+        $this->assertSame('Controller.php', PluginTableNames::place($large, $table));
+        $this->assertFalse(PluginTableNames::unknown($large), 'it names a table, so the others are not its');
+        $this->assertSame(['named' => [], 'unknown' => []], PhysicalOnlyPlugins::maybeNotReady($other));
+        $this->assertSame(1, $this->clean(['table' => $named, '--yes' => true])[0]);
+        DB::table('plugins')->where('id', $large->id)->update(['active_flg' => 0]);
+
+        // SQL of its own in a large file, and no table named: unknown
+        $sql = $this->plugin('ZzTablesM', ['Controller.php' => "<?php\n" . $fill(286720) . $code]);
+        $this->assertTrue(PluginTableNames::unknown($sql));
+        DB::table('plugins')->where('id', $sql->id)->update(['active_flg' => 0]);
+
+        // over the limit, and a template that cannot be read
+        foreach (['ZzTablesN' => ['Controller.php' => "<?php\n" . $fill(PluginValueNotices::MAX_READ)], 'ZzTablesO' => ['templates/a/config.json' => '{"custom_tables": [']] as $name => $files) {
+            $made = $this->plugin($name, $files + ['Plugin.php' => "<?php\n"]);
+            $this->assertTrue(PluginTableNames::unknown($made), $name);
+            [$code, $output] = $this->clean(['table' => $free, '--yes' => true]);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString($name, $output);
+            $this->assertStringContainsString('--force', $output);
+            $this->assertSame(StorageState::PHYSICAL_READ, $this->state($free));
+            DB::table('plugins')->where('id', $made->id)->update(['active_flg' => 0]);
+        }
+    }
+
+    /** Set up with letters in front of the names: the table with the name of the template is somebody else's. */
+    public function testATableWithTheNameOfATemplate(): void
+    {
+        $x = strtolower(\Illuminate\Support\Str::random(5));
+        [$own, $people] = ["ab_ppx_$x", "ppx_$x"];
+        $this->table($own);
+        $this->table($people);
+        $plugin = $this->plugin('ZzTablesP', ['templates/config.json' => strval(json_encode(['custom_tables' => [['table_name' => $people]]]))]);
+        [$code, $output] = $this->clean(['table' => $people, '--force' => true]);
+        $this->assertSame(1, $code, 'the settings say nothing: the table of the plugin. ' . $output);
+        foreach (['custom_options' => ['portal' => ['project_table' => $own]], 'options' => ['project_table' => $own]] as $where => $options) {
+            $plugin->custom_options = $where === 'custom_options' ? $options : [];
+            $plugin->options = $where === 'options' ? $options : [];
+            $plugin->save();
+            PluginTableNames::forget();
+            $this->assertNull(PluginTableNames::template($plugin, $this->fresh($people)), $where);
+            foreach ([$own, $people] as $name) {
+                [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
+                $this->assertSame(1, $code, "$where, $name: " . $output);
+                $this->assertStringContainsString('ZzTablesP', $output);
+            }
+        }
+        // the name itself is in the settings too: its table
+        $plugin->options = ['project_table' => $own, 'old_table' => $people];
+        $plugin->save();
+        PluginTableNames::forget();
+        $this->assertSame('templates/config.json', PluginTableNames::template($plugin, $this->fresh($people)));
+        $plugin->options = ['project_table' => $own];
+        $plugin->save();
+        PluginTableNames::forget();
+        [$code, $output] = $this->clean(['table' => $people, '--force' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString('ZzTablesP', $output);
+        $this->assertSame(StorageState::CLEANED, $this->state($people));
+    }
+
+    /** A plugin that is switched off is named, and stops nothing. The repair of some rows (--rows) asks about the plugins too. */
+    public function testAPluginThatIsSwitchedOffAndSomeRows(): void
+    {
+        $name = 'ppz_ticket_' . strtolower(\Illuminate\Support\Str::random(5));
+        $table = $this->table($name);
+        $id = intval(DB::table(getDBTableName($table))->value('id'));
+        $plugin = $this->plugin('ZzTablesQ', ['A.php' => "<?php\n\$t = '$name';\n"]);
+        $rows = ['table' => $name, '--repair' => true, '--take' => 'typed', '--rows' => strval($id), '--dry-run' => true];
+        [$code, $output] = $this->clean($rows);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString('ZzTablesQ', $output);
+        $this->assertSame(0, $this->clean($rows + ['--force' => true])[0]);
+
+        $said = strval(exmtrans('storage_conversion.clean_plugin_off', ['table' => strval($table->table_view_name), 'plugins' => 'ZzTablesQ']));
+        $this->assertStringNotContainsString($said, $output);
+        DB::table('plugins')->where('id', $plugin->id)->update(['active_flg' => 0]);
+        [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString($said, $output);
+        $this->assertSame(StorageState::CLEANED, $this->state($name));
     }
 
     /** The page of the conversion: the warning is there without the record, by the plugin that names the table. */

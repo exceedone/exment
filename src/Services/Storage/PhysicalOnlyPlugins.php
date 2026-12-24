@@ -77,6 +77,24 @@ final class PhysicalOnlyPlugins
         return $found;
     }
 
+    /**
+     * The plugins that are switched off, have not declared READY_KEY, and use the table or name it: nothing of them runs now.
+     *
+     * @return array<int, string>
+     */
+    public static function switchedOff(CustomTable $table): array
+    {
+        $names = [];
+        foreach (PluginTableStorage::plugins() as $plugin) {
+            if (!boolval($plugin->active_flg) && !static::isReady((array)($plugin->options ?? []))
+                && (static::usesTable($plugin, $table) || PluginTableNames::place($plugin, $table) !== null)) {
+                $names[] = strval($plugin->plugin_name);
+            }
+        }
+        sort($names);
+        return $names;
+    }
+
     /** Whether the table is one of the target tables of the plugin, the plugin created it, or a template of the plugin has it. */
     public static function usesTable(Plugin $plugin, CustomTable $table): bool
     {

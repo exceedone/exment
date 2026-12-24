@@ -29,8 +29,10 @@ final class PluginValueNotices
     /** The files and lines a warning names. */
     public const MAX_PLACES = 10;
     private const MAX_FILES = 3000;
-    /** A larger file is not read: PHP needs about 90 times its size to split a source, and no memory left cannot be caught. */
+    /** A larger file is not split into tokens: PHP needs about 90 times its size for it, and no memory left cannot be caught. */
     public const MAX_BYTES = 262144;
+    /** A larger file is not read at all. */
+    public const MAX_READ = 4194304;
     /** exment:update: the seconds for the plugins of the site together. */
     private const SECONDS = 20.0;
 
@@ -48,12 +50,13 @@ final class PluginValueNotices
      * The places in the PHP files of a folder that read or write `value` around Exment.
      *
      * @param float|null $until the time (microtime) to stop at, null: none
+     * @param int $unread how many files were not looked at (too large, too many, not readable, a failure of the search)
      * @return array<int, string> "file:line", in the order of the files
      */
-    public static function scan(string $folder, ?float $until = null): array
+    public static function scan(string $folder, ?float $until = null, int &$unread = 0): array
     {
         $found = [];
-        $files = $large = 0;
+        $files = $unread = 0;
         if (!is_dir($folder)) {
             return [];
         }
@@ -67,38 +70,51 @@ final class PluginValueNotices
             if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') {
                 continue;
             }
-            if ($file->getSize() > self::MAX_BYTES) {
-                $large++;
-            } elseif (++$files <= self::MAX_FILES) {
+            if ($file->getSize() > self::MAX_READ || ++$files > self::MAX_FILES) {
+                $unread++;
+            } else {
                 $paths[] = $file->getPathname();
             }
         }
-        if ($large > 0 || $files > self::MAX_FILES) {
-            \Log::info('[Exment] the check of the plugin files in ' . basename($folder) . ": $large files over " . (self::MAX_BYTES / 1024) . ' KB and ' . max(0, $files - self::MAX_FILES) . ' files over the first ' . self::MAX_FILES . ' were not read');
-        }
         sort($paths);
-        foreach ($paths as $path) {
+        foreach ($paths as $i => $path) {
             if ($until !== null && microtime(true) > $until) {
+                $unread += count($paths) - $i;
                 break;
             }
             $name = ltrim(str_replace('\\', '/', substr($path, strlen($folder))), '/');
-            foreach (static::linesOf(strval(file_get_contents($path))) as $line) {
-                $found[] = $name . ':' . $line;
+            try {
+                $source = @file_get_contents($path);
+                foreach ($source === false ? throw new \RuntimeException('not readable') : static::linesOf($source) as $line) {
+                    $found[] = $name . ':' . $line;
+                }
+            } catch (\RuntimeException $ex) {
+                $unread++;
             }
+        }
+        if ($unread > 0) {
+            \Log::info('[Exment] the check of the plugin files in ' . basename($folder) . ": $unread files were not read (over " . (self::MAX_READ / 1048576) . ' MB, over the first ' . self::MAX_FILES . ' files, not readable, or no time left)');
         }
         return $found;
     }
 
     /**
-     * The lines of a PHP source that read or write `value` around Exment (comments are left out).
+     * The lines of a PHP source that read or write `value` around Exment (comments are left out; of a large source only the
+     * lines that begin as one).
      *
      * @return array<int, int>
+     * @throws \RuntimeException the search failed
      */
     public static function linesOf(string $source): array
     {
         // splitting a source costs time and memory: only one that has such a line, in a comment or not
-        if (count(static::linesIn($source)) === 0) {
+        $lines = static::linesIn($source);
+        if (count($lines) === 0) {
             return [];
+        }
+        if (strlen($source) > self::MAX_BYTES) {
+            $all = explode("\n", $source);
+            return array_values(array_filter($lines, fn (int $line) => preg_match('~^\s*(?://|\#|/?\*)~', $all[$line - 1]) !== 1));
         }
         $code = '';
         foreach (@token_get_all($source) as $token) {
@@ -108,7 +124,10 @@ final class PluginValueNotices
         return static::linesIn($code);
     }
 
-    /** @return array<int, int> the numbers of the lines */
+    /**
+     * @return array<int, int> the numbers of the lines
+     * @throws \RuntimeException a search ended without an answer (a very long line)
+     */
     private static function linesIn(string $code): array
     {
         $lines = [];
@@ -116,8 +135,11 @@ final class PluginValueNotices
             if (!str_contains($line, 'value')) {
                 continue;
             }
-            $sql = preg_match(self::SQL, $line) === 1 && preg_match('/\bvalue\b(?!\s*=>)/', $line) === 1;
-            if ($sql || preg_match(self::WHOLE, $line) === 1 || preg_match(self::WRITE, $line) === 1) {
+            $has = function (string $pattern) use ($line): bool {
+                $answer = preg_match($pattern, $line);
+                return $answer === false ? throw new \RuntimeException(preg_last_error_msg()) : $answer === 1;
+            };
+            if (($has(self::SQL) && $has('/\bvalue\b(?!\s*=>)/')) || $has(self::WHOLE) || $has(self::WRITE)) {
                 $lines[] = $i + 1;
             }
         }

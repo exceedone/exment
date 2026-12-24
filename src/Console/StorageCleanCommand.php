@@ -285,6 +285,9 @@ class StorageCleanCommand extends Command
                 }
                 $this->warn('  --force: ' . $text);
             }
+            if (count($off = PhysicalOnlyPlugins::switchedOff($table)) > 0) {
+                $this->warn('  ' . strval(exmtrans('storage_conversion.clean_plugin_off', ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $off)])));
+            }
             // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
             $collations = TextCollationCheck::mismatches($table);
             if (count($collations) > 0) {

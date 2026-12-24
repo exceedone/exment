@@ -79,12 +79,15 @@ CODE;
         $this->assertSame([], PluginValueNotices::scan($this->folder . '/none'));
     }
 
-    /** A large file is not split into tokens (the memory of it could end the request): one line in the log. */
-    public function testALargeFileIsNotRead(): void
+    /**
+     * A large file is read line by line and not split into tokens (the memory of it could end the request). A file that was not
+     * looked at is counted, with one line in the log.
+     */
+    public function testLargeFiles(): void
     {
         $line = "\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n";
         File::put($this->folder . '/A.php', "<?php\n" . $line);
-        File::put($this->folder . '/Large.php', "<?php\n" . $line . str_repeat('// ' . str_repeat('x', 97) . "\n", 2700));
+        File::put($this->folder . '/Large.php', "<?php\n" . $line . "// $line * $line" . str_repeat('// ' . str_repeat('x', 97) . "\n", 2700) . $line);
         File::put($this->folder . '/Under.php', "<?php\n" . $line . str_repeat("\$a = [1, 2];\n", intdiv(PluginValueNotices::MAX_BYTES - 100, 13)));
         $this->assertGreaterThan(PluginValueNotices::MAX_BYTES, filesize($this->folder . '/Large.php'));
         $this->assertLessThanOrEqual(PluginValueNotices::MAX_BYTES, filesize($this->folder . '/Under.php'));
@@ -94,9 +97,27 @@ CODE;
         });
         memory_reset_peak_usage();
         $before = memory_get_usage();
-        $this->assertSame(['A.php:2', 'Under.php:2'], PluginValueNotices::scan($this->folder));
-        $this->assertLessThan(64, (memory_get_peak_usage() - $before) / 1048576, 'the memory of the largest file that is read (MB)');
+        $unread = -1;
+        $this->assertSame(['A.php:2', 'Large.php:2', 'Large.php:2705', 'Under.php:2'], PluginValueNotices::scan($this->folder, null, $unread));
+        $this->assertLessThan(64, (memory_get_peak_usage() - $before) / 1048576, 'the memory of the largest file that is split (MB)');
+        $this->assertSame([0, []], [$unread, $told]);
+
+        // over the limit; and a line so long that the search gives up
+        File::put($this->folder . '/Huge.php', "<?php\n" . $line . str_repeat('x', PluginValueNotices::MAX_READ));
+        $limit = ini_set('pcre.backtrack_limit', '1000');
+        $jit = ini_set('pcre.jit', '0');
+        try {
+            File::put($this->folder . '/Line.php', '<?php DB::select(' . str_repeat('"a" . ', 5000) . "\n" . ' value');
+            File::put($this->folder . '/LongLine.php', '<?php DB::select(' . str_repeat('"a" . ', 5000) . ' $value');
+            $this->assertSame(['A.php:2', 'Large.php:2', 'Large.php:2705', 'Under.php:2'], PluginValueNotices::scan($this->folder, null, $unread));
+        } finally {
+            ini_set('pcre.backtrack_limit', strval($limit));
+            ini_set('pcre.jit', strval($jit));
+        }
+        $this->assertSame(2, $unread, 'Huge.php, LongLine.php');
         $this->assertCount(1, $told);
-        $this->assertStringContainsString('1 files over 256 KB', $told[0]);
+        $this->assertStringContainsString('2 files were not read', $told[0]);
+        PluginValueNotices::scan($this->folder, 0.0, $unread);
+        $this->assertSame(6, $unread, 'no time left');
     }
 }

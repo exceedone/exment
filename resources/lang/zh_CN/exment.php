@@ -8070,6 +8070,7 @@ IP 地址: :ip
         'clean_plugin_named' => '似乎有插件在使用表“:table”，且未声明可在没有 JSON 副本时运行：:plugins。',
         'clean_plugin_unknown' => '以下插件未声明可在没有 JSON 副本时运行，也无法得知它们使用哪些表（可能是“:table”）：:plugins。',
         'clean_plugin_todo' => '没有副本时，插件的页面可能会停止或显示空值。请更新插件或向作者确认。如果确定插件不使用该表，可用 --force 继续。',
+        'clean_plugin_off' => '已停用的插件似乎在使用表“:table”，且未声明可以在没有 JSON 副本的情况下工作：:plugins。重新启用后，其页面可能会停止或显示空值。',
         'plugin_names_table' => '插件“:plugin”的文件中有此表的名称（:place），且未声明支持物理列。如果插件直接写入数据库，物理列的值将不一致。请在转换前向作者确认。',
         'plugins_unknown_tables' => '以下插件未声明支持物理列，也无法得知它们使用哪些表：:plugins。如果其中有插件使用此表，请在转换前向作者确认。',
         'system_table' => '系统表（不可转换）',

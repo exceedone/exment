@@ -17,22 +17,36 @@ use Illuminate\Support\Facades\Storage;
  *  - the names written in its PHP files ('sd_ticket'), and the tables its settings name: it uses them, as far as can be
  *    seen. A setup may put letters in front of the names (ab_pm_issue): the end of the name of a table counts, for a
  *    name of a template and for one of several words;
- *  - no file on this server, or SQL of its own on the values and not one table of the site named: it cannot be said.
+ *  - no file on this server, a file that was not read (its size, a failure), or SQL of its own on the values and not one
+ *    table of the site named: it cannot be said.
  *
  * Kept for the process. A failure to read is "it cannot be said", never "it uses none".
  */
 final class PluginTableNames
 {
-    private const MAX_BYTES = 4194304;
     private const MAX_FILES = 3000;
 
     /** @var array<string, array{read: bool, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool}> by the plugin and when it was changed */
     private static $kept = [];
 
-    /** The template of the plugin that has the table ("templates/a/config.json"), or null. */
+    /**
+     * The template of the plugin that has the table ("templates/a/config.json"), or null. Also null when the plugin was set up
+     * with letters in front of the names: a table "project" is somebody else's when the settings name "ab_project".
+     */
     public static function template(Plugin $plugin, CustomTable $table): ?string
     {
-        return static::files($plugin)['templates'][strval($table->table_name)] ?? null;
+        $name = strval($table->table_name);
+        $place = static::files($plugin)['templates'][$name] ?? null;
+        if ($place === null) {
+            return null;
+        }
+        $chosen = [];
+        $options = [(array)($plugin->custom_options ?? []), (array)($plugin->options ?? [])];
+        array_walk_recursive($options, function ($value) use (&$chosen) {
+            $chosen[] = is_scalar($value) ? strval($value) : '';
+        });
+        $longer = array_filter($chosen, fn (string $value) => strlen($value) > strlen($name) && str_ends_with($value, $name) && CustomTable::getEloquent($value) instanceof CustomTable);
+        return count($longer) > 0 && !in_array($name, $chosen, true) ? null : $place;
     }
 
     /** The place a plugin names the table: a file, or "options" (its settings). Null: it does not. */
@@ -134,12 +148,13 @@ final class PluginTableNames
                 continue;
             }
             // not every file was looked at: it cannot be said that the plugin uses none
-            if ($file->getSize() > self::MAX_BYTES || ++$files > self::MAX_FILES || !is_string($text = @file_get_contents($file->getPathname()))) {
+            if ($file->getSize() > PluginValueNotices::MAX_READ || ++$files > self::MAX_FILES || !is_string($text = @file_get_contents($file->getPathname()))) {
                 $of['read'] = false;
                 continue;
             }
             if ($template) {
                 $json = json_decode($text, true);
+                $of['read'] = $of['read'] && is_array($json);
                 foreach (is_array($json) ? (array)($json['custom_tables'] ?? []) : [] as $table) {
                     if (is_array($table) && is_string($table['table_name'] ?? null) && $table['table_name'] !== '') {
                         $of['templates'][$table['table_name']] ??= $name;
@@ -147,12 +162,17 @@ final class PluginTableNames
                 }
                 continue;
             }
-            preg_match_all('/([\'"])([A-Za-z][A-Za-z0-9_-]{1,63})\1(\s*=>)?/', $text, $all, PREG_SET_ORDER);
+            if (preg_match_all('/([\'"])([A-Za-z][A-Za-z0-9_-]{1,63})\1(\s*=>)?/', $text, $all, PREG_SET_ORDER) === false) {
+                $of['read'] = false;
+                continue;
+            }
             foreach ($all as $m) {
                 $of[isset($m[3]) ? 'keys' : 'names'][$m[2]] ??= $name;
             }
         }
-        $of['sql'] = count(PluginValueNotices::scan($folder)) > 0;
+        $unread = 0;
+        $of['sql'] = count(PluginValueNotices::scan($folder, null, $unread)) > 0;
+        $of['read'] = $of['read'] && $unread === 0;
         return $of;
     }
 }
