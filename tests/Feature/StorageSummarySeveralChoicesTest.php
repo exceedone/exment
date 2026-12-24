@@ -19,7 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * that refer to it with a column that takes several. Each record of the table has its own numbers once, however many
  * different lists it is in; the number of a record that refers to two of them is counted for both.
  */
-class SummaryOfSeveralChoicesTest extends ApiTestBase
+class StorageSummarySeveralChoicesTest extends ApiTestBase
 {
     use IsolatedStorageFixture;
     use TablesOfEveryStorage;
