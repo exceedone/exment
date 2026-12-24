@@ -178,6 +178,18 @@ trait ConnectionTrait
             // are not out of attempts. If we are out of attempts we will just throw the
             // exception back out, and let the developer handle an uncaught exception.
             catch (Throwable $e) {
+                //CUSTOMIZED.
+                // A nested transaction, and a DDL statement in it ended all of them (MySQL / MariaDB): there is no savepoint
+                // to go back to. Going back to it hid $e behind "SAVEPOINT trans2 does not exist". (A deadlock ends them too:
+                // handleTransactionException() knows it.)
+                if ($this->transactions > 1 && !$this->getPdo()->inTransaction() && !$this->causedByConcurrencyError($e)) {
+                    $this->transactions--;
+                    /** @phpstan-ignore-next-line Using nullsafe method call on non-nullable type Illuminate\Database\DatabaseTransactionsManager. Use -> instead. */
+                    $this->transactionsManager?->rollback($this->getName(), $this->transactions);
+                    $this->fireConnectionEvent('rollingBack');
+                    throw $e;
+                }
+
                 $this->handleTransactionException(
                     $e,
                     $currentAttempt,
