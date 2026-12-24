@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Exceedone\Exment\Tests\Support\SavesInBetween;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Grid;
 use Illuminate\Support\Facades\Artisan;
@@ -909,21 +910,21 @@ class StorageCleanupTest extends ApiTestBase
      * $ids is saved between the reading of the rows (snapshot()) and the one through the model.
      *
      * @param array<int, int> $ids
-     * @return \ArrayObject<string, mixed> state, saves (how many), saving
      */
-    private function saveAtEachComparison(string $name, array $ids): \ArrayObject
+    private function saveAtEachComparison(string $name, array $ids): SavesInBetween
     {
         $db = getDBTableName(CustomTable::getEloquent($name));
-        $comparison = new \ArrayObject(['state' => StorageState::CLEANED, 'saves' => 0, 'saving' => false]);
+        $comparison = new SavesInBetween();
+        $comparison->state = StorageState::CLEANED;
         DB::listen(function ($query) use ($name, $db, $ids, $comparison) {
-            if ($comparison['saving'] || !isset($ids[$comparison['saves']]) || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0
-                || strpos($query->sql, $db) === false || DB::table('custom_tables')->where('table_name', $name)->value('storage_state') !== $comparison['state']) {
+            if ($comparison->saving || !isset($ids[$comparison->saves]) || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0
+                || strpos($query->sql, $db) === false || DB::table('custom_tables')->where('table_name', $name)->value('storage_state') !== $comparison->state) {
                 return;
             }
-            $comparison['saving'] = true;
-            getModelName(CustomTable::getEloquent($name))::find($ids[$comparison['saves']])->setValue(['text' => 'saved ' . $comparison['saves']])->save();
-            $comparison['saves']++;
-            $comparison['saving'] = false;
+            $comparison->saving = true;
+            getModelName(CustomTable::getEloquent($name))::find($ids[$comparison->saves])->setValue(['text' => 'saved ' . $comparison->saves])->save();
+            $comparison->saves++;
+            $comparison->saving = false;
         });
         return $comparison;
     }
@@ -937,10 +938,10 @@ class StorageCleanupTest extends ApiTestBase
         $name = $table->table_name;
         $comparison = $this->saveAtEachComparison($name, $ids);
         foreach ([StorageState::CLEANED => [], StorageState::PHYSICAL_READ => ['--rehydrate' => true]] as $state => $options) {
-            $comparison['state'] = $state;
-            $before = $comparison['saves'];
+            $comparison->state = $state;
+            $before = $comparison->saves;
             $this->assertSame(0, $this->clean($name, $options), $this->commandOutput);
-            $this->assertSame($before + 2, $comparison['saves'], 'saved at both comparisons');
+            $this->assertSame($before + 2, $comparison->saves, 'saved at both comparisons');
             $this->assertSame($state, TableStorage::fresh($this->freshTable($name))->state());
         }
         foreach ($ids as $i => $id) {
@@ -957,12 +958,12 @@ class StorageCleanupTest extends ApiTestBase
         $comparison = $this->saveAtEachComparison($table->table_name, $ids);
         // a reader that gives another value than the row has
         getModelName($table)::retrieved(function ($model) use ($ids, $comparison) {
-            if (!$comparison['saving'] && $comparison['saves'] > 0 && intval($model->id) === $ids[$comparison['saves'] - 1]) {
+            if (!$comparison->saving && $comparison->saves > 0 && intval($model->id) === $ids[$comparison->saves - 1]) {
                 $model->setValue('text', 'not what is stored');
             }
         });
         $this->assertSame(1, $this->clean($table->table_name), $this->commandOutput);
-        $this->assertSame(2, $comparison['saves']);
+        $this->assertSame(2, $comparison->saves);
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_read_otherwise', ['ids' => strval($ids[1])]), $this->commandOutput);
     }
 
