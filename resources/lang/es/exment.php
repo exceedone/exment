@@ -1729,6 +1729,7 @@ return [
             'code' => 'Código que puede leer o escribir los valores con su propio SQL o directamente desde el JSON: :places',
             'tables' => 'Tablas que usa este plugin y que guardan sus valores solo en columnas: :tables',
             'todo' => 'En una tabla que guarda sus valores solo en columnas (el valor predeterminado de las tablas nuevas desde la 8.0), ese código no encuentra nada. Una escritura con una expresión DB::raw() se rechaza. Una escritura con SQL propio no cambia el valor que muestra Exment, aunque no dé ningún error. Ambas cosas ocurren también en una tabla convertida a columnas; en una tabla JSON funcionan como en la 7.3. El plugin puede usar getValue(), setValue(), findValue() o getQueryKey(). Consulte a su autor.',
+            'index_column' => 'Código que usa el nombre de la columna de índice (getIndexColumnName()): :places. En una tabla que guarda sus valores solo en columnas, esa columna está vacía o no existe, por lo que una búsqueda no encuentra nada o falla. Use getQueryKey() en su lugar; funciona en la 7.3 y en la 8.0.',
             'title_unread' => 'No se han podido comprobar algunos archivos del plugin «:plugin»',
             'unread' => 'Archivos sin comprobar: :files. No se puede saber si contienen código que no encuentra los valores de algunas tablas. Este aviso no detiene el plugin. En caso de duda, consulte a su autor.',
         ],

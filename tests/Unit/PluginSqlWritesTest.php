@@ -94,6 +94,35 @@ class PluginSqlWritesTest extends UnitTestBase
         }
     }
 
+    /** getIndexColumnName() in a query is told by itself; not in a comment, a text or a function of that name. */
+    public function testTheIndexColumn(): void
+    {
+        $folder = storage_path('app/zz_sql_index_' . getmypid());
+        File::makeDirectory($folder . '/tools', 0755, true, true);
+        try {
+            File::put($folder . '/A.php', <<<'CODE'
+<?php
+// $title->getIndexColumnName()
+$query->where($title->getIndexColumnName(), 'LIKE', 'Exment%');
+$query->orderBy($title
+    ->getindexcolumnname(false))->select($title?->getIndexColumnName());
+$text = 'getIndexColumnName()'; $key = $title->getIndexQueryKey();
+class A { public function getIndexColumnName() { return method_exists($this, 'getIndexColumnName'); } }
+CODE);
+            File::put($folder . '/tools/B.php', "<?php\n\$title->getIndexColumnName();\n");
+            $this->assertSame(['A.php:3', 'A.php:5'], PluginValueNotices::indexColumns($folder));
+            $this->assertSame([], PluginValueNotices::places($folder));
+            $this->assertSame([], PluginValueNotices::indexColumns($folder . '/none'));
+            $plugin = new \Exceedone\Exment\Model\Plugin();
+            $plugin->forceFill(['plugin_name' => 'ZzIndex', 'plugin_view_name' => 'ZzIndex', 'uuid' => 'zz-index', 'options' => []]);
+            $said = strval(PluginValueNotices::textOf($plugin, [], [], ['A.php:3']));
+            $this->assertStringContainsString(strval(exmtrans('plugin.value_notice.index_column', ['places' => 'A.php:3'])), $said);
+            $this->assertStringNotContainsString(strval(exmtrans('plugin.value_notice.todo')), $said);
+        } finally {
+            File::deleteDirectory($folder);
+        }
+    }
+
     /** The time is over: every file is told as not looked at, by each of the two looks. */
     public function testWhenTheTimeIsOver(): void
     {

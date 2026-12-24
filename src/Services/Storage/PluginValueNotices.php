@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * A write into `value` is found over several lines too (PluginSqlWrites). Not found: a read over several lines when no line has
  * both, SQL made of variables, `select *` and json_decode().
+ * Told with a sentence of its own: getIndexColumnName() in a query (indexColumns()).
  * It never stops anything, and no failure of it reaches the caller. Nothing is told while no table of the site can be in
  * typed columns (ConversionSwitch::pageReachable).
  */
@@ -197,19 +198,25 @@ final class PluginValueNotices
      *
      * @param array<int, string> $places scan()
      * @param array<string, string> $unread scan(): the files that were not looked at
+     * @param array<int, string> $index indexColumns()
      */
-    public static function textOf(Plugin $plugin, array $places, array $unread = []): ?string
+    public static function textOf(Plugin $plugin, array $places, array $unread = [], array $index = []): ?string
     {
-        if (PhysicalOnlyPlugins::isReady((array)($plugin->options ?? [])) || (count($places) === 0 && count($unread) === 0)) {
+        if (PhysicalOnlyPlugins::isReady((array)($plugin->options ?? [])) || (count($places) === 0 && count($unread) === 0 && count($index) === 0)) {
             return null;
         }
         $listed = fn (array $names): string => implode(', ', array_slice($names, 0, self::MAX_PLACES)) . (count($names) > self::MAX_PLACES ? ', …' : '');
         $name = strval($plugin->plugin_view_name ?: $plugin->plugin_name);
         $texts = [];
-        if (count($places) > 0) {
+        if (count($places) + count($index) > 0) {
             $texts[] = exmtrans('plugin.value_notice.title', ['plugin' => $name]);
-            $texts[] = exmtrans('plugin.value_notice.code', ['places' => $listed($places)]);
-            $texts[] = exmtrans('plugin.value_notice.todo');
+            if (count($places) > 0) {
+                $texts[] = exmtrans('plugin.value_notice.code', ['places' => $listed($places)]);
+                $texts[] = exmtrans('plugin.value_notice.todo');
+            }
+            if (count($index) > 0) {
+                $texts[] = exmtrans('plugin.value_notice.index_column', ['places' => $listed($index)]);
+            }
             $tables = static::tablesOf($plugin);
             if (count($tables) > 0) {
                 $texts[] = exmtrans('plugin.value_notice.tables', ['tables' => implode(', ', $tables)]);
@@ -252,8 +259,12 @@ final class PluginValueNotices
                 return;
             }
             $unread = [];
-            $places = static::places($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), microtime(true) + self::SECONDS_ON_A_PAGE, $unread);
-            $text = static::textOf($plugin, $places, $unread);
+            $folder = $folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath());
+            $until = microtime(true) + self::SECONDS_ON_A_PAGE;
+            $places = static::places($folder, $until, $unread);
+            $index = static::indexColumns($folder, $until);
+            $text = static::textOf($plugin, $places, $unread, $index);
+            $places = array_merge($places, $index);
             if ($text === null) {
                 return;
             }
@@ -266,6 +277,38 @@ final class PluginValueNotices
         } catch (\Throwable $ex) {
             \Log::warning('[Exment] the check of the plugin ' . strval($plugin->plugin_name) . ' did not run: ' . $ex->getMessage());
         }
+    }
+
+    /**
+     * The places that ask for the name of the index column of a column (getIndexColumnName()). It is made from the JSON: on a
+     * table without the copy it is empty in every record, or not there. getQueryKey() is the key on every table, also in 7.3.
+     *
+     * @param float|null $until the time (microtime) to stop at, null: none (the files after it are told by places())
+     * @return array<int, string> "file:line", in the order of the files
+     */
+    public static function indexColumns(string $folder, ?float $until = null): array
+    {
+        $found = [];
+        $unread = []; // told by places()
+        foreach (is_dir($folder) ? static::filesIn($folder, $unread) : [] as $file) {
+            if (!$file->isFile() || strtolower($file->getExtension()) !== 'php' || $file->getSize() > self::MAX_BYTES || ($until !== null && microtime(true) > $until)) {
+                continue;
+            }
+            $source = strval(@file_get_contents($file->getPathname()));
+            if (stripos($source, 'getIndexColumnName') === false) {
+                continue;
+            }
+            $before = null;
+            foreach (@token_get_all($source) as $token) {
+                // a call: not a comment, a text or a function of this name
+                if (is_array($token) && $token[0] === T_STRING && strcasecmp($token[1], 'getIndexColumnName') === 0 && in_array($before, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true)) {
+                    $found[] = static::nameIn($folder, $file->getPathname()) . ':' . $token[2];
+                }
+                $before = is_array($token) ? ($token[0] === T_WHITESPACE ? $before : $token[0]) : null;
+            }
+        }
+        natcasesort($found);
+        return array_values(array_unique($found));
     }
 
     /**
@@ -330,9 +373,10 @@ final class PluginValueNotices
                 }
                 $unread = [];
                 $places = static::places($disk->path($plugin->getPath()), $until, $unread);
-                $text = static::textOf($plugin, $places, $unread);
+                $index = static::indexColumns($disk->path($plugin->getPath()), $until);
+                $text = static::textOf($plugin, $places, $unread, $index);
                 if ($text !== null) {
-                    static::log($text, $places);
+                    static::log($text, array_merge($places, $index));
                     $texts[] = $text;
                 }
             } catch (\Throwable $ex) {
