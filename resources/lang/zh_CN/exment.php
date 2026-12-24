@@ -8245,6 +8245,7 @@ IP 地址: :ip
         'action_rehydrate_again' => '继续写回副本',
         'rehydrate_help' => '此表仅在物理列中保存值。要恢复为 JSON，请先在此写回 JSON 副本（请事先备份数据库）。完成后，在此画面依次执行“:rollback”→“:cancel”→“:cleanup”→“:deprovision”。如果中途停止，可以用同一个按钮从中断处继续。',
         'rehydrate_cost' => '恢复后，数据量大的表的列表会变慢（10 万条时约慢一倍）。超过 10 万条的表，请在无人使用时进行。',
+        'rehydrate_not_verified' => '本站点的转换功能已关闭，因此不执行最后的检查。下一步“:rollback”需要勾选“:accept”。',
         'rehydrate_on_the_server' => '数据较多且没有队列工作进程，无法从画面执行。请在服务器上运行以下命令：:command',
         'accept_json_as_source' => '我接受将 JSON 的值作为来源。',
         'lifecycle' => '生命周期',

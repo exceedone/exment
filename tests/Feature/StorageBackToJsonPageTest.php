@@ -8,11 +8,14 @@ use Exceedone\Exment\Jobs\StorageConversionJob;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
+use Exceedone\Exment\Services\Storage\StorageJobFailure;
 use Exceedone\Exment\Services\Storage\StorageJobProgress;
+use Exceedone\Exment\Services\Storage\StorageRehydrate;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\UnavailableConversion;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -129,7 +132,10 @@ class StorageBackToJsonPageTest extends FeatureTestBase
     public function testTheWayBackWithoutTheFeature(): void
     {
         [$table, $values] = $this->table();
+        $line = e(exmtrans('storage_conversion.rehydrate_not_verified', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'accept' => exmtrans('storage_conversion.accept_json_as_source')]));
+        $this->assertStringNotContainsString($line, $this->page($table));
         $this->app->instance(ConversionAvailability::class, new UnavailableConversion());
+        $this->assertStringContainsString($line, $this->page($table));
         $this->press($table, 'rehydrate');
         $this->assertSame(StorageState::PHYSICAL_READ, $this->state($table));
         $this->press($table, 'rollback');
@@ -174,7 +180,36 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         for ($i = 0; $i < 10; $i++) {
             DB::table($db)->insert(array_map(fn ($n) => ['suuid' => "bk{$i}_$n", 'value' => '{}', 'created_at' => now(), 'updated_at' => now()], range(1, 1000)));
         }
-        $this->assertStringContainsString("exment:storage-clean {$table->table_name} --rehydrate", $this->press($table, 'rehydrate'));
+        $command = "exment:storage-clean {$table->table_name} --rehydrate";
+        $this->assertStringContainsString($command, $this->press($table, 'rehydrate'));
         $this->assertSame(StorageState::CLEANED, $this->state($table));
+
+        // begun with a worker, which failed or stopped, and none now: the two other buttons that start the step say the same
+        app(StorageTransitions::class)->startRehydrate($this->fresh($table->table_name));
+        StorageJobFailure::record((int)$table->id, StorageConversionJob::OP_REHYDRATE, StorageJobFailure::REASON_ERROR);
+        $this->assertStringContainsString($command, $this->press($table, 'retry'));
+        $this->assertNotNull(StorageJobFailure::latest((int)$table->id), 'still open');
+        // a worker took it an hour ago and moved nothing since
+        Cache::put('exment_storage_job_progress_' . $table->id, ['step' => StorageConversionJob::OP_REHYDRATE, 'queued_at' => time() - 3600, 'started_at' => time() - 3600]);
+        $this->assertSame(StorageJobProgress::HINT_STALLED, StorageJobProgress::status((int)$table->id)['hint'] ?? null);
+        $this->assertStringContainsString($command, $this->press($table, 'requeue'));
+        $this->assertSame(StorageState::REHYDRATING, $this->state($table));
+        $this->assertSame(0, DB::table('custom_table_storage_runs')->where('custom_table_id', $table->id)->where('kind', StorageRehydrate::KIND)->count(), 'nothing ran');
+    }
+
+    /** Pressed twice at one moment: the second one is told that the step is registered, and changes nothing */
+    public function testTwoPressesAtOnce(): void
+    {
+        [$table, $values] = $this->table();
+        $lock = Cache::lock("exment_storage_rehydrate_{$table->id}", 60);
+        $this->assertTrue($lock->get());
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.job_already_queued')), $this->press($table, 'rehydrate'));
+        $this->assertSame(StorageState::CLEANED, $this->state($table));
+        // what was written into the form is still there
+        $this->assertStringContainsString('>nobody works</textarea>', $this->page($table));
+        $lock->release();
+        $this->press($table, 'rehydrate');
+        $this->assertSame(StorageState::PHYSICAL_READ, $this->state($table));
+        $this->assertSame($values, $this->values($table));
     }
 }

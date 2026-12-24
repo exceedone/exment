@@ -432,6 +432,9 @@
             <form method="POST" action="{{ $actionBase }}/rehydrate" class="mb-3 sc-action--warn sc-rehydrate">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.rehydrate_help', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'cancel' => exmtrans('storage_conversion.action_cancel'), 'cleanup' => exmtrans('storage_conversion.action_cleanup'), 'deprovision' => exmtrans('storage_conversion.action_deprovision')]) }}</p>
                 <p>{{ exmtrans('storage_conversion.rehydrate_cost') }}</p>
+                @if(!$execution['available'])
+                    <p>{{ exmtrans('storage_conversion.rehydrate_not_verified', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'accept' => exmtrans('storage_conversion.accept_json_as_source')]) }}</p>
+                @endif
                 @if($state !== 'rehydrating')
                     @include('exment::storage-conversion.attestation', ['codes' => $attestationCodes])
                 @endif

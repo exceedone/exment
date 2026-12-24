@@ -8272,6 +8272,7 @@ IPアドレス: :ip
         'action_rehydrate_again' => '写しの書き戻しを続ける',
         'rehydrate_help' => 'このテーブルは、値を物理列だけに持っています。JSON に戻すときは、まずここで JSON の写しを書き戻します（先にデータベースのバックアップを取ってください）。終わったら、この画面で「:rollback」→「:cancel」→「:cleanup」→「:deprovision」の順に進めます。途中で止まったときは、同じボタンで続きから進められます。',
         'rehydrate_cost' => '戻したあとは、件数の多い表の一覧が遅くなります（10 万件で 2 倍ほど）。10 万件をこえる表は、使っていない時間に行ってください。',
+        'rehydrate_not_verified' => 'このサイトでは変換の機能がオフのため、最後の確かめは行いません。つぎの「:rollback」で、「:accept」にチェックが要ります。',
         'rehydrate_on_the_server' => 'データが多く、キューのワーカーがないため、画面からは実行できません。サーバーで次のコマンドを実行してください: :command',
         'accept_json_as_source' => 'JSONの値を正とすることを承認します。',
         'lifecycle' => '操作履歴',

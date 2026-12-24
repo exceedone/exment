@@ -284,19 +284,39 @@ class StorageConversionController extends AdminControllerBase
     public function rehydrate(Request $request, $id)
     {
         return $this->act($id, function (CustomTable $table) use ($request) {
-            if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+            // two presses at one moment: the second one finds the lock, not a half made step
+            $lock = \Illuminate\Support\Facades\Cache::lock("exment_storage_rehydrate_{$table->id}", 600);
+            if (!$lock->get()) {
                 throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
             }
-            if (StorageConversionStatus::queueRunsInline() && \DB::table(getDBTableName($table))->offset(self::REHYDRATE_IN_THE_REQUEST)->limit(1)->exists()) {
-                throw new StorageConversionException(strval(exmtrans('storage_conversion.rehydrate_on_the_server', ['command' => "php artisan exment:storage-clean {$table->table_name} --rehydrate"])), []);
+            try {
+                if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+                    throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
+                }
+                $this->refuseTooLargeForTheRequest($table, StorageConversionJob::OP_REHYDRATE);
+                if (TableStorage::fresh($table)->state() !== StorageState::REHYDRATING) {
+                    $this->attestation($request);
+                    app(StorageTransitions::class)->startRehydrate($table, (int)\Exment::getUserId());
+                }
+                $this->dispatchFor($table, StorageConversionJob::OP_REHYDRATE);
+            } finally {
+                $lock->release();
             }
-            if (TableStorage::fresh($table)->state() !== StorageState::REHYDRATING) {
-                $this->attestation($request);
-                app(StorageTransitions::class)->startRehydrate($table, (int)\Exment::getUserId());
-            }
-            $this->dispatchFor($table, StorageConversionJob::OP_REHYDRATE);
             return 'message_queued';
         }, true);
+    }
+
+    /**
+     * Without a queue worker the step runs inside the request: a large table is written back by the command.
+     *
+     * @throws StorageConversionException
+     */
+    private function refuseTooLargeForTheRequest(CustomTable $table, string $step): void
+    {
+        if ($step === StorageConversionJob::OP_REHYDRATE && StorageConversionStatus::queueRunsInline()
+            && \DB::table(getDBTableName($table))->offset(self::REHYDRATE_IN_THE_REQUEST)->limit(1)->exists()) {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.rehydrate_on_the_server', ['command' => "php artisan exment:storage-clean {$table->table_name} --rehydrate"])), []);
+        }
     }
 
     /**
@@ -334,6 +354,7 @@ class StorageConversionController extends AdminControllerBase
             if (in_array($step, [StorageConversionJob::OP_PROVISION, StorageConversionJob::OP_BACKFILL, StorageConversionJob::OP_VERIFY], true)) {
                 $this->assertQueueWorker();
             }
+            $this->refuseTooLargeForTheRequest($table, $step);
             StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
             $this->dispatchFor($table, $step);
             return 'message_queued';
@@ -364,6 +385,7 @@ class StorageConversionController extends AdminControllerBase
             if ($step === null || !in_array($step, StorageJobFailure::STEPS, true)) {
                 throw new StorageConversionException(exmtrans('storage_conversion.message_requeue_nothing'), []);
             }
+            $this->refuseTooLargeForTheRequest($table, $step);
             $generation = TableStorage::fresh($table)->generation();
             // the uniqueness lock of the step (normally released when the old job started) must not drop the new job
             (new \Illuminate\Bus\UniqueLock(app(\Illuminate\Contracts\Cache\Repository::class)))
@@ -518,6 +540,8 @@ class StorageConversionController extends AdminControllerBase
             admin_toastr($message, 'error');
             // on the page too: a command to copy is gone with the toast
             $back->with('storage_conversion_refused', $message);
+            // what was written stays; the boxes are ticked again
+            $back->withInput(request()->only('attest_measures'));
         }
         return $back;
     }
