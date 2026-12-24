@@ -282,6 +282,7 @@ return [
         'error_datetime' => 'Thời điểm xảy ra lỗi',
         'delete_failed' => 'Xóa thất bại. Vui lòng kiểm tra tệp nhật ký lỗi.',
         'failure_import_file' => 'Định dạng tệp tải lên không đúng. Vui lòng kiểm tra tệp.',
+        'import_titles_empty' => 'Dòng 2 (dòng tiêu đề) đang trống. Vui lòng nhập tiêu đề vào dòng 2 rồi nhập lại tệp.',
         'invalid_zip_entry' => 'Tệp ZIP chứa đường dẫn tệp không được phép. Tên mục bị từ chối đã được ghi vào nhật ký lỗi. Vui lòng xóa mục đó và tải lên lại.',
         'import_max_row_count' => 'Mỗi lần chỉ có thể nhập tối đa :count dữ liệu. Vui lòng chia nhỏ để tải lên.',
         'not_install' => 'Exment chưa được cài đặt. Vui lòng cài đặt Exment theo URL sau. <br /> https://exment.net/docs/#/quickstart',

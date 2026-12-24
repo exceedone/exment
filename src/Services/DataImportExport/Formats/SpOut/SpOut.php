@@ -115,7 +115,7 @@ abstract class SpOut extends FormatBase
             }
 
             // the rows after it are read
-            if (!static::rowHasValue($row)) {
+            if (static::skipsRow($data, static::rowHasValue($row))) {
                 continue;
             }
 

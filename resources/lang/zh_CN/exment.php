@@ -282,6 +282,7 @@ return [
         'error_datetime' => '错误发生时间',
         'delete_failed' => '删除失败。详情请查看错误日志。',
         'failure_import_file' => '上传文件的格式不正确。请检查文件。',
+        'import_titles_empty' => '第 2 行（标题行）为空。请在第 2 行填写标题后重新导入。',
         'invalid_zip_entry' => 'ZIP 文件中包含不允许的文件路径。被拒绝的条目名称已写入错误日志。请将其删除后重新上传。',
         'import_max_row_count' => '一次最多可导入 :count 条数据。请分批上传。',
         'not_install' => 'Exment 尚未安装。请按照以下 URL 安装 Exment。<br /> https://exment.net/docs/#/quickstart',

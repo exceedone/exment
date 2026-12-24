@@ -353,6 +353,85 @@ class StorageImportPastEmptyRowsTest extends FeatureTestBase
         }
     }
 
+    /**
+     * The row after the names of the columns is the row of the titles. When it is empty and rows follow, nothing is
+     * imported and the message says so: the first record, or the titles further down, would be taken for something else.
+     */
+    public function testTheRowOfTheTitlesIsEmpty(): void
+    {
+        $table = $this->main->table_name;
+        $child = $this->child->table_name;
+        $names = ['value.code', 'value.name'];
+        $titles = ['code', 'name'];
+        $records = [3 => ['A', 'first'], 4 => ['B', 'second']];
+        $labels = [1 => ['value.label'], 2 => ['label'], 3 => ['a label']];
+        $empty = fn (string $name) => "$name: " . exmtrans('error.import_titles_empty');
+        $files = [
+            'empty cells' => [[1 => $names, 2 => ['', '']] + $records, $labels, $empty($table)],
+            'spaces' => [[1 => $names, 2 => [' ', "\u{3000}"]] + $records, $labels, $empty($table)],
+            'no cell, an empty line' => [[1 => $names] + $records, $labels, $empty($table)],
+            'the titles come later' => [[1 => $names, 2 => ['', ''], 3 => $titles, 4 => ['A', 'first']], $labels, $empty($table)],
+            'the other sheet' => [[1 => $names, 2 => $titles] + $records, [1 => ['value.label'], 2 => [' '], 3 => ['a label']], $empty($child)],
+            'both sheets' => [[1 => $names, 2 => ['', '']] + $records, [1 => ['value.label'], 2 => [' '], 3 => ['a label']], $empty($table) . "\r\n" . $empty($child)],
+            'fewer titles' => [[1 => $names, 2 => ['code']] + $records, $labels, null],
+            // the names are in the first row that has a value
+            'the first row is empty' => [[1 => [' ', ' '], 2 => $names, 3 => $titles, 4 => ['A', 'first'], 5 => ['B', 'second']], $labels, null],
+        ];
+        foreach (['SP_OUT', 'PHP_SPREAD_SHEET'] as $library) {
+            config(['exment.import_library' => $library]);
+            foreach ($files as $case => [$rows, $others, $error]) {
+                foreach (['xlsx', 'zip', 'csv'] as $format) {
+                    if ($format === 'csv' && str_contains($case, 'sheet')) {
+                        continue; // one table only
+                    }
+                    $path = $this->file($format, [$table => $rows, $child => $others]);
+                    $this->clear();
+                    System::clearRequestSession();
+                    $answer = $this->post(admin_urls('data', $table, 'import'), ['select_primary_key' => 'value.code',
+                        'custom_table_file' => UploadedFile::fake()->createWithContent("$table.$format", strval(file_get_contents($path)))]);
+                    // the files of a zip are read in the order of their names
+                    $this->assertEqualsCanonicalizing(explode("\r\n", strval($error)), explode("\r\n", strval($answer->json('errors.import_error_message.message'))), "$library, $case, $format");
+                    $this->assertSame(is_null($error), $answer->json('result'), "$library, $case, $format");
+                    $this->assertSame(is_null($error) ? ['A', 'B'] : [], $this->codes(), "$library, $case, $format");
+                    $this->assertCount(is_null($error) && $format !== 'csv' ? 1 : 0, $this->labels(), "$library, $case, $format");
+
+                    if ($format !== 'zip') {
+                        $this->clear();
+                        \File::deleteDirectory($this->importPath());
+                        \Exment::makeDirectory($this->importPath());
+                        \File::copy($path, path_join_os($this->importPath(), "$table.$format"));
+                        $this->assertSame(is_null($error) ? 0 : 1, \Artisan::call('exment:import', ['dir' => self::DIR]), "$library, $case, $format, command");
+                        $this->assertSame(is_null($error) ? ['A', 'B'] : [], $this->codes(), "$library, $case, $format, command");
+                        if (!is_null($error)) {
+                            $this->assertStringContainsString(strval(exmtrans('error.import_titles_empty')), \Artisan::output(), "$library, $case, $format, command");
+                        }
+                    }
+                    @unlink($path);
+                }
+            }
+        }
+    }
+
+    /** The names of the columns and no record: nothing to import, as before, with or without empty rows. */
+    public function testAFileWithoutRecords(): void
+    {
+        $table = $this->main->table_name;
+        $names = ['value.code', 'value.name'];
+        foreach ([[1 => $names], [1 => $names, 2 => ['', ''], 3 => ['', '']], [1 => $names, 2 => ['code', 'name'], 3 => [' ', ' ']]] as $case => $rows) {
+            foreach (['SP_OUT', 'PHP_SPREAD_SHEET'] as $library) {
+                config(['exment.import_library' => $library]);
+                foreach (['xlsx', 'csv'] as $format) {
+                    $path = $this->file($format, [$table => $rows]);
+                    $answer = $this->post(admin_urls('data', $table, 'import'), ['select_primary_key' => 'value.code',
+                        'custom_table_file' => UploadedFile::fake()->createWithContent("$table.$format", strval(file_get_contents($path)))]);
+                    @unlink($path);
+                    $answer->assertOk()->assertJson(['result' => true]);
+                    $this->assertSame([], $this->codes(), "$library, $case, $format");
+                }
+            }
+        }
+    }
+
     /** The function for plugins and the templates end at the first empty row, as before. */
     public function testASheetReadByAPluginEndsAtTheFirstEmptyRow(): void
     {

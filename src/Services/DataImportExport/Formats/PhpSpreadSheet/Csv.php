@@ -291,7 +291,7 @@ class Csv extends PhpSpreadSheet
                 $cells[] = ($value === null || $value === '') ? null : mbTrim($value);
             }
             // the rows after it are read
-            if (!static::hasValue($cells)) {
+            if (static::skipsRow($data, static::hasValue($cells))) {
                 continue;
             }
             static::addRow($data, $cells, $index + 1);

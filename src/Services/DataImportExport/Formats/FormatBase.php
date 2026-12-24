@@ -362,6 +362,17 @@ abstract class FormatBase
     }
 
     /**
+     * Whether an import skips a row: it has no value. Not the row after the names of the columns: that is the row of the
+     * titles, also when nobody filled it in, or the first record would be taken for the titles.
+     *
+     * @param array<int, mixed> $data the rows read before it
+     */
+    protected static function skipsRow(array $data, bool $hasValue): bool
+    {
+        return !$hasValue && count($data) !== 1;
+    }
+
+    /**
      * Add a row of the file to the rows of an import. The first two rows (the names of the columns and their titles) have
      * the keys 0 and 1. The rows of data have their number in the file less 1, so that the rows skipped before them count:
      * key + 1 is the row as Excel shows it.
