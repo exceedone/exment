@@ -8257,6 +8257,7 @@ IP 주소: :ip
         'before_workers' => '변환 기능을 방금 켠 경우: 큐 워커 등 계속 실행 중인 처리를 먼저 다시 시작하세요.',
         'message_step_waited' => '이 단계는 실행되지 않았습니다. 오래 걸리는 처리(가져오기나 내보내기 등)가 아직 테이블 :table을(를) 사용하고 있습니다. 변경된 것도 손실된 데이터도 없습니다. 그 처리가 끝난 후 다시 실행하세요.',
         'message_list_before_conversion' => '데이터를 읽는 동안 테이블 :table이(가) 변환되었습니다. 나머지는 읽지 않았습니다. 처음부터 다시 실행하세요.',
+        'message_being_converted' => '테이블 :table은(는) 변환 중입니다. 이 쓰기는 저장되지 않았습니다. 변환이 끝난 후 다시 실행하세요.',
         'message_read_before_conversion' => '테이블 :table의 데이터(ID :id)가 테이블 변환 중에 값이 없는 상태로 읽혔습니다. 저장하지 않았습니다. 데이터를 다시 읽은 후 저장하세요.',
         'message_row_changed_outside_repair' => '시스템 관리자에게 어느 값이 올바른지 정한 뒤 서버에서 다음을 실행하도록 요청하십시오: php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run (화면에 표시된 값 유지) 또는 --take=json (변경된 값 사용). 결과를 확인한 뒤 --dry-run 없이 같은 명령을 실행합니다.',
         'cells_repaired_short' => '값을 복구했습니다 (exment:storage-clean --repair)',

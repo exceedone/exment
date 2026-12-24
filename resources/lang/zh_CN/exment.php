@@ -8257,6 +8257,7 @@ IP 地址: :ip
         'before_workers' => '如果刚刚启用转换功能：请先重新启动队列工作进程等持续运行的处理。',
         'message_step_waited' => '此步骤未执行：仍有耗时的处理（例如导入或导出）正在使用表 :table。没有任何更改，也没有数据丢失。请在该处理结束后重新执行此步骤。',
         'message_list_before_conversion' => '读取数据期间，表 :table 已被转换。其余数据未读取。请从头重新执行。',
+        'message_being_converted' => '表 :table 正在转换。此次写入未保存。请在转换完成后重试。',
         'message_read_before_conversion' => '表 :table 的数据（ID :id）是在表转换期间读取的，读取时没有值。未保存任何内容。请重新读取该数据后再保存。',
         'message_row_changed_outside_repair' => '请系统管理员确定哪个值正确，并在服务器上执行：php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run（保留画面上显示的值）或 --take=json（使用被更改的值）。确认结果后，去掉 --dry-run 再执行同一命令。',
         'cells_repaired_short' => '已修复值（exment:storage-clean --repair）',
