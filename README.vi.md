@@ -87,7 +87,7 @@ Và còn rất nhiều chức năng khác.
 ## Môi trường hoạt động
 ### Máy chủ
 - PHP 8.3.0 trở lên (khuyến nghị 8.4)
-- MySQL 8.0 trở lên, hoặc MariaDB 10.11 trở lên
+- MySQL 8.0 trở lên, hoặc MariaDB 10.11 hay 11.4 (11.8 chưa được xác nhận)
 - Laravel 13.X
 
 ### Trình duyệt hỗ trợ
