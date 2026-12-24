@@ -177,7 +177,17 @@ final class PhysicalTextSearch
     /** Whether a column is sorted by its index column (sortKey()): a single-valued long text with the search index. */
     public static function sortsByIndexColumn(CustomColumn $column): bool
     {
-        return boolval($column->index_enabled) && !$column->isMultipleEnabled() && PhysicalColumnType::of($column) === PhysicalColumnType::MEDIUMTEXT;
+        if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+            return false;
+        }
+        $type = PhysicalColumnType::of($column);
+        if ($type === PhysicalColumnType::MEDIUMTEXT) {
+            return true;
+        }
+        // a choice, a file ... that became a mediumtext (PhysicalSchemaManager::typedColumnsAsText)
+        $table = $column->custom_table_cache;
+        return static::isTextType($type) && $table instanceof CustomTable
+            && in_array(PhysicalNaming::stagingColumn($column), SchemaColumns::mediumtexts(getDBTableName($table)), true);
     }
 
     /**
@@ -228,7 +238,9 @@ final class PhysicalTextSearch
             return false;
         }
         $table = $column->custom_table_cache;
-        return $table instanceof CustomTable && hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column));
+        // a table without the JSON copy may have no generated column (PhysicalSchemaManager::needsNoIndexColumn): the same comparison
+        return $table instanceof CustomTable
+            && (ShadowlessQuery::appliesTo($table) || hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column)));
     }
 
     /**
@@ -251,7 +263,7 @@ final class PhysicalTextSearch
             // compared as binary (R2): the column's own collation is not used
             return true;
         }
-        return strtolower($own) === strtolower(static::collationFor($db_table_name, PhysicalNaming::virtualColumn($column)));
+        return strtolower($own) === strtolower(static::collationOf($table, $column));
     }
 
     /**
@@ -265,6 +277,25 @@ final class PhysicalTextSearch
             return static::toUtf8mb4($generated);
         }
         return static::serverDefault();
+    }
+
+    /**
+     * R1 for a column that is there: collationFor(), and for a searched column of a table without the JSON copy that has no
+     * index column (PhysicalSchemaManager::needsNoIndexColumn) the one its typed column has: it was made after R1, and the
+     * default of the server may be another one since (MariaDB 11.5 changed it). Not the one of the connection: such a column
+     * was made before R1 (exment:storage-text-collation).
+     */
+    public static function collationOf(CustomTable $table, CustomColumn $column): string
+    {
+        $db_table_name = getDBTableName($table);
+        $collations = SchemaColumns::collations($db_table_name);
+        $own = strtolower($collations[PhysicalNaming::stagingColumn($column)] ?? '');
+        if (!isset($collations[PhysicalNaming::virtualColumn($column)]) && preg_match('/^utf8mb4_[a-z0-9_]+$/', $own) === 1
+            && $own !== strtolower(strval(DB::connection()->getConfig('collation')))
+            && boolval($column->index_enabled) && PhysicalSchemaManager::needsNoIndexColumn($table, $column)) {
+            return $own;
+        }
+        return static::collationFor($db_table_name, PhysicalNaming::virtualColumn($column));
     }
 
     /**
@@ -341,6 +372,7 @@ final class PhysicalTextSearch
         $collations = SchemaColumns::collations($db_table_name);
         $grammar = DB::connection()->getQueryGrammar();
         $out = [];
+        $live = null;
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
             if (!static::isTextType($type)) {
@@ -352,10 +384,13 @@ final class PhysicalTextSearch
             if ($has === null) {
                 continue; // no typed column (not provisioned)
             }
-            $wants = static::collationFor($db_table_name, PhysicalNaming::virtualColumn($column));
+            $wants = static::collationOf($table, $column);
             if (strtolower($has) === strtolower($wants) || preg_match('/^[a-z0-9_]+$/', $wants) !== 1) {
                 continue;
             }
+            // the type the column has: only the collation is changed
+            $live = $live ?? array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), 'type_name', 'name');
+            $type = strtolower(strval($live[$pcol] ?? '')) === 'mediumtext' ? PhysicalColumnType::MEDIUMTEXT : $type;
             $out[] = [
                 'column' => strval($column->column_name),
                 'staging_column' => $pcol,

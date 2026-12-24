@@ -162,7 +162,7 @@ class StorageAutoIndexer
         $columnsPresent = [];
         if ($schema->hasTable($db_table_name)) {
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
         }
         $secondary = array_values(array_filter($indexes, function ($i) {
@@ -235,7 +235,7 @@ class StorageAutoIndexer
      *
      * @param array<int, string> $usedBy what the views of the table use the column for (columnsUsedByViews())
      * @param array<string, array<int, string>> $leading column => the indexes whose first column it is
-     * @param array<string, bool> $columnsPresent the columns of the table
+     * @param array<string, string> $columnsPresent the columns of the table => their type
      * @return array<string, mixed>|null
      */
     private static function candidateOf(CustomColumn $column, array $usedBy, array $leading, array $columnsPresent, int $keyMax): ?array
@@ -264,8 +264,10 @@ class StorageAutoIndexer
             if (PhysicalTextSearch::isTextType($type)) {
                 // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
                 // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
-                $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
-                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
+                // (a varchar type may be a mediumtext: PhysicalSchemaManager::typedColumnsAsText)
+                $isText = $type === PhysicalColumnType::MEDIUMTEXT || ($columnsPresent[PhysicalNaming::stagingColumn($column)] ?? '') === 'mediumtext';
+                $entry['prefix'] = $isText ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
+                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768 && !$isText;
             }
             $pcol = PhysicalNaming::stagingColumn($column);
             $entry['staging_column'] = $pcol;
@@ -445,6 +447,32 @@ class StorageAutoIndexer
         return $left;
     }
 
+    /**
+     * exment:update: the empty index columns of the tables without the JSON copy made by an older version are taken away
+     * (PhysicalSchemaManager::dropNeedlessIndexColumns): room for more columns in the row. Virtual columns: the records are
+     * not copied. A table in use now is left for the next update; nothing depends on it.
+     *
+     * @return array<int, string> the names of the tables changed
+     */
+    public function dropNeedlessIndexColumnsOnUpdate(): array
+    {
+        $changed = [];
+        if (!TableStorage::installed()) {
+            return $changed;
+        }
+        $schema = app(PhysicalSchemaManager::class);
+        foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
+            try {
+                if ($schema->dropNeedlessIndexColumns($table)) {
+                    $changed[] = strval($table->table_name);
+                }
+            } catch (\Throwable $e) {
+                Log::info("storage: the empty index columns of table {$table->id} were left (" . $e->getMessage() . ')');
+            }
+        }
+        return $changed;
+    }
+
     /** Whether a long text of a table without the JSON copy has no column to sort by, or one without its index. */
     private function sortColumnsMissing(CustomTable $table): bool
     {
@@ -521,7 +549,7 @@ class StorageAutoIndexer
             $indexes = $schema->getIndexes($db_table_name);
             $columnsPresent = [];
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
             $leading = [];
             $secondary = 0;
@@ -933,7 +961,7 @@ class StorageAutoIndexer
      *  'off'                - exment.storage_auto_index_low_cardinality = off (indexes as before)
      *
      * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
-     * @param array<string, bool> $columnsPresent
+     * @param array<string, string> $columnsPresent
      * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>, has: array<int, string>}>
      */
     private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
@@ -995,7 +1023,7 @@ class StorageAutoIndexer
         }
         $present = [];
         foreach ($schema->getColumns($db_table_name) as $c) {
-            $present[(string)$c['name']] = true;
+            $present[(string)$c['name']] = strtolower($c['type_name']);
         }
         $grammar = DB::connection()->getQueryGrammar();
         $family = PhysicalSchemaManager::driverFamily();

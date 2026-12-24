@@ -33,7 +33,8 @@ use Illuminate\Support\Facades\Schema;
  *
  * A table without the JSON copy (cleaned: a new table physical only, the default of 8.0) gets the indexes of the typed
  * columns of its search index (index_enabled), which the free word search reads (StorageAutoIndexer::ensureSearchIndex;
- * a table made before 8.0.0 had none). --all: every table reading the typed columns.
+ * a table made before 8.0.0 had none), and loses the empty index columns an older version made. --all: every table
+ * reading the typed columns.
  */
 class StorageReindexCommand extends Command
 {
@@ -73,6 +74,20 @@ class StorageReindexCommand extends Command
         return $this->handleTable($table);
     }
 
+    /** @return bool false: refused (the table is in use), and said */
+    private function withoutEmptyIndexColumns(CustomTable $table): bool
+    {
+        try {
+            if (app(PhysicalSchemaManager::class)->dropNeedlessIndexColumns($table)) {
+                $this->line('  the empty index columns: dropped');
+            }
+        } catch (StorageConversionException $e) {
+            $this->line('  failed: ' . $e->reason());
+            return false;
+        }
+        return true;
+    }
+
     /**
      * One table: a table without the JSON copy (cleaned) gets the indexes of the typed columns of its search index
      * (StorageAutoIndexer::ensureSearchIndexes; the index jobs serve only a table with the copy); a table with the copy
@@ -93,7 +108,8 @@ class StorageReindexCommand extends Command
         if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
             $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");
             $indexer = app(StorageAutoIndexer::class);
-            $failed = false;
+            // on the way back to JSON (rehydrating) the index columns are the ones of the JSON again: left alone
+            $failed = $state === StorageState::CLEANED && !boolval($this->option('dry-run')) && !$this->withoutEmptyIndexColumns($table);
             foreach ($table->custom_columns()->get() as $column) {
                 /** @var \Exceedone\Exment\Model\CustomColumn $column */
                 if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {

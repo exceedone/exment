@@ -273,6 +273,12 @@ class StorageTransitions
             ['operation' => 'cleanup_finish'], function (TableStorage $locked) {
                 $this->assertRunPassed($locked, StorageCleanup::KIND, 'cleanup');
             });
+        // the index columns made from the JSON that is gone are empty now: away with the ones nothing sorts by
+        try {
+            $this->schema->dropNeedlessIndexColumns($table);
+        } catch (\Throwable $ex) {
+            \Illuminate\Support\Facades\Log::info("storage: the empty index columns of table {$table->id} were left (" . $ex->getMessage() . '); exment:update takes them away');
+        }
         // the index columns of the long texts were made from the JSON that is gone: from the typed columns now, to sort by.
         // A failure is logged and changes no answer (exment:storage-reindex makes them).
         app(StorageAutoIndexer::class)->ensureSearchIndexes($table);

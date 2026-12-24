@@ -22,6 +22,12 @@
             return ($item['code'] ?? '') !== 'state_not_json';
         }));
     }
+    // the limits of the database say that the table stays JSON: not of a table that has its typed columns already
+    if (in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true)) {
+        $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
+            return !in_array($item['code'] ?? '', ['too_many_columns', 'row_size_exceeded', 'inrow_size_exceeded'], true);
+        }));
+    }
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
     $queueInline = !empty($execution['queue_inline']);
     // a step of the table waits in the queue or runs: the preparation is not registered twice (refused by the controller too)
