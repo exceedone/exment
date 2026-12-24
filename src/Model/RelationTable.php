@@ -74,6 +74,14 @@ class RelationTable
     // @phpstan-ignore-next-line
     public $subQueryCallbacks = [];
 
+    /**
+     * For a reference that takes several records: what the sub query has (subQueryCallbacks), put together for each record
+     * referred to - the sums and counts added, the smallest and the largest kept (setPerTarget()).
+     *
+     * @var array<int, \Closure>
+     */
+    public $perTargetCallbacks = [];
+
 
 
     // @phpstan-ignore-next-line
@@ -609,7 +617,7 @@ class RelationTable
                 if (\is_nullorempty($custom_column) && !\is_nullorempty($parent_table)) {
                     $custom_column = $parent_table->getSelectTableColumns($child_table)->first();
                 }
-                return $this->setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, $leftJoin);
+                return $this->setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, $leftJoin, boolval(array_get($params, 'perTarget')));
         }
 
         return $query;
@@ -883,11 +891,14 @@ class RelationTable
      * @param \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query
      * @param CustomTable $parent_table
      * @param CustomColumn $custom_column select_table's column in $query's table
+     * @param bool $perTarget a column that takes several records: one row for each record referred to, made with
+     *     perTargetCallbacks (a summary view). Without it a row for each different list, as the callers with
+     *     subQueryCallbacks only expect it: they put the rows together themselves
      * @return mixed
      */
 
     // @phpstan-ignore-next-line
-    public function setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, bool $leftJoin = false)
+    public function setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, bool $leftJoin = false, bool $perTarget = false)
     {
         if (is_nullorempty($parent_table) || is_nullorempty($custom_column)) {
             return;
@@ -918,7 +929,7 @@ class RelationTable
 
         // Append join query.
         $joinName = $leftJoin ? 'leftJoinSub' : 'joinSub';
-        $query->{$joinName}(function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item, $byNumber) {
+        $children = function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item, $byNumber) {
             // SQL Server: json_value (the generic JSON selector) is NULL for a JSON array, so a multiple pivot read
             // from JSON is selected and grouped through the list expression of the grammar (json_query first)
             /** @var \Illuminate\Database\Query\Grammars\Grammar $grammar */
@@ -947,19 +958,62 @@ class RelationTable
             foreach ($this->subQueryCallbacks as $callback) {
                 $callback($subQuery, $this);
             };
-        }, $this->tableUniqueName, function ($join) use ($custom_item, $parent_table_name, $unique_table_name, $sub_key) {
-            // If multiple, join as array string
-            if ($custom_item->isMultipleEnabled()) {
+        };
+        if ($custom_item->isMultipleEnabled() && !$perTarget) {
+            $query->{$joinName}($children, $this->tableUniqueName, function ($join) use ($parent_table_name, $unique_table_name, $sub_key) {
+                // join as array string
                 $join->whereInArrayColumn("$parent_table_name.id", "$unique_table_name.$sub_key");
-            } else {
-                $join->whereColumn("$parent_table_name.id", "=", "$unique_table_name.$sub_key");
-            }
-        });
+            });
+            return $query;
+        }
+        if ($custom_item->isMultipleEnabled()) {
+            $lists = $children;
+            $children = function ($subQuery) use ($lists, $sub_key) {
+                $this->setPerTarget($subQuery, $lists, $sub_key);
+            };
+        }
+        $query->{$joinName}($children, $this->tableUniqueName, "$parent_table_name.id", "=", "$unique_table_name.$sub_key");
 
         return $query;
     }
 
 
+
+    /**
+     * The sub query of a reference that takes several records: one row for each record referred to. The children are grouped by
+     * their list first ("[1,2]"), then each list is taken apart and the groups with the same record are put together. Joined
+     * by the list, a record in two lists would be joined twice, and its own numbers counted twice. A record that is twice in
+     * one list ("[1,1]", "[1,01]") is there once.
+     *
+     * @param \Illuminate\Database\Query\Builder $perTarget
+     * @param \Closure $children what makes the sub query grouped by the list
+     * @param string $sub_key the name of the list there, and of the id here
+     * @return void
+     */
+    protected function setPerTarget($perTarget, \Closure $children, string $sub_key)
+    {
+        /** @var \Exceedone\Exment\Database\Query\Grammars\MySqlGrammar|\Exceedone\Exment\Database\Query\Grammars\SqlServerGrammar $grammar */
+        $grammar = $perTarget->getGrammar();
+        $groups = $perTarget->newQuery();
+        $children($groups);
+        // one group, one number: two groups with the same values stay two
+        // @phpstan-ignore argument.type (quoted names)
+        $groups->selectRaw('min(' . $grammar->wrap("{$this->tableUniqueName}.id") . ') AS ' . $grammar->wrap('group_no'));
+
+        [$items, $item] = $grammar->listItems($grammar->wrap("list_groups.$sub_key"));
+        $apart = $perTarget->newQuery()
+            // @phpstan-ignore argument.type (quoted names)
+            ->selectRaw('distinct ' . $grammar->wrap('list_groups') . '.*, ' . static::referenceNumber($item) . ' AS ' . $grammar->wrap('target_id'))
+            // @phpstan-ignore argument.type (the SQL of the builder above and quoted names)
+            ->fromRaw('(' . $groups->toSql() . ') AS ' . $grammar->wrap('list_groups') . ' ' . $items, $groups->getBindings());
+
+        $perTarget->fromSub($apart, $this->tableUniqueName)
+            ->select("{$this->tableUniqueName}.target_id AS $sub_key")
+            ->groupBy("{$this->tableUniqueName}.target_id");
+        foreach ($this->perTargetCallbacks as $callback) {
+            $callback($perTarget, $this);
+        }
+    }
 
     /**
      * Create subquery for Workflow status join

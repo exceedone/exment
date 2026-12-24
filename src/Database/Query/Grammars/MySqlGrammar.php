@@ -231,6 +231,20 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
 
 
     /**
+     * The items of a column that holds a list (["1", "2"], also "1,2" of before), a row for each: what comes after the
+     * table in "from", and the text of the item. An empty list, and what is no list, has none.
+     *
+     * @param string $column the column, quoted
+     * @return array{0: string, 1: string}
+     */
+    public function listItems(string $column): array
+    {
+        $list = "REPLACE(REPLACE(REPLACE(REPLACE($column, '[', ''), ' ', ''), ']', ''), '\"', '')";
+        $json = "CONCAT('[\"', REPLACE($list, ',', '\",\"'), '\"]')";
+        return ["cross join json_table(if(json_valid($json), $json, '[]'), '$[*]' columns (`item` varchar(255) path '$')) as `list_items`", '`list_items`.`item`'];
+    }
+
+    /**
      * Get cast column string
      *
      * @return string

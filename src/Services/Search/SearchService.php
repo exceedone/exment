@@ -391,6 +391,13 @@ class SearchService
                     $subquery->groupByRaw($wide[1]);
                 }
             };
+            $relationTable->perTargetCallbacks[] = function ($perTarget, $relationTable) use ($column_item, $sqlAsName) {
+                $value = \Exment::wrapColumn($relationTable->tableUniqueName) . '.' . $sqlAsName;
+                $perTarget->selectRaw("$value AS $sqlAsName")->groupByRaw($value);
+                if (!\Exment::isSqlServer() && $column_item instanceof CustomItem && $column_item->getWideGroupKeys() !== null) {
+                    $perTarget->groupByRaw(WideCharacters::apart($value));
+                }
+            };
         }
 
         if (\Exment::isSqlServer()) {
@@ -462,6 +469,9 @@ class SearchService
             // MIN, MAX : non summary.
             // COUNT, SUM : SUM.
             $result_column = $column_item->getSummaryJoinResultWrapTableColumn();
+            $relationTable->perTargetCallbacks[] = function ($perTarget, $relationTable) use ($result_column, $sqlAsName) {
+                $perTarget->selectRaw("$result_column AS $sqlAsName");
+            };
             $this->query->selectRaw("$result_column AS $sqlAsName");
 
             // set to default query group by.
@@ -777,6 +787,7 @@ class SearchService
                         'child_table' => $whereCustomTable,
                         'custom_column' => $relationTable->selectTablePivotColumn,
                         'leftJoin' => true,
+                        'perTarget' => true,
                     ]);
                 };
             } else {
