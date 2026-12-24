@@ -195,7 +195,7 @@ final class PluginTableNames
             }
         }
         $unread = [];
-        $of['sql'] = count(PluginValueNotices::places($folder, null, $unread)) > 0;
+        $of['sql'] = count(PluginValueNotices::places($folder, null, $unread)) + count(PluginValueNotices::indexColumns($folder)) > 0;
         $of['unread'] += $unread;
         $of['read'] = count($of['unread']) === 0;
         return $of;

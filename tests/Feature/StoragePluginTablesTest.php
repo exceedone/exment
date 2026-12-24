@@ -203,6 +203,10 @@ class StoragePluginTablesTest extends FeatureTestBase
         $lines = $this->plugin('ZzTablesLines', ['Plugin.php' => "<?php\n\$db->run(\"\n  update \$t\n  set value =\n ? where id = ?\", [\$v, \$id]);\n"]);
         $this->assertTrue(PluginTableNames::unknown($lines));
         DB::table('plugins')->where('id', $lines->id)->update(['active_flg' => 0]);
+        // the name of the index column, which is empty without the JSON copy
+        $index = $this->plugin('ZzTablesIndex', ['Plugin.php' => "<?php\n\$q->where(\$c->getIndexColumnName(), 1);\n"]);
+        $this->assertTrue(PluginTableNames::unknown($index));
+        DB::table('plugins')->where('id', $index->id)->update(['active_flg' => 0]);
         $own = $this->plugin('ZzTablesOwn', ['Plugin.php' => "<?php\nDB::update('update my_settings set value = ?', [\$v]);\n"]);
         $this->assertFalse(PluginTableNames::unknown($own));
         DB::table('plugins')->where('id', $own->id)->update(['active_flg' => 0]);
