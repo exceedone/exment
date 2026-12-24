@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\StorageCellRepair;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
@@ -283,32 +284,55 @@ class StorageRowRepairTest extends FeatureTestBase
     }
 
     /** @return array<string, array{0: string, 1: string}> */
-    public static function kindsAndValuesOfATrigger(): array
+    public static function kindsAndValuesWritten(): array
     {
         return ['copy, another value' => ['copy', '99'], 'copy, emptied' => ['copy', 'null'], 'only, another value' => ['only', '99'], 'only, emptied' => ['only', 'null']];
     }
 
-    /** @return array{0: int, 1: string} repair() while a trigger of the database writes $value into a typed column */
-    private function repairWithTrigger(string $name, string $column, string $value, string $take): array
+    /**
+     * repair() while something of the database writes $value into the typed column of the record, as a trigger would: a second
+     * UPDATE in the same transaction, right after the one that writes the repaired record. (Not a trigger itself: with the
+     * binary log MySQL asks a right for it that the user of a site, and of the CI, does not have.)
+     *
+     * @return array{0: int, 1: string}
+     */
+    private function repairWhileWritten(string $name, string $column, string $value): array
     {
         $table = $this->fresh($name);
+        $db = getDBTableName($table);
         $pcol = PublicValueResolver::typedColumns($table)[$column]['pcol'];
-        DB::connection()->getPdo()->exec("create trigger `zz_{$name}` before update on `" . getDBTableName($table) . "` for each row set new.`$pcol` = $value");
+        // with the copy the typed columns are written after the JSON
+        $last = TableStorage::fresh($table)->state() === StorageState::PHYSICAL_READ ? PhysicalNaming::VALUE_ORIGINAL : 'value';
+        $level = DB::transactionLevel();
+        $does = new \stdClass();
+        $does->fired = 0;
+        $does->listens = true; // a listener stays with the connection: it does nothing any more after this
+        DB::listen(function ($query) use ($does, $db, $pcol, $value, $last, $level) {
+            if (!$does->listens || $does->fired > 0 || preg_match('/^update `' . preg_quote($db, '/') . '` set .*`' . $last . '` = /i', $query->sql) !== 1) {
+                return;
+            }
+            $does->fired++;
+            $this->assertGreaterThan($level, DB::transactionLevel(), 'inside of the transaction of the repair');
+            // of the PDO itself: no listener hears it
+            $this->assertSame(1, DB::connection()->getPdo()->exec("update `$db` set `$pcol` = $value where id = 1"));
+        });
         try {
-            return $this->repair($name, '1', ['--take' => $take]);
+            $result = $this->repair($name, '1', ['--take' => 'typed']);
         } finally {
-            DB::connection()->getPdo()->exec("drop trigger if exists `zz_{$name}`");
+            $does->listens = false;
         }
+        $this->assertSame(1, $does->fired, 'the record was written meanwhile');
+        return $result;
     }
 
-    /** --take=typed looks once more at what the record shows: something of the database changes it meanwhile (a trigger). Put back and said. */
-    #[\PHPUnit\Framework\Attributes\DataProvider('kindsAndValuesOfATrigger')]
+    /** --take=typed looks once more at what the record shows: something of the database changes it meanwhile. Put back and said. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kindsAndValuesWritten')]
     public function testTypedIsPutBackWhenTheShownValueWouldChange(string $kind, string $value): void
     {
         $name = $this->filled($kind, 1);
         $this->writeAround($name, 1, '{"qty":8}');
         $before = $this->stored($name);
-        [$code, $output] = $this->repairWithTrigger($name, 'qty', $value, 'typed');
+        [$code, $output] = $this->repairWhileWritten($name, 'qty', $value);
         $this->assertSame(1, $code, $output);
         $this->assertStringContainsString($this->say('repair_done', ['count' => 0, 'refused' => 1]), $output);
         $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']) . ' ' . $this->say('repair_use_json', ['id' => 1]), $output);
@@ -329,7 +353,7 @@ class StorageRowRepairTest extends FeatureTestBase
             $this->fresh($name)->getValueModel()->setValue(['qty' => 10, 'num' => 4, 'twice' => 20, 'half' => 2])->save();
             $this->writeAround($name, 1, $json);
             $before = $this->stored($name);
-            [$code, $output] = $this->repairWithTrigger($name, 'qty', '55', 'typed');
+            [$code, $output] = $this->repairWhileWritten($name, 'qty', '55');
             $this->assertSame(1, $code, $output);
             $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']) . ' ' . $this->say('repair_neither', ['id' => 1]), $output);
             $this->assertStringNotContainsString('--take=json', $output);
