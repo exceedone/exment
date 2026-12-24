@@ -180,6 +180,15 @@ final class PhysicalTextSearch
         if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
             return false;
         }
+        $type = PhysicalColumnType::of($column);
+        if ($type === PhysicalColumnType::MEDIUMTEXT) {
+            return true;
+        }
+        // a choice, a file ... that became a mediumtext (PhysicalSchemaManager::typedColumnsAsText)
+        $table = $column->custom_table_cache;
+        return static::isTextType($type) && $table instanceof CustomTable
+            && in_array(PhysicalNaming::stagingColumn($column), SchemaColumns::mediumtexts(getDBTableName($table)), true);
+    }
 
     /**
      * Whether the expression of a generated column is the one of sortColumnDefinition() on this database: made from a typed
