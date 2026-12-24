@@ -987,6 +987,17 @@ class StorageCleanupTest extends ApiTestBase
     {
         $name = $this->rehydratedNotVerified()->table_name;
         $transitions = app(StorageTransitions::class);
+        // found with --all too; --dry-run says what is left and does not do it: the rollback stays refused
+        foreach ([['table' => $name], ['--all' => true]] as $which) {
+            $this->assertSame(0, $this->artisanCall($which + ['--rehydrate' => true, '--dry-run' => true]), $this->commandOutput);
+            $this->assertMatchesRegularExpression("/^table $name .*\\R.*dry run: would compare/mu", $this->commandOutput);
+        }
+        try {
+            $transitions->rollback($this->freshTable($name), $this->attestation(), false);
+            $this->fail('the dry run verified the table');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $e) {
+            $this->assertStringContainsString('rollback refused', $e->getMessage());
+        }
         $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
         $transitions->rollback($this->freshTable($name), $this->attestation(), false);
         $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($this->freshTable($name))->state());
@@ -1018,6 +1029,29 @@ class StorageCleanupTest extends ApiTestBase
         DB::statement('update `' . $db . '` set `value` = JSON_REMOVE(`value`, \'$."text"\') where `id` = ?', [$ids[0]]);
         $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
         $this->assertSame('row 1', getModelName($this->freshTable($name))::find($ids[0])->getValue('text'));
+    }
+
+    /** A record saved between the reading of the JSON and the one of the typed columns: both sides are of one moment, nothing to repair */
+    public function testARecordSavedWhileTheJsonIsLookedAtAgrees(): void
+    {
+        $table = $this->physicalTable('hyb_clw_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        // stopped while the copy is taken out: the rows still have it, a saved one no longer
+        app(StorageVerifier::class)->run($table, 500);
+        app(StorageTransitions::class)->startCleanup($this->freshTable($name), $this->attestation());
+        $saved = 0;
+        DB::listen(function ($query) use (&$saved, $name, $db, $ids) {
+            if ($saved === 0 && strpos($query->sql, "select `id`, `value` from `$db`") === 0) {
+                $saved = 1;
+                getModelName(CustomTable::getEloquent($name))::find($ids[1])->setValue(['text' => 'saved meanwhile'])->save();
+            }
+        });
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\StorageRehydrate::notAgreeing($this->freshTable($name)));
+        $this->assertSame(1, $saved);
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame('saved meanwhile', getModelName($this->freshTable($name))::find($ids[1])->getValue('text'));
     }
 
     /** The JSON and the typed columns do not agree any more: named, exit code 1, nothing changes, and the way back stays closed */

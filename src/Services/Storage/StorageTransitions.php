@@ -293,7 +293,7 @@ class StorageTransitions
             $rows = StorageRehydrate::notAgreeing($table);
             if (count($rows) > 0) {
                 throw new StorageConversionException(strval(exmtrans('storage_conversion.message_json_written_around', [
-                    'rows' => implode(', ', array_map(fn ($id, $columns) => $id . ' (' . implode(', ', $columns) . ')', array_keys($rows), $rows)),
+                    'rows' => implode(', ', array_map(fn ($id, $columns) => $id . ' (' . implode(', ', $columns) . ')', array_keys($rows), $rows)) . (count($rows) >= StorageRehydrate::LISTED_ROWS ? ', ...' : ''),
                     'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=" . implode(',', array_keys($rows)) . ' --dry-run',
                 ])), []);
             }
