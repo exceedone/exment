@@ -302,13 +302,16 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $def = path_join($dirFullPath, config('exment.backup_info.def_file'));
             if (\File::exists($def)) {
                 $backupTables = $this->getDefinitionTables($def);
+                $cutShort = static::isDumpCutShort($def);
 
                 $command = sprintf('%s < %s', $mysqlcmd, escapeshellarg($def));
                 exec($command, $output, $return_var);
                 \File::delete($def);
 
-                // a definition that did not load leaves the database half replaced: keep the rest as it is
-                if ($return_var == 0) {
+                // a definition that did not load leaves the database half replaced: keep the rest as it is.
+                // A definition cut short (a user without SHOW VIEW: it stops at the first view) does not
+                // have every table of the backup: they are kept, and their data are loaded into them
+                if ($return_var == 0 && !$cutShort) {
                     $this->dropTablesNotInBackup($backupTables);
                 }
             }
