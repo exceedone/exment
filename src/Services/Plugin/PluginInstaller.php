@@ -10,6 +10,7 @@ use Exceedone\Exment\Storage\Disk\PluginDiskService;
 use Exceedone\Exment\Validator\PluginTypeRule;
 use Exceedone\Exment\Validator\PluginNamespaceRule;
 use Exceedone\Exment\Validator\PluginRequirementRule;
+use Exceedone\Exment\Services\Storage\PluginValueNotices;
 use Exceedone\Exment\Services\TemplateImportExport;
 use Exceedone\Exment\Services\ZipService;
 use Exceedone\Exment\Services\PluginDistribution\ReleaseVerifier;
@@ -380,6 +381,8 @@ class PluginInstaller
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
                     admin_toastr(exmtrans('common.message.success_execute'));
+                    // SQL of the plugin on the JSON of a table that keeps its values in typed columns only: told, not stopped
+                    PluginValueNotices::warn($plugin, dirname($config_path));
                     return back();
                 }
                 //If both name and uuid does not existed, save new record to database, change name folder with plugin name then return success
@@ -402,6 +405,8 @@ class PluginInstaller
                         return back()->with('errorMess', exmtrans('plugin.error.migration_error'));
                     }
                     admin_toastr(exmtrans('common.message.success_execute'));
+                    // SQL of the plugin on the JSON of a table that keeps its values in typed columns only: told, not stopped
+                    PluginValueNotices::warn($plugin, dirname($config_path));
                     return back();
                 }
 
