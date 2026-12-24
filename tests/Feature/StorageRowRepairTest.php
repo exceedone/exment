@@ -265,10 +265,10 @@ class StorageRowRepairTest extends FeatureTestBase
 
         $name = $this->filled($kind, 1);
         $this->fresh($name)->getValueModel()->find(1)->setValue(['qty' => null])->save();
-        $this->writeAround($name, 1, '{"qty":8}');
         $db = getDBTableName($this->fresh($name));
         $row = array_diff_key((array)DB::table($db)->where('id', 1)->first(), ['id' => 1]);
         DB::table($db)->insert(array_map(fn (int $n) => array_merge($row, ['suuid' => sprintf('zz%018d', $n)]), range(2, 501)));
+        DB::statement("update `$db` set value = json_merge_patch(coalesce(value, '{}'), ?)", ['{"qty":8}']);
         [$code, $output] = $this->repair($name, 'all', ['--take' => 'typed', '--yes' => true]);
         $this->assertSame(1, $code);
         $all = DB::table($db)->orderBy('id')->pluck('id')->all();
