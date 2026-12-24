@@ -10,6 +10,8 @@ use Illuminate\Contracts\Support\Arrayable;
  * a value of the type of the column (TypedComparison): "10A" finds nothing, not the row of 10. Every other condition is
  * the one of Laravel, with the same SQL and bindings.
  *
+ * A text with a character outside the BMP, compared with the index column of a text: WideCharacters.
+ *
  * orWhere, whereNot, whereNotIn, the array form of where, a where of a model, of a join, of an update and of a delete
  * all come through the three methods here. whereRaw, havingRaw and whereColumn do not.
  *
@@ -38,6 +40,14 @@ trait ComparesTypedColumns
                 return $this->whereTyped($type, $column, TypedComparison::condition($type, $mark, $compared), $boolean);
             }
         }
+        if (WideCharacters::has($two || is_null($value) ? $operator : $value)) {
+            // where($key, $value), and an operator Laravel does not know is the value
+            $equals = $two || !is_string($operator) || $this->invalidOperator($operator);
+            $wide = WideCharacters::condition($this, $column, $equals ? '=' : $operator, $equals ? $operator : $value);
+            if ($wide !== null) {
+                return $this->whereRaw($wide[0], $wide[1], $boolean);
+            }
+        }
         /** @phpstan-ignore-next-line the arguments of the caller */
         return $two ? parent::where($column, $operator) : parent::where($column, $operator, $value, $boolean);
     }
@@ -60,6 +70,11 @@ trait ComparesTypedColumns
                     return $this->whereTyped($type, $column, [$not ? TypedComparison::FILLED : TypedComparison::NONE], $boolean);
                 }
                 $values = $typed;
+            }
+            $values = $values instanceof Arrayable ? $values->toArray() : $values;
+            $wide = WideCharacters::inList($this, $column, $values, boolval($not));
+            if ($wide !== null) {
+                return $this->whereRaw($wide[0], $wide[1], $boolean);
             }
         }
         /** @phpstan-ignore-next-line the arguments of the caller */
@@ -90,6 +105,9 @@ trait ComparesTypedColumns
                     $query->where($column, $not ? '>' : '<=', $values[1], $not ? 'or' : 'and');
                 }, null, null, $boolean);
             }
+        }
+        if (is_array($values)) {
+            $values = array_map(fn ($value) => WideCharacters::held($this, $column, $value), $values);
         }
         /** @phpstan-ignore-next-line the arguments of the caller */
         return parent::whereBetween($column, $values, $boolean, $not);

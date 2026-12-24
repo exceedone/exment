@@ -105,6 +105,14 @@ class StorageCleanCommand extends Command
     /** The most ids of records others changed while the command ran. */
     public const LISTED_SAVED = 20;
 
+    /** The table just done is in the state asked for, and some of its records are to be looked at. */
+    private bool $toCheck = false;
+
+    private function isToCheck(): bool
+    {
+        return $this->toCheck;
+    }
+
     public function handle(): int
     {
         $rehydrate = boolval($this->option('rehydrate'));
@@ -167,6 +175,7 @@ class StorageCleanCommand extends Command
         $action = $dryRun ? 'dry run' : ($rehydrate ? 'rehydrated' : 'cleaned');
         $results = [];
         foreach ($tables as $table) {
+            $this->toCheck = false;
             try {
                 $reason = $this->runTable($table, $rehydrate, $dryRun);
             } catch (StorageConversionException $ex) {
@@ -177,23 +186,24 @@ class StorageCleanCommand extends Command
                 $reason = 'error: ' . get_class($ex) . ': ' . $ex->getMessage();
             }
             if ($reason !== null) {
-                $this->error("  NOT {$action}: {$reason}");
+                $this->error($this->isToCheck() ? '  ' . exmtrans('storage_conversion.clean_done_check') : "  NOT {$action}: {$reason}");
             }
             $storage = TableStorage::fresh($table);
-            $results[] = [$table->table_name, $reason, $storage->state() . '/gen' . $storage->generation()];
+            $results[] = [$table->table_name, $reason, $storage->state() . '/gen' . $storage->generation(), $this->isToCheck()];
         }
 
         // every table, with what happened to it and why not
         $this->line('');
         $this->info('summary:');
         $failed = 0;
-        foreach ($results as [$name, $reason, $state]) {
+        foreach ($results as [$name, $reason, $state, $toCheck]) {
             if ($reason === null) {
                 $this->line("  {$name}: {$action} (now {$state})");
                 continue;
             }
             $failed++;
-            $this->error("  {$name}: NOT {$action} (now {$state}): {$reason}");
+            $this->error($toCheck ? "  {$name}: {$action} (now {$state}). " . exmtrans('storage_conversion.clean_done_check') . ' ' . $reason
+                : "  {$name}: NOT {$action} (now {$state}): {$reason}");
         }
         if (!$dryRun) {
             $this->line('');
@@ -414,31 +424,30 @@ class StorageCleanCommand extends Command
         $saved = count($found['changed']) + count($found['added']) + count($found['deleted']);
         if ($saved > 0) {
             $this->line('  ' . exmtrans('storage_conversion.clean_saved', ['changed' => count($found['changed']), 'added' => count($found['added']), 'deleted' => count($found['deleted'])]));
-            if (count($found['changed']) > 0) {
-                $this->line('    ' . exmtrans('storage_conversion.clean_saved_ids', ['ids' => self::ids($found['changed'])]));
-            }
-        }
-        $reasons = [];
-        if (count($found['emptied']) > 0) {
-            $reasons[] = count($found['emptied']) . ' row(s) had values before and are empty there now (listed above, please check them).' . $emptiedAt;
-        }
-        if (count($jsonOnly) > 0) {
-            $reasons[] = count($jsonOnly) . ' row(s) have a value in the JSON that the screens do not show (listed above, please check them).' . $jsonOnlyAt;
-        }
-        if (count($silent) > 0) {
-            $reasons[] = count($silent) . ' row(s) have other values than before, and their updated_at is older (listed above, please check them).' . $silentAt;
-        }
-        if (count($otherwise) > 0) {
-            $reasons[] = 'the API and the export read these rows otherwise than before although their values are the same: ' . self::ids($otherwise);
+            $this->line('    ' . exmtrans('storage_conversion.clean_saved_ids', array_map(fn ($ids) => count($ids) > 0 ? self::ids($ids) : '-',
+                ['changed' => $found['changed'], 'added' => $found['added'], 'deleted' => $found['deleted']])));
         }
         $state = TableStorage::fresh($table)->state();
         $wanted = $rehydrate ? StorageState::PHYSICAL_READ : StorageState::CLEANED;
         if ($state !== $wanted) {
-            $reasons[] = "the state is {$state}, not {$wanted}: something changed it meanwhile";
+            return exmtrans('storage_conversion.clean_state_changed', ['state' => $state, 'wanted' => $wanted]);
+        }
+        $reasons = [];
+        foreach (['clean_emptied' => [$found['emptied'], $emptiedAt], 'clean_changed_silently' => [$silent, $silentAt], 'clean_json_only' => [$jsonOnly, $jsonOnlyAt]] as $message => [$rows, $where]) {
+            if (count($rows) > 0) {
+                $reasons[] = exmtrans('storage_conversion.' . $message, ['count' => count($rows)]) . $where;
+            }
+        }
+        if (count($otherwise) > 0) {
+            $reasons[] = exmtrans('storage_conversion.clean_read_otherwise', ['ids' => self::ids($otherwise)]);
+        }
+        if (count($found['emptied']) + count($silent) > 0) {
+            // not --rehydrate: the copy is made from the typed columns, which are what is wrong
+            $reasons[] = exmtrans('storage_conversion.clean_find_values');
         }
         if (count($reasons) > 0) {
-            return implode('; ', $reasons) . ' (' . ($rehydrate ? 'restore the backup if the values are wrong' : 'write the copy back with --rehydrate, or restore the backup if the values are wrong') . '). '
-                . exmtrans('storage_conversion.clean_restore_loses');
+            $this->toCheck = true;
+            return implode(' ', $reasons);
         }
         if ($saved > 0) {
             $this->info('  ' . exmtrans('storage_conversion.clean_nothing_to_do'));
