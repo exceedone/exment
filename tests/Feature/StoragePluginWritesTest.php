@@ -75,7 +75,7 @@ class StoragePluginWritesTest extends FeatureTestBase
             // the record can be saved after it, but not when SQL has changed its JSON beside the typed column
             System::clearRequestSession();
             try {
-                $this->fresh($name)->getValueModel()->newQuery()->findOrFail(1)->setValue([$column === 'name' ? 'stock' : 'name' => $column === 'name' ? 3 : 'later'])->save();
+                $this->fresh($name)->getValueModel()->newQuery()->findOrFail(1)->setValue($column === 'name' ? ['stock' => 3] : ['name' => 'later'])->save();
                 $this->assertFalse($own && !$json, "$kind, $case: saved");
             } catch (StorageConversionException $ex) {
                 $this->assertTrue($own && !$json, "$kind, $case: " . $ex->getMessage());
