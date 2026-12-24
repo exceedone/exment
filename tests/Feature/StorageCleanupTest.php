@@ -604,9 +604,8 @@ class StorageCleanupTest extends ApiTestBase
     }
 
     /**
-     * Two rows changed outside Exment, each to be repaired from another side: --rows limits --repair --take (and its
-     * --dry-run) to the rows named. The first run keeps the typed value of row A and leaves row B (the table stays
-     * physical_read); the second takes the JSON of row B, and the table is cleaned. Wrong --rows are refused.
+     * Two rows changed outside Exment, each to be repaired from another side: --rows repairs the rows named and nothing
+     * else (the table stays physical_read); once no row differs the table is cleaned. Wrong --rows are refused.
      */
     public function testRowsLetEachRowTakeItsOwnSide(): void
     {
@@ -646,23 +645,19 @@ class StorageCleanupTest extends ApiTestBase
 
         // the dry run lists only the rows named
         $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b, '--dry-run' => true]), $this->commandOutput);
-        $this->assertStringContainsString("would repair row {$b}: t1 (differs, take json)", $this->commandOutput);
-        $this->assertStringNotContainsString("row {$a}: t1", $this->commandOutput);
-        $this->assertStringContainsString("--take=json --rows={$b} would write 1 cell(s) and leave 0", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.repair_cell', ['id' => $b, 'column' => 't1', 'shown' => '"0034"', 'json' => '34']), $this->commandOutput);
+        $this->assertStringNotContainsString("ID {$a},", $this->commandOutput);
 
-        // row A keeps the typed value; row B is left: not cleaned yet
-        $this->assertSame(1, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => (string)$a]));
-        $this->assertStringContainsString("took t1 (differs, take typed)", $this->commandOutput);
-        $this->assertStringContainsString("repaired row {$a}: t1", $this->commandOutput);
-        $this->assertStringNotContainsString("repaired row {$b}", $this->commandOutput);
+        // row A keeps the typed value; row B is left
+        $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => (string)$a]), $this->commandOutput);
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertSame('0012', $this->rawRows($db)[$a]['t1'] ?? null, 'row A: the JSON set to the typed value');
         $this->assertSame(34, $this->rawRows($db)[$b]['t1'] ?? null, 'row B: left as it was');
 
-        // row B takes the JSON: no row differs any more, the table is cleaned
+        // row B takes the JSON: no row differs any more, the table can be cleaned
         $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b]), $this->commandOutput);
-        $this->assertStringContainsString("took t1 (differs, take json)", $this->commandOutput);
-        $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state(), 'the storage of the table stays');
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
         $this->assertSame('0012', $shown($a), 'row A keeps what the screens showed');
         $this->assertSame('34', $shown($b), 'row B takes the value of the JSON');

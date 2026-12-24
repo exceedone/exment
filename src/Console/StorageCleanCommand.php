@@ -17,6 +17,7 @@ use Exceedone\Exment\Services\Storage\RowSnapshot;
 use Exceedone\Exment\Services\Storage\StorageCellRepair;
 use Exceedone\Exment\Services\Storage\StorageCleanup;
 use Exceedone\Exment\Services\Storage\StorageRehydrate;
+use Exceedone\Exment\Services\Storage\StorageRowRepair;
 use Exceedone\Exment\Services\Storage\StorageRunner;
 use Exceedone\Exment\Services\Storage\StorageRunRepository;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
@@ -70,9 +71,8 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  * to it; json: take the value of the JSON, the typed column and value_original are written from it - what the screens
  * show changes in these cells only, the row gets a revision, and the snapshot after the repair is the new reference).
  * Each cell taken is listed old -> new; with --dry-run the list is printed and nothing is changed. The repair is kept
- * in the storage history of the table. --rows=<id,...> limits --repair (and its --dry-run list) to these rows, so that
- * some rows keep the typed value and others take the JSON (one run for each side); the rows not named are left, and
- * the table stays physical_read until no row differs. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
+ * in the storage history of the table. With --rows=<id,...> (or all) nothing of this runs: only these records are looked
+ * at or repaired (StorageRowRepair), in every state that shows the typed columns, and the table stays in its state. A JSON null is the same cell as no key: --rehydrate gives it back only where value_original keeps it
  * (the D-3 switch of the text columns). In production --yes (or --force) is required.
  */
 class StorageCleanCommand extends Command
@@ -88,7 +88,7 @@ class StorageCleanCommand extends Command
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
-        {--rows= : with --repair (and --dry-run): only these rows of the table (ids, comma separated), e.g. --take=typed for some rows and --take=json for others; the rows not listed are left, and the table is cleaned once no row differs}
+        {--rows= : with --repair: only these records (ids, comma separated, or all = every record that differs). Without --take they are only listed, with both values; with it they are repaired one by one, and the storage of the table stays as it is. Also for the tables without the JSON copy}
         {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay)}
         {--force : as --yes, and go on although the text columns do not have the collation of the search (a warning)}';
 
@@ -105,6 +105,9 @@ class StorageCleanCommand extends Command
 
     /** The most ids of records others changed while the command ran. */
     public const LISTED_SAVED = 20;
+
+    /** --rows=all: every record that differs. */
+    public const EVERY_ROW = 'all';
 
     /** The table just done is in the state asked for, and some of its records are to be looked at. */
     private bool $toCheck = false;
@@ -135,14 +138,16 @@ class StorageCleanCommand extends Command
         }
         $rows = $this->option('rows');
         if ($rows !== null && $rows !== '') {
-            if ($this->rows() === null) {
-                $this->error('--rows must be row ids separated by commas, e.g. --rows=12,15');
+            if ($this->rows() === null && $rows !== self::EVERY_ROW) {
+                $this->error('--rows must be row ids separated by commas, e.g. --rows=12,15, or all');
                 return 1;
             }
             if (!boolval($this->option('repair')) || $rehydrate || boolval($this->option('all'))) {
                 $this->error('--rows goes with --repair and one table (not with --all or --rehydrate)');
                 return 1;
             }
+            $tables = $this->targets(false);
+            return $tables === null ? 1 : $this->repairRows(self::fresh($tables[0]), $this->rows(), $dryRun || $this->take() === null);
         }
         $answered = boolval($this->option('yes')) || boolval($this->option('force'));
         if (app()->environment('production') && !$dryRun && !$answered) {
@@ -167,6 +172,9 @@ class StorageCleanCommand extends Command
                 return $t->table_name;
             }, $tables));
             $this->warn(exmtrans('storage_conversion.clean_before', ['tables' => $names]));
+            if (boolval($this->option('repair'))) {
+                $this->warn(exmtrans('storage_conversion.repair_whole_table'));
+            }
             if (!$answered && !$this->confirm(exmtrans('storage_conversion.clean_before_ask'), false)) {
                 $this->info('nothing changed');
                 return 1;
@@ -299,21 +307,9 @@ class StorageCleanCommand extends Command
             }
         }
 
-        $rows = $this->rows();
-        if ($rows !== null) {
-            $known = DB::table(getDBTableName($table))->whereIn('id', $rows)->pluck('id')->map(function ($id) {
-                return intval($id);
-            })->all();
-            $unknown = array_values(array_diff($rows, $known));
-            if (count($unknown) > 0) {
-                return 'refused: --rows names rows the table does not have: ' . implode(', ', $unknown) . '; nothing was changed';
-            }
-            $this->line('  --rows: only the rows ' . implode(', ', $rows) . ' are repaired; the others are left as they are');
-        }
-
         if (!$rehydrate && boolval($this->option('repair')) && $this->take() === StorageCellRepair::TAKE_TYPED) {
             // the typed side as it is would erase them: never without the option that names it (a cron answers no question)
-            $only = CopiedRows::countNotCopied($table, $rows);
+            $only = CopiedRows::countNotCopied($table);
             if (count($only) > 0) {
                 $list = implode(', ', array_map(fn ($name) => "{$name} {$only[$name]}", array_keys($only)));
                 $this->warn("  values that are in the JSON and not in the typed column (column and number of records): {$list}");
@@ -539,6 +535,133 @@ class StorageCleanCommand extends Command
         return array_values(array_unique($ids));
     }
 
+    /**
+     * --repair --rows: the records with a value written around Exment are listed with both values, and with --take repaired
+     * one by one. The storage of the table stays as it is.
+     *
+     * @param array<int, int>|null $ids null: every record that differs
+     */
+    private function repairRows(CustomTable $table, ?array $ids, bool $look): int
+    {
+        $say = fn (string $key, array $with = []): string => strval(exmtrans("storage_conversion.$key", $with));
+        $storage = TableStorage::fresh($table);
+        $this->info("table {$table->table_name} (id {$table->id}): {$storage->mode()}/{$storage->state()}");
+        if (!$storage->readsPhysical() || !in_array($storage->state(), StorageRowRepair::STATES, true)) {
+            $this->error("refused: the state is {$storage->mode()}/{$storage->state()}, it must be " . implode(' or ', StorageRowRepair::STATES));
+            return 1;
+        }
+        $unknown = $ids === null ? [] : array_diff($ids, DB::table(getDBTableName($table))->whereIn('id', $ids)->pluck('id')->map(fn ($id) => intval($id))->all());
+        if (count($unknown) > 0) {
+            $this->error('refused: --rows names rows the table does not have: ' . implode(', ', $unknown) . '; nothing was changed');
+            return 1;
+        }
+        $take = $this->take();
+        $found = [];
+        $erased = [];
+        $encrypted = \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table);
+        StorageRowRepair::find($table, $ids, function (int $id, array $cells) use (&$found, &$erased, $say, $encrypted) {
+            foreach ($cells as $name => $cell) {
+                if (count($found) < self::LISTED_CELLS) {
+                    $hidden = in_array($name, $encrypted, true);
+                    $this->line('  ' . $say('repair_cell', ['id' => $id, 'column' => $name, 'shown' => StorageCellRepair::shown($cell['shown'], $hidden), 'json' => StorageCellRepair::shown($cell['json'], $hidden)]));
+                }
+                if ($cell['shown'] === null && !is_nullorempty($cell['json'])) {
+                    $erased[$name] = ($erased[$name] ?? 0) + 1;
+                }
+            }
+            $found[] = $id;
+        });
+        if (count($found) === 0) {
+            $this->info('  ' . $say('repair_none'));
+            return 0;
+        }
+        if (count($found) > self::LISTED_CELLS) {
+            $this->line('    ... ' . (count($found) - self::LISTED_CELLS) . ' more');
+        }
+        $this->line('  ' . $say('repair_found', ['count' => count($found)]));
+        $refusesEmpty = $take === StorageCellRepair::TAKE_TYPED && count($erased) > 0 && !boolval($this->option('empty-json-values'));
+        if ($refusesEmpty) {
+            $list = implode(', ', array_map(fn ($name) => "{$name} {$erased[$name]}", array_keys($erased)));
+            $this->error('  ' . $say('repair_would_empty', ['columns' => $list]));
+        }
+        if ($look) {
+            $this->info('  ' . $say('repair_look'));
+            return $refusesEmpty ? 1 : 0;
+        }
+        if ($refusesEmpty) {
+            return 1;
+        }
+        if ($ids === null && !boolval($this->option('yes')) && !boolval($this->option('force'))) {
+            if (!$this->hasTerminal()) {
+                $this->error($say('clean_needs_yes'));
+                return 1;
+            }
+            if (!$this->confirm($say('repair_ask', ['count' => count($found)]), false)) {
+                return 1;
+            }
+        }
+        return $this->repairEach($table, $found, strval($take));
+    }
+
+    /**
+     * @param array<int, int> $ids
+     */
+    private function repairEach(CustomTable $table, array $ids, string $take): int
+    {
+        $say = fn (string $key, array $with = []): string => strval(exmtrans("storage_conversion.$key", $with));
+        $path = null;
+        $file = null;
+        // the values that go: a table without a history keeps them in a file, as they are stored
+        $keep = function (int $id, array $cells) use ($table, $take, &$path, &$file) {
+            if ($file === null) {
+                [$path, $file] = self::openFile($table, 'repaired', "id,column,shown,json,taken\n");
+            }
+            foreach ($cells as $name => $cell) {
+                $line = array_map(fn ($value) => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), [$cell['shown'], $cell['json']]);
+                if ($file === false || fputcsv($file, [$id, $name, $line[0], $line[1], $take], ',', '"', '') === false || !fflush($file)) {
+                    throw new StorageConversionException('the values that go could not be kept in a file in storage/logs; nothing was changed', ['id' => $id]);
+                }
+            }
+        };
+        $repaired = [];
+        $columns = [];
+        $refused = 0;
+        foreach ($ids as $id) {
+            try {
+                $cells = StorageRowRepair::repair($table, $id, $take, $keep);
+            } catch (StorageConversionException $ex) {
+                $refused++;
+                $this->error('  ' . $ex->getMessage());
+                continue;
+            }
+            if (count($cells) > 0) {
+                $repaired[] = $id;
+                $columns += $cells;
+            }
+        }
+        if (is_resource($file)) {
+            fclose($file);
+        }
+        $storage = TableStorage::fresh($table);
+        if (count($repaired) > 0) {
+            // the storage history of the table: no values
+            $actor = \Exment::getUserId();
+            \Exceedone\Exment\Services\Storage\StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
+                'operation' => 'cells_repaired',
+                'take' => $take,
+                'rows' => count($repaired),
+                'columns' => array_map('strval', array_keys($columns)),
+                'row_ids' => array_slice($repaired, 0, 100),
+            ], $actor === null ? null : intval($actor));
+        }
+        Log::info('storage: exment:storage-clean --repair --rows', ['table_id' => $table->id, 'take' => $take, 'repaired' => count($repaired), 'refused' => $refused, 'row_ids' => array_slice($repaired, 0, 1000)]);
+        $this->info('  ' . $say('repair_done', ['count' => count($repaired), 'refused' => $refused]));
+        if (count($repaired) > 0) {
+            $this->line('  ' . ($path === null ? $say('repair_kept_history') : $say('repair_kept_file', ['path' => $path])));
+        }
+        return $refused > 0 ? 1 : 0;
+    }
+
     /** The side --take names (StorageCellRepair::TAKE_TYPED, TAKE_JSON), or null. */
     private function take(): ?string
     {
@@ -562,11 +685,6 @@ class StorageCleanCommand extends Command
         $ids = DB::table(StorageRunRepository::PENDING)->where('run_id', $run->id)->orderBy('row_id')->pluck('row_id')->map(function ($id) {
             return intval($id);
         })->all();
-        // --rows: only the rows named (the others stay as they are, and the verification after the repair finds them)
-        $rows = $this->rows();
-        if ($rows !== null) {
-            $ids = array_values(array_intersect($ids, $rows));
-        }
         $take = $this->take();
         $result = StorageCellRepair::repair($table, $ids, $take);
         foreach ($result['repaired'] as $id => $columns) {
@@ -613,12 +731,7 @@ class StorageCleanCommand extends Command
         $write = 0;
         $leave = 0;
         $printed = 0;
-        $query = DB::table($db)->select($select);
-        $rows = $this->rows();
-        if ($rows !== null) {
-            $query->whereIn('id', $rows);
-        }
-        $query->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $take, &$write, &$leave, &$printed) {
+        DB::table($db)->select($select)->orderBy('id')->chunkById(1000, function ($chunk) use ($table, $take, &$write, &$leave, &$printed) {
             foreach ($chunk as $row) {
                 foreach (StorageCellRepair::plan($table, (array)$row, $take) as $name => $cell) {
                     if ($cell['take'] === null) {
@@ -638,7 +751,7 @@ class StorageCleanCommand extends Command
         if ($write + $leave > $printed) {
             $this->line('  dry run: ' . ($write + $leave - $printed) . ' more cell(s) not listed');
         }
-        $this->line('  dry run: --repair' . ($take !== null ? " --take={$take}" : '') . ($rows !== null ? ' --rows=' . implode(',', $rows) : '') . " would write {$write} cell(s) and leave {$leave}");
+        $this->line('  dry run: --repair' . ($take !== null ? " --take={$take}" : '') . " would write {$write} cell(s) and leave {$leave}");
     }
 
     /**
@@ -879,14 +992,11 @@ class StorageCleanCommand extends Command
      */
     private static function writeRows(CustomTable $table, array $rows, string $kind): ?string
     {
-        $name = strval(preg_replace('/[^A-Za-z0-9_\-]/', '_', strval($table->table_name)));
-        // no .log: the pages of the logs and their clean-up take these
-        $path = storage_path('logs/storage-clean_' . $name . '_' . now()->format('Ymd_His') . "_{$kind}.csv");
-        $file = @fopen($path, 'xb');
+        [$path, $file] = self::openFile($table, $kind, "id,columns\n");
         if ($file === false) {
             return null;
         }
-        $done = fwrite($file, "id,columns\n") !== false;
+        $done = true;
         foreach ($rows as $id => $columns) {
             $line = $id . ',' . implode(' ', $columns) . "\n";
             $done = $done && fwrite($file, $line) === strlen($line);
@@ -896,12 +1006,29 @@ class StorageCleanCommand extends Command
             @unlink($path);
             return null;
         }
+        return $path;
+    }
+
+    /**
+     * A new file of this command in storage/logs, with its first line.
+     *
+     * @return array{0: string, 1: resource|false} its path, false: it could not be written
+     */
+    private static function openFile(CustomTable $table, string $kind, string $head): array
+    {
+        $name = strval(preg_replace('/[^A-Za-z0-9_\-]/', '_', strval($table->table_name)));
+        // no .log: the pages of the logs and their clean-up take these
+        $path = storage_path('logs/storage-clean_' . $name . '_' . now()->format('Ymd_His') . "_{$kind}.csv");
+        $file = @fopen($path, 'xb');
+        if ($file === false || fwrite($file, $head) !== strlen($head)) {
+            return [$path, false];
+        }
         // as the log: its setting, else what the server gives a new file
         $permission = config('logging.channels.' . strval(config('logging.default')) . '.permission');
         if (is_int($permission)) {
             @chmod($path, $permission);
         }
-        return $path;
+        return [$path, $file];
     }
 
     /** The table read again (its storage state changed: the cached model holds the old one). */

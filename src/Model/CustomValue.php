@@ -290,12 +290,8 @@ abstract class CustomValue extends ModelBase
                     // the screen says so, and what repairs it: a save cannot (it is this save that is refused), the
                     // command can, once an administrator decides which side is right (exment:storage-clean --repair --take)
                     $replace = ['id' => strval($this->id), 'table' => strval($table->table_name), 'columns' => implode(', ', $divergent)];
-                    $message = strval(exmtrans('storage_conversion.message_row_changed_outside', $replace));
-                    if ($storage->state() === \Exceedone\Exment\Enums\StorageState::PHYSICAL_READ) {
-                        $message .= ' ' . strval(exmtrans('storage_conversion.message_row_changed_outside_repair', $replace));
-                    }
                     throw new \Exceedone\Exment\Exceptions\StorageConversionException(
-                        $message,
+                        exmtrans('storage_conversion.message_row_changed_outside', $replace) . ' ' . exmtrans('storage_conversion.message_row_changed_outside_repair', $replace),
                         ['table' => $table->table_name, 'id' => $this->id, 'columns' => $divergent]
                     );
                 }
@@ -320,9 +316,10 @@ abstract class CustomValue extends ModelBase
                 }
                 $copies = \Exceedone\Exment\Services\Storage\PublicValueResolver::shadowCopies($this, $storage);
                 if (count($copies) > 0) {
+                    $replace = ['id' => strval($this->id), 'table' => strval($table->table_name), 'columns' => implode(', ', $copies)];
                     \Log::warning('hybrid storage: a row changed outside Exment is not saved over (table ' . $table->table_name . ', id ' . $this->id . ', columns ' . implode(',', $copies) . ' in the JSON of a table without the JSON copy)');
                     throw new \Exceedone\Exment\Exceptions\StorageConversionException(
-                        "write refused: row {$this->id} of table {$table->table_name} has a value of a single-valued column in its JSON, which this table does not keep there (" . implode(', ', $copies) . '); it was changed outside Exment',
+                        exmtrans('storage_conversion.message_row_changed_outside', $replace) . ' ' . exmtrans('storage_conversion.message_row_changed_outside_repair', $replace),
                         ['table' => $table->table_name, 'id' => $this->id, 'columns' => $copies]
                     );
                 }

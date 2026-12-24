@@ -1,0 +1,253 @@
+<?php
+
+namespace Exceedone\Exment\Tests\Feature;
+
+use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Revisionable\Revision;
+use Exceedone\Exment\Services\Storage\StorageTransitions;
+use Exceedone\Exment\Services\Storage\TableStorage;
+use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+
+/**
+ * exment:storage-clean --repair --rows: the records whose JSON was written around Exment with SQL, looked at and repaired one
+ * by one, on tables with and without the JSON copy.
+ *
+ * ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ */
+class StorageRowRepairTest extends FeatureTestBase
+{
+    use TablesOfEveryStorage;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpTablesOfEveryStorage();
+    }
+
+    /** @return array<string, array{0: string}> */
+    public static function typedKinds(): array
+    {
+        return ['copy' => ['copy'], 'only' => ['only']];
+    }
+
+    /** A table with the records 1 to $rows, each with the qty 10. */
+    private function filled(string $kind, int $rows = 3): string
+    {
+        $name = $this->makeTable($kind, 'hyb_rrp_', [
+            ['name', ColumnType::TEXT, ['required' => '1']], ['qty', ColumnType::INTEGER, ['number_max' => 100]],
+        ])->table_name;
+        for ($i = 1; $i <= $rows; $i++) {
+            $this->fresh($name)->getValueModel()->setValue(['name' => "row $i", 'qty' => 10])->save();
+        }
+        return $name;
+    }
+
+    /** As a plugin does it: the JSON only. */
+    private function writeAround(string $name, int $id, string $json): void
+    {
+        $db = getDBTableName($this->fresh($name));
+        DB::statement("update `$db` set value = json_merge_patch(coalesce(value, '{}'), ?) where id = ?", [$json, $id]);
+    }
+
+    /** @return array<int, mixed> every record as it is stored, and the history of the table */
+    private function stored(string $name): array
+    {
+        return [DB::table(getDBTableName($this->fresh($name)))->orderBy('id')->get()->map(fn ($row) => (array)$row)->all(), Revision::query()->where('revisionable_type', $name)->count()];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     * @return array{0: int, 1: string}
+     */
+    private function repair(string $name, string $rows, array $options = []): array
+    {
+        $this->fresh($name);
+        $code = Artisan::call('exment:storage-clean', ['table' => $name, '--repair' => true, '--rows' => $rows] + $options);
+        return [$code, Artisan::output()];
+    }
+
+    /** @return mixed */
+    private function shown(string $name, int $id, string $column = 'qty')
+    {
+        return $this->fresh($name)->getValueModel()->find($id)->getValue($column);
+    }
+
+    /** @return array{0: mixed, 1: mixed} the qty of the last entry of the history, before and after */
+    private function history(string $name, int $id): array
+    {
+        $last = Revision::query()->where('revisionable_type', $name)->where('revisionable_id', $id)->orderByDesc('id')->first();
+        $qty = fn ($json) => json_decode(strval($json), true)['qty'] ?? null;
+        return [$qty($last->old_value ?? null), $qty($last->new_value ?? null)];
+    }
+
+    private function say(string $key, array $with = []): string
+    {
+        return strval(exmtrans("storage_conversion.$key", $with));
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testTheRefusedSaveNamesTheCommandWhichOnlyLooks(string $kind): void
+    {
+        $name = $this->filled($kind);
+        $state = TableStorage::fresh($this->fresh($name))->state();
+        $this->writeAround($name, 1, '{"qty":8}');
+        try {
+            $this->fresh($name)->getValueModel()->find(1)->setValue(['name' => 'by a user'])->save();
+            $this->fail('the save was not refused');
+        } catch (StorageConversionException $e) {
+            $with = ['table' => $name, 'id' => 1, 'columns' => 'qty'];
+            $this->assertSame($this->say('message_row_changed_outside', $with) . ' ' . $this->say('message_row_changed_outside_repair', $with), $e->getMessage());
+            $this->assertStringNotContainsString('exm__', $e->getMessage());
+        }
+        $before = $this->stored($name);
+        foreach ([[], ['--dry-run' => true], ['--take' => 'typed', '--dry-run' => true], ['--take' => 'json', '--dry-run' => true]] as $options) {
+            foreach (['1', 'all', '1,2'] as $rows) {
+                [$code, $output] = $this->repair($name, $rows, $options);
+                $this->assertSame(0, $code, $output);
+                $this->assertStringContainsString($this->say('repair_cell', ['id' => 1, 'column' => 'qty', 'shown' => '10', 'json' => '8']), $output);
+                $this->assertStringContainsString($this->say('repair_found', ['count' => 1]), $output);
+                $this->assertStringContainsString($this->say('repair_look'), $output);
+                $this->assertSame($before, $this->stored($name));
+            }
+        }
+        $this->assertStringContainsString($this->say('repair_none'), $this->repair($name, '2')[1]);
+        $this->assertSame([1, 1], [$this->repair($name, '99', ['--take' => 'typed'])[0], $this->repair($name, 'x', ['--take' => 'typed'])[0]]);
+        $this->assertSame($before, $this->stored($name));
+        $this->assertSame($state, TableStorage::fresh($this->fresh($name))->state());
+    }
+
+    /** Each side for its own record; the value that goes is in the history, the storage and the other record stay as they are. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testEachRecordTakesItsOwnSide(string $kind): void
+    {
+        $name = $this->filled($kind);
+        $storage = TableStorage::fresh($this->fresh($name));
+        foreach ([1, 2, 3] as $id) {
+            $this->writeAround($name, $id, '{"qty":8}');
+        }
+        $third = $this->stored($name)[0][2];
+
+        [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString($this->say('repair_done', ['count' => 1, 'refused' => 0]), $output);
+        $this->assertStringContainsString($this->say('repair_kept_history'), $output);
+        $this->assertEquals([10, [8, 10]], [$this->shown($name, 1), $this->history($name, 1)]);
+
+        [$code, $output] = $this->repair($name, '2', ['--take' => 'json']);
+        $this->assertSame(0, $code, $output);
+        $this->assertEquals([8, [10, 8]], [$this->shown($name, 2), $this->history($name, 2)]);
+        $this->assertSame('row 2', $this->shown($name, 2, 'name'));
+
+        $this->assertSame($third, $this->stored($name)[0][2], 'not named: not touched');
+        $now = TableStorage::fresh($this->fresh($name));
+        $this->assertSame([$storage->state(), $storage->generation()], [$now->state(), $now->generation()]);
+        foreach ([1, 2] as $id) {
+            $this->fresh($name)->getValueModel()->find($id)->setValue(['name' => 'by a user'])->save();
+            $this->assertSame('by a user', $this->shown($name, $id, 'name'));
+        }
+        $this->assertSame(0, $this->repair($name, '3', ['--take' => 'typed'])[0]);
+        $this->assertStringContainsString($this->say('repair_none'), $this->repair($name, 'all')[1]);
+    }
+
+    /** A value a save would refuse: nothing of the record changes, also not the value in the JSON. The others are repaired. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testAValueTheChecksRefuseChangesNothing(string $kind): void
+    {
+        $name = $this->filled($kind, 4);
+        $this->writeAround($name, 1, '{"qty":800}');
+        $this->writeAround($name, 2, '{"qty":"abc"}');
+        $this->writeAround($name, 3, '{"name":""}');
+        $before = $this->stored($name);
+        foreach ([1 => 'qty', 2 => 'qty', 3 => 'name'] as $id => $column) {
+            [$code, $output] = $this->repair($name, strval($id), ['--take' => 'json']);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString(explode(':why', $this->say('repair_refused', ['id' => $id, 'columns' => $column]))[0], $output);
+            $this->assertStringContainsString($this->say('repair_done', ['count' => 0, 'refused' => 1]), $output);
+            $this->assertSame($before, $this->stored($name), "record $id");
+        }
+        $this->writeAround($name, 4, '{"qty":9}');
+        [$code, $output] = $this->repair($name, 'all', ['--take' => 'json', '--yes' => true]);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString($this->say('repair_done', ['count' => 1, 'refused' => 3]), $output);
+        $this->assertEquals([10, 10, 10, 9], array_map(fn (int $id) => $this->shown($name, $id), [1, 2, 3, 4]));
+        // without an answer all of them are not repaired
+        $this->assertSame(1, $this->repair($name, 'all', ['--take' => 'typed', '--no-interaction' => true])[0]);
+        $this->assertSame(0, $this->repair($name, 'all', ['--take' => 'typed', '--yes' => true])[0]);
+        $this->assertStringContainsString($this->say('repair_none'), $this->repair($name, 'all')[1]);
+    }
+
+    /** A value that is in the JSON only is not erased by the typed side, unless it is asked for by its name. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testAValueTheScreenDoesNotShowIsNotErased(string $kind): void
+    {
+        $name = $this->filled($kind, 1);
+        $this->fresh($name)->getValueModel()->find(1)->setValue(['qty' => null])->save();
+        $this->writeAround($name, 1, '{"qty":8}');
+        $before = $this->stored($name);
+        [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString($this->say('repair_would_empty', ['columns' => 'qty 1']), $output);
+        $this->assertSame($before, $this->stored($name));
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed', '--empty-json-values' => true])[0]);
+        $this->assertEquals([null, [8, null]], [$this->shown($name, 1), $this->history($name, 1)]);
+    }
+
+    /** A table without a history: the values that go are in a file. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testWithoutAHistoryTheValueIsKeptInAFile(string $kind): void
+    {
+        $name = $this->filled($kind);
+        $this->fresh($name)->setOption('revision_flg', '0')->save();
+        $this->writeAround($name, 1, '{"qty":8}');
+        $this->writeAround($name, 2, '{"qty":7}');
+        $files = fn () => glob(storage_path("logs/storage-clean_{$name}_*_repaired.csv")) ?: [];
+        try {
+            [$code, $output] = $this->repair($name, '1,2', ['--take' => 'typed']);
+            $this->assertSame(0, $code, $output);
+            $this->assertCount(1, $files());
+            $this->assertStringContainsString($this->say('repair_kept_file', ['path' => $files()[0]]), $output);
+            $this->assertSame("id,column,shown,json,taken\n1,qty,10,8,typed\n2,qty,10,7,typed\n", File::get($files()[0]));
+        } finally {
+            File::delete($files());
+        }
+    }
+
+    /** Written around while the JSON copy is written back: the repair, and then the way back goes on. */
+    public function testWhileTheCopyIsWrittenBack(): void
+    {
+        $name = $this->filled('only');
+        app(StorageTransitions::class)->startRehydrate($this->fresh($name), null);
+        foreach ([1, 2] as $id) {
+            $this->writeAround($name, $id, '{"qty":8}');
+        }
+        $back = fn () => Artisan::call('exment:storage-clean', ['table' => $name, '--rehydrate' => true, '--yes' => true]);
+        $this->fresh($name);
+        $this->assertSame(1, $back());
+        $this->assertSame([0, 0], [$this->repair($name, '1', ['--take' => 'typed'])[0], $this->repair($name, '2', ['--take' => 'json'])[0]]);
+        $this->assertSame(StorageState::REHYDRATING, TableStorage::fresh($this->fresh($name))->state());
+        $this->assertSame(0, $back(), Artisan::output());
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($this->fresh($name))->state());
+        $this->assertEquals([10, 8, 10], array_map(fn (int $id) => $this->shown($name, $id), [1, 2, 3]));
+    }
+
+    /** Without --rows the whole table loses its copy: said before, with the way that repairs only some records. */
+    public function testWithoutRowsTheWholeTableIsNamedFirst(): void
+    {
+        $name = $this->filled('copy');
+        $this->writeAround($name, 1, '{"qty":8}');
+        $before = $this->stored($name);
+        $this->fresh($name);
+        $this->artisan('exment:storage-clean', ['table' => $name, '--repair' => true, '--take' => 'typed', '--yes' => true, '--dry-run' => true])->assertExitCode(0);
+        $this->assertSame($before, $this->stored($name));
+        Artisan::call('exment:storage-clean', ['table' => $name, '--repair' => true, '--take' => 'typed', '--yes' => true]);
+        $output = Artisan::output();
+        $this->assertStringContainsString($this->say('repair_whole_table'), $output);
+        $this->assertLessThan(strpos($output, 'state: cleaning'), strpos($output, $this->say('repair_whole_table')));
+    }
+}
