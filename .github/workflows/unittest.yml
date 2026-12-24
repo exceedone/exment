@@ -79,3 +79,4 @@ jobs:
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1
           fi
+# test run of the merged head of 7.0 (2026-12-24)
