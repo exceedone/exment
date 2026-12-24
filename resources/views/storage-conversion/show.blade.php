@@ -314,7 +314,8 @@
         {{-- while the table can still be converted; the maintenance mode stops the queue by default (MaintenanceMode stop_queue), and the steps run on the queue --}}
         @if(!in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true))
         <p class="text-muted" id="sc-convert-when-quiet"><i class="fa fa-clock-o"></i> {{ exmtrans('storage_conversion.convert_when_quiet') }}
-            {{ exmtrans('storage_conversion.convert_when_quiet_queue', ['label' => exmtrans('maintenance.stop_queue')]) }}</p>
+            <br>{{ exmtrans('storage_conversion.convert_when_quiet_saves') }}
+            <br>{{ exmtrans('storage_conversion.convert_when_quiet_queue', ['label' => exmtrans('maintenance.stop_queue')]) }}</p>
         @endif
         {{-- prepare: in json, or to finish an incomplete preparation; once it is complete the next step is shown instead --}}
         @if($state === 'json' || ($state === 'provisioned' && empty($status['provision_complete'])))
@@ -339,6 +340,7 @@
         @endif
         @if($state === 'provisioned')
             <form method="POST" action="{{ $actionBase }}/dualwrite" class="mb-3">{{ csrf_field() }}
+                @include('exment::storage-conversion.before-you-begin')
                 <button type="submit" class="btn btn-primary" {{ $disabled }}><i class="fa fa-play"></i> {{ exmtrans('storage_conversion.action_dualwrite') }}</button>
             </form>
             <div class="sc-danger-zone"><i class="fa fa-exclamation-triangle"></i> {{ exmtrans('storage_conversion.danger_zone') }}</div>

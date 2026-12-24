@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Jobs;
 
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
+use Exceedone\Exment\Exceptions\StorageStepWaitedException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\ConversionSwitch;
@@ -78,6 +79,9 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     public const BATCH_SIZE = 1000;
     public const BATCHES_PER_JOB = 20;
     public const IDLE_DELAY_SECONDS = 60;
+    /** Seconds a job waits for a long process that writes to the table; then it is queued again (retry_after is often 90) */
+    private const WAIT_IN_A_JOB = 20.0;
+    private const WAIT_DELAY_SECONDS = 5;
 
     /** @var int */
     public $tableId;
@@ -92,11 +96,15 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     /** @var string|null this delivery of the step; a newer one of the table replaces it (null: an older job) */
     public $delivery;
 
+    /** @var int|null since when the step waits for a long process that writes to the table */
+    public $waitingSince = null;
+
     /** @var int seconds the uniqueness lock is kept if the job is never processed */
     public $uniqueFor = 3600;
 
-    public function __construct(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, ?string $delivery = null)
+    public function __construct(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, ?string $delivery = null, ?int $waitingSince = null)
     {
+        $this->waitingSince = $waitingSince;
         $this->tableId = $tableId;
         $this->operation = $operation;
         $this->generation = $generation;
@@ -111,11 +119,11 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
      * Queue a step (or its next part): the page follows it (StorageJobProgress) - recorded before the dispatch,
      * because on the sync driver the job runs (and finishes) inside dispatch().
      */
-    public static function enqueue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0): void
+    public static function enqueue(int $tableId, string $operation, int $generation, ?bool $serverSwitch = null, int $delaySeconds = 0, ?int $waitingSince = null): void
     {
         $delivery = \Illuminate\Support\Str::random(20);
         StorageJobProgress::queued($tableId, $operation, $delaySeconds, $delivery);
-        $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch, $delivery);
+        $pending = static::dispatch($tableId, $operation, $generation, $serverSwitch, $delivery, $waitingSince);
         if ($delaySeconds > 0) {
             $pending->delay(now()->addSeconds($delaySeconds));
         }
@@ -127,6 +135,11 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     }
 
     public function handle(): void
+    {
+        TableStorage::waitingAtMost(self::WAIT_IN_A_JOB, fn () => $this->step());
+    }
+
+    private function step(): void
     {
         $this->resetRequestSessionOnWorker();
         if ($this->superseded()) {
@@ -194,6 +207,15 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                     app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishRehydrate($table);
                 }
             }
+        } catch (StorageStepWaitedException $ex) {
+            $since = $this->waitingSince ?? time();
+            if (time() - $since < TableStorage::waitSeconds()) {
+                // the worker is free in between, and the step goes on where it is
+                static::enqueue($this->tableId, $this->operation, $this->generation, $this->serverSwitch, self::WAIT_DELAY_SECONDS, $since);
+                return;
+            }
+            StorageJobFailure::record($this->tableId, $this->operation, StorageJobFailure::REASON_REFUSED, get_class($ex));
+            $this->fail($ex);
         } catch (StorageConversionException $ex) {
             $this->recordError($ex);
             $reason = strval($ex->details()['reason'] ?? StorageJobFailure::REASON_REFUSED);

@@ -32,6 +32,7 @@ use Exceedone\Exment\Services\InputCut;
 use Exceedone\Exment\Services\PartialCrudService;
 use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\Services\Calc\CalcEvaluator;
+use Exceedone\Exment\ColumnItems\CustomColumns\File as FileItem;
 use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
@@ -275,8 +276,8 @@ EOT;
             $relationName,
             $blockLabel,
             function ($form) use ($customFormColumns, $relationName, $customFormBlock) {
-                $form->nestedEmbeds('value', $form->getKey(), $this->custom_form->form_view_name, function (Form\EmbeddedForm $form) use ($customFormColumns, $customFormBlock) {
-                    $this->setCustomFormColumns($form, $customFormColumns);
+                $form->nestedEmbeds('value', $form->getKey(), $this->custom_form->form_view_name, function (Form\EmbeddedForm $form) use ($customFormColumns, $relationName, $customFormBlock) {
+                    $this->setCustomFormColumns($form, $customFormColumns, $relationName);
                     $this->addSortColumnField($form, $customFormBlock);
                 })->setRelationName($relationName);
             }
@@ -451,7 +452,7 @@ EOT;
      * set custom form columns
      */
     // @phpstan-ignore-next-line
-    protected function setCustomFormColumns($form, $custom_form_columns)
+    protected function setCustomFormColumns($form, $custom_form_columns, ?string $relation_name = null)
     {
         // $target_id = $this->id;
         if (method_exists($form, 'getDataKey')) {
@@ -461,6 +462,7 @@ EOT;
                 $target_id = $data_key;
             }
         }
+        $stored_row = $this->getStoredRow($relation_name, $target_id ?? null);
         foreach ($custom_form_columns as $form_column) {
             if (!\Exceedone\Exment\Services\ScreenExtensions::allows('data_form.column', $form_column, $this->custom_table)) {
                 continue;
@@ -474,6 +476,10 @@ EOT;
             if (isset($target_id)) {
                 $item->id($target_id);
             }
+            if ($item instanceof FileItem && !is_nullorempty(old())) {
+                // also for a row without one: the item is the same for every row
+                $item->setCustomValue($stored_row);
+            }
 
             $this->setColumnItemOption($item, $custom_form_columns);
 
@@ -485,6 +491,22 @@ EOT;
             }
             $form->pushField($field);
         }
+    }
+
+    /**
+     * The row of a child table as it is saved, when the form is shown again after a refused save: what was typed (old())
+     * has no files, so the file columns show the ones of this row. Only a row of the record that is edited, else null.
+     *
+     * @param string|null $relation_name
+     * @param mixed $id
+     * @return CustomValue|null
+     */
+    protected function getStoredRow(?string $relation_name, $id): ?CustomValue
+    {
+        if (is_null($relation_name) || !is_numeric($id) || !($this->custom_value instanceof CustomValue) || is_null(old($relation_name))) {
+            return null;
+        }
+        return $this->custom_value->{$relation_name}->firstWhere('id', intval($id));
     }
 
     /** The widths a column of the table of the lines may have (besides "auto"). */
@@ -505,8 +527,9 @@ EOT;
             $target_custom_value = $this->custom_table->getValueModel($target_custom_value);
         }
 
-        return function ($form) use ($custom_form_block, $target_custom_value) {
+        return function ($form) use ($custom_form_block, $target_custom_value, $relation) {
             $custom_form_columns = $custom_form_block->custom_form_columns;
+            $stored_row = $this->getStoredRow(isset($relation) ? $relation->getRelationName() : null, $target_custom_value?->getKey());
             // setting fields.
             foreach ($custom_form_columns as $form_column) {
                 if (!\Exceedone\Exment\Services\ScreenExtensions::allows('data_form.column', $form_column, $this->custom_table)) {
@@ -523,7 +546,7 @@ EOT;
                 $this->setColumnItemOption($column_item, $custom_form_columns);
 
                 $field = $column_item
-                    ->setCustomValue($target_custom_value)
+                    ->setCustomValue($column_item instanceof FileItem ? ($stored_row ?? $target_custom_value) : $target_custom_value)
                     ->getAdminField($form_column);
 
                 // set $closures using $form_column->column_no
