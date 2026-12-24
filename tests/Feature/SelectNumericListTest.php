@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Services\DataImportExport\Providers\Export\DefaultTableProvider;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -17,7 +18,7 @@ use Exceedone\Exment\Validator\SelectRule;
 /**
  * A choice column that takes several choices, and whose choices are numbers: a change of another column of the record
  * (by the API, by moving a card of the board) reads its list back from the record as a Collection. And the choice "0" of
- * such a column in an export.
+ * such a column in an export, and a record named "0" in the export and the import of a reference.
  */
 class SelectNumericListTest extends ApiTestBase
 {
@@ -110,6 +111,57 @@ class SelectNumericListTest extends ApiTestBase
         $this->assertSame('b,0', $export->invoke($provider, ['b', '0'], $column, ConditionType::COLUMN, $record));
         $this->assertSame('0', $export->invoke($provider, ['0'], $column, ConditionType::COLUMN, $record));
         $this->assertSame('b,1', $export->invoke($provider, ['b', null, '', '1'], $column, ConditionType::COLUMN, $record));
+    }
+
+    /**
+     * The export of a column that points at other records, named by a column of theirs, and the import of the same file:
+     * the record whose name is "0" too.
+     */
+    public function testAReferenceToARecordNamedZeroComesBackByTheImport(): void
+    {
+        $target = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL);
+        $ids = [];
+        foreach (['A1 of the test', '0'] as $name) {
+            $model = $target->getValueModel();
+            $model->setValue('text', $name)->save();
+            $ids[] = intval($model->id);
+        }
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        $name = CustomColumn::getEloquent('text', $target);
+        $this->assertInstanceOf(CustomColumn::class, $name);
+        foreach (['select_table', 'select_table_multiple'] as $column) {
+            $custom_column = CustomColumn::getEloquent($column, $table);
+            $this->assertInstanceOf(CustomColumn::class, $custom_column);
+            CustomColumn::query()->where('id', $custom_column->id)->firstOrFail()->setOption('select_export_column_id', $name->id)->save();
+        }
+        System::clearCache();
+        System::clearRequestSession();
+
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        $record = $table->getValueModel()->newQuery()->firstOrFail();
+        $record->setValue(['select_table' => $ids[1], 'select_table_multiple' => $ids])->save();
+
+        $provider = new DefaultTableProvider(['custom_table' => $table, 'grid' => null]);
+        $export = new \ReflectionMethod($provider, 'getBodyValue');
+        $row = [];
+        foreach (['select_table' => $ids[1], 'select_table_multiple' => $ids] as $column => $value) {
+            $row["value.$column"] = $export->invoke($provider, $value, CustomColumn::getEloquent($column, $table), ConditionType::COLUMN, $record);
+        }
+        $this->assertSame(['value.select_table' => '0', 'value.select_table_multiple' => 'A1 of the test,0'], $row);
+
+        $errors = [];
+        $read = DataImportExportService::processCustomValue($table->custom_columns, $row, [
+            'datalist' => [$row],
+            'setting' => [
+                ['column_name' => 'value.select_table', 'target_column_name' => 'text'],
+                ['column_name' => 'value.select_table_multiple', 'target_column_name' => 'text'],
+            ],
+            'errorCallback' => function ($message) use (&$errors) {
+                $errors[] = $message;
+            },
+        ]);
+        $this->assertSame([], $errors);
+        $this->assertEquals(['value.select_table' => $ids[1], 'value.select_table_multiple' => $ids], $read);
     }
 
     public function testTheRuleReadsAListOfAnyKind(): void

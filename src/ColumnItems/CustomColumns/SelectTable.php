@@ -736,7 +736,10 @@ class SelectTable extends CustomItem
                 } else {
                     return $val;
                 }
-            })->flatten()->filter()->toArray();
+            })->flatten()->filter(function ($v) {
+                // only what is empty is left out: a record can have the key "0"
+                return !is_nullorempty($v);
+            })->toArray();
 
             $target_custom_column = CustomColumn::getEloquent($key, $this->target_table);
             $values = [];
