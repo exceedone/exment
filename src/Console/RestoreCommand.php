@@ -81,6 +81,13 @@ class RestoreCommand extends Command
         } finally {
             $this->restore->diskService()->deleteTmpDirectory();
         }
+
+        // execute() returns non-zero when a step went wrong (the views that could not be made):
+        // told to the caller (cron, scripts)
+        if ($result !== 0) {
+            $this->error('Restore finished with errors. The data was restored, but see the log for the steps that failed.');
+            return 1;
+        }
         return 0;
     }
 

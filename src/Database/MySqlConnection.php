@@ -8,6 +8,7 @@ use Exceedone\Exment\Database\Schema\MySqlBuilder;
 use Exceedone\Exment\Database\Query\Processors\MySqlProcessor;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Exceptions\BackupRestoreCheckException;
+use Exceedone\Exment\Exceptions\BackupFailedException;
 use Illuminate\Database\Grammar;
 use Illuminate\Database\MySqlConnection as BaseConnection;
 
@@ -104,8 +105,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $column_statistics = static::isContainsColumnStatistics() ? '--column-statistics=0' : '';
 
         $mysqldump = static::getMysqlDumpPath();
-        $ls_output = shell_exec($mysqldump . ' --help');
-        // @phpstan-ignore-next-line
+        $ls_output = strval(shell_exec($mysqldump . ' --help'));
         if (strpos($ls_output, '--set-gtid-purged') !== false) {
             $set_gtid = ' --set-gtid-purged=OFF';
         } else {
@@ -125,13 +125,94 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
         if ($table == null) {
             $file = path_join($tempDir, config('exment.backup_info.def_file', 'table_definition.sql'));
-            $command = sprintf('%s -d %s > %s', $command, escapeshellarg($database), escapeshellarg($file));
+            // the tables only: the views (view_workflow_*) are made again after a restore
+            // (Restore::rebuildViews()). Dumping a view needs the SHOW VIEW privilege, which the
+            // database user may not have
+            $arguments = array_map(function ($view) use ($database) {
+                return escapeshellarg('--ignore-table=' . $database . '.' . $view);
+            }, $this->getViewListing(strval($database)));
+            $arguments[] = escapeshellarg($database);
+            $command = sprintf('%s -d %s', $command, implode(' ', $arguments));
         } else {
             $file = sprintf('%s.sql', path_join($tempDir, $table));
-            $command = sprintf('%s -t %s %s > %s', $command, escapeshellarg($database), escapeshellarg($table), escapeshellarg($file));
+            $command = sprintf('%s -t %s %s', $command, escapeshellarg($database), escapeshellarg($table));
         }
 
-        exec($command);
+        // the errors of mysqldump (e.g. a TLS error of the connection) are kept to be told. The error
+        // file is redirected first: the error of the shell when the dump file cannot be opened is
+        // kept too
+        $errorFile = static::dumpErrorFile();
+        exec(sprintf('%s 2> %s > %s', $command, escapeshellarg($errorFile), escapeshellarg($file)), $output, $return_var);
+        $errors = is_file($errorFile) ? strval(@file_get_contents($errorFile)) : '';
+        @unlink($errorFile);
+
+        if ($return_var !== 0) {
+            throw new BackupFailedException(exmtrans('backup.message.cmd_check_error', [
+                'cmd' => sprintf('mysqldump (exit code %d) %s', $return_var, static::dumpErrorDetail($errors, strval($password))),
+            ]));
+        }
+        clearstatcache(true, $file);
+        if (!is_file($file) || filesize($file) === 0) {
+            throw new BackupFailedException(exmtrans('backup.message.cmd_check_error', [
+                'cmd' => sprintf('mysqldump (%s: 0 byte)', basename($file)),
+            ]));
+        }
+    }
+
+    /**
+     * A new file for the error output of a client command, in the temporary folder of the system.
+     */
+    protected static function dumpErrorFile(): string
+    {
+        $file = @tempnam(sys_get_temp_dir(), 'exment-dump-');
+        return is_string($file) ? $file : path_join(sys_get_temp_dir(), 'exment-dump-' . bin2hex(random_bytes(8)));
+    }
+
+    /**
+     * The error output of mysqldump / mysql to be shown: without the warning about the password on
+     * the command line, without the password, and not too long.
+     */
+    public static function dumpErrorDetail(string $errors, ?string $password = null): string
+    {
+        $lines = collect(preg_split('/\r\n|\r|\n/', $errors) ?: [])
+            ->map(function ($line) {
+                return trim((string) $line);
+            })
+            ->filter(function ($line) {
+                return $line !== '' && stripos($line, 'Using a password on the command line') === false;
+            });
+
+        $detail = $lines->implode(' ');
+        // the argument of the password, as the command gives it
+        $detail = (string) preg_replace('/--password=(\'[^\']*\'|"[^"]*"|\S*)/', '--password=***', $detail);
+        // the password itself: a short one would also hide the words that hold its letters
+        if (!is_null($password) && mb_strlen($password) >= 4) {
+            $detail = str_replace($password, '***', $detail);
+        }
+        if (mb_strlen($detail) > 500) {
+            $detail = mb_substr($detail, 0, 500) . '...';
+        }
+        return $detail;
+    }
+
+    /**
+     * Get the views of the database.
+     *
+     * Read from information_schema.TABLES, which lists a view without the SHOW VIEW privilege.
+     *
+     * @param string $database
+     * @return array<string>
+     */
+    protected function getViewListing(string $database): array
+    {
+        $rows = $this->selectFromWriteConnection(
+            "select TABLE_NAME as view_name from information_schema.TABLES where TABLE_SCHEMA = ? and TABLE_TYPE = 'VIEW' order by TABLE_NAME",
+            [$database]
+        );
+
+        return array_map(function ($row) {
+            return strval(((array)$row)['view_name']);
+        }, $rows);
     }
 
     /**
