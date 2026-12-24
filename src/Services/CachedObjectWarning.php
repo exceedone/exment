@@ -12,13 +12,19 @@ use Illuminate\Support\Facades\Cache;
  *
  * Laravel calls the handler for a value that is such an object itself, not for an array with one in it.
  *
- * One line a day for a class and a key: a key often has an id, or something secret (a token), in it, so only its fixed words
- * are written and compared.
+ * One line a day for a class and a key (kept in the cache: where that fails, nothing is told), and MAX in a process. A key often
+ * has an id, or something secret (a token), in it, so only its fixed words are written and compared.
  */
 final class CachedObjectWarning
 {
+    /** The most lines of one process. */
+    private const MAX = 20;
+
     /** @var array<string, bool> what this process told */
     private static $told = [];
+
+    /** @var bool the question whether it was told reads the cache too */
+    private static $asking = false;
 
     /** Before the providers of the application, which may set a handler of their own: Laravel keeps the last one. */
     public static function register(): void
@@ -39,6 +45,10 @@ final class CachedObjectWarning
      */
     public static function tell($key, $class): void
     {
+        if (self::$asking || count(self::$told) >= self::MAX) {
+            return;
+        }
+        self::$asking = true;
         try {
             $place = static::place();
             // these two do not use such a value and read it again (kept by an older version)
@@ -59,6 +69,8 @@ final class CachedObjectWarning
                 . '. The cache gives back only arrays, numbers and text (serializable_classes in config/cache.php): what reads it gets an unusable object. Keep an array instead, for example with toArray().');
         } catch (\Throwable $ex) {
             // reading the cache never fails because of the warning
+        } finally {
+            self::$asking = false;
         }
     }
 

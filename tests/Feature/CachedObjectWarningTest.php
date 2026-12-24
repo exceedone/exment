@@ -123,6 +123,58 @@ class CachedObjectWarningTest extends FeatureTestBase
         CachedObjectWarning::tell(null, null);
     }
 
+    /** A store that gives the object back and fails at every write: nothing is told, and nothing asks again and again. */
+    public function testAStoreThatCannotBeWritten(): void
+    {
+        $asked = 0;
+        $store = new class ($asked) extends \Illuminate\Cache\ArrayStore {
+            /** @var int */
+            private $asked;
+
+            public function __construct(int &$asked)
+            {
+                parent::__construct();
+                $this->asked = &$asked;
+            }
+
+            /**
+             * @param string $key
+             * @return mixed
+             */
+            public function get($key): mixed
+            {
+                $this->asked++;
+                return unserialize(serialize(collect([1])), ['allowed_classes' => false]);
+            }
+
+            /**
+             * @param string $key
+             * @param mixed $value
+             * @param int $seconds
+             */
+            public function put($key, $value, $seconds): bool
+            {
+                throw new \RuntimeException('the store of a test');
+            }
+        };
+        Cache::extend('zz_broken', fn () => Cache::repository($store));
+        config(['cache.stores.zz_broken' => ['driver' => 'zz_broken'], 'cache.default' => 'zz_broken']);
+        foreach ([1, 2, 3] as $id) {
+            $this->assertInstanceOf(\__PHP_Incomplete_Class::class, Cache::get("zz_any_$id"));
+        }
+        $this->assertSame(4, $asked, 'three reads, and one question whether it was told');
+        $this->assertSame([], $this->told);
+
+        // very many keys: not more than 20 lines of one process
+        config(['cache.default' => 'zz_files']);
+        CachedObjectWarning::forget();
+        foreach (range('a', 'z') as $letter) {
+            Cache::put("zz_many_$letter", collect([1]), 60);
+            Cache::get("zz_many_$letter");
+        }
+        $this->assertCount(20, $this->told);
+    }
+
     /** Exment keeps no object: its pages, opened twice, and a value an older version kept as an object. */
     public function testExmentItselfKeepsNoObject(): void
     {
