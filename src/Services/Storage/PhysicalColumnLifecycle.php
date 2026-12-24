@@ -267,8 +267,8 @@ final class PhysicalColumnLifecycle
         $db = getDBTableName($table);
         $path = '$."' . $columnName . '"';
         $ids = PhysicalSchemaManager::driverFamily() === 'sqlsrv'
-            ? DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->pluck('id')
-            : DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->pluck('id');
+            ? PhysicalSchemaManager::storedRows($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->pluck('id')
+            : PhysicalSchemaManager::storedRows($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->pluck('id');
         foreach ($ids as $id) {
             DB::transaction(function () use ($table, $db, $id, $columnName) {
                 StorageBulkWrite::projectKey($table, $db, $id, $columnName);
@@ -365,7 +365,7 @@ final class PhysicalColumnLifecycle
         $db = getDBTableName($table);
         $path = '$."' . $columnName . '"';
         if (TableStorage::fresh($table)->writesWithoutShadow() && PhysicalSchemaManager::driverFamily() !== 'sqlsrv') {
-            $query = DB::table($db)->where(function ($query) use ($db, $path, $columnName, $table) {
+            $query = PhysicalSchemaManager::storedRows($db)->where(function ($query) use ($db, $path, $columnName, $table) {
                 $query->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path]);
                 $schema = DB::connection()->getSchemaBuilder();
                 if ($schema->hasColumn($db, PhysicalNaming::VALUE_ORIGINAL)) {
@@ -382,8 +382,8 @@ final class PhysicalColumnLifecycle
             return $query->exists();
         }
         if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
-            return DB::table($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->exists();
+            return PhysicalSchemaManager::storedRows($db)->whereRaw('(JSON_VALUE([value], ?) IS NOT NULL OR JSON_QUERY([value], ?) IS NOT NULL)', [$path, $path])->exists();
         }
-        return DB::table($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->exists();
+        return PhysicalSchemaManager::storedRows($db)->whereRaw('JSON_EXTRACT(`value`, ?) IS NOT NULL', [$path])->exists();
     }
 }

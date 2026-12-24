@@ -42,7 +42,7 @@ final class CopiedRows
     {
         $out = [];
         foreach (array_chunk(static::columns($table), self::GROUP, true) as $group) {
-            $query = DB::table(getDBTableName($table));
+            $query = PhysicalSchemaManager::storedRows(getDBTableName($table));
             if ($ids !== null) {
                 $query->whereIn('id', $ids);
             }
@@ -88,7 +88,7 @@ final class CopiedRows
     private static function refuseWhere(CustomTable $table, string $condition, string $message): void
     {
         /** @phpstan-ignore argument.type (names of columns of the table, checked in columns(), not a text of a user) */
-        $id = DB::table(getDBTableName($table))->whereRaw("($condition)")->limit(1)->value('id');
+        $id = PhysicalSchemaManager::storedRows(getDBTableName($table))->whereRaw("($condition)")->limit(1)->value('id');
         if ($id !== null) {
             throw new StorageConversionException(strval(exmtrans('storage_conversion.' . $message, ['id' => strval($id)])), ['table' => $table->table_name, 'id' => (int)$id]);
         }

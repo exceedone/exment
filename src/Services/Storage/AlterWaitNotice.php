@@ -7,7 +7,8 @@ use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Adding or deleting a column of a large table on MariaDB: the others wait with their saves.
+ * Adding or deleting a column of a large table on MariaDB: the others wait with their saves. (Deleting one on any database:
+ * deleteMessage().)
  *
  * MariaDB copies the whole table for it while the table has an index on a virtual column - the index columns
  * (column_<suuid>) of a table in typed columns - and no save comes through until the copy is done. Measured on MariaDB
@@ -59,6 +60,20 @@ final class AlterWaitNotice
         }
         $message = strval(exmtrans('storage_conversion.alter_wait', ['rows' => number_format($wait['rows']), 'seconds' => number_format($wait['seconds'])]));
         return $wait['with_copy'] ? $message . ' ' . exmtrans('storage_conversion.alter_wait_copy') : $message;
+    }
+
+    /**
+     * What is told before a column of a large table is deleted when there is no message(), or null. On every database and in
+     * every form of storage: the value of the column is taken out of the rows with one UPDATE, and the others wait.
+     */
+    public static function deleteMessage(CustomTable $table): ?string
+    {
+        try {
+            $rows = static::estimatedRows([DB::connection()->getTablePrefix() . getDBTableName($table)]);
+            return intval(reset($rows)) < static::rowsFrom() ? null : strval(exmtrans('storage_conversion.alter_wait_delete'));
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     /**
