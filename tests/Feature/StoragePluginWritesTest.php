@@ -114,7 +114,8 @@ class StoragePluginWritesTest extends FeatureTestBase
                 'select of a date' => $query()->orderBy('id')->pluck($day)->map(fn ($value) => $value === null ? null : substr(strval($value), 0, 10))->all(),
                 'group' => $query()->select($title)->selectRaw('count(*) as c')->groupBy($title)->orderBy($title)->pluck('c')->map(fn ($count) => intval($count))->all(),
                 'join' => DB::table("$db as a")->join("$db as b", "a.$title", '=', "b.$title")->whereColumn('a.id', '<', 'b.id')->get(['a.id as x', 'b.id as y'])->map(fn ($row) => [$row->x, $row->y])->all(),
-                'raw' => $query()->whereRaw(new \Illuminate\Database\Query\Expression("$title like 'Other%'"))->pluck('id')->all(),
+                /** @phpstan-ignore argument.type (the name of the column) */
+                'raw' => $query()->whereRaw("$title like ?", ['Other%'])->pluck('id')->all(),
             ];
         };
         $expected = [
