@@ -265,11 +265,14 @@ class StorageCleanCommand extends Command
         $storage = TableStorage::fresh($table);
         $this->info("table {$table->table_name} (id {$table->id}): {$storage->mode()}/{$storage->state()}");
         $allowed = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
-        // stopped after the copy was written back and before it was verified: the verification is what is left
+        // stopped after the copy was written back and before it was verified: whether the JSON and the typed columns of every
+        // row agree is what is left. They do not: said with the rows, and nothing goes on from there
         if ($rehydrate && $storage->state() === StorageState::PHYSICAL_READ && self::rehydratedNotVerified($storage)) {
+            $this->line('  the JSON copy was written back already; the JSON and the typed columns of every row are compared');
             if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification')) !== null) {
-                return $reason . ' (the copy is written back and the table reads physical_read; the rollback to JSON needs a passed verification)';
+                return $reason . '; nothing was changed, and the table stays physical_read. The screens show the typed columns. The step back to JSON is refused until they agree';
             }
+            $this->info('  they agree: done');
             return null;
         }
         if (!$storage->readsPhysical() || !in_array($storage->state(), $allowed, true)) {
@@ -784,7 +787,10 @@ class StorageCleanCommand extends Command
         return array_values(array_diff(array_merge($model['changed'], $model['deleted'], array_keys($model['emptied'])), $touched));
     }
 
-    /** Whether the model (what the API and the export read) gives the values the row holds, both read under one lock. */
+    /**
+     * Whether the model (what the API and the export read) gives the values the row holds, both read under one lock. One row
+     * in a transaction of its own: others save meanwhile.
+     */
     private static function readsAsStored(CustomTable $table, int $id): bool
     {
         return DB::transaction(function () use ($table, $id) {

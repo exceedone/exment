@@ -941,8 +941,41 @@ class StorageCleanupTest extends ApiTestBase
         }
     }
 
-    /** Stopped after the copy was written back and before its verification: the same command goes on, and the rollback works */
-    public function testARehydrateStoppedBeforeItsVerificationGoesOn(): void
+    /** A saved record that the API and the export really read otherwise than it is stored is still named, with exit code 1 */
+    public function testASavedRecordReadOtherwiseIsNamed(): void
+    {
+        $table = $this->physicalTable('hyb_clo_');
+        $ids = $this->seedRows($table);
+        $this->savedLongAgo($table);
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $saves = 0;
+        $saving = false;
+        $otherwise = null;
+        DB::listen(function ($query) use ($name, $db, $ids, &$saves, &$saving, &$otherwise) {
+            if ($saving || $saves > 1 || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0 || strpos($query->sql, $db) === false
+                || DB::table('custom_tables')->where('table_name', $name)->value('storage_state') !== StorageState::CLEANED) {
+                return;
+            }
+            $saving = true;
+            getModelName(CustomTable::getEloquent($name))::find($ids[$saves])->setValue(['text' => "saved $saves"])->save();
+            $otherwise = $ids[$saves];
+            $saves++;
+            $saving = false;
+        });
+        // a reader that gives another value than the row has
+        getModelName($table)::retrieved(function ($model) use (&$otherwise, &$saving) {
+            if (!$saving && intval($model->id) === $otherwise) {
+                $model->setValue('text', 'not what is stored');
+            }
+        });
+        $this->assertSame(1, $this->clean($name), $this->commandOutput);
+        $this->assertSame(2, $saves);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_read_otherwise', ['ids' => strval($ids[1])]), $this->commandOutput);
+    }
+
+    /** @return CustomTable a table whose copy was written back by a command that stopped before the verification */
+    private function rehydratedNotVerified(): CustomTable
     {
         $table = $this->physicalTable('hyb_clv_');
         $this->seedRows($table);
@@ -953,10 +986,41 @@ class StorageCleanupTest extends ApiTestBase
         $status = app(\Exceedone\Exment\Services\Storage\StorageRehydrate::class)->run($this->freshTable($name), 500);
         $this->assertSame('passed', $status['result']);
         $transitions->finishRehydrate($this->freshTable($name));
+        return $this->freshTable($name);
+    }
 
+    /** Stopped after the copy was written back and before its verification: the same command goes on, and the rollback works */
+    public function testARehydrateStoppedBeforeItsVerificationGoesOn(): void
+    {
+        $name = $this->rehydratedNotVerified()->table_name;
+        $transitions = app(StorageTransitions::class);
         $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
         $transitions->rollback($this->freshTable($name), $this->attestation(), false);
         $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($this->freshTable($name))->state());
+    }
+
+    /** The JSON and the typed columns do not agree any more: named, exit code 1, nothing changes, and the way back stays closed */
+    public function testARehydrateThatDoesNotAgreeStops(): void
+    {
+        $table = $this->rehydratedNotVerified();
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $id = intval(DB::table($db)->min('id'));
+        // written around Exment
+        DB::table($db)->where('id', $id)->update(['value' => DB::raw("json_set(`value`, '$.text', 'another')")]);
+        $rows = fn () => DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
+        $before = $rows();
+        $this->assertSame(1, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertStringContainsString("row $id", $this->commandOutput);
+        $this->assertStringContainsString('nothing was changed', $this->commandOutput);
+        $this->assertSame($before, $rows());
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($this->freshTable($name))->state());
+        try {
+            app(StorageTransitions::class)->rollback($this->freshTable($name), $this->attestation(), false);
+            $this->fail('the rollback was not refused');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $e) {
+            $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($this->freshTable($name))->state());
+        }
     }
 
     /** A record saved by a user and another one emptied: the emptied one is named, and a restore says what it loses. */
