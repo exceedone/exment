@@ -64,6 +64,9 @@
 @if(!empty($status['plugin_warning']))
 <div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
 @endif
+@if(!empty($status['plugin_unknown_warning']))
+<div class="alert alert-info exm-storage-plugin-unknown"><i class="fa fa-info-circle"></i> {{ $status['plugin_unknown_warning'] }}</div>
+@endif
 
 @if(!empty($status['late_rows']))
 <div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {!! implode('<br>', array_map('esc_html', \Exceedone\Exment\Services\Storage\LateRows::texts($status['late_rows']))) !!}</div>
