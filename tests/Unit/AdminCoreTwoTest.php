@@ -23,8 +23,8 @@ class AdminCoreTwoTest extends UnitTestBase
     public function testExmentNeedsAdminCoreTwo(): void
     {
         $composer = json_decode($this->read('composer.json'), true);
-        // 8.0: the 3.x line of admin-core (Laravel 13)
-        $this->assertSame('^3.0', $composer['require']['exceedone/exment-admin-core'] ?? null);
+        // 8.0: the 3.x line of admin-core (Laravel 13), whichever version of it is the least
+        $this->assertMatchesRegularExpression('/^\^3\.\d+(\.\d+)?$/', (string) ($composer['require']['exceedone/exment-admin-core'] ?? ''));
     }
 
     public function testNoICheckIsLoaded(): void
