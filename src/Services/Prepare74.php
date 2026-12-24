@@ -357,11 +357,11 @@ class Prepare74
         ];
         $value = function (string $name) use ($env): string {
             $item = $env[$name] ?? null;
-            return trim(strval(is_array($item) ? ($item['value'] ?? '') : ($item ?? '')));
+            return trim(strval(is_array($item) ? $item['value'] : ($item ?? '')));
         };
         $fromServer = function (string $name) use ($env): bool {
             $item = $env[$name] ?? null;
-            return is_array($item) && ($item['from'] ?? null) === static::FROM_SERVER;
+            return is_array($item) && $item['from'] === static::FROM_SERVER;
         };
         $lines = [];
         foreach ($pairs as $key => [$new, $old, $default]) {
@@ -439,8 +439,7 @@ class Prepare74
     public static function serverVariables(): array
     {
         $variables = [];
-        $all = getenv();
-        foreach ([is_array($all) ? $all : [], $_ENV, $_SERVER] as $source) {
+        foreach ([getenv(), $_ENV, $_SERVER] as $source) {
             foreach ($source as $name => $value) {
                 if (is_string($name) && is_scalar($value) && !is_bool($value)) {
                     $variables[$name] = strval($value);
@@ -462,7 +461,9 @@ class Prepare74
         // written to the adapter itself, not through the repository: defined from outside, so .env does not overwrite them
         $adapter = \Dotenv\Repository\Adapter\ArrayAdapter::create()->get();
         foreach ($server as $name => $value) {
-            $adapter->write($name, $value);
+            if ($name !== '') {
+                $adapter->write($name, $value);
+            }
         }
         $repository = \Dotenv\Repository\RepositoryBuilder::createWithNoAdapters()->addAdapter($adapter)->immutable()->make();
         if (is_file($path)) {
