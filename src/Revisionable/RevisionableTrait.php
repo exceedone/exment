@@ -142,16 +142,29 @@ trait RevisionableTrait
     }
 
     /**
-    * Invoked before a model is saved. Return false to abort the operation.
-    */
+     * The attributes for the revision of a row that is not saved: it goes to the trash or comes back from it, and its
+     * values stay as they are.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUnsavedData(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
+     * Invoked before a model is saved. Return false to abort the operation.
+     *
+     * @param bool $saves false: the row is not saved (revisionUnsavedData)
+     */
     // @phpstan-ignore-next-line
-    public function preSave()
+    public function preSave(bool $saves = true)
     {
         if (!isset($this->revisionEnabled) || $this->revisionEnabled) {
             // if there's no revisionEnabled. Or if there is, if it's true
 
             $this->originalData = $this->revisionOriginalData();
-            $this->updatedData = $this->attributes;
+            $this->updatedData = $saves ? $this->attributes : $this->revisionUnsavedData();
 
             // we can only safely compare basic items,
             // so for now we drop any object based items, like DateTime
