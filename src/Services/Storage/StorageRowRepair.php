@@ -95,12 +95,36 @@ final class StorageRowRepair
     }
 
     /**
-     * Why the value of the JSON cannot be taken: what the checks of a save say of these columns, in words.
+     * Why the values of the JSON cannot be taken: what the checks of a save say of these columns, in words. Null: they can.
      *
+     * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells cells()
+     */
+    public static function refusal(CustomTable $table, int $id, array $cells): ?string
+    {
+        $values = static::valuesOfJson($table, $cells);
+        /** @var CustomValue|null $model */
+        $model = count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
+        $said = $model === null ? [] : static::refusals($table, $model, $values);
+        return count($said) === 0 ? null : strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', array_keys($values)), 'why' => implode(' ', $said)]));
+    }
+
+    /**
+     * The values --take=json saves: of the cells with another value, not encrypted.
+     *
+     * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells
+     * @return array<string, mixed>
+     */
+    private static function valuesOfJson(CustomTable $table, array $cells): array
+    {
+        $values = array_map(fn (array $cell) => $cell['json'], array_filter($cells, fn (array $cell) => !$cell['same']));
+        return EncryptedColumns::decryptNamed($values, array_intersect(EncryptedColumns::namesOf($table), array_keys($values)));
+    }
+
+    /**
      * @param array<string, mixed> $values column_name => value, not encrypted
      * @return array<int, string>
      */
-    public static function refusals(CustomTable $table, CustomValue $model, array $values): array
+    private static function refusals(CustomTable $table, CustomValue $model, array $values): array
     {
         $validator = $table->validateValue(['value' => $model->mergeValue($values)], $model, [
             'column_name_prefix' => 'value.',
@@ -147,16 +171,14 @@ final class StorageRowRepair
             static::dropFromJson($table, $storage->state(), $db, $row, array_map('strval', array_keys($cells)));
 
             if (count($other) > 0 && $take === StorageCellRepair::TAKE_JSON) {
-                $names = array_map('strval', array_keys($other));
-                /** @var CustomValue|null $model */
-                $model = getModelName($table)::query()->withoutGlobalScopes()->find($id);
-                $values = EncryptedColumns::decryptNamed(array_map(fn (array $cell) => $cell['json'], $other), array_intersect(EncryptedColumns::namesOf($table), $names));
-                $said = $model === null ? ['-'] : static::refusals($table, $model, $values);
-                if ($model === null || count($said) > 0) {
-                    throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', $names), 'why' => implode(' ', $said)])), ['table' => $table->table_name, 'id' => $id, 'columns' => $names]);
+                $refusal = static::refusal($table, $id, $other);
+                if ($refusal !== null) {
+                    throw new StorageConversionException($refusal, ['table' => $table->table_name, 'id' => $id, 'columns' => array_keys($other)]);
                 }
+                /** @var CustomValue $model */
+                $model = getModelName($table)::query()->withoutGlobalScopes()->findOrFail($id);
                 $model->saved_notify(false);
-                $model->setValue($values)->save();
+                $model->setValue(static::valuesOfJson($table, $other))->save();
             } elseif (count($other) > 0 && static::hasHistory($table)) {
                 // what Exment shows did not change: the value that went is kept as the older one
                 $encrypted = EncryptedColumns::namesOf($table);

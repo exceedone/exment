@@ -103,15 +103,15 @@ class StorageRowRepairTest extends FeatureTestBase
             $this->fail('the save was not refused');
         } catch (StorageConversionException $e) {
             $with = ['table' => $name, 'id' => 1, 'columns' => 'qty'];
-            $this->assertSame($this->say('message_row_changed_outside', $with) . ' ' . $this->say('message_row_changed_outside_repair', $with), $e->getMessage());
-            $this->assertStringNotContainsString('exm__', $e->getMessage());
+            $this->assertSame($this->say('message_row_changed_outside', $with) . ' ' . $this->say('message_row_changed_outside_repair', $with), $e->reason());
+            $this->assertStringNotContainsString('exm__', $e->reason());
         }
         $before = $this->stored($name);
         foreach ([[], ['--dry-run' => true], ['--take' => 'typed', '--dry-run' => true], ['--take' => 'json', '--dry-run' => true]] as $options) {
             foreach (['1', 'all', '1,2'] as $rows) {
                 [$code, $output] = $this->repair($name, $rows, $options);
                 $this->assertSame(0, $code, $output);
-                $this->assertStringContainsString($this->say('repair_cell', ['id' => 1, 'column' => 'qty', 'shown' => '10', 'json' => '8']), $output);
+                $this->assertStringContainsString($this->say('repair_cell', ['id' => 1, 'column' => 'qty', 'shown' => '"10"', 'json' => '8']), $output);
                 $this->assertStringContainsString($this->say('repair_found', ['count' => 1]), $output);
                 $this->assertStringContainsString($this->say('repair_look'), $output);
                 $this->assertSame($before, $this->stored($name));
@@ -166,6 +166,10 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->writeAround($name, 3, '{"name":""}');
         $before = $this->stored($name);
         foreach ([1 => 'qty', 2 => 'qty', 3 => 'name'] as $id => $column) {
+            // the look says it already
+            [$code, $output] = $this->repair($name, strval($id), ['--take' => 'json', '--dry-run' => true]);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString(explode(':why', $this->say('repair_refused', ['id' => $id, 'columns' => $column]))[0], $output);
             [$code, $output] = $this->repair($name, strval($id), ['--take' => 'json']);
             $this->assertSame(1, $code, $output);
             $this->assertStringContainsString(explode(':why', $this->say('repair_refused', ['id' => $id, 'columns' => $column]))[0], $output);
@@ -213,7 +217,7 @@ class StorageRowRepairTest extends FeatureTestBase
             $this->assertSame(0, $code, $output);
             $this->assertCount(1, $files());
             $this->assertStringContainsString($this->say('repair_kept_file', ['path' => $files()[0]]), $output);
-            $this->assertSame("id,column,shown,json,taken\n1,qty,10,8,typed\n2,qty,10,7,typed\n", File::get($files()[0]));
+            $this->assertSame("id,column,shown,json,taken\n1,qty,\"\"\"10\"\"\",8,typed\n2,qty,\"\"\"10\"\"\",7,typed\n", File::get($files()[0]));
         } finally {
             File::delete($files());
         }
