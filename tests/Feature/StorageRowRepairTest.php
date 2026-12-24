@@ -7,6 +7,8 @@ use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Revisionable\Revision;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
@@ -220,6 +222,35 @@ class StorageRowRepairTest extends FeatureTestBase
             $this->assertSame("id,column,shown,json,taken\n1,qty,\"\"\"10\"\"\",8,typed\n2,qty,\"\"\"10\"\"\",7,typed\n", File::get($files()[0]));
         } finally {
             File::delete($files());
+        }
+    }
+
+    /** An encrypted column: its values are not printed, and what is kept stays encrypted. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testAnEncryptedColumn(string $kind): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        try {
+            $name = $this->makeTable($kind, 'hyb_rre_', [['name', ColumnType::TEXT, []], ['secret', ColumnType::TEXT, ['encrypted' => '1']]])->table_name;
+            foreach ([1, 2] as $id) {
+                $this->fresh($name)->getValueModel()->setValue(['name' => 'a', 'secret' => 'first word'])->save();
+                $this->writeAround($name, $id, '{"secret":"second word"}');
+            }
+            [$code, $typed] = $this->repair($name, '1', ['--take' => 'typed']);
+            $this->assertSame(0, $code, $typed);
+            [$code, $json] = $this->repair($name, '2', ['--take' => 'json']);
+            $this->assertSame(0, $code, $json);
+            $this->assertSame(['first word', 'second word'], [$this->shown($name, 1, 'secret'), $this->shown($name, 2, 'secret')]);
+            $kept = json_encode([DB::table(getDBTableName($this->fresh($name)))->get(), DB::table('revisions')->where('revisionable_type', $name)->get(['old_value', 'new_value'])]);
+            foreach (['first word', 'second word'] as $word) {
+                $this->assertStringNotContainsString($word, $typed . $json . $kept);
+            }
+            $old = json_decode(strval(Revision::query()->where('revisionable_type', $name)->where('revisionable_id', 1)->orderByDesc('id')->first()?->old_value), true);
+            $this->assertSame('second word', EncryptedColumns::decryptNamed($old, ['secret'])['secret']);
+        } finally {
+            config(['exment.data_encryption_keys' => '']);
+            DataKeys::reset();
         }
     }
 

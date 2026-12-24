@@ -199,6 +199,13 @@ class StoragePluginTablesTest extends FeatureTestBase
         $sql = $this->plugin('ZzTablesM', ['Controller.php' => "<?php\n" . $fill(286720) . $code]);
         $this->assertTrue(PluginTableNames::unknown($sql));
         DB::table('plugins')->where('id', $sql->id)->update(['active_flg' => 0]);
+        // an UPDATE over several lines, which no line shows by itself; one of a table of the plugin itself says nothing
+        $lines = $this->plugin('ZzTablesLines', ['Plugin.php' => "<?php\n\$db->run(\"\n  update \$t\n  set value =\n ? where id = ?\", [\$v, \$id]);\n"]);
+        $this->assertTrue(PluginTableNames::unknown($lines));
+        DB::table('plugins')->where('id', $lines->id)->update(['active_flg' => 0]);
+        $own = $this->plugin('ZzTablesOwn', ['Plugin.php' => "<?php\nDB::update('update my_settings set value = ?', [\$v]);\n"]);
+        $this->assertFalse(PluginTableNames::unknown($own));
+        DB::table('plugins')->where('id', $own->id)->update(['active_flg' => 0]);
 
         // over the limit, and a template that cannot be read
         foreach (['ZzTablesN' => ['Controller.php' => "<?php\n" . $fill(PluginValueNotices::MAX_READ), 'size'], 'ZzTablesO' => ['templates/a/config.json' => '{"custom_tables": [', 'json']] as $name => $files) {
