@@ -110,6 +110,13 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         return $out + ['equal' => $rows($table->getValueQuery()->where($this->column($column, $table)->getQueryKey(), $value))];
     }
 
+    /** The table as the database has it */
+    private function created(CustomTable $table): string
+    {
+        $db = getDBTableName($table);
+        return strval(preg_replace('/ AUTO_INCREMENT=\d+/', '', strval(array_values((array)\DB::selectOne("show create table `$db`"))[1] ?? '')));
+    }
+
     /** @return array<string, string> the generated columns of the table => stored or virtual */
     private function generated(CustomTable $table): array
     {
@@ -180,9 +187,9 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         for ($i = count(\DB::connection()->getSchemaBuilder()->getIndexes($db)); $i < 64; $i++) {
             \DB::statement("create index hand_$i on `$db` (id, created_at)");
         }
-        $add = function (string $name) use ($table, $search): ?string {
+        $add = function (string $name, string $type = ColumnType::SELECT) use ($table, $search): ?string {
             try {
-                CustomColumn::create(['custom_table_id' => $this->fresh($table->table_name)->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES + $search]);
+                CustomColumn::create(['custom_table_id' => $this->fresh($table->table_name)->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => $type, 'options' => ($type === ColumnType::SELECT ? self::CHOICES : []) + $search]);
                 return null;
             } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
                 return $ex->reason();
@@ -193,6 +200,10 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->column('unique', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('beside_unique'));
         $this->column('first', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
+        // a long text needs two and only one can go: refused, and nothing went
+        $before = $this->created($table);
+        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('memo', ColumnType::TEXT));
+        $this->assertSame($before, $this->created($table));
         $this->assertNull($add('second'));
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('third'));
         $table = $this->fresh($table->table_name);
@@ -316,6 +327,33 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertTrue(hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($this->column('c24', $table))));
         $this->assertSame($expected, [$this->answers($table, 'c1'), $this->answers($table, 'c24')]);
+    }
+
+    /** More searched columns than the row, or the 64 indexes, of a JSON table have room for: refused in words, the table is as it was, and works on */
+    public function testAWayBackWithoutRoomChangesNothing(): void
+    {
+        $columns = array_map(fn ($i) => ["c$i", ColumnType::SELECT, self::CHOICES + ['index_enabled' => '1']], range(1, 24));
+        foreach (['the row' => 27, 'the indexes' => 40] as $limit => $searched) {
+            $table = $this->import(StorageMode::PHYSICAL, array_merge([['title', ColumnType::TEXT, ['index_enabled' => '1']]], $columns));
+            for ($i = 25; $i <= $searched; $i++) {
+                CustomColumn::create(['custom_table_id' => $this->fresh($table->table_name)->id, 'column_name' => "c$i", 'column_view_name' => "c$i", 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES + ['index_enabled' => '1']]);
+            }
+            $table = $this->fresh($table->table_name);
+            $table->getValueModel()->setValue(['title' => 'a', 'c1' => '完了'])->save();
+            $before = $this->created($table);
+            try {
+                app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->startRehydrate($table);
+                $this->fail('the way back was not refused');
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                $this->assertSame(strval(exmtrans('storage_conversion.message_back_without_room')), $ex->reason(), $limit);
+                $this->assertSame($limit === 'the indexes', isset($ex->details()['indexes']));
+            }
+            $this->assertSame($before, $this->created($table), $limit);
+            $table = $this->fresh($table->table_name);
+            $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+            $table->getValueModel()->query()->first()->setValue(['c1' => 'Done'])->save();
+            $this->assertSame('Done', $this->fresh($table->table_name)->getValueModel()->query()->first()->getValue('c1'));
+        }
     }
 
     /**
