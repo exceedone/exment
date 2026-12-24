@@ -1254,7 +1254,7 @@ return [
             'explain' => 'Die markierten Einstellungen werden über diese Seite vorgenommen. Die Servereinstellungen (OPcache, cron, Warteschlange ...) nimmt der Serveradministrator vor: siehe die Punkte unten.',
             'button' => 'Markierte Einstellungen vornehmen',
             'install_help' => 'Die markierten Einstellungen werden am Ende der Installation vorgenommen. Entfernen Sie die Markierung bei unerwünschten Einstellungen. Sie können sie auch später unter Einstellungen: System > Optimierung vornehmen.',
-            'config_cache_help' => 'Wenn aktiviert, werden die Einstellungen zwischengespeichert. Wenn Sie .env später von Hand ändern, führen Sie php artisan config:clear (oder config:cache) aus. Wenn Exment .env über seine Bildschirme schreibt, wird der Cache automatisch entfernt.',
+            'config_cache_help' => 'Wenn aktiviert, werden die Einstellungen zwischengespeichert. Wenn Sie .env später von Hand ändern, führen Sie php artisan config:clear (oder config:cache) aus. Wenn Exment .env über seine Bildschirme schreibt, wird der Cache automatisch entfernt. Ein selbst erstelltes Plugin, das env() direkt aufruft, kann aufhören zu funktionieren; php artisan config:clear stellt es wieder her.',
             'confirm' => 'Die folgenden Einstellungen werden vorgenommen. Fortfahren? (Sie werden im Betriebsprotokoll festgehalten.)',
             'none_checked' => 'Markieren Sie die vorzunehmenden Einstellungen.',
             'nothing' => 'Derzeit gibt es nichts einzustellen.',
@@ -5829,6 +5829,9 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'resetpassword' => [
             'notify_password' => 'Das Passwort wurde zurückgesetzt. Neues Passwort: %s',
             'success' => 'Das Passwort wurde zurückgesetzt.',
+        ],
+        'update' => [
+            'config_cache_advice' => 'Unter Windows (XAMPP und andere) vermeidet ein Konfigurations-Cache Fehler, wenn viele Anfragen gleichzeitig kommen: php artisan config:cache (nach einer Änderung der .env erneut ausführen; php artisan config:clear, um zurückzukehren). Ein selbst erstelltes Plugin, das env() direkt aufruft, kann aufhören zu funktionieren; php artisan config:clear stellt es wieder her.',
         ],
     ],
     'condition' => [

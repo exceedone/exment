@@ -1254,7 +1254,7 @@ return [
             'explain' => 'Los ajustes marcados se aplican desde esta página. Los ajustes del servidor (OPcache, cron, la cola...) corresponden al administrador del servidor: consulte los elementos de abajo.',
             'button' => 'Aplicar los ajustes marcados',
             'install_help' => 'Los ajustes marcados se aplican al final de la instalación. Desmarque los que no desee. También puede aplicarlos más tarde en Configuración: Sistema > Optimización.',
-            'config_cache_help' => 'Si se activa, la configuración se guarda en caché. Si después cambia .env a mano, ejecute php artisan config:clear (o config:cache). Cuando Exment escribe .env desde sus pantallas, la caché se elimina automáticamente.',
+            'config_cache_help' => 'Si se activa, la configuración se guarda en caché. Si después cambia .env a mano, ejecute php artisan config:clear (o config:cache). Cuando Exment escribe .env desde sus pantallas, la caché se elimina automáticamente. Un plugin propio que llama directamente a env() puede dejar de funcionar; php artisan config:clear lo restablece.',
             'confirm' => 'Se aplicarán los siguientes ajustes. ¿Desea continuar? (Quedan registrados en el registro de operaciones).',
             'none_checked' => 'Marque los ajustes que desea aplicar.',
             'nothing' => 'No hay nada que configurar ahora.',
@@ -5829,6 +5829,9 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
         'resetpassword' => [
             'notify_password' => 'Se ha restablecido la contraseña. La nueva contraseña es: %s',
             'success' => 'Se ha restablecido la contraseña.',
+        ],
+        'update' => [
+            'config_cache_advice' => 'En Windows (XAMPP y otros), una caché de configuración evita errores cuando llegan muchas solicitudes a la vez: php artisan config:cache (vuelva a ejecutarlo después de cambiar .env; php artisan config:clear para volver). Un plugin propio que llama directamente a env() puede dejar de funcionar; php artisan config:clear lo restablece.',
         ],
     ],
     'condition' => [
