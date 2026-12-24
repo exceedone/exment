@@ -138,9 +138,8 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
         $out = [];
         foreach (['typed columns only', 'with the copy', 'JSON'] as $made) {
             foreach (['bytes', 'page', 'indexes'] as $limit) {
-                // (a JSON table has no column that takes room in the page; where a searched column has an index column of the
-                // JSON, 2,306 bytes, the row is full before there are 64 indexes)
-                if ($limit === 'bytes' || $made === 'typed columns only' || ($limit === 'page' && $made === 'with the copy')) {
+                // (a JSON table has no column that takes room in the page)
+                if ($made !== 'JSON' || $limit !== 'page') {
                     $out["$made, $limit"] = [$made, $limit];
                 }
             }
@@ -163,6 +162,12 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
         $table = $this->import($made === 'JSON' ? StorageMode::JSON : StorageMode::PHYSICAL, array_merge([['first', ColumnType::INTEGER], ['later', ColumnType::SELECT, self::CHOICES]],
             $limit === 'page' ? array_map(fn ($i) => ["t$i", ColumnType::TEXT], range(1, 170)) : []));
         $db = getDBTableName($table);
+        if ($limit === 'indexes') {
+            // the row is full before there are 64 (a searched column has an index column of 2,306 bytes): some made by hand
+            for ($i = count(\DB::connection()->getSchemaBuilder()->getIndexes($db)); $i < 54; $i++) {
+                \DB::statement('create index hand_' . $i . ' on ' . \DB::connection()->getQueryGrammar()->wrapTable($db) . ' (id, created_at)');
+            }
+        }
         $words = [strval(exmtrans('storage_conversion.message_row_too_large')), strval(exmtrans('storage_conversion.message_too_many_indexes'))];
         $live = function () use ($db): array {
             SchemaColumns::changed();
