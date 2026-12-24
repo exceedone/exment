@@ -22,6 +22,10 @@
         $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
             return ($item['code'] ?? '') !== 'state_not_json';
         }));
+        // an advice for before the conversion
+        $preflight['warnings'] = array_values(array_filter((array)($preflight['warnings'] ?? []), function ($item) {
+            return ($item['code'] ?? '') !== 'driver_unverified';
+        }));
     }
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
     $queueInline = !empty($execution['queue_inline']);
@@ -312,7 +316,10 @@
     </div>
     <div class="box-body sc-actions">
         @if(is_string(session('storage_conversion_refused')))
-            <div class="alert alert-danger sc-refused" style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ session('storage_conversion_refused') }}</div>
+            {{-- a command on a line of its own, to copy it --}}
+            <div class="alert alert-danger sc-refused" style="overflow-wrap: anywhere;">{!! preg_replace_callback('/php artisan exment:[\x20-\x27\x2a-\x7e]+/', function ($m) {
+                return '<code class="d-block my-2 p-2 bg-white text-dark sc-command" style="user-select: all;">' . trim($m[0]) . '</code>';
+            }, e(session('storage_conversion_refused'))) !!}</div>
         @endif
         {{-- advice, not a condition: the saves stay right during a conversion; a plugin that writes the database itself may not --}}
         {{-- while the table can still be converted; the maintenance mode stops the queue by default (MaintenanceMode stop_queue), and the steps run on the queue --}}
@@ -424,6 +431,7 @@
         @if(in_array($state, ['cleaned', 'cleaning', 'rehydrating'], true))
             <form method="POST" action="{{ $actionBase }}/rehydrate" class="mb-3 sc-action--warn sc-rehydrate">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.rehydrate_help', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'cancel' => exmtrans('storage_conversion.action_cancel'), 'cleanup' => exmtrans('storage_conversion.action_cleanup'), 'deprovision' => exmtrans('storage_conversion.action_deprovision')]) }}</p>
+                <p>{{ exmtrans('storage_conversion.rehydrate_cost') }}</p>
                 @if($state !== 'rehydrating')
                     @include('exment::storage-conversion.attestation', ['codes' => $attestationCodes])
                 @endif

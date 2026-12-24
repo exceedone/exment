@@ -83,6 +83,8 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         $page = $this->page($table);
         $this->assertStringContainsString("/{$table->id}/rehydrate\"", $page);
         $this->assertStringContainsString(e(exmtrans('storage_conversion.action_rehydrate')), $page);
+        $this->assertStringContainsString(e(exmtrans('storage_conversion.preflight_physical')), $page);
+        $this->assertStringNotContainsString(e(exmtrans('storage_conversion.preflight_blocked')), $page);
 
         // what is asked before (nothing else writes) is asked here too
         $this->assertStringContainsString(strval(exmtrans('storage_conversion.attest_incomplete')), $this->press($table, 'rehydrate', [], false));
@@ -116,7 +118,8 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         $said = $this->press($table, 'rehydrate');
         $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_json_written_around', ['rows' => "$id (title)",
             'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=$id --dry-run"])), $said);
-        $this->assertStringContainsString('sc-refused', $this->page($table), 'on the page too, to copy the command');
+        // on the page too, the command alone in its line, to copy it
+        $this->assertStringContainsString("user-select: all;\">php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=$id --dry-run</code>", $this->page($table));
         $this->assertStringNotContainsString('sc-refused', $this->page($table));
         $this->assertSame(StorageState::CLEANED, $this->state($table));
         $this->assertSame($before, $rows());
