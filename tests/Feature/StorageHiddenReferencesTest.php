@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  * A record points at records the user who saves may not see: they stay (HiddenReferences). JSON tables and tables with typed
  * columns only. ISOLATED test database only; NOT transactional (creates tables, runs DDL).
  */
-class HiddenReferencesTest extends FeatureTestBase
+class StorageHiddenReferencesTest extends FeatureTestBase
 {
     use IsolatedStorageFixture;
 
