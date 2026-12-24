@@ -80,6 +80,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         $password = config('database.connections.mysql.password', '');
         $database = config('database.connections.mysql.database', '');
         $dbport = config('database.connections.mysql.port', '');
+        $charset = config('database.connections.mysql.charset', 'utf8mb4');
 
         // mysqldump v8.0 or later, append "column-statistics=0" option
         // https://serverfault.com/questions/912162/mysqldump-throws-unknown-table-column-statistics-in-information-schema-1109
@@ -94,10 +95,11 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $set_gtid = '';
         }
         $command = sprintf(
-            '%s %s %s --no-tablespaces --comments -h %s -u %s --password=%s -P %s',
+            '%s %s %s --no-tablespaces --comments --default-character-set=%s -h %s -u %s --password=%s -P %s',
             $mysqldump,
             $column_statistics,
             $set_gtid,
+            escapeshellarg(strval($charset)),
             // quoted: a password with a space or a quote is given as it is (and masked as a whole)
             escapeshellarg(strval($host)),
             escapeshellarg(strval($username)),
@@ -458,10 +460,12 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             $password = config('database.connections.mysql.password', '');
             $database = config('database.connections.mysql.database', '');
             $dbport = config('database.connections.mysql.port', '');
+            $charset = config('database.connections.mysql.charset', 'utf8mb4');
 
             $mysqlcmd = sprintf(
-                '%s -h %s -u %s --password=%s -P %s %s',
+                '%s --default-character-set=%s -h %s -u %s --password=%s -P %s %s',
                 static::getMysqlPath(),
+                escapeshellarg(strval($charset)),
                 $host,
                 $username,
                 $password,
@@ -514,6 +518,10 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
             return preg_match('/.+\.tsv$/i', $file);
         });
 
+        // the tsv is written from the utf8mb4 connection: load it with the same charset.
+        // 'UTF8' means utf8mb3, which has no 4-byte character (emoji, rare kanji)
+        $charset = config('database.connections.mysql.charset', 'utf8mb4');
+
         try {
             \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
@@ -529,7 +537,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                 $cmd = <<<__EOT__
                 LOAD DATA local INFILE '%s'
                 INTO TABLE %s
-                CHARACTER SET 'UTF8'
+                CHARACTER SET '%s'
                 FIELDS TERMINATED BY '\t'
                 OPTIONALLY ENCLOSED BY '\"'
                 ESCAPED BY '\"'
@@ -543,7 +551,7 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
                     deleted_user_id = nullif(deleted_user_id, 0),
                     parent_id = nullif(parent_id, 0)
 __EOT__;
-                $query = sprintf($cmd, addslashes($file->getPathName()), $table);
+                $query = sprintf($cmd, addslashes($file->getPathName()), $table, $charset);
                 $cnt = \DB::connection()->getpdo()->exec($query);
 
                 //return $cnt;
