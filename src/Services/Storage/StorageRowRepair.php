@@ -7,6 +7,7 @@ use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -102,10 +103,24 @@ final class StorageRowRepair
     public static function refusal(CustomTable $table, int $id, array $cells): ?string
     {
         $values = static::valuesOfJson($table, $cells);
+        $calculated = $table->custom_columns_cache->filter(fn ($column) => array_key_exists(strval($column->column_name), $values) && !is_nullorempty($column->getOption('calc_formula')))->pluck('column_name');
+        if (count($calculated) > 0) {
+            return static::notTaken($id, $calculated->all());
+        }
         /** @var CustomValue|null $model */
         $model = count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
         $said = $model === null ? [] : static::refusals($table, $model, $values);
         return count($said) === 0 ? null : strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', array_keys($values)), 'why' => implode(' ', $said)]));
+    }
+
+    /**
+     * A column whose value a save works out itself: the value of the JSON would not be there after it.
+     *
+     * @param array<int, string> $names
+     */
+    private static function notTaken(int $id, array $names): string
+    {
+        return strval(exmtrans('storage_conversion.repair_not_taken', ['id' => $id, 'columns' => implode(', ', $names)]));
     }
 
     /**
@@ -146,8 +161,8 @@ final class StorageRowRepair
     /**
      * One record, in one transaction.
      *
-     * @param \Closure(int, array<string, array{json: mixed, shown: mixed, same: bool}>): void|null $keep keeps the values that go
-     *        of a table without a history; called in the transaction, what it throws leaves the record as it was
+     * @param \Closure(int, array<int, array{name: string, json: mixed, shown: mixed}>): void|null $keep keeps the values that go
+     *        of a table without a history (asKept()); called at the end of the transaction, what it throws leaves the record as it was
      * @return array<string, array{json: mixed, shown: mixed, same: bool}> the columns repaired, none: nothing to repair
      * @throws StorageConversionException the value of the JSON is refused, or the state of the table does not fit; nothing changed
      */
@@ -178,27 +193,53 @@ final class StorageRowRepair
                 /** @var CustomValue $model */
                 $model = getModelName($table)::query()->withoutGlobalScopes()->findOrFail($id);
                 $model->saved_notify(false);
-                $model->setValue(static::valuesOfJson($table, $other))->save();
+                if ($model->setValue(static::valuesOfJson($table, $other))->save() === false) {
+                    throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'save()'])), ['table' => $table->table_name, 'id' => $id]);
+                }
             } elseif (count($other) > 0 && static::hasHistory($table)) {
                 // what Exment shows did not change: the value that went is kept as the older one
-                $encrypted = EncryptedColumns::namesOf($table);
                 $shown = PublicValueResolver::publicOfStored($table, (array)$row) ?? [];
-                $went = [];
-                foreach ($other as $name => $cell) {
-                    $went[$name] = in_array($name, $encrypted, true) ? (EncryptedColumns::convertValue($cell['json'], true) ?? $cell['json']) : $cell['json'];
-                }
-                StorageCellRepair::recordRevision($table, $id, array_merge($shown, $went), $shown);
-            }
-            if (count($other) > 0 && !static::hasHistory($table) && $keep !== null) {
-                $keep($id, $other);
+                StorageCellRepair::recordRevision($table, $id, array_merge($shown, array_column(static::asKept($table, $other), 'json', 'name')), $shown);
             }
 
             $after = DB::table($db)->where('id', $id)->first(static::columnsToRead($table));
             if ($after === null || count(static::cells($table, $storage->state(), (array)$after)) > 0) {
-                throw new StorageConversionException("repair of the record {$id} left another value in its JSON; nothing was changed", ['table' => $table->table_name, 'id' => $id]);
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'value'])), ['table' => $table->table_name, 'id' => $id]);
+            }
+            if ($take === StorageCellRepair::TAKE_JSON) {
+                // a value that a save sets itself
+                $now = PublicValueResolver::copyOfStored($table, (array)$after);
+                $same = array_keys(array_filter($other, fn (array $cell, string $name) => json_encode($now[$name] ?? null) === json_encode($cell['shown']), ARRAY_FILTER_USE_BOTH));
+                if (count($same) > 0) {
+                    throw new StorageConversionException(static::notTaken($id, $same), ['table' => $table->table_name, 'id' => $id, 'columns' => $same]);
+                }
+            }
+            if (count($other) > 0 && !static::hasHistory($table) && $keep !== null) {
+                $keep($id, static::asKept($table, $other));
             }
             return $cells;
         });
+    }
+
+    /**
+     * The values of these cells as the history of a record writes them (StorageCellRepair::recordRevision).
+     *
+     * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells
+     * @return array<int, array{name: string, json: mixed, shown: mixed}>
+     */
+    private static function asKept(CustomTable $table, array $cells): array
+    {
+        $encrypted = EncryptedColumns::namesOf($table);
+        $kept = [];
+        foreach ($cells as $name => $cell) {
+            foreach (in_array($name, $encrypted, true) ? ['json', 'shown'] : [] as $side) {
+                if (!is_nullorempty($cell[$side]) && !EncryptedValue::isEncrypted($cell[$side])) {
+                    $cell[$side] = EncryptedValue::encrypt(is_string($cell[$side]) ? $cell[$side] : strval(json_encode($cell[$side])));
+                }
+            }
+            $kept[] = ['name' => strval($name), 'json' => $cell['json'], 'shown' => $cell['shown']];
+        }
+        return $kept;
     }
 
     /** The table keeps the history of its records. */

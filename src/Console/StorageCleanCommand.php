@@ -93,7 +93,7 @@ class StorageCleanCommand extends Command
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
         {--rows= : with --repair: only these records (ids, comma separated, or all = every record that differs). Without --take they are only listed, with both values; with it they are repaired one by one, and the storage of the table stays as it is. Also for the tables without the JSON copy}
-        {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay)}
+        {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay). With --rows only --rows=all asks}
         {--force : as --yes, and go on although the text columns do not have the collation of the search, or a plugin that does not declare that it works without the copy may use the table (a warning)}';
 
     /**
@@ -654,51 +654,61 @@ class StorageCleanCommand extends Command
         $say = fn (string $key, array $with = []): string => strval(exmtrans("storage_conversion.$key", $with));
         $path = null;
         $file = null;
-        // the values that go: a table without a history keeps them in a file, as they are stored
-        $keep = function (int $id, array $cells) use ($table, $take, &$path, &$file) {
+        // the values that go: a table without a history keeps them in a file, as the history writes them
+        $keep = function (int $id, array $cells) use ($table, $take, $say, &$path, &$file) {
             if ($file === null) {
-                [$path, $file] = self::openFile($table, 'repaired', "id,column,shown,json,taken\n");
+                // it has values: only for who runs the command
+                [$path, $file] = self::openFile($table, 'repaired', "id,column,shown,json,taken\n", 0600);
             }
-            foreach ($cells as $name => $cell) {
+            foreach ($cells as $cell) {
                 $line = array_map(fn ($value) => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), [$cell['shown'], $cell['json']]);
-                if ($file === false || fputcsv($file, [$id, $name, $line[0], $line[1], $take], ',', '"', '') === false || !fflush($file)) {
-                    throw new StorageConversionException('the values that go could not be kept in a file in storage/logs; nothing was changed', ['id' => $id]);
+                if ($file === false || fputcsv($file, [$id, $cell['name'], $line[0], $line[1], $take], ',', '"', '') === false || !fflush($file)) {
+                    throw new StorageConversionException($say('repair_failed', ['id' => $id, 'error' => 'storage/logs']), ['id' => $id]);
                 }
             }
         };
         $repaired = [];
         $columns = [];
         $refused = 0;
-        foreach ($ids as $id) {
-            try {
-                $cells = StorageRowRepair::repair($table, $id, $take, $keep);
-            } catch (StorageConversionException $ex) {
-                if ($refused++ < self::LISTED_CELLS) {
-                    $this->error('  ' . $ex->reason());
+        try {
+            foreach ($ids as $id) {
+                try {
+                    $cells = StorageRowRepair::repair($table, $id, $take, $keep);
+                } catch (\Throwable $ex) {
+                    // this record is as it was; the next one. An error of the database or of a plugin can have values in its text
+                    $reason = $ex instanceof StorageConversionException ? $ex->reason() : $say('repair_failed', ['id' => $id, 'error' => class_basename($ex)]);
+                    if (!$ex instanceof StorageConversionException) {
+                        Log::error('storage: exment:storage-clean --repair --rows, a record was not repaired', ['table_id' => $table->id, 'id' => $id, 'error' => get_class($ex), 'code' => $ex->getCode(), 'at' => $ex->getFile() . ':' . $ex->getLine()]);
+                    }
+                    if ($refused++ < self::LISTED_CELLS) {
+                        $this->error('  ' . $reason);
+                    }
+                    continue;
                 }
-                continue;
+                if (count($cells) > 0) {
+                    $repaired[] = $id;
+                    $columns += $cells;
+                }
             }
-            if (count($cells) > 0) {
-                $repaired[] = $id;
-                $columns += $cells;
+        } finally {
+            // also when it is stopped on the way: what was done is recorded
+            if (is_resource($file)) {
+                fclose($file);
+            }
+            Log::info('storage: exment:storage-clean --repair --rows', ['table_id' => $table->id, 'take' => $take, 'repaired' => count($repaired), 'refused' => $refused, 'row_ids' => array_slice($repaired, 0, 1000), 'file' => $path]);
+            if (count($repaired) > 0) {
+                // the storage history of the table: no values
+                $storage = TableStorage::fresh($table);
+                $actor = \Exment::getUserId();
+                \Exceedone\Exment\Services\Storage\StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
+                    'operation' => 'cells_repaired',
+                    'take' => $take,
+                    'rows' => count($repaired),
+                    'columns' => array_map('strval', array_keys($columns)),
+                    'row_ids' => array_slice($repaired, 0, 100),
+                ], $actor === null ? null : intval($actor));
             }
         }
-        if (is_resource($file)) {
-            fclose($file);
-        }
-        $storage = TableStorage::fresh($table);
-        if (count($repaired) > 0) {
-            // the storage history of the table: no values
-            $actor = \Exment::getUserId();
-            \Exceedone\Exment\Services\Storage\StorageAudit::record((int)$table->id, $storage->state(), $storage->state(), $storage->generation(), $storage->generation(), [
-                'operation' => 'cells_repaired',
-                'take' => $take,
-                'rows' => count($repaired),
-                'columns' => array_map('strval', array_keys($columns)),
-                'row_ids' => array_slice($repaired, 0, 100),
-            ], $actor === null ? null : intval($actor));
-        }
-        Log::info('storage: exment:storage-clean --repair --rows', ['table_id' => $table->id, 'take' => $take, 'repaired' => count($repaired), 'refused' => $refused, 'row_ids' => array_slice($repaired, 0, 1000)]);
         $this->info('  ' . $say('repair_done', ['count' => count($repaired), 'refused' => $refused]));
         if (count($repaired) > 0) {
             $this->line('  ' . ($path === null ? $say('repair_kept_history') : $say('repair_kept_file', ['path' => $path])));
@@ -1060,21 +1070,25 @@ class StorageCleanCommand extends Command
     /**
      * A new file of this command in storage/logs, with its first line.
      *
+     * @param int|null $permission null: as the log
      * @return array{0: string, 1: resource|false} its path, false: it could not be written
      */
-    private static function openFile(CustomTable $table, string $kind, string $head): array
+    private static function openFile(CustomTable $table, string $kind, string $head, ?int $permission = null): array
     {
         $name = strval(preg_replace('/[^A-Za-z0-9_\-]/', '_', strval($table->table_name)));
         // no .log: the pages of the logs and their clean-up take these
         $path = storage_path('logs/storage-clean_' . $name . '_' . now()->format('Ymd_His') . "_{$kind}.csv");
         $file = @fopen($path, 'xb');
-        if ($file === false || fwrite($file, $head) !== strlen($head)) {
+        if ($file === false) {
             return [$path, false];
         }
         // as the log: its setting, else what the server gives a new file
-        $permission = config('logging.channels.' . strval(config('logging.default')) . '.permission');
+        $permission = $permission ?? config('logging.channels.' . strval(config('logging.default')) . '.permission');
         if (is_int($permission)) {
             @chmod($path, $permission);
+        }
+        if (fwrite($file, $head) !== strlen($head)) {
+            return [$path, false];
         }
         return [$path, $file];
     }

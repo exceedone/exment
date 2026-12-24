@@ -218,6 +218,7 @@ class StorageRowRepairTest extends FeatureTestBase
             [$code, $output] = $this->repair($name, '1,2', ['--take' => 'typed']);
             $this->assertSame(0, $code, $output);
             $this->assertCount(1, $files());
+            $this->assertSame(0600, fileperms($files()[0]) & 0777, 'for who runs the command only');
             $this->assertStringContainsString($this->say('repair_kept_file', ['path' => $files()[0]]), $output);
             $this->assertSame("id,column,shown,json,taken\n1,qty,\"\"\"10\"\"\",8,typed\n2,qty,\"\"\"10\"\"\",7,typed\n", File::get($files()[0]));
         } finally {
@@ -246,12 +247,83 @@ class StorageRowRepairTest extends FeatureTestBase
             foreach (['first word', 'second word'] as $word) {
                 $this->assertStringNotContainsString($word, $typed . $json . $kept);
             }
+            // without a history: in the file as the history writes it
+            $this->fresh($name)->setOption('revision_flg', '0')->save();
+            foreach (['typed' => '"third word"', 'json' => '"third word"', 'typed ' => '12345678'] as $take => $value) {
+                $this->writeAround($name, 1, '{"secret":' . $value . '}');
+                [$code, $output] = $this->repair($name, '1', ['--take' => trim($take)]);
+                $this->assertSame(0, $code, $output);
+                $files = glob(storage_path("logs/storage-clean_{$name}_*_repaired.csv")) ?: [];
+                $this->assertCount(1, $files);
+                $lines = strval(File::get($files[0]));
+                File::delete($files);
+                $this->assertSame(2, substr_count($lines, "\n"), $lines);
+                foreach (['first word', 'second word', 'third word', '12345678'] as $word) {
+                    $this->assertStringNotContainsString($word, $lines . $output, $take);
+                }
+                $line = str_getcsv(explode("\n", $lines)[1], ',', '"', '');
+                $this->assertSame(trim($value, '"'), EncryptedColumns::decryptNamed(['secret' => json_decode($line[3], true)], ['secret'])['secret'], $take);
+            }
             $old = json_decode(strval(Revision::query()->where('revisionable_type', $name)->where('revisionable_id', 1)->orderByDesc('id')->first()?->old_value), true);
             $this->assertSame('second word', EncryptedColumns::decryptNamed($old, ['secret'])['secret']);
         } finally {
             config(['exment.data_encryption_keys' => '']);
             DataKeys::reset();
         }
+    }
+
+    /** An error in one record (of a plugin, of the database) or a save that is refused quietly: the others are repaired, and it is recorded. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testAnErrorInOneRecordDoesNotStopTheOthers(string $kind): void
+    {
+        $name = $this->filled($kind, 4);
+        foreach ([1, 2, 3, 4] as $id) {
+            $this->writeAround($name, $id, '{"qty":8}');
+        }
+        $before = $this->stored($name)[0];
+        \Illuminate\Support\Facades\Event::listen('eloquent.updating: *', function ($event, array $data) use ($name) {
+            if ($data[0] instanceof \Exceedone\Exment\Model\CustomValue && $data[0]->custom_table->table_name === $name) {
+                return match (intval($data[0]->id)) {
+                    2 => throw new \RuntimeException('of a plugin, with a value'),
+                    3 => false,
+                    default => null,
+                };
+            }
+            return null;
+        });
+        [$code, $output] = $this->repair($name, '1,2,3,4', ['--take' => 'json']);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString($this->say('repair_failed', ['id' => 2, 'error' => 'RuntimeException']), $output);
+        $this->assertStringNotContainsString('of a plugin, with a value', $output);
+        $this->assertStringContainsString($this->say('repair_done', ['count' => 2, 'refused' => 2]), $output);
+        $after = $this->stored($name)[0];
+        $this->assertSame([$before[1], $before[2]], [$after[1], $after[2]], 'as they were, also their JSON');
+        $this->assertEquals([8, 10, 10, 8], array_map(fn (int $id) => $this->shown($name, $id), [1, 2, 3, 4]));
+        $audit = json_decode(strval(DB::table('custom_table_storage_transitions')->where('custom_table_id', $this->fresh($name)->id)->orderByDesc('id')->value('attestation')), true);
+        $this->assertSame(['cells_repaired', 2, [1, 4]], [$audit['operation'] ?? null, $audit['rows'] ?? null, $audit['row_ids'] ?? null]);
+    }
+
+    /** A calculated column is worked out by the save: the value of the JSON is refused in words, the one shown can be kept. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testACalculatedColumn(string $kind): void
+    {
+        $name = $this->makeTable($kind, 'hyb_rrc_', [['num', ColumnType::INTEGER, []], ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:num} * 2']]])->table_name;
+        $this->fresh($name)->getValueModel()->setValue(['num' => 5])->save();
+        $this->assertEquals(10, $this->shown($name, 1, 'twice'));
+        $this->writeAround($name, 1, '{"twice":99}');
+        $before = $this->stored($name);
+        foreach ([['--dry-run' => true], []] as $options) {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString($this->say('repair_not_taken', ['id' => 1, 'columns' => 'twice']), $output);
+            $this->assertSame($before, $this->stored($name));
+        }
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
+        $this->assertEquals(10, $this->shown($name, 1, 'twice'));
+        // the column it is made of: taken, and the calculated one follows
+        $this->writeAround($name, 1, '{"num":7}');
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
+        $this->assertEquals([7, 14], [$this->shown($name, 1, 'num'), $this->shown($name, 1, 'twice')]);
     }
 
     /** Written around while the JSON copy is written back: the repair, and then the way back goes on. */
