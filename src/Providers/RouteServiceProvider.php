@@ -761,7 +761,7 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('storage_conversion', 'StorageConversionController@index');
             $router->get('storage_conversion/{id}', 'StorageConversionController@show')->where('id', '[0-9]+');
             $router->get('storage_conversion/{id}/unfit_rows', 'StorageConversionController@unfitCsv')->where('id', '[0-9]+');
-            foreach (['provision', 'dualwrite', 'backfill', 'verify', 'awaitConfirmation' => 'await_confirmation', 'cutover', 'cancel', 'rollback', 'cleanup', 'deprovision', 'autoIndex' => 'auto_index', 'initialize', 'cancelInitialize' => 'cancel_initialize', 'reconcile', 'retry', 'requeue'] as $action => $path) {
+            foreach (['provision', 'dualwrite', 'backfill', 'verify', 'awaitConfirmation' => 'await_confirmation', 'cutover', 'cancel', 'rollback', 'rehydrate', 'cleanup', 'deprovision', 'autoIndex' => 'auto_index', 'initialize', 'cancelInitialize' => 'cancel_initialize', 'reconcile', 'retry', 'requeue'] as $action => $path) {
                 $action = is_int($action) ? $path : $action;
                 $router->post("storage_conversion/{id}/$path", "StorageConversionController@$action")->where('id', '[0-9]+');
             }
