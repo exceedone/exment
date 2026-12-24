@@ -1149,7 +1149,8 @@ class PhysicalSchemaManager
         $there = DB::connection()->getSchemaBuilder()->getIndexes($db_table_name);
         $own = [PhysicalNaming::virtualColumn($column), PhysicalNaming::stagingColumn($column)];
         $needed -= count(array_filter($there, fn ($index) => in_array($index['columns'][0] ?? null, $own, true)));
-        if ($needed > 0 && count($there) + $needed > self::MYSQL_MAX_INDEXES) {
+        $over = $needed > 0 ? count($there) + $needed - self::MYSQL_MAX_INDEXES : 0;
+        if ($over > 0 && $this->dropUnusedTypedIndexes($table, $over) < $over) {
             throw self::tooManyIndexes(['column' => $column->column_name, 'indexes' => count($there)]);
         }
     }
@@ -1445,24 +1446,40 @@ class PhysicalSchemaManager
         }
     }
 
-    /** The index of the typed column of a column whose search index was turned off. A refusal is logged: the index changes no answer. */
-    public function dropTypedIndex(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    /**
+     * Room for $count more indexes on a table that has 64: the indexes of the typed columns whose search index is off go.
+     * They stay while there is room (they may help a filter), and always for a column a view or a "no duplicates" uses, or
+     * that points to another table. Nothing makes them again (StorageAutoIndexer). Returns how many went; a refusal is logged.
+     */
+    private function dropUnusedTypedIndexes(CustomTable $table, int $count): int
     {
         $db_table_name = getDBTableName($table);
-        $index = PhysicalNaming::stagingIndex($column);
-        try {
-            if (in_array($index, array_column(DB::connection()->getSchemaBuilder()->getIndexes($db_table_name), 'name'), true)) {
+        $there = array_column(DB::connection()->getSchemaBuilder()->getIndexes($db_table_name), 'name');
+        $used = StorageAutoIndexer::columnsUsedByViews($table);
+        $together = $table->multi_uniques()->get()->flatMap(fn ($setting) => array_map('strval', array_filter((array)$setting->options, 'is_scalar')))->all();
+        $dropped = 0;
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $index = PhysicalNaming::stagingIndex($column);
+            if ($dropped >= $count) {
+                break;
+            }
+            if (!in_array($index, $there, true) || boolval($column->index_enabled) || !empty($used[(int)$column->id]) || boolval($column->getOption('unique'))
+                || in_array(strval($column->id), $together, true) || \Exceedone\Exment\Enums\ColumnType::isSelectTable($column->column_type)) {
+                continue;
+            }
+            try {
                 DdlLockTimeout::run(function () use ($db_table_name, $index) {
                     DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($index) {
                         $blueprint->dropIndex($index);
                     });
                 });
+                $dropped++;
+            } catch (\Illuminate\Database\QueryException $ex) {
+                \Illuminate\Support\Facades\Log::info("storage: the index $index of table {$table->id} was left (" . static::dbErrorCode($ex) . ')');
             }
-        } catch (\Illuminate\Database\QueryException $ex) {
-            \Illuminate\Support\Facades\Log::info("storage: the index $index of table {$table->id} was left (" . static::dbErrorCode($ex) . ')');
-        } finally {
-            $this->forgetColumnListing($db_table_name);
         }
+        return $dropped;
     }
 
     /**

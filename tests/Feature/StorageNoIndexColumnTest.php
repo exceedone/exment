@@ -159,7 +159,8 @@ class StorageNoIndexColumnTest extends FeatureTestBase
                 $answers["free words $step"][$mode] = $table->searchValue('完了')->pluck('id')->sort()->map(fn ($id) => intval($id) - intval($table->getValueModel()->query()->min('id')))->values()->all();
                 if ($mode === StorageMode::PHYSICAL) {
                     $this->assertSame([PhysicalNaming::virtualColumn($this->column('title', $table))], array_keys($this->generated($table)), 'only the one a long text is sorted by');
-                    $this->assertSame($on === '1', SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::stagingColumn($this->column('later', $table))));
+                    // (turned off: the index stays while the table has room for it)
+                    $this->assertTrue(SchemaColumns::leadsIndex(getDBTableName($table), PhysicalNaming::stagingColumn($this->column('later', $table))));
                 }
             }
         }
@@ -174,7 +175,7 @@ class StorageNoIndexColumnTest extends FeatureTestBase
     public function testTheSearchIndexTurnedOffMakesRoomForAnother(): void
     {
         $search = ['index_enabled' => '1'];
-        $table = $this->import(StorageMode::PHYSICAL, [['first', ColumnType::SELECT, self::CHOICES + $search], ['title', ColumnType::TEXT, $search]]);
+        $table = $this->import(StorageMode::PHYSICAL, [['unique', ColumnType::SELECT, self::CHOICES + $search + ['unique' => '1']], ['first', ColumnType::SELECT, self::CHOICES + $search], ['title', ColumnType::TEXT, $search]]);
         $db = getDBTableName($table);
         for ($i = count(\DB::connection()->getSchemaBuilder()->getIndexes($db)); $i < 64; $i++) {
             \DB::statement("create index hand_$i on `$db` (id, created_at)");
@@ -188,11 +189,16 @@ class StorageNoIndexColumnTest extends FeatureTestBase
             }
         };
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('second'));
+        // a column with "no duplicates" keeps its index
+        $this->column('unique', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
+        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('second'));
         $this->column('first', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
         $this->assertNull($add('second'));
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('third'));
         $table = $this->fresh($table->table_name);
-        $this->assertTrue(SchemaColumns::leadsIndex($db, PhysicalNaming::stagingColumn($this->column('second', $table))));
+        foreach (['unique' => true, 'first' => false, 'second' => true] as $name => $has) {
+            $this->assertSame($has, SchemaColumns::leadsIndex($db, PhysicalNaming::stagingColumn($this->column($name, $table))), $name);
+        }
     }
 
     /** A table of a release candidate, with its empty index columns: it works on with a new column, nothing is told missing; exment:update takes them away */
