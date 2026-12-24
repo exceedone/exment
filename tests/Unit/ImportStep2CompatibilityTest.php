@@ -97,6 +97,13 @@ class ImportStep2CompatibilityTest extends UnitTestBase
 
         // the pre-Step-2 per-row rule build: the descriptors stay null for every row
         return new class($args) extends DefaultTableProvider {
+            /**
+             * @param mixed $line_no
+             * @param array<mixed> $dataAndModel
+             * @param array<mixed> $validate_columns
+             * @param array<mixed> $dataObjects
+             * @return array<mixed>|true
+             */
             public function validateDataRow($line_no, $dataAndModel, $validate_columns, $dataObjects)
             {
                 $this->validationDescriptors = null;
@@ -166,7 +173,8 @@ class ImportStep2CompatibilityTest extends UnitTestBase
                 DB::unprepared("SET IDENTITY_INSERT [$viewTable] ON");
             }
             for ($i = 0; $i < 12; $i++) {
-                DB::table($viewTable)->insert(['id' => $nextId + $i, 'suuid' => 's2probe' . $i . substr(md5((string)$nextId), 0, 8), 'value' => json_encode(['integer' => 1]), 'created_at' => now(), 'updated_at' => now()]);
+                DB::table($viewTable)->insert(['id' => $nextId + $i, 'suuid' => 's2probe' . $i . substr(md5((string)$nextId), 0, 8), 'value' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+                $this->writeStoredValues(CustomTable::getEloquent('custom_value_view_all'), $nextId + $i, ['integer' => '1']);
             }
             if ($identity) {
                 DB::unprepared("SET IDENTITY_INSERT [$viewTable] OFF");
@@ -198,14 +206,15 @@ class ImportStep2CompatibilityTest extends UnitTestBase
             }
 
             foreach ([TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST, TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL] as $tableName) {
-                $rows = CustomTable::getEloquent($tableName)->getValueModel()->query()
-                    ->where('value->text', 'like', 's2-%')->get()
-                    ->map(fn ($m) => $this->normalize($m->getAttributes()['value'] ? json_decode($m->getAttributes()['value'], true) : null))
+                $saved = CustomTable::getEloquent($tableName);
+                $rows = $saved->getValueModel()->query()
+                    ->where($this->storedKey($saved, 'text'), 'like', 's2-%')->pluck('id')
+                    ->map(fn ($id) => $this->normalize($this->storedValues($saved, intval($id))))
                     ->sortBy(fn ($v) => json_encode($v))->values()->all();
                 $result['saved'][$tableName] = $rows;
             }
             $result['saved']['plugin_effect'] = DB::table($viewTable)->where('id', '>=', $nextId)->where('id', '<', $nextId + 12)
-                ->orderBy('id')->pluck('value')->map(fn ($v) => json_decode($v, true)['integer'] ?? null)->all();
+                ->orderBy('id')->pluck('id')->map(fn ($id) => $this->storedValues(CustomTable::getEloquent('custom_value_view_all'), intval($id))['integer'] ?? null)->all();
         } finally {
             DB::rollBack();
             Event::forget('eloquent.*: *');
@@ -280,4 +289,7 @@ class ImportStep2CompatibilityTest extends UnitTestBase
         }
         return 'actual has ' . (count($actual) - count($expected)) . ' extra entries';
     }
+
+    // at the end: the baseline of PHPStan has the number of a line above
+    use \Exceedone\Exment\Tests\Support\StoredValues;
 }

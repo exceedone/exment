@@ -2,7 +2,10 @@ name: phpunit
 
 # Pull requests run the jobs that catch most (MySQL, the PHP of docker-exment: unit, feature in 3
 # parts side by side, browser, the system tables, the skeleton). The conversion tests of the hybrid
-# storage (storage-N) run on a pull request only when it changes what they test (STORAGE_PATHS); a pull
+# storage (storage-N) run on a pull request only when it changes what they test (STORAGE_PATHS). The tables a
+# user makes in 8.0 have no JSON copy: the jobs physonly-* run the tests on such tables, and a red one stops as any
+# other. On a pull request they run when it changes PHYSONLY_PATHS (which tests do not count there, and why:
+# tests/Support/PhysicalOnlyTests.php). A pull
 # request that changes only test files (tests/Feature|Unit|Browser/*Test.php) and documents runs unit
 # and the changed tests only. After a merge into develop/* (push) every test runs on MySQL; the whole matrix
 # (MariaDB and the other versions of PHP too) runs every night (nightly-full.yml of master) and by hand.
@@ -69,9 +72,11 @@ env:
   # the parts the feature tests are run in, side by side
   FEATURE_PARTS: 3
   # the shards the conversion tests of the hybrid storage are run in, side by side (about 60 files, each on a
-  # fresh database: 60-120 s a file on MySQL, and up to 150-270 s on a slow runner; in 3 shards of 21 files two
-  # shards went over 60 minutes on 2026-12-21)
-  STORAGE_PARTS: 5
+  # fresh database, which is made once in a shard and put back from a dump for each file)
+  STORAGE_PARTS: 2
+  # the same tests with a database made from nothing for each file, once a night (fresh-storage-N): what the dump could
+  # hide (a file that only works on what the dump holds) is seen there
+  FRESH_STORAGE_PARTS: 4
 
 # a newer push to the pull request stops the run of the push before (fewer runs waiting for a runner)
 concurrency:
@@ -138,6 +143,13 @@ jobs:
             tests/Feature/Storage* tests/Unit/Storage* tests/Support/* tests/ExmentTestCase.php tests/ExmentTestTrait.php tests/TestTrait.php tests/TestDefine.php tests/InstalledStateTrait.php
             tests/Unit/R3MultiValueWorkflowAuthorityTest.php tests/Feature/MigrateFromOldSchemaTest.php
             tests/Feature/RestoreOldBackupsTest.php tests/data/* tests/fixtures/*
+          # a pull request runs unit and feature on tables without the JSON copy (physonly-*) when it changes one of these:
+          # what reads, writes, shows or searches the values
+          PHYSONLY_PATHS: >-
+            .github/workflows/unittest.yml composer.json composer.lock phpunit.xml* config/* database/*
+            src/ColumnItems/* src/ConditionItems/* src/Console/* src/Controllers/* src/DashboardBoxItems/* src/DataItems/*
+            src/Database/* src/Enums/* src/Form/* src/Grid/* src/Jobs/* src/Model/* src/PartialCrudItems/* src/Services/*
+            src/Storage/* src/Validator/* src/ExmentServiceProvider.php tests/*
         run: |
           default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
           python3 - "$default" <<'EOF'
@@ -163,6 +175,9 @@ jobs:
           storage_paths = os.environ['STORAGE_PATHS'].split()
           def storage_related(f):
               return any(fnmatch.fnmatchcase(f, pat) for pat in storage_paths)
+          physonly_paths = os.environ['PHYSONLY_PATHS'].split()
+          def physonly_related(f):
+              return any(fnmatch.fnmatchcase(f, pat) for pat in physonly_paths)
           # the files the storage script runs (they need their own database: not in the job "changed")
           def storage_test(f):
               return re.fullmatch(r'tests/(Feature|Unit)/Storage[^/]*Test\.php', f) is not None or f in (
@@ -173,20 +188,25 @@ jobs:
           def document(f):
               return f.endswith('.md') or f.startswith('docs/')
           storage = changed is None or any(storage_related(f) for _, f in changed)
+          physonly = changed is None or any(physonly_related(f) for _, f in changed)
           tests_only = changed is not None and all(test_file(f) or document(f) for _, f in changed)
 
           if scope == 'pr' and tests_only:
               # only tests (and documents): the unit suite, and the changed tests that still exist
               add('default', default, 'mysql', 'unit')
+              if any(f.startswith('tests/Unit/') for _, f in changed):
+                  add('default', default, 'mysql', 'physonly-unit')
               there = [f for st, f in changed if st != 'removed' and test_file(f)]
               feature = sorted(f for f in there if f.startswith('tests/Feature/') and not storage_test(f))
               if feature:
                   add('default', default, 'mysql', 'changed', files=' '.join(feature))
+                  add('default', default, 'mysql', 'physonly-changed', files=' '.join(feature))
               if any(f.startswith('tests/Browser/') for f in there):
                   add('default', default, 'mysql', 'browser')
               if any(storage_test(f) for _, f in changed):
                   for i in range(1, storage_parts + 1):
                       add('default', default, 'mysql', f'storage-{i}')
+                      add('default', default, 'mysql', f'physonly-storage-{i}')
           else:
               for db in (['mysql', 'mariadb'] if full else ['mysql']):
                   for test in tests:
@@ -204,17 +224,28 @@ jobs:
                   add('default', default, db, 'systables')
               add('default', default, 'mysql', 'skeleton')
           if changed is not None:
-              print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}")
+              print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}, physical only: {physonly}")
           if scope == 'physonly':
               jobs = []
-          # physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1): every custom table the tests create keeps no JSON copy of
-          # its single-valued columns (cleaned), to find the code that still reads the copy. The feature parts, on MySQL
-          # and MariaDB; they do not block (optional) until every reader is moved. Not the storage shards: they convert
-          # JSON tables, which this mode does not make (a job physonly-storage-N still runs them so when added by hand)
-          if scope in ('full', 'merge', 'pr-physonly', 'physonly'):
-              for db in (['mysql'] if scope == 'merge' else ['mysql', 'mariadb']):
+          # the whole matrix (every night): the storage tests once without the dump, on MySQL
+          if full:
+              for i in range(1, int(os.environ['FRESH_STORAGE_PARTS']) + 1):
+                  add('default', default, 'mysql', f'fresh-storage-{i}')
+          # physical only: the tables of the tests keep no JSON copy of their single-valued columns, as the tables a user
+          # makes in 8.0. unit and feature: every custom table (EXMENT_TEST_FORCE_PHYSICAL_ONLY=1, the test data too).
+          # storage: the tables are made as a new site makes them (EXMENT_STORAGE_PHYSICAL_ONLY=1), because most of
+          # these tests convert a JSON table and need one to begin with. They stop the run as every other job
+          # (optional is False); browser is not run so yet
+          dbs = ['mysql', 'mariadb'] if scope in ('full', 'pr-physonly', 'physonly') else ['mysql']
+          if scope != 'pr' or (physonly and not tests_only):
+              for db in dbs:
+                  add('default', default, db, 'physonly-unit')
                   for i in range(1, parts + 1):
-                      add('default', default, db, f'physonly-feature-{i}', True)
+                      add('default', default, db, f'physonly-feature-{i}')
+          if scope != 'pr' or (storage and not tests_only):
+              for db in dbs:
+                  for i in range(1, storage_parts + 1):
+                      add('default', default, db, f'physonly-storage-{i}')
           if full:
               more = [v for v in os.environ['MORE_PHP'].split() if v]
               optional = [v for v in os.environ['OPTIONAL_PHP'].split() if v]
@@ -387,7 +418,7 @@ jobs:
       # options it refuses, the request it sends, the answer it reads). Added here only, in no lock;
       # its discovery plugin is not needed (Guzzle is there).
       - name: The package of the AI for the unit tests (anthropic-ai/sdk)
-        if: matrix.test == 'unit'
+        if: matrix.test == 'unit' || matrix.test == 'physonly-unit'
         working-directory: docker-exment
         env:
           ANTHROPIC_SDK_VERSION: '^1.20'
@@ -427,7 +458,7 @@ jobs:
       # other jobs' data. The root account and the app user come from the environment of the database
       # container, so no password is written here.
       - name: Create the database of the conversion tests
-        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
+        if: contains(matrix.test, 'storage-')
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.${{ matrix.db }}.yml exec -T ${{ matrix.db }} sh -c '${{ matrix.db }} -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE IF NOT EXISTS exment_test; GRANT ALL PRIVILEGES ON exment_test.* TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -435,7 +466,7 @@ jobs:
       # MariaDB: the app user may read the histograms (mysql.column_stats), so the tests of the statistics check
       # the histogram itself, not only what ANALYZE reported (ISS00064). Read only; nothing else of mysql.
       - name: Let the conversion tests read the histograms (MariaDB)
-        if: (startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')) && matrix.db == 'mariadb'
+        if: contains(matrix.test, 'storage-') && matrix.db == 'mariadb'
         working-directory: docker-exment
         run: |
           docker compose -f docker-compose.yml -f docker-compose.mariadb.yml exec -T mariadb sh -c 'mariadb -uroot -p"$MYSQL_ROOT_PASSWORD" -e "GRANT SELECT ON mysql.column_stats TO \"$MYSQL_USER\"@\"%\"; FLUSH PRIVILEGES;"'
@@ -446,22 +477,39 @@ jobs:
       # one shard of STORAGE_PARTS (the script deals the files out by weight; a file that would only skip on this
       # database, such as StorageLargeScaleTest without EXMENT_TEST_LARGE_ROWS, is left out before its database).
       - name: PHPUnit Test (the conversion of the hybrid storage)
-        if: startsWith(matrix.test, 'storage-') || startsWith(matrix.test, 'physonly-storage-')
-        # about 40 files at 75-90 s each (a fresh database per file) went over 90 min on MySQL in one job
-        # (2026-12-11); in 2 shards a shard took 37-39 min on MySQL (about 120 s a file), so 3 shards. With about 60
-        # files a shard of 21 took 35-44 min on MySQL, and over 60 min on a slow runner (150-270 s a file, 2026-12-21):
-        # 5 shards of 12-13 files (about 25 min, 45-55 min on a slow runner), and 80 minutes as the margin
-        timeout-minutes: 80
+        if: contains(matrix.test, 'storage-')
+        timeout-minutes: ${{ startsWith(matrix.test, 'fresh-') && 90 || 60 }}
         working-directory: docker-exment
         run: |
           set -o pipefail
           part="${{ matrix.test }}"; part="${part##*storage-}"
-          # physonly-storage-*: every table the tests create is physical only (EXMENT_TEST_FORCE_PHYSICAL_ONLY)
+          db="${{ matrix.db }}"
+          # the fresh database is made once and dumped with the program of the database itself; each file starts from
+          # the dump (made with exment:inittest for each file, 9 minutes of 10 went into it)
+          dump=/tmp/storage-tests.sql
+          parts=$STORAGE_PARTS
+          if [ "${{ startsWith(matrix.test, 'fresh-') }}" = true ]; then
+            dump=
+            parts=$FRESH_STORAGE_PARTS
+          else
+            docker compose -f docker-compose.yml exec -T -e APP_ENV=testing -e DB_DATABASE=exment_test -e CACHE_STORE=file -e CACHE_DRIVER=file \
+              ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
+              php php artisan exment:inittest --yes
+            docker compose -f docker-compose.yml -f "docker-compose.$db.yml" exec -T "$db" sh -c '
+              if command -v mysqldump > /dev/null && ! mysqldump --version | grep -qi mariadb; then
+                exec mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces --set-gtid-purged=OFF exment_test
+              fi
+              exec mariadb-dump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --no-tablespaces exment_test' \
+              | docker compose -f docker-compose.yml exec -T php sh -c 'cat > /tmp/storage-tests.sql && ls -l /tmp/storage-tests.sql'
+          fi
+          # physonly-storage-*: a new typed table has no JSON copy, as on a new site (EXMENT_STORAGE_PHYSICAL_ONLY; without it
+          # the tests keep the copy: PhysicalOnlyDefault::keepCopyInTests)
           docker compose -f docker-compose.yml exec -T \
-            -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=${{ startsWith(matrix.test, 'physonly-') && '1' || '' }} \
+            ${{ startsWith(matrix.test, 'physonly-') && '-e EXMENT_STORAGE_PHYSICAL_ONLY=1' || '' }} \
+            -e STORAGE_TEST_DUMP="$dump" \
             -e EXMENT_TEST_CONVERSION_DATABASE=exment_test \
             -e EXMENT_TEST_CONVERSION_HOSTS=${{ matrix.db }} \
-            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$STORAGE_PARTS" 2>&1 | tee "$RUNNER_TEMP/storage.log"
+            php sh ./vendor/exceedone/exment/tests/Support/run-storage-tests.sh "$part" "$parts" 2>&1 | tee "$RUNNER_TEMP/storage.log"
           # the script ends with "files run: n, failed: 0" when every file passed: without that line, it did not
           if ! grep -qE '^files run: [1-9][0-9]*, failed: 0,' "$RUNNER_TEMP/storage.log"; then
             echo "::error::the conversion tests ended without their summary line, or with a failure"
@@ -469,14 +517,17 @@ jobs:
           fi
 
       - name: PHPUnit Test
-        if: matrix.test == 'unit' || matrix.test == 'browser'
+        if: matrix.test == 'unit' || matrix.test == 'browser' || matrix.test == 'physonly-unit'
         working-directory: docker-exment
         # A test that ends the process (exit in the code it calls) stops PHPUnit with code 0 and
         # no summary, so the job looked green with half of the tests not run. The job now also
         # needs the last lines of PHPUnit ("OK (...)" or "Tests: ...").
         run: |
           set -o pipefail
-          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run exment:test:${{ matrix.test }} 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          suite="${{ matrix.test }}"; suite="${suite#physonly-}"
+          # physonly-unit: every table of the tests and of the test data is physical only
+          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php composer run "exment:test:$suite" 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
@@ -541,12 +592,13 @@ jobs:
 
       # a pull request that changes only tests: the changed feature tests (matrix.files), on the test data
       - name: PHPUnit Test (the changed tests)
-        if: matrix.test == 'changed'
+        if: matrix.test == 'changed' || matrix.test == 'physonly-changed'
         working-directory: docker-exment
         env:
           CHANGED_TESTS: ${{ matrix.files }}
         run: |
           set -o pipefail
+          physonly="${{ startsWith(matrix.test, 'physonly-') && '1' || '' }}"
           cat > "$RUNNER_TEMP/ci-changed-part.php" <<'EOF'
           <?php
           // php ci-changed-part.php FILE...: phpunit-part.xml, phpunit.xml with these files of exment (tests/...)
@@ -568,10 +620,10 @@ jobs:
           fwrite(STDERR, 'the changed tests: ' . implode(' ', $mine) . "\n");
           EOF
           docker compose -f docker-compose.yml exec -T php sh -c 'cat > ci-changed-part.php' < "$RUNNER_TEMP/ci-changed-part.php"
-          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly php composer run exment:test:init
           # shellcheck disable=SC2086
           docker compose -f docker-compose.yml exec -T php php ci-changed-part.php $CHANGED_TESTS
-          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=1024M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_FORCE_PHYSICAL_ONLY=$physonly -e EXMENT_TEST_OFFICIAL_RELEASES=/var/www/exment/exment-plugins-release/releases php ./vendor/bin/phpunit -c phpunit-part.xml -d memory_limit=1024M 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
           if ! sed 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/phpunit.log" | grep -qE '^(OK \(|Tests: [0-9]+)'; then
             echo "::error::PHPUnit ended without its summary: a test ended the process before the end. The last lines:"
             tail -20 "$RUNNER_TEMP/phpunit.log"
