@@ -997,6 +997,7 @@ class RelationTable
         $groups = $perTarget->newQuery();
         $children($groups);
         // one group, one number: two groups with the same values stay two
+        // @phpstan-ignore argument.type (quoted names)
         $groups->selectRaw('min(' . $grammar->wrap("{$this->tableUniqueName}.id") . ') AS ' . $grammar->wrap('group_no'));
 
         [$items, $item] = $grammar->listItems($grammar->wrap("list_groups.$sub_key"));
