@@ -4,10 +4,10 @@ namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\DataImportExport\Formats\XlsxTrait;
-use OpenSpout\Common\Exception\OpenSpoutException;
-use OpenSpout\Reader\ReaderInterface;
-use OpenSpout\Reader\XLSX\Reader;
-use OpenSpout\Writer\XLSX\Writer;
+use Exceedone\Exment\Compat\OpenSpout\Common\Exception\OpenSpoutException;
+use Exceedone\Exment\Compat\OpenSpout\Reader\ReaderInterface;
+use Exceedone\Exment\Compat\OpenSpout\Reader\XLSX\Reader;
+use Exceedone\Exment\Compat\OpenSpout\Writer\XLSX\Writer;
 
 class Xlsx extends SpOut
 {
@@ -65,7 +65,7 @@ class Xlsx extends SpOut
     /**
      * Get all sheet's row count
      *
-     * @param ReaderInterface<\OpenSpout\Reader\SheetIteratorInterface<\OpenSpout\Reader\SheetInterface<\OpenSpout\Reader\RowIteratorInterface>>> $reader
+     * @param ReaderInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\SheetIteratorInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\SheetInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface>>> $reader
      * @return int
      */
     protected function getRowCount(ReaderInterface $reader): int
