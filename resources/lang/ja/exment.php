@@ -425,6 +425,7 @@ return [
             'system_not_installed' => 'システムデータがまだインストールされていません（Exmentの初期データが不足しています）。先に「php artisan exment:install」を実行してから、このページを再読み込みしてください。',
             'mistake_mysql_mariadb' => 'お使いのデータベースは:databaseですが、:database_selectを選択しています。設定内容をご確認ください。',
             'not_require_php_version' => 'PHPはバージョン:min以上:max未満が必要です。ご利用のバージョンは:currentです。',
+            'database_prefix' => 'テーブル名の接頭辞（:prefix）は使えません。config/database.php の prefix（.env の DB_PREFIX で決めているときは、その値）を空にしてから、もう一度実行してください。まだ何も作っていません。',
             'not_require_database_version_min' => ':databaseはバージョン:min以上が必要です。ご利用のバージョンは:currentです。',
             'database_too_old_nothing_changed' => 'データベースを新しいバージョンに上げてから、もう一度実行してください。データベースとファイルは何も変えていません。',
             'not_require_database_version_min_maxlt' => ':databaseはバージョン:min以上:max_lt未満が必要です。ご利用のバージョンは:currentです。',

@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Console\InstallCommand;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\Installer\DatabaseRequirement;
 use Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity;
@@ -44,6 +45,58 @@ class DatabaseRequirementTest extends UnitTestBase
         // no database known: not told here (the command fails on its own)
         SupportedVersionSecurity::$database = false;
         $this->assertNull(DatabaseRequirement::tooOld());
+    }
+
+    public function testAPrefixOfTheTablesIsRefusedOnANewSiteOnly(): void
+    {
+        $this->assertNull(DatabaseRequirement::prefixRefused());
+        $connection = strval(config('database.default'));
+        // the connection of MariaDB is a copy of the one of MySQL (Initialize), made again with each command
+        config(["database.connections.{$connection}.prefix" => 'ex_', 'database.connections.mysql.prefix' => 'ex_']);
+        $message = DatabaseRequirement::prefixRefused($connection);
+        $this->assertNotNull($message);
+        $this->assertStringContainsString('ex_', $message);
+        $this->assertStringContainsString('DB_PREFIX', $message);
+
+        // the command: a new site is stopped before anything is made, an installed one goes on as before
+        foreach ([InstallCommand::SITE_NEW => 1, InstallCommand::SITE_INSTALLED => 7] as $site => $code) {
+            $command = new class ($site) extends InstallCommand {
+                /** @var array<int, string> */
+                public array $said = [];
+
+                public function __construct(private string $site)
+                {
+                    parent::__construct();
+                }
+
+                protected function databaseReachable(bool $missingIsNew = false): bool
+                {
+                    return true;
+                }
+
+                protected function siteState(): string
+                {
+                    return $this->site;
+                }
+
+                protected function renewAppKey(): bool
+                {
+                    throw new \RuntimeException('it goes on', 7);
+                }
+
+                public function error($string, $verbosity = null)
+                {
+                    $this->said[] = strval($string);
+                }
+            };
+            try {
+                $exit = $command->handle();
+            } catch (\RuntimeException $ex) {
+                $exit = $ex->getCode();
+            }
+            $this->assertSame($code, $exit, $site);
+            $this->assertSame($code === 1 ? [$message] : [], $command->said);
+        }
     }
 
     public function testTheUpdateStopsBeforeAnything(): void

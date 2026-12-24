@@ -414,6 +414,7 @@ return [
             'system_not_installed' => '시스템 데이터가 아직 설치되지 않았습니다(Exment 초기 데이터 없음). 먼저 "php artisan exment:install"을 실행한 뒤 이 페이지를 다시 불러오세요.',
             'mistake_mysql_mariadb' => '사용 중인 데이터베이스는 :database이지만 :database_select을(를) 선택했습니다. 설정 내용을 확인하십시오.',
             'not_require_php_version' => 'PHP는 :min 이상 :max 미만 버전이 필요합니다. 사용 중인 버전은 :current입니다.',
+            'database_prefix' => '테이블 이름의 접두사(:prefix)는 사용할 수 없습니다. config/database.php의 prefix(.env의 DB_PREFIX로 지정한 경우에는 그 값)를 비운 후 다시 설치해 주세요. 아직 아무것도 만들지 않았습니다.',
             'not_require_database_version_min' => ':database는 :min 이상 버전이 필요합니다. 사용 중인 버전은 :current입니다.',
             'database_too_old_nothing_changed' => '데이터베이스를 새 버전으로 올린 뒤 다시 실행하십시오. 데이터베이스와 파일은 아무것도 바꾸지 않았습니다.',
             'not_require_database_version_min_maxlt' => ':database는 :min 이상 :max_lt 미만 버전이 필요합니다. 사용 중인 버전은 :current입니다.',

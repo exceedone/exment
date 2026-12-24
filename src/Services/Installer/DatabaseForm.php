@@ -86,6 +86,12 @@ class DatabaseForm
             ]);
         }
 
+        if (($result = DatabaseRequirement::prefixRefused(strval($request->get('connection')))) !== null) {
+            return back()->withInput($request->except('password'))->withErrors([
+                'database_canconnection' => $result,
+            ]);
+        }
+
         if (!$this->canDatabaseConnection($request)) {
             $message = exmtrans('install.error.database_canconnection');
             if (!is_nullorempty($this->connection_error)) {

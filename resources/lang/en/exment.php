@@ -425,6 +425,7 @@ return [
             'system_not_installed' => 'System data has not been installed yet (Exment seed data is missing). Please run "php artisan exment:install" first, then reload this page.',
             'mistake_mysql_mariadb' => 'The database you are using is :database, but you have selected :database_select. Please check the settings.',
             'not_require_php_version' => 'The PHP you are using is :current, but you have selected :min or more and less than :max. Please check the settings.',
+            'database_prefix' => 'A prefix for the table names (:prefix) cannot be used. Empty "prefix" in config/database.php (or DB_PREFIX in .env, if it is set there) and run the installation again. Nothing has been created yet.',
             'not_require_database_version_min' => ':database requires at least version :min. The version used is :current.',
             'database_too_old_nothing_changed' => 'Upgrade the database, then run the command again. Nothing in the database or the files was changed.',
             'not_require_database_version_min_maxlt' => ':database requires at least version :min and less than :max_lt. The version used is :current.',
