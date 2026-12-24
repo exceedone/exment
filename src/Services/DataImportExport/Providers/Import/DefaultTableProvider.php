@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\CustomValueModelScope;
+use Exceedone\Exment\Services\Storage\ReferenceId;
 use Illuminate\Support\Facades\DB;
 
 class DefaultTableProvider extends ProviderBase
@@ -200,6 +201,10 @@ class DefaultTableProvider extends ProviderBase
     protected function keepIdOfRecord(array $data, $model): array
     {
         $id = array_get($data, 'id');
+        if (is_scalar($id) && !is_null($same = ReferenceId::of($id)) && $same !== strval($id)) {
+            // "12.0" is 12
+            $data['id'] = $id = $same;
+        }
         if (!$model->exists && $this->primary_key != 'id' && !is_nullorempty($id)) {
             $this->newIds[static::idKey($id)] = true;
         }

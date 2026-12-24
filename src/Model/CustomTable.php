@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportValidationDescriptors;
+use Exceedone\Exment\Services\Storage\ReferenceId;
 use Exceedone\Exment\Services\Storage\KeyLookup;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator\EmptyRule;
@@ -1001,7 +1002,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
             // create common validate rules.
             $rules = array_merge([
-                'id' => ['nullable', 'numeric'],
+                'id' => $this->getIdRules($options),
                 'parent_id' => $parent_id_rules,
                 'parent_type' => $parent_type_rules,
                 'suuid' => ['nullable', 'regex:/^[a-z0-9]{20}$/'],
@@ -1071,7 +1072,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
             // create common validate rules.
             $rules = array_merge([
-                'id' => ['nullable', 'numeric'],
+                'id' => $this->getIdRules($options),
                 'parent_id' => $parent_id_rules,
                 'parent_type' => $parent_type_rules,
                 'suuid' => ['nullable', 'regex:/^[a-z0-9]{20}$/'],
@@ -1144,7 +1145,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
     /**
      * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
-     * saved as "1" and "1000", so it is compared as that; a date in another spelling (2026/01/12) as 2026-01-12
+     * saved as "1" and "1000", so it is compared as that; so is the id of a reference; a date in another spelling (2026/01/12) as 2026-01-12
      * (storedDateForm()). Every other type: the value as it is.
      *
      * @param mixed $value
@@ -1154,6 +1155,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     {
         if (!is_null($stored = $this->storedDateForm($column, $value))) {
             return $stored;
+        }
+        if (is_scalar($value) && ReferenceId::takesOne($column)) {
+            return ReferenceId::of($value) ?? $value;
         }
         if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
             return $value;
@@ -1269,7 +1273,10 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         $form = $this->uniqueForm($column, $value, $custom_value);
                         // a typed column has the number itself
                         $typed = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX);
-                        if (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
+                        if ($typed && $unchanged && ReferenceId::takesOne($column)) {
+                            // as on a JSON table: a record with "1.0" beside one with "1" (from before) can still be saved
+                            KeyLookup::whereSameText($query, $column, $key_name, $value);
+                        } elseif (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
                             $query->whereIn($key_name, $typed ? [strval($form)] : [strval($form), strval($value)]);
                         } else {
                             $query->where($key_name, $value);
@@ -1411,7 +1418,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         foreach ([1,2,3] as $key) {
             $column_id = array_get($unique_column, "unique{$key}");
             $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
-            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            if ($column instanceof CustomColumn && (ReferenceId::takesOne($column) || in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true))) {
                 $forms[$prefix . $column->column_name] = function ($value) use ($column) {
                     return $this->uniqueForm($column, $value);
                 };
@@ -2520,6 +2527,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $finds = [];
         foreach (collect($ids)->filter() as $id) {
             foreach (toArray($id) as $v) {
+                $v = static::idToFind($v);
                 if (System::hasRequestSession(sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $v))) {
                     continue;
                 }
@@ -2528,7 +2536,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         $finds = collect($finds)->filter(function ($find) {
-            return is_numeric($find);
+            return is_numeric($find) && !static::isImpossibleId($find);
         })->toArray();
 
         if (empty($finds)) {
@@ -2558,6 +2566,17 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $result = [];
 
         $values = array_filter($values);
+
+        // the ids: "1.0" is the record 1; what cannot be an id finds nothing (SQL Server would refuse the whole query)
+        $ids = [];
+        if ($keyName === 'id') {
+            foreach ($values as $value) {
+                if (is_scalar($value) && !static::isImpossibleId(strval($value))) {
+                    $ids[strval($value)] = strval(static::idToFind(strval($value)));
+                }
+            }
+            $values = array_values(array_unique($ids));
+        }
 
         // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
         $dates = [];
@@ -2609,9 +2628,23 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         // a record with the text as it is given comes first
-        foreach ($dates as $value => $stored) {
+        foreach ($ids + $dates as $value => $stored) {
             if (!isset($result[$value]) && isset($result[$stored])) {
                 $result[$value] = $result[$stored];
+            }
+        }
+        // a reference is named by its id: "1.0" in the file is the record with 1, as a save stores it (ReferenceId)
+        if (isset($custom_column) && ReferenceId::takesOne($custom_column)) {
+            $byId = [];
+            foreach ($result as $text => $record) {
+                if (!is_null($id = ReferenceId::of(strval($text)))) {
+                    $byId['id' . $id] ??= $record;
+                }
+            }
+            foreach ($values as $value) {
+                if (is_scalar($value) && !isset($result[strval($value)]) && isset($byId['id' . ReferenceId::of($value)])) {
+                    $result[strval($value)] = $byId['id' . ReferenceId::of($value)];
+                }
             }
         }
 
@@ -3108,7 +3141,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             return $items;
         }
 
-        $selected_custom_values = $this->getValueModel()->find((array)$selected_value);
+        $ids = static::idsToFind($selected_value);
+        $selected_custom_values = $ids === [] ? null : $this->getValueModel()->find($ids);
         if (is_nullorempty($selected_custom_values)) {
             return $items;
         }
@@ -3216,7 +3250,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      * Get selected option default.
      * If ajax etc, and not set default list, call this function.
      *
-     * @param int|string|null $selected_value
+     * @param int|string|array<int|string, mixed>|Collection<int|string, mixed>|null $selected_value
      * @return \Illuminate\Support\Collection
      */
 
@@ -3226,7 +3260,11 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (!isset($selected_value)) {
             return collect([]);
         }
-        $item = getModelName($this)::find($selected_value);
+        $ids = static::idsToFind($selected_value);
+        if ($ids === []) {
+            return collect([]);
+        }
+        $item = getModelName($this)::find(is_scalar($selected_value) ? $ids[0] : $ids);
 
         if ($item) {
             // check whether $item is multiple value.
@@ -3802,12 +3840,58 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             return false;
         }
         // SQL Server converts the text to the 32-bit integer id (the value table is a copy of custom_values): a whole number
-        // outside the range overflows it, 1.5 or 1e3 cannot be converted
-        $trimmed = trim($id);
+        // outside the range overflows it, 1.5 cannot be converted; 1.0 is asked for as 1 (idToFind)
+        $trimmed = trim(static::idToFind($id));
         if (preg_match('/^[+-]?\d+$/', $trimmed) === 1) {
             return filter_var($trimmed, FILTER_VALIDATE_INT, ['options' => ['min_range' => -2147483648, 'max_range' => 2147483647]]) === false;
         }
         return true;
+    }
+
+    /**
+     * The id a query asks for: "1.0" is the row 1 (ReferenceId). MySQL compares both the same way; SQL Server cannot convert
+     * the text. Every other value as it is.
+     *
+     * @param mixed $id
+     * @return mixed
+     */
+    protected static function idToFind($id)
+    {
+        return is_string($id) ? (ReferenceId::of($id) ?? $id) : $id;
+    }
+
+    /**
+     * The ids of the values selected in a field, one or a list: "1.0" is 1. What is no id ("1.5", "abc") names no record: it is
+     * left out, never rounded (Eloquent reads "1.5" as 1 in a list) and never sent to SQL Server, which cannot convert it.
+     *
+     * @param mixed $values
+     * @return array<int, string>
+     */
+    protected static function idsToFind($values): array
+    {
+        $ids = [];
+        foreach (toArray($values) ?? [] as $value) {
+            $id = is_scalar($value) ? ReferenceId::of($value) : null;
+            if ($id !== null && !static::isImpossibleId($id)) {
+                $ids[] = $id;
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * The rules of the ID of a row. In an import, an ID the database cannot hold is refused with the number of its row: saved,
+     * it would stop the import.
+     *
+     * @param array<string, mixed> $options
+     * @return array<int, string>
+     */
+    protected function getIdRules(array $options): array
+    {
+        if (array_get($options, 'calledType') !== ValidateCalledType::IMPORT) {
+            return ['nullable', 'numeric'];
+        }
+        return ['bail', 'nullable', 'numeric', 'integer', 'min:0', 'max:' . (\Exment::isSqlServer() ? 2147483647 : 4294967295)];
     }
 
     /**
@@ -3829,6 +3913,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             if (static::isImpossibleId($id)) {
                 return null;
             }
+            $id = static::idToFind($id);
             System::syncModelCacheUser();
             $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id);
             $model = System::requestSession($key, function () use ($id) {
@@ -4128,6 +4213,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (isset($model) || static::isImpossibleId($id)) {
             return $model;
         }
+        $id = static::idToFind($id);
         // with the prefix of the records kept for the request: forgotten when the login user changes
         System::syncModelCacheUser();
         $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id) . '.with_trashed';
@@ -4173,7 +4259,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (static::isImpossibleId($custom_value_id)) {
             return false;
         }
-        return $this->getValueModel()->withoutGlobalScopes([CustomValueModelScope::class])->where('id', $custom_value_id)->count() > 0;
+        return $this->getValueModel()->withoutGlobalScopes([CustomValueModelScope::class])->where('id', static::idToFind($custom_value_id))->count() > 0;
     }
 
     /**

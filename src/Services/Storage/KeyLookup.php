@@ -19,6 +19,8 @@ use Illuminate\Database\Query\Expression;
  * record saved with that text, not the one of 2026-01-12). As the database compares two texts,
  * the spaces at the end do not count. A number that is not a text (the JSON of the API) is compared as a number.
  *
+ * A reference to one record is named by its id: "1.0" and "01" name what "1" does, as a save stores it (ReferenceId).
+ *
  * Every other key (the JSON path, an index column, a text column) is compared as before.
  */
 final class KeyLookup
@@ -46,6 +48,31 @@ final class KeyLookup
      * @return mixed $query
      */
     public static function where($query, ?CustomColumn $column, string $key, $value)
+    {
+        $type = static::typeOf($column, $key);
+        $id = static::idOf($column, $value);
+        if ($type === PhysicalColumnType::UINT && is_string($value) && ReferenceId::of($value) !== null) {
+            // by the id, however the text of the record was written
+            $query->where($key, '=', static::typed($type, $value) ?? -1);
+            return $query;
+        }
+        if ($id !== null && $type === null) {
+            // a record saved before keeps the text it was given
+            $query->whereIn($key, [$id, $value]);
+            return $query;
+        }
+        return static::whereSameText($query, $column, $key, $value);
+    }
+
+    /**
+     * `where $key = $value` for the records whose stored text is the one given, a reference too ("1" is not the one saved as
+     * "1.0").
+     *
+     * @param mixed $query
+     * @param mixed $value
+     * @return mixed $query
+     */
+    public static function whereSameText($query, ?CustomColumn $column, string $key, $value)
     {
         $type = static::typeOf($column, $key);
         if ($type === null || is_null($value)) {
@@ -91,7 +118,14 @@ final class KeyLookup
     {
         $type = static::typeOf($column, $key);
         if ($type === null) {
-            $query->whereIn($key, $values);
+            $all = [];
+            foreach ($values as $value) {
+                $all[] = $value;
+                if (($id = static::idOf($column, $value)) !== null) {
+                    $all[] = $id;
+                }
+            }
+            $query->whereIn($key, $all);
             return;
         }
         /** @var CustomColumn $column */
@@ -118,6 +152,20 @@ final class KeyLookup
                 static::whereKept($query, $column, $key, array_values($texts));
             });
         });
+    }
+
+    /**
+     * The id a text names when it is another form of it ("1.0" for a reference to one record), else null.
+     *
+     * @param mixed $value
+     */
+    public static function idOf(?CustomColumn $column, $value): ?string
+    {
+        if (!is_string($value) || !ReferenceId::takesOne($column)) {
+            return null;
+        }
+        $id = ReferenceId::of($value);
+        return $id === $value ? null : $id;
     }
 
     /**

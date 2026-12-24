@@ -716,7 +716,7 @@ class RelationTable
                 $join->whereInArrayColumn("$unique_table_name.id", "$child_table_name.$query_key");
             } elseif ($tryCast) {
                 $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$child_table_name.$query_key") . ' AS bigint)');
+                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = ' . static::sqlServerId($grammar->wrap("$child_table_name.$query_key")));
             } else {
                 $join->whereColumn("$unique_table_name.id", "=", "$child_table_name.$query_key");
             }
@@ -726,6 +726,31 @@ class RelationTable
         return $query;
     }
 
+
+    /**
+     * SQL Server: the id in the text of a reference. "1.0" is 1, as MySQL compares it; what is no whole number ("1.5", "abc")
+     * is NULL = no match, not an error.
+     *
+     * @param string $expression the column, quoted
+     * @return string
+     */
+    protected static function sqlServerId(string $expression): string
+    {
+        $number = "TRY_CAST($expression AS decimal(38,18))";
+        return "COALESCE(TRY_CAST($expression AS bigint), CASE WHEN $number = FLOOR($number) THEN TRY_CAST($number AS bigint) END)";
+    }
+
+    /**
+     * The number in the text of a reference to one record, as the database compares that text with an id: "02" and "2.0" are 2,
+     * "1.5" is no id. On MySQL and MariaDB a text ("abc") is 0, which no record has.
+     *
+     * @param string $expression the column, quoted
+     * @return string
+     */
+    protected static function referenceNumber(string $expression): string
+    {
+        return \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv' ? static::sqlServerId($expression) : "($expression + 0)";
+    }
 
     /**
      * Set summary child join for 1:n relation. join sub query.
@@ -886,9 +911,14 @@ class RelationTable
             ? "{$this->tableUniqueName}.$query_key"
             : "{$this->tableUniqueName}.$query_key as $sub_key";
 
+        // The text of a reference (JSON, index column): the children are grouped by the id it means. Grouped by the text, a
+        // record referred to as "2" and as "02" or "2.0" would be joined twice, and its own numbers counted twice.
+        $byNumber = !$custom_item->isMultipleEnabled()
+            && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null;
+
         // Append join query.
         $joinName = $leftJoin ? 'leftJoinSub' : 'joinSub';
-        $query->{$joinName}(function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item) {
+        $query->{$joinName}(function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item, $byNumber) {
             // SQL Server: json_value (the generic JSON selector) is NULL for a JSON array, so a multiple pivot read
             // from JSON is selected and grouped through the list expression of the grammar (json_query first)
             /** @var \Illuminate\Database\Query\Grammars\Grammar $grammar */
@@ -899,6 +929,12 @@ class RelationTable
                     ->selectRaw($list . ' AS ' . $grammar->wrap($sub_key))
                     ->whereNull("{$this->tableUniqueName}.deleted_at")
                     ->groupByRaw($list);
+            } elseif ($byNumber) {
+                $number = static::referenceNumber($grammar->wrap("{$this->tableUniqueName}.$query_key"));
+                $subQuery->from("$child_table_name AS {$this->tableUniqueName}")
+                    ->selectRaw($number . ' AS ' . $grammar->wrap($sub_key))
+                    ->whereNull("{$this->tableUniqueName}.deleted_at")
+                    ->groupByRaw($number);
             } else {
                 // set from and default group by, select.
                 $subQuery->from("$child_table_name AS {$this->tableUniqueName}")
@@ -911,15 +947,10 @@ class RelationTable
             foreach ($this->subQueryCallbacks as $callback) {
                 $callback($subQuery, $this);
             };
-        }, $this->tableUniqueName, function ($join) use ($custom_item, $parent_table_name, $unique_table_name, $sub_key, $custom_column) {
+        }, $this->tableUniqueName, function ($join) use ($custom_item, $parent_table_name, $unique_table_name, $sub_key) {
             // If multiple, join as array string
             if ($custom_item->isMultipleEnabled()) {
                 $join->whereInArrayColumn("$parent_table_name.id", "$unique_table_name.$sub_key");
-            } elseif (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv'
-                && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
-                // invalid reference text ('abc') must not match, not fail the numeric compare
-                $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$parent_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$unique_table_name.$sub_key") . ' AS bigint)');
             } else {
                 $join->whereColumn("$parent_table_name.id", "=", "$unique_table_name.$sub_key");
             }

@@ -213,6 +213,20 @@ class UpdateCommand extends Command
             \Illuminate\Support\Facades\Log::warning('storage: the rows written late were not looked for (' . $e->getMessage() . ')');
         }
 
+        // references given as "1.0", which a release candidate left without an id in the typed column
+        try {
+            $all = true;
+            $cells = \Exceedone\Exment\Services\Storage\ReferenceCells::fillAll(60.0, $all);
+            if ($cells > 0) {
+                $this->info($cells . ' references written in another form ("1.0") are found by their id now');
+            }
+            if (!$all) {
+                $this->warn('references written in another form ("1.0"): not all rows were reached. Run php artisan exment:storage-late-rows --references');
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the references without an id were not looked for (' . $e->getMessage() . ')');
+        }
+
         // the features the site has not decided on yet (they are off): told at the end
         try {
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
