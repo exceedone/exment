@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Storage\StorageCellRepair;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
@@ -324,6 +325,73 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->writeAround($name, 1, '{"num":7}');
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
         $this->assertEquals([7, 14], [$this->shown($name, 1, 'num'), $this->shown($name, 1, 'twice')]);
+    }
+
+    /** The calculated column was corrected by hand, or its formula was changed later: it changes with the value taken, and the old value is said and kept. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testACalculatedColumnThatChangesIsShownAndKept(string $kind): void
+    {
+        foreach (['1', '0'] as $history) {
+            $name = $this->makeTable($kind, 'hyb_rrh_', [
+                ['num', ColumnType::INTEGER, []], ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:num} * 2']], ['free', ColumnType::INTEGER, ['calc_formula' => '3 * 2']],
+            ])->table_name;
+            $this->fresh($name)->setOption('revision_flg', $history)->save();
+            foreach ([1, 2] as $id) {
+                $this->fresh($name)->getValueModel()->setValue(['num' => 5, 'twice' => 11, 'free' => 1])->save();
+            }
+            $this->writeAround($name, 1, '{"num":7}');
+            $this->writeAround($name, 2, '{"num":7,"twice":14}');
+            $line = $this->say('repair_calculated', ['id' => 1, 'column' => 'twice', 'shown' => StorageCellRepair::shown('11', false), 'new' => StorageCellRepair::shown(14, false)]);
+            $before = $this->stored($name);
+            [$code, $output] = $this->repair($name, '1,2', ['--take' => 'json', '--dry-run' => true]);
+            $this->assertSame(0, $code, $output);
+            $this->assertStringContainsString($line, $output);
+            $this->assertStringContainsString($this->say('repair_look_limit'), $output);
+            $this->assertSame($before, $this->stored($name));
+
+            $files = fn () => glob(storage_path("logs/storage-clean_{$name}_*_repaired.csv")) ?: [];
+            try {
+                // the second one: both values were written right
+                [$code, $output] = $this->repair($name, '1,2', ['--take' => 'json']);
+                $this->assertSame(0, $code, $output);
+                $this->assertStringContainsString($line, $output);
+                $this->assertStringContainsString($this->say('repair_totals'), $output);
+                foreach ([1, 2] as $id) {
+                    $this->assertEquals([7, 14, 1], array_map(fn (string $column) => $this->shown($name, $id, $column), ['num', 'twice', 'free']));
+                }
+                if ($history === '0') {
+                    $this->assertCount(1, $files());
+                    $this->assertSame("id,column,shown,json,taken\n1,num,\"\"\"5\"\"\",7,json\n1,twice,\"\"\"11\"\"\",14,calculated\n2,num,\"\"\"5\"\"\",7,json\n2,twice,\"\"\"11\"\"\",14,json\n", File::get($files()[0]));
+                } else {
+                    $this->assertSame([], $files());
+                    foreach ([1, 2] as $id) {
+                        $last = Revision::query()->where('revisionable_type', $name)->where('revisionable_id', $id)->orderByDesc('id')->first();
+                        $this->assertEquals([11, 14], array_map(fn ($json) => json_decode(strval($json), true)['twice'] ?? null, [$last->old_value ?? null, $last->new_value ?? null]));
+                    }
+                }
+            } finally {
+                File::delete($files());
+            }
+            $audit = json_decode(strval(DB::table('custom_table_storage_transitions')->where('custom_table_id', $this->fresh($name)->id)->orderByDesc('id')->value('attestation')), true);
+            $this->assertEqualsCanonicalizing(['num', 'twice'], $audit['columns'] ?? null);
+        }
+    }
+
+    /** A formula reads a calculated column that was empty: it is worked out in the second round. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testACalculatedColumnThatReadsAnEmptyOne(string $kind): void
+    {
+        $name = $this->makeTable($kind, 'hyb_rrg_', [
+            ['num', ColumnType::INTEGER, []], ['more', ColumnType::INTEGER, ['calc_formula' => '${value:twice} + ${value:num}']],
+            ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:num} * 2']],
+        ])->table_name;
+        $this->fresh($name)->getValueModel()->setValue(['num' => 5, 'more' => 3])->save();
+        $this->writeAround($name, 1, '{"num":7}');
+        foreach ([['--dry-run' => true], []] as $options) {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
+            $this->assertSame(0, $code, $output);
+        }
+        $this->assertEquals([7, 14, 21], array_map(fn (string $column) => $this->shown($name, 1, $column), ['num', 'twice', 'more']));
     }
 
     /** A formula only the screen reads (a function), and one that reads an empty value: the value is not taken, and it is said. */

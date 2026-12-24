@@ -92,7 +92,7 @@ class StorageCleanCommand extends Command
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
-        {--rows= : with --repair: only these records (ids, comma separated, or all = every record that differs). Without --take they are only listed, with both values; with it they are repaired one by one, and the storage of the table stays as it is. Also for the tables without the JSON copy}
+        {--rows= : with --repair: only these records (ids, comma separated, or all = every record that differs). Without --take they are only listed, with both values; with it they are repaired one by one, and the storage of the table stays as it is. With --take=json the calculated columns that read a value taken are worked out again; --dry-run lists them too, but it cannot know every reason for which the save may refuse a record (a column Exment sets when it saves, a plugin). Also for the tables without the JSON copy}
         {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay). With --rows only --rows=all asks}
         {--force : as --yes, and go on although the text columns do not have the collation of the search, or a plugin that does not declare that it works without the copy may use the table (a warning)}';
 
@@ -597,8 +597,7 @@ class StorageCleanCommand extends Command
         $erased = [];
         $encrypted = \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table);
         $refused = 0;
-        $check = $look && $take === StorageCellRepair::TAKE_JSON;
-        StorageRowRepair::find($table, $ids, function (int $id, array $cells) use (&$found, &$erased, &$refused, $check, $table, $say, $encrypted) {
+        StorageRowRepair::find($table, $ids, function (int $id, array $cells) use (&$found, &$erased, &$refused, $look, $take, $table, $say, $encrypted) {
             foreach ($cells as $name => $cell) {
                 if (count($found) < self::LISTED_CELLS) {
                     $hidden = in_array($name, $encrypted, true);
@@ -608,7 +607,12 @@ class StorageCleanCommand extends Command
                     $erased[$name] = ($erased[$name] ?? 0) + 1;
                 }
             }
-            $refusal = $check ? StorageRowRepair::refusal($table, $id, $cells) : null;
+            // the calculated columns that change with a value taken: listed as the values are
+            $taken = $take === StorageCellRepair::TAKE_JSON && ($look || count($found) < self::LISTED_CELLS) ? StorageRowRepair::taken($table, $id, $cells) : null;
+            foreach (count($found) < self::LISTED_CELLS ? ($taken['changed'] ?? []) : [] as $name => $cell) {
+                $this->line('  ' . $say('repair_calculated', ['id' => $id, 'column' => $name, 'shown' => StorageCellRepair::shown($cell['shown'], false), 'new' => StorageCellRepair::shown($cell['json'], false)]));
+            }
+            $refusal = $look ? ($taken['refusal'] ?? null) : null;
             if ($refusal !== null && $refused++ < self::LISTED_CELLS) {
                 $this->error('  ' . $refusal);
             }
@@ -629,6 +633,9 @@ class StorageCleanCommand extends Command
         }
         if ($look) {
             $this->info('  ' . $say('repair_look'));
+            if ($take === StorageCellRepair::TAKE_JSON) {
+                $this->line('  ' . $say('repair_look_limit'));
+            }
             return $refusesEmpty || $refused > 0 ? 1 : 0;
         }
         if ($refusesEmpty) {
@@ -662,7 +669,7 @@ class StorageCleanCommand extends Command
             }
             foreach ($cells as $cell) {
                 $line = array_map(fn ($value) => json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE), [$cell['shown'], $cell['json']]);
-                if ($file === false || fputcsv($file, [$id, $cell['name'], $line[0], $line[1], $take], ',', '"', '') === false || !fflush($file)) {
+                if ($file === false || fputcsv($file, [$id, $cell['name'], $line[0], $line[1], $cell['calculated'] ? 'calculated' : $take], ',', '"', '') === false || !fflush($file)) {
                     throw new StorageConversionException($say('repair_failed', ['id' => $id, 'error' => 'storage/logs']), ['id' => $id]);
                 }
             }
@@ -712,6 +719,9 @@ class StorageCleanCommand extends Command
         $this->info('  ' . $say('repair_done', ['count' => count($repaired), 'refused' => $refused]));
         if (count($repaired) > 0) {
             $this->line('  ' . ($path === null ? $say('repair_kept_history') : $say('repair_kept_file', ['path' => $path])));
+            if ($take === StorageCellRepair::TAKE_JSON) {
+                $this->line('  ' . $say('repair_totals'));
+            }
             foreach (PluginSqlWrites::ofPluginsOf($table) as $plugin => $places) {
                 $listed = implode(', ', array_slice($places, 0, PluginValueNotices::MAX_PLACES)) . (count($places) > PluginValueNotices::MAX_PLACES ? ', ...' : '');
                 $this->warn('  ' . $say('repair_plugin', ['plugin' => $plugin, 'places' => $listed]));

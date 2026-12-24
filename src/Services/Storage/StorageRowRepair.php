@@ -98,29 +98,52 @@ final class StorageRowRepair
     }
 
     /**
-     * Why the values of the JSON cannot be taken: what the checks of a save say of these columns, in words. Null: they can.
+     * What --take=json does with the values of one record: why they cannot be taken, in words (null: they can), what is saved,
+     * and the calculated columns that get another value because they read a value taken. Nothing is changed here.
      *
      * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells cells()
+     * @return array{refusal: string|null, values: array<string, mixed>, changed: array<string, array{json: mixed, shown: mixed, same: bool}>}
+     *         changed: json is the new result, shown the value until now
      */
-    public static function refusal(CustomTable $table, int $id, array $cells): ?string
+    public static function taken(CustomTable $table, int $id, array $cells): array
     {
         $values = static::valuesOfJson($table, $cells);
-        $calculated = $table->custom_columns_cache->filter(fn ($column) => array_key_exists(strval($column->column_name), $values) && !is_nullorempty($column->getOption('calc_formula')))->pluck('column_name');
-        if (count($calculated) > 0) {
-            return static::notTaken($id, $calculated->all());
-        }
+        $refused = fn (string $why) => ['refusal' => $why, 'values' => [], 'changed' => []];
         /** @var CustomValue|null $model */
         $model = count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
         if ($model === null) {
-            return null;
+            return ['refusal' => null, 'values' => $values, 'changed' => []];
         }
-        [$worked, $left] = static::workedOut($table, $id, $values);
+        [$worked, $left, $own] = static::workedOut($table, $id, $values);
+        // the value of a calculated column itself: only the one the formula gives too
+        $other = array_filter($own, fn (string $name) => !array_key_exists($name, $worked) || !static::sameNumber($worked[$name], $values[$name]));
+        if (count($other) > 0) {
+            return $refused(static::notTaken($id, $other));
+        }
         if (count($left) > 0) {
-            return strval(exmtrans('storage_conversion.repair_calc_left', ['id' => $id, 'columns' => implode(', ', $left)]));
+            return $refused(strval(exmtrans('storage_conversion.repair_calc_left', ['id' => $id, 'columns' => implode(', ', $left)])));
         }
-        $values += $worked;
+        $row = count($worked) === 0 ? null : DB::table(getDBTableName($table))->where('id', $id)->first(static::columnsToRead($table));
+        $shown = $row === null ? [] : PublicValueResolver::copyOfStored($table, (array)$row);
+        $changed = [];
+        foreach ($worked as $name => $number) {
+            if (!in_array($name, $own, true) && !static::sameNumber($number, $shown[$name] ?? null)) {
+                $changed[$name] = ['json' => $number, 'shown' => $shown[$name] ?? null, 'same' => false];
+            }
+        }
+        $values = array_merge($values, array_intersect_key($worked, array_flip($own)), array_map(fn (array $cell) => $cell['json'], $changed));
         $said = static::refusals($table, $model, $values);
-        return count($said) === 0 ? null : strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', array_keys($values)), 'why' => implode(' ', $said)]));
+        return count($said) === 0 ? ['refusal' => null, 'values' => $values, 'changed' => $changed]
+            : $refused(strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', array_keys($values)), 'why' => implode(' ', $said)])));
+    }
+
+    /**
+     * @param mixed $a
+     * @param mixed $b
+     */
+    private static function sameNumber($a, $b): bool
+    {
+        return is_numeric($a) && is_numeric($b) && (string)(0 + $a) === (string)(0 + $b);
     }
 
     /**
@@ -138,8 +161,9 @@ final class StorageRowRepair
      * does not.
      *
      * @param array<string, mixed> $values column_name => value, not encrypted
-     * @return array{0: array<string, int|float>, 1: array<int, string>} column_name => result; the columns that cannot be worked
-     *         out here (a function in the formula, or a value it reads is empty) while they would have to change
+     * @return array{0: array<string, int|float>, 1: array<int, string>, 2: array<int, string>} column_name => result; the columns
+     *         that cannot be worked out here (a function in the formula, or a value it reads is empty) while they would have to
+     *         change; the calculated columns among $values (they are worked out too)
      */
     private static function workedOut(CustomTable $table, int $id, array $values): array
     {
@@ -147,13 +171,15 @@ final class StorageRowRepair
         /** @var CustomValue|null $model */
         $model = count($columns) === 0 || count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
         if ($model === null) {
-            return [[], []];
+            return [[], [], []];
         }
         // while it is only looked at, the JSON still has these values: set again they would count as not changed
         $raw = $model->getAttributes();
         $raw['value'] = Projection::encodeObject(array_diff_key(Projection::decode($raw['value'] ?? null) ?? [], $values));
         $model->setRawAttributes($raw, true);
-        $model->setValue($values);
+        $own = array_values(array_intersect(array_map(fn ($column) => strval($column->column_name), $columns), array_map('strval', array_keys($values))));
+        $taken = array_diff_key($values, array_flip($own));
+        $model->setValue($taken);
         $worked = [];
         $left = [];
         // a formula may read the result of another one: again until nothing changes
@@ -161,12 +187,13 @@ final class StorageRowRepair
             $before = $worked;
             foreach ($columns as $column) {
                 $name = strval($column->column_name);
-                if (count(array_intersect(CalcEvaluator::columnsRead($column, $table), array_map('strval', array_keys($values + $worked)))) === 0) {
+                if (!in_array($name, $own, true) && count(array_intersect(CalcEvaluator::columnsRead($column, $table), array_map('strval', array_keys($taken + $worked)))) === 0) {
                     continue;
                 }
                 [$result, $number] = CalcEvaluator::outcome($column, $model);
                 if ($result === CalcEvaluator::RESULT && $number !== null) {
                     $worked[$name] = $number;
+                    unset($left[$name]); // what it reads was empty until another one was worked out
                     $model->setValue($name, $number);
                 } elseif ($result === CalcEvaluator::UNSUPPORTED || !is_nullorempty(array_get($model->value, $name))) {
                     $left[$name] = $name;
@@ -176,7 +203,7 @@ final class StorageRowRepair
                 break;
             }
         }
-        return [$worked, array_values($left)];
+        return [$worked, array_values($left), $own];
     }
 
     /**
@@ -217,9 +244,10 @@ final class StorageRowRepair
     /**
      * One record, in one transaction.
      *
-     * @param \Closure(int, array<int, array{name: string, json: mixed, shown: mixed}>): void|null $keep keeps the values that go
+     * @param \Closure(int, array<int, array{name: string, json: mixed, shown: mixed, calculated: bool}>): void|null $keep keeps the values that go
      *        of a table without a history (asKept()); called at the end of the transaction, what it throws leaves the record as it was
-     * @return array<string, array{json: mixed, shown: mixed, same: bool}> the columns repaired, none: nothing to repair
+     * @return array<string, array{json: mixed, shown: mixed, same: bool}> the columns repaired and the calculated ones that
+     *         changed with them (taken()), none: nothing to repair
      * @throws StorageConversionException the value of the JSON is refused, or the state of the table does not fit; nothing changed
      */
     public static function repair(CustomTable $table, int $id, string $take, ?\Closure $keep = null): array
@@ -239,18 +267,19 @@ final class StorageRowRepair
                 return [];
             }
             $other = array_filter($cells, fn (array $cell) => !$cell['same']);
+            $changed = [];
             static::dropFromJson($table, $storage->state(), $db, $row, array_map('strval', array_keys($cells)));
 
             if (count($other) > 0 && $take === StorageCellRepair::TAKE_JSON) {
-                $refusal = static::refusal($table, $id, $other);
-                if ($refusal !== null) {
-                    throw new StorageConversionException($refusal, ['table' => $table->table_name, 'id' => $id, 'columns' => array_keys($other)]);
+                $taken = static::taken($table, $id, $other);
+                $changed = $taken['changed'];
+                if ($taken['refusal'] !== null) {
+                    throw new StorageConversionException($taken['refusal'], ['table' => $table->table_name, 'id' => $id, 'columns' => array_keys($other)]);
                 }
                 /** @var CustomValue $model */
                 $model = getModelName($table)::query()->withoutGlobalScopes()->findOrFail($id);
                 $model->saved_notify(false);
-                $values = static::valuesOfJson($table, $other);
-                if ($model->setValue($values + static::workedOut($table, $id, $values)[0])->save() === false) {
+                if ($model->setValue($taken['values'])->save() === false) {
                     throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'save()'])), ['table' => $table->table_name, 'id' => $id]);
                 }
             } elseif (count($other) > 0 && static::hasHistory($table)) {
@@ -272,9 +301,9 @@ final class StorageRowRepair
                 }
             }
             if (count($other) > 0 && !static::hasHistory($table) && $keep !== null) {
-                $keep($id, static::asKept($table, $other));
+                $keep($id, static::asKept($table, $other + $changed, array_keys($changed)));
             }
-            return $cells;
+            return $cells + $changed;
         });
     }
 
@@ -282,9 +311,10 @@ final class StorageRowRepair
      * The values of these cells as the history of a record writes them (StorageCellRepair::recordRevision).
      *
      * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells
-     * @return array<int, array{name: string, json: mixed, shown: mixed}>
+     * @param array<int, string> $calculated the names of those that were worked out (json: the new result)
+     * @return array<int, array{name: string, json: mixed, shown: mixed, calculated: bool}>
      */
-    private static function asKept(CustomTable $table, array $cells): array
+    private static function asKept(CustomTable $table, array $cells, array $calculated = []): array
     {
         $encrypted = EncryptedColumns::namesOf($table);
         $kept = [];
@@ -294,7 +324,7 @@ final class StorageRowRepair
                     $cell[$side] = EncryptedValue::encrypt(is_string($cell[$side]) ? $cell[$side] : strval(json_encode($cell[$side])));
                 }
             }
-            $kept[] = ['name' => strval($name), 'json' => $cell['json'], 'shown' => $cell['shown']];
+            $kept[] = ['name' => strval($name), 'json' => $cell['json'], 'shown' => $cell['shown'], 'calculated' => in_array($name, $calculated, true)];
         }
         return $kept;
     }
