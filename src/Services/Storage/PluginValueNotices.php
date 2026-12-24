@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\Storage;
  * cannot be told. A plugin whose config.json does not say "storage_physical_only_ready": true, and nothing else, is not told
  * of: most plugins read the values through the model and work as they are. One that says it is ready is not looked at.
  *
- * Not found: SQL written over several lines when no line has both, SQL made of variables, `select *` and json_decode().
+ * A write into `value` is found over several lines too (PluginSqlWrites). Not found: a read over several lines when no line has
+ * both, SQL made of variables, `select *` and json_decode().
  * It never stops anything, and no failure of it reaches the caller. Nothing is told while no table of the site can be in
  * typed columns (ConversionSwitch::pageReachable).
  */
@@ -249,7 +250,7 @@ final class PluginValueNotices
                 return;
             }
             $unread = [];
-            $places = static::scan($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), null, $unread);
+            $places = static::places($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), null, $unread);
             $text = static::textOf($plugin, $places, $unread);
             if ($text === null) {
                 return;
@@ -263,6 +264,20 @@ final class PluginValueNotices
         } catch (\Throwable $ex) {
             \Log::warning('[Exment] the check of the plugin ' . strval($plugin->plugin_name) . ' did not run: ' . $ex->getMessage());
         }
+    }
+
+    /**
+     * scan(), and the SQL writes over several lines (PluginSqlWrites).
+     *
+     * @param float|null $until the time (microtime) to stop at, null: none
+     * @param array<string, string> $unread the files that were not looked at, and why
+     * @return array<int, string> "file:line", in the order of the files
+     */
+    public static function places(string $folder, ?float $until = null, array &$unread = []): array
+    {
+        $places = array_unique(array_merge(static::scan($folder, $until, $unread), PluginSqlWrites::in($folder, $until, $unread)));
+        natcasesort($places);
+        return array_values($places);
     }
 
     /**
@@ -299,7 +314,7 @@ final class PluginValueNotices
                     continue;
                 }
                 $unread = [];
-                $places = static::scan($disk->path($plugin->getPath()), $until, $unread);
+                $places = static::places($disk->path($plugin->getPath()), $until, $unread);
                 $text = static::textOf($plugin, $places, $unread);
                 if ($text !== null) {
                     static::log($text, $places);
