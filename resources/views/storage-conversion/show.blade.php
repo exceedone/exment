@@ -430,11 +430,13 @@
                     <code>php artisan exment:storage-release {{ $table->table_name }}</code></p>
             @endif
         @endif
-        @if($state === 'physical_read')
+        @if(in_array($state, ['physical_read', 'cleaned'], true))
             <form method="POST" action="{{ $actionBase }}/reconcile" class="mb-3">{{ csrf_field() }}
                 <p class="text-muted">{{ exmtrans('storage_conversion.reconcile_help') }}</p>
                 <button type="submit" class="btn btn-default" {{ $disabled }}>{{ exmtrans('storage_conversion.action_reconcile') }}</button>
             </form>
+        @endif
+        @if($state === 'physical_read')
             {{-- only a table created as physical (initialized), not one that was converted --}}
             @if(!empty($status['created_physical']))
                 <p class="text-muted">{{ exmtrans('storage_conversion.direct_physical_help') }}</p>

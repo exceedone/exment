@@ -82,6 +82,8 @@ final class PhysicalColumnLifecycle
         $key = spl_object_id($column);
 
         if ($operation === 'delete') {
+            // the values are taken out after the column is gone: refused now or not at all
+            StorageBulkWrite::assertRemoveKeySupported($table, (string)$column->column_name);
             if (!empty($column->suuid)) {
                 // the search index column first, with the short lock wait: a refusal leaves the column as it was
                 $this->schema->dropIndexColumnDdl($table, $column);
@@ -159,7 +161,12 @@ final class PhysicalColumnLifecycle
             self::$pending[$key] = ['drop' => (string)$column->suuid, 'table' => (int)$table->id, 'generation' => $generation];
         } else {
             // multi -> single: the typed column must exist before the metadata says single-valued
+            $this->schema->refuseOverTheIndexes($table, $column);
             $this->addTyped($table, $column, $generation);
+            if (boolval($column->index_enabled)) {
+                // the index of the typed column, after the row is saved (afterChange)
+                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+            }
         }
     }
 
