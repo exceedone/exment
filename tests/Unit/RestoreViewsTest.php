@@ -2,9 +2,12 @@
 
 namespace Exceedone\Exment\Tests\Unit;
 
+use Exceedone\Exment\Console\RestoreCommand;
 use Exceedone\Exment\Database\MySqlConnection;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Services\BackupRestore\Restore;
+use Symfony\Component\Console\Input\ArrayInput;
+use Symfony\Component\Console\Output\BufferedOutput;
 
 /**
  * A backup has the tables only, not the views (dumping a view needs the SHOW VIEW privilege):
@@ -111,6 +114,36 @@ class RestoreViewsTest extends UnitTestBase
 
         $this->assertSame(0, $restore->execute('restore_views_test', true));
         $this->assertSame(['restoreDatabase', 'importTsv', 'rebuildViews'], $restore->steps);
+    }
+
+    /**
+     * The views could not be made (e.g. a database user without CREATE VIEW): the command says so.
+     */
+    public function testTheCommandTellsARestoreThatFinishedWithErrors(): void
+    {
+        foreach ([0 => 0, -1 => 1] as $result => $exitCode) {
+            $restore = new class () extends Restore {
+                /** @var int */
+                public $result = 0;
+
+                /** @param mixed $file */
+                public function execute($file = null, ?bool $tmp = null): int
+                {
+                    return $this->result;
+                }
+            };
+            $restore->result = $result;
+
+            $command = app(RestoreCommand::class);
+            $property = new \ReflectionProperty(RestoreCommand::class, 'restore');
+            $property->setAccessible(true);
+            $property->setValue($command, $restore);
+            $command->setLaravel(app());
+
+            $output = new BufferedOutput();
+            $this->assertSame($exitCode, $command->run(new ArrayInput(['file' => 'restore_views_test', '--yes' => true]), $output));
+            $this->assertSame($exitCode === 1, strpos($output->fetch(), 'Restore finished with errors.') !== false);
+        }
     }
 
     /**
