@@ -73,6 +73,14 @@ class Prepare74Command extends Command
             $this->warn('The version of the database could not be read: check that it is MySQL 8.0, MariaDB 10.11, SQL Server 2016 or later. / データベースの版を読めませんでした。MySQL 8.0・MariaDB 10.11・SQL Server 2016 以上か確かめてください。');
         }
 
+        // the cache and broadcasting: the names of .env that 8.0 reads otherwise (CACHE_STORE / CACHE_DRIVER)
+        // a .env that Dotenv refuses: nothing is told about its names
+        // the file Laravel reads (.env, or the one of APP_ENV such as .env.production)
+        $env = Prepare74::readEnv(app()->environmentFilePath(), ['CACHE_STORE', 'CACHE_DRIVER', 'BROADCAST_CONNECTION', 'BROADCAST_DRIVER']);
+        foreach ($env === null ? [] : Prepare74::envNames($env, ['cache.default' => config('cache.default'), 'broadcasting.default' => config('broadcasting.default')]) as $line) {
+            $this->warn($line);
+        }
+
         $path = strval($this->option('path') ?: base_path('composer.json'));
         $contents = is_file($path) && is_readable($path) ? @file_get_contents($path) : false;
         $json = is_string($contents) ? json_decode($contents, true) : null;
