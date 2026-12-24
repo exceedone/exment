@@ -238,7 +238,7 @@ class StoragePluginTablesTest extends FeatureTestBase
         $settings = function (array $options, array $custom) use ($plugin): Plugin {
             DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode((object)$options), 'custom_options' => json_encode((object)$custom)]);
             PluginTableNames::forget();
-            return Plugin::query()->findOrFail($plugin->id);
+            return Plugin::query()->whereKey($plugin->id)->firstOrFail();
         };
         // the name itself is in the settings too: its table
         $this->assertSame('templates/config.json', PluginTableNames::template($settings(['project_table' => $own, 'old_table' => $people], []), $this->fresh($people)));
