@@ -41,7 +41,7 @@ class StorageRehydrate extends ShadowCopyRunner
     protected function rewrite(CustomTable $table, ?array $json, array $copy, array $typed): array
     {
         $current = $json ?? [];
-        $mismatch = static::mismatch($current, $copy, array_keys($typed));
+        $mismatch = self::mismatch($current, $copy, array_keys($typed));
         if (count($mismatch) > 0) {
             return ['mismatch', $mismatch];
         }
@@ -86,7 +86,7 @@ class StorageRehydrate extends ShadowCopyRunner
                 }
             }
             foreach (count($json) > 0 ? DB::table($db)->whereIn('id', array_keys($json))->orderBy('id')->get() : [] as $row) {
-                $columns = static::mismatch($json[intval($row->id)], PublicValueResolver::copyOfStored($table, (array)$row), $names);
+                $columns = self::mismatch($json[intval($row->id)], PublicValueResolver::copyOfStored($table, (array)$row), $names);
                 if (count($columns) > 0) {
                     $found[intval($row->id)] = $columns;
                 }
