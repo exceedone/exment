@@ -3,9 +3,9 @@
 namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Services\DataImportExport\Formats\FormatBase;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Reader\SheetInterface;
+use Exceedone\Exment\Compat\OpenSpout\Common\Entity\Cell;
+use Exceedone\Exment\Compat\OpenSpout\Common\Entity\Row;
+use Exceedone\Exment\Compat\OpenSpout\Reader\SheetInterface;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 abstract class SpOut extends FormatBase
@@ -57,7 +57,7 @@ abstract class SpOut extends FormatBase
             };
 
             // set sheet name and create
-            if ($writer instanceof \OpenSpout\Writer\XLSX\Writer) {
+            if ($writer instanceof \Exceedone\Exment\Compat\OpenSpout\Writer\XLSX\Writer) {
                 if ($index == 0) {
                     $sheet = $writer->getCurrentSheet();
                 } else {
@@ -151,7 +151,7 @@ abstract class SpOut extends FormatBase
     /**
      * The number of rows with a value, to compare with the limit of an import.
      *
-     * @param SheetInterface<\OpenSpout\Reader\RowIteratorInterface> $sheet
+     * @param SheetInterface<covariant \Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface> $sheet
      */
     protected function countRows($sheet): int
     {
@@ -183,7 +183,7 @@ abstract class SpOut extends FormatBase
      * get cell value
      *
      * @param Cell|string $cell
-     * @param Worksheet|SheetInterface<\OpenSpout\Reader\RowIteratorInterface> $sheet
+     * @param Worksheet|SheetInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface> $sheet
      * @param bool $isGetMerge
      * @return null
      */

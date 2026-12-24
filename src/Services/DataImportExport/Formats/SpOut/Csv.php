@@ -4,8 +4,8 @@ namespace Exceedone\Exment\Services\DataImportExport\Formats\SpOut;
 
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvFileWriter;
 use Exceedone\Exment\Services\DataImportExport\Formats\CsvTrait;
-use OpenSpout\Reader\CSV\Options as ReaderOptions;
-use OpenSpout\Reader\CSV\Reader;
+use Exceedone\Exment\Compat\OpenSpout\Reader\CSV\Options as ReaderOptions;
+use Exceedone\Exment\Compat\OpenSpout\Reader\CSV\Reader;
 
 class Csv extends SpOut
 {

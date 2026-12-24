@@ -24,6 +24,8 @@ parameters:
         # (7.3.3), PHPStan 2.2 reported "return statement is missing" in its getFacadeAccessor()
         # every run, though the method returns. The file is five lines; it is not checked.
         - vendor/exceedone/exment/src/Facades/ExmentFacade.php
+        # The classes of openspout Exment uses, under its own namespace (NOTICE.txt there): checked by openspout itself.
+        - vendor/exceedone/exment/src/Compat/OpenSpout
         # The adapter of the old Azure package (league/flysystem-azure-blob-storage, abandoned), kept for the
         # sites that still have it; the boilerplate of 8.0 has azure-oss instead. It extends a class of that
         # package, an error PHPStan cannot ignore when the package is not installed. To be removed later.
