@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  * hash of all the values of each row; and against the list of what the other session wrote last.
  *
  * ISOLATED test database only; NOT transactional (creates a table, runs DDL). MySQL / MariaDB for the
- * lock test (innodb_lock_wait_timeout).
+ * lock test (the step asks for the row without waiting, FOR UPDATE NOWAIT).
  */
 class StorageBackfillConcurrentWriteTest extends FeatureTestBase
 {
@@ -227,7 +227,7 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
     public function testSwitchOverWaitsForAnUnfinishedSave(): void
     {
         if (!in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true)) {
-            $this->markTestSkipped('innodb_lock_wait_timeout: MySQL / MariaDB');
+            $this->markTestSkipped('for update nowait: MySQL / MariaDB');
         }
         $table = $this->fixture();
         $expected = $this->seedRows($table);
@@ -250,17 +250,16 @@ class StorageBackfillConcurrentWriteTest extends FeatureTestBase
             $this->write($table, $id, 'unfinished-save', 7000);
         });
 
-        DB::statement('set session innodb_lock_wait_timeout = 1');
+        config(['exment.storage_switch_wait_seconds' => 1]);
         try {
             $this->cutover($table);
             $this->fail('the switch-over did not wait for the unfinished save');
-        } catch (\Illuminate\Database\QueryException $ex) {
-            $this->assertStringContainsString('Lock wait timeout', $ex->getMessage());
+        } catch (\Exceedone\Exment\Exceptions\StorageStepWaitedException $ex) {
+            $this->assertStringContainsString($table->table_view_name, $ex->getMessage());
         }
         $this->assertSame(StorageState::AWAITING_CONFIRMATION, TableStorage::fresh($table)->state(), 'nothing was switched');
 
         DB::connection(self::WRITER)->commit();
-        DB::statement('set session innodb_lock_wait_timeout = 50');
         $this->cutover($table);
 
         System::clearRequestSession();
