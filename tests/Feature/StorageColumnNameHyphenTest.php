@@ -9,6 +9,7 @@ use Exceedone\Exment\Services\SchemaColumns;
 use Exceedone\Exment\Services\Storage\PhysicalColumnLifecycle;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -52,6 +53,30 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
         $rows = DB::table(getDBTableName($table))->get()->map(fn ($row) => (array)$row);
         $holds = fn ($json): bool => is_array($values = json_decode(strval($json), true)) && array_key_exists($name, $values);
         return $rows->filter(fn ($row) => $holds($row['value'] ?? '') || $holds($row[PhysicalNaming::VALUE_ORIGINAL] ?? ''))->count();
+    }
+
+    /**
+     * Runs $do while the statements that begin with $verb on that table fail with an error of the database (a trigger would need
+     * a right that the user of the database does not have on MySQL with the binary log).
+     * @return int how many statements were stopped
+     */
+    private function stopping(string $verb, string $db, callable $do): int
+    {
+        $on = true;
+        $stopped = 0;
+        DB::connection()->beforeExecuting(function ($sql, $bindings, $connection) use ($verb, $db, &$on, &$stopped) {
+            $start = $verb . ' ' . $connection->getQueryGrammar()->wrapTable($db);
+            if ($on && strncasecmp(ltrim($sql), $start, strlen($start)) === 0) {
+                $stopped++;
+                throw new QueryException((string)$connection->getName(), $sql, $bindings, new \PDOException('stopped by the test'));
+            }
+        });
+        try {
+            $do();
+        } finally {
+            $on = false;
+        }
+        return $stopped;
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
@@ -197,12 +222,8 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
     public function testAColumnIsMadeWhenTheRecordOfItCannotBeWritten(): void
     {
         $table = $this->halfDeleted('copy');
-        DB::connection()->getPdo()->exec("create trigger hyb_ha_audit before insert on custom_table_storage_transitions for each row signal sqlstate '45000' set message_text = 'stopped by the test'");
-        try {
-            $this->add($table, 'order-no', ColumnType::INTEGER);
-        } finally {
-            DB::unprepared('drop trigger if exists hyb_ha_audit');
-        }
+        $stopped = $this->stopping('insert into', 'custom_table_storage_transitions', fn () => $this->add($table, 'order-no', ColumnType::INTEGER));
+        $this->assertGreaterThan(0, $stopped);
         $this->assertSame(0, $this->rowsWith($table, 'order-no'));
         $this->fresh($table->table_name)->getValueModel()->query()->firstOrFail()->setValue('order-no', '3')->save();
         $this->assertSame([0], $this->found($table, 'order-no', '3'));
@@ -215,14 +236,11 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
         $name = $table->table_name;
         $db = getDBTableName($table);
         $columns = DB::connection()->getSchemaBuilder()->getColumnListing($db);
-        DB::connection()->getPdo()->exec("create trigger hyb_ha_stop before update on `$db` for each row signal sqlstate '45000' set message_text = 'stopped by the test'");
         try {
-            CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'order-no', 'column_view_name' => 'order-no', 'column_type' => ColumnType::INTEGER, 'options' => ['index_enabled' => '1']]);
+            $this->stopping('update', $db, fn () => CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'order-no', 'column_view_name' => 'order-no', 'column_type' => ColumnType::INTEGER, 'options' => ['index_enabled' => '1']]));
             $this->fail('the column was made');
-        } catch (\Illuminate\Database\QueryException $ex) {
+        } catch (QueryException $ex) {
             $this->assertStringContainsString('stopped by the test', $ex->getMessage());
-        } finally {
-            DB::unprepared('drop trigger if exists hyb_ha_stop');
         }
         $this->assertNull(CustomColumn::getEloquent('order-no', $this->fresh($name)));
         $this->assertSame($columns, DB::connection()->getSchemaBuilder()->getColumnListing($db));
