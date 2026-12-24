@@ -52,6 +52,43 @@ class LogOperation extends BaseLogOperation
     }
 
     /**
+     * A row for a request this request stands for (files/urls: one for each file, as a request to
+     * /files/<...> wrote): the same conditions, the same hidden path and the same masking.
+     *
+     * @param Request $request the request made (its user and its address)
+     * @param string $path the path of the request it stands for, without the leading slash
+     * @param string $method the method of the request it stands for
+     * @param array<mixed> $input
+     */
+    public function logAlso(Request $request, string $path, string $method, array $input = []): void
+    {
+        $standsFor = Request::create('/' . ltrim($path, '/'), $method);
+        if (!(canConnection() && hasTable(SystemTableName::LOGIN_USER)
+            && !$this->inExceptArray($standsFor) && $this->inAllowedMethods($method))) {
+            return;
+        }
+        $login_user = \Exment::user();
+        $log = [
+            'user_id' => ($login_user ? $login_user->id : 0),
+            'path'    => substr(static::hidePathParams($standsFor->path()), 0, 255),
+            'method'  => $method,
+            'ip'      => \Exceedone\Exment\Services\LogManagement\LogPrivacy::ip($request->getClientIp()),
+            'input'   => json_encode(static::maskInputArray($input, $standsFor->path())),
+        ];
+        $table = (new OperationLogModel())->getTable();
+        if (\Exceedone\Exment\Services\AiVia::tableHasColumn($table)) {
+            $log[\Exceedone\Exment\Services\AiVia::COLUMN] = function () use ($request) {
+                return \Exceedone\Exment\Services\AiVia::of($request);
+            };
+        }
+        try {
+            \Exceedone\Exment\Services\LogManagement\LogWriter::insert(OperationLogModel::class, $log);
+        } catch (\Exception $exception) {
+            // pass
+        }
+    }
+
+    /**
      * @param Request $request
      *
      * @return bool
@@ -89,6 +126,10 @@ class LogOperation extends BaseLogOperation
             return true;
         }
         if ($request->is(ltrim(admin_base_path('safety/answer'), '/'))) {
+            return true;
+        }
+        // the signed urls of the files when they are off: a 404 as an address that is not there
+        if (!\Exceedone\Exment\Controllers\FileController::fileUrlsBatchOn() && $request->is(ltrim(admin_base_path('files/urls'), '/'))) {
             return true;
         }
         // the log of the browsers is a log itself (ISS02904)

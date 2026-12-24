@@ -312,6 +312,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | The signed addresses of many pictures in one request (POST <admin>/files/urls)
+    |--------------------------------------------------------------------------
+    |
+    | A page with many pictures on a storage that signs urls (S3) asks for each one at
+    | /files/<uuid>, and each answer is a redirect to a signed url. With this, a page asks once
+    | for the signed urls of up to file_urls_max pictures. Each picture is checked as on
+    | /files/<uuid>; a file the user may not see, that is not there or that is not a picture is
+    | left out of the answer, and the page uses /files/<uuid> for it as before.
+    | false: the address answers 404, and the pages ask for each picture as before.
+    | The default (true) is here only: to ship with it off, change it here.
+    |
+    */
+    'file_urls_batch' => env('EXMENT_FILE_URLS_BATCH', true),
+    'file_urls_max' => env('EXMENT_FILE_URLS_MAX', 50),
+    // requests of one user a minute (each one up to file_urls_max files)
+    'file_urls_per_minute' => env('EXMENT_FILE_URLS_PER_MINUTE', 30),
+
+    /*
+    |--------------------------------------------------------------------------
     | File stream max bytes
     |--------------------------------------------------------------------------
     |
