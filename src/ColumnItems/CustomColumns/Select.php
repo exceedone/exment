@@ -136,7 +136,8 @@ class Select extends CustomItem
                     $array = [$array];
                 }
                 foreach ($array as $value) {
-                    if (!in_array($value, $options)) {
+                    // as text: with the choice "01" the value "1" is another one, and stays what it is
+                    if (!in_array(strval($value), array_map('strval', $options), true)) {
                         $options[$value] = $value;
                     }
                 }
@@ -227,7 +228,7 @@ class Select extends CustomItem
 
         $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"))
             ->attribute(['data-filtertrigger' =>true])
-            ->help(exmtrans("custom_column.help.multiple_enabled"));
+            ->help(exmtrans("custom_column.help.multiple_enabled") . $this->multipleToSingleHelp());
 
         $form->switchbool('check_radio_enabled', exmtrans("custom_column.options.check_radio_enabled"))
             ->attribute(['data-filtertrigger' =>true])

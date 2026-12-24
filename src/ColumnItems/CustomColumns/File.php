@@ -399,6 +399,12 @@ class File extends CustomItem
             }
             return array_get($custom_value->value, $custom_column->column_name);
         });
+        // a field of several files does not ask for it (MultipleFile::render of admin-core): after a refused save it has
+        // the stored files from here, as what was typed (old()) has no files
+        if ($field instanceof Field\MultipleFile && isset($custom_value) && !is_nullorempty(old())
+            && !is_nullorempty($files = array_get($custom_value->value, $custom_column->column_name))) {
+            $field->value($files);
+        }
 
         return $field;
     }
@@ -516,7 +522,7 @@ class File extends CustomItem
     {
         // enable multiple
         $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"))
-            ->help(exmtrans("custom_column.help.multiple_enabled_file"));
+            ->help(exmtrans("custom_column.help.multiple_enabled_file") . $this->multipleToSingleHelp());
 
         // Accept extension
         if (isMatchString(get_class($this), \Exceedone\Exment\ColumnItems\CustomColumns\File::class)) {

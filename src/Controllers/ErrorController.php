@@ -18,12 +18,14 @@ class ErrorController extends Controller
 
     /**
      * Index interface.
+     *
+     * @param string|null $message shown in the place of the message of the exception
      */
     // @phpstan-ignore-next-line
-    public function error(Request $request, $exception)
+    public function error(Request $request, $exception, ?string $message = null)
     {
         /** @phpstan-ignore-next-line response expects array|Illuminate\Contracts\View\View|string|null, ExmentAdminCore\Admin\Layout\Content given */
-        return response(Admin::content(function (Content $content) use ($exception) {
+        return response(Admin::content(function (Content $content) use ($exception, $message) {
             $content->header(exmtrans('error.header'));
             $content->description(exmtrans('error.description'));
 
@@ -38,7 +40,7 @@ class ErrorController extends Controller
             }
 
             $form->textarea('message', exmtrans("error.error_message"))
-                ->default($exception->getMessage())
+                ->default($message ?? $exception->getMessage())
                 ->attribute(['disabled' => true])
                 ->rows(3)
             ;
