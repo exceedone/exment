@@ -87,7 +87,7 @@ Và còn rất nhiều chức năng khác.
 ## Môi trường hoạt động
 ### Máy chủ
 - PHP 8.3.0 trở lên (khuyến nghị 8.4)
-- MySQL 8.0 trở lên, hoặc MariaDB 10.11 trở lên
+- MySQL 8.0 trở lên, hoặc MariaDB 10.11 hay 11.4 (11.8 chưa được xác nhận)
 - Laravel 13.X
 
 ### Trình duyệt hỗ trợ
@@ -123,7 +123,7 @@ cd exment
 composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- Lệnh `composer config audit.ignore PKSA-2q83-1815-s24b` cần khi dùng Composer 2.9 trở lên. Bước kiểm tra bảo mật các gói phụ thuộc của Composer 2.9 trở lên chặn thư viện PDF cũ mà Exment dùng (tecnickcom/tcpdf 6) vì cảnh báo `PKSA-2q83-1815-s24b`, nên lệnh `composer require exceedone/exment` ở sau dừng với lỗi. Cảnh báo này liên quan đến việc tải tệp từ Internet vào PDF; Exment không dùng chức năng đó. Lệnh này chỉ bỏ qua đúng cảnh báo này.
+- Lệnh `composer config audit.ignore PKSA-2q83-1815-s24b` cần khi dùng Composer 2.9 trở lên. Bước kiểm tra bảo mật các gói phụ thuộc của Composer 2.9 trở lên chặn thư viện PDF cũ mà Exment dùng (tecnickcom/tcpdf 6) vì cảnh báo `PKSA-2q83-1815-s24b`, nên lệnh `composer require exceedone/exment` ở sau dừng với lỗi. Cảnh báo này liên quan đến việc tải tệp từ Internet vào PDF; Exment không dùng chức năng đó. Lệnh này chỉ bỏ qua đúng cảnh báo này. Với site nâng cấp từ 7.3: nếu bạn đã tự thêm mã vào `config.audit.ignore`, hãy ghi cả các mã đó vào cùng dòng lệnh này.
 
 - Sửa file .env. Làm bước này trước `composer require`: project Laravel mới dùng sqlite, mà Exment không dùng sqlite. Trong project Laravel mới, các dòng DB_ đang là chú thích: hãy xóa dấu # ở đầu các dòng đó.
 
@@ -219,6 +219,5 @@ Docker cho Exment.
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Mẫu plugin của Exment.
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Thư viện nhập/xuất Excel.  
-Fork từ [box/spout](https://github.com/box/spout). Chúng tôi fork vì box/spout đã được lưu trữ (archived).
+- **[openspout](https://github.com/openspout/openspout)**  
+Phần của [openspout](https://github.com/openspout/openspout) mà Exment dùng để đọc và ghi tệp CSV và Excel nằm trong `src/Compat/OpenSpout` (xem `NOTICE.txt` ở đó).

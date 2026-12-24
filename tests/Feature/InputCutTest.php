@@ -558,6 +558,19 @@ class InputCutTest extends FeatureTestBase
         $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server)->assertRedirect($back);
         $this->assertStringContainsString('post_max_size', $this->message());
         $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server + ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'])->assertStatus(413);
+        // sent with pjax: the page stays with what was typed, and shows the message (form_limit.js)
+        $response = $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server + ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest', 'HTTP_X_PJAX' => 'true']);
+        $this->assertStringContainsString('post_max_size', strval($response->assertStatus(413)->json('message')));
+    }
+
+    /** A public form: a page with the message, and the way back of the browser to what was typed. */
+    public function testAPublicFormThatIsTooLargeSaysSo(): void
+    {
+        $public_form = PublicForm::query()->where('active_flg', 1)->orderBy('id')->firstOrFail();
+        $server = ['CONTENT_TYPE' => 'multipart/form-data; boundary=x', 'CONTENT_LENGTH' => strval(InputCut::sizeLimit() + 1048576)];
+        $html = strval($this->call('POST', $public_form->getUrl('create'), [], [], [], $server)->assertStatus(413)->getContent());
+        $this->assertStringContainsString('post_max_size', $html);
+        $this->assertStringContainsString('history.back()', $html);
     }
 
     public function testJsonAndGetAreNotCut(): void
@@ -667,5 +680,21 @@ class InputCutTest extends FeatureTestBase
         foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
             $this->assertStringContainsString('10000', trans('exment::exment.system_require.type.max_input_vars.explain', [], $locale), $locale);
         }
+    }
+
+    /**
+     * A file larger than its field takes is refused by the page alone (form_limit.js): it has the words, with the places
+     * for the name of the file and the largest size, in every language and with a public form.
+     */
+    public function testThePageHasTheWordsForAFileTooLarge(): void
+    {
+        $texts = [];
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+            app()->setLocale($locale);
+            $texts[$locale] = InputCut::scriptConfig()['textLarge'];
+            $this->assertStringContainsString(':name', $texts[$locale], $locale);
+            $this->assertStringContainsString(':max', $texts[$locale], $locale);
+        }
+        $this->assertCount(7, array_unique($texts));
     }
 }

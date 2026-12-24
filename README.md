@@ -92,7 +92,7 @@ And more and more and more functions....
 ## Operating environment
 ### Server
 - PHP 8.3.0 or upper (PHP 8.4 recommended)
-- MySQL 8.0 or later, MariaDB 10.11 or later, or SQL Server 13.0 (2016) or later
+- MySQL 8.0 or later, MariaDB 10.11 or 11.4 (11.8 is not confirmed yet), or SQL Server 13.0 (2016) or later
 - Laravel 13.X
 
 ### Support Browser
@@ -128,7 +128,7 @@ cd exment
 composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- `composer config audit.ignore PKSA-2q83-1815-s24b` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only this one advisory.
+- `composer config audit.ignore PKSA-2q83-1815-s24b` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only this one advisory. On a site that comes from 7.3: if you added ids to `config.audit.ignore` yourself, write them in the same line too.
 
 - Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use. A new Laravel project has the DB_ lines commented out: remove the # at the beginning of those lines.
 
@@ -222,7 +222,6 @@ Exment dockers.
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Exment plugin's samples.
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Excel import and export library.  
-Forked from [box/spout](https://github.com/box/spout). We forked because box/spout is archived.
+- **[openspout](https://github.com/openspout/openspout)**  
+The part of [openspout](https://github.com/openspout/openspout) Exment reads and writes CSV and Excel files with is in `src/Compat/OpenSpout` (see `NOTICE.txt` there).
 
