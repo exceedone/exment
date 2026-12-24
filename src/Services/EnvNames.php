@@ -39,21 +39,25 @@ class EnvNames
     /**
      * The lines to tell, in the language of the user.
      *
+     * @param array<string, mixed>|null $fresh the configuration just made again (the array of the new config cache):
+     *   exment:update makes the cache again after the configuration of the process was read, so the values are
+     *   taken from it, not from the process
      * @return array<int, string>
      */
-    public static function messages(?string $envPath = null): array
+    public static function messages(?string $envPath = null, ?array $fresh = null): array
     {
         $configValues = [];
         $sources = [];
         foreach (static::PAIRS as $key => [$file]) {
-            $configValues[$key] = config($key);
+            $configValues[$key] = $fresh !== null ? array_get($fresh, $key) : config($key);
             $path = config_path($file);
             $sources[$key] = is_file($path) ? (string) @file_get_contents($path) : null;
         }
         $env = static::readEnv($envPath ?? base_path('.env'), $envPath === null);
 
         $lines = [];
-        foreach (static::findings($env, $configValues, $sources, app()->configurationIsCached()) as $finding) {
+        // a fresh configuration is not an old cache
+        foreach (static::findings($env, $configValues, $sources, $fresh === null && app()->configurationIsCached()) as $finding) {
             $lines[] = strval(exmtrans('tuning.item.env_names.' . $finding['code'], $finding));
         }
         return $lines;
