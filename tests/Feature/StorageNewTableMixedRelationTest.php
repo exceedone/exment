@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\TestDefine;
@@ -73,7 +74,7 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         ]]]);
         $table = $this->fresh($name);
         $storage = TableStorage::fresh($table);
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the new table is typed');
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the new table is typed');
         return $table;
     }
 
@@ -187,7 +188,7 @@ class StorageNewTableMixedRelationTest extends FeatureTestBase
         $copy = 'hyb_mix_cp_' . substr(md5(uniqid('', true)), 0, 6);
         $this->post(admin_url('table/' . $this->fresh($source)->id . '/copy'), ['table_name' => $copy, 'table_view_name' => $copy])->assertOk();
         $storage = TableStorage::fresh($this->fresh($copy));
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the copy follows the setting');
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], [$storage->mode(), $storage->state()], 'the copy follows the setting');
         $this->assertTrue(TableStorage::fresh($this->fresh($source))->isJson(), 'the source does not change');
     }
 
