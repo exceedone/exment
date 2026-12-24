@@ -89,7 +89,8 @@ class FileColumnProvider extends ProviderBase
 
             // select $model using primary key and value
             $primary_value = array_get($value_custom, $this->primary_key);
-            // if not exists, new instance
+            // never the record of the row before
+            $model = null;
             if (!is_nullorempty($primary_value)) {
                 // get model from models
                 $model = array_get($models, strval($primary_value));
@@ -98,7 +99,7 @@ class FileColumnProvider extends ProviderBase
                 }
             }
 
-            $results[] = ['data' => $value_custom, 'model' => $model ?? null, 'fileFullPath' => $this->getFileFullPath($value_custom), 'line' => $line_no + 1];
+            $results[] = ['data' => $value_custom, 'model' => $model, 'fileFullPath' => $this->getFileFullPath($value_custom), 'line' => $line_no + 1];
         }
 
         return $results;

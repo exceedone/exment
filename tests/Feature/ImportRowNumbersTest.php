@@ -97,6 +97,21 @@ class ImportRowNumbersTest extends FeatureTestBase
         }
     }
 
+    /** A row without an ID is an error; its file does not go to the record of the row before. */
+    public function testAFileWithoutARecord(): void
+    {
+        $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
+        $files = DB::table('files')->count();
+        $command = $this->command();
+        $result = (new FileColumnAction(['custom_table' => $table, 'fileDirFullPath' => exment_package_path('tests/tmpfile/Feature/file_import/import_csv/files')]))
+            ->importChunk([[['id', 'column_name', 'file_name', 'display_file_name'], ['ID', 'Column', 'File', 'Name'], [$id, 'file', 'testdata.txt', 'a.txt'], ['', 'file', 'testdata.txt', 'b.txt']]], ['command' => $command]);
+        $this->assertFalse($result['result'], implode("\n", $command->lines));
+        $this->assertStringContainsString(strval(exmtrans('common.message.notfound_or_deny')), implode("\n", $command->lines));
+        $this->assertSame($files, DB::table('files')->count(), 'nothing is saved of a file with an error');
+    }
+
     /** An error that stops the sheet of an n:n relation: the line it stopped at, in the second part of the file too. */
     public function testTheSheetOfARelation(): void
     {
