@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Storage;
  * nothing on a table whose JSON `value` keeps no copy of the single-valued columns: SQL written by hand
  * (whereRaw('json_extract(value, ...)'), DB::select('select value ...'), DB::update('update ... set value = ?')), a search
  * in the whole JSON (`where('value', 'like', ...)`), a write with an SQL expression. (`where('value->code', ...)` of the
- * query builder is translated: ValuePath; a `value` read with DB::table() is whole: WholeValueRead.)
+ * query builder is translated, and so is increment('value->count'): ValuePath; a `value` read with DB::table() is whole: WholeValueRead.)
  *
  * The files of the plugin are read, nothing of it runs:
  *  - when a plugin is installed or updated, and when its settings are saved while it uses a table without the copy: one
@@ -41,8 +41,8 @@ final class PluginValueNotices
 
     /** SQL functions on a JSON column (json_encode and json_decode are PHP) and the path operators. */
     private const SQL = '/\bjson_(?:extract|unquote|value|query|contains|contains_path|search|length|keys|set|remove|replace|insert|type|overlaps)\s*\(|->>?\s*\\\\?[\'"]\s*\$/i';
-    /** What the builder cannot write to a typed column. */
-    private const WRITE = '/->(?:increment|decrement)\s*\(\s*[\'"][\w.]*value->|->(?:upsert|insertUsing|insertOrIgnoreUsing)\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
+    /** What the builder cannot write to a typed column (increment() and decrement() of a number are written there). */
+    private const WRITE = '/->(?:upsert|insertUsing|insertOrIgnoreUsing)\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
 
     /** The whole JSON in SQL written by hand: a search in it, a read or a write of it. */
     private const WHOLE = '/where\w*\s*\(\s*[\'"][\w.]*(?<!\w)value[\'"]\s*,\s*[\'"](?:not\s+)?like\b|\bDB::(?:connection\([^)]*\)->)?(?:select|selectOne|scalar|update|insert|statement|affectingStatement|unprepared)\s*\([^;]*(?<![\w>$])value\b|(?<![\w>$])value`?\s+(?:not\s+)?like\b/i';

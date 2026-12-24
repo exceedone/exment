@@ -1728,7 +1728,7 @@ return [
             'title' => 'Das Plugin „:plugin“ findet die Werte einiger Tabellen möglicherweise nicht',
             'code' => 'Code, der die Werte möglicherweise mit eigenem SQL oder direkt aus dem JSON liest oder schreibt: :places',
             'tables' => 'Tabellen, die dieses Plugin verwendet und die ihre Werte nur in Spalten speichern: :tables',
-            'todo' => 'Bei einer Tabelle, die ihre Werte nur in Spalten speichert (Standard für neue Tabellen ab 8.0), findet solcher Code nichts. Ein Schreiben mit einem SQL-Ausdruck wie increment() wird abgelehnt, auch bei einer in Spalten umgewandelten Tabelle. Das Plugin kann stattdessen getValue(), setValue(), findValue() oder getQueryKey() verwenden. Bitte fragen Sie den Autor.',
+            'todo' => 'Bei einer Tabelle, die ihre Werte nur in Spalten speichert (Standard für neue Tabellen ab 8.0), findet solcher Code nichts. Ein Schreiben mit einem DB::raw()-Ausdruck wird abgelehnt. Ein Schreiben mit eigenem SQL ändert den in Exment angezeigten Wert nicht, auch wenn kein Fehler erscheint. Beides gilt auch für eine in Spalten umgewandelte Tabelle. Das Plugin kann stattdessen getValue(), setValue(), findValue() oder getQueryKey() verwenden. Bitte fragen Sie den Autor.',
             'title_unread' => 'Einige Dateien des Plugins „:plugin“ konnten nicht geprüft werden',
             'unread' => 'Nicht geprüfte Dateien: :files. Es lässt sich nicht sagen, ob sie Code enthalten, der die Werte einiger Tabellen nicht findet. Dieser Hinweis hält das Plugin nicht an. Fragen Sie im Zweifel den Autor.',
         ],
