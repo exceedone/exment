@@ -5343,6 +5343,8 @@ IP 地址: :ip
             'template' => '下载用于导入的模板文件。',
             'import' => '显示用于执行导入的对话框。※请使用通过“导出模板”或“导出（所有系统列和自定义列）”输出的数据进行导入。',
             'document_upload' => '可以上传与此数据相关的附件。单个文件最大为 :max_size，一次最多可上传 :max_count 个文件。',
+            'hidden_references' => '另有 :count 条（您没有权限查看）。保存后仍会保留。',
+            'hidden_reference' => '您没有权限查看已选项。如不选择其他项，将保持不变。',
         ],
         'message' => [
             'operation_notfound' => '未找到要更新的数据。',

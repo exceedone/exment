@@ -5343,6 +5343,8 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
             'template' => 'Tải xuống tệp mẫu dùng để nhập.',
             'import' => 'Hiển thị hộp thoại để thực hiện nhập. *Vui lòng dùng dữ liệu được xuất bằng "Xuất mẫu" hoặc "Xuất (tất cả cột hệ thống/cột tùy chỉnh)" để nhập.',
             'document_upload' => 'Có thể tải lên tệp đính kèm liên quan đến dữ liệu này. Kích thước tối đa của một tệp là :max_size, và có thể tải lên tối đa :max_count tệp mỗi lần.',
+            'hidden_references' => 'Còn :count mục khác (bạn không có quyền xem). Các mục này được giữ nguyên.',
+            'hidden_reference' => 'Bạn không có quyền xem mục đã chọn. Mục này được giữ nguyên nếu bạn không chọn mục khác.',
         ],
         'message' => [
             'operation_notfound' => 'Không tìm thấy dữ liệu cần cập nhật.',
