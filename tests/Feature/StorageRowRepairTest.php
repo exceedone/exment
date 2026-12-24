@@ -86,6 +86,7 @@ class StorageRowRepairTest extends FeatureTestBase
         return [$qty($last->old_value ?? null), $qty($last->new_value ?? null)];
     }
 
+    /** @param array<string, mixed> $with */
     private function say(string $key, array $with = []): string
     {
         return strval(exmtrans("storage_conversion.$key", $with));
@@ -243,7 +244,7 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->writeAround($name, 1, '{"qty":8}');
         $before = $this->stored($name);
         $this->fresh($name);
-        $this->artisan('exment:storage-clean', ['table' => $name, '--repair' => true, '--take' => 'typed', '--yes' => true, '--dry-run' => true])->assertExitCode(0);
+        $this->assertSame(0, Artisan::call('exment:storage-clean', ['table' => $name, '--repair' => true, '--take' => 'typed', '--dry-run' => true]));
         $this->assertSame($before, $this->stored($name));
         Artisan::call('exment:storage-clean', ['table' => $name, '--repair' => true, '--take' => 'typed', '--yes' => true]);
         $output = Artisan::output();
