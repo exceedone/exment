@@ -8267,6 +8267,7 @@ IP 地址: :ip
         'clean_saved' => '命令运行期间保存的数据：更改 :changed 条，新增 :added 条，删除 :deleted 条。',
         'clean_saved_ids' => '运行期间保存的数据，需要时请查看：:ids',
         'clean_nothing_to_do' => '该表已处理完成。由于运行期间有数据被保存，前后的值不同。无需任何操作。',
+        'clean_dry_not_compared' => '只有在实际执行时才会比较 JSON 副本与列的值。此次试运行无法得知两者是否不同。',
         'clean_restore_loses' => '恢复后，备份之后保存的内容将会丢失。',
         'late_rows_repaired_short' => '以转换前的形式保存的数据已改写为当前形式',
         'late_rows_subject' => '表“:table”中有需要确认的数据',

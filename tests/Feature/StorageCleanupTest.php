@@ -374,6 +374,12 @@ class StorageCleanupTest extends ApiTestBase
         // not cleaned: the verification finds a row changed outside Exment; the command says so and changes nothing
         DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', \'Outside\') where `id` = ?', [$ids[0]]);
         $generation = TableStorage::fresh($table)->generation();
+        // the dry run does not compare, and says so; with --repair it lists the cell
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true]), $this->commandOutput);
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true, '--repair' => true]), $this->commandOutput);
+        $this->assertStringNotContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertStringContainsString("dry run: would leave row {$ids[0]}: tn", $this->commandOutput);
         $this->assertSame(1, $this->clean($name));
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
         $this->assertStringContainsString('verification did not pass', $this->commandOutput);

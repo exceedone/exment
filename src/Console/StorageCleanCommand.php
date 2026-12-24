@@ -43,7 +43,7 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *  2. a snapshot before: the number of rows (deleted ones included), a checksum of the public value of every row (in
  *     the order of the ids: the value the screens, the API and the CSV show) and a checksum of the values of the first
  *     1,000 rows read through the model (what the API and the export read);
- *  3. --dry-run stops here: nothing is changed;
+ *  3. --dry-run stops here: nothing is changed, and the JSON copy was not compared with the typed columns (it says so);
  *  4. cleanup: a new verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
  *     command is run again and goes on), finishCleanup. --rehydrate: startRehydrate, the rehydrate run,
  *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it);
@@ -83,7 +83,7 @@ class StorageCleanCommand extends Command
     protected $signature = 'exment:storage-clean
         {table? : table name or id}
         {--all : every table in a state the command takes}
-        {--dry-run : only take the snapshot and show what would be done}
+        {--dry-run : only take the snapshot and show what would be done; the JSON copy is compared with the typed columns only in the real run (with --repair the cells that differ are listed)}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
@@ -323,12 +323,16 @@ class StorageCleanCommand extends Command
         $before = static::snapshot($table, $rowsBefore, $modelBefore);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
-            if (!$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ) {
+            $compared = !$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ;
+            if ($compared) {
                 $this->listRepair($table);
             }
             $this->line('  dry run: would ' . ($rehydrate
                 ? ($storage->state() === StorageState::REHYDRATING ? 'go on writing the JSON copy back' : 'start writing the JSON copy back') . ', then return to physical_read and verify'
                 : ($storage->state() === StorageState::CLEANING ? 'go on taking the JSON copy out' : 'verify, then take the JSON copy out') . ', then mark the table cleaned'));
+            if (!$rehydrate && !$compared) {
+                $this->line('  dry run: ' . strval(exmtrans('storage_conversion.clean_dry_not_compared')));
+            }
             $this->info('  dry run: nothing changed');
             return null;
         }

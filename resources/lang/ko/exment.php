@@ -8267,6 +8267,7 @@ IP 주소: :ip
         'clean_saved' => '명령이 실행되는 동안 저장된 데이터: 변경 :changed건, 추가 :added건, 삭제 :deleted건.',
         'clean_saved_ids' => '실행 중에 저장된 데이터입니다. 필요하면 확인하십시오: :ids',
         'clean_nothing_to_do' => '테이블 처리가 끝났습니다. 실행 중에 저장된 데이터가 있어 전과 후의 값이 다릅니다. 할 일은 없습니다.',
+        'clean_dry_not_compared' => 'JSON 사본과 열의 값은 실제로 실행할 때만 비교합니다. 이 시험 실행으로는 값이 달라도 알 수 없습니다.',
         'clean_restore_loses' => '복원하면 백업 이후에 저장된 내용은 사라집니다.',
         'late_rows_repaired_short' => '변환 이전 형식으로 저장된 데이터를 현재 형식으로 다시 기록했습니다',
         'late_rows_subject' => '테이블 ":table"에 확인이 필요한 데이터가 있습니다',
