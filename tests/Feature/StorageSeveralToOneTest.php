@@ -427,6 +427,7 @@ class StorageSeveralToOneTest extends ApiTestBase
             $this->assertSame($found, $ids($query), "a view: $choice");
 
             $query = $table->getValueModel()->query();
+            /** @phpstan-ignore argument.type (the query of the model, as a view passes it) */
             ViewFilterBase::make(FilterOption::SELECT_NOT_EXISTS, $column->column_item)?->setFilter($query, [$choice]);
             $this->assertSame(array_values(array_diff($all, $found)), $ids($query), "a view, is none of: $choice");
 
