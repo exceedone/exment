@@ -397,11 +397,11 @@ final class LateRows
         $held = false;
         $stopped = false;
         $condition = static::condition($table, $storage, $backSince);
-        $max = $condition === null ? 0 : intval(DB::table($db)->max('id'));
+        $max = $condition === null ? 0 : intval(PhysicalSchemaManager::storedRows($db)->max('id'));
         while ($condition !== null && !$stopped && $from < $max) {
             $to = $from + self::PORTION;
             do {
-                $ids = DB::table($db)->where('id', '>', $from)->where('id', '<=', $to)
+                $ids = PhysicalSchemaManager::storedRows($db)->where('id', '>', $from)->where('id', '<=', $to)
                     // @phpstan-ignore-next-line (the names of columns, wrapped; the values are bound)
                     ->whereRaw($condition[0], $condition[1])
                     ->orderBy('id')->limit(self::FOUND)->pluck('id')->all();
@@ -583,7 +583,7 @@ final class LateRows
                     $outcome = null;
                     return;
                 }
-                $row = DB::table($db)->where('id', $id)->lockForUpdate()->first($select);
+                $row = PhysicalSchemaManager::storedRows($db)->where('id', $id)->lockForUpdate()->first($select);
                 if ($row === null) {
                     return;
                 }
@@ -640,7 +640,7 @@ final class LateRows
                 StorageBulkWrite::projectRow($storageTable, $db, $id);
             }
         });
-        $after = PublicValueResolver::publicOfStored($table, (array)DB::table($db)->where('id', $id)->first($select));
+        $after = PublicValueResolver::publicOfStored($table, (array)PhysicalSchemaManager::storedRows($db)->where('id', $id)->first($select));
         if (!ShadowCopyRunner::samePublic($before, $after)) {
             throw new ShadowCopyBatchMismatch([$id]);
         }

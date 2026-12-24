@@ -679,11 +679,17 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
         // checking multiple enabled change
         else {
             $original = jsonToArray($this->getOriginal('options'));
-            // a new column (no row before): its index column was made just before the row (PhysicalColumnLifecycle)
-            $isNew = is_null($this->getOriginal('id'));
-            if (!$isNew && boolval(array_get($original, 'multiple_enabled')) !== boolval(array_get($this, 'options.multiple_enabled'))) {
+            // a new column of several values always gets its index column, also without the search index (a filter reads it).
+            // On a table with typed columns the one of the search index was made before the row (PhysicalColumnLifecycle)
+            $madeBefore = $exists && is_null($this->getOriginal('id'));
+            if (!$madeBefore && boolval(array_get($original, 'multiple_enabled')) !== boolval(array_get($this, 'options.multiple_enabled'))) {
                 \Schema::dropIndexColumn($db_table_name, $db_column_name, $index_name);
-                \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
+                try {
+                    \Schema::alterIndexColumn($db_table_name, $db_column_name, $index_name, $column_name, $this);
+                } catch (\Illuminate\Database\QueryException $ex) {
+                    $this->takeBackWithoutRoom($ex);
+                    throw $ex;
+                }
                 System::clearCache();
             }
             // a numeric index column that is there and no longer fits the column (its type changed): dropped

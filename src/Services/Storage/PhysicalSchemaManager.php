@@ -1014,6 +1014,20 @@ class PhysicalSchemaManager
     }
 
     /**
+     * The rows of a value table as they are stored, for a question of the conversion itself about its columns (does one hold a
+     * value, before it is dropped?): asked by the names in the database, whatever the state of the table is, and of the server
+     * that is written to (one that only reads may be late).
+     */
+    public static function storedRows(string $db_table_name): \Illuminate\Database\Query\Builder
+    {
+        $query = DB::table($db_table_name)->useWritePdo();
+        if ($query instanceof \Exceedone\Exment\Database\Query\ExtendedBuilder) {
+            $query->ofStoredColumns = true;
+        }
+        return $query;
+    }
+
+    /**
      * Drop the staging columns of the table's current columns and value_original - only when every one is
      * ours (not generated, expected type) AND empty; otherwise nothing is dropped. Shared by deprovision()
      * and the cancellation of an initializing table.
@@ -1041,14 +1055,14 @@ class PhysicalSchemaManager
             if (!empty($live['generation']) || !PhysicalColumnType::matches((string)$entry['physical_type'], $live, $family)) {
                 throw new StorageConversionException("$name is not a staging column of this code; nothing dropped", ['column' => $live]);
             }
-            if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
+            if (static::storedRows($db_table_name)->whereNotNull($name)->exists()) {
                 throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;
         }
         if (($plan->valueOriginal()['action'] ?? null) === 'exists') {
             $name = PhysicalNaming::VALUE_ORIGINAL;
-            if (DB::table($db_table_name)->whereNotNull($name)->exists()) {
+            if (static::storedRows($db_table_name)->whereNotNull($name)->exists()) {
                 throw new StorageConversionException("$name holds values; nothing dropped", ['code' => self::REFUSAL_HOLDS_VALUES]);
             }
             $drop[] = $name;

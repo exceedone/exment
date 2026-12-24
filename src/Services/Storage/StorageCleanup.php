@@ -31,6 +31,13 @@ class StorageCleanup extends ShadowCopyRunner
         return StorageState::CLEANING;
     }
 
+    /** Who still knows the state of before reads the copies: they stay until everybody had the time to see this one. */
+    public function run(CustomTable $table, int $batchSize = self::DEFAULT_BATCH, int $maxBatches = PHP_INT_MAX, ?\Closure $continue = null): array
+    {
+        TableStorage::waitForReaders((int)$table->id);
+        return parent::run($table, $batchSize, $maxBatches, $continue);
+    }
+
     protected function rewrite(CustomTable $table, ?array $json, array $copy, array $typed): array
     {
         if ($json === null) {

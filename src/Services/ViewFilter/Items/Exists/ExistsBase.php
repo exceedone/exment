@@ -48,9 +48,10 @@ abstract class ExistsBase extends ViewFilterBase
         $query_value = jsonToArray($query_value);
 
         $isUseUnicode = \ExmentDB::isUseUnicodeMultipleColumn();
-        $query_value = collect($query_value)->map(function ($val) use ($isMultiple, $isUseUnicode) {
-            return $isMultiple && $isUseUnicode ? json_list_item($val) : $val;
-        })->toArray();
+        // the element of a list as MariaDB writes it, and the text itself: a record saved while the column took one value has no list
+        $query_value = collect($query_value)->flatMap(function ($val) use ($isMultiple, $isUseUnicode) {
+            return $isMultiple && $isUseUnicode ? array_unique([json_list_item($val), $val]) : [$val];
+        })->values()->toArray();
         if ($isMultiple) {
             $method_name_suffix = $this->isExists() ? 'InArrayString' : 'NotInArrayString';
             $query->{$method_name.$method_name_suffix}($query_column, $query_value);
