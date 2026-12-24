@@ -155,6 +155,9 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
     #[\PHPUnit\Framework\Attributes\DataProvider('fullTables')]
     public function testAColumnOfAnyKindOnAFullTableIsWholeOrRefused(string $made, string $limit): void
     {
+        if ($limit === 'page' && \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'mariadb') {
+            $this->markTestSkipped('MariaDB takes up to 374 columns here, and refuses the record that is too large');
+        }
         config(['exment.column_index_enabled_count' => 100, 'exment.storage_physical_only' => $made === 'typed columns only']);
         $several = ['multiple_enabled' => '1'];
         $search = ['index_enabled' => '1'];
