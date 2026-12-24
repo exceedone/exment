@@ -137,7 +137,7 @@ jobs:
             src/Services/BackupRestore/* src/Console/InitTestCommand.php
             tests/Feature/Storage* tests/Unit/Storage* tests/Support/* tests/ExmentTestCase.php tests/ExmentTestTrait.php tests/TestTrait.php tests/TestDefine.php tests/InstalledStateTrait.php
             tests/Unit/R3MultiValueWorkflowAuthorityTest.php tests/Feature/MigrateFromOldSchemaTest.php
-            tests/Feature/RestoreOldBackupsTest.php tests/data/* tests/fixtures/*
+            tests/Feature/RestoreOldBackupsTest.php tests/Feature/ImportKeyKeepsIdTest.php tests/data/* tests/fixtures/*
         run: |
           default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
           python3 - "$default" <<'EOF'
@@ -167,7 +167,7 @@ jobs:
           def storage_test(f):
               return re.fullmatch(r'tests/(Feature|Unit)/Storage[^/]*Test\.php', f) is not None or f in (
                   'tests/Unit/R3MultiValueWorkflowAuthorityTest.php', 'tests/Feature/MigrateFromOldSchemaTest.php',
-                  'tests/Feature/RestoreOldBackupsTest.php')
+                  'tests/Feature/RestoreOldBackupsTest.php', 'tests/Feature/ImportKeyKeepsIdTest.php')
           def test_file(f):
               return re.fullmatch(r'tests/(Feature|Unit|Browser)/.*Test\.php', f) is not None
           def document(f):
