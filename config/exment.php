@@ -1688,6 +1688,19 @@ return [
     'storage_physical_only' => env('EXMENT_STORAGE_PHYSICAL_ONLY', true),
 
     /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: no empty index columns (MySQL / MariaDB)
+    |--------------------------------------------------------------------------
+    |
+    | On (the default): a table without the JSON copy gets no generated index column (column_<suuid>, 2,306 of the
+    | 65,535 bytes a row may have) that would be empty in every row; its typed column has the index. Off: it gets one for
+    | each column with the search index. It counts for a column made from now on; both forms work side by side in one
+    | table, with the same answers. Only to look into a problem.
+    |
+    */
+    'storage_no_index_column' => env('EXMENT_STORAGE_NO_INDEX_COLUMN', true),
+
+    /*
     | Tests only (APP_ENV testing or local): every custom table the tests create - the test data, the tables
     | of each test, with "all" the system tables of the install - is made in typed columns without the JSON copy
     | (cleaned) on MySQL / MariaDB, to find what still reads the JSON copy. 1: the tables other than the system

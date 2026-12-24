@@ -204,6 +204,11 @@ final class PhysicalColumnType
      */
     public static function matches(string $type, array $schemaColumn, string $driverFamily): bool
     {
+        // a varchar type may be a mediumtext (PhysicalSchemaManager::typedColumnsAsText, on the way back to JSON)
+        if (in_array($type, [self::VARCHAR255, self::VARCHAR768], true) && $driverFamily !== 'sqlsrv'
+            && strtolower((string)($schemaColumn['type_name'] ?? '')) === 'mediumtext') {
+            return true;
+        }
         [$typeName, $param] = self::SPEC[$type][$driverFamily === 'sqlsrv' ? 'sqlsrv' : 'mysql'];
         if (strtolower((string)($schemaColumn['type_name'] ?? '')) !== $typeName) {
             return false;

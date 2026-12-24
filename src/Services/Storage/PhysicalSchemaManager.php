@@ -1133,8 +1133,8 @@ class PhysicalSchemaManager
         if (static::driverFamily() === 'sqlsrv' || (!$several && !boolval($column->index_enabled))) {
             return;
         }
-        // several values: the one of its index column. One value: the one of its typed column, and of its index column
-        $needed = $several ? 1 : 2;
+        // several values: the one of its index column. One value: the one of its typed column, and of its index column when it has one
+        $needed = $several || static::needsNoIndexColumn($table, $column) ? 1 : 2;
         $db_table_name = getDBTableName($table);
         $there = DB::connection()->getSchemaBuilder()->getIndexes($db_table_name);
         $own = [PhysicalNaming::virtualColumn($column), PhysicalNaming::stagingColumn($column)];
@@ -1156,6 +1156,10 @@ class PhysicalSchemaManager
      */
     public function addIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column, bool $fromJson = false): void
     {
+        // a table without the JSON copy: the column would be NULL in every row; its typed column has the index
+        if (!$fromJson && static::needsNoIndexColumn($table, $column)) {
+            return;
+        }
         $db_table_name = getDBTableName($table);
         $name = PhysicalNaming::virtualColumn($column);
         $index = "index_$name";
@@ -1235,6 +1239,65 @@ class PhysicalSchemaManager
     }
 
     /**
+     * The index columns a table without the JSON copy has no use for (needsNoIndexColumn) taken away, in one ALTER TABLE:
+     * for a table that is about to be made so, and for one made before (they are NULL in every row there, and count
+     * 2,306 bytes each toward the size of its row). Returns whether there was one.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function dropNeedlessIndexColumns(CustomTable $table): bool
+    {
+        if (!boolval(config('exment.storage_no_index_column', true)) || !PhysicalTextSearch::enabled()) {
+            return false;
+        }
+        $db_table_name = getDBTableName($table);
+        $schema = DB::connection()->getSchemaBuilder();
+        // The state now, not the one the caller read: on the way back to JSON (rehydrating) they are filled again and needed.
+        // Empty are they without the copy, or in a table that is about to be made so (no record yet).
+        $state = TableStorage::fresh($table)->state();
+        if (!in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)
+            && !(in_array($state, [StorageState::JSON, StorageState::INITIALIZING], true) && !DB::table($db_table_name)->exists())) {
+            return false;
+        }
+        $live = array_column($schema->getColumns($db_table_name), null, 'name');
+        $names = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            // the numeric index column of a number (made from the JSON, read on a JSON table only)
+            $numeric = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($column);
+            if (!empty($live[$numeric]['generation']) && !$column->isMultipleEnabled() && in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)) {
+                $names[] = $numeric;
+            }
+            // a typed column with another collation (made before exment:storage-text-collation): the index column says which one is right
+            $collation = strval($live[PhysicalNaming::stagingColumn($column)]['collation'] ?? '');
+            $isRight = $collation === '' || empty($live[$name]['collation']) || strtolower($collation) === PhysicalTextSearch::toUtf8mb4($live[$name]['collation']);
+            if (!empty($live[$name]['generation']) && PhysicalColumnType::of($column) !== null && !$column->isMultipleEnabled()
+                && $isRight && !PhysicalTextSearch::sortsByIndexColumn($column)) {
+                $names[] = $name;
+            }
+        }
+        if (empty($names)) {
+            return false;
+        }
+        try {
+            // the index of a column goes with it
+            DdlLockTimeout::run(function () use ($schema, $db_table_name, $names) {
+                $schema->table($db_table_name, function (Blueprint $blueprint) use ($names) {
+                    $blueprint->dropColumn($names);
+                });
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            throw DdlLockTimeout::isLockWait($ex) ? static::busyRefusal($ex, 'the database refused to drop the index columns (' . $code . ')')
+                : new StorageConversionException('the database refused to drop the index columns (' . $code . ')', ['db_error' => $code]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+        return true;
+    }
+
+    /**
      * The index columns made from a typed column made from the JSON again, before the JSON is written back and the typed
      * columns can go (StorageTransitions::startRehydrate). Nothing sorts by them until then (the typed column does). One
      * that is not there (stopped between the drop and the add) is made too: a JSON table would make it when a user asks.
@@ -1254,14 +1317,83 @@ class PhysicalSchemaManager
                 $this->dropIndexColumnDdl($table, $column);
             }
             // each statement is skipped when its object is there
-            $this->addIndexColumnDdl($table, $column, true);
+            try {
+                $this->addIndexColumnDdl($table, $column, true);
+            } catch (StorageConversionException $ex) {
+                // 20 searched choices have no room for both columns
+                if (($ex->details()['db_error'] ?? null) !== 'mysql:1118' || !$this->typedColumnsAsText($table)) {
+                    throw $ex;
+                }
+                $this->addIndexColumnDdl($table, $column, true);
+            }
         }
+    }
+
+    /**
+     * The varchar typed columns of a table as mediumtext (12 bytes of the row each, not 1,022 or 3,074), in one ALTER TABLE:
+     * room for the index columns on the way back to JSON (restoreIndexColumns), at whose end the typed columns are dropped.
+     * The database copies the table (100,000 records with 100 columns: 6 s), writes wait. The index of a changed column
+     * keeps its first 255 characters. Returns whether there was one.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    private function typedColumnsAsText(CustomTable $table): bool
+    {
+        $db_table_name = getDBTableName($table);
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), null, 'name');
+        $grammar = DB::connection()->getQueryGrammar();
+        $changes = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $pcol = PhysicalNaming::stagingColumn($column);
+            if ($column->isMultipleEnabled() || !in_array(PhysicalColumnType::of($column), [PhysicalColumnType::VARCHAR255, PhysicalColumnType::VARCHAR768], true)
+                || strtolower(strval($live[$pcol]['type_name'] ?? '')) !== 'varchar') {
+                continue;
+            }
+            $index = PhysicalNaming::stagingIndex($column);
+            if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $pcol, $index)) {
+                // (whole column, deleted_at, id): made again below on its first characters
+                $changes[] = 'DROP INDEX ' . $grammar->wrap($index);
+                $changes[] = 'ADD INDEX ' . $grammar->wrap($index) . ' (' . $grammar->wrap($pcol) . '(' . PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX . '), '
+                    . $grammar->wrap('deleted_at') . ', ' . $grammar->wrap('id') . ')';
+            }
+            $changes[] = 'MODIFY ' . $grammar->wrap($pcol) . ' MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE ' . strval($live[$pcol]['collation']) . ' NULL';
+        }
+        if (empty($changes)) {
+            return false;
+        }
+        $sql = 'ALTER TABLE ' . $grammar->wrapTable($db_table_name) . ' ' . implode(', ', $changes);
+        try {
+            DdlLockTimeout::run(function () use ($sql) {
+                DB::statement($sql);
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            throw DdlLockTimeout::isLockWait($ex) ? static::busyRefusal($ex, 'the database refused to change the typed columns (' . $code . ')')
+                : new StorageConversionException('the database refused to change the typed columns (' . $code . ')', ['db_error' => $code]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+        return true;
     }
 
     /** @param array<string, mixed> $live a column of the schema builder */
     private static function madeFromTyped(array $live): bool
     {
         return strpos(strval($live['generation']['expression'] ?? ''), PhysicalNaming::STAGING_PREFIX) !== false;
+    }
+
+    /**
+     * Whether the generated index column (column_<suuid>, 2,306 bytes of the row) of a column is of no use: the table keeps
+     * no JSON copy of its single-valued columns, so it is NULL in every row and nothing reads it. A table made before
+     * may have it all the same. A multi-valued column stays in the JSON and keeps it; a long text is sorted by it
+     * (PhysicalTextSearch::sortsByIndexColumn).
+     */
+    public static function needsNoIndexColumn(?CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        return $table instanceof CustomTable && PhysicalColumnType::of($column) !== null
+            && boolval(config('exment.storage_no_index_column', true))
+            && PhysicalTextSearch::enabled() && ShadowlessQuery::appliesTo($table) && !PhysicalTextSearch::sortsByIndexColumn($column);
     }
 
     /**
