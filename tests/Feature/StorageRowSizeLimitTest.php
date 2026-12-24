@@ -245,7 +245,7 @@ class StorageRowSizeLimitTest extends ApiTestBase
             }
         };
         $refused = null;
-        for ($made = 0; $made < 40 && is_null($refused); $made++) {
+        for ($made = 0; $made < 60 && is_null($refused); $made++) {
             $refused = $add("f$made");
         }
         $made--;
@@ -257,8 +257,9 @@ class StorageRowSizeLimitTest extends ApiTestBase
         // nothing of the refused column is kept
         $table = $fresh();
         $this->assertSame($made, CustomColumn::where('custom_table_id', $table->id)->count());
-        // the search index of other columns turned off makes room (the next change makes their typed columns a mediumtext)
-        foreach (['f0', 'f1', 'f2'] as $column) {
+        // the search index of other columns turned off makes room (the next change makes their typed columns a mediumtext; the
+        // first 20 are one already: PhysicalSchemaManager::SEARCHED_THAT_FIT)
+        foreach (['f25', 'f26', 'f27'] as $column) {
             /** @var CustomColumn $other */
             $other = CustomColumn::getEloquent($column, $fresh());
             $other->setOption('index_enabled', '0');
@@ -270,7 +271,7 @@ class StorageRowSizeLimitTest extends ApiTestBase
             $full = $add("again$more");
         }
         $this->assertNotNull($full, 'full again');
-        CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f5')->firstOrFail()->delete();
+        CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f30')->firstOrFail()->delete();
         $this->assertNull($add('after_delete'));
     }
 
