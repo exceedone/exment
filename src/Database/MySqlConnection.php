@@ -269,9 +269,13 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
      *
      * @param string $dirFullPath contains dir path
      * @return void
+     * @throws BackupRestoreCheckException nothing was restored
      */
     public function restoreDatabase($dirFullPath)
     {
+        // nothing is changed when the files are not right
+        $this->checkRestore($dirFullPath);
+
         try {
             \DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
@@ -331,6 +335,67 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
         }
     }
 
+
+    /**
+     * Check the files of a backup before the database is changed. A backup whose mysqldump failed has
+     * empty .sql files, or files with only the first lines of mysqldump: each table would be emptied,
+     * and nothing loaded into it.
+     *
+     * @param string $dirFullPath the folder of the unzipped backup
+     * @return void
+     * @throws BackupRestoreCheckException nothing was restored
+     */
+    public function checkRestore($dirFullPath)
+    {
+        $files = array_filter(\File::files($dirFullPath), function ($file) {
+            // as restoreDatabase(): the "view_" files are not loaded
+            return preg_match('/.+\.(sql|tsv)$/i', $file->getFilename()) && !preg_match('/^view_.*\.sql$/i', $file->getFilename());
+        });
+        if (count($files) === 0) {
+            // the files only: the database is not changed
+            return;
+        }
+
+        $refuse = function (string $reason) {
+            throw new BackupRestoreCheckException(exmtrans('backup.message.restore_file_error') . ' (' . $reason . ')');
+        };
+        $def = path_join($dirFullPath, config('exment.backup_info.def_file', 'table_definition.sql'));
+        if (!\File::exists($def)) {
+            $refuse(basename($def) . ': not found');
+        }
+        foreach ($files as $file) {
+            if (strtolower($file->getExtension()) !== 'sql') {
+                continue;
+            }
+            if ($file->getSize() === 0) {
+                $refuse($file->getFilename() . ': 0 byte');
+            }
+            // the definition may stop at a view the user could not read: the tables before it are there
+            $isDefinition = $file->getFilename() === basename($def);
+            if ($isDefinition ? count($this->getDefinitionTables($def)) === 0 : static::isDumpCutShort($file->getPathname())) {
+                $refuse($file->getFilename() . ': the dump is not complete');
+            }
+        }
+    }
+
+    /**
+     * Whether a file of mysqldump or mariadb-dump stops before its end: its first lines have the name
+     * of the program, but its last ones do not have "-- Dump completed". A file without comments
+     * ("skip-comments") has neither, and is taken as it is.
+     */
+    public static function isDumpCutShort(string $path): bool
+    {
+        $handle = is_file($path) ? fopen($path, 'rb') : false;
+        if ($handle === false) {
+            return false;
+        }
+        $head = strval(fread($handle, 4096));
+        fseek($handle, max(0, intval(filesize($path)) - 4096));
+        $tail = strval(fread($handle, 4096));
+        fclose($handle);
+
+        return preg_match('/^-- (?:MySQL|MariaDB) dump /mi', $head) === 1 && strpos($tail, '-- Dump completed') === false;
+    }
 
     /**
      * Get the table names a backup table definition file creates.
