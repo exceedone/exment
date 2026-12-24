@@ -794,6 +794,7 @@ class StorageCleanCommand extends Command
     private static function readsAsStored(CustomTable $table, int $id): bool
     {
         return DB::transaction(function () use ($table, $id) {
+            TableStorage::lockedForWrite(intval($table->id)); // first, as a save does
             $row = DB::table(getDBTableName($table))->where('id', $id)->lockForUpdate()->first();
             $model = getModelName($table)::query()->withoutGlobalScopes()->where('id', $id)->lockForUpdate()->first();
             if ($row === null || $model === null) {
