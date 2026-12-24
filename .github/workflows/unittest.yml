@@ -221,6 +221,8 @@ jobs:
               for v in more + optional:
                   for test in tests[:-1]:
                       add(v, v, 'mysql', test, v in optional)
+          # this branch only: the storage shards on MariaDB
+          jobs = [j for j in jobs if j['db'] == 'mariadb' and re.fullmatch(r'storage-\d+', j['test'])]
           php = sorted({j['phpv'] for j in jobs})
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
               out.write('matrix=' + json.dumps({'include': jobs}) + '\n')
