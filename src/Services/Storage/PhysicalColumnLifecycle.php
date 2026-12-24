@@ -123,7 +123,7 @@ final class PhysicalColumnLifecycle
         }
         $old = (new CustomColumn())->forceFill($column->getOriginal());
         $wasMulti = $old->isMultipleEnabled();
-        $isMulti = $column->isMultipleEnabled();
+        $isMulti = \Exceedone\Exment\Services\SeveralToOne::willTakeSeveral($column);
         if ($wasMulti === $isMulti) {
             // the search index turned on or off: its column first, with the short lock wait (CustomColumn::alterColumn
             // after the save then finds nothing to do); a refusal leaves the column as it was
