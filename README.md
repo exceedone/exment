@@ -92,7 +92,7 @@ And more and more and more functions....
 ## Operating environment
 ### Server
 - PHP 8.3.0 or upper (PHP 8.4 recommended)
-- MySQL 8.0 or later, MariaDB 10.11 or later, or SQL Server 13.0 (2016) or later
+- MySQL 8.0 or later, MariaDB 10.11 or 11.4 (11.8 is not confirmed yet), or SQL Server 13.0 (2016) or later
 - Laravel 13.X
 
 ### Support Browser
