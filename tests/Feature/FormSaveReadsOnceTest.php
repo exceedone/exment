@@ -292,7 +292,7 @@ class FormSaveReadsOnceTest extends FeatureTestBase
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
         foreach ([
             'select 1' => 1, " \n(SELECT 1) union (select 2)" => 1, 'with a as (select 1) select * from a' => 1,
-            'show tables' => 2, '/* a remark */ select 1' => 2, 'set @zz = 1' => 2, "select ';'" => 2,
+            'show tables' => 2, '/* a remark */ select 1' => 1, '/*!40000 set @zz = 1 */' => 2, 'set @zz = 1' => 2, "select ';'" => 2,
         ] as $sql => $times) {
             $this->assertSame($times, $this->queries('storage_generation', function () use ($table, $sql) {
                 StorageWriteGate::keepLocks(function () use ($table, $sql) {
