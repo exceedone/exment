@@ -140,6 +140,10 @@ final class PhysicalColumnLifecycle
                 }
             } elseif (!$isIndexed && $wasIndexed) {
                 $this->schema->dropIndexColumnDdl($table, $column);
+                if (PhysicalSchemaManager::needsNoIndexColumn($table, $column)) {
+                    // the index of its typed column is the only one it has: away too, a table may have 64
+                    self::$pending[$key] = ['drop_index' => true, 'table' => (int)$table->id];
+                }
             }
             return;
         }
@@ -343,6 +347,12 @@ final class PhysicalColumnLifecycle
             // a column of the search index on a table reading physical: the index of its typed column now (the search
             // reads the typed column; without the index it read every row). A failure is logged, the change stays.
             app(StorageAutoIndexer::class)->ensureSearchIndex($table, $column);
+            return;
+        }
+        if (isset($work['drop_index'])) {
+            if (empty(StorageAutoIndexer::columnsUsedByViews($table)[(int)$column->id])) {
+                $this->schema->dropTypedIndex($table, $column);
+            }
             return;
         }
         if (isset($work['reproject'])) {

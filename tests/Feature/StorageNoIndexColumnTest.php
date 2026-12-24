@@ -170,6 +170,31 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         }
     }
 
+    /** 64 indexes: the search index of another column turned off makes room, as the refusal says */
+    public function testTheSearchIndexTurnedOffMakesRoomForAnother(): void
+    {
+        $search = ['index_enabled' => '1'];
+        $table = $this->import(StorageMode::PHYSICAL, [['first', ColumnType::SELECT, self::CHOICES + $search], ['title', ColumnType::TEXT, $search]]);
+        $db = getDBTableName($table);
+        for ($i = count(\DB::connection()->getSchemaBuilder()->getIndexes($db)); $i < 64; $i++) {
+            \DB::statement("create index hand_$i on `$db` (id, created_at)");
+        }
+        $add = function (string $name) use ($table, $search): ?string {
+            try {
+                CustomColumn::create(['custom_table_id' => $this->fresh($table->table_name)->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES + $search]);
+                return null;
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                return $ex->reason();
+            }
+        };
+        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('second'));
+        $this->column('first', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
+        $this->assertNull($add('second'));
+        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('third'));
+        $table = $this->fresh($table->table_name);
+        $this->assertTrue(SchemaColumns::leadsIndex($db, PhysicalNaming::stagingColumn($this->column('second', $table))));
+    }
+
     /** A table of a release candidate, with its empty index columns: it works on with a new column, nothing is told missing; exment:update takes them away */
     public function testATableMadeBeforeWorksOn(): void
     {

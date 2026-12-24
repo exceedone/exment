@@ -1445,6 +1445,26 @@ class PhysicalSchemaManager
         }
     }
 
+    /** The index of the typed column of a column whose search index was turned off. A refusal is logged: the index changes no answer. */
+    public function dropTypedIndex(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $db_table_name = getDBTableName($table);
+        $index = PhysicalNaming::stagingIndex($column);
+        try {
+            if (in_array($index, array_column(DB::connection()->getSchemaBuilder()->getIndexes($db_table_name), 'name'), true)) {
+                DdlLockTimeout::run(function () use ($db_table_name, $index) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($index) {
+                        $blueprint->dropIndex($index);
+                    });
+                });
+            }
+        } catch (\Illuminate\Database\QueryException $ex) {
+            \Illuminate\Support\Facades\Log::info("storage: the index $index of table {$table->id} was left (" . static::dbErrorCode($ex) . ')');
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+    }
+
     /**
      * Idempotent: drop the typed column of a column suuid and its index (SQL Server refuses to drop an
      * indexed column; MySQL drops a single-column index with it, but is told explicitly for symmetry).
