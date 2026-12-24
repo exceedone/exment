@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FormHelper;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportValidationDescriptors;
+use Exceedone\Exment\Services\Storage\ReferenceId;
 use Exceedone\Exment\Services\Storage\KeyLookup;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Validator\EmptyRule;
@@ -1144,7 +1145,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
     /**
      * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
-     * saved as "1" and "1000", so it is compared as that; a date in another spelling (2026/01/12) as 2026-01-12
+     * saved as "1" and "1000", so it is compared as that; so is the id of a reference; a date in another spelling (2026/01/12) as 2026-01-12
      * (storedDateForm()). Every other type: the value as it is.
      *
      * @param mixed $value
@@ -1154,6 +1155,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     {
         if (!is_null($stored = $this->storedDateForm($column, $value))) {
             return $stored;
+        }
+        if (is_scalar($value) && ReferenceId::takesOne($column)) {
+            return ReferenceId::of($value) ?? $value;
         }
         if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
             return $value;
@@ -1269,7 +1273,10 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         $form = $this->uniqueForm($column, $value, $custom_value);
                         // a typed column has the number itself
                         $typed = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX);
-                        if (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
+                        if ($typed && $unchanged && ReferenceId::takesOne($column)) {
+                            // as on a JSON table: a record with "1.0" beside one with "1" (from before) can still be saved
+                            KeyLookup::whereSameText($query, $column, $key_name, $value);
+                        } elseif (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
                             $query->whereIn($key_name, $typed ? [strval($form)] : [strval($form), strval($value)]);
                         } else {
                             $query->where($key_name, $value);
@@ -1411,7 +1418,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         foreach ([1,2,3] as $key) {
             $column_id = array_get($unique_column, "unique{$key}");
             $column = is_null($column_id) || $column_id == SystemColumn::PARENT_ID ? null : CustomColumn::getEloquent($column_id);
-            if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
+            if ($column instanceof CustomColumn && (ReferenceId::takesOne($column) || in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true))) {
                 $forms[$prefix . $column->column_name] = function ($value) use ($column) {
                     return $this->uniqueForm($column, $value);
                 };
@@ -2612,6 +2619,20 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         foreach ($dates as $value => $stored) {
             if (!isset($result[$value]) && isset($result[$stored])) {
                 $result[$value] = $result[$stored];
+            }
+        }
+        // a reference is named by its id: "1.0" in the file is the record with 1, as a save stores it (ReferenceId)
+        if (isset($custom_column) && ReferenceId::takesOne($custom_column)) {
+            $byId = [];
+            foreach ($result as $text => $record) {
+                if (!is_null($id = ReferenceId::of(strval($text)))) {
+                    $byId['id' . $id] ??= $record;
+                }
+            }
+            foreach ($values as $value) {
+                if (is_scalar($value) && !isset($result[strval($value)]) && isset($byId['id' . ReferenceId::of($value)])) {
+                    $result[strval($value)] = $byId['id' . ReferenceId::of($value)];
+                }
             }
         }
 

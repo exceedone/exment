@@ -23,6 +23,7 @@ use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\TextCollationCheck;
+use Exceedone\Exment\Services\Storage\UnfitCells;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -310,6 +311,12 @@ class StorageCleanCommand extends Command
         $modelBefore = $rowsBefore->again();
         $before = static::snapshot($table, $rowsBefore, $modelBefore);
         $this->printSnapshot('before', $before);
+        if (!$rehydrate) {
+            // kept without the JSON copy too (value_original): said, not refused
+            foreach (UnfitCells::leftLines($table) as $line) {
+                $this->warn('  ' . $line);
+            }
+        }
         if ($dryRun) {
             if (!$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ) {
                 $this->listRepair($table);

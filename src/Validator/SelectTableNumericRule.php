@@ -11,6 +11,9 @@ use Illuminate\Contracts\Validation\Rule;
  */
 class SelectTableNumericRule implements Rule
 {
+    /** @var bool a number, but not a whole one ("1.5"): no record has such an id */
+    protected $isFraction = false;
+
     public function __construct()
     {
     }
@@ -24,13 +27,14 @@ class SelectTableNumericRule implements Rule
     */
     public function passes($attribute, $value)
     {
+        $this->isFraction = false;
         if (is_nullorempty($value)) {
             return true;
         }
 
         // if numeric, return true
         if (!is_list($value) && is_numeric($value)) {
-            return true;
+            return $this->isWhole($value);
         }
 
         if (is_string($value)) {
@@ -44,7 +48,7 @@ class SelectTableNumericRule implements Rule
         if (is_list($value)) {
             $value = array_filter(toArray($value));
             foreach ($value as $v) {
-                if (!is_numeric($v)) {
+                if (!is_numeric($v) || !$this->isWhole($v)) {
                     return false;
                 }
             }
@@ -62,6 +66,14 @@ class SelectTableNumericRule implements Rule
      */
     public function message()
     {
-        return trans('validation.numeric');
+        return trans($this->isFraction ? 'validation.integer' : 'validation.numeric');
+    }
+
+    /** @param int|float|string $value a number */
+    protected function isWhole($value): bool
+    {
+        $number = (float)$value;
+        $this->isFraction = floor($number) !== $number;
+        return !$this->isFraction;
     }
 }
