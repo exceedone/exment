@@ -189,7 +189,7 @@ test('a record that is not answered: said once, what was typed stays, and it goe
     try {
         const refused = (status) => (p) => p.$.Deferred().reject({ status, statusText: 'error' });
         const cases = [['a 500', refused(500), 1], ['no connection', refused(0), 1], ['an error page', (p) => p.$.Deferred().resolve('<html></html>'), 1],
-            ['a refused record', refused(403), 0], ['a deleted record', refused(404), 0]];
+            ['too slow', refused(408), 1], ['too many', refused(429), 1], ['a refused record', refused(403), 0], ['a deleted record', refused(404), 0]];
         for (const [name, answer, times] of cases) {
             let p;
             let next = () => answer(p);
@@ -204,7 +204,9 @@ test('a record that is not answered: said once, what was typed stays, and it goe
                 p.told.push(text);
                 return p.$('<div class="toast-shown toast-save">').appendTo('body');
             };
-            p.window.toastr.clear = ($toast) => $toast.remove();
+            // clear() leaves it on the page for a second, and longer with the pointer above it (toastr 2)
+            p.window.toastr.clear = () => {};
+            p.window.toastr.remove = ($toast) => $toast.remove();
             const onPage = () => Array.from(p.$('.toast-shown').toArray(), (element) => (p.$(element).hasClass('toast-save') ? 'save' : 'calc'));
             // jsdom has no layout
             p.$.expr.pseudos.visible = (element) => element.isConnected;
@@ -232,6 +234,28 @@ test('a record that is not answered: said once, what was typed stays, and it goe
     } finally {
         process.off('unhandledRejection', onLost);
     }
+});
+
+test('the message goes away when the row that failed is deleted', { skip }, async () => {
+    const formula = { trigger_block: 'default', trigger_column: 'qty', target_block: 'default', target_column: 'amount', type: 'select_table', by_server: false,
+        formulas: [{ formula_string: '${p} * 1', params: [{ type: 'select_table', key: '${p}', select_pivot_column: 'product', formula_column: 'price' }] }] };
+    // no total: nothing is calculated when the row goes
+    const p = page(() => p.$.Deferred().reject({ status: 500, statusText: 'error' }), { data: { '': { calc_formulas: { a: formula }, calc_counts: {} } } });
+    p.$.expr.pseudos.visible = (element) => element.isConnected;
+    p.window.toastr.error = () => p.$('<div class="toast-shown">').appendTo('body');
+    p.window.toastr.remove = ($toast) => $toast.remove();
+    p.$('#f').children('input').wrapAll('<div class="has-many-table-row"></div>');
+    p.$('#f').append('<a class="remove btn"></a>');
+    p.type('6');
+    await sleep(30);
+    assert.equal(p.$('.toast-shown').length, 1);
+    p.$('.remove').trigger('admin_hasmany_row_change');
+    await sleep(10);
+    assert.equal(p.$('.toast-shown').length, 1, 'another row was deleted');
+    p.$('.has-many-table-row').hide();
+    p.$('.remove').trigger('admin_hasmany_row_change');
+    await sleep(10);
+    assert.equal(p.$('.toast-shown').length, 0);
 });
 
 test('another form, and a form without calculated columns, get nothing', { skip }, async () => {
