@@ -22,6 +22,7 @@ use Exceedone\Exment\Services\Meili\MeiliIndexOwnership;
 use Exceedone\Exment\Services\Meili\GlobalSearch\ReadableAttributes;
 use Exceedone\Exment\Services\Meili\SavedSearchService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\MeiliServer;
 use Exceedone\Exment\Tests\TestTrait;
 
 /**
@@ -50,6 +51,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
 {
     use TestTrait;
     use DatabaseTransactions;
+    use MeiliServer;
 
     private const A = 'pivot_table';
     private const B = 'child_table';
@@ -173,7 +175,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
         $b = CustomTable::getEloquent(self::B);
         $parent = CustomTable::getEloquent('parent_table');
         if (!$a || !$b || !$parent) {
-            $this->markTestSkipped('the test data has no ' . self::A . ' / ' . self::B . ' chain');
+            $this->meiliMissing('the test data has no ' . self::A . ' / ' . self::B . ' chain');
         }
 
         // Users outside the viewer's own organizations become invisible.
@@ -199,10 +201,10 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
         System::clearRequestSession();
 
         if (getModelName($a)::query()->count() === 0) {
-            $this->markTestSkipped('the viewer cannot be given ' . self::A);
+            $this->meiliMissing('the viewer cannot be given ' . self::A);
         }
         if (!SavedSearchService::canViewAllRows($b)) {
-            $this->markTestSkipped('the viewer cannot be given all of ' . self::B);
+            $this->meiliMissing('the viewer cannot be given all of ' . self::B);
         }
 
         return $viewer;
@@ -263,12 +265,12 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
             break;
         }
         if ($readable === null || $readable === '') {
-            $this->markTestSkipped('no record whose linked label hides a name from this viewer');
+            $this->meiliMissing('no record whose linked label hides a name from this viewer');
         }
 
         $hidden = $this->namesHiddenFromTheViewer();
         if (empty($hidden)) {
-            $this->markTestSkipped('every user is visible to this viewer, so nothing can leak');
+            $this->meiliMissing('every user is visible to this viewer, so nothing can leak');
         }
 
         $this->loadIndex($docs);
@@ -314,7 +316,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
     {
         $custom_column = $table->custom_columns_cache->first(fn ($c) => $c->column_name === $column);
         if (!$custom_column) {
-            $this->markTestSkipped("{$table->table_name} has no '{$column}' column");
+            $this->meiliMissing("{$table->table_name} has no '{$column}' column");
         }
 
         CustomColumnMulti::create([
@@ -344,7 +346,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
             }
         }
 
-        $this->markTestSkipped('no non-administrator login user in a role group');
+        $this->meiliMissing('no non-administrator login user in a role group');
     }
 
     /** @return int|null */
@@ -360,12 +362,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
      */
     private function loadIndex(array $docs): void
     {
-        $client = MeiliClientFactory::make();
-        try {
-            $client->health();
-        } catch (\Throwable $e) {
-            $this->markTestSkipped('needs a running Meilisearch: ' . $e->getMessage());
-        }
+        $client = $this->meiliClient();
 
         if (self::$sharedIndex === null) {
             $index = 'exment_test_nested_' . substr(md5((string) mt_rand()), 0, 8);
@@ -373,7 +370,7 @@ class MeiliNestedLabelLeakTest extends FeatureTestBase
             $client->waitForTask($client->index($index)->updateSettings(IndexSettings::build(IndexSettings::fromSystem()))['taskUid'], 60000);
             $result = $client->waitForTask($client->index($index)->addDocuments($docs, 'id')['taskUid'], 60000);
             if (($result['status'] ?? null) !== 'succeeded') {
-                $this->markTestSkipped('Meilisearch could not take the documents: ' . json_encode($result['error'] ?? null));
+                $this->meiliMissing('Meilisearch could not take the documents: ' . json_encode($result['error'] ?? null));
             }
 
             self::$sharedIndex = $index;
