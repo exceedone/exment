@@ -437,11 +437,20 @@ class DocumentExcelService
         $file = path_join($this->getDirPath(), $this->getUniqueFileName());
         // copy admin_tmp to admin
         $stream = \Storage::disk(Define::DISKNAME_ADMIN_TMP)->readStream($file);
-        \Storage::disk(Define::DISKNAME_ADMIN)->writeStream($file, $stream);
+        $previous = null;
+        try {
+            $stored = \Storage::disk(Define::DISKNAME_ADMIN)->writeStream($file, $stream);
+        } catch (\Exception $ex) {
+            $stored = false;
+            $previous = $ex;
+        }
 
         try {
             fclose($stream);
         } catch (\Exception $ex) {
+        }
+        if ($stored === false) {
+            throw new \Exceedone\Exment\Exceptions\FileNotStoredException(strval($this->getFileName()), $file, $previous);
         }
     }
 
