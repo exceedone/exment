@@ -143,7 +143,7 @@ class DefaultTableProvider extends ProviderBase
             }
             $model->saved_notify(false);
 
-            $results[] = ['data' => $value_custom, 'model' => $model];
+            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1];
         }
 
         return $results;
