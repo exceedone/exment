@@ -1073,7 +1073,7 @@ class PhysicalSchemaManager
             if (DdlLockTimeout::isLockWait($ex)) {
                 throw static::busyRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
             }
-            throw self::columnRefusal($ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
+            throw self::columnRefusal($table, $ex, 'the database refused the column change (' . $code . ')', ['column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }
@@ -1095,18 +1095,28 @@ class PhysicalSchemaManager
     }
 
     /**
+     * What a screen says when a row has no room for a column. A new table with the storage mode "JSON" is named as a way out
+     * only where the screen that creates a table offers it, and not for a table that is JSON.
+     */
+    public static function rowTooLarge(?CustomTable $table): string
+    {
+        $offersJson = $table instanceof CustomTable && !TableStorage::fresh($table)->isJson() && app(PhysicalTableInitializer::class)->isOffered();
+        return strval(exmtrans('storage_conversion.' . ($offersJson ? 'message_row_too_large_or_json' : 'message_row_too_large')));
+    }
+
+    /**
      * A column change the database refused. A row over the size limit (1118: 65,535 bytes, or the page of InnoDB) or too
      * many columns (1117): what it is and what to do, in the user's language; the code and the technical text
      * stay in the details (the log). Any other refusal: the technical text.
      *
      * @param array<string, mixed> $details
      */
-    private static function columnRefusal(\Illuminate\Database\QueryException $ex, string $technical, array $details): StorageConversionException
+    private static function columnRefusal(CustomTable $table, \Illuminate\Database\QueryException $ex, string $technical, array $details): StorageConversionException
     {
         $code = static::dbErrorCode($ex);
         $details['db_error'] = $code;
         if (in_array($code, ['mysql:1118', 'mysql:1117'], true)) {
-            return new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), $details + ['technical' => $technical . ' - row size limit']);
+            return new StorageConversionException(static::rowTooLarge($table), $details + ['technical' => $technical . ' - row size limit']);
         }
         if ($code === 'mysql:1069') {
             return self::tooManyIndexes($details + ['technical' => $technical . ' - number of indexes']);
@@ -1187,7 +1197,7 @@ class PhysicalSchemaManager
             if (DdlLockTimeout::isLockWait($ex)) {
                 throw static::busyRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
             }
-            throw self::columnRefusal($ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
+            throw self::columnRefusal($table, $ex, 'the database refused the index column (' . $code . ')', ['column' => $column->column_name]);
         } finally {
             $this->forgetColumnListing($db_table_name);
         }

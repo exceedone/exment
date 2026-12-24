@@ -723,7 +723,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             return; // nothing was changed: the index column is made again for a table that lost it
         }
         System::clearCache();
-        throw new \Exceedone\Exment\Exceptions\StorageConversionException(strval(exmtrans($code === 'mysql:1069' ? 'storage_conversion.message_too_many_indexes' : 'storage_conversion.message_row_too_large')), ['db_error' => $code, 'column' => $this->column_name]);
+        throw new \Exceedone\Exment\Exceptions\StorageConversionException($code === 'mysql:1069' ? strval(exmtrans('storage_conversion.message_too_many_indexes')) : \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::rowTooLarge($this->custom_table_cache), ['db_error' => $code, 'column' => $this->column_name]);
     }
 
     /**
