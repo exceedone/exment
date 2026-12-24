@@ -104,6 +104,22 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         $this->assertCount(4, $this->values($table));
     }
 
+    /** A plugin wrote another value into the JSON with its own SQL: the button says which record and what to do, and changes nothing */
+    public function testTheButtonSaysWhichRecordHasAnotherValue(): void
+    {
+        [$table] = $this->table();
+        $db = getDBTableName($table);
+        $id = intval(\DB::table($db)->min('id'));
+        \DB::statement("update `$db` set `value` = JSON_SET(coalesce(`value`, '{}'), '\$.\"title\"', 'another') where `id` = ?", [$id]);
+        $rows = fn () => \DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
+        $before = $rows();
+        $said = $this->press($table, 'rehydrate');
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_json_written_around', ['rows' => "$id (title)",
+            'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=$id --dry-run"])), $said);
+        $this->assertSame(StorageState::CLEANED, $this->state($table));
+        $this->assertSame($before, $rows());
+    }
+
     /** The physical columns are turned off: the way back is still there, and the JSON has to be accepted (no verification runs) */
     public function testTheWayBackWithoutTheFeature(): void
     {
