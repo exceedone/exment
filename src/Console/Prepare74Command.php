@@ -75,7 +75,8 @@ class Prepare74Command extends Command
 
         // the cache and broadcasting: the names of .env that 8.0 reads otherwise (CACHE_STORE / CACHE_DRIVER)
         // a .env that Dotenv refuses: nothing is told about its names
-        $env = Prepare74::readEnv(base_path('.env'), ['CACHE_STORE', 'CACHE_DRIVER', 'BROADCAST_CONNECTION', 'BROADCAST_DRIVER']);
+        // the file Laravel reads (.env, or the one of APP_ENV such as .env.production)
+        $env = Prepare74::readEnv(app()->environmentFilePath(), ['CACHE_STORE', 'CACHE_DRIVER', 'BROADCAST_CONNECTION', 'BROADCAST_DRIVER']);
         foreach ($env === null ? [] : Prepare74::envNames($env, ['cache.default' => config('cache.default'), 'broadcasting.default' => config('broadcasting.default')]) as $line) {
             $this->warn($line);
         }
