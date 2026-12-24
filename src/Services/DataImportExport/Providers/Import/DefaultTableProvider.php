@@ -65,6 +65,13 @@ class DefaultTableProvider extends ProviderBase
     protected $otherIds = [];
 
     /**
+     * The records that have another SUUID in the file: a file of another site, also when the IDs are the same.
+     *
+     * @var array<int, true>
+     */
+    protected $otherSuuids = [];
+
+    /**
      * The IDs in the file of the new records (not found by their key).
      *
      * @var array<int|string, true>
@@ -196,13 +203,19 @@ class DefaultTableProvider extends ProviderBase
         if (!$model->exists && $this->primary_key != 'id' && !is_nullorempty($id)) {
             $this->newIds[static::idKey($id)] = true;
         }
-        if (!$model->exists || $this->primary_key == 'id') {
+        if (!$model->exists) {
             return $data;
         }
 
         $suuid = array_get($data, 'suuid');
         $otherId = !is_nullorempty($id) && !(is_numeric($id) && $id == $model->id);
         $otherSuuid = !is_nullorempty($suuid) && strval($suuid) !== strval($model->suuid);
+        if ($otherSuuid) {
+            $this->otherSuuids[intval($model->id)] = true;
+        }
+        if ($this->primary_key == 'id') {
+            return $data;
+        }
         if ($otherId) {
             $this->idsOfRecords[static::idKey($id)] = intval($model->id);
             $this->otherIds[intval($model->id)] = true;
@@ -280,6 +293,16 @@ class DefaultTableProvider extends ProviderBase
     public function hasOtherIdInFile($id): bool
     {
         return isset($this->otherIds[intval($id)]);
+    }
+
+    /**
+     * Whether the record has another SUUID in the file.
+     *
+     * @param mixed $id the ID of the record
+     */
+    public function hasOtherSuuidInFile($id): bool
+    {
+        return is_scalar($id) && isset($this->otherSuuids[intval($id)]);
     }
 
     public function getOtherIdCount(): int
