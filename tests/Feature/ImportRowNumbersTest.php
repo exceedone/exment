@@ -43,22 +43,9 @@ class ImportRowNumbersTest extends FeatureTestBase
         parent::tearDown();
     }
 
-    private function command(): Command
+    private function command(): ImportRowNumbersTestCommand
     {
-        return new class () extends Command {
-            /** @var array<int, string> */
-            public array $lines = [];
-
-            /**
-             * @param mixed $string
-             * @param mixed $style
-             * @param mixed $verbosity
-             */
-            public function line($string, $style = null, $verbosity = null): void
-            {
-                $this->lines[] = strval($string);
-            }
-        };
+        return new ImportRowNumbersTestCommand();
     }
 
     private function message(int $line, string $text): string
@@ -166,5 +153,21 @@ class ImportRowNumbersTest extends FeatureTestBase
             self::$stops = false;
         }
         $this->assertContains(strval(exmtrans('command.import.stopped', '7', '4')), $command->lines, implode("\n", $command->lines));
+    }
+}
+
+class ImportRowNumbersTestCommand extends Command
+{
+    /** @var array<int, string> what it says */
+    public array $lines = [];
+
+    /**
+     * @param mixed $string
+     * @param mixed $style
+     * @param mixed $verbosity
+     */
+    public function line($string, $style = null, $verbosity = null): void
+    {
+        $this->lines[] = strval($string);
     }
 }
