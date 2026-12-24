@@ -1727,8 +1727,10 @@ return [
         'value_notice' => [
             'title' => 'Es posible que el plugin ":plugin" no encuentre los valores de algunas tablas',
             'code' => 'Código que puede leer o escribir los valores con su propio SQL o directamente desde el JSON: :places',
-            'tables' => 'Usa estas tablas, que guardan sus valores solo en columnas, y no declara que las admite. Pregunte a su autor si funciona con ellas: :tables',
-            'todo' => 'En una tabla que guarda sus valores solo en columnas (el valor predeterminado de las tablas nuevas desde la 8.0), ese código no encuentra nada. Una escritura con una expresión SQL, como increment(), se rechaza, también en una tabla convertida a columnas. El plugin puede usar getValue(), setValue(), findValue() o getQueryKey(). Consulte a su autor.',
+            'tables' => 'Tablas que usa este plugin y que guardan sus valores solo en columnas: :tables',
+            'todo' => 'En una tabla que guarda sus valores solo en columnas (el valor predeterminado de las tablas nuevas desde la 8.0), ese código no encuentra nada. Una escritura con una expresión DB::raw() se rechaza. Una escritura con SQL propio no cambia el valor que muestra Exment, aunque no dé ningún error. Ambas cosas ocurren también en una tabla convertida a columnas; en una tabla JSON funcionan como en la 7.3. El plugin puede usar getValue(), setValue(), findValue() o getQueryKey(). Consulte a su autor.',
+            'title_unread' => 'No se han podido comprobar algunos archivos del plugin «:plugin»',
+            'unread' => 'Archivos sin comprobar: :files. No se puede saber si contienen código que no encuentra los valores de algunas tablas. Este aviso no detiene el plugin. En caso de duda, consulte a su autor.',
         ],
         'database_ex' => [
             'header' => 'Base de datos externa',

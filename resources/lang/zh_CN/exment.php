@@ -1727,8 +1727,10 @@ return [
         'value_notice' => [
             'title' => '插件“:plugin”可能找不到部分表的值',
             'code' => '有代码可能用自己编写的 SQL 或直接从 JSON 读写值：:places',
-            'tables' => '它使用了只把值保存在列中的表，但没有声明支持。请向作者确认是否可以使用：:tables',
-            'todo' => '对于只把值保存在列中的表（8.0 起新表的默认方式），这种写法找不到值。用 increment() 等 SQL 表达式写入会被拒绝，已转换为列的表也一样。插件可以改用 getValue()、findValue() 或 getQueryKey()。请向插件的作者确认。',
+            'tables' => '此插件使用的、只把值保存在列中的表：:tables',
+            'todo' => '对于只把值保存在列中的表（8.0 起新表的默认方式），这种写法找不到值。用 DB::raw() 表达式写入会被拒绝。用自己编写的 SQL 写入时，即使不报错，画面上的值也不会改变。已转换为列的表也一样；JSON 表则与 7.3 相同。插件可以改用 getValue()、setValue()、findValue() 或 getQueryKey()。请向插件的作者确认。',
+            'title_unread' => '插件“:plugin”的部分文件未能检查',
+            'unread' => '未能检查的文件：:files。无法判断其中是否有找不到部分表的值的写法。此通知不会使插件停止。如有疑问，请向插件的作者确认。',
         ],
         'database_ex' => [
             'header' => '外部数据库',

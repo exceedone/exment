@@ -12,15 +12,19 @@ use Illuminate\Support\Facades\Storage;
  * nothing on a table whose JSON `value` keeps no copy of the single-valued columns: SQL written by hand
  * (whereRaw('json_extract(value, ...)'), DB::select('select value ...'), DB::update('update ... set value = ?')), a search
  * in the whole JSON (`where('value', 'like', ...)`), a write with an SQL expression. (`where('value->code', ...)` of the
- * query builder is translated: ValuePath; a `value` read with DB::table() is whole: WholeValueRead.)
+ * query builder is translated, and so is increment('value->count'): ValuePath; a `value` read with DB::table() is whole: WholeValueRead.)
  *
  * The files of the plugin are read, nothing of it runs:
- *  - when a plugin is installed or updated, and when its settings are saved: one warning on the page and in the log, with
- *    the files and lines found, and the tables it uses while its config.json does not say
- *    "storage_physical_only_ready": true;
+ *  - when a plugin is installed or updated, and when its settings are saved while it uses a table without the copy: one
+ *    warning on the page and in the log, with the files and lines found, and the tables without the copy it uses;
  *  - at the end of exment:update, for the plugins the site has: the lines of the command, and the log.
  *
- * Not found: SQL written over several lines when no line has both, SQL made of variables, `select *` and json_decode().
+ * Only a line that was found makes the warning. Files that were not read make a notice of their own, which says that it
+ * cannot be told. A plugin whose config.json does not say "storage_physical_only_ready": true, and nothing else, is not told
+ * of: most plugins read the values through the model and work as they are. One that says it is ready is not looked at.
+ *
+ * A write into `value` is found over several lines too (PluginSqlWrites). Not found: a read over several lines when no line has
+ * both, SQL made of variables, `select *` and json_decode().
  * It never stops anything, and no failure of it reaches the caller. Nothing is told while no table of the site can be in
  * typed columns (ConversionSwitch::pageReachable).
  */
@@ -35,11 +39,13 @@ final class PluginValueNotices
     public const MAX_READ = 4194304;
     /** exment:update: the seconds for the plugins of the site together. */
     private const SECONDS = 20.0;
+    /** A page that waits for the answer: the seconds for one plugin. */
+    private const SECONDS_ON_A_PAGE = 10.0;
 
     /** SQL functions on a JSON column (json_encode and json_decode are PHP) and the path operators. */
     private const SQL = '/\bjson_(?:extract|unquote|value|query|contains|contains_path|search|length|keys|set|remove|replace|insert|type|overlaps)\s*\(|->>?\s*\\\\?[\'"]\s*\$/i';
-    /** What the builder cannot write to a typed column. */
-    private const WRITE = '/->(?:increment|decrement)\s*\(\s*[\'"][\w.]*value->|->(?:upsert|insertUsing|insertOrIgnoreUsing)\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
+    /** What the builder cannot write to a typed column (increment() and decrement() of a number are written there). */
+    private const WRITE = '/->(?:upsert|insertUsing|insertOrIgnoreUsing)\s*\(.*[\'"]value[\'"]|[\'"]value->[^\'"]+[\'"]\s*=>\s*(?:\\\\?DB::raw|new\s+[\w\\\\]*Expression)\s*\(/';
 
     /** The whole JSON in SQL written by hand: a search in it, a read or a write of it. */
     private const WHOLE = '/where\w*\s*\(\s*[\'"][\w.]*(?<!\w)value[\'"]\s*,\s*[\'"](?:not\s+)?like\b|\bDB::(?:connection\([^)]*\)->)?(?:select|selectOne|scalar|update|insert|statement|affectingStatement|unprepared)\s*\([^;]*(?<![\w>$])value\b|(?<![\w>$])value`?\s+(?:not\s+)?like\b/i';
@@ -186,27 +192,35 @@ final class PluginValueNotices
     }
 
     /**
-     * The warning of a plugin that was installed, updated or given its tables: null when there is nothing to tell (it
-     * says it is ready, or nothing was found and it uses no table without the copy).
+     * What is told of a plugin, the title in the first line: null when there is nothing to tell (it says it is ready, or no
+     * line was found and every file was read).
      *
      * @param array<int, string> $places scan()
+     * @param array<string, string> $unread scan(): the files that were not looked at
      */
-    public static function textOf(Plugin $plugin, array $places): ?string
+    public static function textOf(Plugin $plugin, array $places, array $unread = []): ?string
     {
-        if (PhysicalOnlyPlugins::isReady((array)($plugin->options ?? []))) {
+        if (PhysicalOnlyPlugins::isReady((array)($plugin->options ?? [])) || (count($places) === 0 && count($unread) === 0)) {
             return null;
         }
+        $listed = fn (array $names): string => implode(', ', array_slice($names, 0, self::MAX_PLACES)) . (count($names) > self::MAX_PLACES ? ', …' : '');
+        $name = strval($plugin->plugin_view_name ?: $plugin->plugin_name);
         $texts = [];
         if (count($places) > 0) {
-            $listed = implode(', ', array_slice($places, 0, self::MAX_PLACES)) . (count($places) > self::MAX_PLACES ? ', …' : '');
-            $texts[] = strval(exmtrans('plugin.value_notice.code', ['places' => $listed]));
-            $texts[] = strval(exmtrans('plugin.value_notice.todo'));
+            $texts[] = exmtrans('plugin.value_notice.title', ['plugin' => $name]);
+            $texts[] = exmtrans('plugin.value_notice.code', ['places' => $listed($places)]);
+            $texts[] = exmtrans('plugin.value_notice.todo');
+            $tables = static::tablesOf($plugin);
+            if (count($tables) > 0) {
+                $texts[] = exmtrans('plugin.value_notice.tables', ['tables' => implode(', ', $tables)]);
+            }
+        } else {
+            $texts[] = exmtrans('plugin.value_notice.title_unread', ['plugin' => $name]);
         }
-        $tables = static::tablesOf($plugin);
-        if (count($tables) > 0) {
-            $texts[] = strval(exmtrans('plugin.value_notice.tables', ['tables' => implode(', ', $tables)]));
+        if (count($unread) > 0) {
+            $texts[] = exmtrans('plugin.value_notice.unread', ['files' => $listed(array_keys($unread))]);
         }
-        return count($texts) === 0 ? null : implode("\n", $texts);
+        return implode("\n", array_map('strval', $texts));
     }
 
     /**
@@ -226,28 +240,69 @@ final class PluginValueNotices
     }
 
     /**
-     * Warn on the page of what textOf() says of a plugin (and keep it in the log).
+     * Tell on the page what textOf() says of a plugin (and keep it in the log).
      *
-     * @param string|null $folder the files of the plugin to look at, null: only its tables
+     * @param string|null $folder the files of the plugin to look at; null: its files on this server, when it uses a table
+     *        without the copy (its settings were saved)
      */
     public static function warn(Plugin $plugin, ?string $folder): void
     {
         try {
-            if (!ConversionSwitch::pageReachable(ConversionSwitch::availability())) {
+            if (!ConversionSwitch::pageReachable(ConversionSwitch::availability()) || ($folder === null && count(static::tablesOf($plugin)) === 0)) {
                 return;
             }
-            $text = static::textOf($plugin, $folder === null ? [] : static::scan($folder));
+            $unread = [];
+            $places = static::places($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), microtime(true) + self::SECONDS_ON_A_PAGE, $unread);
+            $text = static::textOf($plugin, $places, $unread);
             if ($text === null) {
                 return;
             }
-            $title = strval(exmtrans('plugin.value_notice.title', ['plugin' => strval($plugin->plugin_view_name ?: $plugin->plugin_name)]));
-            \Log::warning('[Exment] ' . $title . ' ' . $text);
+            static::log($text, $places);
             if (!app()->runningInConsole() || app()->runningUnitTests()) {
-                admin_warning($title, admin_html_message(implode('<br />', array_map('esc_html', explode("\n", $text)))));
+                [$title, $lines] = explode("\n", $text, 2);
+                $message = admin_html_message(implode('<br />', array_map('esc_html', explode("\n", $lines))));
+                count($places) > 0 ? admin_warning($title, $message) : admin_info($title, $message);
             }
         } catch (\Throwable $ex) {
             \Log::warning('[Exment] the check of the plugin ' . strval($plugin->plugin_name) . ' did not run: ' . $ex->getMessage());
         }
+    }
+
+    /**
+     * scan() without the lines about tables of the plugin itself, and the SQL writes over several lines (PluginSqlWrites).
+     *
+     * @param float|null $until the time (microtime) to stop at, null: none
+     * @param array<string, string> $unread the files that were not looked at, and why
+     * @return array<int, string> "file:line", in the order of the files
+     */
+    public static function places(string $folder, ?float $until = null, array &$unread = []): array
+    {
+        $places = [];
+        $other = [];
+        foreach (static::scan($folder, $until, $unread) as $place) {
+            [$name, $line] = [substr($place, 0, intval(strrpos($place, ':'))), intval(substr($place, intval(strrpos($place, ':')) + 1))];
+            if (!isset($other[$name])) {
+                $source = strval(@file_get_contents($folder . '/' . $name));
+                // the tables of the plugin itself; a large file is not split into tokens
+                $other[$name] = strlen($source) > self::MAX_BYTES ? [] : PluginSqlWrites::ofOtherTables($source);
+            }
+            if (!in_array($line, $other[$name], true)) {
+                $places[] = $place;
+            }
+        }
+        $places = array_unique(array_merge($places, PluginSqlWrites::in($folder, $until, $unread)));
+        natcasesort($places);
+        return array_values($places);
+    }
+
+    /**
+     * A warning when lines were found, else (files that were not read) an information.
+     *
+     * @param array<int, string> $places
+     */
+    private static function log(string $text, array $places): void
+    {
+        \Log::log(count($places) > 0 ? 'warning' : 'info', '[Exment] ' . $text);
     }
 
     /**
@@ -273,10 +328,11 @@ final class PluginValueNotices
                 if (PhysicalOnlyPlugins::isReady((array)($plugin->options ?? []))) {
                     continue;
                 }
-                $text = static::textOf($plugin, static::scan($disk->path($plugin->getPath()), $until));
+                $unread = [];
+                $places = static::places($disk->path($plugin->getPath()), $until, $unread);
+                $text = static::textOf($plugin, $places, $unread);
                 if ($text !== null) {
-                    $text = strval(exmtrans('plugin.value_notice.title', ['plugin' => strval($plugin->plugin_view_name ?: $plugin->plugin_name)])) . "\n" . $text;
-                    \Log::warning('[Exment] ' . $text);
+                    static::log($text, $places);
                     $texts[] = $text;
                 }
             } catch (\Throwable $ex) {

@@ -1727,8 +1727,10 @@ return [
         'value_notice' => [
             'title' => 'Plugin ":plugin" có thể không tìm thấy giá trị của một số bảng',
             'code' => 'Có mã có thể đọc hoặc ghi giá trị bằng SQL tự viết hoặc đọc thẳng từ JSON: :places',
-            'tables' => 'Plugin dùng các bảng chỉ lưu giá trị trong cột nhưng chưa khai báo là có hỗ trợ. Hãy hỏi tác giả xem plugin có dùng được với các bảng này không: :tables',
-            'todo' => 'Với bảng chỉ lưu giá trị trong cột (mặc định của bảng mới từ 8.0), cách viết này không tìm thấy giá trị. Việc ghi bằng biểu thức SQL như increment() sẽ bị từ chối, kể cả với bảng đã chuyển sang cột. Plugin có thể dùng getValue(), setValue(), findValue() hoặc getQueryKey(). Hãy hỏi tác giả của plugin.',
+            'tables' => 'Các bảng plugin này dùng và chỉ lưu giá trị trong cột: :tables',
+            'todo' => 'Với bảng chỉ lưu giá trị trong cột (mặc định của bảng mới từ 8.0), cách viết này không tìm thấy giá trị. Việc ghi bằng biểu thức DB::raw() sẽ bị từ chối. Việc ghi bằng SQL tự viết không làm thay đổi giá trị hiển thị trong Exment, dù không báo lỗi. Bảng đã chuyển sang cột cũng như vậy; với bảng JSON thì hoạt động như ở 7.3. Plugin có thể dùng getValue(), setValue(), findValue() hoặc getQueryKey(). Hãy hỏi tác giả của plugin.',
+            'title_unread' => 'Không kiểm tra được một số tệp của plugin ":plugin"',
+            'unread' => 'Các tệp không kiểm tra được: :files. Không thể biết trong đó có cách viết không tìm thấy giá trị của một số bảng hay không. Thông báo này không làm plugin ngừng chạy. Nếu cần, hãy hỏi tác giả của plugin.',
         ],
         'database_ex' => [
             'header' => 'Cơ sở dữ liệu bên ngoài',

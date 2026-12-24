@@ -1768,8 +1768,10 @@ return [
         'value_notice' => [
             'title' => 'The plugin ":plugin" may not find the values of some tables',
             'code' => 'Code that may read or write the values with its own SQL or from the JSON itself: :places',
-            'tables' => 'It uses these tables, which keep their values in columns only, and does not say that it supports them. Please ask its author whether it works with them: :tables',
-            'todo' => 'On a table that keeps its values in columns only (the default for new tables from 8.0), such code finds nothing. A write with an SQL expression, such as increment(), is refused, also on a table converted to columns. The plugin can use getValue(), setValue(), findValue() or getQueryKey() instead. Please ask its author.',
+            'tables' => 'Tables this plugin uses that keep their values in columns only: :tables',
+            'todo' => 'On a table that keeps its values in columns only (the default for new tables from 8.0), such code finds nothing. A write with a DB::raw() expression is refused. A write with SQL of its own does not change the value Exment shows, even when it gives no error. Both are the same on a table converted to columns; on a JSON table they work as in 7.3. The plugin can use getValue(), setValue(), findValue() or getQueryKey() instead. Please ask its author.',
+            'title_unread' => 'Some files of the plugin ":plugin" could not be checked',
+            'unread' => 'Files that could not be checked: :files. It cannot be told whether they have code that does not find the values of some tables. This notice does not stop the plugin. If in doubt, please ask its author.',
         ],
         'database_ex' => [
             'header' => 'External database',
