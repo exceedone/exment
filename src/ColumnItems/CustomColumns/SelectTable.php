@@ -790,6 +790,25 @@ class SelectTable extends CustomItem
      */
     public function getPureValue($label)
     {
+        $query = $this->getPureValueQuery($label);
+        if (is_null($query)) {
+            return null;
+        }
+
+        // get value
+        $ids = $query->pluck('id');
+        return is_nullorempty($ids) ? null : ($this->isMultipleEnabled() ? $ids->toArray() : $ids->first());
+    }
+
+    /**
+     * The query of the referenced records whose label matches $label, as getPureValue() looks for them (with the
+     * permission scope of the referenced table), or null when there is nothing to look for.
+     *
+     * @param string $label
+     * @return \Illuminate\Database\Eloquent\Builder<CustomValue>|null
+     */
+    protected function getPureValueQuery($label)
+    {
         $select_table = $this->custom_column->select_target_table ?? null;
         if (!isset($select_table)) {
             return null;
@@ -854,9 +873,34 @@ class SelectTable extends CustomItem
             return null;
         }
 
-        // get value
-        $ids = $query->pluck('id');
-        return is_nullorempty($ids) ? null : ($this->isMultipleEnabled() ? $ids->toArray() : $ids->first());
+        return $query;
+    }
+
+    /**
+     * The ids of all the referenced records whose label matches the searched word, as a sub query (the permission
+     * scope of the referenced table applies), for the free word search and the search of the list. getPureValue()
+     * gives one id only (the default of a form, an import): with it, the search found the records pointing to the
+     * first match only. Null: search as before (no word, a search through a relation, no match at all).
+     *
+     * @param string|null $q
+     * @param array<string, mixed> $options
+     * @return \Illuminate\Database\Eloquent\Builder<CustomValue>|null
+     */
+    protected function getSearchTargetIdsQuery($q, array $options = [])
+    {
+        if ($this->isMultipleEnabled() || is_nullorempty($q) || boolval($options['relation'] ?? false)) {
+            return null;
+        }
+        $query = $this->getPureValueQuery(strval($q));
+        if (is_null($query)) {
+            return null;
+        }
+        $query->select($query->getModel()->getQualifiedKeyName());
+        // no match: as before (the word against the stored value)
+        if (!(clone $query)->exists()) {
+            return null;
+        }
+        return $query;
     }
 
     // @phpstan-ignore-next-line
@@ -903,7 +947,12 @@ class SelectTable extends CustomItem
     public function getSearchQueries($mark, $value, $takeCount, $q, $options = [])
     {
         if (!$this->isMultipleEnabled()) {
-            return parent::getSearchQueries($mark, $value, $takeCount, $q, $options);
+            // all the referenced records that match, not only the first
+            $ids = $this->getSearchTargetIdsQuery($q, $options);
+            if (is_null($ids)) {
+                return parent::getSearchQueries($mark, $value, $takeCount, $q, $options);
+            }
+            return $this->searchQueriesForIds($ids, $takeCount);
         }
 
         // If multiple enabled,
@@ -913,6 +962,84 @@ class SelectTable extends CustomItem
         $query->take($takeCount)->select('id');
 
         return [$query];
+    }
+
+    /** a stored id as a save writes it: the text the ids of the referenced records are compared with */
+    protected const CANONICAL_ID = '^[1-9][0-9]*$';
+
+    /**
+     * The queries of the free word search for the records whose reference is one of $ids. Before, the stored value
+     * was compared with one id as a number (`= 1`: every row read, "1.0", "01" and "1abc" found as 1). Now:
+     * - a typed column (a number) is compared with the ids;
+     * - on MySQL and MariaDB the text of the index column is compared with the ids as texts (its index is used), and a
+     *   second query, on the values that are not written as a save writes an id (^[1-9][0-9]*$), compares them as
+     *   numbers, as before: what was found is still found;
+     * - elsewhere (SQL Server, a key that is no column of the table): as numbers, as before.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<CustomValue> $ids
+     * @return array<int, \Illuminate\Database\Eloquent\Builder<CustomValue>>
+     */
+    protected function searchQueriesForIds($ids, int $takeCount): array
+    {
+        $key = ColumnQueryKey::index($this->custom_column)->expression();
+        $make = function ($callback) use ($takeCount) {
+            $query = $this->custom_table->getValueQuery();
+            $callback($query);
+            return $query->select('id')->take($takeCount);
+        };
+        $text = KeyLookup::typeOf($this->custom_column, $key) === null ? $this->textIdOf($key, $ids) : null;
+        if (is_null($text)) {
+            return [$make(fn ($query) => $query->whereIn($key, $ids))];
+        }
+        $legacy = clone $ids;
+        return [
+            $make(fn ($query) => $query->whereIn($key, $ids->select(\DB::raw($text)))),
+            $make(fn ($query) => $query->whereRaw(\DB::getQueryGrammar()->wrap($key) . ' NOT REGEXP ?', [static::CANONICAL_ID])->whereIn($key, $legacy)),
+        ];
+    }
+
+    /**
+     * The id of the referenced table as a text in the character set and the collation of the column $key of the
+     * table (MySQL, MariaDB), so that its index is used; null when it is not known (SQL Server, no such column).
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<CustomValue> $ids
+     */
+    protected function textIdOf(string $key, $ids): ?string
+    {
+        $connection = \DB::connection();
+        if (!in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) || !preg_match('/^[A-Za-z0-9_]+$/', $key)) {
+            return null;
+        }
+        $table = getDBTableName($this->custom_table);
+        $info = System::requestSession('select_table_search_collation.' . $table . '.' . $key, function () use ($connection, $table, $key) {
+            return $connection->selectOne('SELECT CHARACTER_SET_NAME AS cs, COLLATION_NAME AS co FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?', [$table, $key]) ?? false;
+        });
+        if (!is_object($info) || !preg_match('/^[A-Za-z0-9_]+$/', strval($info->cs)) || !preg_match('/^[A-Za-z0-9_]+$/', strval($info->co))) {
+            return null;
+        }
+        $id = \DB::getQueryGrammar()->wrap($ids->getModel()->getQualifiedKeyName());
+        return "CAST($id AS CHAR CHARACTER SET {$info->cs}) COLLATE {$info->co}";
+    }
+
+    /**
+     * Set Search orWhere for free text search: all the referenced records that match, not only the first.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder<CustomValue> $query
+     * @param string $mark
+     * @param string $value
+     * @param string|null $q
+     * @return $this
+     */
+    public function setSearchOrWhere(&$query, $mark, $value, $q)
+    {
+        $ids = $this->getSearchTargetIdsQuery($q);
+        if (is_null($ids)) {
+            return parent::setSearchOrWhere($query, $mark, $value, $q);
+        }
+        // the search of the list puts every column in one condition with OR: no index is used there anyway, and the
+        // value is compared with the ids as numbers, as before ("1.0", "01" found)
+        $query->orWhereIn(ColumnQueryKey::index($this->custom_column)->expression(), $ids);
+        return $this;
     }
 
     public function isMultipleEnabled()
