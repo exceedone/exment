@@ -261,6 +261,29 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->assertTrue(PhysicalTextSearch::ready($this->column('choice', $table), true));
     }
 
+    /** MariaDB takes more columns than a full record has room for: the page of such a table with typed columns does not say that it stays JSON */
+    public function testATypedTableIsNotSaidToStayJson(): void
+    {
+        $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
+        $tables = array_map(fn ($mode) => $this->import($mode, [['choice', ColumnType::SELECT, self::CHOICES]]), [StorageMode::JSON => StorageMode::JSON, StorageMode::PHYSICAL => StorageMode::PHYSICAL]);
+        // the plan of a table over the limits
+        $this->app->bind(PhysicalSchemaManager::class, fn () => new class () extends PhysicalSchemaManager {
+            public function plan(CustomTable $table): \Exceedone\Exment\Services\Storage\PhysicalSchemaPlan
+            {
+                $plan = parent::plan($table);
+                $over = array_map(fn ($code) => ['code' => $code, 'message' => $code], ['too_many_columns', 'row_size_exceeded', 'inrow_size_exceeded']);
+                return new \Exceedone\Exment\Services\Storage\PhysicalSchemaPlan($plan->dbTableName(), $plan->columns(), array_merge($plan->blockers(), $over), $plan->warnings(), $plan->limits(), $plan->valueOriginal());
+            }
+        });
+        foreach ([StorageMode::JSON => true, StorageMode::PHYSICAL => false] as $mode => $says) {
+            $table = $this->fresh($tables[$mode]->table_name);
+            $page = strval($this->get(admin_url("storage_conversion/{$table->id}"))->assertOk()->getContent());
+            foreach (['too_many_columns', 'row_size_exceeded', 'inrow_size_exceeded'] as $code) {
+                $this->assertSame($says, str_contains($page, e(strval(exmtrans("storage_conversion.blocker_text.$code")))), "$mode $code");
+            }
+        }
+    }
+
     /** The page of the conversion of a 7.3 table with 20 searched choices says that it stays JSON, and that it can be used as before */
     public function testTheRefusedConversionSaysThatTheTableCanBeUsed(): void
     {
