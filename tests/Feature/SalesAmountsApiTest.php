@@ -5,13 +5,19 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Dashboard;
+use Exceedone\Exment\Model\DocumentIssuer;
+use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Document\DocumentLayouts;
+use Exceedone\Exment\Services\Document\DocumentPresets;
+use Exceedone\Exment\Services\Document\DocumentPrinter;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Tests\TestDefine;
 
 /**
  * The amounts of the lines of the sales documents and the totals of the documents, computed by
@@ -28,11 +34,15 @@ class SalesAmountsApiTest extends ApiTestBase
     /** @var mixed the setting of the features before the test */
     protected $features;
 
+    /** @var array<int, array<string, mixed>> the counters of the numbers before the test (a document made takes a number) */
+    protected array $sequences = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
         $this->removePack();
+        $this->sequences = \DB::table('document_number_sequences')->get()->map(fn ($row) => (array) $row)->all();
         $this->features = System::features();
         config(['exment.features_locked' => '']);
         Features::reset();
@@ -43,6 +53,11 @@ class SalesAmountsApiTest extends ApiTestBase
     protected function tearDown(): void
     {
         $this->removePack();
+        // the numbers as they were: the tests after this one count from their first number
+        \DB::table('document_number_sequences')->delete();
+        foreach ($this->sequences as $row) {
+            \DB::table('document_number_sequences')->insert($row);
+        }
         System::features($this->features);
         System::clearCache();
         Features::reset();
@@ -155,5 +170,65 @@ class SalesAmountsApiTest extends ApiTestBase
             'value' => ['item_name' => '保守', 'quantity' => 1, 'unit_price' => 11000, 'tax_rate' => '10']]);
         // 11,000 with the tax: 1,000 of it is the tax
         $this->assertSame(['subtotal' => 10000, 'tax' => 1000, 'total' => 11000], $this->invoice($invoice['id']));
+    }
+
+    /**
+     * The paper and the text of the mail, by the layouts Exment makes, have the amounts of the record.
+     */
+    public function testThePaperAndTheMailHaveTheAmountsOfTheRecord(): void
+    {
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        Features::save([DocumentLayouts::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        Features::reset();
+        $issuer = DocumentIssuer::findByCode(null) ?? DocumentLayouts::saveIssuer(['code' => 'default', 'name' => '株式会社サンプル']);
+        $layouts = [];
+        try {
+            foreach (DocumentPresets::createSalesPackDrafts() as $layout) {
+                $layouts[] = DocumentLayouts::activate($layout, \Exment::user());
+            }
+            $customer = CustomTable::getEloquent('sales_customer')->getValueModel();
+            $customer->setValue(['customer_name' => '株式会社お客様', 'customer_type' => 'customer'])->save();
+            $sets = [
+                'one line' => [[1, 11000, '10']],
+                'two rates and fractions' => [[3, 333, '10'], [1.5, 1001, '8'], [1, 105, '8'], [1, 500, '0']],
+                'a discount' => [[1, 11000, '10'], [1, -1001, '10'], [2, 555, '8']],
+            ];
+            foreach ([['sales_invoice', 'invoice_date', 'inclusive'], ['sales_invoice', 'invoice_date', 'exclusive'], ['sales_invoice', 'invoice_date', null],
+                ['sales_quote', 'quote_date', null], ['sales_order', 'order_date', null], ['sales_delivery', 'delivery_date', null]] as [$name, $date, $mode]) {
+                $layout = collect($layouts)->first(fn ($layout) => $layout->customTable()?->table_name === $name);
+                $this->assertNotNull($layout, $name);
+                foreach ($sets as $set => $lines) {
+                    $document = CustomTable::getEloquent($name)->getValueModel();
+                    $document->setValue(array_filter(['customer' => $customer->id, $date => '2026-12-01', 'quote_title' => $name === 'sales_quote' ? 'x' : null, 'price_mode' => $mode]))->save();
+                    foreach ($lines as [$quantity, $price, $rate]) {
+                        $line = CustomTable::getEloquent($name . '_detail')->getValueModel();
+                        $line->parent_type = $name;
+                        $line->parent_id = $document->id;
+                        $line->setValue(['item_name' => 'x', 'quantity' => $quantity, 'unit_price' => $price, 'tax_rate' => $rate])->save();
+                    }
+                    System::clearRequestSession();
+                    $document = CustomTable::getEloquent($name)->getValueModel($document->id);
+                    $yen = array_map(fn ($column) => '¥' . number_format(floatval($document->getValue($column))), ['subtotal', 'tax', 'total']);
+                    $message = "$name $mode: $set";
+                    $this->assertNotSame('¥0', $yen[2], $message);
+
+                    $words = array_map(fn ($word) => exmtrans('document_layout.presets.sum.' . $word), ['subtotal', 'tax', 'total']);
+                    $html = strval(preg_replace('/\s+/u', ' ', strip_tags(str_replace('<', ' <', DocumentPrinter::html($layout, $document)))));
+                    $rows = array_column(DocumentPrinter::summary($layout, $document)['rows'], 'value', 'label');
+                    foreach ($words as $index => $word) {
+                        $this->assertStringContainsString(" $word {$yen[$index]} ", $html, $message);
+                        $this->assertSame($yen[$index], $rows[$word] ?? null, $message);
+                    }
+                }
+            }
+        } finally {
+            foreach ($layouts as $layout) {
+                $layout->delete();
+            }
+            if ($issuer->wasRecentlyCreated) {
+                $issuer->delete();
+            }
+        }
     }
 }
