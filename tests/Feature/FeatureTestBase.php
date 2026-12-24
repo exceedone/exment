@@ -6,6 +6,7 @@ use ExmentAdminCore\Admin\Admin;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use Tests\TestCase;
+use Exceedone\Exment\Tests\Support\PhysicalOnlyMode;
 use Exceedone\Exment\Tests\TestTrait;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 
@@ -15,6 +16,7 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 abstract class FeatureTestBase extends TestCase
 {
     use TestTrait;
+    use PhysicalOnlyMode;
 
     /**
      * Boot the testing helper traits.

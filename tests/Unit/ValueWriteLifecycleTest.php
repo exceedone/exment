@@ -8,8 +8,10 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Support\DriverSql;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -26,6 +28,7 @@ use Illuminate\Support\Facades\Event;
  */
 class ValueWriteLifecycleTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
     use DriverSql;
 
@@ -56,7 +59,7 @@ class ValueWriteLifecycleTest extends UnitTestBase
     protected function record(): CustomValue
     {
         $id = \DB::table($this->db())->whereNull('deleted_at')->orderBy('id')->get()->first(function ($row) {
-            $v = json_decode($row->value, true);
+            $v = $this->stored(intval($row->id));
             return isset($v['text'], $v['index_text'], $v['odd_even']);
         })->id;
         $model = $this->table()->getValueModel($id);
@@ -69,7 +72,7 @@ class ValueWriteLifecycleTest extends UnitTestBase
      */
     protected function stored(int $id): array
     {
-        return json_decode(\DB::table($this->db())->where('id', $id)->value('value'), true);
+        return $this->storedValues($this->table(), $id);
     }
 
     /**
@@ -132,8 +135,10 @@ class ValueWriteLifecycleTest extends UnitTestBase
 
         $writes = $this->writes($log);
         $this->assertCount(1, $writes, 'one UPDATE');
-        $this->assertStringStartsWith('update ' . static::q($this->db()) . ' set ' . static::q('value') . ' = ?', $writes[0]['query']);
-        $this->assertSame(json_decode($writes[0]['bindings'][0], true), $after);
+        if (!ShadowlessQuery::appliesTo($this->table())) {
+            $this->assertStringStartsWith('update ' . static::q($this->db()) . ' set ' . static::q('value') . ' = ?', $writes[0]['query']);
+            $this->assertSame(json_decode($writes[0]['bindings'][0], true), $after);
+        }
         $this->assertSame(['saving', 'updating', 'updated', 'saved'], $events);
     }
 
@@ -221,7 +226,10 @@ class ValueWriteLifecycleTest extends UnitTestBase
             return $model->save();
         });
         // the yes/no column's saving() fills its default on create
-        $this->assertSame(['text' => 'w1 create', 'integer' => '2000', 'multiples_of_3' => 0], $this->stored($model->id));
+        // (on a table without the JSON copy the keys are in the order of the columns)
+        $stored = $this->stored($model->id);
+        ksort($stored);
+        $this->assertSame(['integer' => '2000', 'multiples_of_3' => 0, 'text' => 'w1 create'], $stored);
         $writes = $this->writes($log);
         $this->assertCount(1, $writes);
         $this->assertStringStartsWith('insert into ' . static::q($this->db()), $writes[0]['query']);
@@ -238,7 +246,8 @@ class ValueWriteLifecycleTest extends UnitTestBase
         [, , $events] = $this->observed($model, function () use ($model) {
             return $model->save();
         });
-        $this->assertSame(['text' => 'w1 raw', 'index_text' => null], $this->stored($model->id), 'no merge, null kept');
+        // a table without the JSON copy has no difference between a null and no value
+        $this->assertSame(ShadowlessQuery::appliesTo($this->table()) ? ['text' => 'w1 raw'] : ['text' => 'w1 raw', 'index_text' => null], $this->stored($model->id), 'no merge, null kept');
         $this->assertSame(['saving', 'updating', 'updated', 'saved'], $events);
     }
 

@@ -9,6 +9,7 @@ use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportParentLookup;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Support\DriverSql;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ImportParentLookupTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
     use DriverSql;
 
@@ -296,12 +298,12 @@ class ImportParentLookupTest extends UnitTestBase
             return [$out, $errors];
         };
         $idOf = function (string $text) use ($table) {
-            return $table->getValueModel()->where('value->text', $text)->first()->id;
+            return $table->getValueModel()->where($this->storedKey($table, 'text'), $text)->first()->id;
         };
 
         foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $login) {
             $this->be(LoginUser::find($login));
-            $visible = $table->getValueModel()->where('value->text', '5300')->exists();
+            $visible = $table->getValueModel()->where($this->storedKey($table, 'text'), '5300')->exists();
             foreach ([5300, '5300'] as $input) {
                 [$out, $errors] = $import($input);
                 if ($visible) {

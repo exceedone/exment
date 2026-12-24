@@ -26,6 +26,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Admin;
 use ExmentAdminCore\Admin\Form;
@@ -47,6 +48,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  */
 class KanbanFixTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     /** fixture table with a workflow whose action3 sends a record back to start */
@@ -580,9 +582,8 @@ class KanbanFixTest extends UnitTestBase
     {
         $table = CustomTable::getEloquent(static::WORKFLOW_TABLE);
         $record = $table->getValueModel()->query()->find(7);
-        $value = $record->value;
-        $value['text'] = 'R&D <b>';
-        \DB::table(getDBTableName($table))->where('id', 7)->update(['value' => json_encode($value)]);
+        $this->assertNotNull($record);
+        $this->writeStoredValues($table, 7, ['text' => 'R&D <b>']);
 
         $view = $this->createKanbanView(static::WORKFLOW_TABLE, ['kanban_source' => KanbanGrid::SOURCE_WORKFLOW], [
             ['column' => 'text'],
@@ -1233,8 +1234,7 @@ class KanbanFixTest extends UnitTestBase
      */
     protected function storedValue(CustomTable $table, int $id, string $column_name)
     {
-        $value = \DB::table(getDBTableName($table))->where('id', $id)->value('value');
-        return array_get(json_decode(strval($value), true) ?? [], $column_name);
+        return array_get($this->storedValues($table, $id), $column_name);
     }
 
     /**
