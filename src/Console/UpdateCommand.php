@@ -187,6 +187,15 @@ class UpdateCommand extends Command
             // not told
         }
 
+        // the plugins of the site whose own SQL may find no value on a table in typed columns only: told, nothing is changed
+        try {
+            foreach (\Exceedone\Exment\Services\Storage\PluginValueNotices::ofTheSite() as $text) {
+                $this->warn($text);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the plugins were not looked at (' . $e->getMessage() . ')');
+        }
+
         // tables with typed columns made by a release candidate: the column their long texts are sorted by
         try {
             $this->tellTablesToReindex(app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeSortColumnsOnUpdate());
