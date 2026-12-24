@@ -51,6 +51,15 @@ class RelationTableJoinQueryTest extends UnitTestBase
         return static::sqlServer() ? "COALESCE(TRY_CAST($mysqlExpr AS bigint), CASE WHEN $number = FLOOR($number) THEN TRY_CAST($number AS bigint) END)" : $mysqlExpr;
     }
 
+    /** The children of a summary are grouped by the number in the text of the reference ("02" is 2); a typed column has it. */
+    protected function byNumber(CustomColumn $pivot, string $mysqlExpr): string
+    {
+        if (PhysicalQueryRouting::keyFor($pivot, CustomColumn::QUERY_PURPOSE_GENERAL) !== null) {
+            return $mysqlExpr;
+        }
+        return static::sqlServer() ? static::tc($mysqlExpr) : "($mysqlExpr + 0)";
+    }
+
     /** ON clause of a multi-value join: MySQL FIND_IN_SET, SQL Server element-wise text compare over STRING_SPLIT. */
     protected static function multiOn(string $baseColumn, string $jsonExpr): string
     {
@@ -221,12 +230,14 @@ class RelationTableJoinQueryTest extends UnitTestBase
         $rt = $this->relationTable($this->child(), $this->parent(), SearchType::SUMMARY_SELECT_TABLE, true);
         $a = $rt->tableUniqueName;
         $k = $this->idx($this->pivot());
+        $n = $this->byNumber($this->pivot(), "`{$a}`.`{$k}`");
+        $as = $n === "`{$a}`.`{$k}`" ? '' : " AS `{$k}`";
 
         $query = $this->parent()->getValueQuery()->select("$p.id");
         $rt->setSummaryChildJoin($query, ['parent_table' => $this->parent(), 'child_table' => $this->child(), 'custom_column' => $this->pivot(), 'leftJoin' => true]);
 
         $this->assertSame(
-            static::sql("select `{$p}`.`id` from `{$p}` left join (select `{$a}`.`{$k}` from `{$c}` as `{$a}` where `{$a}`.`deleted_at` is null group by `{$a}`.`{$k}`) as `{$a}` on `{$p}`.`id` = " . static::tc("`{$a}`.`{$k}`") . " where `{$p}`.`deleted_at` is null"),
+            static::sql("select `{$p}`.`id` from `{$p}` left join (select {$n}{$as} from `{$c}` as `{$a}` where `{$a}`.`deleted_at` is null group by {$n}) as `{$a}` on `{$p}`.`id` = `{$a}`.`{$k}` where `{$p}`.`deleted_at` is null"),
             $query->toSql()
         );
         $this->assertSame([], $query->getBindings());
@@ -242,6 +253,8 @@ class RelationTableJoinQueryTest extends UnitTestBase
         $pivot = $this->countingPivot('parent_select_table', false);
         $j = "json_unquote(json_extract(`{$a}`.`value`, '$.\"parent_select_table\"'))";
         $k = $this->idx($pivot);
+        $n = $this->byNumber($pivot, $j);
+        $as = $n === $j ? 'as' : 'AS';
 
         $query = $this->parent()->getValueQuery()->select("$p.id");
         $rt->setSummaryChildJoinSelectTable($query, $this->parent(), $pivot, true);
@@ -250,7 +263,7 @@ class RelationTableJoinQueryTest extends UnitTestBase
         // outer ON reads that name. Before: `... (select {$j} from ...) as a on p.id = {$j}` -
         // "Unknown column 'a.value' in 'on clause'" when run (baseline 5d4ddd4bb, V5JoinIssuesTest).
         $this->assertSame(
-            static::sql("select `{$p}`.`id` from `{$p}` left join (select {$j} as `{$k}` from `{$c}` as `{$a}` where `{$a}`.`deleted_at` is null group by {$j}) as `{$a}` on `{$p}`.`id` = " . static::tc("`{$a}`.`{$k}`") . " where `{$p}`.`deleted_at` is null"),
+            static::sql("select `{$p}`.`id` from `{$p}` left join (select {$n} {$as} `{$k}` from `{$c}` as `{$a}` where `{$a}`.`deleted_at` is null group by {$n}) as `{$a}` on `{$p}`.`id` = `{$a}`.`{$k}` where `{$p}`.`deleted_at` is null"),
             $query->toSql()
         );
         $this->assertSame(0, $pivot->alterCount);

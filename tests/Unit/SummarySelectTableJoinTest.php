@@ -162,11 +162,11 @@ class SummarySelectTableJoinTest extends UnitTestBase
         if (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
             return; // the SQL text asserted below is the MySQL / MariaDB grammar (json_unquote / json_extract)
         }
-        // left join kept; the JSON value is exposed under the index column name, grouped by the JSON value
+        // left join kept; the JSON value is exposed under the index column name, grouped by its number ("02" is 2)
         $a = $this->relationTable()->tableUniqueName;
         $k = 'column_' . $this->jsonPivot()->suuid;
         $j = "json_unquote(json_extract(`$a`.`value`, '$.\"parent_select_table\"'))";
-        $this->assertStringContainsString("left join (select $j as `$k`, COUNT(`$a`.`id`) AS `cnt` from `" . getDBTableName($this->child()) . "` as `$a` where `$a`.`deleted_at` is null group by $j) as `$a` on `" . getDBTableName($this->parent()) . "`.`id` = `$a`.`$k`", $byJson['sql']);
+        $this->assertStringContainsString("left join (select ($j + 0) AS `$k`, COUNT(`$a`.`id`) AS `cnt` from `" . getDBTableName($this->child()) . "` as `$a` where `$a`.`deleted_at` is null group by ($j + 0)) as `$a` on `" . getDBTableName($this->parent()) . "`.`id` = `$a`.`$k`", $byJson['sql']);
     }
 
     public function testRestrictedUserSeesTheSameAggregatesOnItsVisibleParents(): void

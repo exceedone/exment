@@ -292,6 +292,66 @@ class StorageReferenceNumberTest extends ApiTestBase
         }
     }
 
+    /**
+     * A summary of the referenced table with a number of its own and the numbers of the records that refer to it: the ones
+     * written "2", "02" and "2.0" are the records of 2, and the numbers of 2 are counted once. "1.5", "abc" and an empty
+     * reference are of no record.
+     */
+    #[DataProvider('kinds')]
+    public function testTheSummaryOfTheReferencedTable(string $kind): void
+    {
+        $target = $this->makeTable($kind, 'hyb_rnt_', [['title', ColumnType::TEXT, []], ['weight', ColumnType::INTEGER, []]]);
+        $ids = [];
+        foreach ([100, 200, 300] as $weight) {
+            $model = $target->getValueModel();
+            $model->setValue(['title' => "name $weight", 'weight' => $weight])->save();
+            $ids[] = strval($model->id);
+        }
+        $to = ['select_target_table_name' => $target->table_name];
+        $table = $this->makeTable($kind, 'hyb_rnf_', [
+            ['title', ColumnType::TEXT, []],
+            ['amount', ColumnType::INTEGER, []],
+            ['ref', ColumnType::SELECT_TABLE, ['index_enabled' => '1'] + $to],
+            ['plain', ColumnType::SELECT_TABLE, $to],
+        ]);
+        foreach ([$ids[1], "0$ids[1]", "$ids[1].0", $ids[2], $ids[1], "$ids[0].5", 'abc', ''] as $i => $value) {
+            $model = $table->getValueModel();
+            $model->setValue(['title' => 'a', 'amount' => 2 ** $i])->save();
+            if ($value !== '') {
+                $this->written($kind, $table, intval($model->id), 'ref', $value);
+                $this->written($kind, $table, intval($model->id), 'plain', $value);
+            }
+        }
+        $table = $this->fresh($table->table_name);
+        foreach (['ref', 'plain'] as $name) {
+            $of = ['reference_table' => $table->table_name, 'reference_column' => $name, 'is_refer' => true, 'column_name' => 'amount'];
+            $data = $this->getCustomViewData([
+                'target_table_name' => $target->table_name,
+                'column_settings' => [['column_name' => 'title']],
+                'summary_settings' => [
+                    ['column_name' => 'weight', 'summary_condition' => SummaryCondition::SUM],
+                    $of + ['summary_condition' => SummaryCondition::SUM],
+                    $of + ['summary_condition' => SummaryCondition::COUNT],
+                    $of + ['summary_condition' => SummaryCondition::MIN],
+                    $of + ['summary_condition' => SummaryCondition::MAX],
+                ],
+            ], ViewKindType::AGGREGATE);
+            $found = [];
+            foreach ($data as $row) {
+                $values = array_values(array_filter($row->getAttributes(), fn ($key) => str_starts_with(strval($key), 'ckey_'), ARRAY_FILTER_USE_KEY));
+                $title = array_shift($values);
+                $found[strval($title)] = array_map('floatval', $values);
+            }
+            ksort($found);
+            // 1 + 2 + 4 + 16 of the second, 8 of the third
+            $this->assertSame([
+                'name 100' => [100.0, 0.0, 0.0, 0.0, 0.0],
+                'name 200' => [200.0, 23.0, 4.0, 1.0, 16.0],
+                'name 300' => [300.0, 8.0, 1.0, 8.0, 8.0],
+            ], $found, $name);
+        }
+    }
+
     /** The edit page of a record with "1.0" has its record selected, one with "1.5" or a text has none; also when the choices are too many to be listed. */
     #[DataProvider('kinds')]
     public function testTheEditPage(string $kind): void
