@@ -317,6 +317,18 @@ final class StorageCellRepair
      */
     private static function shownFromJson(CustomTable $table, array $raw, string $name, array $json)
     {
+        return (PublicValueResolver::publicOfStored($table, static::rowFromJson($table, $raw, $name, $json)) ?? [])[$name] ?? null;
+    }
+
+    /**
+     * A stored row with the typed column and the value_original entry of one column as they are written from this JSON.
+     *
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $json
+     * @return array<string, mixed>
+     */
+    public static function rowFromJson(CustomTable $table, array $raw, string $name, array $json): array
+    {
         $column = static::column($table, $name);
         $projection = Projection::ofColumn($column, $json);
         $pcol = PhysicalNaming::stagingColumn($column);
@@ -328,7 +340,7 @@ final class StorageCellRepair
             unset($original[$name]);
         }
         $raw[PhysicalNaming::VALUE_ORIGINAL] = Projection::encodeObject($original);
-        return (PublicValueResolver::publicOfStored($table, $raw) ?? [])[$name] ?? null;
+        return $raw;
     }
 
     /**

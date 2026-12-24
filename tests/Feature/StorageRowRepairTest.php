@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
+use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\StorageCellRepair;
 use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -204,6 +205,64 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->assertSame($before, $this->stored($name));
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed', '--empty-json-values' => true])[0]);
         $this->assertEquals([null, [8, null]], [$this->shown($name, 1), $this->history($name, 1)]);
+    }
+
+    /**
+     * --take=typed looks once more at what the record shows. value_original keeps a null that is not written any more: the
+     * repair would write the cell again without it. The look says the same as the repair.
+     */
+    public function testTypedIsPutBackWhenTheShownValueWouldChange(): void
+    {
+        $name = $this->filled('copy', 2);
+        $db = getDBTableName($this->fresh($name));
+        DB::table($db)->where('id', 1)->update(['value_original' => '{"qty":null}']);
+        foreach ([1, 2] as $id) {
+            $this->writeAround($name, $id, '{"qty":8}');
+        }
+        $before = $this->stored($name);
+        $said = $this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']);
+        $typed = ['--take' => 'typed', '--empty-json-values' => true];
+        [$code, $output] = $this->repair($name, '1,2', $typed + ['--dry-run' => true]);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString($said, $output);
+        $this->assertStringNotContainsString($this->say('repair_shown_changes', ['id' => 2, 'columns' => 'qty']), $output);
+        $this->assertSame($before, $this->stored($name));
+        [$code, $output] = $this->repair($name, '1,2', $typed);
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString($said, $output);
+        $this->assertStringContainsString($this->say('repair_done', ['count' => 1, 'refused' => 1]), $output);
+        $after = $this->stored($name);
+        $this->assertSame($before[0][0], $after[0][0], 'as it was, also its JSON');
+        $this->assertSame($before[1] + 1, $after[1], 'only the other record has a new entry in the history');
+        // the way out that is said
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
+        $this->assertEquals(8, $this->shown($name, 1));
+    }
+
+    /** Something of the database changes the typed column while the record is repaired (a trigger): put back and said. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testTypedIsPutBackWhenTheDatabaseChangesTheShownValue(string $kind): void
+    {
+        $name = $this->filled($kind, 1);
+        $this->writeAround($name, 1, '{"qty":8}');
+        $table = $this->fresh($name);
+        $db = getDBTableName($table);
+        $pcol = PublicValueResolver::typedColumns($table)['qty']['pcol'];
+        $before = $this->stored($name);
+        DB::unprepared("create trigger `zz_{$name}` before update on `$db` for each row set new.`$pcol` = 99");
+        try {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
+        } finally {
+            DB::unprepared("drop trigger if exists `zz_{$name}`");
+        }
+        $this->assertSame(1, $code, $output);
+        $this->assertStringContainsString($this->say('repair_done', ['count' => 0, 'refused' => 1]), $output);
+        if ($kind === 'only') { // with the copy the JSON differs again, which is said first
+            $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']), $output);
+        }
+        $this->assertSame($before, $this->stored($name));
+        $this->assertEquals(10, $this->shown($name, 1));
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
     }
 
     /** A table without a history: the values that go are in a file. */

@@ -597,7 +597,7 @@ class StorageCleanCommand extends Command
         $erased = [];
         $encrypted = \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table);
         $refused = 0;
-        StorageRowRepair::find($table, $ids, function (int $id, array $cells) use (&$found, &$erased, &$refused, $look, $take, $table, $say, $encrypted) {
+        StorageRowRepair::find($table, $ids, function (int $id, array $cells, array $raw) use (&$found, &$erased, &$refused, $look, $take, $table, $say, $encrypted) {
             foreach ($cells as $name => $cell) {
                 if (count($found) < self::LISTED_CELLS) {
                     $hidden = in_array($name, $encrypted, true);
@@ -613,6 +613,9 @@ class StorageCleanCommand extends Command
                 $this->line('  ' . $say('repair_calculated', ['id' => $id, 'column' => $name, 'shown' => StorageCellRepair::shown($cell['shown'], false), 'new' => StorageCellRepair::shown($cell['json'], false)]));
             }
             $refusal = $look ? ($taken['refusal'] ?? null) : null;
+            if ($look && $take === StorageCellRepair::TAKE_TYPED) {
+                $refusal = StorageRowRepair::refusalOfTyped($table, $id, $raw, $cells);
+            }
             if ($refusal !== null && $refused++ < self::LISTED_CELLS) {
                 $this->error('  ' . $refusal);
             }

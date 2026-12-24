@@ -8309,6 +8309,7 @@ IP 地址: :ip
         'repair_failed' => 'ID 为 :id 的数据未修复，该数据没有任何更改：发生了错误（:error）。请查看日志。',
         'repair_plugin' => '插件 :plugin 使用自己编写的 SQL 写入值（:places）。如果它写入此表，在修正该插件之前，数据会再次出现差异。请向插件的作者确认。',
         'repair_refused' => 'ID 为 :id 的数据未修复，该数据没有任何更改：:columns 的值未通过保存时的检查。:why 请使用 --take=typed 保留画面上显示的值，然后在画面上输入正确的值。',
+        'repair_shown_changes' => 'ID 为 :id 的数据未修复，该数据没有任何更改：如果使用 --take=typed 修复，画面上显示的值（:columns）会发生变化。请使用 --take=json，然后在画面上确认该值并输入正确的值。',
         'repair_whole_table' => '使用 --repair 而不加 --rows 时，会修复整个表，然后移除整个表的 JSON 副本。只修复部分数据时，请加上 --rows=<ID,ID,...>。',
         'clean_before' => '将改写以下表的 JSON 副本：:tables。在此之前，请备份数据库，并停止导入、自制脚本和队列工作进程。仍按当前表结构运行的进程可能会把值清空。',
         'clean_before_ask' => '是否已备份，并已停止导入、自制脚本和队列工作进程？',

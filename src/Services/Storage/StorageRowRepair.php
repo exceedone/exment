@@ -17,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * and refuses to save such a record. Every state that shows the typed columns is taken, also the tables without the JSON
  * copy (cleaned); the state of the table and its other records stay as they are.
  *
- *  - typed: what Exment shows stays, the value in the JSON goes;
+ *  - typed: what Exment shows stays, the value in the JSON goes (looked at once more after it: a record that would show
+ *    another value is put back);
  *  - json: the value in the JSON is saved as a user would save it (the same checks, and the calculated columns
  *    that read it are worked out again, as the form does). A value the checks refuse, or a calculated column that cannot be
  *    worked out here, changes nothing at all.
@@ -69,7 +70,8 @@ final class StorageRowRepair
      * Goes through the records that have such a value, in the order of their ids. Nothing is locked or changed.
      *
      * @param array<int, int>|null $ids only these records, null: all of the table (the deleted ones too)
-     * @param \Closure(int, array<string, array{json: mixed, shown: mixed, same: bool}>): void $each
+     * @param \Closure(int, array<string, array{json: mixed, shown: mixed, same: bool}>, array<string, mixed>): void $each with
+     *        the stored row
      */
     public static function find(CustomTable $table, ?array $ids, \Closure $each): void
     {
@@ -83,7 +85,7 @@ final class StorageRowRepair
             foreach (count($with) > 0 ? DB::table($db)->whereIn('id', $with)->orderBy('id')->get($select) : [] as $row) {
                 $cells = static::cells($table, $state, (array)$row);
                 if (count($cells) > 0) {
-                    $each((int)$row->id, $cells);
+                    $each((int)$row->id, $cells, (array)$row);
                 }
             }
         };
@@ -95,6 +97,42 @@ final class StorageRowRepair
         foreach (array_chunk($ids, 1000) as $chunk) {
             $look(DB::table($db)->whereIn('id', $chunk)->orderBy('id')->get(['id', 'value']));
         }
+    }
+
+    /**
+     * Why --take=typed leaves a record as it is, in words: with the keys taken out of its JSON it would show another value.
+     * Null: it shows the same. Worked out from the stored row, nothing is written.
+     *
+     * @param array<string, mixed> $raw the stored row
+     * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells cells()
+     */
+    public static function refusalOfTyped(CustomTable $table, int $id, array $raw, array $cells): ?string
+    {
+        $state = TableStorage::fresh($table)->state();
+        $names = array_map('strval', array_keys($cells));
+        $json = static::jsonAfter($table, $state, $raw, $names);
+        $after = array_merge($raw, ['value' => Projection::encodeObject($json)]);
+        foreach ($state === StorageState::PHYSICAL_READ ? $names : [] as $name) {
+            $after = StorageCellRepair::rowFromJson($table, $after, $name, $json);
+        }
+        return static::shownChanged($table, $id, $raw, $after);
+    }
+
+    /**
+     * The same comparison as the repair of a table (StorageCellRepair::repair).
+     *
+     * @param array<string, mixed> $before the stored row
+     * @param array<string, mixed> $after
+     */
+    private static function shownChanged(CustomTable $table, int $id, array $before, array $after): ?string
+    {
+        $before = PublicValueResolver::publicOfStored($table, $before) ?? [];
+        $after = PublicValueResolver::publicOfStored($table, $after) ?? [];
+        if (ShadowCopyRunner::samePublic($before, $after)) {
+            return null;
+        }
+        $names = array_filter(array_keys($before + $after), fn ($name) => !ShadowCopyRunner::samePublic(array_intersect_key($before, [$name => 1]), array_intersect_key($after, [$name => 1])));
+        return strval(exmtrans('storage_conversion.repair_shown_changes', ['id' => $id, 'columns' => implode(', ', $names)]));
     }
 
     /**
@@ -292,6 +330,10 @@ final class StorageRowRepair
             if ($after === null || count(static::cells($table, $storage->state(), (array)$after)) > 0) {
                 throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'value'])), ['table' => $table->table_name, 'id' => $id]);
             }
+            $refusal = $take === StorageCellRepair::TAKE_TYPED ? static::shownChanged($table, $id, (array)$row, (array)$after) : null;
+            if ($refusal !== null) {
+                throw new StorageConversionException($refusal, ['table' => $table->table_name, 'id' => $id]);
+            }
             if ($take === StorageCellRepair::TAKE_JSON) {
                 // a value that a save sets itself
                 $now = PublicValueResolver::copyOfStored($table, (array)$after);
@@ -336,15 +378,16 @@ final class StorageRowRepair
     }
 
     /**
-     * The keys of these columns in the JSON become the copy of what Exment shows; where the table keeps no copy they go.
+     * The JSON of a row whose keys of these columns are the copy of what Exment shows; where the table keeps no copy, without them.
      *
-     * @param \stdClass $row the row as it is locked
+     * @param array<string, mixed> $raw the stored row
      * @param array<int, string> $names
+     * @return array<string, mixed>
      */
-    private static function dropFromJson(CustomTable $table, string $state, string $db, \stdClass $row, array $names): void
+    private static function jsonAfter(CustomTable $table, string $state, array $raw, array $names): array
     {
-        $json = Projection::decode($row->value) ?? [];
-        $copy = in_array($state, [StorageState::CLEANED, StorageState::CLEANING], true) ? [] : PublicValueResolver::copyOfStored($table, (array)$row);
+        $json = Projection::decode($raw['value'] ?? null) ?? [];
+        $copy = in_array($state, [StorageState::CLEANED, StorageState::CLEANING], true) ? [] : PublicValueResolver::copyOfStored($table, $raw);
         foreach ($names as $name) {
             if (array_key_exists($name, $copy)) {
                 $json[$name] = $copy[$name];
@@ -352,6 +395,16 @@ final class StorageRowRepair
                 unset($json[$name]);
             }
         }
+        return $json;
+    }
+
+    /**
+     * @param \stdClass $row the row as it is locked
+     * @param array<int, string> $names
+     */
+    private static function dropFromJson(CustomTable $table, string $state, string $db, \stdClass $row, array $names): void
+    {
+        $json = static::jsonAfter($table, $state, (array)$row, $names);
         // the JSON itself, not the typed column its keys are read from
         ValuePath::asItIs(fn () => DB::table($db)->where('id', $row->id)->update(['value' => Projection::encodeObject($json)]));
         if ($state === StorageState::PHYSICAL_READ) {
