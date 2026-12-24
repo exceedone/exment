@@ -92,6 +92,21 @@ class AutomationEngineTest extends UnitTestBase
         $this->assertSame('200 / 42 / x', Template::render('${prev:status} / ${action.1:id} / ${action.1:table}', $context, false));
         $this->assertSame('[]', Template::render('[${value:no_such}${action.9:id}]', $context, false), 'a value not known is empty');
         $this->assertSame('${unknown:x}', Template::render('${unknown:x}', $context, false), 'not a placeholder: left as written');
+        // a column may have "-" in its name: known as a placeholder and as a name
+        $context->add(3, ['order-no' => 'A-1']);
+        $this->assertSame('A-1 / A-1', Template::render('${prev:order-no} / ${action.3:order-no}', $context, false));
+        $this->assertSame('[]', Template::render('[${value:order-no}]', $context, false), 'never the text of the placeholder itself');
+        $this->assertSame([], FlowDefinition::errors([
+            'name' => 'hyphen',
+            'trigger' => ['type' => 'record_saved', 'table' => 'the-orders', 'events' => ['created']],
+            'actions' => [
+                ['type' => 'update_value', 'target' => 'trigger', 'values' => ['order-no' => '${value:order-no}']],
+                ['type' => 'create_record', 'table' => 'the-orders', 'values' => ['order-no' => 'x']],
+            ],
+        ]));
+        foreach (['-order', 'order no', "order\n", '../order', '1order'] as $no) {
+            $this->assertFalse(FlowDefinition::isName($no), $no);
+        }
         // a value holding a placeholder is not read again
         $this->assertSame('${value:text}', Template::render('${value:index_text}', $context, false));
     }

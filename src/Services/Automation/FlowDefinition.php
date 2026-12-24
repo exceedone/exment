@@ -182,9 +182,9 @@ class FlowDefinition
         return [];
     }
 
-    /** A table or column name, or a key of a body: letters, digits and _ (no path, no space). */
+    /** A table or column name (Define::RULES_REGEX_SYSTEM_NAME), or a key of a body: letters, digits, _ and - (no path, no space). */
     public static function isName(mixed $value): bool
     {
-        return is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_]{0,99}$/', $value) === 1;
+        return is_string($value) && preg_match('/^[A-Za-z_][A-Za-z0-9_-]{0,99}$/D', $value) === 1;
     }
 }
