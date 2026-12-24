@@ -164,6 +164,7 @@ final class PluginSqlWrites
         $depth = 0;
         $inside = '';
         $quoted = null; // a text with variables, or a heredoc
+        $variable = false;
         $before = '';
         foreach ($tokens as $i => [$kind, $part]) {
             $sql = fn (string $string): bool => preg_match('/\b(?:from|join|update|into)\b/i', $string) === 1;
