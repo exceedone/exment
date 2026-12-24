@@ -21,9 +21,10 @@ use PhpOffice\PhpSpreadsheet\IOFactory;
  * reading of the sheet: the rows after it were not imported, and the screen said that the import was complete. It is
  * skipped now, as a row without any cell always was.
  *
- * ISOLATED test database only; NOT transactional (creates tables, runs DDL).
+ * ISOLATED test database only; NOT transactional (creates tables, runs DDL): "Storage..." in the name has the CI run it
+ * (tests/Support/run-storage-tests.sh).
  */
-class ImportPastEmptyRowsTest extends FeatureTestBase
+class StorageImportPastEmptyRowsTest extends FeatureTestBase
 {
     use TablesOfEveryStorage;
 
