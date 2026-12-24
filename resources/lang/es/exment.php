@@ -282,6 +282,7 @@ return [
         'error_datetime' => 'Fecha y hora del error',
         'delete_failed' => 'No se pudo eliminar. Revise el archivo de registro de errores.',
         'failure_import_file' => 'El formato del archivo cargado no es correcto. Revise el archivo.',
+        'import_titles_empty' => 'La línea 2 (los encabezados) está vacía. Escriba los encabezados en la línea 2 y vuelva a importar.',
         'invalid_zip_entry' => 'El archivo ZIP contiene una ruta de archivo no permitida. El nombre de la entrada rechazada se ha escrito en el registro de errores. Elimínela y vuelva a cargar el archivo.',
         'import_max_row_count' => 'Se pueden importar hasta :count elementos de datos a la vez. Divídalos y cárguelos por partes.',
         'not_install' => 'Exment no está instalado. Instale Exment siguiendo la URL indicada a continuación. <br /> https://exment.net/docs/#/quickstart',

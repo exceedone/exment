@@ -39,7 +39,7 @@ class FileColumnAction implements ActionInterface
         $data_import_cnt = 0;
         $refused = [];
 
-        foreach ($datalist as &$data) {
+        foreach ($datalist as $sheet => &$data) {
             $table_name = $this->custom_table->table_name;
             $provider = $this->getProvider($table_name);
             if (!isset($provider)) {
@@ -112,7 +112,10 @@ class FileColumnAction implements ActionInterface
                         $options['command']->error($message);
                     }
                 });
-                $refused += $notSaved;
+                foreach ($notSaved as $line => $message) {
+                    // the lines are of one file; an xlsx file with several sheets says the sheet too
+                    $refused[count($datalist) > 1 ? "$sheet:$line" : $line] = $message;
+                }
 
                 // $get_index++;
                 $data_import_cnt += count($data_import) - count($notSaved);

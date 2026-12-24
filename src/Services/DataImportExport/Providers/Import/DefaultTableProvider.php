@@ -109,6 +109,8 @@ class DefaultTableProvider extends ProviderBase
         $headers = [];
         $value_customs = [];
         $primary_values = [];
+        // the number of the record among the rows of data, from 1, also in a file imported in parts
+        $records = [];
         $row_count = 0;
 
         foreach ($data as $line_no => $value) {
@@ -140,6 +142,7 @@ class DefaultTableProvider extends ProviderBase
             }
 
             $value_customs[$line_no] = $value_custom;
+            $records[$line_no] = $row_count;
 
             // get primary values
             $primary_values[] = array_get($value_custom, $this->primary_key);
@@ -157,7 +160,7 @@ class DefaultTableProvider extends ProviderBase
         foreach ($value_customs as $line_no => $value_custom) {
             $options['datalist'] = $value_customs;
             ///// convert data first.
-            $value_custom = $this->dataProcessingFirst($value_custom, $line_no, $options);
+            $value_custom = $this->dataProcessingFirst($value_custom, $records[$line_no], $options);
 
             // get model
             $modelName = getModelName($this->custom_table);
@@ -182,7 +185,8 @@ class DefaultTableProvider extends ProviderBase
             $count = $this->otherIdCount;
             $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
-            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
+            // the errors of the checks count from the key
+            $results[$records[$line_no] - 1] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
         }
 
         return $results;
@@ -501,16 +505,16 @@ class DefaultTableProvider extends ProviderBase
      * Data processing before getting model using imported data
      *
      * @param array $data
-     * @param int $line_no
+     * @param int $record_no the number of the record, from 1
      * @param array $options
      * @return array
      */
     // @phpstan-ignore-next-line
-    public function dataProcessingFirst($data, $line_no, $options = [])
+    public function dataProcessingFirst($data, $record_no, $options = [])
     {
         ///// convert data first.
-        $options['errorCallback'] = function ($message, $key) use ($line_no) {
-            $this->selectTableNotFounds[] = sprintf(exmtrans('custom_value.import.import_error_format'), ($line_no-1), $message);
+        $options['errorCallback'] = function ($message, $key) use ($record_no) {
+            $this->selectTableNotFounds[] = sprintf(exmtrans('custom_value.import.import_error_format'), $record_no, $message);
         };
 
         return DataImportExportService::processCustomValue($this->custom_columns, $data, $options);

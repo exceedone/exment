@@ -282,6 +282,7 @@ return [
         'error_datetime' => 'Fehlerzeitpunkt',
         'delete_failed' => 'Löschen fehlgeschlagen. Bitte prüfen Sie die Fehlerprotokolldatei.',
         'failure_import_file' => 'Das Format der hochgeladenen Datei ist nicht korrekt. Bitte prüfen Sie die Datei.',
+        'import_titles_empty' => 'Zeile 2 (die Überschriften) ist leer. Schreiben Sie die Überschriften in Zeile 2 und importieren Sie erneut.',
         'invalid_zip_entry' => 'Die ZIP-Datei enthält einen nicht zulässigen Dateipfad. Der abgelehnte Eintragsname wurde in das Fehlerprotokoll geschrieben. Bitte entfernen Sie ihn und laden Sie die Datei erneut hoch.',
         'import_max_row_count' => 'Es können bis zu :count Datensätze auf einmal importiert werden. Bitte teilen Sie die Daten auf und laden Sie sie in Teilen hoch.',
         'not_install' => 'Exment ist nicht installiert. Bitte installieren Sie Exment gemäß der folgenden URL. <br /> https://exment.net/docs/#/quickstart',

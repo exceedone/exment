@@ -259,8 +259,8 @@ class Csv extends PhpSpreadSheet
         // the texts of the file as they are: the reader of PhpSpreadsheet took a text that looks like a number for one
         // ("12E3" became 12000, a suuid "74257027182785906e52" became "7.4257027182786E+68" in a text column); the
         // column types convert the texts as they do for a form or the API. The rows as getDataFromSheet() gave them:
-        // numbered from 1 (skip_excel_row_no), as wide as the widest row, an empty field null, trimmed, up to the first
-        // empty row.
+        // numbered from 1 (skip_excel_row_no), as wide as the widest row, an empty field null, trimmed, without the
+        // rows without a value.
         $handle = fopen(strval($file), 'rb');
         if ($handle === false) {
             throw new \RuntimeException('Cannot open the CSV file to read.');
@@ -290,12 +290,11 @@ class Csv extends PhpSpreadSheet
                 $value = $row[$i] ?? null;
                 $cells[] = ($value === null || $value === '') ? null : mbTrim($value);
             }
-            if (collect($cells)->filter(function ($v) {
-                return !is_nullorempty($v);
-            })->count() == 0) {
-                break;
+            // the rows after it are read
+            if (static::skipsRow($data, static::hasValue($cells))) {
+                continue;
             }
-            $data[] = $cells;
+            static::addRow($data, $cells, $index + 1);
         }
         return $data;
     }

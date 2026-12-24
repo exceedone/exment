@@ -287,6 +287,7 @@ return [
         'error_datetime' => 'Error DateTime',
         'delete_failed' => 'Delete failed. Please check the error log file.',
         'failure_import_file' => 'The format of the uploaded file is incorrect. Please check the file.',
+        'import_titles_empty' => 'Line 2 (the headings) is empty. Write the headings in line 2 and import again.',
         'invalid_zip_entry' => 'The ZIP file contains a file path that is not allowed. The rejected entry name is written to the error log. Please remove it and upload again.',
         'import_max_row_count' => 'Up to :count data items can be imported at one time. Please divide and upload.',
         'not_install' => 'Exment is not installed. Please install Exment according to the following URL. <br /> https://exment.net/docs/#/quickstart',

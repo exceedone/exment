@@ -109,7 +109,13 @@ abstract class SpOut extends FormatBase
     {
         $data = [];
         foreach ($sheet->getRowIterator() as $row_no => $row) {
+            $this->checkRowNo(intval($row_no));
             if (!$this->isReadSheetRow($row_no, $options)) {
+                continue;
+            }
+
+            // the rows after it are read
+            if (static::skipsRow($data, static::rowHasValue($row))) {
                 continue;
             }
 
@@ -128,17 +134,50 @@ abstract class SpOut extends FormatBase
                     $cells[] = mbTrim($value);
                 }
             }
-            if (collect($cells)->filter(function ($v) {
-                return !is_nullorempty($v);
-            })->count() == 0) {
-                break;
-            }
-            $data[] = $cells;
+            static::addRow($data, $cells, intval($row_no));
         }
 
         return $data;
     }
 
+
+    /**
+     * Refuse a file whose row number cannot be (Xlsx).
+     */
+    protected function checkRowNo(int $row_no): void
+    {
+    }
+
+    /**
+     * The number of rows with a value, to compare with the limit of an import.
+     *
+     * @param SheetInterface<covariant \Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface> $sheet
+     */
+    protected function countRows($sheet): int
+    {
+        $count = 0;
+        foreach ($sheet->getRowIterator() as $row_no => $row) {
+            $this->checkRowNo(intval($row_no));
+            if (static::rowHasValue($row)) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * hasValue() of a row as it is read: a file can have very many rows of empty cells, which are not converted.
+     */
+    protected static function rowHasValue(Row $row): bool
+    {
+        foreach ($row->getCells() as $cell) {
+            $value = static::getRawCellValue($cell);
+            if (!is_null($value) && $value !== '' && static::hasValue([is_string($value) ? mbTrim($value) : $value])) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * get cell value

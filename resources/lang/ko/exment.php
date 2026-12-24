@@ -282,6 +282,7 @@ return [
         'error_datetime' => '오류 발생 일시',
         'delete_failed' => '삭제하지 못했습니다. 자세한 내용은 오류 로그를 확인하십시오.',
         'failure_import_file' => '업로드한 파일의 형식이 올바르지 않습니다. 파일을 확인하십시오.',
+        'import_titles_empty' => '2행(제목 행)이 비어 있습니다. 2행에 제목을 입력한 후 다시 가져오십시오.',
         'invalid_zip_entry' => 'ZIP 파일에 허용되지 않는 파일 경로가 포함되어 있습니다. 해당 항목 이름은 오류 로그에 기록되어 있습니다. 해당 항목을 제거한 후 다시 업로드하십시오.',
         'import_max_row_count' => '한 번에 가져올 수 있는 데이터는 :count건까지입니다. 나누어 업로드하십시오.',
         'not_install' => 'Exment가 설치되어 있지 않습니다. 다음 URL을 참고하여 Exment를 설치하십시오. <br /> https://exment.net/docs/#/quickstart',
