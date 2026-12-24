@@ -259,8 +259,13 @@ final class PhysicalColumnLifecycle
             } catch (StorageConversionException $ex) {
                 // no room for the new type: the typed column of the old one again (it held no value)
                 if (!$old->isMultipleEnabled() && PhysicalColumnType::of($old) !== null) {
-                    $this->schema->addColumnDdl($table, $old);
-                    app(StorageAutoIndexer::class)->ensureSearchIndex($table, $old);
+                    try {
+                        $this->schema->addColumnDdl($table, $old);
+                        app(StorageAutoIndexer::class)->ensureSearchIndex($table, $old);
+                    } catch (\Throwable $e) {
+                        // the table is in use: said is why the change was refused; reconcile() makes the column
+                        \Illuminate\Support\Facades\Log::warning('storage: the typed column of the old type was not made again (table ' . $table->id . ', column ' . $column->column_name . ', ' . get_class($e) . ')');
+                    }
                 }
                 throw $ex;
             }

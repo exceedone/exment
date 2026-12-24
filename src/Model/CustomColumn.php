@@ -717,7 +717,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             $row->delete();
             $this->exists = false;
         } elseif ($this->isDirty('options')) {
-            $row->update(['options' => $this->getRawOriginal('options')]);
+            // everything this save changed, not only the options: the screen says that nothing was saved
+            $row->update(array_intersect_key($this->getRawOriginal(), $this->getDirty()));
         } else {
             return; // nothing was changed: the index column is made again for a table that lost it
         }

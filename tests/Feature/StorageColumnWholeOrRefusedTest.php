@@ -220,15 +220,23 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
                 $this->assertSame($before, $live(), "$type$how, deleted again");
             }
         }
-        // the search index of a column that is there
+        // the search index of a column that is there, and its name in the same save: refused together
         $before = $live();
-        $answer = $try(fn () => $this->column('later', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save());
+        $row = fn (): array => (array)\DB::table('custom_columns')->where('custom_table_id', $table->id)->where('column_name', 'later')->first();
+        $rowBefore = $row();
+        $answer = $try(function () use ($table) {
+            $later = $this->column('later', $this->fresh($table->table_name));
+            $later->column_view_name = 'renamed';
+            $later->setOption('index_enabled', '1')->save();
+        });
         $told[] = 'search index later: ' . ($answer === null ? 'added' : 'refused');
         $later = $this->column('later', $this->fresh($table->table_name));
         $this->assertSame($answer === null, boolval($later->index_enabled));
         if ($answer === null) {
+            $this->assertSame('renamed', $later->column_view_name);
             $this->assertWhole($this->fresh($table->table_name), $later, $made, 'later');
         } else {
+            $this->assertSame($rowBefore, $row(), 'the whole column is as it was, its name too');
             $this->assertContains($answer, $words);
             $this->assertSame($before, $live());
         }
