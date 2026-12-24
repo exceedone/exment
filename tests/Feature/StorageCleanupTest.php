@@ -832,7 +832,7 @@ class StorageCleanupTest extends ApiTestBase
             $this->assertStringContainsString("id {$ids[2]} (updated_at -)", $this->commandOutput);
             $this->assertStringContainsString('_changed.csv', $this->commandOutput);
             $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
-            $listed = exmtrans('storage_conversion.clean_saved_ids', ['ids' => strval($ids[0])]);
+            $listed = exmtrans('storage_conversion.clean_saved_ids', ['changed' => strval($ids[0]), 'added' => '-', 'deleted' => '-']);
             $this->assertSame($together, str_contains($this->commandOutput, $listed), $this->commandOutput);
         }
     }
@@ -908,7 +908,7 @@ class StorageCleanupTest extends ApiTestBase
                 $this->assertCount(1, $written);
                 $lines = file($written[0], FILE_IGNORE_NEW_LINES);
                 $this->assertSame(array_merge(['id,columns'], array_map(fn ($id) => "{$id},text", $all)), $lines, 'ids and names of columns, no values');
-                $this->assertSame(2, substr_count(str_replace('\\', '/', $this->commandOutput), basename($written[0])) - 1, 'below the list, in the message of the table and in the summary');
+                $this->assertSame(2, substr_count(str_replace('\\', '/', $this->commandOutput), basename($written[0])), 'below the list and in the summary');
                 $this->assertSame(basename($written[0]), basename(strval($logged[0]->context['file'] ?? '')));
                 unlink($written[0]);
                 continue;
@@ -955,8 +955,12 @@ class StorageCleanupTest extends ApiTestBase
             $this->assertStringContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput, $what);
             $this->assertStringNotContainsString('restore', $this->commandOutput, $what);
             $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_restore_loses'), $this->commandOutput, $what);
-            $listed = exmtrans('storage_conversion.clean_saved_ids', ['ids' => strval($ids[0])]);
-            $this->assertSame($changed === 1, str_contains($this->commandOutput, $listed), $what);
+            $listed = match ($what) {
+                'changed' => ['changed' => strval($ids[0]), 'added' => '-', 'deleted' => '-'],
+                'added' => ['changed' => '-', 'added' => strval(DB::table(getDBTableName($table))->max('id')), 'deleted' => '-'],
+                default => ['changed' => '-', 'added' => '-', 'deleted' => strval($ids[1])],
+            };
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved_ids', $listed), $this->commandOutput, $what);
             $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
         }
     }
@@ -975,7 +979,11 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(1, $this->clean($name), $this->commandOutput);
         $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
         $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved', ['changed' => 1, 'added' => 0, 'deleted' => 0]), $this->commandOutput);
-        $this->assertStringContainsString(exmtrans('storage_conversion.clean_restore_loses'), $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_find_values'), $this->commandOutput);
+        // the table is cleaned: it does not say that it is not
+        $this->assertStringContainsString("{$name}: cleaned (now cleaned/", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_done_check'), $this->commandOutput);
+        $this->assertStringNotContainsString('NOT cleaned', $this->commandOutput);
         $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
     }
 

@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\CustomValueModelScope;
+use Illuminate\Support\Facades\DB;
 
 class DefaultTableProvider extends ProviderBase
 {
@@ -48,6 +49,35 @@ class DefaultTableProvider extends ProviderBase
      * @var ImportValidationDescriptors|null
      */
     protected $validationDescriptors;
+
+    /**
+     * The rows found by their key whose ID in the file is not the ID of the record: ID in the file => ID of the record.
+     *
+     * @var array<int|string, int>
+     */
+    protected $idsOfRecords = [];
+
+    /**
+     * The records that have another ID in the file: a file of another site.
+     *
+     * @var array<int, true>
+     */
+    protected $otherIds = [];
+
+    /**
+     * The IDs in the file of the new records (not found by their key).
+     *
+     * @var array<int|string, true>
+     */
+    protected $newIds = [];
+
+    /**
+     * How many rows were found by their key and had another ID or SUUID in the file.
+     *
+     * @var int
+     */
+    protected $otherIdCount = 0;
+
     // @phpstan-ignore-next-line
     public function __construct($args = [])
     {
@@ -142,11 +172,119 @@ class DefaultTableProvider extends ProviderBase
                 continue;
             }
             $model->saved_notify(false);
+            $count = $this->otherIdCount;
+            $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
-            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1];
+            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
         }
 
         return $results;
+    }
+
+    /**
+     * A record found by its key keeps its ID and its SUUID: those of the file (often of another site) are not used. Its
+     * child rows, relations, files, shares, workflow and history point to the ID, and links have the SUUID.
+     * When the key is the ID, the SUUID of the file is written as before.
+     *
+     * @param array<string, mixed> $data
+     * @param \Exceedone\Exment\Model\CustomValue $model
+     * @return array<string, mixed>
+     */
+    protected function keepIdOfRecord(array $data, $model): array
+    {
+        $id = array_get($data, 'id');
+        if (!$model->exists && $this->primary_key != 'id' && !is_nullorempty($id)) {
+            $this->newIds[static::idKey($id)] = true;
+        }
+        if (!$model->exists || $this->primary_key == 'id') {
+            return $data;
+        }
+
+        $suuid = array_get($data, 'suuid');
+        $otherId = !is_nullorempty($id) && !(is_numeric($id) && $id == $model->id);
+        $otherSuuid = !is_nullorempty($suuid) && strval($suuid) !== strval($model->suuid);
+        if ($otherId) {
+            $this->idsOfRecords[static::idKey($id)] = intval($model->id);
+            $this->otherIds[intval($model->id)] = true;
+            $data['id'] = $model->id;
+        }
+        if ($otherSuuid) {
+            $data['suuid'] = $model->suuid;
+        }
+        if ($otherId || $otherSuuid) {
+            $this->otherIdCount++;
+        }
+        return $data;
+    }
+
+    /**
+     * @param mixed $id an ID as the file has it (12, "12", "12.0")
+     */
+    protected static function idKey($id): string
+    {
+        return is_numeric($id) && $id == intval($id) ? strval(intval($id)) : strval($id);
+    }
+
+    /**
+     * The ID of the record a row of this sheet was saved to, for the other sheets of the file which name the row by its ID
+     * in the file. The same ID when the row was not found by its key, or is not in the sheet.
+     *
+     * @param mixed $id
+     * @return mixed
+     */
+    public function idOfRecord($id)
+    {
+        return is_scalar($id) ? ($this->idsOfRecords[static::idKey($id)] ?? $id) : $id;
+    }
+
+    /**
+     * The new rows whose ID is another record's, also one in the trash, or that of a row before. Saved, the first of them
+     * would stop the import, with the rows before it saved: child rows that name it would be child rows of that record.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, string>
+     */
+    public function takenIdErrors(array $rows): array
+    {
+        $new = array_filter(array_map(fn ($row) => $row['model']->exists ? 0 : intval(array_get($row['data'], 'id')), $rows));
+        $taken = [];
+        foreach (array_chunk($new, 1000) as $ids) {
+            $taken += DB::table(getDBTableName($this->custom_table))->whereIn('id', $ids)->pluck('deleted_at', 'id')->all();
+        }
+        $errors = [];
+        foreach ($new as $index => $id) {
+            if (array_key_exists($id, $taken)) {
+                $message = is_null($taken[$id]) ? 'id_taken' : 'id_taken_in_trash';
+                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $index + 1, exmtrans("custom_value.import.message.$message"));
+            }
+            $taken += [$id => null];
+        }
+        return $errors;
+    }
+
+    /**
+     * Whether the row with this ID in the file makes a new record.
+     *
+     * @param mixed $id
+     */
+    public function isNewId($id): bool
+    {
+        return is_scalar($id) && isset($this->newIds[static::idKey($id)]);
+    }
+
+    /**
+     * Whether the record has another ID in the file.
+     *
+     * @param mixed $id the ID of the record
+     */
+    public function hasOtherIdInFile($id): bool
+    {
+        return isset($this->otherIds[intval($id)]);
+    }
+
+    public function getOtherIdCount(): int
+    {
+        return $this->otherIdCount;
     }
 
     /**

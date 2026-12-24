@@ -57,6 +57,7 @@ class CustomTableAction implements ActionInterface
     {
         $messages = [];
         $data_import_cnt = 0;
+        $parent_provider = null;
         $refused = [];
 
         foreach ($datalist as $table_name => &$data) {
@@ -74,6 +75,9 @@ class CustomTableAction implements ActionInterface
             if (!isset($provider)) {
                 continue;
             }
+            if ($table_name == $this->custom_table->table_name) {
+                $parent_provider = $provider;
+            }
 
             $import_loop_count = 0;
             $take = $options['take'] ?? 100;
@@ -88,6 +92,9 @@ class CustomTableAction implements ActionInterface
                 if (empty($dataObject)) {
                     break;
                 }
+                // only commands come here (importBackground), and exment:import finds the records by their ID: a child sheet
+                // before the sheet of its parents is not re-pointed
+                $dataObject = $this->pointToRecords($dataObject, $table_name, $parent_provider, $options['setting'] ?? []);
 
                 // execute command: the rows of this chunk, not a range past the last row (the sheet
                 // has 2 lines of headers before the rows)
@@ -108,9 +115,10 @@ class CustomTableAction implements ActionInterface
 
                 // validate data
                 list($data_import, $error_data) = $provider->validateImportData($dataObject);
+                $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $error_data ?? []);
 
                 // if has error data, return error data
-                if (is_array($error_data) && count($error_data) > 0) {
+                if (count($error_data) > 0) {
                     $error_msg = [];
                     if ($table_import_cnt > 0) {
                         $messages[] = $table_name.':'.$table_import_cnt;
@@ -168,6 +176,10 @@ class CustomTableAction implements ActionInterface
                     }
                 }
             }
+
+            if (isset($options['command']) && $provider instanceof Import\DefaultTableProvider && ($count = $provider->getOtherIdCount()) > 0) {
+                $options['command']->line('    - ' . exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $count]));
+            }
         }
 
         if (count($refused) > 0) {
@@ -190,6 +202,7 @@ class CustomTableAction implements ActionInterface
     public function import($datalist, $options = [])
     {
         // get target data and model list
+        $sheets = [];
         $data_imports = [];
 
         foreach ($datalist as $table_name => &$data) {
@@ -209,13 +222,27 @@ class CustomTableAction implements ActionInterface
                 continue;
             }
 
-            $dataObject = $provider->getDataObject($data, $options);
+            $sheets[$table_name] = [
+                'provider' => $provider,
+                'dataObject' => $provider->getDataObject($data, $options),
+                'setting' => $options['setting'] ?? [],
+            ];
+        }
+
+        // all sheets are read first: a child sheet may stand before the sheet of its parents
+        $parent_provider = $sheets[$this->custom_table->table_name]['provider'] ?? null;
+        foreach (array_keys($sheets) as $table_name) {
+            $provider = $sheets[$table_name]['provider'];
+            $dataObject = $this->pointToRecords($sheets[$table_name]['dataObject'], $table_name, $parent_provider, $sheets[$table_name]['setting'], $child_errors);
+            // the rows of a sheet are not kept longer than they are needed
+            unset($sheets[$table_name]);
 
             // validate data
             list($data_import, $error_data) = $provider->validateImportData($dataObject);
+            $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $child_errors, $error_data ?? []);
 
             // if has error data, return error data
-            if (is_array($error_data) && count($error_data) > 0) {
+            if (count($error_data) > 0) {
                 return response([
                     'result' => false,
                     'toastr' => exmtrans('common.message.import_error'),
@@ -223,12 +250,15 @@ class CustomTableAction implements ActionInterface
                 ], 400);
             }
             $data_imports[] = [
+                // a file with several sheets has a line 3 in each
+                'sheet' => count($datalist) > 1 ? "$table_name:" : '',
                 'provider' => $provider,
                 'data_import' => $data_import
             ];
         }
 
         $saved = 0;
+        $otherIds = 0;
         $refused = [];
         foreach ($data_imports as $data_import) {
             // execute imoport
@@ -247,11 +277,14 @@ class CustomTableAction implements ActionInterface
                     return response([
                         'result' => false,
                         'toastr' => exmtrans('common.message.import_error'),
-                        'errors' => ['import_error_message' => ['type' => 'input', 'message' => $stopped]],
+                        'errors' => ['import_error_message' => ['type' => 'input', 'message' => $data_import['sheet'] . $stopped]],
                     ], 400);
                 }
                 $saved += count($data_import['data_import']) - count($notSaved);
-                $refused += $notSaved;
+                $otherIds += count(array_filter($data_import['data_import'], fn ($row) => ($row['other_id'] ?? false) && !isset($notSaved[$row['line']])));
+                foreach ($notSaved as $line => $message) {
+                    $refused[$data_import['sheet'] . $line] = $message;
+                }
             } finally {
                 // also when a row throws: earlier rows stay written
                 if (is_object($provider) && method_exists($provider, 'afterImportData')) {
@@ -260,18 +293,73 @@ class CustomTableAction implements ActionInterface
             }
         }
 
+        $messages = $otherIds > 0 ? [exmtrans('custom_value.import.message.id_of_file_not_used', ['count' => $otherIds])] : [];
         if (count($refused) > 0) {
             return response([
                 'result' => false,
                 'toastr' => exmtrans('common.message.import_error'),
-                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $this->notAllSaved($saved, $refused)]],
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => implode("\r\n", array_merge([$this->notAllSaved($saved, $refused)], $messages))]],
             ], 400);
         }
 
         return [
             'result' => true,
-            'toastr' => exmtrans('common.message.import_success')
-        ];
+            'toastr' => implode('<br />', array_merge([exmtrans('common.message.import_success')], $messages)),
+        ] + (count($messages) > 0 ? ['toastrStay' => true] : []);
+    }
+
+    /**
+     * The rows of a child sheet or of a sheet of n:n relations name their parent by its ID in the file. When the parent is
+     * in the file too and was found by its key, they get the ID of that record. A parent named by another column (the sheet
+     * of the settings) is the ID of a record already.
+     *
+     * @param array<int, mixed> $dataObject
+     * @param string $table_name
+     * @param mixed $parent_provider
+     * @param array<mixed> $setting
+     * @param array<int, string>|null $errors the child rows whose ID is another child row's
+     * @return array<int, mixed>
+     */
+    protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting, &$errors = null)
+    {
+        $errors = [];
+        if (!($parent_provider instanceof Import\DefaultTableProvider) || $table_name == $this->custom_table->table_name) {
+            return $dataObject;
+        }
+        $byId = count(array_filter($setting, function ($item) {
+            return array_get($item, 'column_name') == Define::PARENT_ID_NAME && !is_nullorempty(array_get($item, 'target_column_name'));
+        })) === 0;
+
+        foreach ($dataObject as $line_no => &$row) {
+            // a sheet of n:n relations has no parent_type
+            if (!array_key_exists('parent_id', $row['data']) || ($row['data']['parent_type'] ?? $this->custom_table->table_name) != $this->custom_table->table_name) {
+                continue;
+            }
+            $id = $row['data']['parent_id'];
+            $new = $byId && $parent_provider->isNewId($id);
+            $row['data']['parent_id'] = $id = $byId ? $parent_provider->idOfRecord($id) : $id;
+
+            // the file of another site has the child IDs of that site: this one found a child row of another parent, or another
+            // one of the same parent (its SUUID tells). In a file of the same site the row is moved
+            $child = $row['model'] ?? null;
+            if (isset($child) && $child->exists && ($new
+                || (($child->parent_id != $id || !in_array($row['data']['suuid'] ?? '', ['', $child->suuid], true))
+                    && ($parent_provider->hasOtherIdInFile($child->parent_id) || $parent_provider->hasOtherIdInFile($id))))) {
+                $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $line_no + 1, exmtrans('custom_value.import.message.child_id_of_another'));
+            }
+        }
+        unset($row);
+        return $dataObject;
+    }
+
+    /**
+     * @param mixed $provider
+     * @param array<int, mixed> $rows
+     * @return array<int, string>
+     */
+    private function takenIdErrors($provider, array $rows): array
+    {
+        return $provider instanceof Import\DefaultTableProvider ? $provider->takenIdErrors($rows) : [];
     }
 
     /**
