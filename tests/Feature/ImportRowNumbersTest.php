@@ -26,6 +26,9 @@ class ImportRowNumbersTest extends FeatureTestBase
     /** @var array<int, int> the records that are refused */
     private static $refuse = [];
 
+    /** @var bool whether the write of a relation fails */
+    private static $stops = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -143,15 +146,24 @@ class ImportRowNumbersTest extends FeatureTestBase
         $this->assertInstanceOf(CustomRelation::class, $relation);
         $table = CustomTable::getEloquent($relation->parent_custom_table_id);
         $name = $relation->getSheetName();
-        $rows = [[900001, 1], [900001, 2], [900001, 3], [900001, 4], [900001, 'no number']];
+        $rows = [[900001, 1], [900001, 2], [900001, 3], [900001, 4], [900001, 5]];
+        // the write of the last row fails, whatever the database makes of a wrong value
+        DB::beforeExecuting(function ($query, $bindings) {
+            if (self::$stops && str_starts_with($query, 'insert') && in_array(900001, $bindings, true) && in_array(5, $bindings, true)) {
+                throw new \RuntimeException('an error of a test');
+            }
+        });
+        self::$stops = true;
         $command = $this->command();
         try {
             DB::transaction(fn () => (new CustomTableAction(['custom_table' => $table]))->importChunk([
                 $name => array_merge([['parent_id', 'child_id', 'delete'], ['Parent', 'Child', 'Delete']], array_map(fn (array $row) => [$row[0], $row[1], ''], $rows)),
             ], ['take' => 3, 'command' => $command]));
             $this->fail('no error');
-        } catch (\Illuminate\Database\QueryException $e) {
-            $this->assertStringContainsString('no number', $e->getMessage());
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('an error of a test', $e->getMessage());
+        } finally {
+            self::$stops = false;
         }
         $this->assertContains(strval(exmtrans('command.import.stopped', '7', '4')), $command->lines, implode("\n", $command->lines));
     }
