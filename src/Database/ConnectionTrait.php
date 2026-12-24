@@ -6,6 +6,7 @@ use Closure;
 use Exceedone\Exment\Database\Schema\MariaDBBuilder;
 use Exceedone\Exment\Database\Schema\MySqlBuilder;
 use Exceedone\Exment\Database\Schema\SqlServerBuilder;
+use Exceedone\Exment\Exceptions\TransactionRolledBackException;
 use Throwable;
 
 /**
@@ -15,6 +16,18 @@ trait ConnectionTrait
 {
     /** @var int statements running (MariaDBConnection runs the statement() of MySqlConnection) */
     protected $exmentStatementDepth = 0;
+
+    /**
+     * The error at which the database rolled back the whole transaction, which is still open for Laravel (a deadlock; on
+     * SQL Server a conversion error too). Somebody may catch it and go on: such a transaction ends with an exception, not
+     * with success. Cleared when the next transaction begins.
+     *
+     * @var Throwable|null
+     */
+    protected $rolledBackBy = null;
+
+    /** @var string|null SQL Server: the id of the open transaction (isTransactionGone()) */
+    private $sqlServerTransaction = null;
 
     /**
      * Execute an SQL statement. A statement that changes the schema (Schema::create / table /
@@ -29,6 +42,7 @@ trait ConnectionTrait
     {
         $this->exmentStatementDepth++;
         try {
+            $this->assertNotRolledBack();
             $result = parent::statement($query, $bindings);
         } finally {
             $this->exmentStatementDepth--;
@@ -49,6 +63,7 @@ trait ConnectionTrait
     {
         $this->exmentStatementDepth++;
         try {
+            $this->assertNotRolledBack();
             /** @phpstan-ignore argument.type (the query of the caller, passed on as it is) */
             $result = parent::unprepared($query);
         } finally {
@@ -76,14 +91,189 @@ trait ConnectionTrait
      */
     protected function runQueryCallback($query, $bindings, Closure $callback)
     {
+        // open for the database, not only for Laravel: an ALTER TABLE commits, and Laravel does not notice
+        $open = $this->transactions > 0 && $this->rolledBackBy === null && $this->getPdo()->inTransaction();
+        try {
+            return $this->runQueryKeepingLocks($query, $bindings, $callback);
+        } catch (Throwable $e) {
+            // MySQL and MariaDB: an ALTER TABLE commits, also one that fails; that is no rollback. SQL Server has no such commit
+            if ($open && ($this->getDriverName() === 'sqlsrv' || self::readsOrWritesRows(strval($query))) && $this->isTransactionGone()) {
+                $this->rolledBackBy = $e;
+            }
+            throw $e;
+        }
+    }
+
+    /** The first word only: a statement may be megabytes long. */
+    private static function readsOrWritesRows(string $query): bool
+    {
+        return preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1;
+    }
+
+    /**
+     * Asked only after an error in an open transaction, on its own connection (no query of the page: no event, no log). MySQL
+     * and MariaDB say with every answer that is no error whether a transaction is open.
+     */
+    private function isTransactionGone(): bool
+    {
+        try {
+            $pdo = $this->getPdo();
+            if ($this->getDriverName() === 'sqlsrv') {
+                // its driver begins another transaction by itself at once: only the id tells
+                return $this->sqlServerTransaction !== null && $this->sqlServerTransactionId() !== $this->sqlServerTransaction;
+            }
+            return $pdo->query('select 1') === false || !$pdo->inTransaction();
+        } catch (Throwable) {
+            return true; // no connection any more, no transaction
+        }
+    }
+
+    /**
+     * Nothing more can be written in a transaction the database rolled back: it would be saved by itself, without what was
+     * written before. Reading goes on.
+     *
+     * @throws TransactionRolledBackException
+     */
+    public function assertNotRolledBack(): void
+    {
+        if ($this->rolledBackBy !== null && $this->transactions > 0) {
+            throw new TransactionRolledBackException($this->rolledBackBy);
+        }
+    }
+
+    /**
+     * @param string $query
+     * @param array<mixed> $bindings
+     * @return int
+     */
+    public function affectingStatement($query, $bindings = [])
+    {
+        $this->assertNotRolledBack();
+        return parent::affectingStatement($query, $bindings);
+    }
+
+    /**
+     * Reading goes on in a transaction that is gone; a statement that writes and gives rows back (INSERT ... RETURNING) does not.
+     *
+     * @param string $query
+     * @param array<mixed> $bindings
+     * @param bool $useReadPdo
+     * @param array<mixed> $fetchUsing
+     * @return array<mixed>
+     */
+    public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = [])
+    {
+        if ($this->rolledBackBy !== null && preg_match('/^[\s(]*(?:select|with|show|explain|describe)\b/i', substr($query, 0, 100)) !== 1) {
+            $this->assertNotRolledBack();
+        }
+        return parent::select(...func_get_args());
+    }
+
+    /**
+     * MySQL and MariaDB: not by way of statement() in Laravel.
+     *
+     * @param string $query
+     * @param array<mixed> $bindings
+     * @param string|null $sequence
+     * @return bool
+     */
+    public function insert($query, $bindings = [], $sequence = null)
+    {
+        $this->assertNotRolledBack();
+        return parent::insert(...func_get_args());
+    }
+
+    /** @return void */
+    public function beginTransaction()
+    {
+        $this->assertNotRolledBack();
+        $this->rolledBackBy = null;
+        parent::beginTransaction();
+        if ($this->transactions === 1 && $this->getDriverName() === 'sqlsrv') {
+            $this->sqlServerTransaction = $this->sqlServerTransactionId();
+        }
+    }
+
+    /** Needs no permission. Null where it cannot be asked (before SQL Server 2016): there, all stays as it was. */
+    private function sqlServerTransactionId(): ?string
+    {
+        try {
+            $answer = $this->getPdo()->query('select current_transaction_id()');
+            return $answer === false ? null : strval($answer->fetchColumn());
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** @return void */
+    public function commit()
+    {
+        try {
+            $this->assertNotRolledBack();
+        } catch (TransactionRolledBackException $e) {
+            // the outermost end: rolled back for Laravel too, so that what waits for the commit is dropped
+            if ($this->transactions === 1) {
+                $this->rollBack(0);
+            }
+            throw $e;
+        }
+        parent::commit();
+    }
+
+    /**
+     * End a transaction the database rolled back and nobody ended (begun by hand): before the page of an error is made and its
+     * session written, and before the next job of a queue worker.
+     */
+    public function endRolledBackTransaction(): void
+    {
+        if ($this->rolledBackBy !== null && $this->transactions > 0) {
+            $this->rollBack(0);
+        }
+    }
+
+    /**
+     * @param int $toLevel
+     * @return void
+     */
+    protected function performRollBack($toLevel)
+    {
+        // the savepoints are gone with the transaction: "ROLLBACK TO SAVEPOINT" would fail, and the level would stay
+        if ($toLevel > 0 && $this->rolledBackBy !== null) {
+            return;
+        }
+        parent::performRollBack($toLevel);
+    }
+
+    /**
+     * @param int $currentAttempt
+     * @param int $maxAttempts
+     * @return void
+     */
+    protected function handleTransactionException(Throwable $e, $currentAttempt, $maxAttempts)
+    {
+        // an inner level is not tried again, and the outer one gets the exception as it is (Laravel would wrap it, without its code)
+        if ($e instanceof TransactionRolledBackException && $this->transactions > 1) {
+            $this->rollBack();
+            throw $e;
+        }
+        parent::handleTransactionException($e, $currentAttempt, $maxAttempts);
+    }
+
+    /**
+     * @param string $query
+     * @param array<mixed> $bindings
+     * @return mixed
+     */
+    private function runQueryKeepingLocks($query, $bindings, Closure $callback)
+    {
         if (!\Exceedone\Exment\Services\Storage\StorageWriteGate::keepsLocks()) {
             return parent::runQueryCallback($query, $bindings, $callback);
         }
         $keeps = false;
         try {
             $result = parent::runQueryCallback($query, $bindings, $callback);
-            // the first word only: a statement may be megabytes long. With a ";" there may be more statements in it
-            $keeps = preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1
+            // with a ";" there may be more statements in it
+            $keeps = self::readsOrWritesRows(strval($query))
                 && strpos($query, ';') === false;
             return $result;
         } finally {
@@ -172,6 +362,8 @@ trait ConnectionTrait
             // gets actually persisted to a database or stored in a permanent fashion.
             try {
                 $callbackResult = $callback($this);
+                // an error in it was caught, and at that error the database had rolled back everything
+                $this->assertNotRolledBack();
             }
 
             // If we catch an exception we'll rollback this transaction and try again if we

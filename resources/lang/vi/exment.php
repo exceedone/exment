@@ -257,6 +257,7 @@ return [
         'manual' => 'Hướng dẫn sử dụng',
     ],
     'error' => [
+        'transaction_rolled_back' => 'Cơ sở dữ liệu đã hủy thao tác này. Không có nội dung nào của thao tác được lưu. Vui lòng thực hiện lại.',
         'input_cut' => 'Biểu mẫu bị cắt giữa chừng nên không có gì được lưu (máy chủ này nhận tối đa :max trường mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',
         'input_cut_kept' => 'Phần cuối của nội dung đã nhập có thể không còn trên trang này.',
         'input_too_many' => 'Có quá nhiều trường nên chưa có gì được lưu (trang này có :count, máy chủ này nhận tối đa :max mỗi lần). Hãy lưu ít dòng hơn mỗi lần, hoặc nhờ quản trị viên máy chủ đặt max_input_vars của PHP từ :recommend trở lên.',

@@ -58,6 +58,8 @@ class FlowRunner
                 try {
                     $done = static::action($action, $context, $destinations, $dryRun, $left);
                 } catch (\Throwable $ex) {
+                    // rolled back by the database: the record is gone too
+                    \Exceedone\Exment\Exceptions\TransactionRolledBackException::throwIfRolledBack();
                     $done = ['status' => 'failed', 'error' => 'exception'];
                     \Log::warning('[Exment] automation ' . $flowKey . ' action ' . $index . ': ' . $ex->getMessage());
                 }
