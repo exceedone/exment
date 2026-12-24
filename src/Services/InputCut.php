@@ -208,7 +208,7 @@ class InputCut
 
     /**
      * The limits of the server and what the user is told, so that the page can stop a form before it sends
-     * too much (form_limit.js). The page puts its numbers in (:count, :max, :recommend, :size).
+     * too much (form_limit.js). The page puts its numbers in (:count, :max, :recommend, :size, :name).
      *
      * @return array<string, mixed>
      */
@@ -224,6 +224,7 @@ class InputCut
             'recommendedFiles' => static::RECOMMENDED_FILES,
             'textVars' => exmtrans('error.input_too_many', $names),
             'textFiles' => exmtrans('error.input_too_many_files', $names),
+            'textLarge' => exmtrans('error.input_file_too_large', ['name' => ':name', 'max' => ':max']),
             'textGone' => exmtrans('error.input_file_gone', ['name' => ':name']),
             'textNoAnswer' => exmtrans('error.no_answer_of_save'),
             'textMaintenance' => exmtrans('error.maintenance_of_save'),

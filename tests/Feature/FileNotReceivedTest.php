@@ -237,6 +237,75 @@ class FileNotReceivedTest extends FeatureTestBase
         }
     }
 
+    /** What was typed comes back without files: the form shows the ones the record and its rows have. */
+    public function testTheStoredFilesAreShownAfterARefusedSave(): void
+    {
+        $record = $this->recordWithFiles();
+        $edit = admin_urls('data', $this->table()->table_name, $record->id, 'edit');
+        System::clearRequestSession();
+        $this->from($edit)->put(admin_urls('data', $this->table()->table_name, $record->id), [
+            '_token' => 'test',
+            'value' => ['textarea' => 'typed', 'file' => $this->broken(), 'file_multiple' => [$this->good('two.txt')]],
+        ])->assertRedirect($edit);
+        System::clearRequestSession();
+        $html = strval($this->get($edit)->assertOk()->getContent());
+        $this->assertStringContainsString('typed', $html);
+        foreach (['small.txt', 'one.txt'] as $name) {
+            $this->assertStringContainsString('"caption":"' . $name . '"', $html);
+        }
+        $this->assertStringNotContainsString('two.txt', $html);
+    }
+
+    public function testTheStoredFilesOfTheRowsAreShownAfterARefusedSave(): void
+    {
+        $parentTable = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE);
+        $childTable = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_CHILD_TABLE);
+        $this->assertNotNull($parentTable);
+        $this->assertNotNull($childTable);
+        $relation = CustomRelation::getRelationByParentChild($parentTable, $childTable, RelationType::ONE_TO_MANY, true);
+        $this->assertNotNull($relation);
+        $form = $parentTable->getPriorityForm();
+        $this->showFileOfRows($form, $childTable);
+        $rows = $relation->getRelationName();
+        $ids = [];
+        foreach (['mine.txt', 'other.txt'] as $name) {
+            System::clearRequestSession();
+            $this->post(admin_urls('data', $parentTable->table_name), [
+                '_token' => 'test',
+                'value' => ['text' => 'parent'],
+                $rows => ['new_1' => ['value' => ['text' => 'row', 'file' => $this->good($name)], '_remove_' => 0]],
+            ]);
+            $ids[] = $this->maxId($childTable);
+        }
+        [$mine, $other] = $ids;
+        $parent = $this->record($childTable, $mine)->parent_id;
+        $edit = admin_urls('data', $parentTable->table_name, $parent, 'edit');
+
+        // each row a box, and the rows of a table
+        foreach (['0', '1'] as $type) {
+            $block = CustomFormBlock::where('custom_form_id', $form->id)->where('form_block_target_table_id', $childTable->id)->firstOrFail();
+            $block->setOption('hasmany_type', $type);
+            $block->save();
+            System::clearCache();
+            System::clearRequestSession();
+            $this->from($edit)->put(admin_urls('data', $parentTable->table_name, $parent), [
+                '_token' => 'test',
+                'value' => ['text' => 'parent'],
+                $rows => [
+                    $mine => ['id' => $mine, 'value' => ['text' => 'typed'], '_remove_' => 0],
+                    // the row of another record
+                    $other => ['id' => $other, 'value' => ['text' => 'typed'], '_remove_' => 0],
+                    'new_1' => ['value' => ['text' => 'new', 'file' => $this->broken()], '_remove_' => 0],
+                ],
+            ])->assertRedirect($edit);
+            System::clearRequestSession();
+            $html = strval($this->get($edit)->assertOk()->getContent());
+            $this->assertStringContainsString('typed', $html);
+            $this->assertSame(1, substr_count($html, 'data-initial-caption="mine.txt"'), "type $type: in its row, not in the new one");
+            $this->assertStringNotContainsString('other.txt', $html);
+        }
+    }
+
     protected function showFileOfRows(CustomForm $form, CustomTable $childTable): void
     {
         $block = CustomFormBlock::where('custom_form_id', $form->id)->where('form_block_type', FormBlockType::ONE_TO_MANY)
