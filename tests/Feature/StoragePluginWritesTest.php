@@ -47,7 +47,8 @@ class StoragePluginWritesTest extends FeatureTestBase
             'incrementEach' => ['stock', 10, fn () => $row()->incrementEach(['value->stock' => 5]), 1, '15'],
             'the query of a model' => ['stock', 10, fn () => $this->fresh($name)->getValueModel()->newQuery()->where('id', 1)->increment('value->stock', 5), 1, '15'],
             'a part of a number to whole numbers' => ['stock', 10, fn () => $row()->increment('value->stock', 1.5), $json ? 1 : null, $json ? '11.5' : '10'],
-            'no value' => ['stock', null, fn () => $row()->increment('value->stock', 5), $kind === 'only' ? 0 : 1, ''],
+            // the JSON has the key with null, which stays: no record is changed (without the key it is one: the key is written)
+            'no value' => ['stock', null, fn () => $row()->increment('value->stock', 5), 0, ''],
             'a text' => ['name', 'abc', fn () => $row()->increment('value->name', 5), $json ? 1 : null, $json ? '5' : 'abc'],
             'a text that begins with a number' => ['name', '15 個', fn () => $row()->increment('value->name', 5), $json ? 1 : null, $json ? '20' : '15 個'],
             'an expression' => ['stock', 10, fn () => $row()->update(['value->stock' => DB::raw('8')]), $json ? 1 : null, $json ? '8' : '10'],
