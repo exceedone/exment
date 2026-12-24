@@ -9,8 +9,10 @@ use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
 use Exceedone\Exment\Services\DataImportExport\Formats\FormatBase;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
+use Illuminate\Console\Command;
 use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -255,6 +257,38 @@ class ImportPastEmptyRowsTest extends FeatureTestBase
         $path = $this->file('xlsx', [$table => [2 => ['value.code'], 3 => ['code'], 4 => ['A']]]);
         $this->assertSame([0 => ['value.code'], 1 => ['code'], 3 => ['A']], $this->read(ExportImportLibrary::SP_OUT, 'xlsx', $path)[$table]);
         @unlink($path);
+    }
+
+    /**
+     * The checks before an import name a record by one number, after rows that were skipped too, and in the second part of a
+     * file that is imported in parts.
+     */
+    public function testTheChecksCountTheSame(): void
+    {
+        $other = $this->makeTable('json', 'iero', [['label', ColumnType::TEXT, []]]);
+        $table = $this->makeTable('json', 'iern', [
+            ['number', ColumnType::INTEGER, []], ['ref', ColumnType::SELECT_TABLE, ['select_target_table_name' => $other->table_name]],
+        ]);
+        $rows = fn (string $number, string $ref) => [['value.number', 'value.ref'], ['number', 'ref'], [' ', ' '], ['1', ''], ['', ''], ['2', ''], [' ', ' '], [$number, $ref]];
+        foreach (['a number that is none' => ['x', ''], 'no record of the other table' => ['3', '99999999']] as $case => [$number, $ref]) {
+            foreach (['xlsx', 'csv'] as $format) {
+                $cells = $rows($number, $ref);
+                $path = $this->file($format, [$this->main->table_name => array_combine(range(1, count($cells)), $cells)]);
+                $data = $this->read(ExportImportLibrary::SP_OUT, $format, $path)[$this->main->table_name];
+                @unlink($path);
+                foreach ([100, 2] as $take) {
+                    System::clearRequestSession();
+                    $lines = [];
+                    $command = $this->createStub(Command::class);
+                    $command->method('error')->willReturnCallback(function ($message) use (&$lines) {
+                        $lines[] = $message;
+                    });
+                    $result = (new CustomTableAction(['custom_table' => $table]))->importChunk([$table->table_name => $data], ['take' => $take, 'command' => $command]);
+                    $this->assertFalse($result['result'], "$case, $format, $take");
+                    $this->assertStringContainsString("\n" . sprintf(strval(exmtrans('custom_value.import.import_error_format')), 3, ''), implode("\n", $lines), "$case, $format, $take");
+                }
+            }
+        }
     }
 
     /**
