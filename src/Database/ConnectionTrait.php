@@ -104,10 +104,16 @@ trait ConnectionTrait
         }
     }
 
-    /** The first word only: a statement may be megabytes long. */
     private static function readsOrWritesRows(string $query): bool
     {
-        return preg_match('/^[\s(]*(?:select|insert|update|delete|replace|with)\b/i', substr($query, 0, 100)) === 1;
+        return in_array(self::firstWord($query), ['select', 'insert', 'update', 'delete', 'replace', 'with'], true);
+    }
+
+    /** The first word of a statement after its comments (not the ones the database runs). A statement may be megabytes long. */
+    private static function firstWord(string $query): string
+    {
+        $found = preg_match('~^(?:[\s(]+|/\*(?!M?!).*?\*/|--(?=\s)[^\n]*\n|#[^\n]*\n)*+([a-z]+)\b~is', substr($query, 0, 2000), $m);
+        return $found === 1 ? strtolower($m[1]) : '';
     }
 
     /**
@@ -163,7 +169,7 @@ trait ConnectionTrait
      */
     public function select($query, $bindings = [], $useReadPdo = true, array $fetchUsing = [])
     {
-        if ($this->rolledBackBy !== null && preg_match('/^[\s(]*(?:select|with|show|explain|describe)\b/i', substr($query, 0, 100)) !== 1) {
+        if ($this->rolledBackBy !== null && !in_array(self::firstWord($query), ['select', 'with', 'show', 'explain', 'describe'], true)) {
             $this->assertNotRolledBack();
         }
         return parent::select(...func_get_args());
@@ -183,15 +189,32 @@ trait ConnectionTrait
         return parent::insert(...func_get_args());
     }
 
-    /** @return void */
+    /**
+     * In a transaction the database rolled back, one more level is only counted: its first write and its commit are the
+     * exception. Were the begin itself one, the rollBack() of a "catch" around it would end the level outside of it, and the
+     * outer transaction would end with success.
+     *
+     * @return void
+     */
     public function beginTransaction()
     {
-        $this->assertNotRolledBack();
-        $this->rolledBackBy = null;
+        if ($this->transactions === 0) {
+            $this->rolledBackBy = null;
+        }
         parent::beginTransaction();
         if ($this->transactions === 1 && $this->getDriverName() === 'sqlsrv') {
             $this->sqlServerTransaction = $this->sqlServerTransactionId();
         }
+    }
+
+    /** @return void */
+    protected function createTransaction()
+    {
+        // a savepoint would begin nothing: there is no transaction in the database any more
+        if ($this->transactions > 0 && $this->rolledBackBy !== null) {
+            return;
+        }
+        parent::createTransaction();
     }
 
     /** Needs no permission. Null where it cannot be asked (before SQL Server 2016): there, all stays as it was. */
@@ -355,6 +378,7 @@ trait ConnectionTrait
     public function transaction(Closure $callback, $attempts = 1)
     {
         for ($currentAttempt = 1; $currentAttempt <= $attempts; $currentAttempt++) {
+            $this->assertNotRolledBack();
             $this->beginTransaction();
 
             // We'll simply execute the given callback within a try / catch block and if we
