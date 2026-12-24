@@ -249,11 +249,11 @@ class StorageRowRepairTest extends FeatureTestBase
         $db = getDBTableName($table);
         $pcol = PublicValueResolver::typedColumns($table)['qty']['pcol'];
         $before = $this->stored($name);
-        DB::unprepared("create trigger `zz_{$name}` before update on `$db` for each row set new.`$pcol` = 99");
+        DB::connection()->getPdo()->exec("create trigger `zz_{$name}` before update on `$db` for each row set new.`$pcol` = 99");
         try {
             [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
         } finally {
-            DB::unprepared("drop trigger if exists `zz_{$name}`");
+            DB::connection()->getPdo()->exec("drop trigger if exists `zz_{$name}`");
         }
         $this->assertSame(1, $code, $output);
         $this->assertStringContainsString($this->say('repair_done', ['count' => 0, 'refused' => 1]), $output);
