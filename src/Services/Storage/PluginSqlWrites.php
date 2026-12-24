@@ -110,7 +110,7 @@ final class PluginSqlWrites
             }
             $other = array_filter($matches, function (array $match): bool {
                 $call = ($match[2] ?? '') !== '';
-                return preg_match(self::NAMES[$call ? 1 : 0], $call ? $match[2] : $match[1], $name) === 1
+                return preg_match(self::NAMES[$call ? 1 : 0], $call ? $match[2] : ($match[1] ?? ''), $name) === 1
                     && !str_starts_with(strtolower($name[1]), 'exm_') && !str_ends_with($name[1], '_');
             });
             if (count($other) === count($matches)) {
