@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Model;
 
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\SearchType;
 use Exceedone\Exment\Enums\RelationType;
@@ -636,6 +637,7 @@ class RelationTable
 
         // Append join query.
         $joinName = $leftJoin ? 'leftJoin' : 'join';
+        WideCharacters::joined($this->tableUniqueName, $parent_table_name);
         $query->{$joinName}("$parent_table_name AS {$this->tableUniqueName}", "{$this->tableUniqueName}.id", "=", "$child_table_name.parent_id");
 
         return $query;
@@ -668,6 +670,7 @@ class RelationTable
 
         // Append join query.
         $joinName = $leftJoin ? 'leftJoin' : 'join';
+        WideCharacters::joined($this->tableUniqueName, $parent_table_name);
         $query->{$joinName}($relation_name, "$child_table_name.id", "=", "$relation_name.child_id")
             ->{$joinName}("$parent_table_name AS {$this->tableUniqueName}", function($join) use($relation_name) {
                 $join->on("{$this->tableUniqueName}.id", "=", "$relation_name.parent_id")
@@ -710,6 +713,7 @@ class RelationTable
         // reference ('abc'); TRY_CAST makes it NULL = no match. A typed physical column needs no cast.
         $tryCast = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv'
             && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null;
+        WideCharacters::joined($unique_table_name, $parent_table_name);
         $query->{$joinName}("$parent_table_name AS $unique_table_name", function ($join) use ($custom_item, $child_table_name, $unique_table_name, $query_key, $tryCast) {
             // If multiple, join as array string
             if ($custom_item->isMultipleEnabled()) {

@@ -38,6 +38,22 @@ final class WideCharacters
     /** The comparisons of `value->code` MySQL makes with the index column in its place (LIKE and "not equal": the value) */
     private const BY_INDEX = ['=', '<', '<=', '>', '>='];
 
+    /** How many names of joined() are kept: a process that runs for days makes new ones with each view */
+    private const JOINED_MAX = 1000;
+
+    /** @var array<string, string> the name Exment gave to a table it joined => the table */
+    private static array $joined = [];
+
+    /**
+     * Exment joins a custom table (not a subquery) under a name of its own, made for this one query (RelationTable). The
+     * conditions on it are written in closures, whose queries do not know the joins outside of them (tableName()).
+     */
+    public static function joined(string $name, string $dbTableName): void
+    {
+        self::$joined = array_slice(self::$joined, 1 - self::JOINED_MAX, null, true);
+        self::$joined[$name] = $dbTableName;
+    }
+
     /**
      * Whether a value is compared here: a text with such a character, or with a "?".
      *
@@ -271,8 +287,8 @@ final class WideCharacters
      * The name under which a query has the table of a column, for a key with the name $name ("": a key without one). Only what
      * is surely known is answered:
      *  - the name of a table, or its alias, in the "from" or a join of this very query (or of the join being written);
-     *  - else the name of the table itself: a query in a closure, or a subquery, does not know the joins and the tables outside
-     *    of it, and their tables have it.
+     *  - else a name Exment itself joined the table under (joined()), or the name of the table itself: a query in a closure,
+     *    or a subquery, does not know the joins and the tables outside of it.
      * Null for everything else (a subquery of fromSub or joinSub, an alias this query does not know, a key without a name whose
      * table this query does not have): the condition stays the one of Laravel, to the letter.
      */
@@ -283,7 +299,7 @@ final class WideCharacters
             $found = array_search($dbTableName, $tables, true);
             return $found === false ? null : strval($found);
         }
-        return (array_key_exists($name, $tables) ? $tables[$name] : $name) === $dbTableName ? $name : null;
+        return (array_key_exists($name, $tables) ? $tables[$name] : (self::$joined[$name] ?? $name)) === $dbTableName ? $name : null;
     }
 
     /**
