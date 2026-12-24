@@ -34,6 +34,64 @@ class PluginSqlWritesTest extends UnitTestBase
         $this->assertSame([], PluginSqlWrites::linesOf("<?php\n/*\n" . str_replace('*/', '', $code) . "\n*/"));
     }
 
+    /** @return array<string, array{0: string, 1: bool}> the code, whether it is told */
+    public static function tables(): array
+    {
+        return [
+            'update' => ["DB::update('update my_settings set value = ? where name = ?', [\$v, 'a']);", false],
+            'insert' => ["DB::insert('insert into my_settings (name, value) values (?, ?)', \$row);", false],
+            'the builder with an expression' => ["DB::table('my_settings')->where('name', 'a')->update(['value' => DB::raw('value + 1')]);", false],
+            'an alias' => ["DB::table('my_settings as s')->update(['s.value' => DB::raw('value + 1')]);", false],
+            'over several lines' => ["DB::statement(<<<SQL\n  update `my_settings`\n     set value =\n json_set(value, '\$.a', 1)\nSQL);", false],
+            'a read' => ["\$rows = DB::select('select name, value from my_settings where value like ?', [\$w]);", false],
+            'a search' => ["DB::table('my_settings')->where('value', 'like', \$w)->get();", false],
+            'a variable' => ["DB::update(\"update \$table set value = ? where id = 1\", [\$v]);", true],
+            'a variable in quotes put together' => ["DB::update('update ' . \$table . ' set value = ? where id = 1', [\$v]);", true],
+            'a name made of a variable' => ["DB::update(\"update my_{\$x} set value = ? where id = 1\", [\$v]);", true],
+            'a name put together' => ["DB::update('update my_' . \$x . ' set value = ? where id = 1', [\$v]);", true],
+            'the builder with a variable' => ["DB::table(\$table)->update(['value' => DB::raw('1')]);", true],
+            'the builder with a name put together' => ["DB::table('exm__' . \$suuid)->update(['value' => DB::raw('1')]);", true],
+            'a constant' => ["DB::table(self::TABLE)->update(['value' => DB::raw('1')]);", true],
+            'the data of Exment' => ["DB::update('update exm__0123 set value = ? where id = 1', [\$v]);", true],
+            'both' => ["DB::update('update exm__0123 set value = (select value from my_settings limit 1)');", true],
+            'its own from a table of a variable' => ["DB::insert(\"insert into my_settings (name, value) select id, value from \$table\");", true],
+            'its own table in a search of something else' => ["\$q->whereRaw(\"json_extract(value, '\$.a') = 1 and id in (select id from my_links)\");", true],
+            'its own table beside a model' => ["\$m::query()->whereRaw(\"json_extract(value, '\$.a') = 1\")->whereIn('id', DB::table('my_links')->select('id'));", true],
+            'another statement in the line' => ["DB::table('my_settings')->count(); DB::update(\"update \$table set value = 1\");", true],
+        ];
+    }
+
+    /** A table of the plugin with a column "value" is not one of Exment's data, when its name is written there. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('tables')]
+    public function testATableOfThePluginItselfIsNotTold(string $code, bool $told): void
+    {
+        $folder = storage_path('app/zz_sql_tables_' . getmypid());
+        File::makeDirectory($folder, 0755, true, true);
+        try {
+            File::put($folder . '/A.php', "<?php\n" . $code . "\n");
+            $this->assertSame($told ? ['A.php:2'] : [], PluginValueNotices::places($folder));
+        } finally {
+            File::deleteDirectory($folder);
+        }
+    }
+
+    /** The time is over: every file is told as not looked at, by each of the two looks. */
+    public function testWhenTheTimeIsOver(): void
+    {
+        $folder = storage_path('app/zz_sql_time_' . getmypid());
+        File::makeDirectory($folder, 0755, true, true);
+        try {
+            File::put($folder . '/A.php', "<?php\nDB::update(\"update \$t\n set value = 1\");\n");
+            foreach (['in' => [PluginSqlWrites::class, 'in'], 'places' => [PluginValueNotices::class, 'places']] as $look) {
+                $unread = [];
+                $this->assertSame([], $look($folder, microtime(true) - 1, $unread));
+                $this->assertSame(['A.php' => 'time'], $unread);
+            }
+        } finally {
+            File::deleteDirectory($folder);
+        }
+    }
+
     public function testOtherCodeIsNotTold(): void
     {
         $code = <<<'CODE'

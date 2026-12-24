@@ -39,6 +39,8 @@ final class PluginValueNotices
     public const MAX_READ = 4194304;
     /** exment:update: the seconds for the plugins of the site together. */
     private const SECONDS = 20.0;
+    /** A page that waits for the answer: the seconds for one plugin. */
+    private const SECONDS_ON_A_PAGE = 10.0;
 
     /** SQL functions on a JSON column (json_encode and json_decode are PHP) and the path operators. */
     private const SQL = '/\bjson_(?:extract|unquote|value|query|contains|contains_path|search|length|keys|set|remove|replace|insert|type|overlaps)\s*\(|->>?\s*\\\\?[\'"]\s*\$/i';
@@ -250,7 +252,7 @@ final class PluginValueNotices
                 return;
             }
             $unread = [];
-            $places = static::places($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), null, $unread);
+            $places = static::places($folder ?? Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), microtime(true) + self::SECONDS_ON_A_PAGE, $unread);
             $text = static::textOf($plugin, $places, $unread);
             if ($text === null) {
                 return;
@@ -267,7 +269,7 @@ final class PluginValueNotices
     }
 
     /**
-     * scan(), and the SQL writes over several lines (PluginSqlWrites).
+     * scan() without the lines about tables of the plugin itself, and the SQL writes over several lines (PluginSqlWrites).
      *
      * @param float|null $until the time (microtime) to stop at, null: none
      * @param array<string, string> $unread the files that were not looked at, and why
@@ -275,7 +277,20 @@ final class PluginValueNotices
      */
     public static function places(string $folder, ?float $until = null, array &$unread = []): array
     {
-        $places = array_unique(array_merge(static::scan($folder, $until, $unread), PluginSqlWrites::in($folder, $until, $unread)));
+        $places = [];
+        $other = [];
+        foreach (static::scan($folder, $until, $unread) as $place) {
+            [$name, $line] = [substr($place, 0, intval(strrpos($place, ':'))), intval(substr($place, intval(strrpos($place, ':')) + 1))];
+            if (!isset($other[$name])) {
+                $source = strval(@file_get_contents($folder . '/' . $name));
+                // the tables of the plugin itself; a large file is not split into tokens
+                $other[$name] = strlen($source) > self::MAX_BYTES ? [] : PluginSqlWrites::ofOtherTables($source);
+            }
+            if (!in_array($line, $other[$name], true)) {
+                $places[] = $place;
+            }
+        }
+        $places = array_unique(array_merge($places, PluginSqlWrites::in($folder, $until, $unread)));
         natcasesort($places);
         return array_values($places);
     }
