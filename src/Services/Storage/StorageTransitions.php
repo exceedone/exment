@@ -282,12 +282,21 @@ class StorageTransitions
     /**
      * cleaning | cleaned -> rehydrating (gen+1): from now on writes keep the whole JSON copy again, and the rehydrate run
      * (StorageRehydrate) writes it back into the rows without it. A step back to JSON: allowed while the conversion is
-     * unavailable too (ISS00064 H-08). From cleaning it abandons the cleanup (the rows it reached get the copy back).
+     * unavailable too (ISS00064 H-08). Refused, with nothing changed, when a row has another value in its JSON than in its
+     * typed column (StorageRehydrate::notAgreeing). From cleaning it abandons the cleanup (the rows it reached get the copy back).
      */
     public function startRehydrate(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
         // the index columns made from the typed columns: from the JSON again, first (a refusal leaves the table as it is)
         if (in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true)) {
+            // the run would stop at these rows, with the table between the two forms: said now, while nothing is changed
+            $rows = StorageRehydrate::notAgreeing($table);
+            if (count($rows) > 0) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.message_json_written_around', [
+                    'rows' => implode(', ', array_map(fn ($id, $columns) => $id . ' (' . implode(', ', $columns) . ')', array_keys($rows), $rows)),
+                    'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=" . implode(',', array_keys($rows)) . ' --dry-run',
+                ])), []);
+            }
             $this->schema->restoreIndexColumns($table);
         }
         return $this->transition($table, [StorageState::CLEANING, StorageState::CLEANED], StorageMode::PHYSICAL, StorageState::REHYDRATING, StorageMode::PHYSICAL, true, $actorUserId,

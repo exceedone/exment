@@ -991,6 +991,34 @@ class StorageCleanupTest extends ApiTestBase
         $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($this->freshTable($name))->state());
     }
 
+    /** A plugin wrote another value into the JSON with its own SQL: said before anything is changed, with the row and the column */
+    public function testARehydrateThatWouldStopIsNotStarted(): void
+    {
+        $table = $this->physicalTable('hyb_clp_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
+        $write = fn (int $id, string $value) => DB::statement('update `' . $db . '` set `value` = JSON_SET(coalesce(`value`, \'{}\'), \'$."text"\', ?) where `id` = ?', [$value, $id]);
+        $write($ids[0], 'another');
+        $write($ids[1], 'row 2'); // the value it has: no reason to stop
+        $rows = fn () => DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
+        $columns = fn () => DB::connection()->getSchemaBuilder()->getColumnListing($db);
+        $before = [$rows(), $columns(), TableStorage::fresh($this->freshTable($name))->generation()];
+        $this->assertSame([$ids[0] => ['text']], \Exceedone\Exment\Services\Storage\StorageRehydrate::notAgreeing($this->freshTable($name)));
+
+        $this->assertSame(1, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $said = exmtrans('storage_conversion.message_json_written_around', ['rows' => "{$ids[0]} (text)", 'command' => "php artisan exment:storage-clean {$name} --repair --take=typed --rows={$ids[0]} --dry-run"]);
+        $this->assertStringContainsString($said, $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($this->freshTable($name))->state());
+        $this->assertSame($before, [$rows(), $columns(), TableStorage::fresh($this->freshTable($name))->generation()]);
+
+        // the key taken away: it goes
+        DB::statement('update `' . $db . '` set `value` = JSON_REMOVE(`value`, \'$."text"\') where `id` = ?', [$ids[0]]);
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame('row 1', getModelName($this->freshTable($name))::find($ids[0])->getValue('text'));
+    }
+
     /** The JSON and the typed columns do not agree any more: named, exit code 1, nothing changes, and the way back stays closed */
     public function testARehydrateThatDoesNotAgreeStops(): void
     {
