@@ -514,7 +514,10 @@ class StorageConversionController extends AdminControllerBase
             admin_toastr(exmtrans('storage_conversion.' . $message));
         } catch (StorageConversionException $ex) {
             // service messages carry codes and table names, never cell values
-            admin_toastr(exmtrans('storage_conversion.message_refused') . ' ' . $ex->getMessage(), 'error');
+            $message = exmtrans('storage_conversion.message_refused') . ' ' . $ex->getMessage();
+            admin_toastr($message, 'error');
+            // on the page too: a command to copy is gone with the toast
+            $back->with('storage_conversion_refused', $message);
         }
         return $back;
     }

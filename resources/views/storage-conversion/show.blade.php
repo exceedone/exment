@@ -17,7 +17,7 @@
     // a table that reads the typed columns needs no conversion: that is not a problem of the preflight (from 8.0 every new
     // table is so), it is said in one sentence instead
     $preflight = $status['preflight'] ?? ['eligible' => true, 'blockers' => [], 'warnings' => []];
-    $readsPhysical = $state === 'physical_read';
+    $readsPhysical = in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true);
     if ($readsPhysical) {
         $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
             return ($item['code'] ?? '') !== 'state_not_json';
@@ -311,6 +311,9 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.actions') }}</h3>
     </div>
     <div class="box-body sc-actions">
+        @if(is_string(session('storage_conversion_refused')))
+            <div class="alert alert-danger sc-refused" style="white-space: pre-wrap; overflow-wrap: anywhere;">{{ session('storage_conversion_refused') }}</div>
+        @endif
         {{-- advice, not a condition: the saves stay right during a conversion; a plugin that writes the database itself may not --}}
         {{-- while the table can still be converted; the maintenance mode stops the queue by default (MaintenanceMode stop_queue), and the steps run on the queue --}}
         @if(!in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true))

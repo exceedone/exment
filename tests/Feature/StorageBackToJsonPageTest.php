@@ -116,6 +116,8 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         $said = $this->press($table, 'rehydrate');
         $this->assertStringContainsString(strval(exmtrans('storage_conversion.message_json_written_around', ['rows' => "$id (title)",
             'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=$id --dry-run"])), $said);
+        $this->assertStringContainsString('sc-refused', $this->page($table), 'on the page too, to copy the command');
+        $this->assertStringNotContainsString('sc-refused', $this->page($table));
         $this->assertSame(StorageState::CLEANED, $this->state($table));
         $this->assertSame($before, $rows());
     }
