@@ -258,6 +258,8 @@ class UpdateCommand extends Command
 
         $this->restoreConfigCache($configCached);
 
+        $this->tellEnvNames($configCached);
+
         return 0;
     }
 
@@ -277,6 +279,24 @@ class UpdateCommand extends Command
                 \Log::log($level === 'warn' ? 'warning' : 'info', 'exment:update ' . $text);
             } catch (\Throwable $e) {
             }
+        }
+    }
+
+    /**
+     * A name of .env that the configuration of the site does not use (CACHE_STORE / CACHE_DRIVER and the like,
+     * EnvNames). With a config cache, from the cache just made again: the configuration of this process was
+     * read before the update.
+     */
+    public function tellEnvNames(bool $configCached): void
+    {
+        try {
+            $path = $this->laravel->getCachedConfigPath();
+            $fresh = $configCached && is_file($path) ? require $path : null;
+            foreach (\Exceedone\Exment\Services\EnvNames::messages(null, is_array($fresh) ? $fresh : null) as $line) {
+                $this->warn($line);
+            }
+        } catch (\Throwable $e) {
+            // not told
         }
     }
 
