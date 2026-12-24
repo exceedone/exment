@@ -135,7 +135,12 @@ final class StorageRowRepair
         }
         // a value the screen shows as empty is erased only when it is said
         $empty = array_filter($cells, fn (array $cell) => $cell['shown'] === null && !is_nullorempty($cell['json']));
-        return strval(exmtrans('storage_conversion.' . ($json ? 'repair_use_typed' : 'repair_use_json'), ['id' => $id, 'empty' => count($empty) > 0 ? ' --empty-json-values' : '']));
+        if (!$json) {
+            return strval(exmtrans('storage_conversion.repair_use_json', ['id' => $id]));
+        }
+        $advice = strval(exmtrans('storage_conversion.repair_use_typed', ['id' => $id, 'empty' => count($empty) > 0 ? ' --empty-json-values' : '']));
+        // maybe another column than the refused one, with a value somebody wants
+        return count($empty) === 0 ? $advice : $advice . ' ' . strval(exmtrans('storage_conversion.repair_use_typed_empties', ['columns' => implode(', ', array_keys($empty))]));
     }
 
     /**

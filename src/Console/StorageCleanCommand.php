@@ -107,6 +107,9 @@ class StorageCleanCommand extends Command
     /** The most cells --dry-run --repair lists one by one. */
     public const LISTED_CELLS = 500;
 
+    /** The most characters of ids a command that is recommended names. */
+    public const IDS_LENGTH = 7000;
+
     /** The most ids of records others changed while the command ran. */
     public const LISTED_SAVED = 20;
 
@@ -348,7 +351,8 @@ class StorageCleanCommand extends Command
                 $this->warn("  values that are in the JSON and not in the typed column (column and number of records): {$list}");
                 if (!boolval($this->option('empty-json-values')) && !$dryRun) {
                     return 'refused: --take=typed would erase these values for good; nothing was changed. When the typed columns were never filled'
-                        . ' (the screens show them empty), go back to JSON on the page of the conversion, or use --take=json. To erase them: add --empty-json-values';
+                        . ' (the screens show them empty), go back to JSON on the page of the conversion. Otherwise decide it for each record (--repair --rows=all without --take lists them):'
+                        . ' --repair --rows=<ID,ID,...> --take=json takes the values of the JSON (all columns of these records), --repair --rows=<ID,ID,...> --take=typed --empty-json-values erases them';
                 }
             }
         }
@@ -634,7 +638,11 @@ class StorageCleanCommand extends Command
         $refusesEmpty = $take === StorageCellRepair::TAKE_TYPED && count($erased) > 0 && !boolval($this->option('empty-json-values'));
         if ($refusesEmpty) {
             $list = implode(', ', array_map(fn ($name) => "{$name} {$erased[$name]}", array_keys($erased)));
-            $this->error('  ' . $say('repair_would_empty', ['columns' => $list, 'ids' => implode(',', $emptied)]));
+            $ids_named = self::idsForACommand(array_values($emptied));
+            $this->error('  ' . $say('repair_would_empty', ['columns' => $list, 'ids' => implode(',', $ids_named)]));
+            if (count($ids_named) < count($emptied)) {
+                $this->error('  ' . $say('repair_more_ids', ['count' => count($ids_named), 'total' => count($emptied)]));
+            }
         }
         if ($look) {
             $this->info('  ' . $say('repair_look'));
@@ -656,6 +664,21 @@ class StorageCleanCommand extends Command
             }
         }
         return $this->repairEach($table, $found, strval($take));
+    }
+
+    /**
+     * The first of these ids, as many as fit into one command: a line of cmd.exe takes 8,191 characters with the rest of it.
+     *
+     * @param array<int, int> $ids
+     * @return array<int, int>
+     */
+    public static function idsForACommand(array $ids): array
+    {
+        $ids = array_slice($ids, 0, self::LISTED_CELLS);
+        while (strlen(implode(',', $ids)) > self::IDS_LENGTH) {
+            array_pop($ids);
+        }
+        return $ids;
     }
 
     /**

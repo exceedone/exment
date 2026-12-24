@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Console\StorageCleanCommand;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
@@ -220,7 +221,7 @@ class StorageRowRepairTest extends FeatureTestBase
         foreach ([['--dry-run' => true], []] as $options) {
             [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
             $this->assertSame(1, $code, $output);
-            $this->assertStringContainsString($this->say('repair_use_typed', ['id' => 1, 'empty' => ' --empty-json-values']), $output);
+            $this->assertStringContainsString($this->say('repair_use_typed', ['id' => 1, 'empty' => ' --empty-json-values']) . ' ' . $this->say('repair_use_typed_empties', ['columns' => 'qty']), $output);
             $this->assertSame($before, $this->stored($name));
         }
         foreach ([['--dry-run' => true], []] as $options) {
@@ -231,6 +232,54 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->assertSame(0, $this->repair($name, '1')[0]);
         $this->fresh($name)->getValueModel()->find(1)->setValue(['qty' => 20])->save();
         $this->assertEquals(20, $this->shown($name, 1));
+    }
+
+    /** One column is refused, another one is empty on the screen and has a value in the JSON: the advice that erases it names it. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testTheAdviceNamesTheValuesItWouldTakeAway(string $kind): void
+    {
+        $name = $this->makeTable($kind, 'hyb_rrj_', [['a', ColumnType::INTEGER, ['number_max' => 100]], ['b', ColumnType::TEXT, []], ['c', ColumnType::TEXT, []]])->table_name;
+        foreach ([1, 2] as $id) {
+            $this->fresh($name)->getValueModel()->setValue(['a' => 10, 'c' => 'c'])->save();
+        }
+        $this->writeAround($name, 1, '{"a":999,"b":"wanted","c":"d"}');
+        $this->writeAround($name, 2, '{"a":999,"c":"d"}');
+        $lost = $this->say('repair_use_typed_empties', ['columns' => 'b']);
+        foreach ([['--dry-run' => true], []] as $options) {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString($this->say('repair_use_typed', ['id' => 1, 'empty' => ' --empty-json-values']) . ' ' . $lost, $output);
+            $output = $this->repair($name, '2', ['--take' => 'json'] + $options)[1];
+            $this->assertStringContainsString($this->say('repair_use_typed', ['id' => 2, 'empty' => '']), $output);
+            $this->assertStringNotContainsString('--empty-json-values', $output);
+        }
+    }
+
+    /** Many records with a value only in the JSON: the command that is recommended names as many as fit, and says so. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testTheIdsOfTheAdviceFitIntoACommand(string $kind): void
+    {
+        $this->assertSame(range(1, 500), StorageCleanCommand::idsForACommand(range(1, 501)));
+        $long = StorageCleanCommand::idsForACommand(range(PHP_INT_MAX - 499, PHP_INT_MAX));
+        $this->assertSame([350, 6999], [count($long), strlen(implode(',', $long))]);
+
+        $name = $this->filled($kind, 1);
+        $this->fresh($name)->getValueModel()->find(1)->setValue(['qty' => null])->save();
+        $this->writeAround($name, 1, '{"qty":8}');
+        $db = getDBTableName($this->fresh($name));
+        $row = array_diff_key((array)DB::table($db)->where('id', 1)->first(), ['id' => 1]);
+        DB::table($db)->insert(array_map(fn (int $n) => array_merge($row, ['suuid' => sprintf('zz%018d', $n)]), range(2, 501)));
+        [$code, $output] = $this->repair($name, 'all', ['--take' => 'typed', '--yes' => true]);
+        $this->assertSame(1, $code);
+        $all = DB::table($db)->orderBy('id')->pluck('id')->all();
+        $this->assertCount(501, $all);
+        $this->assertStringContainsString($this->say('repair_would_empty', ['columns' => 'qty 501', 'ids' => implode(',', array_slice($all, 0, 500))]), $output);
+        $this->assertStringContainsString($this->say('repair_more_ids', ['count' => 500, 'total' => 501]), $output);
+        // those named, and then the rest
+        $this->assertSame(0, $this->repair($name, implode(',', array_slice($all, 0, 500)), ['--take' => 'typed', '--empty-json-values' => true])[0]);
+        $output = $this->repair($name, 'all', ['--take' => 'typed', '--yes' => true])[1];
+        $this->assertStringContainsString($this->say('repair_would_empty', ['columns' => 'qty 1', 'ids' => $all[500]]), $output);
+        $this->assertStringNotContainsString($this->say('repair_more_ids', ['count' => 1, 'total' => 1]), $output);
     }
 
     /** @return array<string, array{0: string, 1: string}> */
@@ -298,6 +347,7 @@ class StorageRowRepairTest extends FeatureTestBase
             }
             $this->assertStringContainsString('--rows=:ids --take=typed --empty-json-values', $all['repair_would_empty'], $locale);
             $this->assertStringContainsString(':id', $all['repair_neither'], $locale);
+            $this->assertStringContainsString(':columns', $all['repair_use_typed_empties'], $locale);
             foreach (['repair_neither', 'repair_not_taken', 'repair_calc_left', 'repair_refused'] as $key) {
                 $this->assertStringNotContainsString('--take', $all[$key], "$locale $key");
             }
