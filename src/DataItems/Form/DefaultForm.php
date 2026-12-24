@@ -213,10 +213,11 @@ class DefaultForm extends FormBase
             $json = json_encode($calc_formula_array);
             $columns = json_encode($force_caculate_column);
             $not_ended = json_encode(strval(exmtrans('error.calc_not_ended')), JSON_HEX_TAG | JSON_HEX_AMP);
+            $no_answer = json_encode(strval(exmtrans('error.calc_no_answer')), JSON_HEX_TAG | JSON_HEX_AMP);
             $script = <<<EOT
             var json = $json;
             var columns = $columns;
-            Exment.CalcEvent.setCalcEvent(json, columns, $not_ended);
+            Exment.CalcEvent.setCalcEvent(json, columns, $not_ended, $no_answer);
 EOT;
             Admin::script($script);
         }
