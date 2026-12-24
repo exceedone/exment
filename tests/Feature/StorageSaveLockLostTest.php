@@ -172,7 +172,7 @@ class StorageSaveLockLostTest extends FeatureTestBase
     {
         $config = DB::connection()->getConfig();
         $code = '$p = new PDO($argv[1], $argv[2], $argv[3], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]); $p->exec("set innodb_lock_wait_timeout = 30"); $p->beginTransaction();'
-            . '$p->exec("update zz_deadlock set n = n + 1 where id > 1"); echo "r"; $p->exec("update zz_deadlock set n = n + 1 where id = 1"); $p->commit();';
+            . '$p->exec("update zz_deadlock set n = n + 1 where id between 2 and 100"); echo "r"; $p->exec("update zz_deadlock set n = n + 1 where id = 1"); $p->commit();';
         DB::table('zz_deadlock')->where('id', 1)->update(['n' => 5]);
         $process = proc_open([PHP_BINARY, '-r', $code, '--', "mysql:host={$config['host']};port={$config['port']};dbname={$config['database']}", $config['username'], $config['password']], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $this->assertIsResource($process);
