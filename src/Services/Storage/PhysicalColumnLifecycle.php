@@ -96,8 +96,8 @@ final class PhysicalColumnLifecycle
             }
             $this->addTyped($table, $column, $generation);
             // the search index column before the row says it exists: a column that has no room in the row is refused here,
-            // and nothing of it is kept
-            if (boolval($column->index_enabled)) {
+            // and nothing of it is kept. A column of several values has one without the search index too (a filter reads it)
+            if (boolval($column->index_enabled) || $column->isMultipleEnabled()) {
                 $this->addIndexColumnOrTakeBack($table, $column);
                 if (!$column->isMultipleEnabled()) {
                     // the index of the typed column, after the row is saved (afterChange)

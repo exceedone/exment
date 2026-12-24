@@ -216,12 +216,13 @@ class StorageRowRoomTest extends FeatureTestBase
         app(PhysicalSchemaManager::class)->deprovision($this->fresh($name));
         $check(StorageState::JSON);
         $index = array_filter(array_keys($this->generated($this->fresh($name))), fn ($c) => strpos($c, PhysicalNaming::VIRTUAL_PREFIX) === 0);
-        $this->assertCount(20, $index, 'the index columns of a JSON table');
+        // (the choice of several values has one without the search index)
+        $this->assertCount(21, $index, 'the index columns of a JSON table');
     }
 
     /**
      * No room for the index column of a column of several values: refused in words before anything of the column is kept,
-     * whatever makes it: the model (a plugin), the screen, a template, the search index or several values turned on later.
+     * whatever makes it: the model (a plugin), the screen, a template, several values turned on later.
      */
     public function testAColumnOfSeveralValuesWithoutRoomIsRefusedWhole(): void
     {
@@ -270,11 +271,13 @@ class StorageRowRoomTest extends FeatureTestBase
         }
         $kept();
 
-        // the search index turned on later, and several values
-        $this->assertSame($words, $refused(fn () => $this->column('plain', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save()));
-        $this->assertFalse(boolval($this->column('plain', $this->fresh($table->table_name))->index_enabled));
+        // several values turned on later
         $this->assertSame($words, $refused(fn () => $this->column('one', $this->fresh($table->table_name))->setOption('multiple_enabled', '1')->save()));
         $this->assertFalse($this->column('one', $this->fresh($table->table_name))->isMultipleEnabled());
+        $kept();
+        // (a new column of several values has its index column without the search index too)
+        $this->assertNull($refused(fn () => $this->column('plain', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save()));
+        $this->assertTrue(boolval($this->column('plain', $this->fresh($table->table_name))->index_enabled));
         $kept();
 
         // a column deleted makes room

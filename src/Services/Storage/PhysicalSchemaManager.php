@@ -1455,11 +1455,15 @@ class PhysicalSchemaManager
     /** Up to this many records the columns make room for a new one by themselves (withRoom()). */
     public const MAKE_ROOM_ROWS = 100000;
 
+    /** So many columns with the search index 7.3 lets a table have (exment.column_index_enabled_count): they fit whatever they are. */
+    public const SEARCHED_THAT_FIT = 20;
+
     /**
      * Run a change that adds to the row. When the row is full (1118), the typed columns without the search index that are
      * still varchar (made before, or their search index turned off since) become mediumtext and the change is tried once
-     * more; on a table with the JSON copy the searched ones after them. A table with more records is left: that ALTER TABLE
-     * copies it while the user waits, so the change is refused with what to do.
+     * more; after them the searched ones, on a table with the JSON copy and on one with up to SEARCHED_THAT_FIT of them (it
+     * is sorted by such a column slower than by a varchar). A table with more records is left: that ALTER TABLE copies it
+     * while the user waits, so the change is refused with what to do.
      */
     private function withRoom(CustomTable $table, \Closure $change): void
     {
@@ -1472,8 +1476,9 @@ class PhysicalSchemaManager
                 throw $ex;
             }
             // with the JSON copy a searched column counts twice (its typed column and its index column of the JSON)
-            $withCopy = !in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true);
-            foreach ($withCopy ? [false, true] : [false] as $searched) {
+            $searchedToo = !in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true)
+                || $table->custom_columns()->get()->filter(fn ($column) => boolval($column->index_enabled))->count() <= self::SEARCHED_THAT_FIT;
+            foreach ($searchedToo ? [false, true] : [false] as $searched) {
                 if (!$this->typedColumnsAsText($table, $searched)) {
                     continue;
                 }
