@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\StorageJobProgress;
+use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\UnavailableConversion;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
@@ -117,8 +118,8 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         $this->assertSame($values, $this->values($table));
     }
 
-    /** The job is gone in the middle: the values are there, the page offers to go on, and it does */
-    public function testARunThatStoppedGoesOn(): void
+    /** With a queue worker: a job of its own, once */
+    public function testTheStepWaitsInTheQueueOnce(): void
     {
         [$table, $values] = $this->table();
         config(['queue.default' => 'database']);
@@ -127,16 +128,18 @@ class StorageBackToJsonPageTest extends FeatureTestBase
         Queue::assertPushed(StorageConversionJob::class, fn ($job) => $job->operation === StorageConversionJob::OP_REHYDRATE);
         $this->assertSame(StorageState::REHYDRATING, $this->state($table));
         $this->assertSame($values, $this->values($table));
-        // the step waits in the queue: not a second time
         $this->assertStringContainsString(strval(exmtrans('storage_conversion.job_already_queued')), $this->press($table, 'rehydrate'));
+        Queue::assertPushed(StorageConversionJob::class, 1);
+    }
 
-        // the queue lost it
-        \Illuminate\Support\Facades\Cache::flush();
+    /** The job is gone in the middle: the values are there, the page offers to go on, and it does */
+    public function testARunThatStoppedGoesOn(): void
+    {
+        [$table, $values] = $this->table();
+        app(StorageTransitions::class)->startRehydrate($table);
         $this->assertNull(StorageJobProgress::status(intval($table->id)));
+        $this->assertSame($values, $this->values($table));
         $this->assertStringContainsString(e(exmtrans('storage_conversion.action_rehydrate_again')), $this->page($table));
-        Queue::swap(new \Illuminate\Queue\QueueManager($this->app));
-        config(['queue.default' => 'sync']);
-        $this->app->make('queue')->addConnector('sync', fn () => new \Illuminate\Queue\Connectors\SyncConnector());
         $this->press($table, 'rehydrate', [], false);
         $this->assertSame(StorageState::PHYSICAL_READ, $this->state($table));
         $this->assertSame($values, $this->values($table));
