@@ -238,6 +238,7 @@ class DefaultTableProvider extends ProviderBase
                 if (count($parentIds) > 0) {
                     return getModelName($this->name())::whereIntegerInRaw('parent_id', $parentIds)
                         ->where('parent_type', $this->parent_table)
+                        ->orderBy('id')
                         ->get();
                 }
                 $this->count = 0;
@@ -259,6 +260,7 @@ class DefaultTableProvider extends ProviderBase
             if ($records->count() > 0) {
                 return getModelName($this->name())::whereIn('parent_id', $records->pluck('id'))
                     ->where('parent_type', $this->parent_table)
+                    ->orderBy('id')
                     ->get();
             }
         } elseif (!is_null($reader)) {
