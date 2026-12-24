@@ -680,7 +680,8 @@ class SensitiveDataMasker
         $d = self::D;
         $label = static fn (string $labels) => '(?<![A-Za-z])(?:' . $labels . ')(?![A-Za-z])';
         // Passwords and keys are ASCII; requiring it keeps "パスワードは忘れました" unmasked.
-        $ascii = '(?<value>[!-~]{4,}?)(?=["\'」]?(?:\s|$|[、。，,]|[^\x{00}-\x{7F}]))';
+        // An ASCII comma ends the value only before a space, the end or the next key of JSON ("ab,cd12" is one value).
+        $ascii = '(?<value>[!-~]{4,}?)(?=["\'」]?(?:\s|$|[、。，]|,(?=\s|$|"[^"\r\n]*"\s*:)|[^\x{00}-\x{7F}]))';
         $secretLike = static function (string $value, int $plainLength): bool {
             $value = rtrim($value, '.,;:');
             // "トークン：1,100" is a count, not a token (a PIN of digits only is still a secret)
@@ -692,12 +693,16 @@ class SensitiveDataMasker
         };
         $optional = '\s*(?:は|[:：=＝])?\s*';
 
-        $spans = array_merge(
+        $secrets = array_merge(
             // "password: required" in a table design is not a secret; a plain word must be long to count.
             $this->builtIn('SECRET', '/' . $label(self::SECRET_LABELS) . '["\']?\s*[:=：＝]\s*["\'「]?' . $ascii . '/iu', $text,
                 fn (string $v) => $secretLike($v, 16)),
             $this->builtIn('SECRET', '/' . $label(self::SECRET_LABELS) . '\s*(?:は|が|is)\s*["\'「]?' . $ascii . '/iu', $text,
                 fn (string $v) => $secretLike($v, PHP_INT_MAX)),
+        );
+        $urls = $secrets === [] ? [] : $this->rawUrls($text);
+        $spans = array_merge(
+            array_map(fn (array $span) => $this->secretEnd($text, $span, $urls), $secrets),
             // 7 digits, after the number of the branch or not; never into the number that follows
             $this->builtIn('BANK_ACCOUNT', '/' . $label('口座番号|口座No\.?|account (?:number|no\.?)') . $optional
                 . "(?<value>(?:{$d}{3}[\\-－])?{$d}{7})(?![0-9０-９]|[\\-－]{$d})/iu", $text, null),
@@ -717,6 +722,111 @@ class SensitiveDataMasker
         }
 
         return $spans;
+    }
+    /**
+     * The byte ranges of the URLs of $text, as far as a URL can run (a value masked earlier, blanked, is a part of it).
+     *
+     * @return array<int, array{0: int, 1: int}>
+     */
+    protected function rawUrls(string $text): array
+    {
+        if (!@preg_match_all('/(?:[A-Za-z][A-Za-z0-9+.\-]*:(?:\\\\?\/){2}|(?<![\w.\-])www\.)[!#-;=?-_a-~\x01]+/', $text, $matches, PREG_OFFSET_CAPTURE)) {
+            return [];
+        }
+        $urls = [];
+        foreach ($matches[0] as [$url, $start]) {
+            $urls[] = [$start, $start + strlen($url)];
+        }
+
+        return $urls;
+    }
+
+    /**
+     * $span (a value after a label such as "password:", read up to a space) where the value really ends. It is cut
+     * short only where what follows cannot be a part of it; when in doubt, more is masked, never less.
+     *
+     * - In a URL: at the end of the URL ('"', '<', '>', a space or other text end it), and at "&" or "#" (a value
+     *   in a URL has them encoded). A ")" or "]" at the end of a URL written right after "(" or "[" ("[t](https://...)",
+     *   "(https://...)") closes the bracket, not the value.
+     * - Elsewhere: at a closing quote or bracket whose opening one comes before the value on the line and is not
+     *   closed yet ('password="..."', "(password: ...)", "<a title='...'>"), and only where no letter or digit comes
+     *   after it in the value; at the start of an HTML tag such as <br> or </p> with no letter or digit after it.
+     *   A closer at the very end of a value inside the same brackets ("(password: abc))") is the one part of a
+     *   value that can be left out. Any other character is a part of the
+     *   value: "パスワード: ab)c\"d<e&f" is masked whole, and so is a quote right after the value that nothing
+     *   opened.
+     *
+     * @param array{start: int, end: int, type: string, name: string} $span
+     * @param array<int, array{0: int, 1: int}> $urls rawUrls()
+     * @return array{start: int, end: int, type: string, name: string}
+     */
+    protected function secretEnd(string $text, array $span, array $urls): array
+    {
+        [$start, $end] = [$span['start'], $span['end']];
+        foreach ($urls as [$from, $to]) {
+            if ($start < $from || $start >= $to) {
+                continue;
+            }
+            $opener = $from > 0 ? $text[$from - 1] : '';
+            $closer = ['(' => ')', '[' => ']'][$opener] ?? null;
+            if ($closer !== null && $text[$to - 1] === $closer && substr_count($text, $opener, $from, $to - $from) < substr_count($text, $closer, $from, $to - $from)) {
+                $to--;
+            }
+            $cut = strcspn($text, '&#', $start, min($end, $to) - $start);
+            $span['end'] = max($start + 1, $start + $cut);
+
+            return $span;
+        }
+
+        // the brackets and quotes opened before the value on its line, innermost last
+        $lineStart = (int) strrpos(substr($text, 0, $start), "\n");
+        $pairs = ['(' => ')', '[' => ']', '{' => '}', '<' => '>', '「' => '」', '『' => '』', '（' => '）', '［' => '］', '【' => '】'];
+        $open = [];
+        preg_match_all('/[()\[\]{}<>「」『』（）［］【】]|(?<=[=\s:：(\[{]|^)["\']|["\'](?=\s*[:：=]?\s*$)/u', substr($text, $lineStart, $start - $lineStart), $tokens);
+        foreach ($tokens[0] as $token) {
+            if (isset($pairs[$token])) {
+                $open[] = $pairs[$token];
+            } elseif ($token === '"' || $token === "'") {
+                end($open) === $token ? array_pop($open) : $open[] = $token;
+            } elseif (($found = array_search($token, $open, true)) !== false) {
+                array_splice($open, (int) $found);
+            }
+        }
+        // a quote right before the value opens it (the pattern reads it before the value)
+        $before = $start > 0 ? $text[$start - 1] : '';
+        if (($before === '"' || $before === "'") && end($open) !== $before) {
+            $open[] = $before;
+        } elseif ($start >= 3 && substr($text, $start - 3, 3) === '「' && end($open) !== '」') {
+            $open[] = '」';
+        }
+
+        // a quote right after the value that nothing opened is a part of it ("password: abc\"" is read up to the quote)
+        $after = $text[$end] ?? '';
+        if (($after === '"' || $after === "'") && !in_array($after, $open, true)) {
+            $span['end'] = ++$end;
+        }
+
+        $value = substr($text, $start, $end - $start);
+        // what follows a known HTML tag ends the value only when it has no letter or digit ("<br>" then Japanese text)
+        $limit = strlen($value);
+        if (preg_match('/<\/?(?:a|b|i|p|s|u|br|em|hr|li|ol|ul|td|th|tr|h[1-6]|div|img|pre|sub|sup|code|font|span|small|table|strong)(?:\s[^<>]*)?\/?>/i', $value, $m, PREG_OFFSET_CAPTURE)
+            && $m[0][1] > 0 && !preg_match('/[A-Za-z0-9]/', substr($value, $m[0][1] + strlen($m[0][0])))) {
+            $limit = $m[0][1];
+        }
+        // a closer opened before the value ends it only when nothing after it (up to the limit) is a letter or a
+        // digit: "(password: abc)!xyz9)" is masked up to the last ")"
+        $cut = $limit;
+        foreach (array_unique($open) as $closer) {
+            for ($at = strpos($value, $closer); $at !== false && $at < $cut; $at = strpos($value, $closer, $at + 1)) {
+                if ($at > 0 && !preg_match('/[A-Za-z0-9]/', substr($value, $at, $limit - $at))) {
+                    $cut = $at;
+                    break;
+                }
+            }
+        }
+        $span['end'] = $start + $cut;
+
+        return $span;
     }
 
     /**

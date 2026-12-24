@@ -885,6 +885,124 @@ class SensitiveDataMaskerTest extends TestCase
         $this->assertSame('', $stream->finish());
     }
 
+    /**
+     * Where a value after a label such as "password:" ends: never less than the value, the HTML or link it is in kept.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function secretEndProvider(): array
+    {
+        return [
+            // cut short: in a URL, at its end and at & or #
+            'in a url in html' => ['<a href="https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123456GhIj">参加</a>', '<a href="https://us02web.zoom.us/j/81234567890?pwd=＊＊＊">参加</a>'],
+            'in a url in a markdown link' => ['[参加](https://us02web.zoom.us/j/81234567890?pwd=AbCdEf123456GhIj) です', '[参加](https://us02web.zoom.us/j/81234567890?pwd=＊＊＊) です'],
+            'in a url in parentheses' => ['(https://example.com/?token=Zx9Qw8Er7Ty6Ui5Op4As)', '(https://example.com/?token=＊＊＊)'],
+            'in an autolink' => ['<https://example.com/?pwd=AbCdEf123456>', '<https://example.com/?pwd=＊＊＊>'],
+            'in a url, the next parameter' => ['https://example.com/?token=Zx9Qw8Er7Ty6Ui5Op4As&ctx=1#top です', 'https://example.com/?token=＊＊＊&ctx=1#top です'],
+            'in a url, json' => ['{"url":"https:\/\/example.com\/?pwd=AbCdEf123456"}', '{"url":"https:\/\/example.com\/?pwd=＊＊＊"}'],
+            // cut short: a quote or bracket opened before the value, an HTML tag
+            'an attribute' => ['<input value="password: Abc12345!">', '<input value="password: ＊＊＊">'],
+            'a quoted value' => ['password="Abc12345!" />', 'password="＊＊＊" />'],
+            'in parentheses' => ['(password: Abc12345!) です', '(password: ＊＊＊) です'],
+            'in full-width parentheses' => ['（password: Abc12345!）', '（password: ＊＊＊）'],
+            'before a tag' => ['パスワード: Abc12345!<br>次の行', 'パスワード: ＊＊＊<br>次の行'],
+            // masked whole: what could be a part of the value
+            'free text, ) " < &' => ['パスワード: ab)c"d<e&f9 です', 'パスワード: ＊＊＊ です'],
+            'free text, ) at the end' => ['パスワード: Abc12345)', 'パスワード: ＊＊＊'],
+            'free text, a quote at the end' => ['password: Abc12345"', 'password: ＊＊＊'],
+            'free text, < > not a tag' => ['password: Abc<def>12 ok', 'password: ＊＊＊ ok'],
+            'free text, &' => ['password: Ab&c12345 ok', 'password: ＊＊＊ ok'],
+            'a quote in the quoted value' => ['password: "Ab"c12345"', 'password: "＊＊＊"'],
+            'a parenthesis in the value in parentheses' => ['(password: Ab)c12345)', '(password: ＊＊＊)'],
+            'in a url, a parenthesis with no opening one' => ['https://example.com/?pwd=Ab)c12 です', 'https://example.com/?pwd=＊＊＊ です'],
+            'in a url, balanced parentheses' => ['https://example.com/x_(a)?pwd=Ab(cd)12 です', 'https://example.com/x_(a)?pwd=＊＊＊ です'],
+            // a closer with a letter or digit after it in the value is a part of the value
+            'a closer, then symbols and letters' => ['(password: abc)!xyz9) です', '(password: ＊＊＊) です'],
+            'a quote, then symbols and letters' => ['"password: ab"#cd12" です', '"password: ＊＊＊" です'],
+            'an attribute, > in the value' => ['<input value="password: ab>#cd12">', '<input value="password: ＊＊＊">'],
+            'a tag with letters after it' => ['password: Ab1<br>xyz9 ok', 'password: ＊＊＊ ok'],
+            // an ASCII comma ends the value only before a space, the end or the next key of JSON
+            'a comma in the value' => ['password: ab,cd12 です', 'password: ＊＊＊ です'],
+            'a comma, then a space' => ['password: Abc12345, user: taro', 'password: ＊＊＊, user: taro'],
+            'a comma at the end' => ['password: Abc12345,', 'password: ＊＊＊,'],
+            'a comma in json' => ['{"password":"ab,cd12","user":"taro"}', '{"password":"＊＊＊","user":"taro"}'],
+            'a comma in json, the next key' => ['{"password":Abc12345,"user":"taro"}', '{"password":＊＊＊,"user":"taro"}'],
+            'a list, masked further' => ['password:abc1,user:taro', 'password:＊＊＊'],
+            'a full-width comma' => ['パスワード: Abc12345、次', 'パスワード: ＊＊＊、次'],
+        ];
+    }
+
+    /**
+     * Each kind of bracket and quote around a value: cut at the closer, or masked up to the last one when a letter or
+     * digit comes after a closer in the value.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function secretInBracketsProvider(): array
+    {
+        $cases = [];
+        foreach (['(' => ')', '[' => ']', '{' => '}', '（' => '）', '［' => '］', '【' => '】', '「' => '」', '『' => '』', '"' => '"', "'" => "'"] as $open => $close) {
+            // passwords are ASCII: inside full-width brackets, the ASCII one stands for what the password has in it
+            $inner = strlen($close) > 1 ? ')' : $close;
+            $cases["{$open}{$close} cut"] = ["{$open}password: Abc12345{$close} です", "{$open}password: ＊＊＊{$close} です"];
+            $cases["{$open}{$close} masked whole"] = ["{$open}password: abc{$inner}!xyz9{$close} です", "{$open}password: ＊＊＊{$close} です"];
+            $cases["{$open}{$close} masked whole, two"] = ["{$open}password: a{$inner}#b{$inner}9{$close} です", "{$open}password: ＊＊＊{$close} です"];
+        }
+
+        return $cases;
+    }
+
+    #[DataProvider('secretInBracketsProvider')]
+    public function testASecretInBrackets(string $text, string $redacted): void
+    {
+        $this->assertSame($redacted, (new SensitiveDataMasker())->redactText($text, '＊＊＊'));
+    }
+
+    /**
+     * Random passwords of letters, digits and symbols, also commas (no space: a space ends a value after a label), in and
+     * out of brackets and quotes: no letter or digit of a password is left. Only a closer at the end of a password in
+     * the same brackets can be.
+     */
+    public function testNoLetterOrDigitOfARandomPasswordIsLeft(): void
+    {
+        $masker = new SensitiveDataMasker();
+        $templates = [
+            'パスワード: %s です', 'password: %s', 'pwd=%s 以上', '(password: %s) です', '（password: %s）', '[password: %s] ok',
+            '{password: %s}', '「パスワード: %s」', '『password: %s』', 'password="%s" />', "password='%s'", '<input value="password: %s">',
+            '"password: %s" です', "'token: %s' です", 'パスワードは %s です', '【password: %s】',
+        ];
+        $alphabet = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~,,';
+        mt_srand(3357);
+        for ($i = 0; $i < 3000; $i++) {
+            $password = (string) mt_rand(0, 9);
+            for ($length = mt_rand(7, 20); strlen($password) < $length;) {
+                $password .= $alphabet[mt_rand(0, strlen($alphabet) - 1)];
+            }
+            $password = str_shuffle($password);
+            $template = $templates[$i % count($templates)];
+            $text = sprintf($template, $password);
+            $redacted = $masker->redactText($text, '＊＊＊');
+            // the letters and digits of the text are those of the template: none of the password
+            $this->assertSame(
+                preg_replace('/[^A-Za-z0-9]/', '', str_replace('%s', '', $template)),
+                preg_replace('/[^A-Za-z0-9]/', '', $redacted),
+                "{$text} => {$redacted}"
+            );
+        }
+    }
+
+    #[DataProvider('secretEndProvider')]
+    public function testWhereASecretEnds(string $text, string $redacted): void
+    {
+        $masker = new SensitiveDataMasker();
+        $this->assertSame($redacted, $masker->redactText($text, '＊＊＊'));
+        // the same with placeholders, which come back as they were
+        $vault = new ArrayPlaceholderVault();
+        $masked = $masker->maskText($text, $vault);
+        $this->assertSame(str_replace('＊＊＊', '[SECRET_1]', $redacted), $masked);
+        $this->assertSame(1, substr_count($masked, '[SECRET_1]'));
+    }
+
     public function testThePatternsLeftOutAreTold(): void
     {
         $masker = new SensitiveDataMasker([], ['patterns' => ['ok' => '/EMP-[0-9]{6}/', 'bad' => 'EMP-[', 'plain' => 'no delimiters']]);
