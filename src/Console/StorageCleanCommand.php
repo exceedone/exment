@@ -671,8 +671,9 @@ class StorageCleanCommand extends Command
             try {
                 $cells = StorageRowRepair::repair($table, $id, $take, $keep);
             } catch (StorageConversionException $ex) {
-                $refused++;
-                $this->error('  ' . $ex->reason());
+                if ($refused++ < self::LISTED_CELLS) {
+                    $this->error('  ' . $ex->reason());
+                }
                 continue;
             }
             if (count($cells) > 0) {

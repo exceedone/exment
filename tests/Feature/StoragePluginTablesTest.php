@@ -268,7 +268,7 @@ class StoragePluginTablesTest extends FeatureTestBase
         $this->assertSame(StorageState::CLEANED, $this->state($people));
     }
 
-    /** A plugin that is switched off is named, and stops nothing. The repair of some rows (--rows) asks about the plugins too. */
+    /** A plugin that is switched off is named, and stops nothing. The repair of some rows (--rows) takes no copy out: no plugin stops it. */
     public function testAPluginThatIsSwitchedOffAndSomeRows(): void
     {
         $name = 'ppz_ticket_' . strtolower(\Illuminate\Support\Str::random(5));
@@ -276,10 +276,12 @@ class StoragePluginTablesTest extends FeatureTestBase
         $id = intval(DB::table(getDBTableName($table))->value('id'));
         $plugin = $this->plugin('ZzTablesQ', ['A.php' => "<?php\n\$t = '$name';\n"]);
         $rows = ['table' => $name, '--repair' => true, '--take' => 'typed', '--rows' => strval($id), '--dry-run' => true];
-        [$code, $output] = $this->clean($rows);
+        $this->assertSame(0, $this->clean($rows)[0]);
+        $this->assertSame(0, $this->clean(['--dry-run' => false] + $rows)[0]);
+        $this->assertSame(StorageState::PHYSICAL_READ, $this->state($name));
+        [$code, $output] = $this->clean(['table' => $name, '--repair' => true, '--take' => 'typed', '--dry-run' => true]);
         $this->assertSame(1, $code, $output);
         $this->assertStringContainsString('ZzTablesQ', $output);
-        $this->assertSame(0, $this->clean($rows + ['--force' => true])[0]);
 
         $said = strval(exmtrans('storage_conversion.clean_plugin_off', ['table' => strval($table->table_view_name), 'plugins' => 'ZzTablesQ']));
         $this->assertStringNotContainsString($said, $output);
