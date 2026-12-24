@@ -20,6 +20,24 @@ trait AdapterTrait
     }
 
     /**
+     * The numbers of a config: written in .env they are texts ("20"), and the connection takes numbers only. A text that is no
+     * number, also an empty one, is left out: the value of the connection itself is used.
+     *
+     * @param array<string, mixed> $config
+     * @param array<int, string> $keys
+     * @return array<string, mixed>
+     */
+    protected static function withNumbers(array $config, array $keys): array
+    {
+        foreach ($keys as $key) {
+            if (isset($config[$key]) && !is_int($config[$key])) {
+                $config[$key] = is_numeric($config[$key]) ? intval($config[$key]) : null;
+            }
+        }
+        return $config;
+    }
+
+    /**
      * Merge config
      *
      * @param string $baseConfigKey
