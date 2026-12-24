@@ -50,13 +50,15 @@ final class PluginValueNotices
      * The places in the PHP files of a folder that read or write `value` around Exment.
      *
      * @param float|null $until the time (microtime) to stop at, null: none
-     * @param int $unread how many files were not looked at (too large, too many, not readable, a failure of the search)
+     * @param array<string, string> $unread the files that were not looked at, and why: size, count, file (not readable), search (it
+     *        ended without an answer), time
      * @return array<int, string> "file:line", in the order of the files
      */
-    public static function scan(string $folder, ?float $until = null, int &$unread = 0): array
+    public static function scan(string $folder, ?float $until = null, array &$unread = []): array
     {
         $found = [];
-        $files = $unread = 0;
+        $files = 0;
+        $unread = [];
         if (!is_dir($folder)) {
             return [];
         }
@@ -70,32 +72,43 @@ final class PluginValueNotices
             if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') {
                 continue;
             }
-            if ($file->getSize() > self::MAX_READ || ++$files > self::MAX_FILES) {
-                $unread++;
-            } else {
+            $why = $file->getSize() > self::MAX_READ ? 'size' : (++$files > self::MAX_FILES ? 'count' : null);
+            if ($why === null) {
                 $paths[] = $file->getPathname();
+            } else {
+                $unread[static::nameIn($folder, $file->getPathname())] = $why;
             }
         }
         sort($paths);
-        foreach ($paths as $i => $path) {
+        foreach ($paths as $path) {
+            $name = static::nameIn($folder, $path);
             if ($until !== null && microtime(true) > $until) {
-                $unread += count($paths) - $i;
-                break;
+                $unread[$name] = 'time';
+                continue;
             }
-            $name = ltrim(str_replace('\\', '/', substr($path, strlen($folder))), '/');
+            $source = @file_get_contents($path);
+            if ($source === false) {
+                $unread[$name] = 'file';
+                continue;
+            }
             try {
-                $source = @file_get_contents($path);
-                foreach ($source === false ? throw new \RuntimeException('not readable') : static::linesOf($source) as $line) {
+                foreach (static::linesOf($source) as $line) {
                     $found[] = $name . ':' . $line;
                 }
             } catch (\RuntimeException $ex) {
-                $unread++;
+                $unread[$name] = 'search';
             }
         }
-        if ($unread > 0) {
-            \Log::info('[Exment] the check of the plugin files in ' . basename($folder) . ": $unread files were not read (over " . (self::MAX_READ / 1048576) . ' MB, over the first ' . self::MAX_FILES . ' files, not readable, or no time left)');
+        if (count($unread) > 0) {
+            \Log::info('[Exment] the check of the plugin files in ' . basename($folder) . ': ' . count($unread) . ' files were not read: '
+                . implode(', ', array_map(fn (string $name) => "$name ({$unread[$name]})", array_slice(array_keys($unread), 0, self::MAX_PLACES))));
         }
         return $found;
+    }
+
+    private static function nameIn(string $folder, string $path): string
+    {
+        return ltrim(str_replace('\\', '/', substr($path, strlen($folder))), '/');
     }
 
     /**

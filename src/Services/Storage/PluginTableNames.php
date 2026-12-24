@@ -26,7 +26,7 @@ final class PluginTableNames
 {
     private const MAX_FILES = 3000;
 
-    /** @var array<string, array{read: bool, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool}> by the plugin and when it was changed */
+    /** @var array<string, array{read: bool, unread: array<string, string>, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool}> by the plugin and when it was changed */
     private static $kept = [];
 
     /**
@@ -80,6 +80,23 @@ final class PluginTableNames
         return true;
     }
 
+    /** The words for the files of a plugin that were not read, with why ("Data.php: larger than 4 MB"); null: every one was. */
+    public static function unread(Plugin $plugin): ?string
+    {
+        $of = static::files($plugin);
+        if ($of['read']) {
+            return null;
+        }
+        if (count($of['unread']) === 0) {
+            return strval(exmtrans('storage_conversion.plugin_unread.none'));
+        }
+        $texts = [];
+        foreach (array_slice($of['unread'], 0, 3, true) as $name => $why) {
+            $texts[] = $name . ': ' . strval(exmtrans('storage_conversion.plugin_unread.' . $why, ['mb' => PluginValueNotices::MAX_READ / 1048576, 'count' => self::MAX_FILES]));
+        }
+        return implode('; ', $texts) . (count($of['unread']) > 3 ? '; …' : '');
+    }
+
     /** The tests, and after a plugin was changed in this process. */
     public static function forget(): void
     {
@@ -116,14 +133,14 @@ final class PluginTableNames
         return false;
     }
 
-    /** @return array{read: bool, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool} */
+    /** @return array{read: bool, unread: array<string, string>, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool} */
     private static function files(Plugin $plugin): array
     {
         $id = strval($plugin->uuid) . ' ' . strval($plugin->plugin_name) . ' ' . strval($plugin->updated_at);
         if (isset(self::$kept[$id])) {
             return self::$kept[$id];
         }
-        $of = ['read' => false, 'templates' => [], 'names' => [], 'keys' => [], 'sql' => false];
+        $of = ['read' => false, 'unread' => [], 'templates' => [], 'names' => [], 'keys' => [], 'sql' => false];
         try {
             $folder = Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath());
             $of = is_dir($folder) ? static::read($folder) : $of;
@@ -133,10 +150,10 @@ final class PluginTableNames
         return self::$kept[$id] = $of;
     }
 
-    /** @return array{read: bool, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool} */
+    /** @return array{read: bool, unread: array<string, string>, templates: array<string, string>, names: array<string, string>, keys: array<string, string>, sql: bool} */
     public static function read(string $folder): array
     {
-        $of = ['read' => true, 'templates' => [], 'names' => [], 'keys' => [], 'sql' => false];
+        $of = ['read' => true, 'unread' => [], 'templates' => [], 'names' => [], 'keys' => [], 'sql' => false];
         $files = 0;
         $wanted = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS), function ($file) {
             return !$file->isLink() && !($file->isDir() && in_array(strtolower($file->getFilename()), ['vendor', 'node_modules', 'tests', 'tools', 'lang', '.git'], true));
@@ -148,13 +165,17 @@ final class PluginTableNames
                 continue;
             }
             // not every file was looked at: it cannot be said that the plugin uses none
-            if ($file->getSize() > PluginValueNotices::MAX_READ || ++$files > self::MAX_FILES || !is_string($text = @file_get_contents($file->getPathname()))) {
-                $of['read'] = false;
+            $why = $file->getSize() > PluginValueNotices::MAX_READ ? 'size' : (++$files > self::MAX_FILES ? 'count' : null);
+            $text = $why === null ? @file_get_contents($file->getPathname()) : false;
+            if (!is_string($text)) {
+                $of['unread'][$name] = $why ?? 'file';
                 continue;
             }
             if ($template) {
                 $json = json_decode($text, true);
-                $of['read'] = $of['read'] && is_array($json);
+                if (!is_array($json)) {
+                    $of['unread'][$name] = 'json';
+                }
                 foreach (is_array($json) ? (array)($json['custom_tables'] ?? []) : [] as $table) {
                     if (is_array($table) && is_string($table['table_name'] ?? null) && $table['table_name'] !== '') {
                         $of['templates'][$table['table_name']] ??= $name;
@@ -163,16 +184,17 @@ final class PluginTableNames
                 continue;
             }
             if (preg_match_all('/([\'"])([A-Za-z][A-Za-z0-9_-]{1,63})\1(\s*=>)?/', $text, $all, PREG_SET_ORDER) === false) {
-                $of['read'] = false;
+                $of['unread'][$name] = 'search';
                 continue;
             }
             foreach ($all as $m) {
                 $of[isset($m[3]) ? 'keys' : 'names'][$m[2]] ??= $name;
             }
         }
-        $unread = 0;
+        $unread = [];
         $of['sql'] = count(PluginValueNotices::scan($folder, null, $unread)) > 0;
-        $of['read'] = $of['read'] && $unread === 0;
+        $of['unread'] += $unread;
+        $of['read'] = count($of['unread']) === 0;
         return $of;
     }
 }

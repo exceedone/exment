@@ -201,14 +201,25 @@ class StoragePluginTablesTest extends FeatureTestBase
         DB::table('plugins')->where('id', $sql->id)->update(['active_flg' => 0]);
 
         // over the limit, and a template that cannot be read
-        foreach (['ZzTablesN' => ['Controller.php' => "<?php\n" . $fill(PluginValueNotices::MAX_READ)], 'ZzTablesO' => ['templates/a/config.json' => '{"custom_tables": [']] as $name => $files) {
+        foreach (['ZzTablesN' => ['Controller.php' => "<?php\n" . $fill(PluginValueNotices::MAX_READ), 'size'], 'ZzTablesO' => ['templates/a/config.json' => '{"custom_tables": [', 'json']] as $name => $files) {
+            $why = array_key_first($files) . ': ' . strval(exmtrans('storage_conversion.plugin_unread.' . array_pop($files), ['mb' => 4]));
             $made = $this->plugin($name, $files + ['Plugin.php' => "<?php\n"]);
             $this->assertTrue(PluginTableNames::unknown($made), $name);
             [$code, $output] = $this->clean(['table' => $free, '--yes' => true]);
             $this->assertSame(1, $code, $output);
-            $this->assertStringContainsString($name, $output);
+            $this->assertStringContainsString("$name ($why)", $output);
             $this->assertStringContainsString('--force', $output);
+            $this->assertStringContainsString("$name ($why)", strval(PluginTableStorage::unknownWarning($other)), 'the page of the conversion');
             $this->assertSame(StorageState::PHYSICAL_READ, $this->state($free));
+            // it is no dead end
+            [$code, $output] = $this->clean(['table' => $free, '--force' => true, '--dry-run' => true]);
+            $this->assertSame(0, $code, $output);
+            $this->assertStringContainsString("$name ($why)", $output);
+            if ($name === 'ZzTablesO') {
+                [$code, $output] = $this->clean(['table' => $free, '--force' => true]);
+                $this->assertSame(0, $code, $output);
+                $this->assertSame(StorageState::CLEANED, $this->state($free));
+            }
             DB::table('plugins')->where('id', $made->id)->update(['active_flg' => 0]);
         }
     }
@@ -265,6 +276,12 @@ class StoragePluginTablesTest extends FeatureTestBase
         $said = strval(exmtrans('storage_conversion.clean_plugin_off', ['table' => strval($table->table_view_name), 'plugins' => 'ZzTablesQ']));
         $this->assertStringNotContainsString($said, $output);
         DB::table('plugins')->where('id', $plugin->id)->update(['active_flg' => 0]);
+        // not for a table it does not name
+        $other = 'ppz_order_' . strtolower(\Illuminate\Support\Str::random(5));
+        $this->table($other);
+        [$code, $output] = $this->clean(['table' => $other, '--yes' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringNotContainsString('ZzTablesQ', $output);
         [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString($said, $output);

@@ -97,10 +97,10 @@ CODE;
         });
         memory_reset_peak_usage();
         $before = memory_get_usage();
-        $unread = -1;
+        $unread = null;
         $this->assertSame(['A.php:2', 'Large.php:2', 'Large.php:2705', 'Under.php:2'], PluginValueNotices::scan($this->folder, null, $unread));
         $this->assertLessThan(64, (memory_get_peak_usage() - $before) / 1048576, 'the memory of the largest file that is split (MB)');
-        $this->assertSame([0, []], [$unread, $told]);
+        $this->assertSame([[], []], [$unread, $told]);
 
         // over the limit; and a line so long that the search gives up
         File::put($this->folder . '/Huge.php', "<?php\n" . $line . str_repeat('x', PluginValueNotices::MAX_READ));
@@ -114,10 +114,11 @@ CODE;
             ini_set('pcre.backtrack_limit', strval($limit));
             ini_set('pcre.jit', strval($jit));
         }
-        $this->assertSame(2, $unread, 'Huge.php, LongLine.php');
+        ksort($unread);
+        $this->assertSame(['Huge.php' => 'size', 'LongLine.php' => 'search'], $unread);
         $this->assertCount(1, $told);
-        $this->assertStringContainsString('2 files were not read', $told[0]);
+        $this->assertStringContainsString('2 files were not read: Huge.php (size), LongLine.php (search)', $told[0]);
         PluginValueNotices::scan($this->folder, 0.0, $unread);
-        $this->assertSame(6, $unread, 'no time left');
+        $this->assertSame(['size' => 1, 'time' => 5], array_count_values($unread), 'no time left');
     }
 }

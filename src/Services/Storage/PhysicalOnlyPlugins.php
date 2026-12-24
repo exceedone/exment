@@ -49,7 +49,8 @@ final class PhysicalOnlyPlugins
 
     /**
      * The active plugins that have not declared a key of their config.json, are not known to use the table (usesTable()), and
-     * may use it: the ones that name it, with the place (a file, "options"), and the ones of whose tables nothing can be said.
+     * may use it: the ones that name it, with the place (a file, "options"), and the ones of whose tables nothing can be said
+     * (with the files that were not read).
      * Of these none, when the plugin that created the table is recorded: it is the table of that one.
      *
      * @param \Closure(array<string, mixed>): bool|null $declared by the options of a plugin (null: READY_KEY)
@@ -69,7 +70,8 @@ final class PhysicalOnlyPlugins
             if ($place !== null) {
                 $found['named'][strval($plugin->plugin_name)] = $place;
             } elseif (!$recorded && PluginTableNames::unknown($plugin)) {
-                $found['unknown'][] = strval($plugin->plugin_name);
+                $unread = PluginTableNames::unread($plugin);
+                $found['unknown'][] = strval($plugin->plugin_name) . ($unread === null ? '' : " ($unread)");
             }
         }
         ksort($found['named']);
