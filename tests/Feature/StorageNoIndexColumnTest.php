@@ -191,7 +191,7 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('second'));
         // a column with "no duplicates" keeps its index
         $this->column('unique', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
-        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('second'));
+        $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('beside_unique'));
         $this->column('first', $this->fresh($table->table_name))->setOption('index_enabled', '0')->save();
         $this->assertNull($add('second'));
         $this->assertSame(strval(exmtrans('storage_conversion.message_too_many_indexes')), $add('third'));
