@@ -58,6 +58,7 @@ class EnvNamesTest extends TestCase
         $found = $this->findings(['CACHE_DRIVER' => 'file'], ['cache.default' => 'redis'], ['cache.default' => self::FIXED]);
         $this->assertCount(1, $found);
         $this->assertSame(EnvNames::SET_BY_CONFIG, $found[0]['code']);
+        $this->assertSame('', $found[0]['write']);
     }
 
     /**
@@ -94,6 +95,8 @@ class EnvNamesTest extends TestCase
         $this->assertSame([EnvNames::NOT_READ, EnvNames::NOT_READ, EnvNames::NOT_READ], array_column($found, 'code'));
         $this->assertSame(['QUEUE_DRIVER', 'FILESYSTEM_DRIVER', 'MAIL_DRIVER'], array_column($found, 'name'));
         $this->assertSame(['QUEUE_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER'], array_column($found, 'reads'));
+        // what to write instead
+        $this->assertSame(['QUEUE_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER'], array_column($found, 'write'));
     }
 
     public function testACachedConfigurationThatIsOldIsTold(): void

@@ -69,7 +69,7 @@ class EnvNames
      * @param array<string, string> $env the names of .env given and their values
      * @param array<string, mixed> $configValues setting => the value in use
      * @param array<string, string|null> $sources setting => the text of its file in config/ (null: no file)
-     * @return array<int, array{code: string, name: string, value: string, now: string, file: string, reads: string, used: string}>
+     * @return array<int, array{code: string, name: string, value: string, now: string, file: string, reads: string, write: string, used: string}>
      */
     public static function findings(array $env, array $configValues, array $sources, bool $configCached): array
     {
@@ -119,6 +119,8 @@ class EnvNames
                     'now' => static::shown($now),
                     'file' => 'config/' . $file,
                     'reads' => implode(', ', $reads),
+                    // the name to write instead: the one the configuration reads (the newest of them)
+                    'write' => $reads[0] ?? '',
                     'used' => $used[0] ?? '',
                 ];
             }
