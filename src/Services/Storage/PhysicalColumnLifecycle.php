@@ -94,6 +94,7 @@ final class PhysicalColumnLifecycle
             if (is_nullorempty($column->suuid)) {
                 $column->suuid = short_uuid(); // the typed column is named from it, before the row exists
             }
+            $this->schema->refuseOverTheIndexes($table, $column);
             $this->addTyped($table, $column, $generation);
             // the search index column before the row says it exists: a column that has no room in the row is refused here,
             // and nothing of it is kept. A column of several values has one without the search index too (a filter reads it)
@@ -132,6 +133,7 @@ final class PhysicalColumnLifecycle
             $wasIndexed = boolval($old->index_enabled);
             $isIndexed = boolval($column->index_enabled);
             if ($isIndexed && !$wasIndexed) {
+                $this->schema->refuseOverTheIndexes($table, $column);
                 $this->schema->addIndexColumnDdl($table, $column);
                 if (!$isMulti) {
                     self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
@@ -148,6 +150,7 @@ final class PhysicalColumnLifecycle
             ])));
         }
         if ($isMulti) {
+            $this->schema->refuseOverTheIndexes($table, $column);
             // single -> multi: the index column is needed now (the values are in the JSON); without room for it, refused here
             if (boolval($column->index_enabled)) {
                 $this->schema->addIndexColumnDdl($table, $column);
@@ -251,7 +254,16 @@ final class PhysicalColumnLifecycle
             $this->assertFence($table, $generation);
         }
         if ($newTyped) {
-            $this->addTyped($table, $column, $generation);
+            try {
+                $this->addTyped($table, $column, $generation);
+            } catch (StorageConversionException $ex) {
+                // no room for the new type: the typed column of the old one again (it held no value)
+                if (!$old->isMultipleEnabled() && PhysicalColumnType::of($old) !== null) {
+                    $this->schema->addColumnDdl($table, $old);
+                    app(StorageAutoIndexer::class)->ensureSearchIndex($table, $old);
+                }
+                throw $ex;
+            }
             self::$pending[spl_object_id($column)] = ['reproject' => (string)$column->column_name, 'table' => (int)$table->id, 'generation' => $generation];
         }
     }

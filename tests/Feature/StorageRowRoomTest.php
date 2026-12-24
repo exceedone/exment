@@ -285,6 +285,126 @@ class StorageRowRoomTest extends FeatureTestBase
         $this->assertNull($add('after'));
     }
 
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function fullTables(): array
+    {
+        $out = [];
+        foreach (['typed columns only', 'with the copy', 'JSON'] as $made) {
+            foreach (['bytes', 'page', 'indexes'] as $limit) {
+                // (a JSON table has no column that takes room in the page)
+                if ($made !== 'JSON' || $limit !== 'page') {
+                    $out["$made, $limit"] = [$made, $limit];
+                }
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * A table filled up to one of the limits of the database (65,535 bytes of a row, the page of a record, 64 indexes), and then
+     * one column of each kind: it is there whole, or it is refused in words and nothing of it is there. The same for the
+     * search index of a column that is there.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('fullTables')]
+    public function testAColumnOfAnyKindOnAFullTableIsWholeOrRefused(string $made, string $limit): void
+    {
+        config(['exment.column_index_enabled_count' => 100, 'exment.storage_physical_only' => $made === 'typed columns only']);
+        $several = ['multiple_enabled' => '1'];
+        $search = ['index_enabled' => '1'];
+        $filler = ['bytes' => [ColumnType::ORGANIZATION, $several], 'page' => [ColumnType::TEXT, []], 'indexes' => [ColumnType::INTEGER, $search]][$limit];
+        $table = $this->import($made === 'JSON' ? StorageMode::JSON : StorageMode::PHYSICAL, array_merge([['first', ColumnType::INTEGER], ['later', ColumnType::SELECT, self::CHOICES]],
+            $limit === 'page' ? array_map(fn ($i) => ["t$i", ColumnType::TEXT], range(1, 170)) : []));
+        $db = getDBTableName($table);
+        $words = [strval(exmtrans('storage_conversion.message_row_too_large')), strval(exmtrans('storage_conversion.message_too_many_indexes'))];
+        $live = function () use ($db): array {
+            SchemaColumns::changed();
+            $schema = \DB::connection()->getSchemaBuilder();
+            $columns = SchemaColumns::listing($db);
+            $indexes = array_column($schema->getIndexes($db), 'name');
+            sort($columns);
+            sort($indexes);
+            return [$columns, $indexes];
+        };
+        $try = function (\Closure $do) use ($table): ?string {
+            $this->fresh($table->table_name);
+            try {
+                $do();
+                return null;
+            } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                return $ex->reason();
+            }
+        };
+        $add = fn (string $name, string $type, array $options) => $try(fn () => CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => $name, 'column_view_name' => $name, 'column_type' => $type, 'options' => $options]));
+        for ($i = 0, $answer = null; $i < 150 && $answer === null; $i++) {
+            $answer = $add("fill$i", ...$filler);
+        }
+        $this->assertSame($words[$limit === 'indexes' ? 1 : 0], $answer, "filled with $i columns");
+
+        $told = [];
+        foreach ([ColumnType::FILE => [], ColumnType::SELECT => self::CHOICES, ColumnType::TEXT => [], ColumnType::TEXTAREA => [], ColumnType::INTEGER => [], ColumnType::DATE => [], ColumnType::USER => []] as $type => $options) {
+            foreach (['' => [], ' searched' => $search, ' several' => $several, ' several searched' => $several + $search] as $how => $more) {
+                if (isset($more['multiple_enabled']) && !in_array($type, [ColumnType::FILE, ColumnType::SELECT, ColumnType::USER], true)) {
+                    continue;
+                }
+                $name = str_replace(' ', '_', "n_$type$how");
+                $before = $live();
+                $answer = $add($name, $type, $options + $more);
+                $row = CustomColumn::where('custom_table_id', $table->id)->where('column_name', $name)->first();
+                $told[] = "$type$how: " . ($answer === null ? 'added' : 'refused');
+                if ($answer !== null) {
+                    $this->assertContains($answer, $words, "$type$how");
+                    $this->assertNull($row, "$type$how");
+                    $this->assertSame($before, $live(), "$type$how");
+                    continue;
+                }
+                $this->assertInstanceOf(CustomColumn::class, $row, "$type$how");
+                $fresh = $this->fresh($table->table_name);
+                $this->assertWhole($fresh, $row, $made, "$type$how");
+                $row->delete();
+                $this->assertSame($before, $live(), "$type$how, deleted again");
+            }
+        }
+        // the search index of a column that is there
+        $before = $live();
+        $answer = $try(fn () => $this->column('later', $this->fresh($table->table_name))->setOption('index_enabled', '1')->save());
+        $told[] = 'search index later: ' . ($answer === null ? 'added' : 'refused');
+        $later = $this->column('later', $this->fresh($table->table_name));
+        $this->assertSame($answer === null, boolval($later->index_enabled));
+        if ($answer === null) {
+            $this->assertWhole($this->fresh($table->table_name), $later, $made, 'later');
+        } else {
+            $this->assertContains($answer, $words);
+            $this->assertSame($before, $live());
+        }
+        if (getenv('EXMENT_TEST_SHOW')) {
+            fwrite(STDERR, "\nFULL $made, $limit (" . ($i - 1) . ' columns): ' . implode('; ', $told) . "\n");
+        }
+        // it still takes a record
+        $model = $this->fresh($table->table_name)->getValueModel();
+        $model->setValue(['first' => 5, 'later' => '完了'])->save();
+        $this->assertSame('完了', $this->fresh($table->table_name)->getValueModel()->query()->findOrFail($model->id)->getValue('later'));
+    }
+
+    /** The column has all it needs in the database: its typed column, its index column, their index */
+    private function assertWhole(CustomTable $table, CustomColumn $column, string $made, string $message): void
+    {
+        $db = getDBTableName($table);
+        SchemaColumns::changed();
+        $leads = array_map(fn ($index) => $index['columns'][0] ?? '', \DB::connection()->getSchemaBuilder()->getIndexes($db));
+        [$typed, $index] = [PhysicalNaming::stagingColumn($column), PhysicalNaming::virtualColumn($column)];
+        if ($column->isMultipleEnabled()) {
+            $this->assertContains($index, SchemaColumns::listing($db), $message);
+            $this->assertContains($index, $leads, $message);
+            return;
+        }
+        if ($made !== 'JSON') {
+            $this->assertContains($typed, SchemaColumns::listing($db), $message);
+        }
+        if (boolval($column->index_enabled)) {
+            $this->assertContains($made === 'JSON' ? $index : $typed, $leads, $message);
+        }
+    }
+
     /** A new record is saved while a typed column is not there (yet): refused in words on the screen, by the API and by an import */
     public function testASaveWithoutATypedColumnIsRefusedInWords(): void
     {

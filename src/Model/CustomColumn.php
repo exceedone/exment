@@ -699,7 +699,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
     }
 
     /**
-     * A row of the table has no room for the index column (1118; a table with typed columns finds it out before the save:
+     * A row of the table has no room for the index column (1118), or the table for one more index (1069; a table with typed columns finds it out before the save:
      * PhysicalColumnLifecycle): the saved change of this column is taken back, and it is said in words. A new column was
      * left half made before: its row was there, but no form and no view had it.
      *
@@ -708,8 +708,13 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
     private function takeBackWithoutRoom(\Illuminate\Database\QueryException $ex): void
     {
         $code = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::dbErrorCode($ex);
-        if (!in_array($code, ['mysql:1118', 'mysql:1117'], true)) {
+        if (!in_array($code, ['mysql:1118', 'mysql:1117', 'mysql:1069'], true)) {
             return;
+        }
+        // the index was refused after its column was made
+        $name = $this->getIndexColumnName(false);
+        if ($code === 'mysql:1069' && hasColumn(getDBTableName($this->custom_table_cache), $name)) {
+            \Schema::dropIndexColumn(getDBTableName($this->custom_table_cache), $name, "index_$name");
         }
         $row = \DB::table('custom_columns')->where('id', $this->id);
         if (is_null($this->getOriginal('id'))) {
@@ -721,7 +726,7 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             return; // nothing was changed: the index column is made again for a table that lost it
         }
         System::clearCache();
-        throw new \Exceedone\Exment\Exceptions\StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['db_error' => $code, 'column' => $this->column_name]);
+        throw new \Exceedone\Exment\Exceptions\StorageConversionException(strval(exmtrans($code === 'mysql:1069' ? 'storage_conversion.message_too_many_indexes' : 'storage_conversion.message_row_too_large')), ['db_error' => $code, 'column' => $this->column_name]);
     }
 
     /**

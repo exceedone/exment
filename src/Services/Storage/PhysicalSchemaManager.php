@@ -1194,7 +1194,40 @@ class PhysicalSchemaManager
         if (in_array($code, ['mysql:1118', 'mysql:1117'], true)) {
             return new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), $details + ['technical' => $technical . ' - row size limit']);
         }
+        if ($code === 'mysql:1069') {
+            return static::tooManyIndexes($details + ['technical' => $technical . ' - number of indexes']);
+        }
         return new StorageConversionException($technical, $details);
+    }
+
+    /** @param array<string, mixed> $details */
+    private static function tooManyIndexes(array $details): StorageConversionException
+    {
+        return new StorageConversionException(strval(exmtrans('storage_conversion.message_too_many_indexes')), $details);
+    }
+
+    /**
+     * The indexes a column needs (its search index; a column of several values always has one) beside the ones that are
+     * there: refused in words before anything is changed when the table may not have so many (MySQL / MariaDB: 64 with the
+     * primary key). The numeric index column is left out: the column works without it.
+     *
+     * @throws StorageConversionException
+     */
+    public function refuseOverTheIndexes(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $several = $column->isMultipleEnabled();
+        if (static::driverFamily() === 'sqlsrv' || (!$several && !boolval($column->index_enabled))) {
+            return;
+        }
+        // several values: the one of its index column. One value: the one of its typed column, and of its index column when it has one
+        $needed = $several || static::needsNoIndexColumn($table, $column) ? 1 : 2;
+        $db_table_name = getDBTableName($table);
+        $there = DB::connection()->getSchemaBuilder()->getIndexes($db_table_name);
+        $own = [PhysicalNaming::virtualColumn($column), PhysicalNaming::stagingColumn($column)];
+        $needed -= count(array_filter($there, fn ($index) => in_array($index['columns'][0] ?? null, $own, true)));
+        if ($needed > 0 && count($there) + $needed > self::MYSQL_MAX_INDEXES) {
+            throw static::tooManyIndexes(['column' => $column->column_name, 'indexes' => count($there)]);
+        }
     }
 
     /**
