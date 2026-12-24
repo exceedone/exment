@@ -5333,6 +5333,7 @@ If it was not you, change your password and tell the administrators.",
                 'child_id_of_another' => 'The ID of this child row belongs to another child row. To add it as a new child row, leave its ID column empty (importing the same file again adds it twice).',
                 'id_taken' => 'This ID is used by another record (another row of this file counts too). To add it as a new record, leave the ID column empty.',
                 'id_taken_in_trash' => 'This ID is used by a record in the trash. To add it as a new record, leave the ID column empty.',
+                'not_date' => 'The value ":value" of :column_name cannot be a date. Correct the format of the cell or the value in Excel.',
             ],
         ],
         'sendmail' => [

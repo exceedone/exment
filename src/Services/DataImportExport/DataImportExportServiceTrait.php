@@ -398,6 +398,13 @@ trait DataImportExportServiceTrait
 
         // filter data
         $datalist = $this->importAction->filterDatalist($datalist);
+        if (!is_null($error = $formatObj->notDateError($datalist))) {
+            return [
+                'result' => false,
+                'toastr' => exmtrans('common.message.import_error'),
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $error]],
+            ];
+        }
 
         if (count($datalist) == 0 || (count($datalist) == 1 && array_has($datalist, Define::SETTING_SHEET_NAME))) {
             return [
@@ -441,6 +448,12 @@ trait DataImportExportServiceTrait
         $datalist = $formatObj->getDataTable($file_path, $options);
         // filter data
         $datalist = $this->importAction->filterDatalist($datalist);
+        if (!is_null($error = $formatObj->notDateError($datalist))) {
+            $command->error($error);
+            return [
+                'result' => false,
+            ];
+        }
 
         if (count($datalist) == 0) {
             $command->error(exmtrans('error.failure_import_file'));

@@ -5302,6 +5302,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
                 'child_id_of_another' => 'ID của dòng chi tiết này thuộc về dòng chi tiết khác. Để thêm thành dòng chi tiết mới, hãy để trống cột ID (nếu nhập lại cùng tệp, dữ liệu sẽ bị trùng).',
                 'id_taken' => 'ID này đang được dữ liệu khác sử dụng (kể cả dòng khác của tệp này). Để thêm thành dữ liệu mới, hãy để trống cột ID.',
                 'id_taken_in_trash' => 'ID này đang được dữ liệu trong thùng rác sử dụng. Để thêm thành dữ liệu mới, hãy để trống cột ID.',
+                'not_date' => 'Giá trị ":value" của :column_name không thể là ngày. Hãy sửa định dạng ô hoặc giá trị trong Excel.',
             ],
         ],
         'sendmail' => [

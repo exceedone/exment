@@ -8,6 +8,8 @@ Copyright: openspout (LICENSE, MIT); the code until its commit cc42c1d: Box, Inc
 Changed for Exment:
  - every class: the namespace OpenSpout is Exceedone\Exment\Compat\OpenSpout, and a line at the top that says so
  - Reader/XLSX/RowIterator.php: a row has at most the columns of a sheet (16,384), as in openspout 5.16.1
+ - Reader/XLSX/Helper/CellValueFormatter.php: an error (#N/A) and a formula without a result are empty cells (not 0, not the
+   text of the formula); a number that is no date in a cell with the format of a date is an ErrorCell (not an exception)
 
 To see that nothing else differs from the release:
     git clone --branch v4.33.0 --depth 1 https://github.com/openspout/openspout.git /tmp/openspout

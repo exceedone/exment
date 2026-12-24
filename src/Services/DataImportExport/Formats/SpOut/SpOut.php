@@ -116,6 +116,9 @@ abstract class SpOut extends FormatBase
             $cellItems = $row->getCells();
             $cells = [];
             foreach ($cellItems as $column_no => $cell) {
+                if ($cell instanceof Cell\ErrorCell) {
+                    $this->addNotDate($sheet->getName(), $data, $column_no, $cell->getRawValue());
+                }
                 $value = $this->getCellValue($cell, $sheet, $isGetMerge);
 
                 // if keyvalue, set array as key value
@@ -198,6 +201,7 @@ abstract class SpOut extends FormatBase
      * openspout makes a FormulaCell from every text starting with "=" (a CSV cell, a text cell in xlsx).
      * Such a cell has no computed value, so its text is the value ("=abc" stays "=abc", as in 7.3).
      * A formula saved in xlsx has the value computed by the program that saved the file.
+     * An ErrorCell is a value that is no date in a cell with the format of a date: what is in the file.
      *
      * @param Cell|\PhpOffice\PhpSpreadsheet\Cell\Cell $cell
      * @return mixed
@@ -206,6 +210,9 @@ abstract class SpOut extends FormatBase
     {
         if ($cell instanceof Cell\FormulaCell) {
             return $cell->getComputedValue() ?? $cell->getValue();
+        }
+        if ($cell instanceof Cell\ErrorCell) {
+            return $cell->getRawValue();
         }
         return $cell->getValue();
     }
