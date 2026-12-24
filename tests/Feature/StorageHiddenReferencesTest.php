@@ -218,6 +218,60 @@ class StorageHiddenReferencesTest extends FeatureTestBase
         $this->assertSame([[$x, $b], null], $this->stored($child->table_name, $line));
     }
 
+    /** Given to the API as a text of ids ("1,2"), stored as one element: every hidden one in it stays, on every screen. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('states')]
+    public function testTheHiddenOnesOfATextOfIdsStay(string $state): void
+    {
+        [$table, $child, $relation] = $this->tables($state);
+        $name = $table->table_name;
+        [$a, $b] = $this->seen;
+        [$x, $y] = $this->hidden;
+        $text = "$a,$x, $b,$y";
+        $row = $this->row($table, ['title' => 't', 'many' => $text]);
+        $line = $this->row($child, ['title' => 'c', 'many' => "$x,$a"], $row);
+        $this->assertSame([$text], $this->stored($name, $row)[0], 'stored as it was given');
+        $this->assertSame(["$x,$a"], $this->stored($child->table_name, $line)[0]);
+        $key = $relation->getRelationName();
+        $rows = fn (array $many) => [$key => [$line->id => ['id' => $line->id, '_remove_' => 0, 'value' => ['title' => 'c', 'many' => $many, 'one' => '']]]];
+
+        // the form and the rows of the child table: counted, and kept in their places. Saved, the text is a list
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $count = esc_html(exmtrans('custom_value.help.hidden_references', ['count' => 2]));
+        $this->assertStringContainsString($count, strval($this->get(admin_url("data/$name/{$row->id}/edit"))->assertOk()->getContent()));
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $a, $b], 'one' => '']] + $rows(['', $a]));
+        $this->assertSame([$a, $x, $b, $y], $this->stored($name, $row)[0]);
+        $this->assertSame([$x, $a], $this->stored($child->table_name, $line)[0]);
+
+        // one taken out of a text; a text with hidden ones only, sent empty
+        [$row, $only] = [$this->row($table, ['title' => 't', 'many' => $text]), $this->row($table, ['title' => 't', 'many' => "$x,$y"])];
+        $this->save($table, $row, ['value' => ['title' => 't', 'many' => ['', $b], 'one' => '']]);
+        $this->assertSame([$x, $b, $y], $this->stored($name, $row)[0]);
+        $this->save($table, $only, ['value' => ['title' => 't', 'many' => [''], 'one' => '']]);
+        $this->assertSame([$x, $y], $this->stored($name, $only)[0]);
+
+        // the quick change of the board
+        $row = $this->row($table, ['title' => 't', 'many' => $text]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $this->put(admin_url("webapi/data/$name/{$row->id}"), ['value' => ['many' => [$b]], GridInlineEditor::SCREEN_WRITE_KEY => 1])->assertOk();
+        $this->assertSame([$x, $b, $y], $this->stored($name, $row)[0]);
+
+        // the dialog of a button
+        $row = $this->row($table, ['title' => 't', 'many' => $text]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+        $button = CustomOperation::create(['custom_table_id' => $table->id, 'operation_name' => 'text', 'operation_type' => [CustomOperationType::BUTTON],
+            'options' => ['condition_join' => 'and', 'active_flg' => 1]]);
+        $column = CustomColumn::getEloquent('many', $table);
+        $this->assertInstanceOf(CustomColumn::class, $column);
+        CustomOperationColumn::create(['custom_operation_id' => $button->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_target_id' => $column->id,
+            'operation_column_type' => CopyColumnType::INPUT, 'options' => ['operation_update_type' => 'default']]);
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $ajax = ['X-Requested-With' => 'XMLHttpRequest'];
+        $dialog = $this->get(admin_url("data/$name/operationModal") . '?' . http_build_query(['suuid' => $button->suuid, 'id' => $row->id]), $ajax)->assertOk();
+        $this->assertStringContainsString($count, strval($dialog->json('body')));
+        $this->post(admin_url("data/$name/{$row->id}/operationClick"), ['suuid' => $button->suuid, 'many' => [$b]], $ajax)->assertOk()->assertJson(['result' => true]);
+        $this->assertSame([$x, $b, $y], $this->stored($name, $row)[0]);
+    }
+
     /** The administrator sees them all: what is taken out goes. A deleted record is not a hidden one. */
     public function testWhoSeesThemTakesThemOut(): void
     {

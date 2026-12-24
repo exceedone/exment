@@ -170,7 +170,7 @@ class SelectTable extends CustomItem
      * @param mixed $value
      * @return array<int, mixed>|null
      */
-    private function idsOfTexts($value): ?array
+    public function idsOfTexts($value): ?array
     {
         $ids = [];
         $found = false;

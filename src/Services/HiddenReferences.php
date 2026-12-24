@@ -37,7 +37,7 @@ final class HiddenReferences
         if (is_nullorempty($id)) {
             return;
         }
-        $count = count(static::of($item->getSelectTable(), $value));
+        $count = count(static::of($item, $value));
         if ($count === 0) {
             return;
         }
@@ -64,7 +64,7 @@ final class HiddenReferences
         }
         $count = 0;
         foreach ($table->getValueModel()->newQuery()->whereIn('id', static::ids($ids))->get() as $record) {
-            $count += count(static::of($item->getSelectTable(), array_get($record->getAttribute('value'), strval($column->column_name))));
+            $count += count(static::of($item, array_get($record->getAttribute('value'), strval($column->column_name))));
         }
         if ($count > 0) {
             $field->appendHelp(esc_html(exmtrans('custom_value.help.hidden_references', ['count' => $count])));
@@ -120,7 +120,9 @@ final class HiddenReferences
      */
     private static function keep(SelectTable $item, $value, $original)
     {
-        $hidden = static::of($item->getSelectTable(), $original);
+        // a text of ids in it (["1,2"], given so to the API): it is a list from here on, as when a form that hides none is saved
+        $original = $item->idsOfTexts($original) ?? $original;
+        $hidden = static::of($item, $original);
         if (count($hidden) === 0) {
             return $value;
         }
@@ -139,13 +141,13 @@ final class HiddenReferences
     /**
      * The ids the person who is logged in may not see, of records that exist.
      *
-     * @param CustomTable|null $table the table pointed at
      * @param mixed $value
      * @return array<int, string>
      */
-    private static function of($table, $value): array
+    private static function of(SelectTable $item, $value): array
     {
-        $ids = static::ids($value);
+        $table = $item->getSelectTable();
+        $ids = static::ids($item->idsOfTexts($value) ?? $value);
         if (!($table instanceof CustomTable) || count($ids) === 0) {
             return [];
         }
