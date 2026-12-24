@@ -8302,6 +8302,7 @@ IP 地址: :ip
         'repair_kept_history' => '被替换的值保留在各数据的变更历史中。',
         'repair_kept_file' => '此表不保留变更历史。被替换的值在以下文件中：:path （文件中含有数据的值，确认后请删除。）',
         'repair_not_taken' => 'ID 为 :id 的数据未修复，该数据没有任何更改：:columns 的值由 Exment 在保存时自行确定（例如计算列），因此无法采用在 Exment 之外写入的值。请使用 --take=typed 保留画面上显示的值。',
+        'repair_calc_left' => 'ID 为 :id 的数据未修复，该数据没有任何更改：如果采用在 Exment 之外写入的值，计算列 :columns 也必须重新计算，而此命令无法计算。请使用 --take=typed 保留画面上显示的值，然后在画面上输入正确的值。',
         'repair_failed' => 'ID 为 :id 的数据未修复，该数据没有任何更改：发生了错误（:error）。请查看日志。',
         'repair_plugin' => '插件 :plugin 使用自己编写的 SQL 写入值（:places）。如果它写入此表，在修正该插件之前，数据会再次出现差异。请向插件的作者确认。',
         'repair_refused' => 'ID 为 :id 的数据未修复，该数据没有任何更改：:columns 的值未通过保存时的检查。:why 请使用 --take=typed 保留画面上显示的值，然后在画面上输入正确的值。',

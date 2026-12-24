@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
+use Exceedone\Exment\Services\Calc\CalcEvaluator;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Encryption\EncryptedValue;
 use Illuminate\Support\Facades\DB;
@@ -17,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  * copy (cleaned); the state of the table and its other records stay as they are.
  *
  *  - typed: what Exment shows stays, the value in the JSON goes;
- *  - json: the value in the JSON is saved as a user would save it (the same checks, the calculated columns after it). A
- *    value the checks refuse changes nothing at all.
+ *  - json: the value in the JSON is saved as a user would save it (the same checks, and the calculated columns
+ *    that read it are worked out again, as the form does). A value the checks refuse, or a calculated column that cannot be
+ *    worked out here, changes nothing at all.
  * The value that goes is kept: in the history of the record, or in a file when the table keeps no history.
  */
 final class StorageRowRepair
@@ -109,7 +111,15 @@ final class StorageRowRepair
         }
         /** @var CustomValue|null $model */
         $model = count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
-        $said = $model === null ? [] : static::refusals($table, $model, $values);
+        if ($model === null) {
+            return null;
+        }
+        [$worked, $left] = static::workedOut($table, $id, $values);
+        if (count($left) > 0) {
+            return strval(exmtrans('storage_conversion.repair_calc_left', ['id' => $id, 'columns' => implode(', ', $left)]));
+        }
+        $values += $worked;
+        $said = static::refusals($table, $model, $values);
         return count($said) === 0 ? null : strval(exmtrans('storage_conversion.repair_refused', ['id' => $id, 'columns' => implode(', ', array_keys($values)), 'why' => implode(' ', $said)]));
     }
 
@@ -121,6 +131,48 @@ final class StorageRowRepair
     private static function notTaken(int $id, array $names): string
     {
         return strval(exmtrans('storage_conversion.repair_not_taken', ['id' => $id, 'columns' => implode(', ', $names)]));
+    }
+
+    /**
+     * The calculated columns that read these values, worked out again: the form does it when a user saves, a save of the model
+     * does not.
+     *
+     * @param array<string, mixed> $values column_name => value, not encrypted
+     * @return array{0: array<string, int|float>, 1: array<int, string>} column_name => result; the columns that cannot be worked
+     *         out here (a function in the formula, or a value it reads is empty) while they would have to change
+     */
+    private static function workedOut(CustomTable $table, int $id, array $values): array
+    {
+        $columns = CalcEvaluator::calcColumns($table);
+        /** @var CustomValue|null $model */
+        $model = count($columns) === 0 || count($values) === 0 ? null : getModelName($table)::query()->withoutGlobalScopes()->find($id);
+        if ($model === null) {
+            return [[], []];
+        }
+        $model->setValue($values);
+        $worked = [];
+        $left = [];
+        // a formula may read the result of another one: again until nothing changes
+        for ($pass = 0; $pass <= count($columns); $pass++) {
+            $before = $worked;
+            foreach ($columns as $column) {
+                $name = strval($column->column_name);
+                if (count(array_intersect(CalcEvaluator::columnsRead($column, $table), array_map('strval', array_keys($values + $worked)))) === 0) {
+                    continue;
+                }
+                [$result, $number] = CalcEvaluator::outcome($column, $model);
+                if ($result === CalcEvaluator::RESULT && $number !== null) {
+                    $worked[$name] = $number;
+                    $model->setValue($name, $number);
+                } elseif ($result === CalcEvaluator::UNSUPPORTED || !is_nullorempty(array_get($model->value, $name))) {
+                    $left[$name] = $name;
+                }
+            }
+            if ($before === $worked) {
+                break;
+            }
+        }
+        return [$worked, array_values($left)];
     }
 
     /**
@@ -193,7 +245,8 @@ final class StorageRowRepair
                 /** @var CustomValue $model */
                 $model = getModelName($table)::query()->withoutGlobalScopes()->findOrFail($id);
                 $model->saved_notify(false);
-                if ($model->setValue(static::valuesOfJson($table, $other))->save() === false) {
+                $values = static::valuesOfJson($table, $other);
+                if ($model->setValue($values + static::workedOut($table, $id, $values)[0])->save() === false) {
                     throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'save()'])), ['table' => $table->table_name, 'id' => $id]);
                 }
             } elseif (count($other) > 0 && static::hasHistory($table)) {

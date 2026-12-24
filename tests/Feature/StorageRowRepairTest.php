@@ -247,6 +247,8 @@ class StorageRowRepairTest extends FeatureTestBase
             foreach (['first word', 'second word'] as $word) {
                 $this->assertStringNotContainsString($word, $typed . $json . $kept);
             }
+            $old = json_decode(strval(Revision::query()->where('revisionable_type', $name)->where('revisionable_id', 1)->orderByDesc('id')->first()?->old_value), true);
+            $this->assertSame('second word', EncryptedColumns::decryptNamed($old, ['secret'])['secret']);
             // without a history: in the file as the history writes it
             $this->fresh($name)->setOption('revision_flg', '0')->save();
             foreach (['typed' => '"third word"', 'json' => '"third word"', 'typed ' => '12345678'] as $take => $value) {
@@ -264,8 +266,6 @@ class StorageRowRepairTest extends FeatureTestBase
                 $line = str_getcsv(explode("\n", $lines)[1], ',', '"', '');
                 $this->assertSame(trim($value, '"'), EncryptedColumns::decryptNamed(['secret' => json_decode($line[3], true)], ['secret'])['secret'], $take);
             }
-            $old = json_decode(strval(Revision::query()->where('revisionable_type', $name)->where('revisionable_id', 1)->orderByDesc('id')->first()?->old_value), true);
-            $this->assertSame('second word', EncryptedColumns::decryptNamed($old, ['secret'])['secret']);
         } finally {
             config(['exment.data_encryption_keys' => '']);
             DataKeys::reset();
@@ -308,7 +308,7 @@ class StorageRowRepairTest extends FeatureTestBase
     public function testACalculatedColumn(string $kind): void
     {
         $name = $this->makeTable($kind, 'hyb_rrc_', [['num', ColumnType::INTEGER, []], ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:num} * 2']]])->table_name;
-        $this->fresh($name)->getValueModel()->setValue(['num' => 5])->save();
+        $this->fresh($name)->getValueModel()->setValue(['num' => 5, 'twice' => 10])->save();
         $this->assertEquals(10, $this->shown($name, 1, 'twice'));
         $this->writeAround($name, 1, '{"twice":99}');
         $before = $this->stored($name);
@@ -324,6 +324,34 @@ class StorageRowRepairTest extends FeatureTestBase
         $this->writeAround($name, 1, '{"num":7}');
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
         $this->assertEquals([7, 14], [$this->shown($name, 1, 'num'), $this->shown($name, 1, 'twice')]);
+    }
+
+    /** A formula only the screen reads (a function), and one that reads an empty value: the value is not taken, and it is said. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testACalculatedColumnThatCannotBeWorkedOut(string $kind): void
+    {
+        $name = $this->makeTable($kind, 'hyb_rrd_', [
+            ['num', ColumnType::INTEGER, []], ['other', ColumnType::INTEGER, []],
+            ['half', ColumnType::INTEGER, ['calc_formula' => 'floor(${value:num} / 2)']],
+            ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:other} * 2']],
+            ['more', ColumnType::INTEGER, ['calc_formula' => '${value:twice} + 1']],
+        ])->table_name;
+        $this->fresh($name)->getValueModel()->setValue(['num' => 4, 'other' => 5, 'half' => 2, 'twice' => 10, 'more' => 11])->save();
+        foreach (['{"num":8}' => 'half', '{"other":""}' => 'twice'] as $json => $column) {
+            $this->writeAround($name, 1, $json);
+            $before = $this->stored($name);
+            foreach ([['--dry-run' => true], []] as $options) {
+                [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
+                $this->assertSame(1, $code, $output);
+                $this->assertStringContainsString($this->say('repair_calc_left', ['id' => 1, 'columns' => $column]), $output);
+                $this->assertSame($before, $this->stored($name));
+            }
+            $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
+        }
+        // one that reads the result of another one follows too, and the others stay
+        $this->writeAround($name, 1, '{"other":7}');
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
+        $this->assertEquals([4, 7, 2, 14, 15], array_map(fn (string $column) => $this->shown($name, 1, $column), ['num', 'other', 'half', 'twice', 'more']));
     }
 
     /** Written around while the JSON copy is written back: the repair, and then the way back goes on. */
