@@ -106,6 +106,16 @@ final class PluginTableStorage
         return count($names) === 0 ? null : strval(exmtrans('storage_conversion.plugins_unknown_tables', ['plugins' => implode(', ', $names)]));
     }
 
+    /** Whether an active plugin that has not declared it is ready for the typed columns uses the table, or may use it. */
+    public static function mayBeOfAPluginNotReady(CustomTable $table): bool
+    {
+        if (static::warning($table) !== null) {
+            return true;
+        }
+        $maybe = PhysicalOnlyPlugins::maybeNotReady($table, fn (array $options): bool => static::declaresColumns($options));
+        return count($maybe['named']) > 0 || count($maybe['unknown']) > 0;
+    }
+
     /** @param array<string, mixed> $options the options of a plugin */
     private static function declaresColumns(array $options): bool
     {

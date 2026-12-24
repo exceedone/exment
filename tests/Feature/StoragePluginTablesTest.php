@@ -5,9 +5,13 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageState;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataArchive\ArchiveStore;
+use Exceedone\Exment\Services\DataArchive\DataArchiver;
+use Exceedone\Exment\Services\DataArchive\TableArchiver;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\PluginTableNames;
 use Exceedone\Exment\Services\Storage\PluginTableStorage;
@@ -183,6 +187,57 @@ class StoragePluginTablesTest extends FeatureTestBase
         $plugin->options = ['storage_column_ready' => true];
         $plugin->save();
         $this->assertNull(PluginTableStorage::warning($table));
+    }
+
+    /**
+     * A whole table taken from its archive has the form it had, and the record of its plugin; the JSON copy too while a plugin
+     * that does not say it works without it may use the table.
+     */
+    public function testAnArchivedTableComesBackInItsForm(): void
+    {
+        $x = strtolower(\Illuminate\Support\Str::random(5));
+        [$json, $copy, $only, $issue, $old] = ["ppr_json_$x", "ppr_copy_$x", "ppr_only_$x", "ppr_issue_$x", "ppr_old_$x"];
+        $this->newTable($json, [['code', ColumnType::TEXT, []]]);
+        $this->fresh($json)->getValueModel()->setValue(['code' => 'A-1'])->save();
+        foreach ([$copy, $only, $issue, $old] as $name) {
+            $this->table($name);
+        }
+        $uuid = \Illuminate\Support\Str::uuid()->toString();
+        PluginTableStorage::recordCreator([$copy], $uuid);
+        foreach ([$only, $issue] as $name) {
+            $this->assertSame(0, $this->clean(['table' => $name, '--yes' => true])[0]);
+        }
+        $this->plugin('ZzTablesG', ['A.php' => "<?php\n\$t = '$issue'; \$u = '$old';\n"]);
+        // the new tables of the site: in typed columns without the copy
+        config(['exment.storage_new_table_mode' => 'column', 'exment.storage_physical_only' => true]);
+        $driver = System::data_archive_driver();
+        System::data_archive_driver(ArchiveStore::DRIVER_LOCAL);
+        DataArchive::forgetTableExists();
+        try {
+            foreach ([$json => StorageState::JSON, $copy => StorageState::PHYSICAL_READ, $only => StorageState::CLEANED, $issue => StorageState::PHYSICAL_READ, $old => StorageState::PHYSICAL_READ] as $name => $state) {
+                $archive = TableArchiver::archive($this->fresh($name), null, 1);
+                $this->assertNull(CustomTable::query()->where('table_name', $name)->first());
+                $this->assertSame(1, DataArchiver::restore($archive, 1));
+                $table = $this->fresh($name);
+                $this->assertSame($state, $this->state($name), $name);
+                $this->assertSame('A-1', $table->getValueModel()->query()->firstOrFail()->getValue('code'), $name);
+                $this->assertSame($name === $copy ? $uuid : null, $table->getOption(PluginTableStorage::CREATOR_OPTION), $name);
+                ArchiveStore::delete(strval($archive->disk), strval($archive->path));
+                DB::table('data_archive_events')->where('data_archive_id', $archive->id)->delete();
+                $archive->delete();
+            }
+            // an archive that does not say the form: with the copy, and JSON where a plugin that is not ready names the table
+            $importer = new \ReflectionMethod(TableArchiver::class, 'importerOf');
+            $of = function (string $name, array $storage) use ($importer): array {
+                $made = $importer->invoke(null, $name, $storage);
+                return [(new \ReflectionProperty($made, 'storageMode'))->getValue($made), (new \ReflectionProperty($made, 'physicalOnly'))->getValue($made)];
+            };
+            $this->assertSame(['physical', false], $of("ppr_none_$x", []));
+            $this->assertSame(['json', false], $of($issue, []));
+            $this->assertSame(['physical', true], $of("ppr_none_$x", ['mode' => 'physical', 'copy' => false]));
+        } finally {
+            System::data_archive_driver($driver);
+        }
     }
 
     /** The names in the files: a table with the end of a word is not one, a key of a text is not one. */
