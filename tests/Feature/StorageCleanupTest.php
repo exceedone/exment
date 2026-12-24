@@ -1007,7 +1007,7 @@ class StorageCleanupTest extends ApiTestBase
         $db = getDBTableName($table);
         $id = intval(DB::table($db)->min('id'));
         // written around Exment
-        DB::table($db)->where('id', $id)->update(['value' => DB::raw("json_set(`value`, '$.text', 'another')")]);
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."text"\', \'another\') where `id` = ?', [$id]);
         $rows = fn () => DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
         $before = $rows();
         $this->assertSame(1, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
