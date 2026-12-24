@@ -1144,13 +1144,17 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
     /**
      * A value of a unique column in the form a save stores it (CustomItem::savedForm): a number typed as "01" or "1,000" is
-     * saved as "1" and "1000", so it is compared as that. Every other type: the value as it is.
+     * saved as "1" and "1000", so it is compared as that; a date in another spelling (2026/01/12) as 2026-01-12
+     * (storedDateForm()). Every other type: the value as it is.
      *
      * @param mixed $value
      * @return mixed
      */
     public function uniqueForm(CustomColumn $column, $value, ?CustomValue $custom_value = null)
     {
+        if (!is_null($stored = $this->storedDateForm($column, $value))) {
+            return $stored;
+        }
         if (is_null($value) || !in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
             return $value;
         }
@@ -1221,6 +1225,9 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
             if (!$is_duplicate) {
                 $column_keys = [];
+                // a record that keeps its values: only the same text is a duplicate, as before (another record may have
+                // the number in another spelling already, and the other columns can still be changed)
+                $unchanged = $this->keepsUniqueValues($unique_column, $input, $custom_value, $prefix);
                 $query = \DB::table(getDBTableName($this->table_name));
                 foreach ([1,2,3] as $key) {
                     if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
@@ -1260,10 +1267,10 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         // as it will be saved ("01" is 1), and as it is given (a value a plugin stored so)
                         $key_name = $column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_UNIQUE);
                         $form = $this->uniqueForm($column, $value, $custom_value);
-                        if (is_scalar($form) && strval($form) !== strval($value)) {
-                            // a typed column has the number itself
-                            $forms = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX) ? [strval($form)] : [strval($form), strval($value)];
-                            $query->whereIn($key_name, $forms);
+                        // a typed column has the number itself
+                        $typed = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX);
+                        if (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
+                            $query->whereIn($key_name, $typed ? [strval($form)] : [strval($form), strval($value)]);
                         } else {
                             $query->where($key_name, $value);
                         }
@@ -1329,6 +1336,41 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
+     * Whether a save gives a record the values of a unique definition it has already (the number written in another way
+     * is the same).
+     *
+     * @param array<string, mixed> $unique_column
+     * @param array<string, mixed> $input
+     */
+    protected function keepsUniqueValues($unique_column, $input, ?CustomValue $custom_value, string $prefix): bool
+    {
+        if (is_null($custom_value) || !$custom_value->exists) {
+            return false;
+        }
+        foreach ([1,2,3] as $key) {
+            if (is_null($column_id = array_get($unique_column, "unique{$key}"))) {
+                continue;
+            }
+            if ($column_id == SystemColumn::PARENT_ID) {
+                if (array_has($input, SystemColumn::PARENT_ID) && array_get($input, SystemColumn::PARENT_ID) != $custom_value->{SystemColumn::PARENT_ID}) {
+                    return false;
+                }
+                continue;
+            }
+            $column = CustomColumn::getEloquent($column_id);
+            if (is_null($column) || !array_has($input, $prefix . $column->column_name)) {
+                continue;
+            }
+            $value = array_get($input, $prefix . $column->column_name);
+            $stored = $custom_value->getValue($column->column_name, ValueType::PURE_VALUE);
+            if ($value != $stored && $this->uniqueForm($column, $value) != $this->uniqueForm($column, $stored)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Get value names (e.g. "value.code", "parent_id") of the unique definition, in the same order and
      * with the same skipping rules as scanUniqueSiblings.
      *
@@ -1357,7 +1399,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     }
 
     /**
-     * The number columns of the unique definition: value name => the form a save stores (uniqueForm).
+     * The number and date columns of the unique definition: value name => the form a save stores (uniqueForm).
      *
      * @param array<string, mixed> $unique_column
      * @param string $prefix
@@ -1372,6 +1414,12 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             if ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::INTEGER, ColumnType::DECIMAL, ColumnType::CURRENCY], true)) {
                 $forms[$prefix . $column->column_name] = function ($value) use ($column) {
                     return $this->uniqueForm($column, $value);
+                };
+            } elseif ($column instanceof CustomColumn && in_array((string)$column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME], true)) {
+                $forms[$prefix . $column->column_name] = function ($value) use ($column) {
+                    $form = is_string($value) ? $this->uniqueForm($column, $value) : $value;
+                    // a number equals the digits of a date (20260112), and not its form: false, not to be hashed
+                    return is_null($form) || (is_string($form) && !is_numeric($form)) ? $form : false;
                 };
             }
         }
@@ -2511,6 +2559,18 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $values = array_filter($values);
 
+        // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
+        $dates = [];
+        if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/i', $keyName, $matches)) {
+            $date_column = CustomColumn::getEloquent($matches[1], $this);
+            foreach ($values as $value) {
+                if (!is_null($stored = $this->storedDateForm($date_column, $value))) {
+                    $dates[strval($value)] = $stored;
+                }
+            }
+            $values = array_merge(array_values($values), array_values($dates));
+        }
+
         foreach (collect($values)->chunk(100) as $chunk) {
             $query = $this->getValueQuery();
 
@@ -2548,7 +2608,26 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             });
         }
 
+        // a record with the text as it is given comes first
+        foreach ($dates as $value => $stored) {
+            if (!isset($result[$value]) && isset($result[$stored])) {
+                $result[$value] = $result[$stored];
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * A date, a date with a time or a time written in another way as a save of the column stores it, or null.
+     *
+     * @param CustomColumn|null $column
+     * @param mixed $value
+     */
+    protected function storedDateForm(?CustomColumn $column, $value): ?string
+    {
+        $item = is_string($value) && isset($column) && in_array($column->column_type, [ColumnType::DATE, ColumnType::DATETIME, ColumnType::TIME]) ? $column->column_item : null;
+        return $item instanceof \Exceedone\Exment\ColumnItems\CustomColumns\Date ? $item->storedForm($value) : null;
     }
 
     /**
@@ -2816,8 +2895,10 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'target_view' => null, // target view for filter
             'select_option' => [], // select option's option
             'as_modal' => false, // If true, this select is as modal.
+            'chosen' => null, // \Closure|null the ids chosen for a value ["1,2"], null: the value as it is
         ], $options);
         $selectOption = $options['select_option'];
+        $chosen = $options['chosen'];
         $thisObj = $this;
 
         // add table info
@@ -2825,7 +2906,11 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $field->buttons($options['buttons']);
 
         // @phpstan-ignore-next-line
-        $field->options(function ($value, $field) use ($thisObj, $selectOption) {
+        $field->options(function ($value, $field) use ($thisObj, $selectOption, $chosen) {
+            if (isset($chosen) && !empty($field) && !is_null($ids = $chosen($field->value()))) {
+                $value = $ids;
+                $field->value($ids);
+            }
             $selectOption['selected_value'] = (!empty($field) ? $field->getOld() : null) ?? $value;
             return $thisObj->getSelectOptions($selectOption);
         });

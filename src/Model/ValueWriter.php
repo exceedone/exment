@@ -82,6 +82,11 @@ final class ValueWriter
         $update_flg = false;
         foreach ($model->custom_table->custom_columns_cache as $custom_column) {
             $column_name = $custom_column->column_name;
+            // a list of the time the column took several values
+            if (\Exceedone\Exment\Services\SeveralToOne::keepList($custom_column, $value, $original)) {
+                $update_flg = true;
+                continue;
+            }
             // get saving value
             $v = $custom_column->column_item->setCustomValue($model)->saving();
             // if has value, update

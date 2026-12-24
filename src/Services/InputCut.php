@@ -24,8 +24,8 @@ class InputCut
     public const FIELDS = 'fields';
     public const FILES = 'files';
 
-    /** What the manual recommends for max_input_vars at least (SystemRequire\MaxInputVars). */
-    public const RECOMMENDED = 3000;
+    /** What the manual recommends for max_input_vars. The requirements page warns below 3000 only (SystemRequire\MaxInputVars). */
+    public const RECOMMENDED = 10000;
 
     /** What the user is told to ask for at least (max_file_uploads, 20 by default). */
     public const RECOMMENDED_FILES = 50;
@@ -208,7 +208,7 @@ class InputCut
 
     /**
      * The limits of the server and what the user is told, so that the page can stop a form before it sends
-     * too much (form_limit.js). The page puts its numbers in (:count, :max, :recommend, :size).
+     * too much (form_limit.js). The page puts its numbers in (:count, :max, :recommend, :size, :name).
      *
      * @return array<string, mixed>
      */
@@ -224,6 +224,10 @@ class InputCut
             'recommendedFiles' => static::RECOMMENDED_FILES,
             'textVars' => exmtrans('error.input_too_many', $names),
             'textFiles' => exmtrans('error.input_too_many_files', $names),
+            'textLarge' => exmtrans('error.input_file_too_large', ['name' => ':name', 'max' => ':max']),
+            'textGone' => exmtrans('error.input_file_gone', ['name' => ':name']),
+            'textNoAnswer' => exmtrans('error.no_answer_of_save'),
+            'textMaintenance' => exmtrans('error.maintenance_of_save'),
             'textSize' => exmtrans('error.input_too_large', $names),
             'help' => \Exment::isPublicFormEndpoint() ? null : getManualUrl('additional_php_ini'),
             'helpText' => exmtrans('common.manual'),

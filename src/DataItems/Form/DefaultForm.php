@@ -32,6 +32,7 @@ use Exceedone\Exment\Services\InputCut;
 use Exceedone\Exment\Services\PartialCrudService;
 use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\Services\Calc\CalcEvaluator;
+use Exceedone\Exment\ColumnItems\CustomColumns\File as FileItem;
 use Exceedone\Exment\ColumnItems\ItemInterface;
 
 class DefaultForm extends FormBase
@@ -274,8 +275,8 @@ EOT;
             $relationName,
             $blockLabel,
             function ($form) use ($customFormColumns, $relationName, $customFormBlock) {
-                $form->nestedEmbeds('value', $form->getKey(), $this->custom_form->form_view_name, function (Form\EmbeddedForm $form) use ($customFormColumns, $customFormBlock) {
-                    $this->setCustomFormColumns($form, $customFormColumns);
+                $form->nestedEmbeds('value', $form->getKey(), $this->custom_form->form_view_name, function (Form\EmbeddedForm $form) use ($customFormColumns, $relationName, $customFormBlock) {
+                    $this->setCustomFormColumns($form, $customFormColumns, $relationName);
                     $this->addSortColumnField($form, $customFormBlock);
                 })->setRelationName($relationName);
             }
@@ -450,7 +451,7 @@ EOT;
      * set custom form columns
      */
     // @phpstan-ignore-next-line
-    protected function setCustomFormColumns($form, $custom_form_columns)
+    protected function setCustomFormColumns($form, $custom_form_columns, ?string $relation_name = null)
     {
         // $target_id = $this->id;
         if (method_exists($form, 'getDataKey')) {
@@ -460,6 +461,7 @@ EOT;
                 $target_id = $data_key;
             }
         }
+        $stored_row = $this->getStoredRow($relation_name, $target_id ?? null);
         foreach ($custom_form_columns as $form_column) {
             if (!\Exceedone\Exment\Services\ScreenExtensions::allows('data_form.column', $form_column, $this->custom_table)) {
                 continue;
@@ -473,6 +475,10 @@ EOT;
             if (isset($target_id)) {
                 $item->id($target_id);
             }
+            if ($item instanceof FileItem && !is_nullorempty(old())) {
+                // also for a row without one: the item is the same for every row
+                $item->setCustomValue($stored_row);
+            }
 
             $this->setColumnItemOption($item, $custom_form_columns);
 
@@ -484,6 +490,22 @@ EOT;
             }
             $form->pushField($field);
         }
+    }
+
+    /**
+     * The row of a child table as it is saved, when the form is shown again after a refused save: what was typed (old())
+     * has no files, so the file columns show the ones of this row. Only a row of the record that is edited, else null.
+     *
+     * @param string|null $relation_name
+     * @param mixed $id
+     * @return CustomValue|null
+     */
+    protected function getStoredRow(?string $relation_name, $id): ?CustomValue
+    {
+        if (is_null($relation_name) || !is_numeric($id) || !($this->custom_value instanceof CustomValue) || is_null(old($relation_name))) {
+            return null;
+        }
+        return $this->custom_value->{$relation_name}->firstWhere('id', intval($id));
     }
 
     /** The widths a column of the table of the lines may have (besides "auto"). */
@@ -504,8 +526,9 @@ EOT;
             $target_custom_value = $this->custom_table->getValueModel($target_custom_value);
         }
 
-        return function ($form) use ($custom_form_block, $target_custom_value) {
+        return function ($form) use ($custom_form_block, $target_custom_value, $relation) {
             $custom_form_columns = $custom_form_block->custom_form_columns;
+            $stored_row = $this->getStoredRow(isset($relation) ? $relation->getRelationName() : null, $target_custom_value?->getKey());
             // setting fields.
             foreach ($custom_form_columns as $form_column) {
                 if (!\Exceedone\Exment\Services\ScreenExtensions::allows('data_form.column', $form_column, $this->custom_table)) {
@@ -522,7 +545,7 @@ EOT;
                 $this->setColumnItemOption($column_item, $custom_form_columns);
 
                 $field = $column_item
-                    ->setCustomValue($target_custom_value)
+                    ->setCustomValue($column_item instanceof FileItem ? ($stored_row ?? $target_custom_value) : $target_custom_value)
                     ->getAdminField($form_column);
 
                 // set $closures using $form_column->column_no
@@ -698,6 +721,23 @@ EOT;
         }
         $input = $this->keepReadOnlyChildValues($model, $input);
         return $this->readOnlyTotals($model, $input, $calc_columns, $totals_by_page, $sent);
+    }
+
+    /**
+     * The rows of this record that a form sends, read with one query.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $rows the rows as sent
+     * @return \Illuminate\Support\Collection<int|string, mixed> id => row
+     */
+    protected function storedRows($model, string $relation_name, array $rows, string $key_name = 'id')
+    {
+        $ids = array_filter(array_map(function ($row) use ($key_name) {
+            return is_array($row) ? array_get($row, $key_name) : null;
+        }, $rows), function ($id) {
+            return is_int($id) || (is_string($id) && ctype_digit($id));
+        });
+        return $model->exists && count($ids) > 0 ? $model->$relation_name()->findMany(array_values($ids))->keyBy($key_name) : collect();
     }
 
     /**
@@ -926,6 +966,8 @@ EOT;
                 }
             }
 
+            $stored = $this->storedRows($model, $relation_name, $rows);
+
             /** @var array<int, CustomValue>|null $copied the rows of the record copied */
             $copied = null;
             foreach ($rows as $key => $row) {
@@ -936,7 +978,7 @@ EOT;
                 $child = null;
                 if (is_int($id) || (is_string($id) && $id !== '')) {
                     // a row of this record only
-                    $child = $model->exists ? $model->$relation_name()->find($id) : null;
+                    $child = $stored->get(intval($id));
                     if (!isset($child)) {
                         if (array_get($row, Form::REMOVE_FLAG_NAME) == 1) {
                             unset($rows[$key]);
@@ -1452,11 +1494,15 @@ EOT;
                 // one child per parent: one row at most (ISS02875)
                 $message = $message->merge(\Exceedone\Exment\Services\Relation\OneChild::rowsErrors($custom_relation, $relationValues, $relation_name));
 
+                // the rows of this record, read at once
+                $stored = $this->storedRows($model, $relation_name, $relationValues, $keyName);
+
                 // loop input's value
                 foreach ($relationValues as $relationK => $relationV) {
                     // get the relation again for every row: findOrNew() adds "where id = ?" to the
                     // relation's query, so a reused relation finds only the first row.
-                    $instance = $model->$relation_name()->findOrNew(array_get($relationV, $keyName));
+                    $id = array_get($relationV, $keyName);
+                    $instance = (is_numeric($id) ? $stored->get(intval($id)) : null) ?? $model->$relation_name()->findOrNew($id);
                     // remove self item
                     $uniqueCheckSiblings = array_filter($relationValues, function ($relationValue, $key) use ($relationK) {
                         return !isMatchString($relationK, $key);
@@ -1485,7 +1531,9 @@ EOT;
             array_forget($input, \Exceedone\Exment\Services\EditConflict::OVERWRITE);
             // a column this form shows as read-only keeps the value it has (or its default on a
             // new record): what was sent for it is not used
-            return $this->keepReadOnlyValues($form, $input);
+            return CalcEvaluator::withRecords(function () use ($form, $input) {
+                return $this->keepReadOnlyValues($form, $input);
+            });
         });
     }
 

@@ -142,16 +142,29 @@ trait RevisionableTrait
     }
 
     /**
-    * Invoked before a model is saved. Return false to abort the operation.
-    */
+     * The attributes for the revision of a row that is not saved: it goes to the trash or comes back from it, and its
+     * values stay as they are.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUnsavedData(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
+     * Invoked before a model is saved. Return false to abort the operation.
+     *
+     * @param bool $saves false: the row is not saved (revisionUnsavedData)
+     */
     // @phpstan-ignore-next-line
-    public function preSave()
+    public function preSave(bool $saves = true)
     {
         if (!isset($this->revisionEnabled) || $this->revisionEnabled) {
             // if there's no revisionEnabled. Or if there is, if it's true
 
             $this->originalData = $this->revisionOriginalData();
-            $this->updatedData = $this->attributes;
+            $this->updatedData = $saves ? $this->attributes : $this->revisionUnsavedData();
 
             // we can only safely compare basic items,
             // so for now we drop any object based items, like DateTime
@@ -205,7 +218,12 @@ trait RevisionableTrait
         if (isset($this->historyLimit)) {
             $historyLimit = $this->historyLimit;
         }
-        if (isset($historyLimit) && $this->revisionHistory()->count() >= $historyLimit) {
+        // the number of the last one with the same query: saveData() needs it next
+        $last = null;
+        if (isset($historyLimit)) {
+            $last = $this->revisionHistory()->toBase()->selectRaw('count(*) as revisions, max(revision_no) as last_no')->first();
+        }
+        if (isset($last) && $last->revisions >= $historyLimit) {
             $LimitReached = true;
         } else {
             $LimitReached = false;
@@ -243,7 +261,7 @@ trait RevisionableTrait
                         $delete->delete();
                     }
                 }
-                $this->saveData($revisions);
+                $this->saveData($revisions, isset($last) ? intval($last->last_no) : null);
                 \Illuminate\Support\Facades\Event::dispatch('revisionable.saved', array('model' => $this, 'revisions' => $revisions));
             }
         }
@@ -415,14 +433,19 @@ trait RevisionableTrait
         return null;
     }
 
-    // @phpstan-ignore-next-line
-    protected function saveData($revisions)
+    /**
+     * @param array<int, array<string, mixed>> $revisions of this record
+     * @param int|null $last_no the number of its last revision, when it was read already
+     * @return void
+     */
+    protected function saveData($revisions, ?int $last_no = null)
     {
         foreach ($revisions as $revision) {
             // get revision_no
-            $exists_revision_no = Revision::where('revisionable_type', array_get($revision, 'revisionable_type'))
+            $last_no = $last_no ?? intval(Revision::where('revisionable_type', array_get($revision, 'revisionable_type'))
                 ->where('revisionable_id', array_get($revision, 'revisionable_id'))
-                ->max('revision_no') + 1;
+                ->max('revision_no'));
+            $exists_revision_no = ++$last_no;
             $obj_revision = new Revision();
             $obj_revision->revision_no = $exists_revision_no;
             // through an AI (ISS00150)

@@ -1351,11 +1351,15 @@ return [
     | large one can stop on the memory limit of PHP. When the rows x the columns of the
     | data are more than this, it is not started, and the user is told to use CSV (which
     | is written a batch of rows at a time) or to narrow the rows.
-    | Not set: from the memory limit of PHP, about 600 cells for each MB (memory_limit 1G:
-    | 614,400 cells, e.g. 15,000 rows x 40 columns; a test server made 10,000 rows x 40
-    | columns with about 390 MB and stopped on 1G at 100,000 rows). No memory limit: no
-    | limit. A number: that many cells. 0: no limit. More than 1,048,576 rows (the most a
-    | sheet of Excel holds) are never exported as xlsx.
+    | Not set: from the memory limit of PHP, 2,200 cells for each MB (memory_limit 1G:
+    | 2,252,800 cells). That is more than can be made, whatever the data: only an export
+    | that is sure to stop is refused. What a site can export depends on its data; with
+    | memory_limit 1G about 1,500,000 cells of numbers and choices (32,000 rows x 47
+    | columns), or 650,000 cells of texts of 200 characters. An export that stops on the
+    | memory limit all the same (the user is told to use CSV): raise memory_limit, or set a
+    | smaller number here so that it is not started. No memory limit: no limit. A number: that many cells.
+    | 0: no limit. More than 1,048,576 rows (the most a sheet of Excel holds) are never
+    | exported as xlsx.
     |
     */
     'export_xlsx_max_cells' => env('EXMENT_EXPORT_XLSX_MAX_CELLS'),
@@ -1576,6 +1580,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Seconds after which a long process looks at the states of the tables again
+    |--------------------------------------------------------------------------
+    |
+    | A script, a job or an export that runs while a table is converted follows the conversion after this time. The
+    | conversion waits 2 seconds more than this before it takes a form of the rows away. 0: never (not recommended).
+    |
+    | storage_switch_wait_seconds: how long a command or the jobs of a conversion wait for a long process that writes to the
+    | table (an import in one transaction, for example). After that the step ends with a message and can be started again.
+    |
+    */
+    'storage_look_seconds' => env('EXMENT_STORAGE_LOOK_SECONDS'),
+    'storage_switch_wait_seconds' => env('EXMENT_STORAGE_SWITCH_WAIT_SECONDS', 600),
+
+    /*
+    |--------------------------------------------------------------------------
     | Hybrid storage: rows whose JSON has no copy of a single-valued column
     |--------------------------------------------------------------------------
     |
@@ -1622,6 +1641,19 @@ return [
     |
     */
     'storage_json_null_as_text' => env('EXMENT_STORAGE_JSON_NULL_AS_TEXT', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Hybrid storage: rows saved in the old form while a table was converted
+    |--------------------------------------------------------------------------
+    |
+    | On (the default): after a table was converted (or converted back), Exment looks for rows that a save
+    | begun before wrote in the old form, and writes them in the new one: right after, 10 minutes, an hour,
+    | a day and 7 days later, and at each update. Off: they are shown with their values all the same, but
+    | searches and sorts do not find them until they are saved.
+    |
+    */
+    'storage_late_rows' => env('EXMENT_STORAGE_LATE_ROWS', true),
 
     /*
     |--------------------------------------------------------------------------

@@ -764,6 +764,10 @@ abstract class CustomItem implements ItemInterface
         }
         // append help
         $this->appendHelp($field);
+        // a field that only shows the value shows all of it
+        if (!$this->viewonly() && !$this->initonly()) {
+            \Exceedone\Exment\Services\SeveralToOne::showIn($field, $this, $this->custom_column);
+        }
 
         $field->attribute(['data-column_type' => $this->custom_column->column_type]);
 

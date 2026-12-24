@@ -445,7 +445,7 @@ class DefaultShow extends ShowBase
                     // in the order of the rows in the form, when the block keeps one (#1595)
                     $sortColumn = $custom_form_block->getSortColumn();
                     if (isset($sortColumn)) {
-                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKey());
+                        $grid->model()->orderBy("$table_name." . $sortColumn->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_SORT));
                     }
                 }
                 // many to many
@@ -1038,6 +1038,14 @@ EOT;
         // loop below would iterate over strings. Normalize first, the same way
         // fileuploadTemp() does.
         $files_array = is_array($httpfiles) ? $httpfiles : [$httpfiles];
+        // a file that did not arrive whole: none of them is saved
+        $notReceived = \Exceedone\Exment\Validator\FileReceivedRule::notReceived($files_array);
+        if (!is_null($notReceived)) {
+            return getAjaxResponse([
+                'result'  => false,
+                'message' => \Exceedone\Exment\Validator\FileReceivedRule::text($notReceived->getClientOriginalName()),
+            ]);
+        }
         foreach (toArray($files_array) as $httpfile) {
             $filename = $httpfile->getClientOriginalName();
             $custom_value = $this->custom_value;

@@ -2,8 +2,8 @@
 
 namespace Exceedone\Exment\Services\DataImportExport\Formats;
 
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Row;
+use Exceedone\Exment\Compat\OpenSpout\Common\Entity\Cell;
+use Exceedone\Exment\Compat\OpenSpout\Common\Entity\Row;
 
 /**
  * The CSV file of an export, as Exment has written it (7.3 and before, PhpSpreadsheet):

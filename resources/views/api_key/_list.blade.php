@@ -18,7 +18,7 @@
             @if ($admin)
                 <td>{{ $k['user_name'] }}
                     @if (!$read_only)
-                    <form method="post" action="{{ $revoke_user_url($k['user_id']) }}" style="display:inline" onsubmit="return confirm('{{ exmtrans('api_key.confirm_revoke_user') }}');">
+                    <form method="post" action="{{ $revoke_user_url($k['user_id']) }}" style="display:inline" data-confirm="{{ exmtrans('api_key.confirm_revoke_user') }}" onsubmit="return confirm(this.dataset.confirm);">
                         {{ csrf_field() }}
                         <button type="submit" class="btn btn-xs btn-link">{{ exmtrans('api_key.revoke_user') }}</button>
                     </form>
@@ -42,7 +42,7 @@
             <td>{{ exmtrans('api_key.statuses.' . $k['status']) }}</td>
             <td>
                 @if ($k['status'] === 'active' && !$read_only)
-                <form method="post" action="{{ $revoke_url($k['id']) }}" onsubmit="return confirm('{{ exmtrans('api_key.confirm_revoke') }}');">
+                <form method="post" action="{{ $revoke_url($k['id']) }}" data-confirm="{{ exmtrans('api_key.confirm_revoke') }}" onsubmit="return confirm(this.dataset.confirm);">
                     {{ csrf_field() }}
                     <button type="submit" class="btn btn-xs btn-danger">{{ exmtrans('api_key.revoke') }}</button>
                 </form>

@@ -285,7 +285,9 @@ class StorageShadowlessReadersTest extends ApiTestBase
     /**
      * The keys used as names on a table without the copy: getQueryKey / getQueryKeyWithoutAlter / ColumnQueryKey::index
      * and indexWithoutDdl give the plain name of the typed column, which is also the attribute of a loaded row (the
-     * safety check list shows the row by it, the calendar of the API reads its dates back by it); the options and
+     * safety check list shows the row by it, the calendar of the API reads its dates back by it) - but getQueryKey of a
+     * text without the search index, which compares as `value->column` (and is no name of an attribute, as that is not;
+     * StorageLetterCaseTest); the options and
      * bounds of a dashboard filter (ColumnOptions) are the same on both tables.
      */
     public function testTheKeysUsedAsNamesAndTheDashboardOptions(): void
@@ -303,6 +305,11 @@ class StorageShadowlessReadersTest extends ApiTestBase
                 'getQueryKeyWithoutAlter' => $column->getQueryKeyWithoutAlter(),
                 'ColumnQueryKey::indexWithoutDdl' => ColumnQueryKey::indexWithoutDdl($column)->expression(),
             ] as $label => $key) {
+                if (!$column->index_enabled && str_starts_with($label, 'getQueryKey')
+                    && \Exceedone\Exment\Services\Storage\PhysicalTextSearch::isTextType(\Exceedone\Exment\Services\Storage\PhysicalColumnType::of($column))) {
+                    $this->assertSame(\Exceedone\Exment\Services\Storage\PhysicalTextSearch::binary($pcol), $key, "$label of $name");
+                    continue;
+                }
                 $this->assertSame($pcol, $key, "$label of $name: the plain name of the typed column");
                 $this->assertSame($expected, substr(strval($first->{$key}), 0, strlen($expected)), "$label of $name: the attribute of the row");
             }
@@ -314,8 +321,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
             }
         }
 
-        // (a text column without the search index compares here with the collation of its typed column, not as binary:
-        // its case-only variants are not in these checks)
+        // (texts that differ in their letter case only: StorageLetterCaseTest)
         foreach (['int', 'num', 'day'] as $name) {
             $this->assertEquals(
                 ColumnOptions::bounds($physical, $this->column($physical, $name)),

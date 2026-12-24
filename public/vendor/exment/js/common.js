@@ -715,9 +715,9 @@ var Exment;
                     // and the dialog stuck in "processing" state.
                     console.warn('[Exment] redirectCallback error (suppressed):', e);
                 }
-                // show toastr
+                // show toastr (toastrStay: until the user closes it)
                 if (hasValue(res.toastr)) {
-                    toastr.success(res.toastr);
+                    toastr.success(res.toastr, undefined, res.toastrStay ? { timeOut: 0, extendedTimeOut: 0, closeButton: true } : undefined);
                 }
                 else if (hasValue(res.swal)) {
                     swal(res.swal, (hasValue(res.swaltext) ? res.swaltext : ''), 'success');
@@ -814,6 +814,21 @@ var Exment;
             }, 0);
             return true;
         }
+        /**
+         * Whether something that saves got no answer (the connection, a proxy that gave up waiting), or the site is
+         * in maintenance: then the user is told that it may have been saved, or that nothing was (form_limit.js),
+         * and the caller shows nothing of its own.
+         */
+        static isUnanswered(xhr, textStatus, form = null) {
+            const tell = window.exmentTellNoAnswer;
+            if (typeof tell !== 'function' || !tell(xhr, textStatus, form)) {
+                return false;
+            }
+            if (swal.isVisible()) {
+                swal.close();
+            }
+            return true;
+        }
         static UndefinedError() {
             let undefined_error = $('#exment_undefined_error').val();
             if (!hasValue(undefined_error)) {
@@ -901,7 +916,11 @@ var Exment;
                                 Exment.CommonEvent.CallbackExmentAjax(repsonse, resolve);
                                 //resolve(repsonse);
                             },
-                            error: function (repsonse) {
+                            error: function (repsonse, textStatus) {
+                                // copied, or done by a button: maybe without an answer
+                                if (String(options.method).toUpperCase() === 'POST' && data._method !== 'delete' && CommonEvent.isUnanswered(repsonse, textStatus)) {
+                                    return;
+                                }
                                 Exment.CommonEvent.CallbackExmentAjax(repsonse);
                             }
                         });
