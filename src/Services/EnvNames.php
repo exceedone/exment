@@ -25,6 +25,14 @@ class EnvNames
         'mail.default' => ['mail.php', ['MAIL_MAILER', 'MAIL_DRIVER']],
     ];
 
+    /**
+     * Settings that Exment itself changes while it runs: the mailer of the mails sent with OAuth
+     * (MailOAuth::applyConfig()), the server saved on the screen (Middleware\Initialize), the demo site
+     * (DemoMode::applyRuntimeConfig()). The value in use is not the one of .env there, by design: only a name the
+     * file does not read (not_read) and a file that sets the value itself (set_by_config) are told.
+     */
+    public const SET_AT_RUN_TIME = ['mail.default'];
+
     /** findings(): the name is not read by the file of the configuration (it reads others). */
     public const NOT_READ = 'not_read';
     /** findings(): the file of the configuration reads none of the names: it sets the value itself. */
@@ -61,7 +69,8 @@ class EnvNames
             $path = config_path($file);
             $sources[$key] = is_file($path) ? (string) @file_get_contents($path) : null;
         }
-        $env = static::readEnv($envPath ?? base_path('.env'));
+        // the file Laravel reads (.env, or the one of APP_ENV such as .env.production)
+        $env = static::readEnv($envPath ?? app()->environmentFilePath());
         if ($env === null) {
             // a .env that cannot be read (Dotenv refuses it): nothing is told about its names
             return [];
@@ -135,6 +144,10 @@ class EnvNames
 
             foreach ($given as $name => $value) {
                 if ($value === $now) {
+                    continue;
+                }
+                // a setting changed by Exment while it runs: its value in use says nothing of a name that is read
+                if (in_array($key, static::SET_AT_RUN_TIME, true) && count($reads) > 0 && in_array($name, $reads, true)) {
                     continue;
                 }
                 if (count($reads) === 0) {

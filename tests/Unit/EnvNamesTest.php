@@ -99,6 +99,18 @@ class EnvNamesTest extends TestCase
         $this->assertSame(['QUEUE_CONNECTION', 'FILESYSTEM_DISK', 'MAIL_MAILER'], array_column($found, 'write'));
     }
 
+    public function testTheMailerExmentSetsWhileItRunsIsNotTold(): void
+    {
+        // the mails sent with OAuth (MailOAuth), the server saved on the screen, the demo site: another mailer in use
+        foreach ([true, false] as $cached) {
+            $this->assertSame([], $this->findings(['MAIL_MAILER' => 'smtp'], ['mail.default' => 'exment_oauth'], [], $cached));
+        }
+        // a name the file does not read is still told
+        $this->assertSame([EnvNames::NOT_READ], array_column($this->findings(['MAIL_DRIVER' => 'log'], ['mail.default' => 'exment_oauth'], []), 'code'));
+        // and a file that sets the mailer itself
+        $this->assertSame([EnvNames::SET_BY_CONFIG], array_column($this->findings(['MAIL_MAILER' => 'smtp'], ['mail.default' => 'log'], ['mail.default' => "<?php return ['default' => 'log'];"]), 'code'));
+    }
+
     public function testACachedConfigurationThatIsOldIsTold(): void
     {
         $env = ['CACHE_STORE' => 'redis'];
