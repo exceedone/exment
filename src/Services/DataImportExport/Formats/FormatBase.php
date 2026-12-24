@@ -346,6 +346,36 @@ abstract class FormatBase
 
 
     /**
+     * Whether a row has a value. A row of empty cells, of cells with spaces only (also wide and non-breaking ones, see
+     * mbTrim()), or of formulas whose result is empty has none; a "0" is a value.
+     *
+     * @param array<mixed> $cells the trimmed values
+     */
+    protected static function hasValue(array $cells): bool
+    {
+        foreach ($cells as $value) {
+            if (!is_nullorempty($value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Add a row of the file to the rows of an import. The first two rows (the names of the columns and their titles) have
+     * the keys 0 and 1. The rows of data have their number in the file less 1, so that the rows skipped before them count:
+     * key + 1 is the row as Excel shows it.
+     *
+     * @param array<int, mixed> $data
+     * @param array<mixed> $cells
+     * @param int $row_no the number in the file, from 1
+     */
+    protected static function addRow(array &$data, array $cells, int $row_no): void
+    {
+        $data[count($data) < 2 ? count($data) : $row_no - 1] = $cells;
+    }
+
+    /**
      * Whether this sheet row reads.
      *
      * @param integer $sheet_row_no
