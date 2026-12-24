@@ -36,6 +36,14 @@ class EnvNames
     /** findings(): the name is read, and the value in use is another one (set by the site at run time). */
     public const DIFFERS = 'differs';
 
+    /** readEnv(): the value comes from .env. */
+    public const FROM_ENV = 'env';
+    /** readEnv(): the value comes from a variable of the server (Docker and so on), which wins over .env. */
+    public const FROM_SERVER = 'server';
+
+    /** A value that is not the name of a store, as it is shown. */
+    public const HIDDEN = '(…)';
+
     /**
      * The lines to tell, in the language of the user.
      *
@@ -53,34 +61,62 @@ class EnvNames
             $path = config_path($file);
             $sources[$key] = is_file($path) ? (string) @file_get_contents($path) : null;
         }
-        $env = static::readEnv($envPath ?? base_path('.env'), $envPath === null);
+        $env = static::readEnv($envPath ?? base_path('.env'));
+        if ($env === null) {
+            // a .env that cannot be read (Dotenv refuses it): nothing is told about its names
+            return [];
+        }
 
         $lines = [];
         // a fresh configuration is not an old cache
+        $words = function (string $key, array $replace = []): string {
+            return strval(exmtrans('tuning.item.env_names.' . $key, $replace));
+        };
         foreach (static::findings($env, $configValues, $sources, $fresh === null && app()->configurationIsCached()) as $finding) {
-            $lines[] = strval(exmtrans('tuning.item.env_names.' . $finding['code'], $finding));
+            $lines[] = static::line($finding, $words);
         }
         return $lines;
     }
 
     /**
+     * The line of a finding: where the value is (.env or a variable of the server), and what to set.
+     *
+     * @param array<string, string> $finding one of findings()
+     * @param callable(string, array<string, string>): string $words the words of the language (a key of
+     *   tuning.item.env_names and its replacements)
+     */
+    public static function line(array $finding, callable $words): string
+    {
+        $finding['where'] = $words('where_' . $finding['from'], []);
+        // a value not shown cannot be written as it is: "the same value as now"
+        $finding['assign'] = $finding['value'] === static::HIDDEN
+            ? $words('same_value', ['name' => $finding['write'], 'from' => $finding['name']])
+            : $finding['write'] . '=' . $finding['value'];
+        return $words($finding['code'], $finding);
+    }
+
+    /**
      * What is not used, from the values given (no application needed).
      *
-     * @param array<string, string> $env the names of .env given and their values
+     * @param array<string, string|array{value: string, from: string}> $env the names given and their values (readEnv();
+     *   a text alone is a value of .env)
      * @param array<string, mixed> $configValues setting => the value in use
      * @param array<string, string|null> $sources setting => the text of its file in config/ (null: no file)
-     * @return array<int, array{code: string, name: string, value: string, now: string, file: string, reads: string, write: string, used: string}>
+     * @return array<int, array{code: string, name: string, value: string, from: string, now: string, file: string, reads: string, write: string, used: string}>
      */
     public static function findings(array $env, array $configValues, array $sources, bool $configCached): array
     {
         $found = [];
         foreach (static::PAIRS as $key => [$file, $names]) {
             $given = [];
+            $from = [];
             foreach ($names as $name) {
-                $value = trim(strval($env[$name] ?? ''));
+                $item = $env[$name] ?? null;
+                $value = trim(strval(is_array($item) ? ($item['value'] ?? '') : ($item ?? '')));
                 // an empty value is not set (the configuration of 8.0 reads it so)
                 if ($value !== '') {
                     $given[$name] = $value;
+                    $from[$name] = is_array($item) && ($item['from'] ?? null) === static::FROM_SERVER ? static::FROM_SERVER : static::FROM_ENV;
                 }
             }
             if (count($given) === 0) {
@@ -116,6 +152,7 @@ class EnvNames
                     'code' => $code,
                     'name' => $name,
                     'value' => static::shown($value),
+                    'from' => $from[$name],
                     'now' => static::shown($now),
                     'file' => 'config/' . $file,
                     'reads' => implode(', ', $reads),
@@ -129,42 +166,125 @@ class EnvNames
     }
 
     /**
-     * The names of PAIRS in .env (the first line of a name counts, as Dotenv reads it), and, when
-     * $withEnvironment, in the environment of the process for a name .env does not have.
+     * The names of PAIRS as Laravel's env() gives them: a variable of the server ($_SERVER, $_ENV, getenv(), in this
+     * order) wins over .env, and .env is read by Dotenv (the last line of a name, ${...}, quotes, comments); null,
+     * (null), empty and (empty) are not set. With a cached configuration Laravel does not read .env, but the value
+     * the site set there is still the one meant, so .env is read all the same.
+     *
+     * @param array<string, string>|null $server the variables of the server (null: of this process)
+     * @return array<string, array{value: string, from: string}>|null null: .env cannot be read (Dotenv refuses it)
+     */
+    public static function readEnv(string $path, ?array $server = null): ?array
+    {
+        $server = $server ?? static::serverVariables();
+        $names = [];
+        foreach (static::PAIRS as [, $pairNames]) {
+            foreach ($pairNames as $name) {
+                $names[] = $name;
+            }
+        }
+        // what .env gives with the variables of the server, and what it gives alone (to tell where a value comes from)
+        $withServer = static::loadEnvFile($path, $server);
+        $alone = static::loadEnvFile($path, array_diff_key($server, array_flip($names)));
+        if ($withServer === null || $alone === null) {
+            return null;
+        }
+
+        $values = [];
+        foreach ($names as $name) {
+            $value = static::asEnv($withServer[$name] ?? null);
+            if ($value === null || $value === '') {
+                continue;
+            }
+            $fromFile = static::asEnv($alone[$name] ?? null);
+            $values[$name] = [
+                'value' => $value,
+                'from' => array_key_exists($name, $server) && $fromFile !== $value ? static::FROM_SERVER : static::FROM_ENV,
+            ];
+        }
+        return $values;
+    }
+
+    /**
+     * The variables of this process, as Laravel's env() finds them first: $_SERVER, then $_ENV, then getenv().
      *
      * @return array<string, string>
      */
-    public static function readEnv(string $path, bool $withEnvironment = false): array
+    public static function serverVariables(): array
     {
-        $wanted = [];
-        foreach (static::PAIRS as [, $names]) {
-            foreach ($names as $name) {
-                $wanted[$name] = true;
-            }
-        }
-        $values = [];
-        $lines = is_file($path) ? @file($path, FILE_IGNORE_NEW_LINES) : false;
-        foreach (is_array($lines) ? $lines : [] as $line) {
-            if (!preg_match('/^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*)$/', $line, $m) || !isset($wanted[$m[1]]) || array_key_exists($m[1], $values)) {
-                continue;
-            }
-            $value = trim($m[2]);
-            if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $q) || preg_match("/^'([^']*)'/", $value, $q)) {
-                $value = $q[1];
-            } else {
-                // an unquoted value ends at a comment
-                $value = trim((string) preg_replace('/\s+#.*$/', '', $value));
-            }
-            $values[$m[1]] = $value;
-        }
-        if ($withEnvironment) {
-            foreach (array_keys($wanted) as $name) {
-                if (!array_key_exists($name, $values) && ($value = getenv($name)) !== false) {
-                    $values[$name] = $value;
+        $variables = [];
+        $all = getenv();
+        foreach ([is_array($all) ? $all : [], $_ENV, $_SERVER] as $source) {
+            foreach ($source as $name => $value) {
+                if (is_string($name) && is_scalar($value) && !is_bool($value)) {
+                    $variables[$name] = strval($value);
                 }
             }
         }
+        return $variables;
+    }
+
+    /**
+     * The values of .env loaded by Dotenv over $server (immutable: a variable of the server wins, as for Laravel).
+     *
+     * @param array<string, string> $server
+     * @return array<string, string|null>|null null: Dotenv refuses the file
+     */
+    protected static function loadEnvFile(string $path, array $server): ?array
+    {
+        // the variables of the server are written to the adapter itself, not through the repository: so they are
+        // defined from outside, and a line of .env does not overwrite them (as the variables of a process for Laravel)
+        $adapter = \Dotenv\Repository\Adapter\ArrayAdapter::create()->get();
+        foreach ($server as $name => $value) {
+            $adapter->write($name, $value);
+        }
+        $repository = \Dotenv\Repository\RepositoryBuilder::createWithNoAdapters()->addAdapter($adapter)->immutable()->make();
+        if (is_file($path)) {
+            try {
+                $content = @file_get_contents($path);
+                if (!is_string($content)) {
+                    return null;
+                }
+                $loaded = new \Dotenv\Dotenv(new \Dotenv\Store\StringStore($content), new \Dotenv\Parser\Parser(), new \Dotenv\Loader\Loader(), $repository);
+                $loaded->load();
+            } catch (\Throwable $e) {
+                return null;
+            }
+        }
+        $values = [];
+        foreach (static::PAIRS as [, $pairNames]) {
+            foreach ($pairNames as $name) {
+                $values[$name] = $repository->get($name);
+            }
+        }
         return $values;
+    }
+
+    /**
+     * A value as Laravel's env() gives it: true / false, null and empty in words, quotes around it.
+     */
+    protected static function asEnv(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        switch (strtolower($value)) {
+            case 'true':
+            case '(true)':
+                return '1';
+            case 'false':
+            case '(false)':
+            case 'empty':
+            case '(empty)':
+                return '';
+            case 'null':
+            case '(null)':
+                return null;
+        }
+        if (preg_match('/\A([\'"])(.*)\1\z/s', $value, $matches)) {
+            return $matches[2];
+        }
+        return $value;
     }
 
     /**
@@ -172,6 +292,6 @@ class EnvNames
      */
     protected static function shown(string $value): string
     {
-        return preg_match('/^[A-Za-z0-9_.\-]{1,40}$/', $value) === 1 ? $value : '(…)';
+        return preg_match('/^[A-Za-z0-9_.\-]{1,40}$/', $value) === 1 ? $value : static::HIDDEN;
     }
 }
