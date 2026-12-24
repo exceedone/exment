@@ -30,12 +30,11 @@ final class CachedObjectWarning
     public static function register(): void
     {
         try {
-            if (method_exists(Repository::class, 'handleUnserializableClassUsing')
-                && (new \ReflectionProperty(Repository::class, 'unserializableClassHandler'))->getValue() === null) {
+            if ((new \ReflectionProperty(Repository::class, 'unserializableClassHandler'))->getValue() === null) {
                 Repository::handleUnserializableClassUsing([static::class, 'tell']);
             }
         } catch (\ReflectionException $ex) {
-            // another Laravel: nothing is told
+            // a Laravel without the handler: nothing is told
         }
     }
 
