@@ -558,6 +558,19 @@ class InputCutTest extends FeatureTestBase
         $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server)->assertRedirect($back);
         $this->assertStringContainsString('post_max_size', $this->message());
         $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server + ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'])->assertStatus(413);
+        // sent with pjax: the page stays with what was typed, and shows the message (form_limit.js)
+        $response = $this->call('POST', admin_url('data/' . $this->parent->table_name), [], [], [], $server + ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest', 'HTTP_X_PJAX' => 'true']);
+        $this->assertStringContainsString('post_max_size', strval($response->assertStatus(413)->json('message')));
+    }
+
+    /** A public form: a page with the message, and the way back of the browser to what was typed. */
+    public function testAPublicFormThatIsTooLargeSaysSo(): void
+    {
+        $public_form = PublicForm::query()->where('active_flg', 1)->orderBy('id')->firstOrFail();
+        $server = ['CONTENT_TYPE' => 'multipart/form-data; boundary=x', 'CONTENT_LENGTH' => strval(InputCut::sizeLimit() + 1048576)];
+        $html = strval($this->call('POST', $public_form->getUrl('create'), [], [], [], $server)->assertStatus(413)->getContent());
+        $this->assertStringContainsString('post_max_size', $html);
+        $this->assertStringContainsString('history.back()', $html);
     }
 
     public function testJsonAndGetAreNotCut(): void

@@ -38,7 +38,7 @@
             }
             size.fields++;
             if (multipart) {
-                size.bytes += value.length + PART;
+                size.bytes += new Blob([value]).size + PART;
             } else {
                 params.append(name, value);
             }
@@ -358,6 +358,17 @@
         }
     }
 
+    /**
+     * What the server says about a form larger than it takes (post_max_size) that was sent all the same: the page stays,
+     * with what was typed. Else null.
+     */
+    function tooLargeText(xhr) {
+        if (!xhr || xhr.status !== 413) {
+            return null;
+        }
+        try { return JSON.parse(xhr.responseText).message || null; } catch (e) { return null; }
+    }
+
     if (window.jQuery) {
         /** The page of the form sent last, and the request. */
         var sent = null;
@@ -370,6 +381,11 @@
             if (options && String(options.type).toUpperCase() !== 'GET') {
                 // given up: another page is being opened, with its own address
                 putAddressBack(sent && sent.xhr === xhr && textStatus !== 'abort' ? sent : null);
+                var large = tooLargeText(xhr);
+                if (large !== null) {
+                    tell(large, {});
+                    return;
+                }
                 tellNoAnswer(xhr, textStatus, ev.relatedTarget);
             }
         });
