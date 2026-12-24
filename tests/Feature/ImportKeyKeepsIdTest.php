@@ -611,6 +611,115 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         $this->assertCount(41, $records);
     }
 
+    /** The sheets are saved in the order of the file, except when child rows wait for a new parent. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testTheOrderOfTheSheets(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $type = $this->main->table_name;
+        $tables = [getDBTableName($this->child) => 'child', getDBTableName($this->main) => 'main'];
+        $order = [];
+        DB::listen(function ($query) use (&$order, $tables) {
+            if (preg_match('/^(insert into|update) .([a-z_0-9]+)/', $query->sql, $match) && isset($tables[$match[2]])) {
+                $order[$tables[$match[2]]] = true;
+            }
+        });
+        foreach (['A' => [$a, ['child', 'main']], 'free' => [$a + 30, ['main', 'child']]] as $code => [$id, $expected]) {
+            $order = [];
+            $this->import([$this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], ['', $id, $type, $code]], $type => [['id', 'value.code', 'value.name'], [$id, $code, 'changed']]]);
+            $this->assertSame($expected, array_keys($order), "$kind, $code");
+        }
+    }
+
+    /** New parents that are not saved: their child rows are not saved either, and are named. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testTheChildRowsOfAParentThatIsNotSaved(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        getModelName($this->main)::saving(function ($model) {
+            if (self::$refuse !== null && $model->getValue('name') === 'refuse') {
+                throw self::$refuse;
+            }
+        });
+        $type = $this->main->table_name;
+        $child = $this->child->table_name;
+        $sheets = [
+            $child => [['id', 'parent_id', 'parent_type', 'value.label'], ['', $a + 59, $type, 'of N1'], ['', $a + 60, $type, 'of N2'], ['', $a + 61, $type, 'of N3']],
+            $this->links->getSheetName() => [['parent_id', 'child_id'], [$a + 59, 1], [$a + 60, 1]],
+            $type => [['id', 'value.code', 'value.name'], [$a + 59, 'N1', 'refuse'], [$a + 60, 'N2', 'saved'], [$a + 61, 'N3', 'refuse']],
+        ];
+        try {
+            self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
+            $links = $this->links->getSheetName();
+            foreach (["$type:3, $type:5, $child:3, $child:5, $links:1" => $sheets, "$type:3, $type:5, $links:1, $child:3, $child:5" => array_reverse($sheets, true)] as $lines => $file) {
+                DB::table($this->links->getRelationName())->delete();
+                DB::table(getDBTableName($this->child))->delete();
+                DB::table(getDBTableName($this->main))->where('id', '>', $a)->delete();
+                $error = $this->importError($file);
+                $this->assertStringContainsString(strval(exmtrans('command.import.not_all', '3', '5', $lines)), $error, $kind);
+                $this->assertStringContainsString(strval(exmtrans('custom_value.import.message.parent_not_saved')), $error);
+                $this->assertSame([$a => ['A', 'first'], $a + 60 => ['N2', 'saved']], $this->records(), $kind);
+                $this->assertSame(['of N2' => $a + 60], $this->parents(), $kind);
+                $this->assertSame([$a + 60], DB::table($this->links->getRelationName())->pluck('parent_id')->map(fn ($id) => intval($id))->all(), $kind);
+            }
+        } finally {
+            self::$refuse = null;
+        }
+    }
+
+    /** A child table with two parent tables (a template can make one): the record of the other table with the same ID is not the one refused. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testAChildRowOfAnotherParentTableWithTheIdOfAParentThatIsNotSaved(string $kind): void
+    {
+        $this->prepare($kind);
+        $other = $this->makeTable($kind, 'iko', [['code', ColumnType::TEXT, []]]);
+        // the relation of the other table is the first one: the check of an import takes its name in parent_type
+        $relation = CustomRelation::query()->where('parent_custom_table_id', $this->main->id)->where('relation_type', RelationType::ONE_TO_MANY)->firstOrFail();
+        $relation->delete();
+        foreach ([$other, $this->main] as $parent) {
+            CustomRelation::create(['parent_custom_table_id' => $parent->id, 'child_custom_table_id' => $this->child->id, 'relation_type' => RelationType::ONE_TO_MANY]);
+        }
+        $this->main = $this->fresh($this->main->table_name);
+        $this->child = $this->fresh($this->child->table_name);
+        $record = $this->add($this->fresh($other->table_name), ['code' => 'other']);
+        getModelName($this->main)::saving(function () {
+            if (self::$refuse !== null) {
+                throw self::$refuse;
+            }
+        });
+        try {
+            self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
+            $error = $this->importError([
+                $this->main->table_name => [['id', 'value.code'], [$record, 'N']],
+                $this->child->table_name => [['id', 'parent_id', 'parent_type', 'value.label'], ['', $record, $other->table_name, 'of the other table']],
+            ]);
+        } finally {
+            self::$refuse = null;
+        }
+        $this->assertStringContainsString(strval(exmtrans('command.import.not_all', '1', '1', $this->main->table_name . ':3')), $error, $kind);
+        $this->assertStringNotContainsString(strval(exmtrans('custom_value.import.message.parent_not_saved')), $error, $kind);
+        $this->assertSame(['of the other table' => $record], $this->parents(), $kind);
+    }
+
+    /** A child row without an ID and with a SUUID that is here already: a new one, not a second record with the same SUUID. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testANewRecordGetsANewSuuidWhenTheSuuidIsTaken(string $kind): void
+    {
+        $this->prepare($kind);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $type = $this->main->table_name;
+        $suuid = strtolower(substr(md5('a child row'), 0, 20));
+        $sheets = [$type => [['id', 'value.code'], ['', 'A']], $this->child->table_name => [['id', 'suuid', 'parent_id', 'parent_type', 'value.label'], ['', $suuid, $a, $type, 'one'], ['', $suuid, $a, $type, 'two']]];
+        $this->import($sheets);
+        $this->import($sheets);
+        $suuids = DB::table(getDBTableName($this->child))->orderBy('id')->pluck('suuid')->all();
+        $this->assertCount(4, array_unique($suuids), $kind);
+        $this->assertSame($suuid, $suuids[0], $kind);
+        $this->assertMatchesRegularExpression('/^[a-z0-9]{20}$/', strval($suuids[3]));
+    }
+
     /** The import of a command, in parts of two rows: the same, and one line about it. */
     #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
     public function testTheImportOfACommand(string $kind): void

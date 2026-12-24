@@ -185,7 +185,7 @@ class DefaultTableProvider extends ProviderBase
             $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
         }
 
-        return $results;
+        return $this->withoutTakenSuuids($results);
     }
 
     /**
@@ -260,10 +260,7 @@ class DefaultTableProvider extends ProviderBase
     public function takenIdErrors(array $rows): array
     {
         $new = array_filter(array_map(fn ($row) => $row['model']->exists ? 0 : intval(array_get($row['data'], 'id')), $rows));
-        $taken = [];
-        foreach (array_chunk($new, 1000) as $ids) {
-            $taken += DB::table(getDBTableName($this->custom_table))->whereIn('id', $ids)->pluck('deleted_at', 'id')->all();
-        }
+        $taken = $this->existing('id', $new);
         $errors = [];
         foreach ($new as $index => $id) {
             if (array_key_exists($id, $taken)) {
@@ -273,6 +270,39 @@ class DefaultTableProvider extends ProviderBase
             $taken += [$id => null];
         }
         return $errors;
+    }
+
+    /**
+     * @param array<int, int|string> $values
+     * @return array<int|string, string|null> the values that records have, also in the trash => deleted_at
+     */
+    private function existing(string $column, array $values): array
+    {
+        $found = [];
+        foreach (array_chunk($values, 1000) as $chunk) {
+            $found += DB::table(getDBTableName($this->custom_table))->whereIn($column, $chunk)->pluck('deleted_at', $column)->all();
+        }
+        return $found;
+    }
+
+    /**
+     * A new record whose SUUID is another record's, or that of a row before, gets a new one: a child row imported again
+     * without its ID. When the key is the SUUID it stays as it is.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withoutTakenSuuids(array $rows): array
+    {
+        $suuids = $this->primary_key == 'suuid' ? [] : array_filter(array_map(fn ($row) => $row['model']->exists ? '' : strval(array_get($row['data'], 'suuid')), $rows));
+        $taken = $this->existing('suuid', $suuids);
+        foreach ($suuids as $index => $suuid) {
+            if (array_key_exists($suuid, $taken)) {
+                $rows[$index]['data']['suuid'] = null;
+            }
+            $taken += [$suuid => null];
+        }
+        return $rows;
     }
 
     /**
