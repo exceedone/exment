@@ -65,28 +65,32 @@ class StorageRehydrate extends ShadowCopyRunner
         return array_values(array_filter(array_map('strval', $names), fn ($name) => array_key_exists($name, $json) && !static::same($json[$name], $copy[$name] ?? null)));
     }
 
+    /** How many rows notAgreeing() looks for: there may be more */
+    public const LISTED_ROWS = 20;
+
     /**
      * The rows the copy cannot be written back into: their JSON has a key of a single-valued column with another value than
      * the typed column (written around Exment, by an SQL of a plugin). Reads only, no lock.
      *
      * @return array<int, array<int, string>> id => the names of the columns; the first $limit rows
      */
-    public static function notAgreeing(CustomTable $table, int $limit = 20): array
+    public static function notAgreeing(CustomTable $table, int $limit = self::LISTED_ROWS): array
     {
         $names = array_map(fn ($entry) => strval($entry[1]), Projection::plan($table));
         $db = getDBTableName($table);
         $found = [];
         DB::table($db)->select(['id', 'value'])->orderBy('id')->chunkById(1000, function ($rows) use ($table, $db, $names, $limit, &$found) {
             // few rows have such a key at all: the typed columns are read for these only
-            $json = [];
+            $ids = [];
             foreach ($rows as $row) {
                 $value = Projection::decode($row->value) ?? [];
                 if (count(array_intersect_key($value, array_flip($names))) > 0) {
-                    $json[intval($row->id)] = $value;
+                    $ids[] = intval($row->id);
                 }
             }
-            foreach (count($json) > 0 ? DB::table($db)->whereIn('id', array_keys($json))->orderBy('id')->get() : [] as $row) {
-                $columns = self::mismatch($json[intval($row->id)], PublicValueResolver::copyOfStored($table, (array)$row), $names);
+            // both sides of one reading: the row may have been saved since the first one
+            foreach (count($ids) > 0 ? DB::table($db)->whereIn('id', $ids)->orderBy('id')->get() : [] as $row) {
+                $columns = self::mismatch(Projection::decode($row->value) ?? [], PublicValueResolver::copyOfStored($table, (array)$row), $names);
                 if (count($columns) > 0) {
                     $found[intval($row->id)] = $columns;
                 }

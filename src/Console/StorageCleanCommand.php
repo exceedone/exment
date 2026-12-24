@@ -255,11 +255,16 @@ class StorageCleanCommand extends Command
             }
             return [$table];
         }
-        $states = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
+        // (rehydrate: also a table whose run stopped before its verification, see runTable())
+        $states = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING, StorageState::PHYSICAL_READ] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
         $tables = [];
         foreach (DB::table('custom_tables')->whereIn('storage_state', $states)->where('storage_mode', 'physical')->orderBy('id')->pluck('id') as $id) {
             $table = CustomTable::getEloquent(intval($id));
-            if ($table instanceof CustomTable) {
+            if (!($table instanceof CustomTable)) {
+                continue;
+            }
+            $storage = TableStorage::fresh($table);
+            if (!$rehydrate || $storage->state() !== StorageState::PHYSICAL_READ || self::rehydratedNotVerified($storage)) {
                 $tables[] = $table;
             }
         }
@@ -278,6 +283,11 @@ class StorageCleanCommand extends Command
         // stopped after the copy was written back and before it was verified: whether the JSON and the typed columns of every
         // row agree is what is left. They do not: said with the rows, and nothing goes on from there
         if ($rehydrate && $storage->state() === StorageState::PHYSICAL_READ && self::rehydratedNotVerified($storage)) {
+            if ($dryRun) {
+                $this->line('  the JSON copy was written back already; dry run: would compare the JSON and the typed columns of every row (the verification)');
+                $this->info('  dry run: nothing changed');
+                return null;
+            }
             $this->line('  the JSON copy was written back already; the JSON and the typed columns of every row are compared');
             if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification')) !== null) {
                 return $reason . '; nothing was changed, and the table stays physical_read. The screens show the typed columns. The step back to JSON is refused until they agree';
