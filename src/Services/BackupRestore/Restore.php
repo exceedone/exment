@@ -8,6 +8,8 @@ use Exceedone\Exment\Services\Installer\EnvTrait;
 use Exceedone\Exment\Services\ZipService;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Database\View;
+use Exceedone\Exment\Enums\SystemTableName;
 use File;
 
 class Restore
@@ -98,6 +100,11 @@ class Restore
             // copy env
             $this->updateEnv();
 
+            // the tables are there: the views, which a backup does not have
+            if (!$this->rebuildViews()) {
+                $result = -1;
+            }
+
             System::clearCache();
 
             return $result;
@@ -109,6 +116,29 @@ class Restore
         }
     }
 
+
+    /**
+     * Make Exment's views (view_workflow_*) again.
+     *
+     * A backup has the tables only (MySqlConnection::dumpDatabase()): dumping a view needs the
+     * SHOW VIEW privilege, which the database user may not have. The views are replaced
+     * (CREATE OR REPLACE), so a view an older backup brought back is made again too.
+     *
+     * @return bool true when the views are made
+     */
+    protected function rebuildViews(): bool
+    {
+        try {
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_VALUE_UNION, View\WorkflowValueView::createWorkflowValueUnionView());
+            \ExmentDB::createView(SystemTableName::VIEW_WORKFLOW_START, View\WorkflowStartView::createWorkflowStartView());
+            return true;
+        } catch (\Throwable $e) {
+            \Log::error('Restore: the views could not be made after restoring the database.', [
+                'exception' => $e->getMessage(),
+            ]);
+            return false;
+        }
+    }
 
     /**
      * insert table data from backup tsv files.
