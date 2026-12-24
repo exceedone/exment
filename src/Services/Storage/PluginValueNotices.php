@@ -281,7 +281,7 @@ final class PluginValueNotices
 
     /**
      * The places that ask for the name of the index column of a column (getIndexColumnName()). It is made from the JSON: on a
-     * table without the copy it is empty in every record, or not there. getQueryKey() is the key on every table, also in 7.3.
+     * table without the copy it may be empty in every record, or not there. getQueryKey() is the key on every table, also in 7.3.
      *
      * @param float|null $until the time (microtime) to stop at, null: none (the files after it are told by places())
      * @return array<int, string> "file:line", in the order of the files

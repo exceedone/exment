@@ -104,6 +104,7 @@ class StoragePluginWritesTest extends FeatureTestBase
             return [
                 'like' => $query()->where($title, 'LIKE', 'Exment%')->orderBy('id')->pluck('id')->all(),
                 'equal' => $query()->where($title, 'Exment a')->orderBy('id')->pluck('id')->all(),
+                'number' => $query()->where($stock, 10)->pluck('id')->all(),
                 'in' => $query()->whereIn($day, ['2026-01-01', '2026-03-01'])->orderBy('id')->pluck('id')->all(),
                 'between' => $query()->whereBetween($day, ['2026-01-15', '2026-12-31'])->orderBy('id')->pluck('id')->all(),
                 'null' => $query()->whereNull($day)->pluck('id')->all(),
@@ -113,22 +114,24 @@ class StoragePluginWritesTest extends FeatureTestBase
                 'select of a date' => $query()->orderBy('id')->pluck($day)->map(fn ($value) => $value === null ? null : substr(strval($value), 0, 10))->all(),
                 'group' => $query()->select($title)->selectRaw('count(*) as c')->groupBy($title)->orderBy($title)->pluck('c')->map(fn ($count) => intval($count))->all(),
                 'join' => DB::table("$db as a")->join("$db as b", "a.$title", '=', "b.$title")->whereColumn('a.id', '<', 'b.id')->get(['a.id as x', 'b.id as y'])->map(fn ($row) => [$row->x, $row->y])->all(),
-                'raw' => $query()->whereRaw("$title like ?", ['Other%'])->pluck('id')->all(),
+                'raw' => $query()->whereRaw(new \Illuminate\Database\Query\Expression("$title like 'Other%'"))->pluck('id')->all(),
             ];
         };
         $expected = [
-            'like' => [1, 2, 4], 'equal' => [1, 4], 'in' => [2, 3], 'between' => [1, 3], 'null' => [4], 'order' => [3, 1, 2, 4], 'order of a text' => [1, 4, 2, 3],
+            'like' => [1, 2, 4], 'equal' => [1, 4], 'number' => [1], 'in' => [2, 3], 'between' => [1, 3], 'null' => [4], 'order' => [3, 1, 2, 4], 'order of a text' => [1, 4, 2, 3],
             'select' => ['Exment a', 'Exment b', 'Other', 'Exment a'], 'select of a date' => ['2026-02-01', '2026-01-01', '2026-03-01', null],
             'group' => [2, 1, 1], 'join' => [[1, 4]], 'raw' => [3],
         ];
         $this->assertEquals($expected, $answers('getQueryKey'), "$kind, getQueryKey");
         $this->assertEquals($expected, $answers('getIndexQueryKey'), "$kind, getIndexQueryKey");
         if ($kind === 'only') {
-            // what the notice is about: nothing is found, or there is no such column
-            try {
-                $this->assertSame([], $query()->where($this->column($this->fresh($name), 'title')->getIndexColumnName(), 'LIKE', 'Exment%')->pluck('id')->all());
-            } catch (\Illuminate\Database\QueryException $ex) {
-                $this->assertStringContainsString('column_', $ex->getMessage());
+            // what the notice is about: nothing is found, or there is no such column (a text may be found)
+            foreach (['stock' => 10, 'day' => '2026-02-01'] as $column => $value) {
+                try {
+                    $this->assertSame([], $query()->where($this->column($this->fresh($name), $column)->getIndexColumnName(), $value)->pluck('id')->all(), $column);
+                } catch (\Illuminate\Database\QueryException $ex) {
+                    $this->assertStringContainsString('column_', $ex->getMessage());
+                }
             }
         } else {
             $this->assertEquals($expected, $answers('getIndexColumnName'), "$kind, getIndexColumnName");
