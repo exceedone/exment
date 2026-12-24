@@ -111,11 +111,11 @@ class AiFeatureCall
             $row->bytes_sent = 0;
             return static::fail($row, static::DAILY_LIMIT, $limit);
         }
-        // the monthly limits of the cost (of the site, of the person): nothing sent
+        // the monthly limits of the cost and the daily limits of the requests (of the site, of the person): nothing sent
         $refusal = AiCostLimits::refusal($userId);
         if (!is_null($refusal)) {
             $row->bytes_sent = 0;
-            return static::fail($row, $refusal, 'The monthly limit of the cost of AI is reached.');
+            return static::fail($row, $refusal, AiCostLimits::refusalNote($refusal));
         }
         AiCostLimits::cap($request);
         $row->save();
@@ -278,7 +278,7 @@ class AiFeatureCall
     public static function failureText(?string $code): string
     {
         $code = strval($code);
-        if (in_array($code, [AiCostLimits::MONTHLY_LIMIT, AiCostLimits::MONTHLY_LIMIT_USER], true)) {
+        if (in_array($code, [AiCostLimits::MONTHLY_LIMIT, AiCostLimits::MONTHLY_LIMIT_USER, AiCostLimits::DAILY_REQUESTS, AiCostLimits::DAILY_REQUESTS_USER], true)) {
             return AiCostLimits::refusalText($code);
         }
         $known = ['not_installed', 'no_key', 'auth', 'timeout', 'connection', 'rate_limit', 'unavailable', 'unknown_provider', 'blocked_url', 'redirect', self::DAILY_LIMIT, self::EXPIRED, self::NOT_READ];
