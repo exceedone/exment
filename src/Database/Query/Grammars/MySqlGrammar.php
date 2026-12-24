@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Database\Query\Grammars;
 
 use Illuminate\Database\Query\Grammars\MySqlGrammar as BaseGrammar;
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\DatabaseDataType;
 use Exceedone\Exment\Enums\GroupCondition;
 
@@ -174,6 +175,10 @@ class MySqlGrammar extends BaseGrammar implements GrammarInterface
     public function whereInArrayString($builder, string $tableName, string $column, $values, bool $isOr = false, bool $isNot = false)
     {
         $index = $this->wrap($column);
+        if (count(array_filter(is_list($values) ? toArray($values) : [$values], [WideCharacters::class, 'has'])) > 0) {
+            // the index column holds "?" for an emoji: the value itself
+            $index = WideCharacters::exact($this, $column, $builder) ?? $index;
+        }
 
         if ($isNot) {
             $queryStr = "NOT FIND_IN_SET(?, IFNULL(REPLACE(REPLACE(REPLACE(REPLACE($index, '[', ''), ' ', ''), ']', ''), '\\\"', ''), ''))";

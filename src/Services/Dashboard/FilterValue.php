@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Dashboard;
 
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Services\Storage\TypedComparison;
 
@@ -406,6 +407,10 @@ final class FilterValue
             $marks = implode(',', array_fill(0, count($values), '?'));
             $query->whereRaw("EXISTS (SELECT 1 FROM STRING_SPLIT({$list}, ',') AS list_items WHERE list_items.value IN ({$marks}))", $values);
             return;
+        }
+        if (count(array_filter($values, [WideCharacters::class, 'has'])) > 0) {
+            // the index column holds "?" for an emoji: the value itself
+            $list = str_replace($expr, WideCharacters::exact(\DB::getQueryGrammar(), $expr, $query) ?? $expr, $list);
         }
         $query->whereRaw('(' . implode(' OR ', array_fill(0, count($values), "FIND_IN_SET(?, {$list}) > 0")) . ')', $values);
     }

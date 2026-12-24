@@ -178,7 +178,8 @@ class Exment
         // dropped too, so no route takes it. Or a form larger than post_max_size: nothing of it arrived
         $message = null;
         $isEndMissing = false;
-        if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException) {
+        $isTooLarge = $exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException;
+        if ($isTooLarge) {
             $message = function () use ($request) {
                 return \Exceedone\Exment\Services\InputCut::messageTooLarge($request);
             };
@@ -189,7 +190,10 @@ class Exment
             };
         }
         if (!is_null($message)) {
-            $answer = function ($request) use ($message, $isEndMissing) {
+            $answer = function ($request) use ($message, $isEndMissing, $isTooLarge) {
+                if ($isTooLarge && !is_null($response = $this->inputTooLargeResponse($request, $message))) {
+                    return $response;
+                }
                 return $this->inputCutResponse($request, $message, $isEndMissing);
             };
             if ($this->isApiEndpoint()) {
@@ -237,7 +241,13 @@ class Exment
                 return $callback($request, $exception);
             }
 
+            // the place of the files cannot be reached: said in plain words (the exception itself is in the log)
+            $unreachable = $this->isFileStorageUnreachable($exception) ? exmtrans('error.file_storage_unreachable') : null;
+
             if (!$request->pjax() && $request->ajax()) {
+                if (!is_null($unreachable)) {
+                    return getAjaxResponse(['result' => false, 'toastr' => $unreachable, 'errors' => []]);
+                }
                 // if memory error, throw ajax response
                 if (strpos($exception->getMessage(), 'Allowed memory size of') === 0) {
                     $manualUrl = getManualUrl('quickstart_more');
@@ -292,7 +302,7 @@ class Exment
             }
 
             $errorController = app(\Exceedone\Exment\Controllers\ErrorController::class);
-            return $errorController->error($request, $exception);
+            return $errorController->error($request, $exception, $unreachable);
         } catch (\Exception $ex) {
             // @phpstan-ignore-next-line
             return $callback($request, $exception);
@@ -300,6 +310,27 @@ class Exment
             // @phpstan-ignore-next-line
             return $callback($request, $exception);
         }
+    }
+
+    /**
+     * Whether an exception comes from a place of the files (SFTP, FTP, S3, Azure) that cannot be reached: no connection, or
+     * the login of Exment to it was refused.
+     */
+    public function isFileStorageUnreachable(\Throwable $exception): bool
+    {
+        $ofFiles = false;
+        for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+            $ofFiles = $ofFiles || $cause instanceof \League\Flysystem\FilesystemException;
+            if ($cause instanceof \League\Flysystem\PhpseclibV3\UnableToConnectToSftpHost
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToAuthenticate
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToEstablishAuthenticityOfHost
+                || $cause instanceof \League\Flysystem\PhpseclibV3\UnableToLoadPrivateKey
+                || $cause instanceof \League\Flysystem\Ftp\FtpConnectionException
+                || ($ofFiles && $cause instanceof \GuzzleHttp\Exception\ConnectException)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -360,6 +391,35 @@ class Exment
         }
         admin_error(exmtrans('common.error'), $message);
         return $response ?? back();
+    }
+
+    /**
+     * The answer to a form larger than post_max_size when what was typed can stay with the user (nothing of it arrived,
+     * so it cannot be given back). With pjax: 413 with the message, the page stays (form_limit.js). A public form: a page
+     * with the message and the way back in the browser, which has what was typed. Null: another form.
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param \Closure(): string $message made when the language of the user is set
+     * @return \Illuminate\Http\JsonResponse|\Illuminate\Http\Response|null
+     */
+    protected function inputTooLargeResponse($request, \Closure $message)
+    {
+        // PHP warned about the size into the page (display_errors): the status cannot be given any more, the way back can
+        if (PHP_SAPI !== 'cli' && headers_sent()) {
+            return null;
+        }
+        if ($request->pjax()) {
+            $this->applyUserLocale($request);
+            return response()->json(['result' => false, 'message' => $message()], 413);
+        }
+        if ($request->ajax() || $request->expectsJson() || !$this->isPublicFormEndpoint() || is_null($public_form = PublicForm::getPublicFormByRequest())) {
+            return null;
+        }
+        $this->applyUserLocale($request);
+        $content = new \Exceedone\Exment\Form\PublicContent();
+        $public_form->setContentOption($content);
+        $content->row(view('exment::public-form.too_large', ['message' => $message()]));
+        return response($content->render(), 413);
     }
 
     /**

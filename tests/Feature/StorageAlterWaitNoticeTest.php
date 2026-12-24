@@ -92,8 +92,9 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         }
 
         $url = admin_url('column/' . $table->table_name);
-        $list = strval($this->get($url)->assertOk()->getContent());
+        // the words of the question are set for the request; here both are in one process
         $create = strval($this->get("$url/create")->assertOk()->getContent());
+        $list = strval($this->get($url)->assertOk()->getContent());
         foreach ([$list, $create] as $page) {
             $this->assertStringContainsString($table->table_name, $page);
             $this->assertSame($told, strpos($page, 'id="exment-alter-wait"') !== false);
@@ -101,6 +102,12 @@ class StorageAlterWaitNoticeTest extends FeatureTestBase
         $this->assertSame($told, strpos(strval(AlterWaitNotice::templateMessage()), strval($table->table_view_name)) !== false);
         $this->assertNotSame('admin.delete', trans('admin.delete'), 'the other words of the group are still there');
         if (!$told) {
+            // deleting a column waits everywhere: in the question of the delete button only
+            $delete = esc_html(exmtrans('storage_conversion.alter_wait_delete')) . '</span></span>"';
+            $this->assertStringContainsString($delete, $list);
+            $this->assertStringNotContainsString($delete, $create);
+            config(['exment.storage_alter_wait_rows' => 100]);
+            $this->assertNull(AlterWaitNotice::deleteMessage($table), 'a small table');
             return;
         }
         $this->assertStringContainsString('id="exment-alter-wait-template"', strval($this->get(admin_url('template'))->assertOk()->getContent()));
