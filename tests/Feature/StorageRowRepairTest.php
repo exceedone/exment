@@ -30,6 +30,12 @@ class StorageRowRepairTest extends FeatureTestBase
 {
     use TablesOfEveryStorage;
 
+    /** @var string|null repairWhileWritten(): the table that is written meanwhile */
+    private ?string $writesTo = null;
+
+    /** @var int how many times it was */
+    private int $written = 0;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -304,14 +310,13 @@ class StorageRowRepairTest extends FeatureTestBase
         // with the copy the typed columns are written after the JSON
         $last = TableStorage::fresh($table)->state() === StorageState::PHYSICAL_READ ? PhysicalNaming::VALUE_ORIGINAL : 'value';
         $level = DB::transactionLevel();
-        $does = new \stdClass();
-        $does->fired = 0;
-        $does->listens = true; // a listener stays with the connection: it does nothing any more after this
-        DB::listen(function ($query) use ($does, $db, $pcol, $value, $last, $level) {
-            if (!$does->listens || $does->fired > 0 || preg_match('/^update `' . preg_quote($db, '/') . '` set .*`' . $last . '` = /i', $query->sql) !== 1) {
+        $this->written = 0;
+        $this->writesTo = $db;
+        DB::listen(function ($query) use ($db, $pcol, $value, $last, $level) {
+            if ($this->writesTo !== $db || $this->written > 0 || preg_match('/^update `' . preg_quote($db, '/') . '` set .*`' . $last . '` = /i', $query->sql) !== 1) {
                 return;
             }
-            $does->fired++;
+            $this->written++;
             $this->assertGreaterThan($level, DB::transactionLevel(), 'inside of the transaction of the repair');
             // of the PDO itself: no listener hears it
             $this->assertSame(1, DB::connection()->getPdo()->exec("update `$db` set `$pcol` = $value where id = 1"));
@@ -319,9 +324,9 @@ class StorageRowRepairTest extends FeatureTestBase
         try {
             $result = $this->repair($name, '1', ['--take' => 'typed']);
         } finally {
-            $does->listens = false;
+            $this->writesTo = null; // the listener stays with the connection: it does nothing any more
         }
-        $this->assertSame(1, $does->fired, 'the record was written meanwhile');
+        $this->assertSame(1, $this->written, 'the record was written meanwhile');
         return $result;
     }
 
