@@ -306,6 +306,7 @@ class WorkflowController extends AdminControllerBase
                 ->options(WorkflowType::transKeyArray('workflow.workflow_type_options'))
                 ->attribute(['data-filtertrigger' =>true])
                 ->disableClear()
+                ->default(WorkflowType::COMMON)
                 ->help(exmtrans('common.help.init_flg') . exmtrans('workflow.help.workflow_type'))
                 ->required();
 
