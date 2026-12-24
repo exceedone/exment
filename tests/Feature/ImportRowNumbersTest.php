@@ -97,19 +97,42 @@ class ImportRowNumbersTest extends FeatureTestBase
         }
     }
 
-    /** A row without an ID is an error; its file does not go to the record of the row before. */
-    public function testAFileWithoutARecord(): void
+    /** @return array<string, array{0: array<int, string|null>, 1: int}> the IDs of the rows (null: a record that is there), the row that is wrong */
+    public static function wrongIds(): array
+    {
+        return [
+            'no ID after a record' => [[null, ''], 2],
+            'no ID in the first row' => [['', null], 1],
+            'an ID that is not there after a record' => [[null, '99999999'], 2],
+        ];
+    }
+
+    /**
+     * A row without an ID, or with one that is not there, is an error that names the row, and nothing of the file is saved.
+     * Its file does not go to the record of the row before.
+     *
+     * @param array<int, string|null> $rows
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('wrongIds')]
+    public function testAFileWithoutARecord(array $rows, int $wrong): void
     {
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
         $this->assertInstanceOf(CustomTable::class, $table);
         $id = intval($table->getValueModel()->query()->orderBy('id')->value('id'));
-        $files = DB::table('files')->count();
+        $before = [DB::table('files')->count(), DB::table(getDBTableName($table))->where('id', $id)->value('value')];
         $command = $this->command();
+        $sheet = [['id', 'column_name', 'file_name', 'display_file_name'], ['ID', 'Column', 'File', 'Name']];
+        foreach ($rows as $n => $of) {
+            $sheet[] = [$of ?? $id, 'file', 'testdata.txt', "$n.txt"];
+        }
         $result = (new FileColumnAction(['custom_table' => $table, 'fileDirFullPath' => exment_package_path('tests/tmpfile/Feature/file_import/import_csv/files')]))
-            ->importChunk([[['id', 'column_name', 'file_name', 'display_file_name'], ['ID', 'Column', 'File', 'Name'], [$id, 'file', 'testdata.txt', 'a.txt'], ['', 'file', 'testdata.txt', 'b.txt']]], ['command' => $command]);
-        $this->assertFalse($result['result'], implode("\n", $command->lines));
-        $this->assertStringContainsString(strval(exmtrans('common.message.notfound_or_deny')), implode("\n", $command->lines));
-        $this->assertSame($files, DB::table('files')->count(), 'nothing is saved of a file with an error');
+            ->importChunk([$sheet], ['command' => $command]);
+        $said = implode("\n", $command->lines);
+        $this->assertFalse($result['result'], $said);
+        // the check before the import counts the rows of data
+        $this->assertStringContainsString($this->message($wrong, strval(exmtrans('common.message.notfound_or_deny'))), $said);
+        $this->assertSame(1, substr_count($said, strval(exmtrans('common.message.notfound_or_deny'))), $said);
+        $this->assertSame($before, [DB::table('files')->count(), DB::table(getDBTableName($table))->where('id', $id)->value('value')], 'nothing is saved');
     }
 
     /** An error that stops the sheet of an n:n relation: the line it stopped at, in the second part of the file too. */
