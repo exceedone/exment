@@ -12,6 +12,9 @@ namespace Exceedone\Exment\Services\Ai;
  * - the form of the last answer: response_format json_schema
  * - the tools: function calling (tools, tool_calls, the results as tool messages)
  * - the tokens used: usage.prompt_tokens (the cached ones apart), usage.completion_tokens
+ * - the effort of the model: reasoning_effort, only to OpenAI itself and only for the models whose
+ *   pages say they take the efforts of Exment (EFFORT_MODELS); never to another server of the same
+ *   form (a local LLM may refuse a parameter it does not know)
  */
 class OpenAiProvider extends AiHttpProvider
 {
@@ -19,6 +22,21 @@ class OpenAiProvider extends AiHttpProvider
 
     /** The base URL of OpenAI. */
     public const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+
+    /**
+     * The models of OpenAI that take reasoning_effort (Chat Completions) with every effort of Exment
+     * (low, medium, high, xhigh, max), as the page of each model says (read on 2026-12-15:
+     * https://developers.openai.com/api/docs/models/<model> and /api/docs/guides/reasoning).
+     * A model not here (also a dated or a fine-tuned name) is sent no effort: its default is used.
+     * Add a model only after its page says it takes these values.
+     */
+    public const EFFORT_MODELS = ['gpt-6.3-astra', 'gpt-6.1-terra', 'gpt-6-luna'];
+
+    /**
+     * Of them, the models whose pages limit the tool calls of Chat Completions (only without
+     * reasoning, or not at all): no effort is sent with tools.
+     */
+    public const EFFORT_NOT_WITH_TOOLS = ['gpt-6.1-terra', 'gpt-6-luna'];
 
     public function name(): string
     {
@@ -82,6 +100,10 @@ class OpenAiProvider extends AiHttpProvider
         ];
         // OpenAI: max_completion_tokens (max_tokens is refused by its reasoning models); the others: max_tokens
         $payload[AiProviders::isOpenAiHost(AiProviders::baseUrl(static::NAME)) ? 'max_completion_tokens' : 'max_tokens'] = $request->maxOutputTokens;
+        $effort = static::effortOf($request, $model, AiProviders::baseUrl(static::NAME));
+        if (!is_null($effort)) {
+            $payload['reasoning_effort'] = $effort;
+        }
         if (isset($request->outputSchema)) {
             $payload['response_format'] = [
                 'type' => 'json_schema',
@@ -101,6 +123,21 @@ class OpenAiProvider extends AiHttpProvider
             }, $request->tools);
         }
         return $payload;
+    }
+
+    /**
+     * The reasoning_effort of a call (null: not sent): only to OpenAI itself, for a model known to
+     * take the effort (EFFORT_MODELS), and not with tools for the models that limit them.
+     */
+    public static function effortOf(AiRequest $request, string $model, string $baseUrl): ?string
+    {
+        if ($request->effort === '' || !AiProviders::isOpenAiHost($baseUrl) || !in_array($model, static::EFFORT_MODELS, true)) {
+            return null;
+        }
+        if (count($request->tools) > 0 && in_array($model, static::EFFORT_NOT_WITH_TOOLS, true)) {
+            return null;
+        }
+        return $request->effort;
     }
 
     public function parse(array $json): array
