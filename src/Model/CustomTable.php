@@ -2895,8 +2895,10 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             'target_view' => null, // target view for filter
             'select_option' => [], // select option's option
             'as_modal' => false, // If true, this select is as modal.
+            'chosen' => null, // \Closure|null the ids chosen for a value ["1,2"], null: the value as it is
         ], $options);
         $selectOption = $options['select_option'];
+        $chosen = $options['chosen'];
         $thisObj = $this;
 
         // add table info
@@ -2904,7 +2906,11 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $field->buttons($options['buttons']);
 
         // @phpstan-ignore-next-line
-        $field->options(function ($value, $field) use ($thisObj, $selectOption) {
+        $field->options(function ($value, $field) use ($thisObj, $selectOption, $chosen) {
+            if (isset($chosen) && !empty($field) && !is_null($ids = $chosen($field->value()))) {
+                $value = $ids;
+                $field->value($ids);
+            }
             $selectOption['selected_value'] = (!empty($field) ? $field->getOld() : null) ?? $value;
             return $thisObj->getSelectOptions($selectOption);
         });

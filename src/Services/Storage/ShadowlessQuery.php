@@ -33,6 +33,9 @@ final class ShadowlessQuery
      */
     public static function appliesTo(?CustomTable $table): bool
     {
+        if ($table !== null) {
+            TableStorage::keepCurrent($table);
+        }
         if (!($table instanceof CustomTable) || $table->getAttribute('storage_mode') !== \Exceedone\Exment\Enums\StorageMode::PHYSICAL) {
             return false;
         }
@@ -114,5 +117,27 @@ final class ShadowlessQuery
         return array_map(function ($c) use ($qualifier) {
             return $qualifier . '.' . $c;
         }, $columns);
+    }
+
+    /**
+     * The columns of the single-valued columns that hold nothing in the state of now: the typed columns of a table that is
+     * JSON, the index columns made of the JSON of a table without the copy.
+     *
+     * @return array<int, string>
+     */
+    public static function emptyNow(CustomTable $table): array
+    {
+        $state = TableStorage::fromModel($table)->state();
+        $typed = array_column(PublicValueResolver::typedColumns($table), 'pcol');
+        if (in_array($state, [\Exceedone\Exment\Enums\StorageState::JSON, \Exceedone\Exment\Enums\StorageState::PROVISIONED], true)) {
+            return $typed;
+        }
+        if (!static::appliesTo($table)) {
+            return [];
+        }
+        $virtual = array_map(fn (string $name) => PhysicalNaming::VIRTUAL_PREFIX . substr($name, strlen(PhysicalNaming::STAGING_PREFIX)), $typed);
+        // and the index columns of the numbers (column_<suuid>_n)
+        $virtual = array_merge($virtual, array_map(fn (string $name) => $name . \Exceedone\Exment\Services\Search\NumericIndexColumn::SUFFIX, $virtual));
+        return array_values(array_diff($virtual, \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped(getDBTableName($table))));
     }
 }

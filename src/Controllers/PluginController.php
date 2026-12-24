@@ -267,7 +267,13 @@ class PluginController extends AdminControllerBase
             $request->merge(['options' => $options]);
         }
         // @phpstan-ignore-next-line
-        return $this->form($id)->update($id);
+        $response = $this->form($id)->update($id);
+        // the tables chosen for it may keep their values in typed columns only
+        $saved = Plugin::query()->find($id);
+        if ($saved instanceof Plugin && $request->has('options')) {
+            \Exceedone\Exment\Services\Storage\PluginValueNotices::warn($saved, null);
+        }
+        return $response;
     }
 
     /**

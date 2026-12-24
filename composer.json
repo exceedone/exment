@@ -28,7 +28,6 @@
         "laravel/helpers": "^1.7",
         "laravel/ui": "^4.2",
         "phpoffice/phpspreadsheet": "^5.13",
-        "openspout/openspout": "^4.28",
         "mews/purifier": "^3.2",
         "myclabs/php-enum": "^1.8",
         "laravel/passport": "^13.0",
