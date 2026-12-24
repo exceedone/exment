@@ -426,6 +426,9 @@ class CustomViewController extends AdminControllerTableBase
 
         $grid->disableCreateButton();
         $grid->tools(function (Grid\Tools $tools) {
+            if (config('exment.relational_views') && !$this->custom_table->system_flg && $this->custom_table->hasViewPermission()) {
+                $tools->append(view('exment::relational-view.link', ['table' => $this->custom_table])->render());
+            }
             /** @phpstan-ignore-next-line append() expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\CustomViewMenuButton given */
             $tools->append(new Tools\CustomViewMenuButton($this->custom_table, null, false));
             /** @phpstan-ignore-next-line expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\CustomTableMenuButton given */

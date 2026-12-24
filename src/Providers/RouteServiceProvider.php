@@ -838,6 +838,8 @@ class RouteServiceProvider extends ServiceProvider
             $router->get("data/{tableKey}/form_create_qrcode", 'CustomValueController@formCreateQrcode')->name('exment.form_create_qrcode');
             $router->post("data/{tableKey}/create_qrcode", 'CustomValueController@createQrcode')->name('exment.create_qrcode');
 
+            $router->get('view/{tableKey}/relational', 'RelationalViewController@designer');
+            $router->post('view/{tableKey}/relational', 'RelationalViewController@run');
             $router->get("view/{tableKey}/filter-condition", 'CustomViewController@getFilterCondition');
             $router->post('view/{tableKey}/preview', 'CustomViewController@preview');
             $router->put('view/{tableKey}/preview', 'CustomViewController@preview');
