@@ -268,6 +268,7 @@ return [
         'no_answer_of_save' => 'Máy chủ không trả lời. Dữ liệu có thể đã được lưu. Trước khi lưu lại, vui lòng chờ một lát, rồi mở danh sách hoặc dữ liệu đó trong một tab khác để kiểm tra.',
         'maintenance_of_save' => 'Hiện không thể lưu (đang bảo trì). Chưa có gì được lưu. Vui lòng chờ một lát rồi lưu lại.',
         'undefined_error' => 'Đã xảy ra lỗi không mong muốn.',
+        'file_not_stored' => 'Không thể lưu trữ tệp ":name" nên chưa lưu. Nếu thử lại vẫn như vậy, vui lòng báo cho quản trị viên.',
         'file_storage_unreachable' => 'Không kết nối được với nơi lưu tệp. Vui lòng báo cho quản trị viên.',
         'table_initializing_header' => 'Đang chuẩn bị bảng',
         'table_initializing' => 'Bảng này đang được chuẩn bị. Vui lòng mở lại sau vài giây.',

@@ -273,6 +273,7 @@ return [
         'no_answer_of_save' => 'The server did not answer. It may have been saved anyway. Before you save again, wait a moment, then open the list or the record in another tab and check.',
         'maintenance_of_save' => 'It cannot be saved right now (maintenance). Nothing was saved. Wait a little, then save again.',
         'undefined_error' => 'Undefined Error.',
+        'file_not_stored' => 'The file ":name" could not be stored, so it was not saved. If this happens again when you retry, please tell the administrator.',
         'file_storage_unreachable' => 'The place where the files are kept cannot be reached. Please tell your administrator.',
         'table_initializing_header' => 'Preparing the table',
         'table_initializing' => 'This table is being prepared. Please open it again in a few seconds.',

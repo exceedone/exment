@@ -268,6 +268,7 @@ return [
         'no_answer_of_save' => '服务器没有响应。数据可能已经保存。再次保存之前，请稍等片刻，然后在另一个标签页中打开列表或该数据进行确认。',
         'maintenance_of_save' => '现在正在维护，无法保存。没有保存任何内容。请稍等片刻，然后再次保存。',
         'undefined_error' => '发生了意外错误。',
+        'file_not_stored' => '文件“:name”无法存放，因此未保存。如果重试后仍然如此，请通知管理员。',
         'file_storage_unreachable' => '无法连接到文件的保存位置。请告知管理员。',
         'table_initializing_header' => '正在准备数据表',
         'table_initializing' => '此数据表正在准备中。请几秒后再打开。',

@@ -4,6 +4,7 @@ namespace Exceedone\Exment\Model;
 
 use Exceedone\Exment\Services\Uuids;
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Exceptions\FileNotStoredException;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -234,6 +235,18 @@ class File extends ModelBase
     // @phpstan-ignore-next-line
     public static function saveFileInfo(?string $file_type, string $dirname, array $options = []): File
     {
+        $file = self::newFileInfo($file_type, $dirname, $options);
+        $file->save();
+        return $file;
+    }
+
+    /**
+     * The file data of saveFileInfo(), not saved yet.
+     *
+     * @param array<string, mixed> $options
+     */
+    private static function newFileInfo(?string $file_type, string $dirname, array $options): File
+    {
         $options = array_merge([
             'filename' => null, // saves file name
             'unique_filename' => null, // If select unique file name
@@ -260,7 +273,7 @@ class File extends ModelBase
         //     $local_filename = $unique_filename;
         // }
 
-        $file = File::create([
+        return new File([
             'file_type' => $file_type,
             'uuid' => $uuid,
             'local_dirname' => $dirname,
@@ -268,6 +281,37 @@ class File extends ModelBase
             'filename' => $filename,
             'options' => $options,
         ]);
+    }
+
+    /**
+     * Put the content on the disk, then save the file data: a file the storage did not take is in no table.
+     *
+     * @param \Illuminate\Http\UploadedFile|\Symfony\Component\HttpFoundation\File\UploadedFile|string|resource|null $content
+     * @throws FileNotStoredException
+     */
+    private static function storeAndSave(File $file, $content): File
+    {
+        if ($content instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
+            $content = \Illuminate\Http\UploadedFile::createFromBase($content);
+        }
+
+        // a disk answers false, or throws (its setting "throw", a server that does not answer)
+        $previous = null;
+        try {
+            if ($content instanceof \Illuminate\Http\UploadedFile) {
+                $stored = $content->storeAs($file->local_dirname, $file->local_filename, config('admin.upload.disk'));
+            } else {
+                $stored = Storage::disk(config('admin.upload.disk'))->put($file->path, $content);
+            }
+        } catch (\Exception $ex) {
+            $stored = false;
+            $previous = $ex;
+        }
+        if ($stored === false) {
+            throw new FileNotStoredException(strval($file->filename), strval($file->path), $previous);
+        }
+
+        $file->save();
         return $file;
     }
 
@@ -392,29 +436,23 @@ class File extends ModelBase
     }
 
     /**
-     * Save file table on db and store the uploaded file on a filesystem disk.
+     * Store the uploaded file on a filesystem disk and save file table on db.
      *
      * @param string|null $file_type file type
      * @param  string  $path directory and file path(Please join.)
      * @param  \Illuminate\Http\UploadedFile|\Symfony\Component\HttpFoundation\File\UploadedFile|string|null $content file content
      * @return File
+     * @throws FileNotStoredException the storage did not take the file: nothing is saved
      */
 
     // @phpstan-ignore-next-line
     public static function put(?string $file_type, $path, $content, array $options = [])
     {
-        $file = static::saveFileInfo($file_type, $path, $options);
-
-        if ($content instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
-            $content = \Illuminate\Http\UploadedFile::createFromBase($content);
-        }
-
-        Storage::disk(config('admin.upload.disk'))->put($file->path, $content);
-        return $file;
+        return self::storeAndSave(self::newFileInfo($file_type, $path, $options), $content);
     }
 
     /**
-     * Save file table on db and store the uploaded file on a filesystem disk.
+     * Store the uploaded file on a filesystem disk and save file table on db.
      *
      * @param string|null $file_type file type
      * @param $content file content
@@ -422,6 +460,7 @@ class File extends ModelBase
      * @param string $name file name. the name is shown by display
      * @param array $options
      * @return File
+     * @throws FileNotStoredException the storage did not take the file: nothing is saved
      */
 
     // @phpstan-ignore-next-line
@@ -430,18 +469,7 @@ class File extends ModelBase
         $options = array_merge([
             'filename' => $name, // saves file name
         ], $options);
-        $file = static::saveFileInfo($file_type, $dirname, $options);
-
-        if ($content instanceof \Symfony\Component\HttpFoundation\File\UploadedFile) {
-            $content = \Illuminate\Http\UploadedFile::createFromBase($content);
-        }
-
-        if ($content instanceof \Illuminate\Http\UploadedFile) {
-            $content->storeAs($dirname, $file->local_filename, config('admin.upload.disk'));
-        } else {
-            \Storage::disk(config('admin.upload.disk'))->put(path_join($dirname, $file->local_filename), $content);
-        }
-        return $file;
+        return self::storeAndSave(self::newFileInfo($file_type, $dirname, $options), $content);
     }
 
     /**

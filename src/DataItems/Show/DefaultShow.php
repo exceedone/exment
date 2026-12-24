@@ -1049,8 +1049,17 @@ EOT;
         foreach (toArray($files_array) as $httpfile) {
             $filename = $httpfile->getClientOriginalName();
             $custom_value = $this->custom_value;
-            $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $httpfile, $this->custom_table->table_name, $filename)
-                ->saveCustomValue($custom_value->id, null, $this->custom_table);
+            try {
+                $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $httpfile, $this->custom_table->table_name, $filename)
+                    ->saveCustomValue($custom_value->id, null, $this->custom_table);
+            } catch (\Exceedone\Exment\Exceptions\FileNotStoredException $ex) {
+                // told in the box of the files, as a file that did not arrive (above); the ones before it are attached
+                report($ex);
+                return getAjaxResponse([
+                    'result'  => false,
+                    'message' => $ex->getMessage(),
+                ]);
+            }
             // save document model
             $document_model = $file->saveDocumentModel($custom_value, $filename);
 

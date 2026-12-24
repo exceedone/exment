@@ -268,6 +268,7 @@ return [
         'no_answer_of_save' => 'El servidor no ha respondido. Es posible que se haya guardado de todos modos. Antes de volver a guardar, espere un momento, abra la lista o el registro en otra pestaña y compruébelo.',
         'maintenance_of_save' => 'Ahora no se puede guardar (mantenimiento). No se ha guardado nada. Espere un momento y vuelva a guardar.',
         'undefined_error' => 'Se produjo un error inesperado.',
+        'file_not_stored' => 'El archivo ":name" no se pudo almacenar, por lo que no se ha guardado. Si vuelve a ocurrir al reintentar, avise al administrador.',
         'file_storage_unreachable' => 'No se puede conectar con el lugar donde se guardan los archivos. Avise a su administrador.',
         'table_initializing_header' => 'Preparando la tabla',
         'table_initializing' => 'Esta tabla se está preparando. Vuelva a abrirla en unos segundos.',
