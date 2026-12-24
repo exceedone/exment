@@ -19,7 +19,8 @@ final class ReferenceId
     private const MAX_DIGITS = 10;
 
     /**
-     * The id as the text a save stores ("1"), or null when the value is no id.
+     * The id as the text a save stores ("1"), or null when the value is no id. Plain digits come back as they are, however
+     * many: whether the column holds them is asked by CellConverter.
      *
      * @param mixed $value
      */
@@ -44,7 +45,7 @@ final class ReferenceId
             return null;
         }
         $digits = ltrim($m[1], '0');
-        // the typed column holds 10 digits; a longer one ("1e9999") is not made into a number
+        // an id has at most 10 digits; a longer number in another form ("1e9999", "12345678901.0") is not written out
         return $digits === '' ? '0' : (strlen($digits) > self::MAX_DIGITS ? null : $digits);
     }
 

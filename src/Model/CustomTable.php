@@ -1002,7 +1002,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
             // create common validate rules.
             $rules = array_merge([
-                'id' => ['nullable', 'numeric'],
+                'id' => $this->getIdRules($options),
                 'parent_id' => $parent_id_rules,
                 'parent_type' => $parent_type_rules,
                 'suuid' => ['nullable', 'regex:/^[a-z0-9]{20}$/'],
@@ -1072,7 +1072,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
             // create common validate rules.
             $rules = array_merge([
-                'id' => ['nullable', 'numeric'],
+                'id' => $this->getIdRules($options),
                 'parent_id' => $parent_id_rules,
                 'parent_type' => $parent_type_rules,
                 'suuid' => ['nullable', 'regex:/^[a-z0-9]{20}$/'],
@@ -2567,6 +2567,17 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
 
         $values = array_filter($values);
 
+        // the ids: "1.0" is the record 1; what cannot be an id finds nothing (SQL Server would refuse the whole query)
+        $ids = [];
+        if ($keyName === 'id') {
+            foreach ($values as $value) {
+                if (is_scalar($value) && !static::isImpossibleId(strval($value))) {
+                    $ids[strval($value)] = strval(static::idToFind(strval($value)));
+                }
+            }
+            $values = array_values(array_unique($ids));
+        }
+
         // the dates written in another way (2026/01/12), by the form a save stores (2026-01-12)
         $dates = [];
         if (preg_match('/^value\.([a-zA-Z0-9_-]+)$/i', $keyName, $matches)) {
@@ -2617,7 +2628,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         // a record with the text as it is given comes first
-        foreach ($dates as $value => $stored) {
+        foreach ($ids + $dates as $value => $stored) {
             if (!isset($result[$value]) && isset($result[$stored])) {
                 $result[$value] = $result[$stored];
             }
@@ -3130,7 +3141,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             return $items;
         }
 
-        $selected_custom_values = $this->getValueModel()->find((array)$selected_value);
+        $ids = static::idsToFind($selected_value);
+        $selected_custom_values = $ids === [] ? null : $this->getValueModel()->find($ids);
         if (is_nullorempty($selected_custom_values)) {
             return $items;
         }
@@ -3238,7 +3250,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
      * Get selected option default.
      * If ajax etc, and not set default list, call this function.
      *
-     * @param int|string|null $selected_value
+     * @param int|string|array<int|string, mixed>|Collection<int|string, mixed>|null $selected_value
      * @return \Illuminate\Support\Collection
      */
 
@@ -3248,7 +3260,11 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (!isset($selected_value)) {
             return collect([]);
         }
-        $item = getModelName($this)::find($selected_value);
+        $ids = static::idsToFind($selected_value);
+        if ($ids === []) {
+            return collect([]);
+        }
+        $item = getModelName($this)::find(is_scalar($selected_value) ? $ids[0] : $ids);
 
         if ($item) {
             // check whether $item is multiple value.
@@ -3842,6 +3858,40 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
     protected static function idToFind($id)
     {
         return is_string($id) ? (ReferenceId::of($id) ?? $id) : $id;
+    }
+
+    /**
+     * The ids of the values selected in a field, one or a list: "1.0" is 1. What is no id ("1.5", "abc") names no record: it is
+     * left out, never rounded (Eloquent reads "1.5" as 1 in a list) and never sent to SQL Server, which cannot convert it.
+     *
+     * @param mixed $values
+     * @return array<int, string>
+     */
+    protected static function idsToFind($values): array
+    {
+        $ids = [];
+        foreach (toArray($values) ?? [] as $value) {
+            $id = is_scalar($value) ? ReferenceId::of($value) : null;
+            if ($id !== null && !static::isImpossibleId($id)) {
+                $ids[] = $id;
+            }
+        }
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * The rules of the ID of a row. In an import, an ID the database cannot hold is refused with the number of its row: saved,
+     * it would stop the import.
+     *
+     * @param array<string, mixed> $options
+     * @return array<int, string>
+     */
+    protected function getIdRules(array $options): array
+    {
+        if (array_get($options, 'calledType') !== ValidateCalledType::IMPORT) {
+            return ['nullable', 'numeric'];
+        }
+        return ['bail', 'nullable', 'numeric', 'integer', 'min:0', 'max:' . (\Exment::isSqlServer() ? 2147483647 : 4294967295)];
     }
 
     /**

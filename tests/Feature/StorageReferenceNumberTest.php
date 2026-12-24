@@ -8,6 +8,7 @@ use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Enums\SummaryCondition;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Dashboard\FilterValue;
 use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
@@ -90,8 +91,10 @@ class StorageReferenceNumberTest extends ApiTestBase
     private function written(string $kind, CustomTable $table, int $id, string $name, $value): void
     {
         $db = getDBTableName($table);
+        // a list stays in the JSON
+        $json = fn () => DB::table($db)->where('id', $id)->update(['value' => json_encode([$name => $value] + (json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true) ?: []))]);
         if ($kind === 'only') {
-            StorageBulkWrite::run($db, fn () => 0, null, fn () => null, fn ($storage) => StorageBulkWrite::writeKey($storage, $db, $id, $name, $value, fn () => 0));
+            StorageBulkWrite::run($db, fn () => 0, null, fn () => null, fn ($storage) => StorageBulkWrite::writeKey($storage, $db, $id, $name, $value, $json));
             return;
         }
         $json = json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true);
@@ -286,6 +289,76 @@ class StorageReferenceNumberTest extends ApiTestBase
                 'filter_settings' => [['reference_table' => $target->table_name, 'reference_column' => 'ref', 'column_name' => 'title', 'filter_condition' => FilterOption::EQ, 'filter_value_text' => "name $to"]],
             ])->map(fn ($row) => intval($row->id))->sort()->values()->all();
             $this->assertSame($rows[$to], $found, "name $to");
+        }
+    }
+
+    /** The edit page of a record with "1.0" has its record selected, one with "1.5" or a text has none; also when the choices are too many to be listed. */
+    #[DataProvider('kinds')]
+    public function testTheEditPage(string $kind): void
+    {
+        [$table, $ids] = $this->references($kind);
+        $rows = [];
+        foreach (["$ids[1].0" => [$ids[1]], "0$ids[1]" => [$ids[1]], $ids[2] => [$ids[2]], "$ids[1].5" => [], '12345678901' => [], 'abc' => []] as $value => $selected) {
+            $model = $table->getValueModel();
+            $model->setValue(['title' => 'a'])->save();
+            $this->written($kind, $table, intval($model->id), 'ref', strval($value));
+            $this->written($kind, $table, intval($model->id), 'many', [strval($value), $ids[0]]);
+            $rows[intval($model->id)] = [strval($value), $selected];
+        }
+        foreach (['listed' => 100, 'asked for' => 2] as $choices => $limit) {
+            config(['exment.select_table_limit_count' => $limit]);
+            foreach ($rows as $id => [$value, $selected]) {
+                System::clearRequestSession();
+                $page = $this->get(admin_url("data/{$table->table_name}/$id/edit"));
+                $page->assertStatus(200);
+                $html = strval($page->baseResponse->getContent());
+                $this->assertStringNotContainsString('SQLSTATE', $html, "$choices $value");
+                $this->assertSame([$choices === 'listed' ? 3 : count($selected), $selected], $this->choices($html, 'ref'), "$choices $value");
+                $this->assertSame(array_merge($selected, [$ids[0]]), array_values(array_reverse($this->choices($html, 'many')[1])), "$choices $value in a list");
+            }
+        }
+    }
+
+    /** @return array{0: int, 1: array<int, string>} the number of records in the select of a field, and the ids selected */
+    private function choices(string $html, string $name): array
+    {
+        $this->assertSame(1, preg_match('/<select[^>]*name="value\[' . $name . '\](?:\[\])?"[^>]*>(.*?)<\/select>/s', $html, $select), $name);
+        preg_match_all('/<option[^>]*value="(\d+)"[^>]*>/', $select[1], $options);
+        $selected = array_filter($options[0], fn ($option) => str_contains($option, 'selected'));
+        return [count($options[0]), array_values(array_intersect_key($options[1], $selected))];
+    }
+
+    /** An import by the ID: "1.0" is the record 1; an ID that cannot be one is refused with its row, and nothing is written. */
+    #[DataProvider('kinds')]
+    public function testAnImportByTheId(string $kind): void
+    {
+        [$table] = $this->references($kind);
+        $db = getDBTableName($table);
+        $records = [];
+        foreach (['a', 'b'] as $title) {
+            $model = $table->getValueModel();
+            $model->setValue(['title' => $title])->save();
+            $records[] = intval($model->id);
+        }
+        $import = function ($id) use ($table, $records) {
+            System::clearRequestSession();
+            return (new CustomTableAction(['custom_table' => $table, 'primary_key' => 'id']))->import([$table->table_name => [
+                ['id', 'suuid', 'value.title'], ['ID', 'suuid', 'title'], [strval($records[0]), '', 'first'], [$id, '', 'second'],
+            ]]);
+        };
+        foreach (['abc', "$records[1].5", '12345678901', '-1', 1.5] as $id) {
+            $result = $import($id);
+            $this->assertInstanceOf(\Symfony\Component\HttpFoundation\Response::class, $result, strval($id));
+            $message = strval(json_decode(strval($result->getContent()), true)['errors']['import_error_message']['message'] ?? '');
+            $this->assertStringContainsString(sprintf(exmtrans('custom_value.import.import_error_format'), 2, ''), $message, strval($id));
+            $this->assertSame(['a', 'b'], array_map(fn ($record) => $this->shown($table, $record, 'title'), $records), strval($id));
+            $this->assertSame(2, DB::table($db)->count(), strval($id));
+        }
+        foreach (["$records[1].0", floatval($records[1]), "0$records[1]", $records[1]] as $id) {
+            $this->assertTrue(is_array($result = $import($id)) && ($result['result'] ?? false) === true, strval($id));
+            $this->assertSame(['first', 'second'], array_map(fn ($record) => $this->shown($table, $record, 'title'), $records), strval($id));
+            $this->assertSame(2, DB::table($db)->count(), strval($id));
+            $table->getValueModel($records[1])?->setValue(['title' => 'b'])->save();
         }
     }
 
