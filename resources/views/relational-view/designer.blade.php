@@ -4,7 +4,7 @@
 #rv .rv-fields .btn.rv-key {border-left:4px solid #3683ad; background:#e6f1f7; color:#193f58}
 #rv .rv-map {position:relative; display:flex; overflow:auto; align-items:flex-start; padding:8px 0 14px}
 #rv .rv-node {flex:0 0 240px; border:1px solid #9daebb; border-radius:5px; padding:10px}
-#rv .rv-link {flex:0 0 190px; padding:10px; margin-top:4px}
+#rv .rv-link {flex:0 0 270px; padding:10px; margin-top:4px}
 #rv .rv-fields {max-height:190px; overflow:auto; margin:8px 0}
 #rv .rv-relations {max-height:124px; overflow:auto; padding-top:5px; border-top:1px solid #9daebb}
 #rv .rv-relations .btn {width:100%; text-align:left; color:#175577; background:#edf6fb; white-space:normal}

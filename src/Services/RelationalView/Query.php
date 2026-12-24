@@ -85,6 +85,22 @@ class Query
         return $query;
     }
 
+    // Keep automatic headings out of the saved definition. A later run uses
+    // the current language and the current table and field names.
+    private function heading(string $field, string $operation): string
+    {
+        if ($operation === 'count_all') {
+            return exmtrans('relational_view.count_all');
+        }
+        [$node, $key] = explode('_', $field, 2);
+        $index = (int)substr($node, 1);
+        $id = $this->tables[$index];
+        $table = $this->catalog->schema[$id];
+        $prefix = count(array_keys($this->tables, $id, true)) > 1 ? ($index + 1) . '. ' : '';
+        $heading = $prefix . $table['label'] . ' · ' . $table['fields'][$key]['label'];
+        return $operation === '' ? $heading : exmtrans('relational_view.' . $operation) . ' ' . $heading;
+    }
+
     /** @param array<string, mixed> $branch */
     private function branch(array $branch, bool $first): Builder
     {
@@ -124,7 +140,7 @@ class Query
             if ($first) {
                 $label = $column['label'] ?? '';
                 $this->check(is_string($label) && mb_strlen($label) <= 128);
-                $this->labels[] = trim($label) ?: $expressions[$i];
+                $this->labels[] = trim($label) === '' ? $this->heading($field, $op) : $label;
             }
         }
 

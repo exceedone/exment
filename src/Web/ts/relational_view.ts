@@ -50,6 +50,13 @@ namespace Exment {
         const branch = (table: number): RelationBranch => ({table, joins:[], columns:[{field:'n0_id'}], filters:[], having:[], distinct:false});
         const fresh = (): RelationDefinition => ({branches:[branch(root)], sort:[]});
         let definition = fresh(), active = 0, name = '', dragged = null, revision = 0;
+        function relationLabel(edge?: RelationEdge): string {
+            if (!edge) return t.missing;
+            return edge.key ? edge.label : (edge.label === 'N:1' ? t.parent_child : t.related);
+        }
+        const comparisons: Record<string, string> = {
+            '<>':'≠', '>=':'≥', '<=':'≤', like:t.pattern, null:t.absent, 'not null':t.present
+        };
         const tableOptions = Object.entries(tables).map(([id, table]) => [id, table.label]);
         function element<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text?: string | number, css?: string) {
             const el = document.createElement(tag);
@@ -127,9 +134,9 @@ namespace Exment {
             });
             const tabs = row(editor);
             const branches = definition.branches;
-            branches.forEach((item, i) => button(tabs, (i ? (item.all ? 'UNION ALL ' : 'UNION ') : 'SELECT ') + (i+1),
+            branches.forEach((item, i) => button(tabs, t.list+' '+(i+1)+(i ? ' · '+(item.all ? t.keep : t.distinct) : ''),
                 () => {active = i; render();}, active === i));
-            button(tabs, '+ UNION', () => {
+            button(tabs, '+ '+t.combine, () => {
                 branches.push(JSON.parse(JSON.stringify(branches[active])));
                 active = branches.length - 1;
                 render();
@@ -137,7 +144,7 @@ namespace Exment {
             const b = branches[active];
             if (branches.length > 1) element(editor, 'p', t.union);
             if (active) {
-                select(tabs, 'UNION', ['UNION','UNION ALL'], b.all ? 'UNION ALL' : 'UNION', value => b.all = value === 'UNION ALL');
+                select(tabs, t.combine, [['unique',t.distinct],['all',t.keep]], b.all ? 'all' : 'unique', value => b.all = value === 'all');
                 select(tabs, t.add, tableOptions, b.table, id => branches[active] = {...branch(+id), all:b.all});
                 remove(tabs, branches, active, () => active = 0);
             }
@@ -180,16 +187,16 @@ namespace Exment {
                 const node = b.joins[i-1];
                 if (i) {
                     const link = element(map, 'div', '', 'rv-link');
-                    select(link, 'JOIN', ['inner','left','right','full','cross'].map(v => [v, v.toUpperCase()+' JOIN']), node.type, type => node.type = type);
+                    select(link, t.match, ['inner','left','right','full','cross'].map(v => [v, t['match_'+v]]), node.type, type => node.type = type);
                     if (node.type !== 'cross') {
-                        if (node.edge) element(link, 'strong', (node.node+1)+' ↔ '+(i+1)+' · '+(edges[node.edge]?.label || t.missing));
+                        if (node.edge) element(link, 'strong', (node.node+1)+' ↔ '+(i+1)+' · '+relationLabel(edges[node.edge]));
                         const left = fields.filter(([key]) => nodeOf(key) < i);
                         const right = fields.filter(([key]) => nodeOf(key) === i);
                         node.keys.forEach((pair, k) => {
-                            select(link, 'L', left, pair.left, v => pair.left = v);
+                            select(link, t.before, left, pair.left, v => pair.left = v);
                             element(link, 'span', ' = ');
                             remove(link, node.keys, k);
-                            select(link, 'R', right, pair.right, v => pair.right = v);
+                            select(link, t.after, right, pair.right, v => pair.right = v);
                         });
                         button(link, '+ '+t.key, () => {
                             node.keys.push({left:left[0][0], right:right[0][0]});
@@ -237,7 +244,7 @@ namespace Exment {
                     for (const reverse of [false,true]) {
                         if (source.table !== (reverse ? info.to : info.from)) continue;
                         const table = reverse ? info.from : info.to;
-                        links.push({edge, reverse, table, node:i, label:(reverse ? '← ' : '→ ')+tables[table].label+' · '+info.label});
+                        links.push({edge, reverse, table, node:i, label:(reverse ? '← ' : '→ ')+tables[table].label+' · '+relationLabel(info)});
                     }
                 });
                 links.sort((left, right) => Number(left.edge[0] !== 'r') - Number(right.edge[0] !== 'r'));
@@ -290,7 +297,7 @@ namespace Exment {
             const check = element(distinct, 'input');
             check.type = 'checkbox'; check.checked = b.distinct;
             check.onchange = () => { b.distinct = check.checked; invalidate(); };
-            distinct.append(' DISTINCT');
+            distinct.append(' '+t.distinct);
             element(editor, 'h4', t.fields);
             element(editor, 'small', t.group);
             const outputs = b.columns.map((c,i) => [i, (i+1)+'. '+(c.label || labels[c.field] || t.missing)]);
@@ -300,7 +307,7 @@ namespace Exment {
                 select(line, t.fields, fields, c.field, field => {c.field = field; c.aggregate = '';});
                 const ops = ['','count','count_all','count_distinct','min','max'];
                 if (fields.find(f => f[0] === c.field)?.[2]) ops.push('sum','avg');
-                select(line, 'SQL', ops.map(v => [v, v ? v.toUpperCase().replace('COUNT_ALL','COUNT(*)').replace('_',' ') : '—']), c.aggregate || '', v => c.aggregate = v);
+                select(line, t.summary, ops.map(v => [v, v ? t[v] : '—']), c.aggregate || '', v => c.aggregate = v);
                 if (!active) input(line, t.alias, c.label, value => c.label = value).maxLength = 128;
                 for (const delta of [-1,1]) {
                     const j = i + delta;
@@ -323,20 +330,20 @@ namespace Exment {
                 });
             });
             const sections: [RelationCondition[], string, (string | number | boolean)[][], RelationCondition][] = [
-                [b.filters, 'WHERE', fields, {field:'n0_id',op:'='}],
-                [b.having, 'HAVING', outputs, {index:0,op:'>'}],
+                [b.filters, t.filter, fields, {field:'n0_id',op:'='}],
+                [b.having, t.after_filter, outputs, {index:0,op:'>'}],
             ];
-            if (!active) sections.push([definition.sort, 'ORDER BY', outputs, {index:0,direction:'asc'}]);
+            if (!active) sections.push([definition.sort, t.sort, outputs, {index:0,direction:'asc'}]);
             for (const [list, title, options, initial] of sections) {
                 const section = element(editor, 'div', '', 'rv-section');
                 button(section, '+ '+title, () => {list.push(initial); render();}).disabled = !options.length;
                 list.forEach((f,i) => {
                     const line = row(section);
                     select(line, title, options, f.field ?? f.index, v => f.field ? f.field = v : f.index = +v);
-                    if (f.direction) select(line, t.sort, ['asc','desc'], f.direction, v => f.direction = v);
+                    if (f.direction) select(line, t.sort, [['asc',t.asc],['desc',t.desc]], f.direction, v => f.direction = v);
                     else {
-                        select(line, t.filter, operators, f.op, v => f.op = v);
-                        if (!f.op.endsWith('null')) input(line, t.filter, f.value, v => f.value = v);
+                        select(line, t.filter, operators.map(op => [op, comparisons[op] || op]), f.op, v => f.op = v);
+                        if (!f.op.endsWith('null')) input(line, f.op === 'like' ? t.pattern_hint : t.filter, f.value, v => f.value = v);
                     }
                     remove(line, list, i);
                 });
@@ -348,22 +355,9 @@ namespace Exment {
             const current = revision;
             area('status').textContent = t.loading;
             try {
-                const payload: RelationDefinition = JSON.parse(JSON.stringify(definition));
-                for (const b of payload.branches) {
-                    if (action === 'delete') break;
-                    const nodes = [b,...b.joins];
-                    for (const c of b.columns) {
-                        const [n,key] = c.field.split('_');
-                        const index = +n.slice(1);
-                        const id = nodes[index].table;
-                        const table = tables[id];
-                        const prefix = nodes.filter(node => node.table === id).length > 1 ? (index+1)+'. ' : '';
-                        c.label ||= (c.aggregate ? c.aggregate.toUpperCase()+' ' : '') + prefix + table.label+' · '+table.fields[key].label;
-                    }
-                }
                 const response = await fetch(url, {
                     method:'POST', headers:{'Content-Type':'application/json',Accept:'application/json','X-CSRF-TOKEN':document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]').content},
-                    body:JSON.stringify({action, name:name.trim(), page, definition:payload})
+                    body:JSON.stringify({action, name:name.trim(), page, definition})
                 });
                 const data = await response.json();
                 if (current !== revision || !host.isConnected) return;
@@ -380,7 +374,7 @@ namespace Exment {
                     const tr = element(body, 'tr');
                     data.labels.forEach((_,i) => {
                         const value = record['v'+i];
-                        element(tr, 'td', value ?? 'NULL', value === null ? 'rv-muted' : '');
+                        element(tr, 'td', value ?? t.absent, value === null ? 'rv-muted' : '');
                     });
                 });
                 const pages = area('pages');

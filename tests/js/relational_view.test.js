@@ -30,7 +30,10 @@ function designer(t) {
             labels: ['<img src=x>'], rows: [{v0: '<script>bad()</script>'}], saved: {}, more: true
         }) };
     };
-    window.Exment.relationalView(tables, edges, {}, ['='], 1, '/run', {});
+    window.Exment.relationalView(tables, edges, {
+        combine:'Add list', match_left:'Keep left rows', count_all:'Rows', summary:'Summary', absent:'No value', present:'Has a value',
+        parent_child:'Parent and child', pattern:'Matches pattern', filter:'Filter'
+    }, ['=', 'like', 'null', 'not null'], 1, '/run', {});
     const all = selector => Array.from(window.document.querySelectorAll(selector));
     const click = selector => all(selector)[0].click();
     const run = async () => {
@@ -60,7 +63,7 @@ test('dragging either way builds the same key and a union copy can be changed in
     const fields = all('.rv-fields button');
     fields[1].ondragstart({dataTransfer: {setData() {}}});
     fields[0].ondrop({preventDefault() {}});
-    all('#rv-editor button').find(button => button.textContent === '+ UNION').click();
+    all('#rv-editor button').find(button => button.textContent === '+ Add list').click();
     const type = all('.rv-link select')[0];
     type.value = 'full';
     type.onchange();
@@ -78,4 +81,21 @@ test('labels and values are text, paging uses the same definition', async t => {
     click('#rv-pages button:last-child');
     assert.equal(requests[1].page, 2);
     assert.deepEqual(requests[1].definition, first.definition);
+});
+
+test('the designer translates choices without saving automatic headings', async t => {
+    const {all, click, run} = designer(t);
+    click('.rv-relations button');
+    assert.equal(all('.rv-link select')[0].selectedOptions[0].textContent, 'Keep left rows');
+    all('#rv-editor button').find(button => button.textContent === '+ Filter').click();
+    const summary = all('select[aria-label="Summary"]')[0];
+    summary.value = 'count_all';
+    summary.onchange();
+    const text = all('#rv-editor')[0].textContent;
+    assert.match(text, /Matches pattern/);
+    assert.match(text, /Parent and child/);
+    assert.doesNotMatch(text, /\b(SELECT|JOIN|UNION|DISTINCT|WHERE|HAVING|ORDER BY|NULL|LIKE|COUNT)\b/i);
+    const column = (await run()).definition.branches[0].columns[0];
+    assert.equal(column.aggregate, 'count_all');
+    assert.equal(column.label, undefined);
 });

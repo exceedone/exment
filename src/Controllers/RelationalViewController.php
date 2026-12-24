@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\RelationalView\Catalog;
 use Exceedone\Exment\Services\RelationalView\Query;
 use ExmentAdminCore\Admin\Layout\Content;
@@ -21,8 +22,8 @@ class RelationalViewController extends AdminControllerTableBase
 
     private function catalog(): Catalog
     {
-        abort_unless(config('exment.relational_views'), 404);
-        abort_unless(\Exment::user(), 403);
+        abort_unless(Features::enabled(Features::RELATIONAL_VIEWS), 404);
+        abort_unless(\Exment::user() && Features::allowed(Features::RELATIONAL_VIEWS), 403);
         $catalog = new Catalog();
         abort_unless(isset($catalog->schema[$this->custom_table->id]), 403);
         return $catalog;

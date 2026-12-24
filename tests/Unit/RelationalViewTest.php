@@ -10,6 +10,36 @@ use InvalidArgumentException;
 
 class RelationalViewTest extends UnitTestBase
 {
+    public function testAutomaticHeadingsFollowTheCurrentLanguage(): void
+    {
+        $query = $this->viewQuery();
+        $definition = ['branches' => [[
+            'table' => 1,
+            'columns' => [
+                ['aggregate' => 'count_all'],
+                ['aggregate' => 'avg', 'field' => 'n0_c1'],
+                ['aggregate' => 'sum', 'field' => 'n0_c1', 'label' => 'My heading'],
+            ],
+        ]]];
+        $original = app()->getLocale();
+        try {
+            foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+                app()->setLocale($locale);
+                $lines = require dirname(__DIR__, 2) . "/resources/lang/{$locale}/exment.php";
+                $messages = $lines['relational_view'];
+                $this->assertDoesNotMatchRegularExpression(
+                    '/\b(SQL|SELECT|JOIN|UNION|DISTINCT|WHERE|HAVING|ORDER BY|NULL|LIKE|COUNT|AVG)\b/i',
+                    implode("\n", $messages),
+                    $locale
+                );
+                $query->build(1, $definition);
+                $this->assertSame([$messages['count_all'], $messages['avg'] . ' Table 1 · Value', 'My heading'], $query->labels);
+            }
+        } finally {
+            app()->setLocale($original);
+        }
+    }
+
     private function viewQuery(): Query
     {
         // The duplicate key, null keys and rows without a match distinguish
@@ -18,8 +48,8 @@ class RelationalViewTest extends UnitTestBase
             public function __construct()
             {
                 foreach ([1, 2] as $id) {
-                    $this->schema[$id] = ['fields' => [
-                        'id' => ['number' => true], 'c1' => ['number' => true],
+                    $this->schema[$id] = ['label' => 'Table ' . $id, 'fields' => [
+                        'id' => ['label' => 'ID', 'number' => true], 'c1' => ['label' => 'Value', 'number' => true],
                     ]];
                 }
             }

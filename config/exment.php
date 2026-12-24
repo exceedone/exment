@@ -2,8 +2,6 @@
 
 return [
 
-    'relational_views' => env('EXMENT_RELATIONAL_VIEWS', false),
-
     'locale' => env('APP_LOCALE', config('app.locale')),
 
     'timezone' => env('APP_TIMEZONE', config('app.timezone')),
