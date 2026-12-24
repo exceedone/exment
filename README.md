@@ -125,11 +125,10 @@ And more and more and more functions....
 ~~~
 composer create-project "laravel/laravel=13.*" exment
 cd exment
-composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239
+composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- `composer config audit.ignore PKSA-2q83-1815-s24b PKSA-fzw3-cjhk-3239` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only these two advisories.
-- `PKSA-fzw3-cjhk-3239` is an advisory about openspout, the package that reads xlsx files when data is imported. Importing a file made by a malicious person can use up the memory of the server and stop that import. There is no corrected version of openspout 4.x yet; this setting is temporary until there is one. Until then, let only people you trust import data, and do not import files whose origin you do not know. On a site that comes from 7.3: if you added ids to `config.audit.ignore` yourself, write them in the same line too.
+- `composer config audit.ignore PKSA-2q83-1815-s24b` is needed with Composer 2.9 or later. The security check of dependencies in Composer 2.9 or later blocks the old PDF library that Exment uses (tecnickcom/tcpdf 6) because of the advisory `PKSA-2q83-1815-s24b`, and the later `composer require exceedone/exment` stops with an error. The advisory is about loading files from the internet into a PDF; Exment does not use that feature. This command skips only this one advisory. On a site that comes from 7.3: if you added ids to `config.audit.ignore` yourself, write them in the same line too.
 
 - Edit .env file. Do it before `composer require`: a new Laravel project uses sqlite, which Exment does not use. A new Laravel project has the DB_ lines commented out: remove the # at the beginning of those lines.
 
@@ -223,7 +222,6 @@ Exment dockers.
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Exment plugin's samples.
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Excel import and export library.  
-Forked from [box/spout](https://github.com/box/spout). We forked because box/spout is archived.
+- **[openspout](https://github.com/openspout/openspout)**  
+The part of [openspout](https://github.com/openspout/openspout) Exment reads and writes CSV and Excel files with is in `src/Compat/OpenSpout` (see `NOTICE.txt` there).
 
