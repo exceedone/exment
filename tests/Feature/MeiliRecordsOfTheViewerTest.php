@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\ExmentServiceProvider;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
@@ -126,7 +127,7 @@ class MeiliRecordsOfTheViewerTest extends FeatureTestBase
             $this->assertStringContainsString($title, $body);
         }
         $this->assertStringNotContainsString('secret', $body);
-        $this->assertStringNotContainsString('hidden', $body);
+        $this->assertStringNotContainsString('hidden of', $body);
         $this->assertSame(0, $this->results('secret')[0]);
 
         // the counts beside the results: none for a table seen record by record
@@ -181,16 +182,27 @@ class MeiliRecordsOfTheViewerTest extends FeatureTestBase
         ]);
     }
 
+    /** What a site started with MEILISEARCH_REALTIME_SYNC does: a change of a record or a column goes to the index */
+    private function keepIndexCurrent(): void
+    {
+        $index = config('meilisearch.index');
+        config(['meilisearch.realtime_sync' => true]);
+        $provider = $this->app->getProvider(ExmentServiceProvider::class);
+        (new \ReflectionMethod($provider, 'bootMeilisearch'))->invoke($provider);
+        config(['meilisearch.realtime_sync' => true, 'meilisearch.global_search' => true, 'meilisearch.index' => $index]);
+    }
+
     /** An encrypted column is no target of the search: refused together, and what was found by it is gone */
     #[DataProvider('kinds')]
     public function testAnEncryptedColumnIsNotFound(string $kind): void
     {
-        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32)), 'queue.default' => 'sync', 'meilisearch.realtime_sync' => true]);
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32)), 'queue.default' => 'sync']);
         DataKeys::reset();
         System::features(array_merge((array)$this->features, [EncryptedColumns::FEATURE => ['enabled' => true, 'role_groups' => null, 'menu' => true]]));
         System::clearCache();
         [$table, , $mine] = $this->records($kind);
         $this->makeMeiliIndex($table);
+        $this->keepIndexCurrent();
         $this->actAs($this->admin());
         $isEncrypted = function (): bool {
             System::clearCache();

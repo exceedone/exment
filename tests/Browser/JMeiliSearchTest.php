@@ -127,7 +127,7 @@ class JMeiliSearchTest extends ExmentKitTestCase
         $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
 
         $url = admin_url('search/export') . '?' . http_build_query([
-            'query' => '',
+            'query' => 'bulk',
             'table_name' => 'meili_test_bulk',
             'format' => 'csv',
         ]);
@@ -135,7 +135,8 @@ class JMeiliSearchTest extends ExmentKitTestCase
         $cap = max(1, (int) config('meilisearch.permission_scan_cap', 1000));
         $expected = sprintf(exmtrans('search.export_too_many'), $cap);
 
-        $this->visit(admin_url('search') . '?query=')
+        // (an empty search goes on to the dashboard, and the message would be shown to nobody)
+        $this->visit(admin_url('search') . '?query=bulk')
             ->visit($url);
 
         $this->assertStringNotContainsString(
@@ -144,7 +145,7 @@ class JMeiliSearchTest extends ExmentKitTestCase
             'the export must not have been sent as a file'
         );
         // The refusal, on the screen the viewer is sent back to.
-        $this->see($expected);
+        $this->see(trim(strval(json_encode($expected)), '"')); // (in the script of the notice)
     }
 
     /**
