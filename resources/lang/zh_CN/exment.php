@@ -8300,6 +8300,7 @@ IP 地址: :ip
         'repair_done' => '已修复：:count 条，未修复：:refused 条',
         'repair_kept_history' => '被替换的值保留在各数据的变更历史中。',
         'repair_kept_file' => '此表不保留变更历史。被替换的值在以下文件中：:path',
+        'repair_plugin' => '插件 :plugin 使用自己编写的 SQL 写入值（:places）。如果它写入此表，在修正该插件之前，数据会再次出现差异。请向插件的作者确认。',
         'repair_refused' => 'ID 为 :id 的数据未修复，该数据没有任何更改：:columns 的值未通过保存时的检查。:why 请使用 --take=typed 保留画面上显示的值，然后在画面上输入正确的值。',
         'repair_whole_table' => '使用 --repair 而不加 --rows 时，会修复整个表，然后移除整个表的 JSON 副本。只修复部分数据时，请加上 --rows=<ID,ID,...>。',
         'clean_before' => '将改写以下表的 JSON 副本：:tables。在此之前，请备份数据库，并停止导入、自制脚本和队列工作进程。仍按当前表结构运行的进程可能会把值清空。',

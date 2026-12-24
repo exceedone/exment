@@ -298,6 +298,29 @@ class StoragePluginTablesTest extends FeatureTestBase
         $this->assertSame(StorageState::CLEANED, $this->state($name));
     }
 
+    /** After a repair the plugins are named that may write into the table again with SQL of their own. */
+    public function testTheRepairNamesThePluginThatWrites(): void
+    {
+        $name = 'ppz_ticket_' . strtolower(\Illuminate\Support\Str::random(5));
+        $table = $this->table($name);
+        $db = getDBTableName($table);
+        $id = intval(DB::table($db)->value('id'));
+        $write = "\$t = '$name';\nDB::update(\"update \$db\n set value = ? where id = 1\", [\$v]);\n";
+        $this->plugin('ZzTablesWrites', ['A.php' => "<?php\n" . $write]);
+        $this->plugin('ZzTablesOnlyNames', ['A.php' => "<?php\n\$t = '$name';\n"]);
+        $this->plugin('ZzTablesOfAnother', ['A.php' => "<?php\n" . str_replace($name, 'user', $write)]);
+        $column = strval($this->fresh($name)->custom_columns_cache->first()?->column_name);
+        $around = fn () => DB::statement("update `$db` set value = json_set(coalesce(value, '{}'), '$.\"$column\"', 'another') where id = ?", [$id]);
+        $said = strval(exmtrans('storage_conversion.repair_plugin', ['plugin' => 'ZzTablesWrites', 'places' => 'A.php:3']));
+        $rows = ['table' => $name, '--repair' => true, '--take' => 'typed', '--rows' => strval($id), '--empty-json-values' => true];
+        $around();
+        $this->assertStringNotContainsString('ZzTables', $this->clean($rows + ['--dry-run' => true])[1]);
+        [$code, $output] = $this->clean($rows);
+        $this->assertSame(0, $code, $output);
+        $this->assertStringContainsString($said, $output);
+        $this->assertStringNotContainsString('ZzTablesO', $output);
+    }
+
     /** The tests and tools at the top are left out, code in a folder of such a name further down is not; a link is not read. */
     public function testTheFoldersOfAPlugin(): void
     {

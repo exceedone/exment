@@ -2,6 +2,11 @@
 
 namespace Exceedone\Exment\Services\Storage;
 
+use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\Plugin;
+use Illuminate\Support\Facades\Storage;
+
 /**
  * The writes of a plugin into `value` with SQL of its own, also over several lines (an UPDATE in a heredoc, in quotes put
  * together, given to DB::update(), statement(), unprepared() or prepare() of the PDO), and SQL expressions for `value` given to
@@ -63,6 +68,29 @@ final class PluginSqlWrites
                 }
             } catch (\RuntimeException $ex) {
                 $unread[$name] = 'search';
+            }
+        }
+        return $found;
+    }
+
+    /**
+     * The active plugins with such a write that use the table, or of which nothing can be said (exment:storage-clean says after
+     * a repair who may write into the table again). A plugin that could not be looked at is left out.
+     *
+     * @return array<string, array<int, string>> the name of the plugin => in()
+     */
+    public static function ofPluginsOf(CustomTable $table, float $seconds = 10.0): array
+    {
+        $until = microtime(true) + $seconds;
+        $found = [];
+        foreach (Plugin::query()->where('active_flg', 1)->orderBy('plugin_name')->get() as $plugin) {
+            try {
+                $places = static::in(Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath()), $until);
+                if (count($places) > 0 && (PhysicalOnlyPlugins::usesTable($plugin, $table) || PluginTableNames::place($plugin, $table) !== null || PluginTableNames::unknown($plugin))) {
+                    $found[strval($plugin->plugin_name)] = $places;
+                }
+            } catch (\Throwable $ex) {
+                \Log::warning('[Exment] the files of the plugin ' . strval($plugin->plugin_name) . ' could not be looked at: ' . $ex->getMessage());
             }
         }
         return $found;

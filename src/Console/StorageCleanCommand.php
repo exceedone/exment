@@ -12,6 +12,8 @@ use Exceedone\Exment\Services\Storage\LateRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
 use Exceedone\Exment\Services\Storage\PluginTableStorage;
+use Exceedone\Exment\Services\Storage\PluginSqlWrites;
+use Exceedone\Exment\Services\Storage\PluginValueNotices;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\RowSnapshot;
@@ -700,6 +702,10 @@ class StorageCleanCommand extends Command
         $this->info('  ' . $say('repair_done', ['count' => count($repaired), 'refused' => $refused]));
         if (count($repaired) > 0) {
             $this->line('  ' . ($path === null ? $say('repair_kept_history') : $say('repair_kept_file', ['path' => $path])));
+            foreach (PluginSqlWrites::ofPluginsOf($table) as $plugin => $places) {
+                $listed = implode(', ', array_slice($places, 0, PluginValueNotices::MAX_PLACES)) . (count($places) > PluginValueNotices::MAX_PLACES ? ', ...' : '');
+                $this->warn('  ' . $say('repair_plugin', ['plugin' => $plugin, 'places' => $listed]));
+            }
         }
         return $refused > 0 ? 1 : 0;
     }
