@@ -1389,13 +1389,12 @@ class FileServerController extends AdminControllerBase
         if ($size > 0) {
             $headers['Content-Length'] = strval($size);
         }
-        return response()->stream(function () use ($disk, $path) {
-            $stream = $disk->readStream($path);
-            if ($stream) {
-                fpassthru($stream);
-                if (is_resource($stream)) {
-                    fclose($stream);
-                }
+        // opened before the answer begins: a file that cannot be read is an error, not a file cut short
+        $stream = Library::open($path);
+        return response()->stream(function () use ($stream) {
+            fpassthru($stream);
+            if (is_resource($stream)) {
+                fclose($stream);
             }
         }, 200, $headers);
     }
