@@ -76,7 +76,7 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
         config(['exment.column_index_enabled_count' => 100]);
         $table = $this->import(StorageMode::PHYSICAL, [['first', ColumnType::INTEGER], ['plain', ColumnType::ORGANIZATION, ['multiple_enabled' => '1']], ['one', ColumnType::ORGANIZATION]]);
         $options = ['multiple_enabled' => '1', 'index_enabled' => '1'];
-        $words = strval(exmtrans('storage_conversion.message_row_too_large'));
+        $words = strval(exmtrans('storage_conversion.message_row_too_large_or_json'));
         $refused = function (\Closure $do): ?string {
             try {
                 $do();
@@ -127,6 +127,15 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
         $this->assertTrue(boolval($this->column('plain', $this->fresh($table->table_name))->index_enabled));
         $kept();
 
+        // no screen offers the storage mode (the conversion is off): a new JSON table is not named
+        $this->assertStringContainsString('JSON', $words);
+        $before = app(\Exceedone\Exment\Services\Storage\ConversionAvailability::class);
+        $this->app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, new \Exceedone\Exment\Services\Storage\UnavailableConversion());
+        $this->assertSame(strval(exmtrans('storage_conversion.message_row_too_large')), $add('off'));
+        $this->assertStringNotContainsString('JSON', strval(exmtrans('storage_conversion.message_row_too_large')));
+        $this->app->instance(\Exceedone\Exment\Services\Storage\ConversionAvailability::class, $before);
+        $kept();
+
         // a column deleted makes room
         $this->column('o0', $this->fresh($table->table_name))->delete();
         $this->assertNull($add('after'));
@@ -171,7 +180,7 @@ class StorageColumnWholeOrRefusedTest extends FeatureTestBase
                 \DB::statement('create index hand_' . $i . ' on ' . \DB::connection()->getQueryGrammar()->wrapTable($db) . ' (id, created_at)');
             }
         }
-        $words = [strval(exmtrans('storage_conversion.message_row_too_large')), strval(exmtrans('storage_conversion.message_too_many_indexes'))];
+        $words = [strval(exmtrans('storage_conversion.message_row_too_large' . ($made === 'JSON' ? '' : '_or_json'))), strval(exmtrans('storage_conversion.message_too_many_indexes'))];
         $live = function () use ($db): array {
             SchemaColumns::changed();
             $schema = \DB::connection()->getSchemaBuilder();

@@ -255,7 +255,7 @@ class StorageRowSizeLimitTest extends ApiTestBase
         $made--;
         self::fact("file columns with the search index a table without the JSON copy takes: $made");
         $this->assertNotNull($refused, 'the limit is reached');
-        $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused);
+        $this->assertSame(exmtrans('storage_conversion.message_row_too_large_or_json'), $refused);
         $this->assertStringNotContainsString('mysql', $refused);
 
         // nothing of the refused column is kept
