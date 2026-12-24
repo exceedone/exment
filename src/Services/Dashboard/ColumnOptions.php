@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\Dashboard;
 
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Model\ColumnQueryKey;
 use Exceedone\Exment\Model\CustomTable;
@@ -230,6 +231,7 @@ final class ColumnOptions
         $expr = FilterValue::columnExpr($column);
         $multiple = FilterValue::isMultiple($column);
         $read = $multiple ? $limit * self::LISTS_PER_OPTION : $limit;
+        $again = clone $query;
         $stored = $query
             ->whereRaw(FilterValue::notEmpty($column, $expr))
             ->selectRaw("{$expr} as v")
@@ -239,6 +241,7 @@ final class ColumnOptions
         if ($stored->count() > $read) {
             return ['values' => [], 'capped' => true];
         }
+        $stored = self::withWideCharacters($again, $expr, $stored);
         // read from a typed column: the text a JSON table gives ("12.5"), not "12.50000000"
         $type = TypedComparison::typeOf($expr);
         // a list column's values are the items of the lists it holds
@@ -253,6 +256,30 @@ final class ColumnOptions
             return ['values' => [], 'capped' => true];
         }
         return ['values' => $values, 'capped' => false];
+    }
+
+    /**
+     * The stored values with the ones that have a "?" read from the value itself: the index column holds "?" for a
+     * character outside the BMP (an emoji, a rare kanji).
+     *
+     * @param mixed $query  query on the table's rows
+     * @param \Illuminate\Support\Collection<int, mixed> $stored
+     * @return \Illuminate\Support\Collection<int, mixed>
+     */
+    private static function withWideCharacters($query, string $expr, $stored)
+    {
+        [$marked, $others] = $stored->partition(fn ($v) => is_string($v) && str_contains($v, '?'));
+        $exact = $marked->isEmpty() ? null : WideCharacters::exact(\DB::getQueryGrammar(), $expr, $query);
+        if ($exact === null) {
+            return $stored;
+        }
+        $marks = implode(', ', array_fill(0, $marked->count(), '?'));
+        $rows = $query->whereRaw("{$expr} in ({$marks})", $marked->values()->all())
+            ->selectRaw("{$expr} as v, if({$expr} = {$exact}, '', {$exact}) as w")
+            ->distinct()
+            ->toBase()
+            ->get();
+        return $others->concat($rows->map(fn ($row) => $row->w === '' ? $row->v : $row->w))->values();
     }
 
     /**

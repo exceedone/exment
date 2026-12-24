@@ -1034,6 +1034,9 @@ class TemplateImporter
         // (the change itself is refused for the column, but the columns before it would be saved already)
         if ($is_update) {
             static::assertNoTypeChangeOnTypedTables($json);
+        } else {
+            // an update leaves the columns that are there; an import sets them
+            \Exceedone\Exment\Services\SeveralToOne::assertTemplate($json);
         }
 
         // a column type Exment does not know: refused before anything is made (a table half made by it would stay).

@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Console\StorageCleanCommand;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\StorageState;
@@ -445,7 +446,7 @@ class StorageCleanupTest extends ApiTestBase
         $mismatches = \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($name));
         $this->assertContains('text', array_column($mismatches, 'column'));
 
-        $this->assertSame(1, $this->artisanCall(['table' => $name, '--no-interaction' => true]));
+        $this->assertSame(1, $this->answered(null, ['table' => $name, '--no-interaction' => true, '--yes' => true]));
         $this->assertStringContainsString("run php artisan exment:storage-text-collation {$name} first", $this->commandOutput);
         $this->assertStringContainsString("text ({$pcol}: {$other}, needs {$wants})", $this->commandOutput);
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
@@ -470,7 +471,7 @@ class StorageCleanupTest extends ApiTestBase
             DB::statement("ALTER TABLE `{$db}` MODIFY `{$c['staging_column']}` " . $this->textSqlType($custom) . " CHARACTER SET utf8mb4 COLLATE {$c['wants']} NULL");
         }
         $this->assertSame([], \Exceedone\Exment\Services\Storage\TextCollationCheck::mismatches($this->freshTable($table->table_name)));
-        $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--no-interaction' => true]), $this->commandOutput);
+        $this->assertSame(0, $this->answered('yes', ['table' => $table->table_name]), $this->commandOutput);
         $this->assertStringNotContainsString('warning (--force)', $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
     }
@@ -702,6 +703,305 @@ class StorageCleanupTest extends ApiTestBase
         $buffer = new \Symfony\Component\Console\Output\BufferedOutput();
         $code = Artisan::call('exment:storage-clean', $parameters, $buffer);
         $this->commandOutput = $buffer->fetch();
+        return $code;
+    }
+
+    /** Something writes while the command runs: the rows are named, and the exit code says it. */
+    public function testRowsEmptiedWhileItRunsAreNamed(): void
+    {
+        $table = $this->physicalTable('hyb_clw_');
+        $ids = $this->seedRows($table);
+        $db = getDBTableName($table);
+        $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($table->table_name)->custom_columns_cache->firstWhere('column_name', 'text'));
+        $done = false;
+        DB::listen(function ($query) use (&$done, $db, $pcol, $ids) {
+            if ($done || !str_contains($query->sql, 'custom_table_storage_transitions') || !in_array(StorageState::CLEANED, $query->bindings, true)) {
+                return;
+            }
+            $done = true;
+            DB::table($db)->where('id', $ids[1])->update([$pcol => null]);
+            DB::statement("update `{$db}` set `value` = json_set(`value`, '$.text', 'around Exment') where `id` = ?", [$ids[2]]);
+            DB::table($db)->where('id', $ids[3])->update([$pcol => 'another value']);
+        });
+        $this->savedLongAgo($table);
+        $this->assertSame(1, $this->clean($table->table_name), $this->commandOutput);
+        $this->assertTrue($done);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_emptied', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_json_only', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[2]}: text (updated_at", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_changed_silently', ['count' => 1]), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[3]} (updated_at 2020-01-02 03:04:05)", $this->commandOutput, 'another value, and nobody saved it');
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_after'), $this->commandOutput);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [] as $file) {
+            unlink($file);
+        }
+        parent::tearDown();
+    }
+
+    /** The rows as they are after years: the time of the save is not the time of the test. */
+    private function savedLongAgo(CustomTable $table): void
+    {
+        DB::table(getDBTableName($table))->update(['updated_at' => '2020-01-02 03:04:05']);
+    }
+
+    /** Another value in the typed column and no save: not the work of a user, alone and together with one. */
+    public function testAValueChangedWithoutASaveIsReported(): void
+    {
+        foreach ([false, true] as $together) {
+            $table = $this->physicalTable('hyb_cls_');
+            $ids = $this->seedRows($table);
+            $this->savedLongAgo($table);
+            DB::table(getDBTableName($table))->where('id', $ids[2])->update(['updated_at' => null]);
+            $name = $table->table_name;
+            $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+            $this->whileItRuns(function () use ($name, $ids, $pcol, $together) {
+                DB::table(getDBTableName(CustomTable::getEloquent($name)))->whereIn('id', [$ids[1], $ids[2]])->update([$pcol => 'cut']);
+                if ($together) {
+                    getModelName(CustomTable::getEloquent($name))::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+                }
+            });
+            $this->assertSame(1, $this->clean($name), $this->commandOutput);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_changed_silently', ['count' => 2]), $this->commandOutput);
+            $this->assertStringContainsString("id {$ids[1]} (updated_at 2020-01-02 03:04:05)", $this->commandOutput);
+            $this->assertStringContainsString("id {$ids[2]} (updated_at -)", $this->commandOutput);
+            $this->assertStringContainsString('_changed.csv', $this->commandOutput);
+            $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
+            $listed = exmtrans('storage_conversion.clean_saved_ids', ['changed' => strval($ids[0]), 'added' => '-', 'deleted' => '-']);
+            $this->assertSame($together, str_contains($this->commandOutput, $listed), $this->commandOutput);
+        }
+    }
+
+    /** The time of the last save is how a save is told from a fault: the command never writes it. */
+    public function testTheTimeOfTheLastSaveStays(): void
+    {
+        $table = $this->physicalTable('hyb_clt_');
+        $this->seedRows($table);
+        $this->savedLongAgo($table);
+        $times = fn () => DB::table(getDBTableName($table))->distinct()->pluck('updated_at')->all();
+        $was = $times();
+        $this->assertCount(1, $was);
+        $this->assertSame(0, $this->clean($table->table_name, ['--repair' => true]), $this->commandOutput);
+        $this->assertSame($was, $times());
+        $this->assertSame(0, $this->clean($table->table_name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame($was, $times());
+    }
+
+    /** What $write does while the command runs, once, just before the table is marked as cleaned. */
+    private function whileItRuns(\Closure $write): void
+    {
+        $done = false;
+        DB::listen(function ($query) use (&$done, $write) {
+            if ($done || !str_contains($query->sql, 'custom_table_storage_transitions') || !in_array(StorageState::CLEANED, $query->bindings, true)) {
+                return;
+            }
+            $done = true;
+            $write();
+        });
+    }
+
+    /** More rows than the screen lists: every id is in a file, without values; without the file, in the log. */
+    public function testEveryIdIsKept(): void
+    {
+        $files = fn (): array => glob(storage_path('logs') . '/storage-clean_hyb_cl*') ?: [];
+        /** @var \ArrayObject<int, \Illuminate\Log\Events\MessageLogged> $log */
+        $log = new \ArrayObject();
+        \Illuminate\Support\Facades\Log::listen(function (\Illuminate\Log\Events\MessageLogged $message) use ($log) {
+            $log->append($message);
+        });
+        foreach (['file', 'log'] as $where) {
+            $table = $this->physicalTable('hyb_clf_');
+            $this->seedRows($table);
+            $name = $table->table_name;
+            $db = getDBTableName($table);
+            $columns = implode(', ', array_map(fn ($column) => "`{$column}`", array_filter(DB::getSchemaBuilder()->getColumnListing($db), fn ($column) => !in_array($column, ['id', 'suuid'], true) && !str_starts_with($column, 'column_'))));
+            $first = intval(DB::table($db)->min('id'));
+            for ($i = 0; $i < StorageCleanCommand::LISTED_CELLS + 20; $i++) {
+                DB::statement("insert into `{$db}` (`suuid`, {$columns}) select ?, {$columns} from `{$db}` where `id` = ?", [substr(md5($name . $i), 0, 20), $first]);
+            }
+            $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+            $all = DB::table($db)->orderBy('id')->pluck('id')->map(fn ($id) => intval($id))->all();
+            $this->whileItRuns(function () use ($db, $pcol) {
+                DB::table($db)->update([$pcol => null]);
+            });
+            $before = $files();
+            $log->exchangeArray([]);
+            $storage = storage_path();
+            if ($where === 'log') {
+                app()->useStoragePath($storage . '/no_such_folder');
+            }
+            try {
+                $this->assertSame(1, $this->clean($name), $this->commandOutput);
+            } finally {
+                app()->useStoragePath($storage);
+            }
+            $written = array_values(array_diff($files(), $before));
+            $this->assertSame(StorageCleanCommand::LISTED_CELLS, substr_count($this->commandOutput, ': text (updated_at'));
+            $logged = array_values(array_filter($log->getArrayCopy(), fn ($message) => str_contains($message->message, 'rows to check')));
+            $this->assertCount(1, $logged);
+            if ($where === 'file') {
+                $this->assertCount(1, $written);
+                $lines = file($written[0], FILE_IGNORE_NEW_LINES);
+                $this->assertSame(array_merge(['id,columns'], array_map(fn ($id) => "{$id},text", $all)), $lines, 'ids and names of columns, no values');
+                $this->assertSame(2, substr_count(str_replace('\\', '/', $this->commandOutput), basename($written[0])), 'below the list and in the summary');
+                $this->assertSame(basename($written[0]), basename(strval($logged[0]->context['file'] ?? '')));
+                unlink($written[0]);
+                continue;
+            }
+            $this->assertSame([], $written);
+            $this->assertSame(implode(',', $all), $logged[0]->context['ids'] ?? null);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_ids_log'), $this->commandOutput);
+        }
+        // nothing is written by a dry run
+        $before = $files();
+        $table = $this->physicalTable('hyb_cld_');
+        $this->seedRows($table);
+        $this->assertSame(0, $this->clean($table->table_name, ['--dry-run' => true]), $this->commandOutput);
+        $this->assertSame($before, $files());
+    }
+
+    /** Records changed, added and deleted by others meanwhile are their work: counted, and nothing to do. */
+    public function testRecordsSavedWhileItRunsAreNoAlarm(): void
+    {
+        $saves = [
+            'changed' => [1, 0, 0, function (string $model, array $ids) {
+                $model::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+            }],
+            'added' => [0, 1, 0, function (string $model, array $ids) {
+                $row = new $model();
+                $this->assertInstanceOf(CustomValue::class, $row);
+                $row->setValue(['text' => 'added by a user'])->save();
+            }],
+            'deleted' => [0, 0, 1, function (string $model, array $ids) {
+                $model::find($ids[1])->delete();
+            }],
+            'deleted for good' => [0, 0, 1, function (string $model, array $ids) {
+                $model::find($ids[1])->forceDelete();
+            }],
+        ];
+        foreach ($saves as $what => [$changed, $added, $deleted, $save]) {
+            $table = $this->physicalTable('hyb_clo_');
+            $ids = $this->seedRows($table);
+            $this->savedLongAgo($table);
+            $name = $table->table_name;
+            $this->whileItRuns(fn () => $save(getModelName(CustomTable::getEloquent($name)), $ids));
+            $this->assertSame(0, $this->clean($name), $what . $this->commandOutput);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved', compact('changed', 'added', 'deleted')), $this->commandOutput, $what);
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput, $what);
+            $this->assertStringNotContainsString('restore', $this->commandOutput, $what);
+            $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_restore_loses'), $this->commandOutput, $what);
+            $listed = match ($what) {
+                'changed' => ['changed' => strval($ids[0]), 'added' => '-', 'deleted' => '-'],
+                'added' => ['changed' => '-', 'added' => strval(DB::table(getDBTableName($table))->max('id')), 'deleted' => '-'],
+                default => ['changed' => '-', 'added' => '-', 'deleted' => strval($ids[1])],
+            };
+            $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved_ids', $listed), $this->commandOutput, $what);
+            $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        }
+    }
+
+    /** A record saved by a user and another one emptied: the emptied one is named, and a restore says what it loses. */
+    public function testASaveDoesNotHideAnEmptiedRow(): void
+    {
+        $table = $this->physicalTable('hyb_clm_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $pcol = PhysicalNaming::stagingColumn(CustomTable::getEloquent($name)->custom_columns_cache->firstWhere('column_name', 'text'));
+        $this->whileItRuns(function () use ($name, $ids, $pcol) {
+            getModelName(CustomTable::getEloquent($name))::find($ids[0])->setValue(['text' => 'changed by a user'])->save();
+            DB::table(getDBTableName(CustomTable::getEloquent($name)))->where('id', $ids[1])->update([$pcol => null]);
+        });
+        $this->assertSame(1, $this->clean($name), $this->commandOutput);
+        $this->assertStringContainsString("id {$ids[1]}: text (updated_at", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved', ['changed' => 1, 'added' => 0, 'deleted' => 0]), $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_find_values'), $this->commandOutput);
+        // the table is cleaned: it does not say that it is not
+        $this->assertStringContainsString("{$name}: cleaned (now cleaned/", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_done_check'), $this->commandOutput);
+        $this->assertStringNotContainsString('NOT cleaned', $this->commandOutput);
+        $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_nothing_to_do'), $this->commandOutput);
+    }
+
+    /** It asks at a terminal; with --yes or --force it prints the same; without a terminal and them it changes nothing. */
+    public function testTheQuestionBeforeItStarts(): void
+    {
+        $table = $this->physicalTable('hyb_clq_');
+        $this->seedRows($table);
+        $ask = exmtrans('storage_conversion.clean_before_ask');
+        $notice = exmtrans('storage_conversion.clean_before', ['tables' => $table->table_name]);
+        $run = function (?string $answer, array $options = []) use ($table): array {
+            $code = $this->answered($answer, ['table' => $table->table_name] + $options);
+            return [$code, preg_replace('/\s+/u', '', $this->commandOutput)];
+        };
+        $has = fn (string $text, string $output): bool => str_contains($output, preg_replace('/\s+/u', '', $text));
+
+        [$code, $output] = $run('no');
+        $this->assertSame(1, $code);
+        $this->assertTrue($has($ask, $output) && $has($notice, $output), $output);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+
+        [$code, $output] = $run('yes');
+        $this->assertSame(0, $code, $output);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+
+        // --force: no question, the notice
+        [$code, $output] = $run('no', ['--rehydrate' => true, '--force' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertTrue($has($notice, $output) && !$has($ask, $output), $output);
+
+        // an automatic run: nobody can answer, so nothing is changed without --yes
+        [$code, $output] = $run(null, ['--no-interaction' => true]);
+        $this->assertSame(1, $code, $output);
+        $this->assertTrue($has(exmtrans('storage_conversion.clean_needs_yes'), $output) && !$has($ask, $output), $output);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+        [$code, $output] = $run(null, ['--no-interaction' => true, '--dry-run' => true]);
+        $this->assertSame(0, $code, $output);
+        [$code, $output] = $run(null, ['--no-interaction' => true, '--yes' => true]);
+        $this->assertSame(0, $code, $output);
+        $this->assertTrue($has($notice, $output), $output);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+    }
+
+    /** In production --yes is asked for, and is enough. */
+    public function testInProductionYesIsEnough(): void
+    {
+        $table = $this->physicalTable('hyb_clp_');
+        $this->seedRows($table);
+        $env = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            $this->assertSame(1, $this->artisanCall(['table' => $table->table_name]), $this->commandOutput);
+            $this->assertStringContainsString('production: run it with --yes', $this->commandOutput);
+            $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
+            $this->assertSame(0, $this->artisanCall(['table' => $table->table_name, '--yes' => true]), $this->commandOutput);
+        } finally {
+            $this->app['env'] = $env;
+        }
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+    }
+
+    /**
+     * The command with an answer to its question, as at a terminal (null: none).
+     *
+     * @param array<string, mixed> $parameters
+     */
+    private function answered(?string $answer, array $parameters): int
+    {
+        $input = new \Symfony\Component\Console\Input\ArrayInput(['command' => 'exment:storage-clean'] + $parameters);
+        if ($answer !== null) {
+            $stream = fopen('php://memory', 'r+');
+            $this->assertNotFalse($stream);
+            fwrite($stream, $answer . PHP_EOL);
+            rewind($stream);
+            $input->setStream($stream);
+        }
+        $output = new \Symfony\Component\Console\Output\BufferedOutput();
+        $code = app(\Illuminate\Contracts\Console\Kernel::class)->handle($input, $output);
+        $this->commandOutput = $output->fetch();
         return $code;
     }
 

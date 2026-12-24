@@ -259,7 +259,7 @@ class CountryFilter
     {
         $madeAt = CountryData::meta()['made_at'];
         $ok = static::update();
-        if (!boolval(config('exment.country_filter.auto_update', true)) || !boolval(System::outside_api())) {
+        if (!static::takesData()) {
             $data = 'skipped';
         } elseif (CountryData::meta()['made_at'] !== $madeAt) {
             $data = 'updated';
@@ -280,13 +280,21 @@ class CountryFilter
     }
 
     /**
+     * Whether the data is taken here: not when a SaaS takes it on the host, or the server may not go out (System
+     * "outside_api").
+     */
+    public static function takesData(): bool
+    {
+        return boolval(config('exment.country_filter.auto_update', true)) && boolval(System::outside_api());
+    }
+
+    /**
      * The data taken again when the server lets Exment go out; the system
      * administrators told after FAILURES_TOLD failures in a row.
      */
     public static function update(): bool
     {
-        // not taken here (a SaaS takes it on the host), or the server may not go out (System "outside_api")
-        if (!boolval(config('exment.country_filter.auto_update', true)) || !boolval(System::outside_api())) {
+        if (!static::takesData()) {
             return false;
         }
         // counted before it is tried: a run stopped by PHP itself (the memory, the time) is a failure too

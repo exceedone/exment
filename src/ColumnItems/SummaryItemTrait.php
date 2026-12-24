@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems;
 
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\SummaryCondition;
 use Exceedone\Exment\Enums\GroupCondition;
 use Exceedone\Exment\Model\CustomColumn;
@@ -93,9 +94,23 @@ trait SummaryItemTrait
         } else {
             /** @phpstan-ignore-next-line */
             $result = $is_wrapped? $value_table_column: \Exment::wrapColumn($value_table_column);
+            if (!$asSqlAsName) {
+                $result = $this->getWideGroupKeys()[0] ?? $result;
+            }
         }
 
         return $result;
+    }
+
+    /**
+     * The text and a second key to group by, when the text is read from an index column that holds "?" for a character
+     * outside the BMP (an emoji, a rare kanji). Null: every other column.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    public function getWideGroupKeys(): ?array
+    {
+        return WideCharacters::grouped(\DB::getQueryGrammar(), $this->getTableColumn($this->sqlname()));
     }
 
     // @phpstan-ignore-next-line

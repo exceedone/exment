@@ -9,6 +9,8 @@ use Exceedone\Exment\Services\DataImportExport\Providers\Import;
  */
 class FileColumnAction implements ActionInterface
 {
+    use SavesRows;
+
     /**
      * File directory full path.
      *
@@ -35,6 +37,7 @@ class FileColumnAction implements ActionInterface
     {
         $messages = [];
         $data_import_cnt = 0;
+        $refused = [];
 
         foreach ($datalist as &$data) {
             $table_name = $this->custom_table->table_name;
@@ -104,21 +107,28 @@ class FileColumnAction implements ActionInterface
                     ];
                 }
 
-                foreach ($data_import as $index => &$row) {
-                    // call dataProcessing if method exists
-                    if (method_exists($provider, 'dataProcessing')) {
-                        // @phpstan-ignore-next-line
-                        $row['data'] = $provider->dataProcessing(array_get($row, 'data'));
+                $notSaved = $this->saveRows($provider, $data_import, $data_import_cnt, function (string $message) use ($options) {
+                    if (isset($options['command'])) {
+                        $options['command']->error($message);
                     }
-
-                    $provider->importData($row);
-                }
+                });
+                $refused += $notSaved;
 
                 // $get_index++;
-                $data_import_cnt += count($data_import);
-                $table_import_cnt += count($data_import);
+                $data_import_cnt += count($data_import) - count($notSaved);
+                $table_import_cnt += count($data_import) - count($notSaved);
                 $import_loop_count++;
             }
+        }
+
+        if (count($refused) > 0) {
+            if (isset($options['command'])) {
+                $options['command']->error($this->notAllSaved($data_import_cnt, $refused));
+            }
+            return [
+                'result' => false,
+                'data_import_cnt' => $data_import_cnt,
+            ];
         }
 
         return [

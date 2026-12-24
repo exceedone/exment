@@ -48,11 +48,38 @@ final class PublicValueResolver
     public static function resolveWith(CustomValue $model, ?array $json, array $plan): ?array
     {
         if (!$model->storageReadsPhysical()) {
-            return $plan['wayBack'] ? static::ofLateTyped($model, $json, $plan['typed']) : $json;
+            if (!$model->exists || $model->valueChangedInMemory()) {
+                return $json;
+            }
+            $raw = $model->storedAttributes();
+            if (!array_key_exists(PhysicalNaming::VALUE_ORIGINAL, $raw) || static::formRead($model->custom_table, $json, $raw) !== 'typed') {
+                return $json;
+            }
+            // only the typed columns have values. Read while they were the values: these are the ones of the record then
+            if ($model->wasReadPhysical()) {
+                return static::completeStored($model->custom_table, $json, $raw);
+            }
+            // else: this process may not know yet that the table was converted; or a person emptied the record after a
+            // conversion was cancelled, and the typed columns hold what they held then. The state and the row are asked again
+            if (!$model->readRowAgain()) {
+                // written late, on the way back: shown whole (LateRows)
+                $late = $plan['wayBack'] ? static::ofLateTyped($model, $json, $plan['typed']) : $json;
+                $model->shownWithoutTyped = $late === $json;
+                $model->shownFromTyped = $late !== $json;
+                return $late;
+            }
+            return static::resolveAgain($model);
         }
         $storage = $plan['storage'];
         if (!$model->exists || $model->valueChangedInMemory()) {
             return $json;
+        }
+        if ($model->readBeforeAChange()) {
+            $raw = $model->storedAttributes();
+            if (!$model->wasReadPhysical() && static::formRead($model->custom_table, $json, $raw) === 'typed' && $model->readRowAgain()) {
+                return static::resolveAgain($model); // as above: the row itself does not say it
+            }
+            return static::ofFormRead($model->custom_table, $json, $raw, $model->wasReadPhysical());
         }
 
         $attributes = $model->storedAttributes();
@@ -61,8 +88,9 @@ final class PublicValueResolver
         foreach ($columns as $c) {
             $loaded = $loaded && array_key_exists($c['pcol'], $attributes);
         }
-        if (!$loaded) {
-            if ($storage->hasCompleteShadow()) {
+        if (!$loaded || static::isWrittenAsJson($columns, $json, $attributes)) {
+            // a row of before the conversion (an old snapshot of a long transaction, a cursor opened before): whole in its JSON
+            if ($storage->hasCompleteShadow() || ($json !== null && count(array_intersect_key($json, $columns)) > 0)) {
                 return $json;
             }
             if (!array_key_exists('value', $attributes)) {
@@ -304,6 +332,7 @@ final class PublicValueResolver
      */
     public static function plan(CustomTable $table): array
     {
+        TableStorage::keepCurrent($table);
         $attributes = $table->getAttributes();
         $columns = $table->custom_columns_cache;
         $key = [
@@ -510,6 +539,68 @@ final class PublicValueResolver
             }
         }
         return $out;
+    }
+
+    /**
+     * Whether a row has its single-valued columns in the JSON and nothing in the typed ones. Most rows: answered by the first
+     * typed column that has a value.
+     *
+     * @param array<string, array{pcol: string, type: string}> $columns
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed> $raw
+     */
+    private static function isWrittenAsJson(array $columns, ?array $json, array $raw): bool
+    {
+        foreach ($columns as $c) {
+            if ($raw[$c['pcol']] !== null) {
+                return false;
+            }
+        }
+        return $json !== null && static::isEmptyJson($raw[PhysicalNaming::VALUE_ORIGINAL])
+            && count(array_filter(array_intersect_key($json, $columns), fn ($value) => $value !== null)) > 0;
+    }
+
+    /**
+     * The value of a model whose row was read again (CustomValue::readRowAgain()).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function resolveAgain(CustomValue $model): ?array
+    {
+        $table = $model->custom_table;
+        return $table instanceof CustomTable ? static::resolveWith($model, Projection::decode($model->storedAttributes()['value'] ?? null), static::plan($table)) : null;
+    }
+
+    /**
+     * The value a row had when it was read, for one that was read before its table was converted: a row read as JSON has its
+     * columns there; the typed columns are its values when the table read them then. (After a conversion was cancelled they
+     * hold what they held before, also of a record that a person emptied since.)
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed> $raw the row as it was read
+     * @param bool $physical whether the table read its typed columns then
+     * @return array<string, mixed>|null
+     */
+    public static function ofFormRead(CustomTable $table, ?array $json, array $raw, bool $physical): ?array
+    {
+        return $physical && in_array(static::formRead($table, $json, $raw), ['typed', 'both'], true) ? static::completeStored($table, $json, $raw) : $json;
+    }
+
+    /**
+     * Where a row that was read has its single-valued columns: 'json', 'typed', 'both', or null: it has none.
+     *
+     * @param array<string, mixed>|null $json
+     * @param array<string, mixed> $raw
+     */
+    public static function formRead(CustomTable $table, ?array $json, array $raw): ?string
+    {
+        $columns = static::typedColumns($table);
+        $inJson = $json !== null && count(array_intersect_key($json, $columns)) > 0;
+        $typed = count(array_intersect_key(Projection::decode($raw[PhysicalNaming::VALUE_ORIGINAL] ?? null) ?? [], $columns)) > 0;
+        foreach ($columns as $c) {
+            $typed = $typed || ($raw[$c['pcol']] ?? null) !== null;
+        }
+        return $inJson ? ($typed ? 'both' : 'json') : ($typed ? 'typed' : null);
     }
 
     /** A row was read without the columns its values are in. */

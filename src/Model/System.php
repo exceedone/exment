@@ -413,6 +413,7 @@ class System extends ModelBase
     {
         if (!isset($key)) {
             static::$requestSession = [];
+            \Exceedone\Exment\Services\Storage\TableStorage::forgetSeen();
         } else {
             array_forget(static::$requestSession, $key);
             // the rows a collection of all the records was made from (LazyRecords)

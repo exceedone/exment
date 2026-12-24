@@ -298,6 +298,15 @@ class BulkInsertCommand extends Command
             parent_id = nullif(parent_id, 0)
 __EOT__;
         $query = sprintf($cmd, addslashes($file->getPathName()), $targets[0]);
-        $cnt = \DB::connection()->getpdo()->exec($query);
+        \DB::transaction(function () use ($query, $targets) {
+            // the state was looked at before the file was converted: it stays JSON until the rows are in (a step of a
+            // conversion waits for the end of this transaction)
+            $table = \Exceedone\Exment\Model\CustomTable::firstRecordCacheBy(['suuid'], [substr($targets[0], 5)]);
+            $storage = $table instanceof \Exceedone\Exment\Model\CustomTable ? \Exceedone\Exment\Services\Storage\StorageWriteGate::lock($table) : null;
+            if ($storage !== null && !$storage->isJson()) {
+                throw new \Exceedone\Exment\Exceptions\BulkLoadRejectedException("bulkinsert refused: table {$table->table_name} storage is {$storage->mode()}/{$storage->state()}, bulk loads write JSON only");
+            }
+            \DB::connection()->getPdo()->exec($query);
+        });
     }
 }

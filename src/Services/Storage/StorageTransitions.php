@@ -63,6 +63,8 @@ class StorageTransitions
                 ($plan->valueOriginal()['action'] ?? null) === 'exists' ? [] : [PhysicalNaming::VALUE_ORIGINAL]
             )]);
         }
+        // from the preparation on every write takes the lock, also in a process that began while the conversion was off
+        TableStorage::waitForReaders((int)$table->id);
         // a conversion cancelled and not cleaned up leaves the values of then in the typed columns, and a record may have been
         // emptied since: the JSON is right there. Not when the table has records of a later number: these settings are older
         $storage = TableStorage::fresh($table);
@@ -85,6 +87,8 @@ class StorageTransitions
         $this->assertAvailable();
         DriverSupport::require(DriverSupport::BACKFILL);
         $attestation->assertComplete();
+        // a write that knows the table as JSON only is not seen by the run once its row was copied
+        TableStorage::waitForReaders((int)$table->id);
         LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, [StorageState::DUALWRITE], StorageMode::JSON, StorageState::BACKFILLING, StorageMode::JSON, false, $actorUserId, ['drain' => $attestation->toArray()], function (TableStorage $locked) use ($attestation) {
             $since = DB::table('custom_table_storage_transitions')
@@ -135,6 +139,7 @@ class StorageTransitions
      */
     public function cancel(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
+        TableStorage::waitForReaders((int)$table->id);
         LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, StorageState::dualWriteStates(), StorageMode::JSON, StorageState::PROVISIONED, StorageMode::JSON, true, $actorUserId, null);
     }
@@ -248,6 +253,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_start'],
             function (TableStorage $locked) use ($table) {
@@ -313,6 +319,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_resume'], function (TableStorage $locked) use ($table) {
                 $this->assertSchemaComplete($table, 'cleanup');
@@ -352,6 +359,9 @@ class StorageTransitions
      */
     private function transition(CustomTable $table, array $from, string $fromMode, string $to, string $toMode, bool $bumpGeneration, ?int $actorUserId, ?array $audit, ?\Closure $check = null): TableStorage
     {
+        if (\Exceedone\Exment\Services\BackupRestore\BackupRuns::restoringStatus() !== null) {
+            throw new \Exceedone\Exment\Exceptions\StorageStepWaitedException(strval(exmtrans('storage_conversion.message_restore_runs')), []);
+        }
         $before = null;
         $changed = DB::transaction(function () use ($table, $from, $fromMode, $to, $toMode, $bumpGeneration, $actorUserId, $audit, $check, &$before) {
             $locked = TableStorage::lockedForTransition((int)$table->id);

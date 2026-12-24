@@ -87,7 +87,7 @@ Exment（エクスメント）は、プログラミングなしで業務シス�
 ## 動作環境
 ### サーバー
 - PHP 8.3.0 以上（8.4 推奨）
-- MySQL 8.0 以上、または MariaDB 10.11 以上
+- MySQL 8.0 以上、または MariaDB 10.11 か 11.4（11.8 はまだ確認していません）
 - Laravel 13.X
 
 ### 対応ブラウザ
@@ -123,7 +123,7 @@ cd exment
 composer config audit.ignore PKSA-2q83-1815-s24b
 ~~~
 
-- `composer config audit.ignore PKSA-2q83-1815-s24b` は、Composer 2.9 以上で要ります。Composer 2.9 以上は、依存パッケージのセキュリティの確かめ（`PKSA-2q83-1815-s24b`）で、Exment が使う古い PDF のライブラリー（tecnickcom/tcpdf 6）を入れず、あとの `composer require exceedone/exment` がエラーで止まります。これは PDF にインターネット上のファイルを読みこむ機能の問題で、Exment はこの機能を使いません。このコマンドは、この 1 件だけを確かめから外します。
+- `composer config audit.ignore PKSA-2q83-1815-s24b` は、Composer 2.9 以上で要ります。Composer 2.9 以上は、依存パッケージのセキュリティの確かめ（`PKSA-2q83-1815-s24b`）で、Exment が使う古い PDF のライブラリー（tecnickcom/tcpdf 6）を入れず、あとの `composer require exceedone/exment` がエラーで止まります。これは PDF にインターネット上のファイルを読みこむ機能の問題で、Exment はこの機能を使いません。このコマンドは、この 1 件だけを確かめから外します。7.3 から上げるサイトで、`config.audit.ignore` に自分で足した番号があるときは、その番号も同じ行に並べてください。
 
 - .env ファイルを編集します。`composer require` の前に行います（新しい Laravel のプロジェクトは sqlite になっていて、Exment は sqlite を使いません）。新しい Laravel のプロジェクトでは DB_ の行がコメントになっているので、行の始めの # を消してください。
 
@@ -217,6 +217,5 @@ Exment の Docker。
 - **[Plugin Sample](https://github.com/exment-git/plugin-sample)**  
 Exment のプラグインのサンプル。
 
-- **[Spout](https://github.com/exment-git/spout)**  
-Excel のインポート・エクスポートのライブラリ。  
-[box/spout](https://github.com/box/spout) からのフォークです。box/spout がアーカイブされたため、フォークしました。
+- **[openspout](https://github.com/openspout/openspout)**  
+Exment が CSV と Excel の読み書きに使う [openspout](https://github.com/openspout/openspout) の部分は、`src/Compat/OpenSpout` にあります（`NOTICE.txt` を参照）。
