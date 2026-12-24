@@ -334,4 +334,67 @@ class Prepare74
         $lines[] = 'php artisan exment:update';
         return $lines;
     }
+    /**
+     * The cache and broadcasting, whose names of .env changed with Laravel 11: the config files of a site of 7.3
+     * read CACHE_DRIVER (the boilerplate) or CACHE_STORE (the zip, default "database"); those of 8.0 read
+     * CACHE_STORE, then CACHE_DRIVER, then "file". A site whose store would be another one after its config files
+     * are replaced with those of 8.0 (both names with different values, only one of them, none with the default of
+     * the zip) is told, with what to write to keep the store of now: both names with the value in use.
+     *
+     * Only the names and the names of the stores are shown.
+     *
+     * @param array<string, string> $env the names of .env given and their values (an empty value is not set)
+     * @param array<string, mixed> $now setting (cache.default, broadcasting.default) => the value in use
+     * @return array<int, string>
+     */
+    public static function envNames(array $env, array $now): array
+    {
+        // the setting => the new name, the old name, the default of the config files of 8.0
+        $pairs = [
+            'cache.default' => ['CACHE_STORE', 'CACHE_DRIVER', 'file'],
+            'broadcasting.default' => ['BROADCAST_CONNECTION', 'BROADCAST_DRIVER', 'null'],
+        ];
+        $shown = function ($value): string {
+            $value = is_scalar($value) ? strval($value) : '';
+            return preg_match('/^[A-Za-z0-9_.\-]{1,40}$/', $value) === 1 ? $value : '(…)';
+        };
+        $lines = [];
+        foreach ($pairs as $key => [$new, $old, $default]) {
+            $current = is_scalar($now[$key] ?? null) ? strval($now[$key]) : '';
+            // what the config files of 8.0 give: the new name, then the old one (an empty value is not set), then the default
+            $after = trim(strval($env[$new] ?? '')) ?: (trim(strval($env[$old] ?? '')) ?: $default);
+            if ($current === '' || $after === $current) {
+                continue;
+            }
+            [$a, $c] = [$shown($after), $shown($current)];
+            $lines[] = "Exment 7.3 uses {$c} ({$key}); with the config files of 8.0 it would be {$a}. To keep {$c}, write {$new}={$c} and {$old}={$c} in .env. / "
+                . "7.3 では {$c} を使っています（{$key}）。8.0 の config のファイルにすると {$a} になります。いまの {$c} のままにするなら、.env に {$new}={$c} と {$old}={$c} の両方を書いてください。";
+        }
+        return $lines;
+    }
+
+    /**
+     * The names of .env given (the first line of a name counts, as Dotenv reads it).
+     *
+     * @param array<int, string> $names
+     * @return array<string, string>
+     */
+    public static function readEnv(string $path, array $names): array
+    {
+        $values = [];
+        $lines = is_file($path) ? @file($path, FILE_IGNORE_NEW_LINES) : false;
+        foreach (is_array($lines) ? $lines : [] as $line) {
+            if (!preg_match('/^\s*(?:export\s+)?([A-Z_]+)\s*=\s*(.*)$/', $line, $m) || !in_array($m[1], $names, true) || array_key_exists($m[1], $values)) {
+                continue;
+            }
+            $value = trim($m[2]);
+            if (preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/', $value, $q) || preg_match("/^'([^']*)'/", $value, $q)) {
+                $value = $q[1];
+            } else {
+                $value = trim((string) preg_replace('/\s+#.*$/', '', $value));
+            }
+            $values[$m[1]] = $value;
+        }
+        return $values;
+    }
 }
