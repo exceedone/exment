@@ -639,6 +639,9 @@ class ExmentServiceProvider extends ServiceProvider
         // "throttle:10,1" counts an IPv6 address as its /64 (ISS02909)
         $this->app->bind(\Illuminate\Routing\Middleware\ThrottleRequests::class, Middleware\ThrottleRequests::class);
 
+        // an object somebody keeps in the cache, which cannot be read back: told in the log
+        Services\CachedObjectWarning::register();
+
         // the class of a custom table is built when it is first used (ISS00413)
         Services\ClassBuilder::registerAutoloader();
 
