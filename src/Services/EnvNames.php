@@ -112,11 +112,11 @@ class EnvNames
             $from = [];
             foreach ($names as $name) {
                 $item = $env[$name] ?? null;
-                $value = trim(strval(is_array($item) ? ($item['value'] ?? '') : ($item ?? '')));
+                $value = trim(strval(is_array($item) ? $item['value'] : ($item ?? '')));
                 // an empty value is not set (the configuration of 8.0 reads it so)
                 if ($value !== '') {
                     $given[$name] = $value;
-                    $from[$name] = is_array($item) && ($item['from'] ?? null) === static::FROM_SERVER ? static::FROM_SERVER : static::FROM_ENV;
+                    $from[$name] = is_array($item) && $item['from'] === static::FROM_SERVER ? static::FROM_SERVER : static::FROM_ENV;
                 }
             }
             if (count($given) === 0) {
@@ -213,8 +213,7 @@ class EnvNames
     public static function serverVariables(): array
     {
         $variables = [];
-        $all = getenv();
-        foreach ([is_array($all) ? $all : [], $_ENV, $_SERVER] as $source) {
+        foreach ([getenv(), $_ENV, $_SERVER] as $source) {
             foreach ($source as $name => $value) {
                 if (is_string($name) && is_scalar($value) && !is_bool($value)) {
                     $variables[$name] = strval($value);
@@ -236,7 +235,9 @@ class EnvNames
         // defined from outside, and a line of .env does not overwrite them (as the variables of a process for Laravel)
         $adapter = \Dotenv\Repository\Adapter\ArrayAdapter::create()->get();
         foreach ($server as $name => $value) {
-            $adapter->write($name, $value);
+            if ($name !== '') {
+                $adapter->write($name, $value);
+            }
         }
         $repository = \Dotenv\Repository\RepositoryBuilder::createWithNoAdapters()->addAdapter($adapter)->immutable()->make();
         if (is_file($path)) {
