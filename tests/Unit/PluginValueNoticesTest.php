@@ -97,7 +97,7 @@ CODE;
         });
         memory_reset_peak_usage();
         $before = memory_get_usage();
-        $unread = null;
+        $unread = ['of before' => 'x'];
         $this->assertSame(['A.php:2', 'Large.php:2', 'Large.php:2705', 'Under.php:2'], PluginValueNotices::scan($this->folder, null, $unread));
         $this->assertLessThan(64, (memory_get_peak_usage() - $before) / 1048576, 'the memory of the largest file that is split (MB)');
         $this->assertSame([[], []], [$unread, $told]);

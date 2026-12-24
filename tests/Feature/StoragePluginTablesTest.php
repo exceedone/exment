@@ -234,26 +234,22 @@ class StoragePluginTablesTest extends FeatureTestBase
         $plugin = $this->plugin('ZzTablesP', ['templates/config.json' => strval(json_encode(['custom_tables' => [['table_name' => $people]]]))]);
         [$code, $output] = $this->clean(['table' => $people, '--force' => true]);
         $this->assertSame(1, $code, 'the settings say nothing: the table of the plugin. ' . $output);
-        foreach (['custom_options' => ['portal' => ['project_table' => $own]], 'options' => ['project_table' => $own]] as $where => $options) {
-            $plugin->custom_options = $where === 'custom_options' ? $options : [];
-            $plugin->options = $where === 'options' ? $options : [];
-            $plugin->save();
+        // straight: a save of the plugin keeps the keys it had
+        $settings = function (array $options, array $custom) use ($plugin): Plugin {
+            DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode((object)$options), 'custom_options' => json_encode((object)$custom)]);
             PluginTableNames::forget();
-            $this->assertNull(PluginTableNames::template($plugin, $this->fresh($people)), $where);
+            return Plugin::query()->findOrFail($plugin->id);
+        };
+        // the name itself is in the settings too: its table
+        $this->assertSame('templates/config.json', PluginTableNames::template($settings(['project_table' => $own, 'old_table' => $people], []), $this->fresh($people)));
+        foreach (['custom_options' => [[], ['portal' => ['project_table' => $own]]], 'options' => [['project_table' => $own], []]] as $where => [$options, $custom]) {
+            $this->assertNull(PluginTableNames::template($settings($options, $custom), $this->fresh($people)), $where);
             foreach ([$own, $people] as $name) {
                 [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
                 $this->assertSame(1, $code, "$where, $name: " . $output);
                 $this->assertStringContainsString('ZzTablesP', $output);
             }
         }
-        // the name itself is in the settings too: its table
-        $plugin->options = ['project_table' => $own, 'old_table' => $people];
-        $plugin->save();
-        PluginTableNames::forget();
-        $this->assertSame('templates/config.json', PluginTableNames::template($plugin, $this->fresh($people)));
-        $plugin->options = ['project_table' => $own];
-        $plugin->save();
-        PluginTableNames::forget();
         [$code, $output] = $this->clean(['table' => $people, '--force' => true]);
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString('ZzTablesP', $output);
