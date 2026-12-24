@@ -716,7 +716,7 @@ class RelationTable
                 $join->whereInArrayColumn("$unique_table_name.id", "$child_table_name.$query_key");
             } elseif ($tryCast) {
                 $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$child_table_name.$query_key") . ' AS bigint)');
+                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = ' . static::sqlServerId($grammar->wrap("$child_table_name.$query_key")));
             } else {
                 $join->whereColumn("$unique_table_name.id", "=", "$child_table_name.$query_key");
             }
@@ -726,6 +726,19 @@ class RelationTable
         return $query;
     }
 
+
+    /**
+     * SQL Server: the id in the text of a reference. "1.0" is 1, as MySQL compares it; what is no whole number ("1.5", "abc")
+     * is NULL = no match, not an error.
+     *
+     * @param string $expression the column, quoted
+     * @return string
+     */
+    protected static function sqlServerId(string $expression): string
+    {
+        $number = "TRY_CAST($expression AS decimal(38,18))";
+        return "COALESCE(TRY_CAST($expression AS bigint), CASE WHEN $number = FLOOR($number) THEN TRY_CAST($number AS bigint) END)";
+    }
 
     /**
      * Set summary child join for 1:n relation. join sub query.
@@ -919,7 +932,7 @@ class RelationTable
                 && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
                 // invalid reference text ('abc') must not match, not fail the numeric compare
                 $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$parent_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$unique_table_name.$sub_key") . ' AS bigint)');
+                $join->whereRaw($grammar->wrap("$parent_table_name.id") . ' = ' . static::sqlServerId($grammar->wrap("$unique_table_name.$sub_key")));
             } else {
                 $join->whereColumn("$parent_table_name.id", "=", "$unique_table_name.$sub_key");
             }

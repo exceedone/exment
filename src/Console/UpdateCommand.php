@@ -206,9 +206,13 @@ class UpdateCommand extends Command
 
         // references given as "1.0", which a release candidate left without an id in the typed column
         try {
-            $cells = \Exceedone\Exment\Services\Storage\ReferenceCells::fillAll(60.0);
+            $all = true;
+            $cells = \Exceedone\Exment\Services\Storage\ReferenceCells::fillAll(60.0, $all);
             if ($cells > 0) {
                 $this->info($cells . ' references written in another form ("1.0") are found by their id now');
+            }
+            if (!$all) {
+                $this->warn('references written in another form ("1.0"): not all rows were reached. Run php artisan exment:storage-late-rows --references');
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('storage: the references without an id were not looked for (' . $e->getMessage() . ')');

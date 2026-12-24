@@ -47,7 +47,8 @@ class RelationTableJoinQueryTest extends UnitTestBase
     /** SQL Server reads an id / index text column through TRY_CAST in a join (an invalid reference must not raise). */
     protected static function tc(string $mysqlExpr): string
     {
-        return static::sqlServer() ? "TRY_CAST($mysqlExpr AS bigint)" : $mysqlExpr;
+        $number = "TRY_CAST($mysqlExpr AS decimal(38,18))";
+        return static::sqlServer() ? "COALESCE(TRY_CAST($mysqlExpr AS bigint), CASE WHEN $number = FLOOR($number) THEN TRY_CAST($number AS bigint) END)" : $mysqlExpr;
     }
 
     /** ON clause of a multi-value join: MySQL FIND_IN_SET, SQL Server element-wise text compare over STRING_SPLIT. */

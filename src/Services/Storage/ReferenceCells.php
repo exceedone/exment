@@ -21,10 +21,12 @@ final class ReferenceCells
 
     /**
      * @param float $seconds at most; what is left is done by the next update
+     * @param bool $all whether every row was reached (set)
      * @return int the cells written
      */
-    public static function fillAll(float $seconds): int
+    public static function fillAll(float $seconds, bool &$all = true): int
     {
+        $all = true;
         if (!static::supported()) {
             return 0;
         }
@@ -32,14 +34,23 @@ final class ReferenceCells
         $written = 0;
         foreach (DB::table('custom_tables')->where('storage_mode', 'physical')->orderBy('id')->pluck('id') as $id) {
             $table = CustomTable::getEloquent(intval($id));
-            if ($table instanceof CustomTable && microtime(true) < $end) {
-                $written += static::fill($table, $end);
+            if (!$table instanceof CustomTable) {
+                continue;
             }
+            if (microtime(true) >= $end) {
+                $all = false;
+                break;
+            }
+            $written += static::fill($table, $end, $all);
         }
         return $written;
     }
 
-    public static function fill(CustomTable $table, ?float $end = null): int
+    /**
+     * @param float|null $end when to stop (null: at the end)
+     * @param bool $all set to false when not every row was reached
+     */
+    public static function fill(CustomTable $table, ?float $end = null, bool &$all = true): int
     {
         if (!static::supported() || !UnfitCells::available($table)) {
             return 0;
@@ -53,13 +64,17 @@ final class ReferenceCells
             DB::table($db)->whereNull($pcol)->whereNotNull(PhysicalNaming::VALUE_ORIGINAL)
                 ->whereRaw('json_contains_path(' . PhysicalNaming::VALUE_ORIGINAL . ", 'one', ?) = 1", ['$."' . $name . '"'])
                 ->select(['id', PhysicalNaming::VALUE_ORIGINAL])
-                ->chunkById(500, function ($rows) use ($db, $pcol, $name, $end, &$written) {
+                ->chunkById(500, function ($rows) use ($db, $pcol, $name, $end, &$written, &$all) {
                     foreach ($rows as $row) {
                         if (static::idOf($row->{PhysicalNaming::VALUE_ORIGINAL}, $name) !== null) {
                             $written += static::write($db, (int)$row->id, $pcol, $name);
                         }
                     }
-                    return $end === null || microtime(true) < $end;
+                    if ($end !== null && microtime(true) >= $end) {
+                        $all = false;
+                        return false;
+                    }
+                    return true;
                 });
         }
         return $written;

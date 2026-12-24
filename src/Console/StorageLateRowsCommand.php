@@ -79,9 +79,10 @@ class StorageLateRowsCommand extends Command
             return 1;
         }
         $end = microtime(true) + $seconds;
-        $cells = $only === null ? ReferenceCells::fillAll($seconds) : ReferenceCells::fill($only, $end);
+        $all = true;
+        $cells = $only === null ? ReferenceCells::fillAll($seconds, $all) : ReferenceCells::fill($only, $end, $all);
         $this->info($cells . ' references were given the id of their typed column');
-        if (microtime(true) >= $end) {
+        if (!$all) {
             $this->line('not all rows were reached: run it again');
         }
         return 0;

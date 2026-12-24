@@ -252,6 +252,17 @@ class StorageReferenceNumberTest extends ApiTestBase
         $table = $this->fresh($table->table_name);
         $target = CustomTable::getEloquent($this->column($table, 'ref')->getOption('select_target_table'));
         $this->assertInstanceOf(CustomTable::class, $target);
+        // the record it refers to, as a screen asks for it (its name in the list)
+        foreach (["$ids[1].0" => intval($ids[1]), "0$ids[1]" => intval($ids[1]), '1.5' => null, 'abc' => null, '1e9999' => null] as $given => $id) {
+            $given = strval($given);
+            $this->assertSame($id, $target->getValueModel($given)?->id, $given);
+            $this->assertSame($id, $target->getValueModelWithTrashedForDisplay($given)?->id, $given);
+            $this->assertSame($id !== null, $target->hasCustomValueInDB($given), $given);
+        }
+        $target->setCustomValueModels(["$ids[1].0", '1.5', 'abc', $ids[2]]);
+        $list = $this->get(admin_urls('data', $table->table_name));
+        $list->assertStatus(200);
+        $this->assertStringContainsString('name 2', strval($list->getContent()));
 
         $data = $this->getCustomViewData([
             'target_table_name' => $table->table_name,
@@ -350,6 +361,10 @@ class StorageReferenceNumberTest extends ApiTestBase
             // before: the cleanup finds the cell and stops; after the update it goes through
             $this->assertNotSame(0, Artisan::call('exment:storage-clean', ['table' => $table->table_name, '--force' => true]), Artisan::output());
         }
+        // no time left: it says that it did not reach every row
+        $all = true;
+        $this->assertSame(0, ReferenceCells::fillAll(0.0, $all));
+        $this->assertFalse($all);
         $this->assertSame(0, Artisan::call('exment:storage-late-rows', ['table' => $table->table_name, '--references' => true]));
         $this->assertStringContainsString('1 references were given the id', Artisan::output());
         $this->assertSame(0, ReferenceCells::fill($table), 'nothing left');

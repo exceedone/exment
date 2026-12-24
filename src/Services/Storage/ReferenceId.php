@@ -15,6 +15,9 @@ use Exceedone\Exment\Model\CustomColumn;
  */
 final class ReferenceId
 {
+    /** the digits of the largest id */
+    private const MAX_DIGITS = 10;
+
     /**
      * The id as the text a save stores ("1"), or null when the value is no id.
      *
@@ -26,7 +29,7 @@ final class ReferenceId
             return $value < 0 ? null : strval($value);
         }
         if (is_float($value)) {
-            return $value >= 0 && $value < 1e15 && floor($value) === $value ? strval((int)$value) : null;
+            return $value >= 0 && $value < 1e10 && floor($value) === $value ? strval((int)$value) : null;
         }
         if (!is_string($value)) {
             return null;
@@ -41,7 +44,8 @@ final class ReferenceId
             return null;
         }
         $digits = ltrim($m[1], '0');
-        return $digits === '' ? '0' : $digits;
+        // the typed column holds 10 digits; a longer one ("1e9999") is not made into a number
+        return $digits === '' ? '0' : (strlen($digits) > self::MAX_DIGITS ? null : $digits);
     }
 
     /** Whether the column refers to records and takes one. */

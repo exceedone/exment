@@ -2527,6 +2527,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         $finds = [];
         foreach (collect($ids)->filter() as $id) {
             foreach (toArray($id) as $v) {
+                $v = static::idToFind($v);
                 if (System::hasRequestSession(sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $v))) {
                     continue;
                 }
@@ -2535,7 +2536,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         $finds = collect($finds)->filter(function ($find) {
-            return is_numeric($find);
+            return is_numeric($find) && !static::isImpossibleId($find);
         })->toArray();
 
         if (empty($finds)) {
@@ -3823,12 +3824,24 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             return false;
         }
         // SQL Server converts the text to the 32-bit integer id (the value table is a copy of custom_values): a whole number
-        // outside the range overflows it, 1.5 or 1e3 cannot be converted
-        $trimmed = trim($id);
+        // outside the range overflows it, 1.5 cannot be converted; 1.0 is asked for as 1 (idToFind)
+        $trimmed = trim(static::idToFind($id));
         if (preg_match('/^[+-]?\d+$/', $trimmed) === 1) {
             return filter_var($trimmed, FILTER_VALIDATE_INT, ['options' => ['min_range' => -2147483648, 'max_range' => 2147483647]]) === false;
         }
         return true;
+    }
+
+    /**
+     * The id a query asks for: "1.0" is the row 1 (ReferenceId). MySQL compares both the same way; SQL Server cannot convert
+     * the text. Every other value as it is.
+     *
+     * @param mixed $id
+     * @return mixed
+     */
+    protected static function idToFind($id)
+    {
+        return is_string($id) ? (ReferenceId::of($id) ?? $id) : $id;
     }
 
     /**
@@ -3850,6 +3863,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             if (static::isImpossibleId($id)) {
                 return null;
             }
+            $id = static::idToFind($id);
             System::syncModelCacheUser();
             $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id);
             $model = System::requestSession($key, function () use ($id) {
@@ -4149,6 +4163,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (isset($model) || static::isImpossibleId($id)) {
             return $model;
         }
+        $id = static::idToFind($id);
         // with the prefix of the records kept for the request: forgotten when the login user changes
         System::syncModelCacheUser();
         $key = sprintf(Define::SYSTEM_KEY_SESSION_CUSTOM_VALUE_VALUE, $this->table_name, $id) . '.with_trashed';
@@ -4194,7 +4209,7 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         if (static::isImpossibleId($custom_value_id)) {
             return false;
         }
-        return $this->getValueModel()->withoutGlobalScopes([CustomValueModelScope::class])->where('id', $custom_value_id)->count() > 0;
+        return $this->getValueModel()->withoutGlobalScopes([CustomValueModelScope::class])->where('id', static::idToFind($custom_value_id))->count() > 0;
     }
 
     /**
