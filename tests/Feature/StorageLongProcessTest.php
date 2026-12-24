@@ -1181,6 +1181,79 @@ class StorageLongProcessTest extends FeatureTestBase
         $this->assertSame(1, DB::table($db)->where('value->title', 'title 2')->count());
     }
 
+    /**
+     * The way back ends without a new generation. A process that wrote with DB::table() meanwhile is refused only until then,
+     * and an answer about the state that comes late does not take it back. In a transaction begun before the end, the rows
+     * without their copy are still seen: refused there.
+     */
+    public function testAfterTheWayBackTheWritesGoOn(): void
+    {
+        foreach (['at once', 'known by a look', 'in a transaction of before'] as $case) {
+            $table = $this->small('only');
+            $db = getDBTableName($table);
+            $steps = app(StorageTransitions::class);
+            $write = fn (string $qty) => DB::table($db)->where('id', 2)->update(['value' => json_encode(['title' => 'title 2', 'qty' => $qty, 'memo' => 'memo 2', 'tags' => ['a']])]);
+            $refused = function (string $qty) use ($write, $case, $table) {
+                try {
+                    $write($qty);
+                    $this->fail("$case: written while the copy is written back");
+                } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+                    $this->assertSame('write refused: ' . strval(exmtrans('storage_conversion.message_being_converted', ['table' => strval($table->table_view_name)])), $ex->reason());
+                }
+            };
+            $known = $this->fresh($table->table_name);
+            $steps->startRehydrate($known);
+            TableStorage::look();
+            $this->assertSame(StorageState::REHYDRATING, TableStorage::fromModel(CustomTable::getEloquent($table->table_name) ?? $known)->state());
+            $refused('5');
+            $old = TableStorage::fresh($table);
+            if ($case === 'in a transaction of before') {
+                DB::beginTransaction();
+                $this->assertSame(3, DB::table($db)->count());
+            }
+            $this->convertElsewhere($table, 'copy');
+            if ($case === 'in a transaction of before') {
+                $refused('5');
+                DB::rollBack();
+            } elseif ($case === 'known by a look') {
+                TableStorage::look();
+            }
+            $this->assertSame(1, $write('6'), $case);
+            $now = CustomTable::getEloquent($table->table_name);
+            $this->assertNotNull($now);
+            $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fromModel($now)->state(), $case);
+            $this->assertSame($old->generation(), TableStorage::fromModel($now)->generation(), $case);
+            // an answer of before, that comes only now
+            $seen = new \ReflectionProperty(TableStorage::class, 'seen');
+            $seen->setValue(null, [(int)$table->id => $old] + (array)$seen->getValue());
+            $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fromModel($now)->state(), "$case: a late answer");
+            $this->assertSame(1, $write('7'), "$case: a late answer");
+            // in the typed column and in the copy
+            $this->assertSame(['title 2', 'memo 2', '7'], $this->three($this->fresh($table->table_name), 2), $case);
+            $copy = json_decode(strval(PhysicalSchemaManager::storedRows($db)->where('id', 2)->value('value')), true);
+            $this->assertSame('7', strval(is_array($copy) ? ($copy['qty'] ?? '') : ''), $case);
+        }
+    }
+
+    /** A query made after this process converted the table itself is not one of before; the name of a column is of now. */
+    public function testAQueryAfterAConversionOfItsOwn(): void
+    {
+        $table = $this->small('copy');
+        $table = $this->fresh($table->table_name);
+        $column = $table->custom_columns_cache->firstWhere('column_name', 'qty');
+        $this->assertNotNull($column);
+        $pcol = \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column);
+        $before = DB::table(getDBTableName($table))->whereNotNull($pcol);
+        app(StorageTransitions::class)->rollback($table, new DrainAttestation('test', new \DateTimeImmutable(), array_fill_keys(DrainAttestation::REQUIRED, true), 'test'), true);
+        app(StorageTransitions::class)->cancel($table);
+        $this->assertSame(3, DB::table(getDBTableName($table))->whereNotNull($pcol)->count());
+        try {
+            $this->fail('answered: ' . $before->count());
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $ex) {
+            $this->assertStringContainsString('read refused', $ex->getMessage());
+        }
+    }
+
     /** An index column of a number (column_<suuid>_n) is made of the JSON: an old search or sort by it is refused too. */
     public function testAnOldQueryOnTheIndexColumnOfANumber(): void
     {

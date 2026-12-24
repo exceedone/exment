@@ -8295,6 +8295,7 @@ IPアドレス: :ip
         'before_workers' => '変換の機能を今オンにしたばかりのときは、キューワーカーなど、動き続けている処理を先に再起動してください。',
         'message_step_waited' => 'この手順は実行していません。テーブル :table を、時間のかかる処理（取り込みや書き出しなど）がまだ使っています。何も変更しておらず、データも失われていません。その処理が終わってから、もう一度実行してください。',
         'message_list_before_conversion' => 'データを読んでいる間に、テーブル :table が変換されました。続きは読んでいません。はじめからもう一度実行してください。',
+        'message_being_converted' => 'テーブル :table は変換中です。この書き込みは保存していません。変換が終わってから、もう一度実行してください。',
         'message_read_before_conversion' => 'テーブル :table のデータ（ID :id）は、テーブルの変換中に、値が入っていない形で読まれています。保存していません。データを読み直してから、もう一度保存してください。',
         'message_row_changed_outside_repair' => 'システム管理者に、どちらの値が正しいかを決めて、サーバーで次のコマンドを実行するよう頼んでください：php artisan exment:storage-clean :table --repair --take=typed --rows=:id --dry-run（画面に出ている値を残す）または --take=json（変えられた値を使う）。結果を確かめたら、--dry-run を外して実行します。',
         'cells_repaired_short' => '値を修復しました（exment:storage-clean --repair）',
