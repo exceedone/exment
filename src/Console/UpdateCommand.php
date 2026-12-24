@@ -252,6 +252,15 @@ class UpdateCommand extends Command
             $this->warn($line);
         }
 
+        // a name of .env that the configuration of the site does not use (CACHE_STORE / CACHE_DRIVER and the like)
+        try {
+            foreach (\Exceedone\Exment\Services\EnvNames::messages() as $line) {
+                $this->warn($line);
+            }
+        } catch (\Throwable $e) {
+            // not told
+        }
+
         // the keys of the API, when missing (a site restored from a backup of an older version, a
         // site installed by a version that did not make them): without them the API stops
         $this->makePassportKeys();

@@ -1317,6 +1317,16 @@ return [
                 'extension_yes' => '있음',
                 'extension_no' => '없음',
             ],
+            'env_names' => [
+                'label' => '.env의 이름(사용되지 않는 줄)',
+                'explain' => '사이트의 설정이 그 이름을 읽지 않으면 .env의 줄은 효과가 없습니다. Laravel 11부터 CACHE_DRIVER는 CACHE_STORE, BROADCAST_DRIVER는 BROADCAST_CONNECTION이 되었습니다. QUEUE_DRIVER, FILESYSTEM_DRIVER, MAIL_DRIVER는 7.x부터 읽지 않습니다.',
+                'warning' => '.env에 사용되지 않는 줄이 있습니다.',
+                'not_read' => '.env의 :name=:value은(는) 사용되지 않습니다. :file은(는) :reads을(를) 읽습니다(현재 :now).',
+                'set_by_config' => '.env의 :name=:value은(는) 사용되지 않습니다. :file이(가) 값을 직접 정합니다(현재 :now).',
+                'both' => '.env에 :used와(과) :name이(가) 모두 있습니다. 사용되는 것은 :used(:now)이며, :name=:value은(는) 사용되지 않습니다.',
+                'cached' => '.env의 :name=:value이(가) 캐시된 설정(:now)과 다릅니다. php artisan config:cache를 다시 실행하세요.',
+                'differs' => '.env에는 :name=:value이지만, 사용되는 것은 :now입니다.',
+            ],
             'queue' => [
                 'label' => '큐(메일 등 백그라운드 처리)',
                 'explain' => '큐가 sync이면 메일 전송 등을 화면 처리 중에 수행하므로 끝날 때까지 화면이 기다립니다.',

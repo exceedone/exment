@@ -1317,6 +1317,16 @@ return [
                 'extension_yes' => 'sí',
                 'extension_no' => 'no',
             ],
+            'env_names' => [
+                'label' => 'Nombres en .env (líneas sin uso)',
+                'explain' => 'Una línea de .env no tiene efecto si la configuración del sitio no lee su nombre. Desde Laravel 11, CACHE_DRIVER es CACHE_STORE y BROADCAST_DRIVER es BROADCAST_CONNECTION. QUEUE_DRIVER, FILESYSTEM_DRIVER y MAIL_DRIVER ya no se leen desde 7.x.',
+                'warning' => '.env tiene líneas que no se usan.',
+                'not_read' => ':name=:value en .env no se usa: :file lee :reads (ahora :now).',
+                'set_by_config' => ':name=:value en .env no se usa: :file fija el valor (ahora :now).',
+                'both' => '.env tiene :used y :name: se usa :used (:now), :name=:value no.',
+                'cached' => ':name=:value en .env no coincide con la configuración en caché (:now). Ejecute de nuevo php artisan config:cache.',
+                'differs' => ':name=:value en .env, pero se usa :now.',
+            ],
             'queue' => [
                 'label' => 'Cola (correos y otros procesos en segundo plano)',
                 'explain' => 'Con la cola sync, los correos se envían dentro de la solicitud y la pantalla espera hasta que se envían.',

@@ -1317,6 +1317,16 @@ return [
                 'extension_yes' => '有',
                 'extension_no' => '无',
             ],
+            'env_names' => [
+                'label' => '.env 中的名称（未使用的行）',
+                'explain' => '如果站点的配置不读取 .env 中某行的名称，该行不会生效。自 Laravel 11 起，CACHE_DRIVER 改为 CACHE_STORE，BROADCAST_DRIVER 改为 BROADCAST_CONNECTION。自 7.x 起已不再读取 QUEUE_DRIVER、FILESYSTEM_DRIVER 和 MAIL_DRIVER。',
+                'warning' => '.env 中有未使用的行。',
+                'not_read' => '.env 中的 :name=:value 未被使用：:file 读取的是 :reads（当前为 :now）。',
+                'set_by_config' => '.env 中的 :name=:value 未被使用：:file 自行设定了该值（当前为 :now）。',
+                'both' => '.env 中同时有 :used 和 :name：使用的是 :used（:now），:name=:value 未被使用。',
+                'cached' => '.env 中的 :name=:value 与已缓存的配置（:now）不同。请再次运行 php artisan config:cache。',
+                'differs' => '.env 中为 :name=:value，但实际使用的是 :now。',
+            ],
             'queue' => [
                 'label' => '队列（邮件等后台处理）',
                 'explain' => '队列为 sync 时，邮件等在请求处理中发送，界面需要等待发送完成。',

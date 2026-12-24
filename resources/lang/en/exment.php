@@ -1338,6 +1338,16 @@ return [
                 'extension_yes' => 'yes',
                 'extension_no' => 'no',
             ],
+            'env_names' => [
+                'label' => 'Names in .env (lines not used)',
+                'explain' => 'A line of .env has no effect when the configuration of the site does not read its name. Since Laravel 11, CACHE_DRIVER is CACHE_STORE and BROADCAST_DRIVER is BROADCAST_CONNECTION. QUEUE_DRIVER, FILESYSTEM_DRIVER and MAIL_DRIVER are no longer read since 7.x.',
+                'warning' => '.env has lines that are not used.',
+                'not_read' => ':name=:value in .env is not used: :file reads :reads (now :now).',
+                'set_by_config' => ':name=:value in .env is not used: :file sets the value itself (now :now).',
+                'both' => '.env has both :used and :name: :used is used (:now), :name=:value is not.',
+                'cached' => ':name=:value in .env differs from the cached configuration (:now). Run php artisan config:cache again.',
+                'differs' => ':name=:value in .env, but :now is used.',
+            ],
             'queue' => [
                 'label' => 'Queue (mails and other background work)',
                 'explain' => 'With the sync queue, mails are sent inside the request and the screen waits until they are sent.',

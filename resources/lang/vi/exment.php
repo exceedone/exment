@@ -1317,6 +1317,16 @@ return [
                 'extension_yes' => 'có',
                 'extension_no' => 'không',
             ],
+            'env_names' => [
+                'label' => 'Tên trong .env (các dòng không được dùng)',
+                'explain' => 'Một dòng trong .env không có tác dụng khi cấu hình của trang không đọc tên đó. Từ Laravel 11, CACHE_DRIVER là CACHE_STORE và BROADCAST_DRIVER là BROADCAST_CONNECTION. QUEUE_DRIVER, FILESYSTEM_DRIVER và MAIL_DRIVER không còn được đọc từ 7.x.',
+                'warning' => '.env có các dòng không được dùng.',
+                'not_read' => ':name=:value trong .env không được dùng: :file đọc :reads (hiện tại :now).',
+                'set_by_config' => ':name=:value trong .env không được dùng: :file tự đặt giá trị (hiện tại :now).',
+                'both' => '.env có cả :used và :name: :used được dùng (:now), :name=:value thì không.',
+                'cached' => ':name=:value trong .env khác với cấu hình đã lưu bộ nhớ đệm (:now). Hãy chạy lại php artisan config:cache.',
+                'differs' => '.env có :name=:value, nhưng giá trị đang dùng là :now.',
+            ],
             'queue' => [
                 'label' => 'Hàng đợi (email và các xử lý nền khác)',
                 'explain' => 'Khi hàng đợi là sync, email được gửi ngay trong quá trình xử lý yêu cầu nên màn hình phải chờ đến khi gửi xong.',

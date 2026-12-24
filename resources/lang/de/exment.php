@@ -1317,6 +1317,16 @@ return [
                 'extension_yes' => 'ja',
                 'extension_no' => 'nein',
             ],
+            'env_names' => [
+                'label' => 'Namen in .env (nicht verwendete Zeilen)',
+                'explain' => 'Eine Zeile in .env wirkt nicht, wenn die Konfiguration der Seite ihren Namen nicht liest. Seit Laravel 11 heißt CACHE_DRIVER CACHE_STORE und BROADCAST_DRIVER BROADCAST_CONNECTION. QUEUE_DRIVER, FILESYSTEM_DRIVER und MAIL_DRIVER werden seit 7.x nicht mehr gelesen.',
+                'warning' => '.env enthält Zeilen, die nicht verwendet werden.',
+                'not_read' => ':name=:value in .env wird nicht verwendet: :file liest :reads (jetzt :now).',
+                'set_by_config' => ':name=:value in .env wird nicht verwendet: :file legt den Wert selbst fest (jetzt :now).',
+                'both' => '.env enthält :used und :name: verwendet wird :used (:now), :name=:value nicht.',
+                'cached' => ':name=:value in .env weicht von der zwischengespeicherten Konfiguration (:now) ab. Führen Sie php artisan config:cache erneut aus.',
+                'differs' => ':name=:value in .env, verwendet wird jedoch :now.',
+            ],
             'queue' => [
                 'label' => 'Warteschlange (E-Mails und andere Hintergrundverarbeitung)',
                 'explain' => 'Mit der sync-Warteschlange werden E-Mails innerhalb der Anfrage gesendet, und die Oberfläche wartet, bis sie gesendet sind.',

@@ -1338,6 +1338,16 @@ return [
                 'extension_yes' => 'あり',
                 'extension_no' => 'なし',
             ],
+            'env_names' => [
+                'label' => '.env の名前（使われていない行）',
+                'explain' => '.env に書いた名前を、サイトの config が読んでいないと、その行は効きません。Laravel 11 から CACHE_DRIVER は CACHE_STORE に、BROADCAST_DRIVER は BROADCAST_CONNECTION になりました。QUEUE_DRIVER・FILESYSTEM_DRIVER・MAIL_DRIVER は、7.x からもう読まれていません。',
+                'warning' => '.env に、使われていない行があります。',
+                'not_read' => '.env の :name=:value は使われていません。:file は :reads を読みます（いまは :now）。',
+                'set_by_config' => '.env の :name=:value は使われていません。:file が値を決めています（いまは :now）。',
+                'both' => '.env に :used と :name の両方があります。使われているのは :used（:now）で、:name=:value は使われていません。',
+                'cached' => '.env の :name=:value が、キャッシュされた設定（:now）とちがいます。php artisan config:cache をもう一度実行してください。',
+                'differs' => '.env の :name=:value に対して、使われているのは :now です。',
+            ],
             'queue' => [
                 'label' => 'キュー（メールなどのバックグラウンド処理）',
                 'explain' => 'キューが sync の場合は、メールの送信などを画面の処理の中で行うため、完了するまで画面が待たされます。',
