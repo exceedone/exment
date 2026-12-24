@@ -138,7 +138,7 @@ class CachedObjectWarningTest extends FeatureTestBase
         $written = 0;
         foreach ([1, 2] as $round) {
             foreach (['', 'system', 'table', "column/$name", "form/$name", "view/$name", "data/$name", "data/$name/$id", "data/$name/$id/edit", "data/$name/create", 'loginuser', 'plugin', 'role_group',
-                'workflow', 'notify', 'api_setting', 'template', 'auth/menu', 'dashboard', 'notify_navbar', 'operation_log', 'search?query=test'] as $page) {
+                'workflow', 'notify', 'api_setting', 'template', 'auth/menu', 'dashboard', 'notify_navbar', 'auth/logs', 'search?query=test'] as $page) {
                 // a request of its own: what the one before kept in memory is gone
                 System::clearRequestSession();
                 $this->be($user, 'admin');
