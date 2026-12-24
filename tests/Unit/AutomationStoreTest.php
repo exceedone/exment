@@ -123,6 +123,37 @@ class AutomationStoreTest extends UnitTestBase
         $this->assertNull(AutomationRun::find($recent->id));
     }
 
+    /** @return array<int, int> the ids of records made so many days ago */
+    protected function oldRuns(int ...$days): array
+    {
+        $flow = $this->flow(true);
+        return array_map(function ($day) use ($flow) {
+            $run = AutomationRun::create(['flow_id' => $flow->id, 'status' => 'success', 'actions' => '[]']);
+            \DB::table('automation_runs')->where('id', $run->id)->update(['created_at' => now()->subDays($day)]);
+            return intval($run->id);
+        }, array_values($days));
+    }
+
+    public function testTheNightlyJobRemovesTheOldRecords(): void
+    {
+        [$old, $recent] = $this->oldRuns(91, 89);
+        $this->assertSame(0, \Artisan::call('exment:log-maintenance'));
+        $this->assertNull(AutomationRun::find($old));
+        $this->assertNotNull(AutomationRun::find($recent));
+    }
+
+    public function testNoMoreThanTheLimitAreRemovedInOneRunTheOldestFirst(): void
+    {
+        // only the records of this test (in its transaction)
+        AutomationRun::query()->delete();
+        [$last, , , $recent] = $this->oldRuns(95, 200, 150, 10);
+        $this->assertSame(2, AutomationRun::purge(2));
+        $this->assertSame([$last, $recent], AutomationRun::query()->orderBy('id')->pluck('id')->all());
+        $this->assertSame(1, AutomationRun::purge(2), 'the rest in the next run');
+        $this->assertSame([$recent], AutomationRun::query()->pluck('id')->all());
+        $this->assertSame(0, AutomationRun::purge(2));
+    }
+
     /** @return array<string, mixed> */
     protected function definition(string $name): array
     {
