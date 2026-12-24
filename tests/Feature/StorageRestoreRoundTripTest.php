@@ -240,6 +240,93 @@ class StorageRestoreRoundTripTest extends FeatureTestBase
         $this->stepBackToJson(CustomTable::getEloquent($name));
     }
 
+    /**
+     * A table without the JSON copy (the default of 8.0), with columns made by an earlier 8.0 version (varchar, an index
+     * column) and by this one (mediumtext, the column a long text is sorted by): the restore brings back every value, the
+     * columns as they were, and the lists.
+     */
+    public function testATableWithoutTheJsonCopyComesBack(): void
+    {
+        config(['queue.default' => 'sync', 'exment.storage_new_table_mode' => 'column', 'exment.storage_physical_only' => true]);
+        $name = 'hyb_rso_' . substr(md5((string)microtime(true)), 0, 8);
+        $choices = ['select_item' => "完了\n作業中\nDone"];
+        $imported = [];
+        foreach ([['old_choice', ColumnType::SELECT, $choices], ['old_searched', ColumnType::SELECT, $choices + ['index_enabled' => '1']]] as [$column, $type, $options]) {
+            $imported[] = ['column_name' => $column, 'column_view_name' => $column, 'column_type' => $type, 'options' => $options];
+        }
+        config(['exment.storage_unsearched_as_text' => false, 'exment.storage_no_index_column' => false]);
+        (new \Exceedone\Exment\Services\TemplateImportExport\TemplateImporter())->setStorageMode(\Exceedone\Exment\Enums\StorageMode::PHYSICAL)->import(['custom_tables' => [[
+            'table_name' => $name, 'table_view_name' => $name, 'description' => '', 'options' => ['search_enabled' => 1, 'all_user_editable_flg' => '1'], 'custom_columns' => $imported,
+        ]]]);
+        config(['exment.storage_unsearched_as_text' => true, 'exment.storage_no_index_column' => true]);
+        $fresh = function () use ($name): CustomTable {
+            System::clearCache();
+            System::clearRequestSession();
+            $table = CustomTable::getEloquent($name);
+            $this->assertInstanceOf(CustomTable::class, $table);
+            return $table;
+        };
+        foreach ([['title', ColumnType::TEXT, ['index_enabled' => '1']], ['choice', ColumnType::SELECT, $choices], ['searched', ColumnType::SELECT, $choices + ['index_enabled' => '1']],
+            ['amount', ColumnType::DECIMAL, ['decimal_digit' => '2']], ['day', ColumnType::DATE, ['index_enabled' => '1']], ['several', ColumnType::SELECT, $choices + ['multiple_enabled' => '1']]] as [$column, $type, $options]) {
+            CustomColumn::create(['custom_table_id' => $fresh()->id, 'column_name' => $column, 'column_view_name' => $column, 'column_type' => $type, 'options' => $options]);
+        }
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($fresh())->state());
+        $rows = [['b 会議😀', '完了', '12.50', '2026-01-02', ['完了', 'Done']], ['a', 'Done', '-0.10', '2025-12-31', ['作業中']], [null, null, null, null, null], ['c' . str_repeat('長', 300), '作業中', '0.00', '2026-01-03', null]];
+        foreach ($rows as [$title, $choice, $amount, $day, $several]) {
+            $fresh()->getValueModel()->setValue(['title' => $title, 'old_choice' => $choice, 'old_searched' => $choice, 'choice' => $choice, 'searched' => $choice, 'amount' => $amount, 'day' => $day, 'several' => $several])->save();
+        }
+        $names = ['title', 'old_choice', 'old_searched', 'choice', 'searched', 'amount', 'day', 'several'];
+        $state = function () use ($fresh, $names): array {
+            $table = $fresh();
+            $db = getDBTableName($table);
+            $out = ['columns' => [], 'indexes' => [], 'records' => $table->getValueModel()->query()->orderBy('id')->get()->map(fn ($record) => array_map(fn ($name) => $record->getValue($name, \Exceedone\Exment\Enums\ValueType::PURE_VALUE), $names))->all()];
+            foreach (DB::connection()->getSchemaBuilder()->getColumns($db) as $c) {
+                $out['columns'][$c['name']] = [$c['type'], $c['collation'], $c['nullable'], $c['generation']['expression'] ?? null];
+            }
+            foreach (DB::connection()->getSchemaBuilder()->getIndexes($db) as $i) {
+                $out['indexes'][$i['name']] = $i['columns'];
+            }
+            ksort($out['indexes']);
+            foreach (['title', 'choice', 'old_searched', 'day'] as $column) {
+                $item = CustomColumn::getEloquent($column, $table)->column_item;
+                // @phpstan-ignore-next-line (the key of the sort is no literal)
+                $out["sorted by $column"] = $table->getValueQuery()->orderByRaw($item->getSortWrapTableColumn() . ' desc')->orderBy('id')->pluck('id')->all();
+            }
+            $out['found'] = $table->getValueQuery()->where(CustomColumn::getEloquent('choice', $table)->getQueryKey(), 'Done')->pluck('id')->all();
+            return $out;
+        };
+        $before = $state();
+        $this->assertCount(4, $before['records']);
+        $this->assertCount(1, $before['found']);
+        $file = $this->backupNow();
+
+        // a value, a record and a column changed after the backup
+        $first = $fresh()->getValueModel()->query()->orderBy('id')->first();
+        $first->setValue(['title' => 'changed', 'choice' => 'Done'])->save();
+        $fresh()->getValueModel()->setValue(['title' => 'later'])->save();
+        CustomColumn::create(['custom_table_id' => $fresh()->id, 'column_name' => 'later', 'column_view_name' => 'later', 'column_type' => ColumnType::TEXT]);
+
+        $code = \Artisan::call('exment:restore', ['file' => $file, '--yes' => true]);
+        $output = \Artisan::output();
+        $table = $fresh();
+        $this->assertSame(0, $code, $output . ' | ' . $this->lastRestoreMessage());
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        // the restore ends with exment:update: the empty index column of the earlier version is taken away
+        $needless = PhysicalNaming::virtualColumn(CustomColumn::getEloquent('old_searched', $table));
+        $this->assertArrayHasKey($needless, $before['columns']);
+        unset($before['columns'][$needless], $before['indexes']["index_$needless"]);
+        $this->assertEquals($before, $state());
+
+        // written and extended after the restore
+        CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'after', 'column_view_name' => 'after', 'column_type' => ColumnType::SELECT, 'options' => $choices]);
+        $fresh()->getValueModel()->setValue(['title' => 'new', 'after' => '完了'])->save();
+        $last = $fresh()->getValueModel()->query()->orderByDesc('id')->first();
+        $this->assertSame(['new', '完了'], [$last->getValue('title'), $last->getValue('after')]);
+
+        // none is left for setUp() of the next test
+        $fresh()->delete();
+    }
+
     private function lastRestoreMessage(): string
     {
         $run = \Exceedone\Exment\Model\BackupRun::where('kind', \Exceedone\Exment\Model\BackupRun::KIND_RESTORE)->orderByDesc('id')->first();

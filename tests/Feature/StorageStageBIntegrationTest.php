@@ -811,7 +811,7 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $runId = $cleanup->startConfirmed($table, 'hyb_stageb_clean');
         $this->refused(function () use ($transitions, $table) {
             $transitions->startDualWrite($table);
-        }, 'staging cleanup');
+        }, strval(exmtrans('storage_conversion.message_cleanup_running')));
         $cleanup->step($table, $runId, 2); // interrupted after one batch
         $this->assertGreaterThan(0, DB::table($db)->whereNotNull($num)->count());
         $this->runJob($table, StorageConversionJob::OP_CLEANUP); // resumed by the queue job

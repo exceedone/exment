@@ -248,6 +248,8 @@ class StorageLeftIndexTest extends FeatureTestBase
         DB::statement("alter table `$db` add index `$index` (deleted_at, id)");
         $done = IndexesOfColumns::dropLeftOnUpdate();
         $this->assertGreaterThanOrEqual(7, $done['dropped']);
+        $this->assertCount($done['dropped'], $done['names']);
+        $this->assertMatchesRegularExpression('/^hyb_\w+\.index_(pcol|column)_\w+$/m', implode("\n", $done['names']));
         foreach ($made as [$table, $gone, $numeric]) {
             $this->assertSame([], $this->indexes($table)[1]);
             $this->assertCount(3, array_intersect($mine, $has($table)));
@@ -285,7 +287,7 @@ class StorageLeftIndexTest extends FeatureTestBase
         DB::listen(function ($query) use (&$statements) {
             $statements += stripos($query->sql, 'alter table') !== false || stripos($query->sql, 'create index') !== false ? 1 : 0;
         });
-        $this->assertSame(['dropped' => 0, 'tables' => []], IndexesOfColumns::dropLeftOnUpdate());
+        $this->assertSame(['dropped' => 0, 'names' => [], 'tables' => []], IndexesOfColumns::dropLeftOnUpdate());
         $this->assertSame(0, $statements);
     }
 

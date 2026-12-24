@@ -184,6 +184,7 @@ final class LateRows
             return 0;
         }
         $end = microtime(true) + $seconds;
+        static::$busy = [];
         $repaired = 0;
         foreach (static::entries() as $id => $entry) {
             if (!static::isDue($entry)) {
@@ -244,11 +245,32 @@ final class LateRows
         return [StorageState::CLEANING, StorageState::CLEANED, StorageState::REHYDRATING, StorageState::PHYSICAL_READ, StorageState::DUALWRITE, StorageState::PROVISIONED];
     }
 
+    /** @var array<int, int> the tables lookDue() left, because another run has them */
+    private static $busy = [];
+
+    /**
+     * The tables the last look of this process did not look at: another run is looking at them, or was stopped in the middle
+     * (its lock stays for lockSeconds()).
+     *
+     * @return array<int, int>
+     */
+    public static function busy(): array
+    {
+        return static::$busy;
+    }
+
+    /** How long a look of $seconds holds a table: a run that was killed frees it after this time. */
+    public static function lockSeconds(float $seconds): int
+    {
+        return intval(max(120, min(3600, $seconds + 120)));
+    }
+
     private static function lookAt(int $id, float $end, bool $shortWait): int
     {
         // one at a time: another request that looks at the same table would find the same rows
-        $lock = Cache::lock("exment_storage_late_rows_$id", intval(max(120, min(3600, $end - microtime(true) + 120))));
+        $lock = Cache::lock("exment_storage_late_rows_$id", static::lockSeconds($end - microtime(true)));
         if (!$lock->get()) {
+            static::$busy[] = $id;
             return 0;
         }
         $restore = null;

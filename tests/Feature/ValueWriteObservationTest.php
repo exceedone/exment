@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\ValueWriteObservation;
 use Exceedone\Exment\Model\ValueWriteObserver;
+use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -183,6 +184,14 @@ class ValueWriteObservationTest extends FeatureTestBase
         $saves = count(array_filter($rec->seen, function ($s) use ($db) {
             return $s['db'] === $db;
         }));
+        if (ShadowlessQuery::appliesTo($table)) {
+            // the typed column has the text of the number already, and it is what is searched and filtered: the save has nothing to
+            // write (a number and its text are the same value there, CustomValue::isLoadedValue)
+            $this->assertSame(array_fill(0, $saves, 'obs'), $this->sequence($rec, $db));
+            $pcol = PhysicalNaming::stagingColumn(CustomColumn::getEloquent('select_table', $table));
+            $this->assertSame('5', \DB::table($db)->where('id', $id)->value($pcol));
+            return;
+        }
         $this->assertSame(array_merge(...array_fill(0, $saves, ['obs', 'write'])), $this->sequence($rec, $db), 'each told before its UPDATE');
         $this->assertSame('5', $this->stored($table, $id)['select_table']);
     }

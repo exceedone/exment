@@ -156,8 +156,31 @@ final class SchemaColumns
     }
 
     /**
-     * The generated columns of a table made from a typed column of the storage (pcol_<suuid>), not from the JSON
-     * (PhysicalTextSearch::sortsRight), kept as listing() is. Default connection only.
+     * The mediumtext columns of a table, kept as listing() is. Default connection only.
+     *
+     * @return array<int, string>
+     */
+    public static function mediumtexts(string $table): array
+    {
+        $key = sprintf(Define::SYSTEM_KEY_SESSION_DATABASE_COLUMN_NAMES_IN_TABLE, 'mediumtexts:' . $table);
+        return static::kept($key, 'mediumtexts:' . $table, null, function () use ($table) {
+            $columns = static::columnsOf($table);
+            if (static::knownOrNull($columns, $table) === null) {
+                return null;
+            }
+            $out = [];
+            foreach ($columns as $c) {
+                if (strtolower($c['type_name']) === 'mediumtext') {
+                    $out[] = strval($c['name']);
+                }
+            }
+            return $out;
+        });
+    }
+
+    /**
+     * The generated columns of a table made from a typed column of the storage (pcol_<suuid>), not from the JSON, kept as
+     * listing() is. Default connection only.
      *
      * @return array<int, string>
      */

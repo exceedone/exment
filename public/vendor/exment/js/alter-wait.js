@@ -1,6 +1,6 @@
 /**
  * A new column of a large table on MariaDB: the others wait with their saves (Services\\Storage\\AlterWaitNotice). The page
- * has the notice (#exment-alter-wait), and the form is sent only after the question. The words are read from the page when
+ * has the notice (#exment-alter-wait; #exment-alter-wait-search for the search index of a long text), and the form is sent only after the question. The words are read from the page when
  * it asks: with pjax the next table is another page in the same window.
  */
 (function($) {
@@ -12,18 +12,34 @@
     }
     window.exmentAlterWait = true;
 
-    // a column of several values stays in the JSON: no typed column is made, nobody waits
-    function staysInJson(form) {
+    // the last value of a field: a switch is a hidden field and a checkbox
+    function valueOf(form, name) {
         var values = $(form).serializeArray().filter(function(field) {
-            return field.name === 'options[multiple_enabled]';
+            return field.name === name;
         });
-        return values.length > 0 && values[values.length - 1].value === '1';
+        return values.length > 0 ? values[values.length - 1].value : null;
+    }
+
+    // the notice the form is to be asked with, or null
+    function noticeOf(form) {
+        // a column of several values stays in the JSON: no typed column is made, nobody waits
+        if (valueOf(form, 'options[multiple_enabled]') === '1') {
+            return null;
+        }
+        var all = document.getElementById('exment-alter-wait');
+        if (all && form.querySelector('[name="column_name"]')) {
+            return all;
+        }
+        // the search index of a long text
+        var search = document.getElementById('exment-alter-wait-search');
+        var types = search ? search.getAttribute('data-types').split(' ') : [];
+        return valueOf(form, 'options[index_enabled]') === '1' && types.indexOf(valueOf(form, 'column_type')) >= 0 ? search : null;
     }
 
     document.addEventListener('submit', function(event) {
         var form = event.target;
-        var notice = document.getElementById('exment-alter-wait');
-        if (!notice || !form.querySelector('[name="column_name"]') || staysInJson(form)) {
+        var notice = noticeOf(form);
+        if (!notice) {
             return;
         }
         if (form.exmentAlterWaitAsked) {

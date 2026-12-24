@@ -83,7 +83,7 @@ class StorageVerifier extends StorageRunner
 
     protected function processRows(CustomTable $table, $rows, array &$counts, bool $retry): array
     {
-        DualWriter::assertColumnsExist(getDBTableName($table), array_keys(Projection::of($table, null)->typed()));
+        DualWriter::assertColumnsExist(getDBTableName($table), array_keys(Projection::of($table, null)->typed()), false);
         $typedColumns = $this->typedColumns($table);
         $outcomes = [];
         foreach ($rows as $row) {

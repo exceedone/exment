@@ -93,6 +93,34 @@ final class PhysicalColumnType
         return self::MAP[(string)$column->column_type] ?? null;
     }
 
+    /** @return array<int, string> the column types that are a long text (mediumtext) whatever their options */
+    public static function longTextTypes(): array
+    {
+        return array_keys(self::MAP, self::MEDIUMTEXT, true);
+    }
+
+    /**
+     * The type a typed column is CREATED with. A choice, an e-mail, an automatic number, a file ... without the search
+     * index is a mediumtext: 12 bytes of the row, not 1,022 (varchar 255) or 3,074 (varchar 768) of the 65,535 that a row
+     * may have. With the search index it stays a varchar (its index holds the whole value). The live type of a column is
+     * the record of it: both types are the same column for every reader and writer (matches()), and turning the search
+     * index on or off later does not change it. $always: with the search index too (PhysicalSchemaManager::plan).
+     */
+    public static function creationType(CustomColumn $column, bool $always = false): ?string
+    {
+        $type = self::of($column);
+        if (in_array($type, [self::VARCHAR255, self::VARCHAR768], true) && ($always || !boolval($column->index_enabled)) && self::unsearchedAsText()) {
+            return self::MEDIUMTEXT;
+        }
+        return $type;
+    }
+
+    /** Whether creationType() makes a mediumtext (MySQL / MariaDB). */
+    public static function unsearchedAsText(): bool
+    {
+        return boolval(config('exment.storage_unsearched_as_text', true)) && PhysicalTextSearch::enabled();
+    }
+
     /**
      * Whether a single-valued column without a physical type keeps its value in the JSON `value` of a table in typed
      * columns, as a multi-valued column does: a column type of a plugin (PluginColumnTypes, `plugin_*`), whose values
@@ -204,6 +232,11 @@ final class PhysicalColumnType
      */
     public static function matches(string $type, array $schemaColumn, string $driverFamily): bool
     {
+        // a varchar type may be a mediumtext (creationType)
+        if (in_array($type, [self::VARCHAR255, self::VARCHAR768], true) && $driverFamily !== 'sqlsrv'
+            && strtolower((string)($schemaColumn['type_name'] ?? '')) === 'mediumtext') {
+            return true;
+        }
         [$typeName, $param] = self::SPEC[$type][$driverFamily === 'sqlsrv' ? 'sqlsrv' : 'mysql'];
         if (strtolower((string)($schemaColumn['type_name'] ?? '')) !== $typeName) {
             return false;

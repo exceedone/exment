@@ -33,14 +33,16 @@ use Illuminate\Support\Facades\Schema;
  *
  * A table without the JSON copy (cleaned: a new table physical only, the default of 8.0) gets the indexes of the typed
  * columns of its search index (index_enabled), which the free word search reads (StorageAutoIndexer::ensureSearchIndex;
- * a table made before 8.0.0 had none). --all: every table reading the typed columns.
+ * a table made before 8.0.0 had none), and loses the empty index columns an older version made. --make-room: its varchar
+ * columns without the search index become mediumtext too (PhysicalSchemaManager::typedColumnsAsText); a table with up to
+ * 100,000 records does so by itself when a column is added that does not fit. --all: every table reading the typed columns.
  */
 class StorageReindexCommand extends Command
 {
     /**
      * @var string
      */
-    protected $signature = 'exment:storage-reindex {table? : table name or id of a table reading the typed columns} {--all : every table reading the typed columns} {--dry-run : only show what would be done}';
+    protected $signature = 'exment:storage-reindex {table? : table name or id of a table reading the typed columns} {--all : every table reading the typed columns} {--make-room : a table without the JSON copy whose row is full: its columns without the search index take less of it (copies the table, writes wait: about 100 seconds for 1,000,000 records). Best run when nobody uses the table, or during maintenance.} {--dry-run : only show what would be done}';
 
     /**
      * @var string
@@ -73,6 +75,25 @@ class StorageReindexCommand extends Command
         return $this->handleTable($table);
     }
 
+    /** The empty index columns away, and with --make-room the varchar columns without the search index as mediumtext. */
+    private function makeRoom(CustomTable $table): bool
+    {
+        $schema = app(PhysicalSchemaManager::class);
+        try {
+            if ($schema->dropNeedlessIndexColumns($table)) {
+                $this->line('  the empty index columns: dropped');
+            }
+            $schema->makeSortColumnsAtOnce($table);
+            if (boolval($this->option('make-room'))) {
+                $this->line('  the columns without the search index: ' . ($schema->typedColumnsAsText($table, false) ? 'changed to mediumtext' : 'nothing to change'));
+            }
+        } catch (StorageConversionException $e) {
+            $this->line('  failed: ' . $e->reason());
+            return false;
+        }
+        return true;
+    }
+
     /**
      * One table: a table without the JSON copy (cleaned) gets the indexes of the typed columns of its search index
      * (StorageAutoIndexer::ensureSearchIndexes; the index jobs serve only a table with the copy); a table with the copy
@@ -93,7 +114,8 @@ class StorageReindexCommand extends Command
         if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
             $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");
             $indexer = app(StorageAutoIndexer::class);
-            $failed = false;
+            // on the way back to JSON (rehydrating) the index columns are the ones of the JSON again: left alone
+            $failed = $state === StorageState::CLEANED && !boolval($this->option('dry-run')) && !$this->makeRoom($table);
             foreach ($table->custom_columns()->get() as $column) {
                 /** @var \Exceedone\Exment\Model\CustomColumn $column */
                 if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {

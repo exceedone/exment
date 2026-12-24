@@ -162,7 +162,7 @@ class StorageAutoIndexer
         $columnsPresent = [];
         if ($schema->hasTable($db_table_name)) {
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
         }
         $secondary = array_values(array_filter($indexes, function ($i) {
@@ -235,7 +235,7 @@ class StorageAutoIndexer
      *
      * @param array<int, string> $usedBy what the views of the table use the column for (columnsUsedByViews())
      * @param array<string, array<int, string>> $leading column => the indexes whose first column it is
-     * @param array<string, bool> $columnsPresent the columns of the table
+     * @param array<string, string> $columnsPresent the columns of the table => their type
      * @return array<string, mixed>|null
      */
     private static function candidateOf(CustomColumn $column, array $usedBy, array $leading, array $columnsPresent, int $keyMax): ?array
@@ -264,8 +264,10 @@ class StorageAutoIndexer
             if (PhysicalTextSearch::isTextType($type)) {
                 // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
                 // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
-                $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
-                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
+                // (a varchar type made without the search index is a mediumtext: PhysicalColumnType::creationType)
+                $isText = $type === PhysicalColumnType::MEDIUMTEXT || ($columnsPresent[PhysicalNaming::stagingColumn($column)] ?? '') === 'mediumtext';
+                $entry['prefix'] = $isText ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
+                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768 && !$isText;
             }
             $pcol = PhysicalNaming::stagingColumn($column);
             $entry['staging_column'] = $pcol;
@@ -423,7 +425,7 @@ class StorageAutoIndexer
     /**
      * exment:update: the tables without the JSON copy made by a version whose long texts have no column to sort by. The ones
      * with few records get them now, the others are told (exment:storage-reindex makes them; until then a list sorted by
-     * such a column reads every record, with the same order).
+     * such a column reads every record, in the same order but for emoji and texts equal in their first 256 characters).
      *
      * @return array<int, string> the names of the tables left
      */
@@ -434,7 +436,7 @@ class StorageAutoIndexer
             return $left;
         }
         foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
-            if ($this->sortColumnsMissing($table) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
+            if (($this->sortColumnsMissing($table) || $this->sortColumnsVirtual($table)) && !DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists()) {
                 $this->ensureSearchIndexes($table);
             }
             if ($this->sortColumnsMissing($table)) {
@@ -445,6 +447,64 @@ class StorageAutoIndexer
         return $left;
     }
 
+    /** @return array<int, string> the names of the searched long texts that have no sort column because a full record has no room for it */
+    private function withoutRoomForSortColumn(CustomTable $table): array
+    {
+        if (!PhysicalTextSearch::sortColumnStored() || TableStorage::fresh($table)->state() !== StorageState::CLEANED) {
+            return [];
+        }
+        $schema = app(PhysicalSchemaManager::class);
+        $made = \Exceedone\Exment\Services\SchemaColumns::generatedFromTyped(getDBTableName($table));
+        $out = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var CustomColumn $column */
+            if (PhysicalTextSearch::sortsByIndexColumn($column) && !in_array(PhysicalNaming::virtualColumn($column), $made, true) && !$schema->hasRoomForSortColumn($table, $column)) {
+                $out[] = strval($column->column_name);
+            }
+        }
+        return $out;
+    }
+
+    /** Whether a sort column of the table is virtual where it is stored now (PhysicalTextSearch::sortColumnStored()). */
+    private function sortColumnsVirtual(CustomTable $table): bool
+    {
+        if (!PhysicalTextSearch::sortColumnStored()) {
+            return false;
+        }
+        foreach (DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table)) as $c) {
+            if (PhysicalSchemaManager::isVirtualGenerated($c) && PhysicalTextSearch::sortsRight(strval($c['generation']['expression'] ?? ''))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * exment:update: the empty index columns of the tables without the JSON copy made by an older version are taken away
+     * (PhysicalSchemaManager::dropNeedlessIndexColumns): room for more columns in the row. Virtual columns: the records are
+     * not copied. A table in use now is left for the next update; nothing depends on it.
+     *
+     * @return array<int, string> the names of the tables changed
+     */
+    public function dropNeedlessIndexColumnsOnUpdate(): array
+    {
+        $changed = [];
+        if (!TableStorage::installed()) {
+            return $changed;
+        }
+        $schema = app(PhysicalSchemaManager::class);
+        foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
+            try {
+                if ($schema->dropNeedlessIndexColumns($table)) {
+                    $changed[] = strval($table->table_name);
+                }
+            } catch (\Throwable $e) {
+                Log::info("storage: the empty index columns of table {$table->id} were left (" . $e->getMessage() . ')');
+            }
+        }
+        return $changed;
+    }
+
     /** Whether a long text of a table without the JSON copy has no column to sort by, or one without its index. */
     private function sortColumnsMissing(CustomTable $table): bool
     {
@@ -453,7 +513,7 @@ class StorageAutoIndexer
         foreach ($table->custom_columns()->get() as $column) {
             /** @var CustomColumn $column */
             $name = PhysicalNaming::virtualColumn($column);
-            if (PhysicalTextSearch::sortsByIndexColumn($column)
+            if (PhysicalTextSearch::sortsByIndexColumn($column) && app(PhysicalSchemaManager::class)->hasRoomForSortColumn($table, $column)
                 && !(in_array($name, $made, true) && \Exceedone\Exment\Services\SchemaColumns::leadsIndex($db_table_name, $name))) {
                 return true;
             }
@@ -471,6 +531,7 @@ class StorageAutoIndexer
     public function ensureSearchIndexes(CustomTable $table): array
     {
         $out = [];
+        app(PhysicalSchemaManager::class)->makeSortColumnsAtOnce($table);
         // read now: a table just made has columns its cached list may not have yet
         foreach ($table->custom_columns()->get() as $column) {
             /** @var \Exceedone\Exment\Model\CustomColumn $column */
@@ -478,6 +539,11 @@ class StorageAutoIndexer
                 continue;
             }
             $out[(string)$column->column_name] = $this->ensureSearchIndex($table, $column);
+        }
+        $without = $this->withoutRoomForSortColumn($table);
+        if (count($without) > 0) {
+            Log::info("storage: table {$table->id} has no room in a full record for the sort columns of " . implode(', ', $without)
+                . ': a list sorted by one of them reads every record, in the same order except emoji and texts whose first 256 characters are equal');
         }
         return $out;
     }
@@ -521,7 +587,7 @@ class StorageAutoIndexer
             $indexes = $schema->getIndexes($db_table_name);
             $columnsPresent = [];
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
             $leading = [];
             $secondary = 0;
@@ -933,7 +999,7 @@ class StorageAutoIndexer
      *  'off'                - exment.storage_auto_index_low_cardinality = off (indexes as before)
      *
      * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
-     * @param array<string, bool> $columnsPresent
+     * @param array<string, string> $columnsPresent
      * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>, has: array<int, string>}>
      */
     private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
@@ -995,7 +1061,7 @@ class StorageAutoIndexer
         }
         $present = [];
         foreach ($schema->getColumns($db_table_name) as $c) {
-            $present[(string)$c['name']] = true;
+            $present[(string)$c['name']] = strtolower($c['type_name']);
         }
         $grammar = DB::connection()->getQueryGrammar();
         $family = PhysicalSchemaManager::driverFamily();

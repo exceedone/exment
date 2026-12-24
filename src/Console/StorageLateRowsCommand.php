@@ -11,6 +11,9 @@ use Illuminate\Console\Command;
  * Looks for the rows a save wrote in the form of before a conversion, after the table was converted, and writes them in the
  * form of now (Services\Storage\LateRows). Exment does it by itself after a conversion; this command does it now, for every
  * table that was converted once or for the one named. --due (the schedule): only the tables whose time has come.
+ *
+ * Best run when few people work: who has such a record open while it is written is told on saving that somebody updated it,
+ * and saves again (what was entered stays on the screen; the data is right).
  */
 class StorageLateRowsCommand extends Command
 {
@@ -25,7 +28,7 @@ class StorageLateRowsCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Write the rows that were saved in the old form while a table was converted to typed columns in the new form (hybrid storage).';
+    protected $description = 'Write the rows that were saved in the old form while a table was converted to typed columns in the new form (hybrid storage). Best run when few people work: who has such a record open is told on saving that somebody updated it, and has to save again (what was entered stays on the screen).';
 
     public function handle(): int
     {
@@ -59,7 +62,12 @@ class StorageLateRowsCommand extends Command
                 }
             }
         }
-        if (LateRows::due()) {
+        $busy = array_filter(LateRows::busy(), fn ($id) => $only === null || (int)$only->id === $id);
+        foreach ($busy as $id) {
+            $minutes = intval(ceil(LateRows::lockSeconds($seconds) / 60));
+            $this->warn(strval(CustomTable::getEloquent($id)->table_name ?? $id) . ": not looked at: another run is working on it, or was stopped in the middle. Wait about {$minutes} minutes and run it again");
+        }
+        if (count($busy) === 0 && LateRows::due()) {
             $this->line('not all rows were reached: run it again');
         }
         return 0;

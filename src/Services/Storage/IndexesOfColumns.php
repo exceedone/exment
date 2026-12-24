@@ -92,19 +92,23 @@ final class IndexesOfColumns
      * could not make because of them (up to REMAKE_ON_UPDATE_ROWS records; the others are told). A table in use is left as
      * it is and tried again at the next update.
      *
-     * @return array{dropped: int, tables: array<int, string>} how many, and the names of the tables exment:storage-reindex is to be run for
+     * @return array{dropped: int, names: array<int, string>, tables: array<int, string>} how many, their names (table.index), and
+     *     the names of the tables exment:storage-reindex is to be run for
      */
     public static function dropLeftOnUpdate(): array
     {
-        $out = ['dropped' => 0, 'tables' => []];
+        $out = ['dropped' => 0, 'names' => [], 'tables' => []];
         foreach (static::tablesWithLeft() as $db_table_name) {
             try {
-                $dropped = count(static::dropLeft($db_table_name));
-                if ($dropped === 0) {
+                $dropped = static::dropLeft($db_table_name);
+                if (count($dropped) === 0) {
                     continue;
                 }
-                $out['dropped'] += $dropped;
+                $out['dropped'] += count($dropped);
                 $table = CustomTable::where('suuid', substr($db_table_name, strlen(self::VALUE_TABLE_PREFIX)))->first();
+                foreach ($dropped as $index) {
+                    $out['names'][] = ($table instanceof CustomTable ? strval($table->table_name) : $db_table_name) . '.' . $index;
+                }
                 if (!($table instanceof CustomTable) || !TableStorage::installed() || !TableStorage::fresh($table)->readsPhysical()) {
                     continue;
                 }

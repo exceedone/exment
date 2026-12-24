@@ -602,6 +602,25 @@ class StorageLateRowsTest extends FeatureTestBase
         }
     }
 
+    /** Another run has the table, or was killed and left its lock: the command says so, and how long to wait */
+    public function testTheCommandSaysThatAnotherRunHasTheTable(): void
+    {
+        config(['cache.default' => 'array']);
+        $table = $this->converted(StorageState::CLEANED);
+        $id = $this->lateJsonRow($table, ['code' => 'late']);
+        $lock = \Illuminate\Support\Facades\Cache::lock("exment_storage_late_rows_{$table->id}", 600);
+        $this->assertTrue($lock->get());
+        $minutes = intval(ceil(LateRows::lockSeconds(600.0) / 60));
+        $this->assertSame(0, \Artisan::call('exment:storage-late-rows', ['table' => $table->table_name]));
+        $output = \Artisan::output();
+        $this->assertStringContainsString("{$table->table_name}: not looked at", $output);
+        $this->assertStringContainsString("about $minutes minutes", $output);
+        $lock->release();
+        $this->assertSame(0, \Artisan::call('exment:storage-late-rows', ['table' => $table->table_name]));
+        $this->assertStringNotContainsString('not looked at', \Artisan::output());
+        $this->assertSame('late', $this->stored($table, $id)[$this->pcol($table, 'code')]);
+    }
+
     /** Only some columns differ: nothing is written; counted, told to the administrators once and on the page */
     public function testARowThatDiffersInSomeColumnsIsLeftAndTold(): void
     {

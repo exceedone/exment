@@ -74,7 +74,7 @@ class MySqlProcessor extends BaseMySqlProcessor
                 'column_name' => $result->field,
                 'type' => $result->type,
                 'nullable' => boolval($result->null),
-                'virtual' => strtoupper($result->extra) == 'VIRTUAL GENERATED',
+                'virtual' => in_array(strtoupper($result->extra), ['VIRTUAL GENERATED', 'STORED GENERATED'], true),
             ];
         })->toArray();
     }

@@ -81,9 +81,26 @@ class PhysicalSchemaManager
     // ------------------------------------------------------------------ plan
 
     /**
-     * Plan the staging columns of a table against the live schema. Reads only; no DDL.
+     * Plan the staging columns of a table against the live schema. Reads only; no DDL. When the row has no room for them,
+     * every varchar is planned as a mediumtext (12 bytes, PhysicalColumnType::creationType), also of a searched column: a
+     * table with many searched choices keeps its index columns while it has the JSON copy (2,306 bytes each), and is
+     * sorted by them (PhysicalTextSearch::sortKey).
      */
     public function plan(CustomTable $table): PhysicalSchemaPlan
+    {
+        $plan = $this->planAs($table, false);
+        $codes = array_column($plan->blockers(), 'code');
+        if (count(array_intersect($codes, ['row_size_exceeded', 'inrow_size_exceeded'])) > 0 && PhysicalColumnType::unsearchedAsText()) {
+            $asText = $this->planAs($table, true);
+            return count($asText->blockers()) < count($codes) ? $asText : $plan;
+        }
+        return $plan;
+    }
+
+    /** What a STORED sort column may take of the page of a record: 40 bytes of its text, and its share of the header. */
+    private const SORT_COLUMN_IN_ROW_BYTES = 41;
+
+    private function planAs(CustomTable $table, bool $allAsText): PhysicalSchemaPlan
     {
         $db_table_name = getDBTableName($table);
         $schema = DB::connection()->getSchemaBuilder();
@@ -113,6 +130,7 @@ class PhysicalSchemaManager
                 'column_name' => (string)$column->column_name,
                 'column_type' => (string)$column->column_type,
                 'physical_type' => $type,
+                'creation_type' => $type === null ? null : PhysicalColumnType::creationType($column, $allAsText),
                 'staging_column' => null,
                 'action' => null,
                 'virtual_column' => null,
@@ -169,9 +187,10 @@ class PhysicalSchemaManager
             $existing = $schemaColumns[$staging] ?? null;
             if ($existing === null) {
                 $entry['action'] = 'add';
-                $newRowBytes += PhysicalColumnType::rowBytes($type);
-                $newInRowBytes += PhysicalColumnType::inRowBytes($type);
-                $newSqlsrvFixed += PhysicalColumnType::sqlServerFixedBytes($type);
+                $creationType = (string)$entry['creation_type'];
+                $newRowBytes += PhysicalColumnType::rowBytes($creationType);
+                $newInRowBytes += PhysicalColumnType::inRowBytes($creationType);
+                $newSqlsrvFixed += PhysicalColumnType::sqlServerFixedBytes($creationType);
             } elseif (!empty($existing['generation'])) {
                 $entry['action'] = 'blocked';
                 $blockers[] = ['code' => 'staging_name_is_generated_column', 'column' => $column->column_name,
@@ -199,6 +218,22 @@ class PhysicalSchemaManager
         if ($valueOriginal['action'] === 'add') {
             $newRowBytes += 12;
             $newInRowBytes += 40;
+        }
+
+        // the columns the long texts are sorted by keep their text on MariaDB (PhysicalTextSearch::sortColumnStored()): they
+        // are made after the typed columns, or when the JSON copy goes, and a full record must have room for them too
+        if (PhysicalTextSearch::sortColumnStored() && count(array_filter($columns, fn ($c) => $c['action'] === 'add')) > 0) {
+            $longTexts = [];
+            foreach ($columns as $entry) {
+                $live = $schemaColumns[(string)$entry['staging_column']] ?? null;
+                $isLongText = $live === null ? $entry['creation_type'] === PhysicalColumnType::MEDIUMTEXT : strtolower($live['type_name']) === PhysicalColumnType::MEDIUMTEXT;
+                $made = $schemaColumns[strval($entry['virtual_column']['name'] ?? '')] ?? null;
+                if ($entry['staging_column'] !== null && $isLongText && ($made === null || static::isVirtualGenerated($made))) {
+                    $longTexts[] = (int)$entry['column_id'];
+                }
+            }
+            $newInRowBytes += self::SORT_COLUMN_IN_ROW_BYTES
+                * $table->custom_columns_cache->filter(fn ($column) => boolval($column->index_enabled) && in_array((int)$column->id, $longTexts, true))->count();
         }
 
         // staging columns that no current column owns (e.g. left by an earlier run): reported, kept
@@ -790,7 +825,7 @@ class PhysicalSchemaManager
                 $added[] = PhysicalNaming::VALUE_ORIGINAL;
             }
             foreach ($plan->toAdd() as $entry) {
-                $this->addStagingColumn($db_table_name, (string)$entry['staging_column'], (string)$entry['physical_type']);
+                $this->addStagingColumn($db_table_name, (string)$entry['staging_column'], (string)$entry['physical_type'], (string)$entry['creation_type']);
                 $added[] = (string)$entry['staging_column'];
             }
         } catch (\Illuminate\Database\QueryException $ex) {
@@ -829,7 +864,7 @@ class PhysicalSchemaManager
         $columns = [];
         foreach ($plan->toAdd() as $entry) {
             if ($this->liveColumn($db_table_name, (string)$entry['staging_column']) === null) {
-                $columns[(string)$entry['staging_column']] = (string)$entry['physical_type'];
+                $columns[(string)$entry['staging_column']] = (string)$entry['creation_type'];
             }
         }
         if (count($columns) + ($withOriginal ? 1 : 0) < 2) {
@@ -857,14 +892,14 @@ class PhysicalSchemaManager
      * Idempotent ADD COLUMN: re-checks the live schema; a concurrent add of the same column with
      * the expected type is accepted, anything else is an error (never altered or replaced).
      */
-    private function addStagingColumn(string $db_table_name, string $name, string $type): void
+    private function addStagingColumn(string $db_table_name, string $name, string $type, string $creationType): void
     {
         $schema = DB::connection()->getSchemaBuilder();
         if ($this->liveColumn($db_table_name, $name) === null) {
             try {
-                DdlLockTimeout::run(function () use ($schema, $db_table_name, $type, $name) {
-                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($type, $name, $db_table_name) {
-                        PhysicalColumnType::addTo($blueprint, $type, $name, PhysicalTextSearch::creationCollation($db_table_name, $name, $type));
+                DdlLockTimeout::run(function () use ($schema, $db_table_name, $creationType, $name) {
+                    $schema->table($db_table_name, function (Blueprint $blueprint) use ($creationType, $name, $db_table_name) {
+                        PhysicalColumnType::addTo($blueprint, $creationType, $name, PhysicalTextSearch::creationCollation($db_table_name, $name, $creationType));
                     });
                 });
             } catch (\Illuminate\Database\QueryException $ex) {
@@ -1067,7 +1102,14 @@ class PhysicalSchemaManager
         $name = PhysicalNaming::stagingColumn($column);
         try {
             $this->addValueOriginalColumn($db_table_name);
-            $this->addStagingColumn($db_table_name, $name, $type);
+            // with its sort column, made right after it (addIndexColumnDdl())
+            $creationType = (string)PhysicalColumnType::creationType($column);
+            $sorted = $creationType === PhysicalColumnType::MEDIUMTEXT && boolval($column->index_enabled) && PhysicalTextSearch::sortColumnStored()
+                && TableStorage::fresh($table)->state() === StorageState::CLEANED;
+            $this->refuseOverThePage($table, $name, PhysicalColumnType::inRowBytes($creationType) + ($sorted ? self::SORT_COLUMN_IN_ROW_BYTES : 0), (string)$column->column_name);
+            $this->withRoom($table, function () use ($db_table_name, $name, $type, $column) {
+                $this->addStagingColumn($db_table_name, $name, $type, (string)PhysicalColumnType::creationType($column));
+            });
         } catch (\Illuminate\Database\QueryException $ex) {
             $code = static::dbErrorCode($ex);
             if (DdlLockTimeout::isLockWait($ex)) {
@@ -1078,6 +1120,50 @@ class PhysicalSchemaManager
             $this->forgetColumnListing($db_table_name);
         }
         return $name;
+    }
+
+    /**
+     * MariaDB lets a table have more columns than a record can fill: a record has 8,126 bytes in its page, a text takes up to
+     * 40 of them, and a save with more is refused ("Row size too large", 1118) - after months, when a record is full. MySQL
+     * refuses the column. So the column is refused here too, as when many are made at once (checkLimits()).
+     *
+     * @throws StorageConversionException
+     */
+    private function refuseOverThePage(CustomTable $table, string $name, int $bytes, string $column): void
+    {
+        $all = $this->bytesOverThePage($table, [$name => $bytes]);
+        if ($all !== null) {
+            throw new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), ['column' => $column, 'over_the_page' => $all,
+                'technical' => "a full record would have $all bytes in its page, the limit is " . static::innodbInRowLimit()]);
+        }
+    }
+
+    /**
+     * The bytes a full record of the table would have in its page with these new columns, when they are more than it may have;
+     * null when they fit, are all there already, or on another database than MariaDB (MySQL refuses the column itself).
+     *
+     * @param array<string, int> $new name => bytes in the page
+     */
+    private function bytesOverThePage(CustomTable $table, array $new): ?int
+    {
+        if (static::driverFamily() !== 'mariadb') {
+            return null;
+        }
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns(getDBTableName($table)), null, 'name');
+        // a virtual column of that name is replaced by the new one: it is not in the record
+        $new = array_filter($new, fn ($name) => !isset($live[$name]) || static::isVirtualGenerated($live[$name]), ARRAY_FILTER_USE_KEY);
+        if (count($new) === 0) {
+            return null;
+        }
+        $stored = array_filter($live, fn ($c) => !static::isVirtualGenerated($c));
+        $all = (int)ceil(array_sum(array_map(fn ($c) => static::innodbInRowBytesOf($c), $stored)) + array_sum($new) + (count($stored) + count($new)) * 0.5);
+        return $all > static::innodbInRowLimit() ? $all : null;
+    }
+
+    /** Whether a full record has room for the sort column of $column (STORED on MariaDB), or it needs none. */
+    public function hasRoomForSortColumn(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        return !PhysicalTextSearch::sortColumnStored() || $this->bytesOverThePage($table, [PhysicalNaming::virtualColumn($column) => self::SORT_COLUMN_IN_ROW_BYTES]) === null;
     }
 
     /**
@@ -1108,7 +1194,40 @@ class PhysicalSchemaManager
         if (in_array($code, ['mysql:1118', 'mysql:1117'], true)) {
             return new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), $details + ['technical' => $technical . ' - row size limit']);
         }
+        if ($code === 'mysql:1069') {
+            return self::tooManyIndexes($details + ['technical' => $technical . ' - number of indexes']);
+        }
         return new StorageConversionException($technical, $details);
+    }
+
+    /** @param array<string, mixed> $details */
+    private static function tooManyIndexes(array $details): StorageConversionException
+    {
+        return new StorageConversionException(strval(exmtrans('storage_conversion.message_too_many_indexes')), $details);
+    }
+
+    /**
+     * The indexes a column needs (its search index; a column of several values always has one) beside the ones that are
+     * there: refused in words before anything is changed when the table may not have so many (MySQL / MariaDB: 64 with the
+     * primary key). The numeric index column is left out: the column works without it.
+     *
+     * @throws StorageConversionException
+     */
+    public function refuseOverTheIndexes(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): void
+    {
+        $several = $column->isMultipleEnabled();
+        if (static::driverFamily() === 'sqlsrv' || (!$several && !boolval($column->index_enabled))) {
+            return;
+        }
+        // several values: the one of its index column. One value: the one of its typed column, and of its index column when it has one
+        $needed = $several || static::needsNoIndexColumn($table, $column) ? 1 : 2;
+        $db_table_name = getDBTableName($table);
+        $there = DB::connection()->getSchemaBuilder()->getIndexes($db_table_name);
+        $own = [PhysicalNaming::virtualColumn($column), PhysicalNaming::stagingColumn($column)];
+        $needed -= count(array_filter($there, fn ($index) => in_array($index['columns'][0] ?? null, $own, true)));
+        if ($needed > 0 && count($there) + $needed > self::MYSQL_MAX_INDEXES) {
+            throw self::tooManyIndexes(['column' => $column->column_name, 'indexes' => count($there)]);
+        }
     }
 
     /**
@@ -1123,6 +1242,10 @@ class PhysicalSchemaManager
      */
     public function addIndexColumnDdl(CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column, bool $fromJson = false): void
     {
+        // a table without the JSON copy: the column would be NULL in every row; its typed column has the index
+        if (!$fromJson && static::needsNoIndexColumn($table, $column)) {
+            return;
+        }
         $db_table_name = getDBTableName($table);
         $name = PhysicalNaming::virtualColumn($column);
         $index = "index_$name";
@@ -1134,6 +1257,9 @@ class PhysicalSchemaManager
         $prefixed = $connection->getTablePrefix() . $db_table_name;
         $sqls = array_values($grammar->compileAlterIndexColumn($prefixed, $name, $index, (string)$column->column_name, $column));
         if (!$fromJson && self::sortColumnFromTyped($table, $column)) {
+            if (PhysicalTextSearch::sortColumnStored()) {
+                $this->refuseOverThePage($table, $name, self::SORT_COLUMN_IN_ROW_BYTES, (string)$column->column_name);
+            }
             // a long text of a table without the JSON copy: from its typed column, to sort by (PhysicalTextSearch::sortKey)
             $sqls[0] = "alter table {$prefixed} add " . PhysicalTextSearch::sortColumnDefinition($column);
         }
@@ -1144,8 +1270,10 @@ class PhysicalSchemaManager
                 // the first statement adds the column, the next ones its index (MySQL / MariaDB)
                 $done = $i === 0 ? $this->liveColumn($db_table_name, $name) !== null : \Schema::hasCustomIndex($prefixed, $name, $index);
                 if (!$done) {
-                    DdlLockTimeout::run(function () use ($connection, $sql) {
-                        $connection->statement($sql);
+                    $this->withRoom($table, function () use ($connection, $sql) {
+                        DdlLockTimeout::run(function () use ($connection, $sql) {
+                            $connection->statement($sql);
+                        });
                     });
                 }
             }
@@ -1189,15 +1317,140 @@ class PhysicalSchemaManager
         if ($this->liveColumn($db_table_name, PhysicalNaming::stagingColumn($column)) === null || ($live !== null && empty($live['generation']))) {
             return false;
         }
-        if ($live !== null && PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+        if ($live !== null && PhysicalTextSearch::isSortColumnOfNow($live)) {
             // stopped between the column and its index (a lock wait that ended, a killed process): the index alone
             if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $name, "index_$name")) {
                 return false;
             }
         } else {
+            // no room for it: the typed column sorts, slower, in the same order except emoji (and, on a page MariaDB sorts
+            // without an index, texts whose first 256 characters are equal). A virtual one of a release candidate stays, one made
+            // from the JSON goes: it is empty, and nothing reads it. Logged for the table (StorageAutoIndexer).
+            if (!$this->hasRoomForSortColumn($table, $column)) {
+                if ($live !== null && !PhysicalTextSearch::sortsRight(strval($live['generation']['expression'] ?? ''))) {
+                    $this->dropIndexColumnDdl($table, $column);
+                }
+                return false;
+            }
             $this->dropIndexColumnDdl($table, $column);
         }
         $this->addIndexColumnDdl($table, $column);
+        return true;
+    }
+
+    /**
+     * The sort columns of a table that are not as sortColumnDefinition() makes them now, all in one ALTER TABLE: with STORED
+     * columns (MariaDB) each ALTER TABLE copies the table. Fewer than two: nothing is done, ensureSortColumn() does it. A
+     * refusal is logged, and ensureSortColumn() tries one after the other.
+     */
+    public function makeSortColumnsAtOnce(CustomTable $table): void
+    {
+        if (!PhysicalTextSearch::sortColumnStored()) {
+            return;
+        }
+        $db_table_name = getDBTableName($table);
+        $grammar = DB::connection()->getQueryGrammar();
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), null, 'name');
+        $drop = [];
+        $add = [];
+        $names = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            if (!self::sortColumnFromTyped($table, $column) || !isset($live[PhysicalNaming::stagingColumn($column)])) {
+                continue;
+            }
+            if (isset($live[$name])) {
+                if (empty($live[$name]['generation']) || PhysicalTextSearch::isSortColumnOfNow($live[$name])) {
+                    continue;
+                }
+                $drop[] = $name;
+            }
+            $names[] = $name;
+            $add[] = 'ADD COLUMN ' . PhysicalTextSearch::sortColumnDefinition($column);
+            $add[] = 'ADD INDEX ' . $grammar->wrap("index_$name") . ' (' . $grammar->wrap($name) . ')';
+        }
+        if (count($add) < 4) {
+            return;
+        }
+        if ($this->bytesOverThePage($table, array_fill_keys($names, self::SORT_COLUMN_IN_ROW_BYTES)) !== null) {
+            return; // not all of them have room: one after the other, as many as fit (ensureSortColumn())
+        }
+        try {
+            if (count($drop) > 0) {
+                // virtual: at once, the index of a column goes with it
+                DdlLockTimeout::run(function () use ($db_table_name, $drop) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($drop) {
+                        $blueprint->dropColumn($drop);
+                    });
+                });
+            }
+            foreach ($names as $name) {
+                IndexesOfColumns::dropLeft($db_table_name, "index_$name");
+            }
+            DdlLockTimeout::run(function () use ($grammar, $db_table_name, $add) {
+                DB::statement('ALTER TABLE ' . $grammar->wrapTable($db_table_name) . ' ' . implode(', ', $add));
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            \Illuminate\Support\Facades\Log::info("storage: the sort columns of table {$table->id} were not made at once (" . static::dbErrorCode($ex) . ')');
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+    }
+
+    /**
+     * The index columns a table without the JSON copy has no use for (needsNoIndexColumn) taken away, in one ALTER TABLE:
+     * for a table that is about to be made so, and for one made before (they are NULL in every row there, and count
+     * 2,306 bytes each toward the size of its row). Returns whether there was one.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function dropNeedlessIndexColumns(CustomTable $table): bool
+    {
+        if (!boolval(config('exment.storage_no_index_column', true)) || !PhysicalTextSearch::enabled()) {
+            return false;
+        }
+        $db_table_name = getDBTableName($table);
+        $schema = DB::connection()->getSchemaBuilder();
+        // The state now, not the one the caller read: on the way back to JSON (rehydrating) they are filled again and needed.
+        // Empty are they without the copy, or in a table that is about to be made so (no record yet).
+        $state = TableStorage::fresh($table)->state();
+        if (!in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)
+            && !(in_array($state, [StorageState::JSON, StorageState::INITIALIZING], true) && !DB::table($db_table_name)->exists())) {
+            return false;
+        }
+        $live = array_column($schema->getColumns($db_table_name), null, 'name');
+        $names = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $name = PhysicalNaming::virtualColumn($column);
+            // the numeric index column of a number (made from the JSON, read on a JSON table only)
+            $numeric = \Exceedone\Exment\Services\Search\NumericIndexColumn::name($column);
+            if (!empty($live[$numeric]['generation']) && !$column->isMultipleEnabled() && in_array($state, [StorageState::CLEANING, StorageState::CLEANED], true)) {
+                $names[] = $numeric;
+            }
+            if (!empty($live[$name]['generation']) && PhysicalColumnType::of($column) !== null && !$column->isMultipleEnabled()
+                && !PhysicalTextSearch::sortsByIndexColumn($column)) {
+                $names[] = $name;
+            }
+        }
+        if (empty($names)) {
+            return false;
+        }
+        try {
+            // the index of a column goes with it
+            DdlLockTimeout::run(function () use ($schema, $db_table_name, $names) {
+                $schema->table($db_table_name, function (Blueprint $blueprint) use ($names) {
+                    $blueprint->dropColumn($names);
+                });
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            throw DdlLockTimeout::isLockWait($ex) ? static::busyRefusal($ex, 'the database refused to drop the index columns (' . $code . ')')
+                : new StorageConversionException('the database refused to drop the index columns (' . $code . ')', ['db_error' => $code]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
         return true;
     }
 
@@ -1221,14 +1474,128 @@ class PhysicalSchemaManager
                 $this->dropIndexColumnDdl($table, $column);
             }
             // each statement is skipped when its object is there
-            $this->addIndexColumnDdl($table, $column, true);
+            try {
+                $this->addIndexColumnDdl($table, $column, true);
+            } catch (StorageConversionException $ex) {
+                if (($ex->details()['db_error'] ?? null) !== 'mysql:1118' || !$this->typedColumnsAsText($table)) {
+                    throw $ex;
+                }
+                $this->addIndexColumnDdl($table, $column, true);
+            }
         }
+    }
+
+    /** Up to this many records the columns make room for a new one by themselves (withRoom()). */
+    public const MAKE_ROOM_ROWS = 100000;
+
+    /** So many columns with the search index 7.3 lets a table have (exment.column_index_enabled_count): they fit whatever they are. */
+    public const SEARCHED_THAT_FIT = 20;
+
+    /**
+     * Run a change that adds to the row. When the row is full (1118), the typed columns without the search index that are
+     * still varchar (made before, or their search index turned off since) become mediumtext and the change is tried once
+     * more; after them the searched ones, on a table with the JSON copy and on one with up to SEARCHED_THAT_FIT of them (it
+     * is sorted by such a column slower than by a varchar). A table with more records is left: that ALTER TABLE copies it
+     * while the user waits, so the change is refused with what to do.
+     */
+    private function withRoom(CustomTable $table, \Closure $change): void
+    {
+        try {
+            $change();
+        } catch (\Illuminate\Database\QueryException $ex) {
+            // over the page of a record ("(> 8126)"), not over the 65,535 bytes: a mediumtext takes as much of it as a varchar
+            $full = fn (\Illuminate\Database\QueryException $e) => static::dbErrorCode($e) === 'mysql:1118' && preg_match('/\(> \d+\)/', $e->getMessage()) !== 1;
+            if (!$full($ex) || DB::table(getDBTableName($table))->offset(self::MAKE_ROOM_ROWS)->limit(1)->exists()) {
+                throw $ex;
+            }
+            // with the JSON copy a searched column counts twice (its typed column and its index column of the JSON)
+            $searchedToo = !in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true)
+                || $table->custom_columns()->get()->filter(fn ($column) => boolval($column->index_enabled))->count() <= self::SEARCHED_THAT_FIT;
+            foreach ($searchedToo ? [false, true] : [false] as $searched) {
+                if (!$this->typedColumnsAsText($table, $searched)) {
+                    continue;
+                }
+                try {
+                    $change();
+                    return;
+                } catch (\Illuminate\Database\QueryException $again) {
+                    if (!$full($again)) {
+                        throw $again;
+                    }
+                }
+            }
+            throw $ex;
+        }
+    }
+
+    /**
+     * The varchar typed columns of a table as mediumtext (12 bytes of the row each, not 1,022 or 3,074), in one ALTER TABLE:
+     * room for its index columns (restoreIndexColumns), or for more columns on a table made before. The database copies the
+     * table (100,000 records with 100 columns: 6 s), writes wait. $searched false: only the columns without the search
+     * index. The index of a changed column keeps its first 255 characters. Returns whether there was one.
+     *
+     * @throws StorageConversionException a lock wait that ended (busyRefusal) or another refusal of the database
+     */
+    public function typedColumnsAsText(CustomTable $table, bool $searched = true): bool
+    {
+        if (!PhysicalColumnType::unsearchedAsText()) {
+            return false;
+        }
+        $db_table_name = getDBTableName($table);
+        $live = array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), null, 'name');
+        $grammar = DB::connection()->getQueryGrammar();
+        $changes = [];
+        foreach ($table->custom_columns()->get() as $column) {
+            /** @var \Exceedone\Exment\Model\CustomColumn $column */
+            $pcol = PhysicalNaming::stagingColumn($column);
+            if ($column->isMultipleEnabled() || !in_array(PhysicalColumnType::of($column), [PhysicalColumnType::VARCHAR255, PhysicalColumnType::VARCHAR768], true)
+                || strtolower(strval($live[$pcol]['type_name'] ?? '')) !== 'varchar' || (!$searched && boolval($column->index_enabled))) {
+                continue;
+            }
+            $index = PhysicalNaming::stagingIndex($column);
+            if (\Schema::hasCustomIndex(DB::connection()->getTablePrefix() . $db_table_name, $pcol, $index)) {
+                // (whole column, deleted_at, id): made again below on its first characters
+                $changes[] = 'DROP INDEX ' . $grammar->wrap($index);
+                $changes[] = 'ADD INDEX ' . $grammar->wrap($index) . ' (' . $grammar->wrap($pcol) . '(' . PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX . '), '
+                    . $grammar->wrap('deleted_at') . ', ' . $grammar->wrap('id') . ')';
+            }
+            $changes[] = 'MODIFY ' . $grammar->wrap($pcol) . ' MEDIUMTEXT CHARACTER SET utf8mb4 COLLATE ' . strval($live[$pcol]['collation']) . ' NULL';
+        }
+        if (empty($changes)) {
+            return false;
+        }
+        $sql = 'ALTER TABLE ' . $grammar->wrapTable($db_table_name) . ' ' . implode(', ', $changes);
+        try {
+            DdlLockTimeout::run(function () use ($sql) {
+                DB::statement($sql);
+            });
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $code = static::dbErrorCode($ex);
+            throw DdlLockTimeout::isLockWait($ex) ? static::busyRefusal($ex, 'the database refused to change the typed columns (' . $code . ')')
+                : new StorageConversionException('the database refused to change the typed columns (' . $code . ')', ['db_error' => $code]);
+        } finally {
+            $this->forgetColumnListing($db_table_name);
+        }
+        return true;
     }
 
     /** @param array<string, mixed> $live a column of the schema builder */
     private static function madeFromTyped(array $live): bool
     {
         return strpos(strval($live['generation']['expression'] ?? ''), PhysicalNaming::STAGING_PREFIX) !== false;
+    }
+
+    /**
+     * Whether the generated index column (column_<suuid>, 2,306 bytes of the row) of a column is of no use: the table keeps
+     * no JSON copy of its single-valued columns, so it is NULL in every row and nothing reads it. A table made before
+     * may have it all the same. A multi-valued column stays in the JSON and keeps it; a long text is sorted by it
+     * (PhysicalTextSearch::sortsByIndexColumn).
+     */
+    public static function needsNoIndexColumn(?CustomTable $table, \Exceedone\Exment\Model\CustomColumn $column): bool
+    {
+        return $table instanceof CustomTable && PhysicalColumnType::of($column) !== null
+            && boolval(config('exment.storage_no_index_column', true))
+            && PhysicalTextSearch::enabled() && ShadowlessQuery::appliesTo($table) && !PhysicalTextSearch::sortsByIndexColumn($column);
     }
 
     /**

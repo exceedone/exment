@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\Storage;
 
 use Exceedone\Exment\Enums\StorageState;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,11 @@ final class AlterWaitNotice
     /** Seconds for 1,000,000 records. */
     private const SECONDS_TYPED_ONLY = 35;
     private const SECONDS_WITH_COPY = 80;
+    /** The column a long text is sorted by (STORED), when its search index is turned on: 29 seconds measured. */
+    private const SECONDS_SEARCH = 30;
+
+    /** MariaDB copies a table without holding the saves from this version on (measured: 11.4, 11.8; not 10.11). */
+    private const COPIES_ONLINE_FROM = '11.2';
 
     /**
      * The wait when a column of the table is added or deleted, or null when nobody waits.
@@ -63,6 +69,30 @@ final class AlterWaitNotice
     }
 
     /**
+     * What is told before the search index of a long text is turned on (or such a column is added with it) in a table
+     * without the JSON copy, or null: the column it is sorted by keeps its text (PhysicalTextSearch::sortColumnStored()), and
+     * MariaDB before 11.2 holds the saves while it is added.
+     */
+    public static function searchMessage(CustomTable $table): ?string
+    {
+        try {
+            if (!PhysicalTextSearch::sortColumnStored() || TableStorage::fromModel($table)->state() !== StorageState::CLEANED) {
+                return null;
+            }
+            $rows = static::estimatedRows([DB::connection()->getTablePrefix() . getDBTableName($table)]);
+            $rows = intval(reset($rows));
+            if ($rows < static::rowsFrom() || static::copiesOnline()) {
+                return null;
+            }
+            return strval(exmtrans('storage_conversion.alter_wait_search', [
+                'rows' => number_format($rows), 'seconds' => number_format(max(5, intval(ceil($rows / 1000000 * self::SECONDS_SEARCH / 5)) * 5)),
+            ]));
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
      * What is told before a column of a large table is deleted when there is no message(), or null. On every database and in
      * every form of storage: the value of the column is taken out of the rows with one UPDATE, and the others wait.
      */
@@ -74,6 +104,21 @@ final class AlterWaitNotice
         } catch (\Throwable $e) {
             return null;
         }
+    }
+
+    /** Whether the search index of an existing column, turned on, adds such a column: a single-valued long text without it. */
+    public static function searchAddsColumn(CustomColumn $column): bool
+    {
+        $table = $column->custom_table_cache;
+        return !boolval($column->index_enabled) && !$column->isMultipleEnabled() && $table instanceof CustomTable
+            && (PhysicalColumnType::of($column) === PhysicalColumnType::MEDIUMTEXT
+                || in_array(PhysicalNaming::stagingColumn($column), \Exceedone\Exment\Services\SchemaColumns::mediumtexts(getDBTableName($table)), true));
+    }
+
+    private static function copiesOnline(): bool
+    {
+        $version = strval(DB::selectOne('select version() as v')->v ?? '');
+        return preg_match('/^(\d+\.\d+)/', $version, $m) === 1 && version_compare($m[1], self::COPIES_ONLINE_FROM, '>=');
     }
 
     /**

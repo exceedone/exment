@@ -155,7 +155,7 @@ final class PhysicalTextSearch
      * over all of it. The index of the typed column has the first 255 characters only, and the database cannot sort by
      * such an index: a page of a list read every row (100,000 rows: 0.2 s, not 0.01 s). With the JSON copy the index column is
      * the one of the JSON; without it, it is made from the typed column (sortColumnSql(), StorageAutoIndexer). Null: no such
-     * column of this table (yet) - sorted by the typed column, the same order, every row read.
+     * column of this table (yet) - sorted by the typed column, the same order but for emoji (and texts equal in their first 256 characters), every row read.
      */
     public static function sortKey(CustomColumn $column): ?string
     {
@@ -177,7 +177,17 @@ final class PhysicalTextSearch
     /** Whether a column is sorted by its index column (sortKey()): a single-valued long text with the search index. */
     public static function sortsByIndexColumn(CustomColumn $column): bool
     {
-        return boolval($column->index_enabled) && !$column->isMultipleEnabled() && PhysicalColumnType::of($column) === PhysicalColumnType::MEDIUMTEXT;
+        if (!boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+            return false;
+        }
+        $type = PhysicalColumnType::of($column);
+        if ($type === PhysicalColumnType::MEDIUMTEXT) {
+            return true;
+        }
+        // a choice, a file ... made without the search index is a mediumtext too (PhysicalColumnType::creationType)
+        $table = $column->custom_table_cache;
+        return static::isTextType($type) && $table instanceof CustomTable
+            && in_array(PhysicalNaming::stagingColumn($column), SchemaColumns::mediumtexts(getDBTableName($table)), true);
     }
 
     /**
@@ -203,7 +213,32 @@ final class PhysicalTextSearch
         if (PhysicalSchemaManager::driverFamily() === 'mariadb') {
             $text = "regexp_replace({$text}, '[^\\\\x{0}-\\\\x{FFFF}]', '?')";
         }
-        return $grammar->wrap(PhysicalNaming::virtualColumn($column)) . " nvarchar(768) generated always as (left(convert({$text} using utf8mb3), 768)) virtual";
+        return $grammar->wrap(PhysicalNaming::virtualColumn($column)) . " nvarchar(768) generated always as (left(convert({$text} using utf8mb3), 768)) " . (static::sortColumnStored() ? 'stored' : 'virtual');
+    }
+
+    /**
+     * Whether the column of sortColumnDefinition() keeps its text (STORED): on MariaDB. MariaDB copies a table, and every
+     * save waits (1,000,000 records: half a minute), each time a column is added or dropped while the table has an index on a
+     * virtual column; with a stored one it changes the definition only. The table is a little larger (6 %), and the column
+     * itself is added with a copy: for a new table that is nothing, for a large one it is when the search index of a long
+     * text is turned on. MySQL adds and drops columns at once either way.
+     */
+    public static function sortColumnStored(): bool
+    {
+        return PhysicalSchemaManager::driverFamily() === 'mariadb' && boolval(config('exment.storage_sort_column_stored', true));
+    }
+
+    /**
+     * Whether a live column (Schema::getColumns()) is the one sortColumnDefinition() makes now. One of a release candidate
+     * is virtual on MariaDB: it sorts right (sortsRight()), and is made again by exment:update on a small table and by
+     * exment:storage-reindex.
+     *
+     * @param array<string, mixed> $live
+     */
+    public static function isSortColumnOfNow(array $live): bool
+    {
+        return static::sortsRight(strval($live['generation']['expression'] ?? ''))
+            && !(static::sortColumnStored() && PhysicalSchemaManager::isVirtualGenerated($live));
     }
 
     /**
@@ -228,7 +263,9 @@ final class PhysicalTextSearch
             return false;
         }
         $table = $column->custom_table_cache;
-        return $table instanceof CustomTable && hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column));
+        // a table without the JSON copy may have no generated column (PhysicalSchemaManager::needsNoIndexColumn): the same comparison
+        return $table instanceof CustomTable
+            && (ShadowlessQuery::appliesTo($table) || hasColumn(getDBTableName($table), PhysicalNaming::virtualColumn($column)));
     }
 
     /**
@@ -341,6 +378,7 @@ final class PhysicalTextSearch
         $collations = SchemaColumns::collations($db_table_name);
         $grammar = DB::connection()->getQueryGrammar();
         $out = [];
+        $live = null;
         foreach ($table->custom_columns_cache as $column) {
             $type = PhysicalColumnType::of($column);
             if (!static::isTextType($type)) {
@@ -356,6 +394,9 @@ final class PhysicalTextSearch
             if (strtolower($has) === strtolower($wants) || preg_match('/^[a-z0-9_]+$/', $wants) !== 1) {
                 continue;
             }
+            // the type the column has (PhysicalColumnType::creationType): only the collation is changed
+            $live = $live ?? array_column(DB::connection()->getSchemaBuilder()->getColumns($db_table_name), 'type_name', 'name');
+            $type = strtolower(strval($live[$pcol] ?? '')) === 'mediumtext' ? PhysicalColumnType::MEDIUMTEXT : $type;
             $out[] = [
                 'column' => strval($column->column_name),
                 'staging_column' => $pcol,
