@@ -4932,6 +4932,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         ],
         'message' => [
             'one_child_taken' => 'Dieser Datensatz der Elterntabelle „:parent“ hat bereits ein Kind (ein Kind pro Elternteil).',
+            'one_child_same_file' => 'Die Datei enthält :count Zeilen mit demselben Elterndatensatz von „:parent“ (Zeilen :rows). Ein Kind pro Elternteil.',
             'one_child_rows' => '„:child“ erlaubt höchstens eine Zeile.',
             'one_child_existing' => ':count Elternteile haben zwei oder mehr Kinder: „Ein Kind pro Elternteil“ kann nicht eingeschaltet werden. Lassen Sie zuerst je ein Kind übrig.',
         ],
