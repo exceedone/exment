@@ -43,11 +43,15 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
         return $table->getValueQuery()->where($this->column($table, $column)->getQueryKey(), $value)->orderBy('id')->pluck('id')->map(fn ($id) => intval($id) - $first)->all();
     }
 
-    /** What the rows hold of a name: in the JSON, and in the originals of the typed columns */
+    /**
+     * What the rows hold of a name: in the JSON, and in the originals of the typed columns
+     * @phpstan-impure
+     */
     private function rowsWith(CustomTable $table, string $name): int
     {
         $rows = DB::table(getDBTableName($table))->get()->map(fn ($row) => (array)$row);
-        return $rows->filter(fn ($row) => str_contains(strval($row['value'] ?? ''), "\"$name\"") || str_contains(strval($row[PhysicalNaming::VALUE_ORIGINAL] ?? ''), "\"$name\""))->count();
+        $holds = fn ($json): bool => is_array($values = json_decode(strval($json), true)) && array_key_exists($name, $values);
+        return $rows->filter(fn ($row) => $holds($row['value'] ?? '') || $holds($row[PhysicalNaming::VALUE_ORIGINAL] ?? ''))->count();
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
@@ -124,6 +128,119 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
         }
         $this->fresh($name)->getValueModel()->query()->firstOrFail()->setValue('label', 'saved')->save();
         $this->assertSame('saved', $this->fresh($name)->getValueModel()->query()->orderBy('id')->firstOrFail()->getValue('label'));
+    }
+
+    /**
+     * A table where a version before this one deleted `order-no` half way: its row gone, its typed column and the values in the
+     * JSON there. Two records, the second one in the trash.
+     */
+    private function halfDeleted(string $kind): CustomTable
+    {
+        $table = $this->makeTable($kind, 'hyb_ha_', [['label', ColumnType::TEXT, []], ['other-no', ColumnType::INTEGER, []], ['order-no', ColumnType::INTEGER, []]]);
+        $name = $table->table_name;
+        foreach (['5', '05'] as $value) {
+            $this->fresh($name)->getValueModel()->setValue(['label' => 'x', 'other-no' => '9', 'order-no' => $value])->save();
+        }
+        $this->fresh($name)->getValueModel()->query()->orderByDesc('id')->firstOrFail()->delete();
+        DB::table('custom_columns')->where('id', $this->column($this->fresh($name), 'order-no')->id)->delete();
+        $this->assertSame($kind === 'only' ? 0 : 2, $this->rowsWith($table, 'order-no'));
+        return $this->fresh($name);
+    }
+
+    /** The column is made again after the update: the old records are opened and saved, the one of the trash too */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testAColumnMadeAgainAfterAHalfDeletionTakesTheOldRecords(string $kind): void
+    {
+        $table = $this->halfDeleted($kind);
+        $name = $table->table_name;
+        $lines = [];
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Log\Events\MessageLogged::class, function ($event) use (&$lines) {
+            $lines[] = $event->message;
+        });
+        $this->add($table, 'order-no', ColumnType::INTEGER, ['index_enabled' => '1']);
+        // a JSON table is as before: its deletion never stopped half way, and what stands in the JSON is the value
+        $this->assertSame($kind === 'json' ? 2 : 0, $this->rowsWith($table, 'order-no'));
+        $this->assertCount($kind === 'copy' ? 1 : 0, array_filter($lines, fn ($line) => str_contains($line, "table $name, column order-no, 2 records")));
+
+        $record = $this->fresh($name)->getValueModel()->query()->firstOrFail();
+        $this->get(admin_url("data/$name/{$record->id}/edit"))->assertOk();
+        $record->setValue('label', 'saved')->save();
+        $record = $this->fresh($name)->getValueModel()->query()->firstOrFail();
+        $this->assertSame(['saved', '9', $kind === 'json' ? '5' : ''], array_map(fn ($c) => strval($record->getValue($c)), ['label', 'other-no', 'order-no']));
+        $record->setValue('order-no', '3')->save();
+        $this->assertSame([0], $this->found($table, 'order-no', '3'));
+
+        $deleted = $this->fresh($name)->getValueModel()->query()->onlyTrashed()->firstOrFail();
+        $deleted->restore();
+        $this->fresh($name)->getValueModel()->query()->whereKey($deleted->id)->firstOrFail()->setValue('label', 'back')->save();
+        $this->assertSame('back', $this->fresh($name)->getValueModel()->query()->whereKey($deleted->id)->firstOrFail()->getValue('label'));
+    }
+
+    /** Without the JSON copy: what the typed column could not write back (value_original) does not come back in the new column, of whatever type */
+    #[\PHPUnit\Framework\Attributes\TestWith([ColumnType::INTEGER, '5'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([ColumnType::TEXT, '"1.50"'])]
+    public function testTheOriginalsOfAHalfDeletedColumnDoNotComeBack(string $type, string $original): void
+    {
+        $table = $this->halfDeleted('only');
+        $name = $table->table_name;
+        DB::update('update `' . getDBTableName($table) . '` set `' . PhysicalNaming::VALUE_ORIGINAL . '` = ?', ['{"order-no": ' . $original . '}']);
+        $this->assertSame(2, $this->rowsWith($table, 'order-no'));
+        $this->add($table, 'order-no', $type);
+        $this->assertSame(0, $this->rowsWith($table, 'order-no'));
+        $record = $this->fresh($name)->getValueModel()->query()->firstOrFail();
+        $this->assertNull($record->getValue('order-no'));
+        $record->setValue('order-no', '7')->save();
+        $this->assertSame('7', strval($this->fresh($name)->getValueModel()->query()->firstOrFail()->getValue('order-no')));
+    }
+
+    /** The record of it cannot be written: the values are gone, so the column is made all the same */
+    public function testAColumnIsMadeWhenTheRecordOfItCannotBeWritten(): void
+    {
+        $table = $this->halfDeleted('copy');
+        DB::connection()->getPdo()->exec("create trigger hyb_ha_audit before insert on custom_table_storage_transitions for each row signal sqlstate '45000' set message_text = 'stopped by the test'");
+        try {
+            $this->add($table, 'order-no', ColumnType::INTEGER);
+        } finally {
+            DB::unprepared('drop trigger if exists hyb_ha_audit');
+        }
+        $this->assertSame(0, $this->rowsWith($table, 'order-no'));
+        $this->fresh($table->table_name)->getValueModel()->query()->firstOrFail()->setValue('order-no', '3')->save();
+        $this->assertSame([0], $this->found($table, 'order-no', '3'));
+    }
+
+    /** Taking the values away fails: the column is not made, nothing of it is left, and the values are as they were */
+    public function testAColumnWhoseOldValuesCannotBeTakenAwayIsNotMade(): void
+    {
+        $table = $this->halfDeleted('copy');
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $columns = DB::connection()->getSchemaBuilder()->getColumnListing($db);
+        DB::connection()->getPdo()->exec("create trigger hyb_ha_stop before update on `$db` for each row signal sqlstate '45000' set message_text = 'stopped by the test'");
+        try {
+            CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'order-no', 'column_view_name' => 'order-no', 'column_type' => ColumnType::INTEGER, 'options' => ['index_enabled' => '1']]);
+            $this->fail('the column was made');
+        } catch (\Illuminate\Database\QueryException $ex) {
+            $this->assertStringContainsString('stopped by the test', $ex->getMessage());
+        } finally {
+            DB::unprepared('drop trigger if exists hyb_ha_stop');
+        }
+        $this->assertNull(CustomColumn::getEloquent('order-no', $this->fresh($name)));
+        $this->assertSame($columns, DB::connection()->getSchemaBuilder()->getColumnListing($db));
+        $this->assertSame(2, $this->rowsWith($table, 'order-no'));
+        // and then it is made
+        $this->add($table, 'order-no', ColumnType::INTEGER, ['index_enabled' => '1']);
+        $this->assertSame(0, $this->rowsWith($table, 'order-no'));
+    }
+
+    /** Values that came another way (written by a plugin before the column was made) are not taken away */
+    public function testValuesOfNoHalfDeletionAreNotTouched(): void
+    {
+        $table = $this->makeTable('copy', 'hyb_hn_', [['label', ColumnType::TEXT, []]]);
+        $this->fresh($table->table_name)->getValueModel()->setValue('label', 'x')->save();
+        DB::table(getDBTableName($table))->update(['value->order-no' => 4]);
+        $this->assertSame(1, $this->rowsWith($table, 'order-no'));
+        $this->add($table, 'order-no', ColumnType::INTEGER);
+        $this->assertSame(1, $this->rowsWith($table, 'order-no'));
     }
 
     /** Several values turned off on an empty column with the search index: its typed column has its index */

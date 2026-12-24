@@ -107,6 +107,7 @@ final class PhysicalColumnLifecycle
                     self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
                 }
             }
+            $this->removeValuesOfHalfDeleted($table, $column, $generation);
             return;
         }
 
@@ -323,15 +324,77 @@ final class PhysicalColumnLifecycle
         try {
             $this->schema->addIndexColumnDdl($table, $column);
         } catch (StorageConversionException $ex) {
-            try {
-                $this->schema->dropIndexColumnDdl($table, $column);
-                $this->schema->dropColumnDdl($table, (string)$column->suuid);
-            } catch (\Throwable $e) {
-                // stays an orphan that is never read; reconcile() takes it away
-                \Illuminate\Support\Facades\Log::warning('storage: what was made of a refused column was not taken back (table ' . $table->id . ', ' . get_class($e) . ')');
-            }
+            $this->takeBack($table, $column);
             throw $ex;
         }
+    }
+
+    /** What was made of a new column that is refused goes again. */
+    private function takeBack(CustomTable $table, CustomColumn $column): void
+    {
+        try {
+            $this->schema->dropIndexColumnDdl($table, $column);
+            $this->schema->dropColumnDdl($table, (string)$column->suuid);
+        } catch (\Throwable $e) {
+            // stays an orphan that is never read; reconcile() takes it away
+            \Illuminate\Support\Facades\Log::warning('storage: what was made of a refused column was not taken back (table ' . $table->id . ', ' . get_class($e) . ')');
+        }
+    }
+
+    /**
+     * Release candidates before 8.0.0-rc.27 stopped half way when a column with a hyphen in its name was deleted: the column was
+     * gone, its values stayed in the JSON and its typed column stayed. Made again with that name, the new typed column is empty
+     * and a record whose JSON says otherwise cannot be saved. Those values go now, as when a column is deleted
+     * (CustomColumn::deleted). Only then: a name with a hyphen, on a table with a typed column that no column owns; values under
+     * the name of a new column that came another way (a plugin) are not touched. The last step: when it fails, the new column is
+     * refused, and nothing of it is kept.
+     */
+    private function removeValuesOfHalfDeleted(CustomTable $table, CustomColumn $column, int $generation): void
+    {
+        $name = (string)$column->column_name;
+        if (!str_contains($name, '-') || !DriverSupport::supports(DriverSupport::BULK_REMOVE_KEY)
+            || empty(array_diff($this->schema->orphanStagingColumns($table), [PhysicalNaming::stagingColumn($column)]))) {
+            return;
+        }
+        try {
+            $rows = $this->rowsWithKey($table, $name);
+            if ($rows === 0) {
+                return;
+            }
+            \Exceedone\Exment\Model\ValueBulkWriter::removeKey($table->getValueQuery(), $name);
+        } catch (\Throwable $ex) {
+            unset(self::$pending[spl_object_id($column)]);
+            $this->takeBack($table, $column);
+            throw $ex;
+        }
+        // no value
+        \Illuminate\Support\Facades\Log::info("storage: the values of a column deleted half way before were taken away when the column was made again (table {$table->table_name}, column $name, $rows records)");
+        try {
+            $state = TableStorage::fresh($table)->state();
+            StorageAudit::record((int)$table->id, $state, $state, $generation, $generation,
+                ['operation' => 'half_deleted_values_removed', 'column' => $name, 'rows' => $rows]);
+        } catch (\Throwable $ex) {
+            // the values are gone: the column is made all the same
+            \Illuminate\Support\Facades\Log::warning('storage: the record of the values taken away was not written (table ' . $table->id . ', ' . get_class($ex) . ')');
+        }
+    }
+
+    /** The number of rows, the deleted ones too, whose JSON or value_original holds the key (a table without the JSON copy has it in the latter). */
+    private function rowsWithKey(CustomTable $table, string $name): int
+    {
+        $db = getDBTableName($table);
+        $path = '$."' . $name . '"';
+        $columns = array_filter(['value', PhysicalNaming::VALUE_ORIGINAL], fn (string $c): bool => DB::connection()->getSchemaBuilder()->hasColumn($db, $c));
+        return PhysicalSchemaManager::storedRows($db)->where(function ($query) use ($columns, $path) {
+            foreach ($columns as $c) {
+                $c = DB::connection()->getQueryGrammar()->wrap($c);
+                if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+                    $query->orWhereRaw("(JSON_VALUE($c, ?) IS NOT NULL OR JSON_QUERY($c, ?) IS NOT NULL)", [$path, $path]);
+                } else {
+                    $query->orWhereRaw("JSON_EXTRACT($c, ?) IS NOT NULL", [$path]);
+                }
+            }
+        })->count();
     }
 
     private function runPending(CustomColumn $column): void
