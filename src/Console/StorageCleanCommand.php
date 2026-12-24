@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\LateRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
+use Exceedone\Exment\Services\Storage\PluginTableStorage;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\RowSnapshot;
@@ -272,7 +273,9 @@ class StorageCleanCommand extends Command
         if (!$rehydrate) {
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
-                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
+                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady)
+                    // known by its name only: the table may be one of the site
+                    . (is_nullorempty($table->getOption(PluginTableStorage::CREATOR_OPTION)) ? '. ' . strval(exmtrans('storage_conversion.clean_plugin_own')) : '');
             }
             $maybe = PhysicalOnlyPlugins::maybeNotReady($table);
             foreach ([['clean_plugin_named', array_map(fn ($name) => "{$name} ({$maybe['named'][$name]})", array_keys($maybe['named']))], ['clean_plugin_unknown', $maybe['unknown']]] as [$key, $names]) {
@@ -285,8 +288,11 @@ class StorageCleanCommand extends Command
                 }
                 $this->warn('  --force: ' . $text);
             }
-            if (count($off = PhysicalOnlyPlugins::switchedOff($table)) > 0) {
-                $this->warn('  ' . strval(exmtrans('storage_conversion.clean_plugin_off', ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $off)])));
+            $off = PhysicalOnlyPlugins::switchedOff($table);
+            foreach (['clean_plugin_off' => $off['named'], 'clean_plugin_off_unknown' => $off['unknown']] as $key => $names) {
+                if (count($names) > 0) {
+                    $this->warn('  ' . strval(exmtrans('storage_conversion.' . $key, ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $names)])));
+                }
             }
             // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
             $collations = TextCollationCheck::mismatches($table);

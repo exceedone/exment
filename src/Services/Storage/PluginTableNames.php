@@ -97,6 +97,12 @@ final class PluginTableNames
         return implode('; ', $texts) . (count($of['unread']) > 3 ? '; …' : '');
     }
 
+    /** Whether the plugin has files on this server, and one of them was not read. */
+    public static function hasUnread(Plugin $plugin): bool
+    {
+        return count(static::files($plugin)['unread']) > 0;
+    }
+
     /** The tests, and after a plugin was changed in this process. */
     public static function forget(): void
     {
@@ -155,11 +161,8 @@ final class PluginTableNames
     {
         $of = ['read' => true, 'unread' => [], 'templates' => [], 'names' => [], 'keys' => [], 'sql' => false];
         $files = 0;
-        $wanted = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS), function ($file) {
-            return !$file->isLink() && !($file->isDir() && in_array(strtolower($file->getFilename()), ['vendor', 'node_modules', 'tests', 'tools', 'lang', '.git'], true));
-        });
-        foreach (new \RecursiveIteratorIterator($wanted) as $file) {
-            $name = ltrim(str_replace('\\', '/', substr($file->getPathname(), strlen($folder))), '/');
+        foreach (PluginValueNotices::filesIn($folder, $of['unread'], ['lang', 'resources/lang']) as $file) {
+            $name = PluginValueNotices::nameIn($folder, $file->getPathname());
             $template = preg_match('#^templates/(?:.+/)?config\.json$#iu', $name) === 1;
             if (!$file->isFile() || (!$template && strtolower($file->getExtension()) !== 'php')) {
                 continue;

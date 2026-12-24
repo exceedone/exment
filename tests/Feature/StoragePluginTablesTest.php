@@ -234,6 +234,11 @@ class StoragePluginTablesTest extends FeatureTestBase
         $plugin = $this->plugin('ZzTablesP', ['templates/config.json' => strval(json_encode(['custom_tables' => [['table_name' => $people]]]))]);
         [$code, $output] = $this->clean(['table' => $people, '--force' => true]);
         $this->assertSame(1, $code, 'the settings say nothing: the table of the plugin. ' . $output);
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.clean_plugin_own')), $output, 'the way out');
+        // the way out it names: the plugin switched off
+        DB::table('plugins')->where('id', $plugin->id)->update(['active_flg' => 0]);
+        $this->assertSame(0, $this->clean(['table' => $people, '--yes' => true, '--dry-run' => true])[0]);
+        DB::table('plugins')->where('id', $plugin->id)->update(['active_flg' => 1]);
         // straight: a save of the plugin keeps the keys it had
         $settings = function (array $options, array $custom) use ($plugin): Plugin {
             DB::table('plugins')->where('id', $plugin->id)->update(['options' => json_encode((object)$options), 'custom_options' => json_encode((object)$custom)]);
@@ -282,6 +287,50 @@ class StoragePluginTablesTest extends FeatureTestBase
         $this->assertSame(0, $code, $output);
         $this->assertStringContainsString($said, $output);
         $this->assertSame(StorageState::CLEANED, $this->state($name));
+    }
+
+    /** The tests and tools at the top are left out, code in a folder of such a name further down is not; a link is not read. */
+    public function testTheFoldersOfAPlugin(): void
+    {
+        $code = fn (string $table) => "<?php\n\$q->whereRaw(\"json_extract(value, '\$.a') = 1\");\n\$t = '$table';\n";
+        $files = [];
+        foreach (['src/Tools/Import.php', 'src/tests/A.php', 'src/Lang/B.php', 'tools/C.php', 'Tests/D.php', 'src/vendor/E.php', 'resources/lang/en/F.php'] as $file) {
+            $files[$file] = $code('fld_' . strtolower(basename($file, '.php')));
+        }
+        $plugin = $this->plugin('ZzTablesR', $files);
+        foreach (['import' => true, 'a' => true, 'b' => true, 'c' => false, 'd' => false, 'e' => false, 'f' => false] as $name => $read) {
+            $table = new CustomTable();
+            $table->table_name = "fld_$name";
+            $this->assertSame($read, PluginTableNames::place($plugin, $table) !== null, $name);
+        }
+        $folder = Storage::disk(Define::DISKNAME_PLUGIN_LOCAL)->path($plugin->getPath());
+        $unread = [];
+        $this->assertSame(['resources/lang/en/F.php:2', 'src/Lang/B.php:2', 'src/Tools/Import.php:2', 'src/tests/A.php:2'], PluginValueNotices::scan($folder, null, $unread));
+        $this->assertSame([], $unread);
+        $this->assertNull(PluginTableNames::unread($plugin));
+
+        symlink($folder . '/src/Tools', $folder . '/linked');
+        symlink($folder . '/src/Tools/Import.php', $folder . '/Linked.php');
+        try {
+            PluginTableNames::forget();
+            PluginValueNotices::scan($folder, null, $unread);
+            ksort($unread);
+            $this->assertSame(['Linked.php' => 'link', 'linked' => 'link'], $unread);
+            $why = strval(exmtrans('storage_conversion.plugin_unread.link'));
+            $this->assertStringContainsString("Linked.php: $why", strval(PluginTableNames::unread($plugin)));
+
+            // switched off: told as not known, and it stops nothing
+            $name = 'ppf_order_' . strtolower(\Illuminate\Support\Str::random(5));
+            $this->table($name);
+            $this->assertSame(1, $this->clean(['table' => $name, '--yes' => true, '--dry-run' => true])[0]);
+            DB::table('plugins')->where('id', $plugin->id)->update(['active_flg' => 0]);
+            [$code, $output] = $this->clean(['table' => $name, '--yes' => true]);
+            $this->assertSame(0, $code, $output);
+            $this->assertStringContainsString(strval(exmtrans('storage_conversion.clean_plugin_off_unknown', ['table' => $name, 'plugins' => 'ZzTablesR (' . PluginTableNames::unread($plugin) . ')'])), $output);
+        } finally {
+            unlink($folder . '/linked');
+            unlink($folder . '/Linked.php');
+        }
     }
 
     /** The page of the conversion: the warning is there without the record, by the plugin that names the table. */

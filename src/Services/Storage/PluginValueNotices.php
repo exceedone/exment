@@ -50,8 +50,8 @@ final class PluginValueNotices
      * The places in the PHP files of a folder that read or write `value` around Exment.
      *
      * @param float|null $until the time (microtime) to stop at, null: none
-     * @param array<string, string> $unread the files that were not looked at, and why: size, count, file (not readable), search (it
-     *        ended without an answer), time
+     * @param array<string, string> $unread the files that were not looked at, and why: size, count, link (not followed), file (not
+     *        readable), search (it ended without an answer), time
      * @return array<int, string> "file:line", in the order of the files
      */
     public static function scan(string $folder, ?float $until = null, array &$unread = []): array
@@ -62,13 +62,8 @@ final class PluginValueNotices
         if (!is_dir($folder)) {
             return [];
         }
-        $directory = new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS);
-        // the libraries and the tools of a plugin are not run by Exment
-        $wanted = new \RecursiveCallbackFilterIterator($directory, function ($file) {
-            return !$file->isLink() && !($file->isDir() && in_array(strtolower($file->getFilename()), ['vendor', 'node_modules', 'tests', 'tools', '.git'], true));
-        });
         $paths = [];
-        foreach (new \RecursiveIteratorIterator($wanted) as $file) {
+        foreach (static::filesIn($folder, $unread) as $file) {
             if (!$file->isFile() || strtolower($file->getExtension()) !== 'php') {
                 continue;
             }
@@ -106,7 +101,38 @@ final class PluginValueNotices
         return $found;
     }
 
-    private static function nameIn(string $folder, string $path): string
+    /**
+     * The files of a plugin but the ones Exment does not run: its libraries (vendor, node_modules), and its tests and tools at
+     * the top (src/Tools is code like any other).
+     *
+     * @param array<string, string> $unread gets the links, which are not followed, and the folders that cannot be read
+     * @param array<int, string> $without more folders to leave out, by their path in lower case
+     * @return \Iterator<\SplFileInfo>
+     */
+    public static function filesIn(string $folder, array &$unread, array $without = []): \Iterator
+    {
+        $without = array_merge(['tests', 'tools'], $without);
+        $wanted = new \RecursiveCallbackFilterIterator(new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS), function (\SplFileInfo $file) use ($folder, $without, &$unread): bool {
+            $name = static::nameIn($folder, $file->getPathname());
+            if ($file->isDir() && (in_array(strtolower($file->getFilename()), ['vendor', 'node_modules', '.git'], true) || in_array(strtolower($name), $without, true))) {
+                return false;
+            }
+            if ($file->isLink()) {
+                if ($file->isDir() || preg_match('#\.php$|^templates/(?:.+/)?config\.json$#iu', $name) === 1) {
+                    $unread[$name] = 'link';
+                }
+                return false;
+            }
+            if ($file->isDir() && !$file->isReadable()) {
+                $unread[$name] = 'file';
+                return false;
+            }
+            return true;
+        });
+        return new \RecursiveIteratorIterator($wanted);
+    }
+
+    public static function nameIn(string $folder, string $path): string
     {
         return ltrim(str_replace('\\', '/', substr($path, strlen($folder))), '/');
     }

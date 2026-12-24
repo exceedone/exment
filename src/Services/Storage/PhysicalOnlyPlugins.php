@@ -80,21 +80,28 @@ final class PhysicalOnlyPlugins
     }
 
     /**
-     * The plugins that are switched off, have not declared READY_KEY, and use the table or name it: nothing of them runs now.
+     * The plugins that are switched off (nothing of them runs now) and have not declared READY_KEY: the ones that use the table
+     * or name it, and the ones with a file that was not read, when the plugin that created the table is not recorded.
      *
-     * @return array<int, string>
+     * @return array{named: array<int, string>, unknown: array<int, string>}
      */
     public static function switchedOff(CustomTable $table): array
     {
-        $names = [];
+        $found = ['named' => [], 'unknown' => []];
+        $recorded = !is_nullorempty($table->getOption(PluginTableStorage::CREATOR_OPTION));
         foreach (PluginTableStorage::plugins() as $plugin) {
-            if (!boolval($plugin->active_flg) && !static::isReady((array)($plugin->options ?? []))
-                && (static::usesTable($plugin, $table) || PluginTableNames::place($plugin, $table) !== null)) {
-                $names[] = strval($plugin->plugin_name);
+            if (boolval($plugin->active_flg) || static::isReady((array)($plugin->options ?? []))) {
+                continue;
+            }
+            if (static::usesTable($plugin, $table) || PluginTableNames::place($plugin, $table) !== null) {
+                $found['named'][] = strval($plugin->plugin_name);
+            } elseif (!$recorded && PluginTableNames::hasUnread($plugin)) {
+                $found['unknown'][] = strval($plugin->plugin_name) . ' (' . PluginTableNames::unread($plugin) . ')';
             }
         }
-        sort($names);
-        return $names;
+        sort($found['named']);
+        sort($found['unknown']);
+        return $found;
     }
 
     /** Whether the table is one of the target tables of the plugin, the plugin created it, or a template of the plugin has it. */
