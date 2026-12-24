@@ -15,10 +15,13 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Enums\FormBlockType;
 use Exceedone\Exment\Enums\FormColumnType;
+use Exceedone\Exment\Services\Dashboard\FilterValue;
 use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
+use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
 use Exceedone\Exment\Tests\Support\TablesOfEveryStorage;
 use Exceedone\Exment\Tests\TestDefine;
@@ -399,6 +402,38 @@ class StorageSeveralToOneTest extends ApiTestBase
         }
         $this->assertSame('two', $this->row($table, $two)->getValue('memo'));
         $this->assertSame('い', $this->row($table, $two)->getValue('sel_new', true));
+    }
+
+    /**
+     * A choice with an emoji, a rare kanji or a "?", saved while the column took one value and in a list since: the filter of
+     * a view and the one of a dashboard find both, and neither finds another choice (the index column holds "?" for them).
+     */
+    public function testTheFiltersFindAChoiceWithAnEmoji(): void
+    {
+        $choices = ['😀', '😁', '𠮷野', '?', '東京', 'a/b', 'plain'];
+        $table = $this->makeTable('json', 'sevwide', [['sel', ColumnType::SELECT, ['index_enabled' => '1', 'select_item' => implode("\r\n", $choices)]]]);
+        $alone = array_map(fn (string $choice) => $this->newRow($table, ['sel' => $choice]), array_combine($choices, $choices));
+        $this->switchTo($table, 'sel', '1');
+        $listed = array_map(fn (string $choice) => $this->newRow($table, ['sel' => ['plain', $choice]]), array_combine($choices, $choices));
+        $table = $this->fresh($table->table_name);
+        $column = $this->column($table, 'sel');
+        $ids = fn ($query) => $query->orderBy('id')->pluck('id')->map(fn ($id) => intval($id))->all();
+        foreach ($choices as $choice) {
+            $found = $choice === 'plain' ? array_merge([$alone['plain']], array_values($listed)) : [$alone[$choice], $listed[$choice]];
+            $all = $ids($table->getValueModel()->query());
+
+            $query = $table->getValueModel()->query();
+            $column->column_item->getAdminFilterWhereQuery($query, [$choice]);
+            $this->assertSame($found, $ids($query), "a view: $choice");
+
+            $query = $table->getValueModel()->query();
+            ViewFilterBase::make(FilterOption::SELECT_NOT_EXISTS, $column->column_item)?->setFilter($query, [$choice]);
+            $this->assertSame(array_values(array_diff($all, $found)), $ids($query), "a view, is none of: $choice");
+
+            $query = $table->getValueQuery();
+            FilterValue::apply($query, $column, ['in' => [$choice]]);
+            $this->assertSame($found, $ids($query), "a dashboard: $choice");
+        }
     }
 
     /** Turned on by mistake and off again: nothing is in the way until a record is saved in between. */
