@@ -11,19 +11,18 @@ namespace Exceedone\Exment\Services\Storage;
  * saved after it: this is the form that must not be missed. SQL that is made of variables only is not found, nor an UPDATE with
  * a ";" in a text before `value`.
  *
- * A statement that names its tables, none of them one of Exment's data (exm__...), is about a table of the plugin with a column
- * "value" (settings kept as name and value): not told (ofOtherTables()).
+ * A statement that is only about named tables which are not Exment's data (exm__...) is about a table of the plugin with a
+ * column "value" (settings kept as name and value): not told. In doubt it is told (ofOtherTables()).
  */
 final class PluginSqlWrites
 {
     /** A name in SQL, as text or made of a variable; `value`, also with the table in front of it. */
     private const VALUE = '(?<![\w>$\-])(?:[`"]?\w+[`"]?\.)?[`"]?value[`"]?';
 
-    /** Where a statement says a table: `from x`, `update x`, `into x`, table(x), join(x, ...); NAMES: it is a name, whole. */
-    private const TABLES = '/\b(?:from|join|update(?:\s+(?:ignore|low_priority))?|into)\s+(?!set\b)(\S+)|(?:::|->)(?:table|from|\w*join)\s*\(\s*([^,)]*)/i';
-    private const NAMES = ['/^[`"]?(\w+)(?![\w{$])/', '/^[\'"](\w+)(?:\s+(?:as\s+)?\w+)?[\'"]\s*$/i'];
-    /** A query of something else in the statement: its table is not seen there. */
-    private const QUERY = '/(?:\$\w+\s*->\s*|(?<!\bDB)::)(?:query|newQuery|(?:or)?where|select|order|group|having|update|insert|upsert)/i';
+    /** Where SQL (1) or the query builder (2: a name in quotes and nothing else, or its beginning) says a table. */
+    private const TABLES = '/\b(?:from|join|update(?:\s+(?:ignore|low_priority))?|into)\s+(?!set\b)([`"]?[a-z_]\w*|\S)|(?:::|->)(?:table|from\w*|\w*join\w*)\s*\(\s*(([\'"])[a-z_]\w*(?:\s+(?:as\s+)?\w+)?\3(?=\s*[,)])|\S)/i';
+    /** What the arguments of a statement about another table must not have: a query of something else. */
+    private const QUERY = '/(?:->|::)\s*(?:query|newQuery|table|(?:or)?where|having|select|order|group|union|join|leftJoin|rightJoin|crossJoin|update|insert|upsert|statement|unprepared)|getValueModel|getModelName|getEloquent|getDBTableName|CustomTable/i';
 
     /** @var array<int, string> */
     private const STATEMENTS = [
@@ -77,7 +76,7 @@ final class PluginSqlWrites
         if (!str_contains($source, 'value') || preg_match('/\b(?:update|insert|replace)\s|DB::raw|Expression/i', $source) !== 1) {
             return [];
         }
-        $code = implode('', static::statements($source));
+        $code = implode('', array_map(fn (array $tokens) => implode('', array_column($tokens, 1)), static::statements($source)));
         $lines = [];
         foreach (self::STATEMENTS as $pattern) {
             if (preg_match_all($pattern, $code, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE) === false) {
@@ -93,46 +92,116 @@ final class PluginSqlWrites
     }
 
     /**
-     * The lines of the PHP statements that name their tables, none of them one of Exment's data. With a variable, no name at all,
-     * or another query in the statement it cannot be said: not in it.
+     * The lines of the PHP statements that are only about tables which are not Exment's data: one DB::... and nothing else in the
+     * statement, with the tables named in it, SQL without a variable, no "exm_" anywhere and no other query. In every other
+     * case it cannot be said, and the lines are not among these: a warning too many can be read, a missing one is not noticed.
      *
      * @return array<int, int>
      */
     public static function ofOtherTables(string $source): array
     {
         $lines = [];
+        $others = [];
         $line = 1;
-        foreach (static::statements($source) as $statement) {
-            $begins = $line + substr_count($statement, "\n", 0, strspn($statement, " \t\r\n"));
-            $line += substr_count($statement, "\n");
-            if (!str_contains($statement, 'value') || preg_match_all(self::TABLES, $statement, $matches, PREG_SET_ORDER) < 1 || preg_match(self::QUERY, $statement) !== 0) {
+        foreach (static::statements($source) as $tokens) {
+            $text = implode('', array_column($tokens, 1));
+            $begins = $line + substr_count($text, "\n", 0, strspn($text, " \t\r\n"));
+            $line += substr_count($text, "\n");
+            if (!str_contains($text, 'value')) {
                 continue;
             }
-            $other = array_filter($matches, function (array $match): bool {
-                $call = ($match[2] ?? '') !== '';
-                return preg_match(self::NAMES[$call ? 1 : 0], $call ? $match[2] : ($match[1] ?? ''), $name) === 1
-                    && !str_starts_with(strtolower($name[1]), 'exm_') && !str_ends_with($name[1], '_');
-            });
-            if (count($other) === count($matches)) {
+            if (static::isOfOtherTables($text, $tokens)) {
                 array_push($lines, ...range($begins, $line));
+            } else {
+                array_push($others, ...range($begins, $line));
             }
         }
-        return $lines;
+        return array_values(array_diff($lines, $others));
     }
 
     /**
-     * The PHP statements of a source, each up to its ";" (one inside a text does not count), with the comments left out.
+     * @param array<int, array{0: int|null, 1: string}> $tokens the tokens of the statement: the kind (null: a sign) and the text
+     */
+    private static function isOfOtherTables(string $text, array $tokens): bool
+    {
+        // return DB::...; $rows = DB::...; DB::...;
+        if (preg_match('/^\s*(?:<\?php\s+)?(?:return\s+)?(?:\$\w+(?:->\w+)?\s*=\s*)?\\\\?DB::(?=\w)/', $text, $start) !== 1 || stripos($text, 'exm_') !== false) {
+            return false;
+        }
+        // one chain of calls up to the ";": DB::table(...)->where(...)->update(...)
+        if (preg_match('/^\w+(\((?:[^()\'"]++|\'(?:[^\'\\\\]|\\\\.)*+\'|"(?:[^"\\\\]|\\\\.)*+"|(?1))*+\))(?:\s*->\s*\w+(?1))*\s*;$/s', substr($text, strlen($start[0]))) !== 1) {
+            return false;
+        }
+        // what is inside of the calls: DB::raw() is not a query
+        $depth = 0;
+        $inside = '';
+        $quoted = null; // a text with variables, or a heredoc
+        $before = '';
+        foreach ($tokens as $i => [$kind, $part]) {
+            $sql = fn (string $string): bool => preg_match('/\b(?:from|join|update|into)\b/i', $string) === 1;
+            if ($quoted === null && ($part === '"' || $kind === T_START_HEREDOC)) {
+                $quoted = '';
+                $variable = $depth > 1; // as the text of a function: sprintf(), str_replace()
+            } elseif ($quoted !== null) {
+                if ($part === '"' || $kind === T_END_HEREDOC) {
+                    if ($variable && $sql($quoted)) {
+                        return false;
+                    }
+                    $quoted = null;
+                } else {
+                    $variable = $variable || $kind === T_VARIABLE;
+                    $quoted .= $part;
+                }
+                $before = $part;
+                continue;
+            } elseif ($kind === T_CONSTANT_ENCAPSED_STRING && $sql($part)) {
+                // put together with something else, or the text of a function: sprintf(), str_replace()
+                $next = $i + 1;
+                while (($tokens[$next][0] ?? null) === T_WHITESPACE) {
+                    $next++;
+                }
+                if ($depth > 1 || $before === '.' || ($tokens[$next][1] ?? '') === '.') {
+                    return false;
+                }
+            }
+            if ($kind === null && $part === ')') {
+                $depth--;
+            }
+            $inside .= $depth > 0 && $kind !== T_CONSTANT_ENCAPSED_STRING ? $part : '';
+            if ($kind === null && $part === '(') {
+                $depth++;
+            }
+            $before = $kind === T_WHITESPACE ? $before : $part;
+        }
+        if (preg_match(self::QUERY, $inside) !== 0 || preg_match_all(self::TABLES, $text, $matches, PREG_SET_ORDER) < 1) {
+            return false;
+        }
+        // table($x), table(self::X), table('my_' . $x)
+        return count(array_filter($matches, fn (array $match): bool => isset($match[2]) ? !isset($match[3]) : preg_match('/\w/', $match[1] ?? '') !== 1)) === 0;
+    }
+
+    /**
+     * The PHP statements of a source as their tokens, each up to its ";" or to a bracket "{" or "}" (one inside a text does not
+     * count), with the comments left out.
      *
-     * @return array<int, string>
+     * @return array<int, array<int, array{0: int|null, 1: string}>>
      */
     private static function statements(string $source): array
     {
-        $out = [''];
+        $out = [[]];
+        $inText = 0; // "{$x}"
         foreach (@token_get_all($source) as $token) {
-            $text = is_array($token) ? $token[1] : $token;
-            $out[count($out) - 1] .= is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? str_repeat("\n", substr_count($text, "\n")) : $text;
-            if ($token === ';') {
-                $out[] = '';
+            [$kind, $text] = is_array($token) ? $token : [null, $token];
+            if (in_array($kind, [T_COMMENT, T_DOC_COMMENT], true)) {
+                [$kind, $text] = [T_WHITESPACE, str_repeat("\n", substr_count($text, "\n"))];
+            }
+            $out[count($out) - 1][] = [$kind, $text];
+            if (in_array($kind, [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+                $inText++;
+            } elseif ($text === '}' && $inText > 0) {
+                $inText--;
+            } elseif ($kind === null && in_array($text, [';', '{', '}'], true)) {
+                $out[] = [];
             }
         }
         return $out;
