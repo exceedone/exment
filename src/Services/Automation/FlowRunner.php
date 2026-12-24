@@ -171,7 +171,7 @@ class FlowRunner
         if ($dryRun) {
             return ['status' => 'planned', 'planned' => ['table' => $table->table_name, 'id' => $record->id, 'values' => $values], 'gives' => $gives];
         }
-        $record->setValue($values);
+        $record->setValue(static::emptyAsNull($values));
         $record->saveOrFail();
 
         return ['status' => 'done', 'gives' => $gives];
@@ -198,10 +198,22 @@ class FlowRunner
             return ['status' => 'planned', 'planned' => ['table' => $table->table_name, 'values' => $values], 'gives' => ['id' => '', 'table' => $table->table_name, 'status' => 'created']];
         }
         $record = $table->getValueModel();
-        $record->setValue($values);
+        $record->setValue(static::emptyAsNull($values));
         $record->saveOrFail();
 
         return ['status' => 'done', 'gives' => ['id' => strval($record->id), 'table' => $table->table_name, 'status' => 'created']];
+    }
+
+    /**
+     * An empty text is no value, as in the API ("" is null there): else a number became 0 and a
+     * date the day of the run.
+     *
+     * @param array<string, string> $values
+     * @return array<string, string|null>
+     */
+    protected static function emptyAsNull(array $values): array
+    {
+        return array_map(fn ($value) => $value === '' ? null : $value, $values);
     }
 
     /** @param array<int, string> $columns */
