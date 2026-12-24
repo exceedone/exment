@@ -267,7 +267,7 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->be(\Exceedone\Exment\Model\LoginUser::findOrFail(\Exceedone\Exment\Tests\TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
         $tables = array_map(fn ($mode) => $this->import($mode, [['choice', ColumnType::SELECT, self::CHOICES]]), [StorageMode::JSON => StorageMode::JSON, StorageMode::PHYSICAL => StorageMode::PHYSICAL]);
         // the plan of a table over the limits
-        $this->app->bind(PhysicalSchemaManager::class, fn () => new class () extends PhysicalSchemaManager {
+        $this->app->bind(PhysicalSchemaManager::class, fn ($app) => new class ($app->make(\Exceedone\Exment\Services\Storage\ConversionAvailability::class)) extends PhysicalSchemaManager {
             public function plan(CustomTable $table): \Exceedone\Exment\Services\Storage\PhysicalSchemaPlan
             {
                 $plan = parent::plan($table);
