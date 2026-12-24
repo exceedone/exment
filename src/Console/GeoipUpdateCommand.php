@@ -34,6 +34,7 @@ class GeoipUpdateCommand extends Command
     {
         $ok = CountryFilter::daily();
         $this->line($ok ? 'taken' : 'not taken (or not taken here): the last data stays');
-        return 0;
+        // not taken here (the setting, or a server that may not go out) is no failure
+        return $ok || !CountryFilter::takesData() ? 0 : 1;
     }
 }

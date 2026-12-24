@@ -101,7 +101,7 @@ class CustomTableAction implements ActionInterface
                 }
                 // only commands come here (importBackground), and exment:import finds the records by their ID: a child sheet
                 // before the sheet of its parents is not re-pointed
-                $dataObject = $this->pointToRecords($dataObject, $table_name, $parent_provider, $options['setting'] ?? []);
+                $dataObject = $this->pointToRecords($dataObject, $table_name, $parent_provider, $options['setting'] ?? [], $child_errors);
 
                 // execute command: the rows of this chunk, not a range past the last row (the sheet
                 // has 2 lines of headers before the rows)
@@ -122,7 +122,7 @@ class CustomTableAction implements ActionInterface
 
                 // validate data
                 list($data_import, $error_data) = $provider->validateImportData($dataObject);
-                $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $error_data ?? []);
+                $error_data = array_merge($this->takenIdErrors($provider, $dataObject), $child_errors, $error_data ?? []);
 
                 // if has error data, return error data
                 if (count($error_data) > 0) {
@@ -337,28 +337,35 @@ class CustomTableAction implements ActionInterface
     protected function pointToRecords($dataObject, $table_name, $parent_provider, $setting, &$errors = null)
     {
         $errors = [];
-        if (!($parent_provider instanceof Import\DefaultTableProvider) || $table_name == $this->custom_table->table_name) {
+        if ($table_name == $this->custom_table->table_name) {
             return $dataObject;
         }
+        // null: the file has no sheet of the parents
+        $parents = $parent_provider instanceof Import\DefaultTableProvider ? $parent_provider : null;
         $byId = count(array_filter($setting, function ($item) {
             return array_get($item, 'column_name') == Define::PARENT_ID_NAME && !is_nullorempty(array_get($item, 'target_column_name'));
         })) === 0;
 
         foreach ($dataObject as $line_no => &$row) {
-            // a sheet of n:n relations has no parent_type
-            if (!array_key_exists('parent_id', $row['data']) || ($row['data']['parent_type'] ?? $this->custom_table->table_name) != $this->custom_table->table_name) {
-                continue;
-            }
-            $id = $row['data']['parent_id'];
-            $new = $byId && $parent_provider->isNewId($id);
-            $row['data']['parent_id'] = $id = $byId ? $parent_provider->idOfRecord($id) : $id;
-
-            // the file of another site has the child IDs of that site: this one found a child row of another parent, or another
-            // one of the same parent (its SUUID tells). In a file of the same site the row is moved
+            // the file of another site has the child IDs of that site: this one found a child row of ours. Its SUUID tells,
+            // whatever the IDs of the parents are. Without a SUUID the sheet of the parents tells. In a file of the same site
+            // the row is moved. (n:n relations have no model)
             $child = $row['model'] ?? null;
-            if (isset($child) && $child->exists && ($new
-                || (($child->parent_id != $id || !in_array($row['data']['suuid'] ?? '', ['', $child->suuid], true))
-                    && ($parent_provider->hasOtherIdInFile($child->parent_id) || $parent_provider->hasOtherIdInFile($id))))) {
+            $child = isset($child) && $child->exists ? $child : null;
+            $suuid = strval($row['data']['suuid'] ?? '');
+            $another = isset($child) && $suuid !== '' && $suuid !== strval($child->suuid);
+
+            // a sheet of n:n relations has no parent_type
+            if (isset($parents) && array_key_exists('parent_id', $row['data'])
+                && ($row['data']['parent_type'] ?? $this->custom_table->table_name) == $this->custom_table->table_name) {
+                $id = $row['data']['parent_id'];
+                $new = $byId && $parents->isNewId($id);
+                $row['data']['parent_id'] = $id = $byId ? $parents->idOfRecord($id) : $id;
+                $another = $another || (isset($child) && ($new
+                    || ($child->parent_id != $id && ($parents->hasOtherIdInFile($child->parent_id) || $parents->hasOtherIdInFile($id)))
+                    || ($suuid === '' && ($parents->hasOtherSuuidInFile($child->parent_id) || $parents->hasOtherSuuidInFile($id)))));
+            }
+            if ($another) {
                 $errors[] = sprintf(exmtrans('custom_value.import.import_error_format'), $line_no + 1, exmtrans('custom_value.import.message.child_id_of_another'));
             }
         }

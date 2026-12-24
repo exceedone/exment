@@ -444,6 +444,94 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
     }
 
     /**
+     * Two sites filled with the same master in the same order: the parents have the same IDs, the child rows are others. The
+     * SUUID of the child row tells, or that of its parent; what this site exported is imported as before.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kinds')]
+    public function testAChildRowOfAnotherSiteWithTheSameParentIds(string $kind): void
+    {
+        $this->prepare($kind);
+        $type = $this->main->table_name;
+        $sheet = $this->child->table_name;
+        $db = getDBTableName($this->child);
+        $a = $this->add($this->main, ['code' => 'A', 'name' => 'first']);
+        $b = $this->add($this->main, ['code' => 'B', 'name' => 'second']);
+        $ofA = $this->add($this->child, ['label' => 'of A'], $a);
+        $ofB = $this->add($this->child, ['label' => 'of B'], $b);
+        $tag = $this->add($this->tag, ['label' => 'tag']);
+        $own = $this->suuids();
+        $ownChild = DB::table($db)->orderBy('id')->pluck('suuid', 'id')->all();
+        $all = fn () => [$this->records(), $this->suuids(), DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all(), $this->parents()];
+
+        $main = fn (string $suuidOfA, string $suuidOfB) => [['id', 'suuid', 'value.code', 'value.name'], [$a, $suuidOfA, 'A', 'changed'], [$b, $suuidOfB, 'B', 'changed']];
+        $row = ['id', 'suuid', 'parent_id', 'parent_type', 'value.label'];
+        $child = fn ($id, string $suuid, int $parent, string $label = 'over it') => [$row, [$id, $suuid, $parent, $type, $label]];
+        $without = fn (int $id, int $parent, string $label = 'over it') => [['id', 'parent_id', 'parent_type', 'value.label'], [$id, $parent, $type, $label]];
+        $other = str_repeat('f', 20);
+        $theirs = $main(str_repeat('a', 20), str_repeat('b', 20));
+        $post = fn (string $format, array $sheets, string $key = 'value.code') => $this->post(admin_urls('data', $type, 'import'),
+            ['select_primary_key' => $key, 'custom_table_file' => $this->file($format, $sheets)]);
+        $message = strval(exmtrans('custom_value.import.message.child_id_of_another'));
+
+        $refused = [
+            'the same parent' => [$theirs, $child($ofA, $other, $a)],
+            'another parent' => [$theirs, $child($ofB, $other, $a)],
+            'only the child row has another SUUID' => [$main($own[$a], $own[$b]), $child($ofA, $other, $a)],
+            'the SUUID of the child row is empty' => [$theirs, $child($ofA, '', $a)],
+            'it is empty, another parent' => [$theirs, $child($ofB, '', $a)],
+            'no column for the SUUID of the child row' => [$theirs, $without($ofA, $a)],
+            'no sheet of the parents' => [null, $child($ofA, $other, $a)],
+        ];
+        $before = $all();
+        foreach ($refused as $case => [$parents, $rows]) {
+            $orders = is_null($parents) ? [[$sheet => $rows]] : [[$type => $parents, $sheet => $rows], [$sheet => $rows, $type => $parents]];
+            foreach (['xlsx', 'zip'] as $format) {
+                foreach ($orders as $order => $sheets) {
+                    $answer = $post($format, $sheets);
+                    $answer->assertStatus(400);
+                    $error = strval($answer->json('errors.import_error_message.message'));
+                    $this->assertSame(sprintf(strval(exmtrans('custom_value.import.import_error_format')), 1, $message), $error, "$kind, $case, $format, $order");
+                    $this->assertSame($before, $all(), "$kind, $case, $format, $order: nothing is saved");
+                }
+            }
+        }
+        // the records of the parents are found by their ID: the child rows are another site's all the same
+        foreach ([$other, ''] as $suuid) {
+            $post('xlsx', [$type => $theirs, $sheet => $child($ofA, $suuid, $a)], 'id')->assertStatus(400);
+            $this->assertSame($before, $all(), $kind);
+        }
+
+        // the export of this site, also in a copy of it: the row is changed and moved
+        foreach (['xlsx', 'zip'] as $format) {
+            foreach (['value.code', 'id'] as $key) {
+                $post($format, [$sheet => $child($ofA, $ownChild[$ofA], $b, 'moved'), $type => $main($own[$a], $own[$b])], $key)->assertOk();
+                $this->assertSame(['moved' => $b, 'of B' => $b], $this->parents(), "$kind, $format, $key");
+                $post($format, [$type => $main($own[$a], $own[$b]), $sheet => $child($ofA, '', $a, 'of A')], $key)->assertOk();
+                $this->assertSame(['of A' => $a, 'of B' => $b], $this->parents(), "$kind, $format, $key");
+            }
+        }
+        // no SUUID at all: nothing tells
+        $post('xlsx', [$type => [['id', 'value.code'], [$a, 'A']], $sheet => $without($ofA, $a, 'changed')])->assertOk();
+        $this->assertSame(['changed' => $a, 'of B' => $b], $this->parents(), $kind);
+        // new child rows of another site, and relations: the message is only of the parents, and nothing of ours is another now
+        $answer = $post('xlsx', [$type => $theirs, $sheet => $child('', $other, $a, 'new'), $this->links->getSheetName() => [['parent_id', 'child_id'], [$b, $tag]]]);
+        $answer->assertOk();
+        $this->assertStringContainsString($this->notUsed(2), strval($answer->json('toastr')), $kind);
+        $this->assertSame(['changed' => $a, 'of B' => $b, 'new' => $a], $this->parents(), $kind);
+        $this->assertSame(1, DB::table($this->links->getRelationName())->where('parent_id', $b)->where('child_id', $tag)->count(), $kind);
+        $this->assertSame([$own, $ownChild], [$this->suuids(), DB::table($db)->whereIn('id', [$ofA, $ofB])->orderBy('id')->pluck('suuid', 'id')->all()], $kind);
+
+        // a command, which finds the records by their ID
+        $before = $all();
+        foreach ([[$sheet => $child($ofA, $other, $a)], [$sheet => $child($ofA, $other, $a), $type => $theirs]] as $sheets) {
+            System::clearRequestSession();
+            $result = (new CustomTableAction(['custom_table' => $this->main, 'primary_key' => 'id']))->importChunk(array_map(fn ($rows) => $this->sheet($rows), $sheets));
+            $this->assertFalse($result['result'], $kind);
+            $this->assertSame($before, $all(), "$kind: nothing is saved");
+        }
+    }
+
+    /**
      * @param array<string, array<int, array<int, mixed>>> $sheets
      */
     private function file(string $format, array $sheets): UploadedFile
