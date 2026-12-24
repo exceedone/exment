@@ -1727,8 +1727,10 @@ return [
         'value_notice' => [
             'title' => 'Es posible que el plugin ":plugin" no encuentre los valores de algunas tablas',
             'code' => 'Código que puede leer o escribir los valores con su propio SQL o directamente desde el JSON: :places',
-            'tables' => 'Usa estas tablas, que guardan sus valores solo en columnas, y no declara que las admite. Pregunte a su autor si funciona con ellas: :tables',
+            'tables' => 'Tablas que usa este complemento y que guardan sus valores solo en columnas: :tables',
             'todo' => 'En una tabla que guarda sus valores solo en columnas (el valor predeterminado de las tablas nuevas desde la 8.0), ese código no encuentra nada. Una escritura con una expresión SQL, como increment(), se rechaza, también en una tabla convertida a columnas. El plugin puede usar getValue(), setValue(), findValue() o getQueryKey(). Consulte a su autor.',
+            'title_unread' => 'No se han podido comprobar algunos archivos del complemento «:plugin»',
+            'unread' => 'Archivos sin comprobar: :files. No se puede saber si contienen código que no encuentra los valores de algunas tablas. Este aviso no detiene el complemento. En caso de duda, consulte a su autor.',
         ],
         'database_ex' => [
             'header' => 'Base de datos externa',
