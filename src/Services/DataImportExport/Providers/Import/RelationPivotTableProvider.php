@@ -62,7 +62,7 @@ class RelationPivotTableProvider extends ProviderBase
 
             $value_custom = array_only($value_custom, ['parent_id', 'child_id']);
 
-            $results[] = ['data' => $value_custom, 'delete' => $delete];
+            $results[] = ['data' => $value_custom, 'delete' => $delete, 'line' => $key + 1];
         }
 
         return $results;

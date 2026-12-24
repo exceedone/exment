@@ -98,7 +98,7 @@ class FileColumnProvider extends ProviderBase
                 }
             }
 
-            $results[] = ['data' => $value_custom, 'model' => $model ?? null, 'fileFullPath' => $this->getFileFullPath($value_custom)];
+            $results[] = ['data' => $value_custom, 'model' => $model ?? null, 'fileFullPath' => $this->getFileFullPath($value_custom), 'line' => $line_no + 1];
         }
 
         return $results;
