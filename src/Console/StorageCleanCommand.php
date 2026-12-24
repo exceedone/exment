@@ -45,7 +45,8 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  *  3. --dry-run stops here: nothing is changed;
  *  4. cleanup: a new verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
  *     command is run again and goes on), finishCleanup. --rehydrate: startRehydrate, the rehydrate run,
- *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it);
+ *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it; a command stopped before it
+ *     goes on with it);
  *  5. a snapshot after, compared row by row with the one before. Reported with exit code 1: the rows whose values were
  *     there before and are empty now (a process that knew the table as it was before can empty them; a user can too, so:
  *     to be looked at), the rows with a value in the JSON alone, which the screens do not show, the rows with another value
@@ -244,11 +245,16 @@ class StorageCleanCommand extends Command
             }
             return [$table];
         }
-        $states = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
+        // (rehydrate: also a table whose run stopped before its verification, see runTable())
+        $states = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING, StorageState::PHYSICAL_READ] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
         $tables = [];
         foreach (DB::table('custom_tables')->whereIn('storage_state', $states)->where('storage_mode', 'physical')->orderBy('id')->pluck('id') as $id) {
             $table = CustomTable::getEloquent(intval($id));
-            if ($table instanceof CustomTable) {
+            if (!($table instanceof CustomTable)) {
+                continue;
+            }
+            $storage = TableStorage::fresh($table);
+            if (!$rehydrate || $storage->state() !== StorageState::PHYSICAL_READ || self::rehydratedNotVerified($storage)) {
                 $tables[] = $table;
             }
         }
@@ -264,6 +270,21 @@ class StorageCleanCommand extends Command
         $storage = TableStorage::fresh($table);
         $this->info("table {$table->table_name} (id {$table->id}): {$storage->mode()}/{$storage->state()}");
         $allowed = $rehydrate ? [StorageState::CLEANED, StorageState::CLEANING, StorageState::REHYDRATING] : [StorageState::PHYSICAL_READ, StorageState::CLEANING];
+        // stopped after the copy was written back and before it was verified: whether the JSON and the typed columns of every
+        // row agree is what is left. They do not: said with the rows, and nothing goes on from there
+        if ($rehydrate && $storage->state() === StorageState::PHYSICAL_READ && self::rehydratedNotVerified($storage)) {
+            if ($dryRun) {
+                $this->line('  the JSON copy was written back already; dry run: would compare the JSON and the typed columns of every row (the verification)');
+                $this->info('  dry run: nothing changed');
+                return null;
+            }
+            $this->line('  the JSON copy was written back already; the JSON and the typed columns of every row are compared');
+            if (($reason = $this->runToEnd(app(StorageVerifier::class)->again(), $table, 'verification')) !== null) {
+                return $reason . '; nothing was changed, and the table stays physical_read. The screens show the typed columns. The step back to JSON is refused until they agree';
+            }
+            $this->info('  they agree: done');
+            return null;
+        }
         if (!$storage->readsPhysical() || !in_array($storage->state(), $allowed, true)) {
             return "refused: the state is {$storage->mode()}/{$storage->state()}, it must be " . implode(' or ', $allowed);
         }
@@ -406,6 +427,9 @@ class StorageCleanCommand extends Command
             }
             // a record saved between the two readings of one snapshot looks like this too: once more
         }
+        // while others work there is always one: such a record is read both ways at one moment, and reported when that differs
+        $savedSince = array_diff($otherwise, self::notSavedSince($table, $otherwise, $began));
+        $otherwise = array_values(array_diff($otherwise, array_filter($savedSince, fn ($id) => self::readsAsStored($table, $id))));
         $this->printSnapshot('after', $after);
         Log::info('storage: exment:storage-clean', ['table_id' => $table->id, 'rehydrate' => $rehydrate, 'before' => $before, 'after' => $after,
             'differences' => static::compare($before, $after), 'changed' => count($found['changed']), 'added' => count($found['added']), 'deleted' => count($found['deleted']),
@@ -455,6 +479,13 @@ class StorageCleanCommand extends Command
         }
         $this->info('  the snapshots are the same: done');
         return null;
+    }
+
+    /** The rehydrate run of this generation passed, and no verification of it did. */
+    private static function rehydratedNotVerified(TableStorage $storage): bool
+    {
+        $passed = fn (string $kind): bool => (StorageRunRepository::latest($storage->tableId(), $kind, $storage->generation())->result ?? null) === StorageRunRepository::RESULT_PASSED;
+        return $passed(StorageRehydrate::KIND) && !$passed(StorageRunRepository::KIND_VERIFY);
     }
 
     /**
@@ -764,6 +795,27 @@ class StorageCleanCommand extends Command
         $model = $before->compare($after);
         // deleted: in the table, and not returned by the model any more
         return array_values(array_diff(array_merge($model['changed'], $model['deleted'], array_keys($model['emptied'])), $touched));
+    }
+
+    /**
+     * Whether the model (what the API and the export read) gives the values the row holds, both read under one lock. One row
+     * in a transaction of its own: others save meanwhile.
+     */
+    private static function readsAsStored(CustomTable $table, int $id): bool
+    {
+        return DB::transaction(function () use ($table, $id) {
+            TableStorage::lockedForWrite(intval($table->id)); // first, as a save does
+            $row = DB::table(getDBTableName($table))->where('id', $id)->lockForUpdate()->first();
+            $model = getModelName($table)::query()->withoutGlobalScopes()->where('id', $id)->lockForUpdate()->first();
+            if ($row === null || $model === null) {
+                return $row === null && $model === null;
+            }
+            $stored = PublicValueResolver::publicOfStored($table, (array)$row) ?? [];
+            $read = is_array($model->value) ? $model->value : [];
+            ksort($stored);
+            ksort($read);
+            return json_encode($stored) === json_encode($read);
+        });
     }
 
     /**

@@ -8307,6 +8307,7 @@ IP 地址: :ip
         'alter_wait_template' => '导入向以下表添加列的模板时，其他人的保存需要等待（仍可查看数据）：:tables。建议在使用人数较少时进行。',
         'update_sort_columns' => '在下列表中，按文本列排序的列表显示较慢（顺序正确）。请为每个表执行以下命令以加快显示：',
         'message_row_too_large' => '表的一行将超出数据库的大小上限，因此无法更改列。未保存任何内容。请关闭其他列的“搜索索引”，或删除不使用的列，然后重试。如果需要很多列，请以“JSON”存储模式新建表。',
+        'message_json_written_around' => '部分数据的 JSON 中被直接写入了与画面不同的值（ID 和列：:rows）。这样无法写回 JSON 副本，因此尚未开始。未更改任何内容。请先在服务器上使用以下命令修复：:command（--take=typed 保留画面显示的值；要使用直接写入的值，请改为 --take=json。确认结果后，请去掉 --dry-run 再执行一次）',
         'state_json' => 'JSON',
         'state_provisioned' => '物理列已准备',
         'state_dualwrite' => '双写中',
