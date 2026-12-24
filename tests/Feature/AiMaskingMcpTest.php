@@ -35,6 +35,8 @@ class AiMaskingMcpTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        // an extension (such as a SaaS) registers its own features when the application starts: not part of these tests
+        AiMasking::forgetSettingShownWhen();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.mcp_max_rows' => config('exment.mcp_max_rows'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 600]);
