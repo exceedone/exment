@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Storage\DrainAttestation;
 use Exceedone\Exment\Services\Storage\LateRows;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
+use Exceedone\Exment\Services\Storage\PluginTableStorage;
 use Exceedone\Exment\Services\Storage\Projection;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\RowSnapshot;
@@ -37,13 +38,14 @@ use Symfony\Component\Console\Input\StreamableInputInterface;
  * For each table:
  *  1. refused unless the state fits (physical_read, or cleaning to go on; with --rehydrate cleaned, cleaning or
  *     rehydrating), the database is MySQL or MariaDB, and (cleanup) no active plugin that uses the table lacks
- *     "storage_physical_only_ready" in its config.json, and the typed text columns have the collation the search
+ *     "storage_physical_only_ready" in its config.json (a plugin that only names the table in its code, or whose tables are
+ *     not known, stops it too: --force goes on), and the typed text columns have the collation the search
  *     needs without the copy (TextCollationCheck; else: run exment:storage-text-collation first; --force goes on with a
  *     warning). --dry-run says the same;
  *  2. a snapshot before: the number of rows (deleted ones included), a checksum of the public value of every row (in
  *     the order of the ids: the value the screens, the API and the CSV show) and a checksum of the values of the first
  *     1,000 rows read through the model (what the API and the export read);
- *  3. --dry-run stops here: nothing is changed;
+ *  3. --dry-run stops here: nothing is changed, and the JSON copy was not compared with the typed columns (it says so);
  *  4. cleanup: a new verification (physical_read) must pass, then startCleanup, the cleanup run (resumable: a stopped
  *     command is run again and goes on), finishCleanup. --rehydrate: startRehydrate, the rehydrate run,
  *     finishRehydrate, and a verification of physical_read (the rollback to JSON relies on it; a command stopped before it
@@ -83,14 +85,14 @@ class StorageCleanCommand extends Command
     protected $signature = 'exment:storage-clean
         {table? : table name or id}
         {--all : every table in a state the command takes}
-        {--dry-run : only take the snapshot and show what would be done}
+        {--dry-run : only take the snapshot and show what would be done; the JSON copy is compared with the typed columns only in the real run (with --repair the cells that differ are listed)}
         {--rehydrate : write the JSON copy back (cleaned -> physical_read)}
         {--repair : when the verification finds cells that hold the same value in another form, set their JSON key to what Exment shows now (the typed column), then verify again}
         {--take= : with --repair, also the cells whose JSON says another value than the typed column (changed outside Exment): typed = keep what Exment shows (the JSON is set to it), json = take the value of the JSON (what Exment shows changes; a revision of the row is kept). Each cell is listed old -> new; try it with --dry-run first}
         {--empty-json-values : with --repair --take=typed, when values are in the JSON and nothing is in the typed column: empty them in the JSON too. Without it the command counts them and stops - they are erased for good, and most often the typed columns were never filled}
         {--rows= : with --repair: only these records (ids, comma separated, or all = every record that differs). Without --take they are only listed, with both values; with it they are repaired one by one, and the storage of the table stays as it is. Also for the tables without the JSON copy}
         {--yes : the backup is made, and imports, own scripts and queue workers are stopped: the question before the start is not asked, and it runs in production (all other checks stay)}
-        {--force : as --yes, and go on although the text columns do not have the collation of the search (a warning)}';
+        {--force : as --yes, and go on although the text columns do not have the collation of the search, or a plugin that does not declare that it works without the copy may use the table (a warning)}';
 
     /**
      * @var string
@@ -290,7 +292,26 @@ class StorageCleanCommand extends Command
         if (!$rehydrate) {
             $notReady = PhysicalOnlyPlugins::notReady($table);
             if (count($notReady) > 0) {
-                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady);
+                return 'refused: plugins use this table and have not declared "' . PhysicalOnlyPlugins::READY_KEY . '": true in their config.json: ' . implode(', ', $notReady)
+                    // known by its name only: the table may be one of the site
+                    . (is_nullorempty($table->getOption(PluginTableStorage::CREATOR_OPTION)) ? '. ' . strval(exmtrans('storage_conversion.clean_plugin_own')) : '');
+            }
+            $maybe = PhysicalOnlyPlugins::maybeNotReady($table);
+            foreach ([['clean_plugin_named', array_map(fn ($name) => "{$name} ({$maybe['named'][$name]})", array_keys($maybe['named']))], ['clean_plugin_unknown', $maybe['unknown']]] as [$key, $names]) {
+                if (count($names) === 0) {
+                    continue;
+                }
+                $text = strval(exmtrans('storage_conversion.' . $key, ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $names)]));
+                if (!boolval($this->option('force'))) {
+                    return 'refused: ' . $text . ' ' . strval(exmtrans('storage_conversion.clean_plugin_todo'));
+                }
+                $this->warn('  --force: ' . $text);
+            }
+            $off = PhysicalOnlyPlugins::switchedOff($table);
+            foreach (['clean_plugin_off' => $off['named'], 'clean_plugin_off_unknown' => $off['unknown']] as $key => $names) {
+                if (count($names) > 0) {
+                    $this->warn('  ' . strval(exmtrans('storage_conversion.' . $key, ['table' => strval($table->table_view_name), 'plugins' => implode(', ', $names)])));
+                }
             }
             // once the copy is gone the text search reads the typed text columns: their collation first (R1 of D-6)
             $collations = TextCollationCheck::mismatches($table);
@@ -328,12 +349,16 @@ class StorageCleanCommand extends Command
         $before = static::snapshot($table, $rowsBefore, $modelBefore);
         $this->printSnapshot('before', $before);
         if ($dryRun) {
-            if (!$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ) {
+            $compared = !$rehydrate && boolval($this->option('repair')) && $storage->state() === StorageState::PHYSICAL_READ;
+            if ($compared) {
                 $this->listRepair($table);
             }
             $this->line('  dry run: would ' . ($rehydrate
                 ? ($storage->state() === StorageState::REHYDRATING ? 'go on writing the JSON copy back' : 'start writing the JSON copy back') . ', then return to physical_read and verify'
                 : ($storage->state() === StorageState::CLEANING ? 'go on taking the JSON copy out' : 'verify, then take the JSON copy out') . ', then mark the table cleaned'));
+            if (!$rehydrate && !$compared) {
+                $this->line('  dry run: ' . strval(exmtrans('storage_conversion.clean_dry_not_compared')));
+            }
             $this->info('  dry run: nothing changed');
             return null;
         }

@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\DataArchive;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\MenuType;
 use Exceedone\Exment\Enums\ShareTargetType;
+use Exceedone\Exment\Enums\StorageMode;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\TemplateExportTarget;
 use Exceedone\Exment\Enums\ViewType;
@@ -18,6 +19,13 @@ use Exceedone\Exment\Model\DataArchive;
 use Exceedone\Exment\Model\Menu;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\WorkflowTable;
+use Exceedone\Exment\Services\Storage\NewTableStorage;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyPlugins;
+use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
+use Exceedone\Exment\Services\Storage\PluginTableStorage;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateExporter;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Illuminate\Support\Facades\DB;
@@ -363,6 +371,7 @@ class TableArchiver
             'created_at' => DataArchiver::now()->format('Y-m-d H:i:s'), 'parts' => $parts, 'locale' => $locale,
             'definition' => ['config' => hash('sha256', $configJson), 'lang' => hash('sha256', $langJson)],
             'revisions' => ['name' => 'revisions.ndjson.gz', 'rows' => $revisionCount, 'sha256' => hash('sha256', $revisionsGz)],
+            'storage' => static::storageOf($table),
         ] + $extras + $belonging->close($zip);
         $zip->addFromString('manifest.json', strval(json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)));
         if (!$zip->close()) {
@@ -389,7 +398,52 @@ class TableArchiver
         }
     }
 
+    /**
+     * How the table keeps its values, and the plugin that created it: the template of a table has neither.
+     *
+     * @return array{mode: string, copy: bool, created_by_plugin: string|null}
+     */
+    protected static function storageOf(CustomTable $table): array
+    {
+        $storage = TableStorage::fresh($table);
+        $creator = $table->getOption(PluginTableStorage::CREATOR_OPTION);
+        return [
+            'mode' => $storage->readsPhysical() ? StorageMode::PHYSICAL : StorageMode::JSON,
+            'copy' => !ShadowlessQuery::appliesTo($table),
+            'created_by_plugin' => is_nullorempty($creator) ? null : strval($creator),
+        ];
+    }
+
     // ============================================================ restore
+
+    /**
+     * The import that makes the table again, in the form it had (a JSON table as JSON): in typed columns where the site has
+     * them, with the JSON copy when it had it, or when a plugin that does not say it works without the copy may use the table.
+     * An archive that does not say the form (from 7.3, or a release candidate of 8.0): as a new table of the site, but with the
+     * JSON copy; as JSON while a plugin that does not say it is ready for typed columns may use the table.
+     *
+     * @param array<string, mixed> $storage storageOf() of the archive
+     */
+    protected static function importerOf(string $name, array $storage): TemplateImporter
+    {
+        // the table is not there yet: the plugins are asked by its name and the plugin that created it
+        $table = new CustomTable();
+        $table->table_name = $name;
+        $creator = $storage['created_by_plugin'] ?? null;
+        $table->setOption(PluginTableStorage::CREATOR_OPTION, $creator);
+        $said = isset($storage['mode']);
+        $mode = $said ? strval($storage['mode']) : (PluginTableStorage::mayBeOfAPluginNotReady($table) ? StorageMode::JSON : NewTableStorage::defaultMode());
+        if ($mode === StorageMode::PHYSICAL && !app(PhysicalTableInitializer::class)->isOffered()) {
+            $mode = StorageMode::JSON;
+        }
+        $importer = (new TemplateImporter())->setStorageMode($mode);
+        if (is_string($creator) && $creator !== '') {
+            $importer->setCreatorPlugin($creator);
+        }
+        $maybe = PhysicalOnlyPlugins::maybeNotReady($table);
+        $needsCopy = !$said || boolval($storage['copy'] ?? true) || count(PhysicalOnlyPlugins::notReady($table)) > 0 || count($maybe['named']) > 0 || count($maybe['unknown']) > 0;
+        return $importer->setPhysicalOnly($needsCopy ? false : PhysicalOnlyDefault::enabled());
+    }
 
     /**
      * What a restore would do: the version that wrote it, the rows, and whether a table of the same
@@ -441,9 +495,8 @@ class TableArchiver
                 // the names in the language it was written in, also for the language of now
                 file_put_contents($dir . '/lang/' . \App::getLocale() . '/lang.json', strval($zip->getFromName('definition/lang/' . $locale . '/lang.json')));
             });
-            // as a new table of the site is made (EXMENT_STORAGE_NEW_TABLE_MODE; in typed columns, physical only by
-            // default in 8.0): the rows below are put in with their typed columns (StorageBulkWrite)
-            $importer = (new TemplateImporter())->setStorageMode(\Exceedone\Exment\Services\Storage\NewTableStorage::SITE_DEFAULT);
+            // the rows below are put in with their typed columns (StorageBulkWrite)
+            $importer = static::importerOf($name, (array)($kept['storage'] ?? []));
             $json = $importer->getMergeJson(strval(file_get_contents($work . '/definition/config.json')), ['basePath' => $work . '/definition']);
             $importer->import($json);
             \Exceedone\Exment\Model\System::clearRequestSession();

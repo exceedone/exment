@@ -375,6 +375,12 @@ class StorageCleanupTest extends ApiTestBase
         // not cleaned: the verification finds a row changed outside Exment; the command says so and changes nothing
         DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', \'Outside\') where `id` = ?', [$ids[0]]);
         $generation = TableStorage::fresh($table)->generation();
+        // the dry run does not compare, and says so; with --repair it lists the cell
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true]), $this->commandOutput);
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true, '--repair' => true]), $this->commandOutput);
+        $this->assertStringNotContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertStringContainsString("dry run: would leave row {$ids[0]}: tn", $this->commandOutput);
         $this->assertSame(1, $this->clean($name));
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
         $this->assertStringContainsString('verification did not pass', $this->commandOutput);
@@ -600,6 +606,61 @@ class StorageCleanupTest extends ApiTestBase
             $model = $this->freshTable($name)->getValueModel()->find($row);
             $model->setValue('num', 5)->save();
             $this->assertSame($take === StorageCellRepair::TAKE_TYPED ? '0012' : '12', strval($shownOf()), "$take: the save keeps the repaired value");
+        }
+    }
+
+    /**
+     * A reference written as "1.0" or "01" (the API takes them, and an older site can have them in its JSON) names record 1
+     * on the screens. No form of the cleanup may lose it: the record is still shown after it, or the command stops with the
+     * row in its output.
+     */
+    public function testAReferenceWrittenAsADecimalIsNotLost(): void
+    {
+        $ways = ['plain' => [], 'repair' => ['--repair' => true]];
+        foreach (StorageCellRepair::TAKES as $take) {
+            $ways[$take] = ['--repair' => true, '--take' => $take];
+        }
+        foreach ($ways as $way => $options) {
+            $table = $this->newTable('hyb_clr_' . $way[0] . substr(md5((string)microtime(true)), 0, 6), [
+                ['ref', ColumnType::SELECT_TABLE, ['select_target_table' => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)?->id]],
+                ['usr', ColumnType::USER, []],
+            ]);
+            $name = $table->table_name;
+            $db = getDBTableName($table);
+            $this->asAdmin();
+            $written = ['1.0', '01', '1'];
+            $rows = [];
+            // before the first conversion, and by a save of a table that reads its typed columns
+            foreach (['before', 'after'] as $when) {
+                foreach ($written as $text) {
+                    /** @var CustomValue $model */
+                    $model = $this->freshTable($name)->getValueModel();
+                    $model->setValue(['ref' => $text, 'usr' => $text])->save();
+                    $rows[(int)$model->id] = "$when: \"$text\"";
+                }
+                if ($when === 'before') {
+                    $this->toPhysicalRead($table);
+                    $this->asAdmin();
+                }
+            }
+            $shown = function () use ($name, $rows): array {
+                $out = [];
+                foreach (array_keys($rows) as $id) {
+                    $model = $this->freshTable($name)->getValueModel()->find($id);
+                    $this->assertInstanceOf(CustomValue::class, $model);
+                    foreach (['ref', 'usr'] as $column) {
+                        $out[$id][$column] = optional($model->getValue($column))->id;
+                    }
+                }
+                return $out;
+            };
+            $wanted = array_fill_keys(array_keys($rows), ['ref' => 1, 'usr' => 1]);
+            $this->assertEquals($wanted, $shown(), "$way: before the cleanup " . json_encode($rows));
+            $code = $this->clean($name, $options);
+            $this->assertEquals($wanted, $shown(), "$way: after the cleanup " . json_encode($rows) . $this->commandOutput);
+            if ($code !== 0) {
+                $this->assertMatchesRegularExpression('/row \d+: mismatch/', $this->commandOutput, $way);
+            }
         }
     }
 
