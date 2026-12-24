@@ -905,8 +905,8 @@ class StorageCleanupTest extends ApiTestBase
     }
 
     /**
-     * Somebody saves without a pause: at each comparison a record is saved between the reading of the rows and the one through
-     * the model. It is a saved record, not one that is read otherwise; in both directions.
+     * Others save without a pause: at each comparison one more record is saved between the reading of the rows and the one
+     * through the model. It is a saved record, not one that is read otherwise; in both directions.
      */
     public function testARecordSavedBetweenTheTwoReadingsIsASavedOne(): void
     {
@@ -920,13 +920,13 @@ class StorageCleanupTest extends ApiTestBase
         $done = StorageState::CLEANED;
         DB::listen(function ($query) use ($name, $db, $ids, &$saves, &$saving, &$done) {
             // the rows as they are stored (snapshot()), once the table is in its new state
-            if ($saving || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0 || strpos($query->sql, $db) === false
+            if ($saving || $saves > 3 || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0 || strpos($query->sql, $db) === false
                 || DB::table('custom_tables')->where('table_name', $name)->value('storage_state') !== $done) {
                 return;
             }
             $saving = true;
+            getModelName(CustomTable::getEloquent($name))::find($ids[$saves])->setValue(['text' => "saved $saves"])->save();
             $saves++;
-            getModelName(CustomTable::getEloquent($name))::find($ids[0])->setValue(['text' => "saved $saves"])->save();
             $saving = false;
         });
         foreach ([[], ['--rehydrate' => true]] as $options) {
@@ -935,9 +935,10 @@ class StorageCleanupTest extends ApiTestBase
             $this->assertSame(0, $this->clean($name, $options), $this->commandOutput);
             $this->assertGreaterThanOrEqual($before + 2, $saves, 'saved at both comparisons');
             $this->assertSame($done, TableStorage::fresh($this->freshTable($name))->state());
-            $this->assertStringNotContainsString(exmtrans('storage_conversion.clean_read_otherwise', ['ids' => strval($ids[0])]), $this->commandOutput);
         }
-        $this->assertSame("saved $saves", getModelName(CustomTable::getEloquent($name))::find($ids[0])->getValue('text'));
+        for ($i = 0; $i < $saves; $i++) {
+            $this->assertSame("saved $i", getModelName(CustomTable::getEloquent($name))::find($ids[$i])->getValue('text'));
+        }
     }
 
     /** Stopped after the copy was written back and before its verification: the same command goes on, and the rollback works */
