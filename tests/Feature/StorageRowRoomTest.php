@@ -291,8 +291,9 @@ class StorageRowRoomTest extends FeatureTestBase
         $out = [];
         foreach (['typed columns only', 'with the copy', 'JSON'] as $made) {
             foreach (['bytes', 'page', 'indexes'] as $limit) {
-                // (a JSON table has no column that takes room in the page)
-                if ($made !== 'JSON' || $limit !== 'page') {
+                // (a JSON table has no column that takes room in the page; where a searched column has an index column of the
+                // JSON, 2,306 bytes, the row is full before there are 64 indexes)
+                if ($limit === 'bytes' || $made === 'typed columns only' || ($limit === 'page' && $made === 'with the copy')) {
                     $out["$made, $limit"] = [$made, $limit];
                 }
             }
@@ -382,7 +383,7 @@ class StorageRowRoomTest extends FeatureTestBase
         // it still takes a record
         $model = $this->fresh($table->table_name)->getValueModel();
         $model->setValue(['first' => 5, 'later' => '完了'])->save();
-        $this->assertSame('完了', $this->fresh($table->table_name)->getValueModel()->query()->findOrFail($model->id)->getValue('later'));
+        $this->assertSame('完了', $this->fresh($table->table_name)->getValueModel()->query()->where('id', $model->id)->firstOrFail()->getValue('later'));
     }
 
     /** The column has all it needs in the database: its typed column, its index column, their index */

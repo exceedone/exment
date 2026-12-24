@@ -1195,7 +1195,7 @@ class PhysicalSchemaManager
             return new StorageConversionException(strval(exmtrans('storage_conversion.message_row_too_large')), $details + ['technical' => $technical . ' - row size limit']);
         }
         if ($code === 'mysql:1069') {
-            return static::tooManyIndexes($details + ['technical' => $technical . ' - number of indexes']);
+            return self::tooManyIndexes($details + ['technical' => $technical . ' - number of indexes']);
         }
         return new StorageConversionException($technical, $details);
     }
@@ -1226,7 +1226,7 @@ class PhysicalSchemaManager
         $own = [PhysicalNaming::virtualColumn($column), PhysicalNaming::stagingColumn($column)];
         $needed -= count(array_filter($there, fn ($index) => in_array($index['columns'][0] ?? null, $own, true)));
         if ($needed > 0 && count($there) + $needed > self::MYSQL_MAX_INDEXES) {
-            throw static::tooManyIndexes(['column' => $column->column_name, 'indexes' => count($there)]);
+            throw self::tooManyIndexes(['column' => $column->column_name, 'indexes' => count($there)]);
         }
     }
 
