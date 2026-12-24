@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Validator;
 
+use Exceedone\Exment\ColumnItems\CustomColumns\SelectValtext;
 use Illuminate\Contracts\Validation\Rule;
 
 /**
@@ -35,7 +36,8 @@ class SelectValTextRule implements Rule
             return true;
         }
 
-        if (!is_array($value) && in_array($value, $this->keys)) {
+        // the same way as the save finds the choice
+        if (!is_null(SelectValtext::matchOption($value, $this->keys))) {
             return true;
         }
 
@@ -43,7 +45,7 @@ class SelectValTextRule implements Rule
         $value = array_filter($value);
 
         foreach ($value as $v) {
-            if (!in_array($v, $this->keys) && !array_key_exists($v, $this->keys)) {
+            if (is_null(SelectValtext::matchOption($v, $this->keys))) {
                 return false;
             }
         }

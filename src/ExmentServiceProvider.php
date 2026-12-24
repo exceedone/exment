@@ -100,6 +100,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\CheckLangCommand::class,
         \Exceedone\Exment\Console\CheckRequireCommand::class,
         \Exceedone\Exment\Console\CheckTemplateViewsCommand::class,
+        \Exceedone\Exment\Console\CheckChoicesCommand::class,
         \Exceedone\Exment\Console\TuningCommand::class,
         \Exceedone\Exment\Console\NotifyTestCommand::class,
         \Exceedone\Exment\Console\RefreshDataCommand::class,

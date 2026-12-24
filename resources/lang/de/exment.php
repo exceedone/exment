@@ -3217,6 +3217,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
         'error' => [
             'select_valtext_notkeyvalue' => 'Zeile %s: Es sind weder Wert noch Bezeichnung festgelegt. Legen Sie gemäß dem Beispiel sowohl Wert als auch Bezeichnung fest.',
             'select_valtext_notkey' => 'Zeile %s: Der Wert darf nicht leer sein.',
+            'select_valtext_overlap' => 'Die Optionen sind gespeichert, aber einige Bezeichnungen sind gleich dem Wert einer anderen Option (%s). Zum Beispiel ein Import liest einen solchen Text zuerst als Wert. Andere Bezeichnungen vermeiden Verwechslungen.',
             'select_valtext_toocomma' => 'Zeile %s: Zu viele Kommas. Bitte überprüfen Sie Werte und Bezeichnungen.',
         ],
     ],

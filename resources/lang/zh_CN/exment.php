@@ -3217,6 +3217,7 @@ IP 地址: :ip
         'error' => [
             'select_valtext_notkeyvalue' => '第 %s 行：未设置值和标签。请按照示例同时设置值和标签。',
             'select_valtext_notkey' => '第 %s 行：值不能为空。',
+            'select_valtext_overlap' => '选项已保存，但有标签与其他选项的值相同（%s）。导入等处理会先将其作为值读取。建议修改标签以免混淆。',
             'select_valtext_toocomma' => '第 %s 行：逗号过多。请检查值和标签。',
         ],
     ],

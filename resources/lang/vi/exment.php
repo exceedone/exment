@@ -3217,6 +3217,7 @@ Nếu không phải bạn, hãy đổi mật khẩu và báo cho quản trị vi
         'error' => [
             'select_valtext_notkeyvalue' => 'Dòng %s: Chưa đặt giá trị và nhãn. Vui lòng làm theo ví dụ để đặt cả giá trị và nhãn.',
             'select_valtext_notkey' => 'Dòng %s: Không thể để trống giá trị.',
+            'select_valtext_overlap' => 'Đã lưu các lựa chọn, nhưng có nhãn trùng với giá trị của lựa chọn khác (%s). Khi nhập dữ liệu chẳng hạn, nội dung đó được hiểu là giá trị trước. Nên đổi nhãn để tránh nhầm lẫn.',
             'select_valtext_toocomma' => 'Dòng %s: Có quá nhiều dấu phẩy. Vui lòng kiểm tra lại giá trị và nhãn.',
         ],
     ],

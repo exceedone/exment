@@ -3313,6 +3313,7 @@ If it was not you, change your password and tell the administrators.",
         'error' => [
             'select_valtext_notkeyvalue' => 'Line%s : No values or headings have been set. Follow the example to set both the value and the heading.',
             'select_valtext_notkey' => 'Line%s : The value cannot be set to empty.',
+            'select_valtext_overlap' => 'The choices are saved, but some labels are the same as the value of another choice (%s). An import, for example, reads such a text as the value first. Changing these labels avoids a mix-up.',
             'select_valtext_toocomma' => 'Line%s : There are too many commas. Review the values and headings.',
         ],
     ],
