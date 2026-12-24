@@ -51,7 +51,7 @@ class MenuArranger
     public const TOP_ORDERS = ['home' => 1, 'trash' => 89];
 
     /** The settings, after the groups of the feature map (master is 90). */
-    public const SETTINGS = ['admin_data' => ['fa-th-large', 91], 'admin_user' => ['fa-user-circle', 92], 'admin' => ['fa-cogs', 93]];
+    public const SETTINGS = ['admin_data' => ['fa-table', 91], 'admin_user' => ['fa-user-circle', 92], 'admin' => ['fa-cogs', 93]];
 
     /**
      * The menu of a new site since 8.0.0 (system_template, ISS03082): the settings in the eight
