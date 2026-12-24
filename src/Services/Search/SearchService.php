@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Services\Search;
 
+use Exceedone\Exment\ColumnItems\CustomItem;
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\RelationTable;
@@ -385,6 +387,9 @@ class SearchService
                 $subquery->selectRaw("$wrap_column AS $sqlAsName");
                 $wrap_column = $column_item->getGroupByWrapTableColumn();
                 $subquery->groupByRaw($wrap_column);
+                if ($column_item instanceof CustomItem && ($wide = $column_item->getWideGroupKeys()) !== null) {
+                    $subquery->groupByRaw($wide[1]);
+                }
             };
         }
 
@@ -408,6 +413,10 @@ class SearchService
 
             // set group by. 
             $this->query->groupByRaw($sqlAsName);
+            if ($column_item instanceof CustomItem && ($wide = $column_item->getWideGroupKeys()) !== null) {
+                // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words)
+                $this->query->groupByRaw($isSubQuery ? WideCharacters::apart($wrap_column) : $wide[1]);
+            }
 
             // case sqlasname
             $cast = $column_item->getCastName(true);

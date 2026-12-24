@@ -68,10 +68,10 @@ class StorageInterruptedConversionTest extends FeatureTestBase
         return PhysicalNaming::stagingColumn(CustomColumn::getEloquent('qty', $table));
     }
 
-    /** the rows whose typed column is filled */
+    /** the rows whose typed column is filled: a question about what is stored, whatever the state of the table is */
     private function filled(CustomTable $table): int
     {
-        return DB::table(getDBTableName($table))->whereNotNull($this->pcol($table))->count();
+        return PhysicalSchemaManager::storedRows(getDBTableName($table))->whereNotNull($this->pcol($table))->count();
     }
 
     private function latestRun(CustomTable $table, string $kind): object

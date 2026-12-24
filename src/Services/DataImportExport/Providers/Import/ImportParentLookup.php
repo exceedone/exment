@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\DataImportExport\Providers\Import;
 
 use Exceedone\Exment\ColumnItems\ParentItem;
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Services\Storage\KeyLookup;
@@ -185,8 +186,9 @@ class ImportParentLookup
         $expression = $builder->getQuery()->getGrammar()->wrap($jsonKey);
         $builder->select(getDBTableName($parentTable) . '.id');
         foreach ($batch as $i => $batchValue) {
+            $wide = WideCharacters::condition($builder->getQuery(), $jsonKey, '=', $batchValue) ?? ["$expression = ?", [$batchValue]];
             // @phpstan-ignore argument.type (the SQL text is made of the grammar's quoted names and fixed words; every value is bound)
-            $builder->selectRaw("($expression = ?) as m$i", [$batchValue]);
+            $builder->selectRaw("($wide[0]) as m$i", $wide[1]);
         }
         $builder->whereIn($jsonKey, $batch);
 

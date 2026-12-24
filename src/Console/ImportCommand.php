@@ -52,6 +52,7 @@ class ImportCommand extends Command
      */
     public function handle()
     {
+        $resultCode = 0;
         try {
             // get target directory (argument)
             $dir = $this->argument("dir");
@@ -105,6 +106,7 @@ class ImportCommand extends Command
                 $custom_table = $this->getTableFromFile($file_name);
                 if (!isset($custom_table)) {
                     $this->error(exmtrans('command.import.error_info') . exmtrans('command.import.error_table', $file_name));
+                    $resultCode = 1;
                     continue;
                 }
 
@@ -127,6 +129,9 @@ class ImportCommand extends Command
 
                 if (boolval($result['result'] ?? true)) {
                     $this->line(($index + 1) . exmtrans('command.import.success_message', $file_name, array_get($result, 'data_import_cnt')));
+                } else {
+                    // the reason was told; the next file may still be read
+                    $resultCode = 1;
                 }
             }
         } catch (\Exception $e) {
@@ -135,7 +140,7 @@ class ImportCommand extends Command
             return -1;
         }
 
-        return 0;
+        return $resultCode;
     }
 
     /**
