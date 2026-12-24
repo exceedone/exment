@@ -66,6 +66,11 @@ class McpLogs
                 [$status, $reason, $code] = [McpLog::STATUS_TOOL_ERROR, is_string($text) ? $text : '', null];
             } else {
                 [$status, $reason, $code] = [McpLog::STATUS_OK, null, null];
+                // a change made a draft waiting for an approval (ISS03149): its number
+                $pending = is_array($answer['result'] ?? null) ? ($answer['result']['structuredContent']['untrusted_data']['pending']['change_set'] ?? null) : null;
+                if (is_numeric($pending)) {
+                    $reason = 'change_set #' . intval($pending);
+                }
             }
 
             $args = null;

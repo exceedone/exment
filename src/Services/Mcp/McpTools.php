@@ -13,6 +13,9 @@ use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\AiAgent\AiAgents;
+use Exceedone\Exment\Services\ChangeApproval\ChangeApproval;
+use Exceedone\Exment\Services\ChangeApproval\ChangeSets;
+use Exceedone\Exment\Services\ChangeApproval\McpChanges;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\UserApiKeys;
 
@@ -33,6 +36,9 @@ class McpTools
 
     /** The most rows one call returns, whatever the setting says. */
     public const HARD_MAX_ROWS = 100;
+
+    /** Told on the tools that change the settings while the approval of the changes is on (ISS03149). */
+    public const APPROVAL_NOTE = 'On this site a change of the settings may need the approval of a person: then nothing is made yet, the answer is "pending" with the number of a change set and its URL. Do not say it is made: tell the person the URL, and call get_change_set until it is approved (then go on) or rejected (its reason says why).';
 
     /** The longest search words. */
     public const MAX_QUERY_LENGTH = 200;
@@ -145,6 +151,10 @@ class McpTools
         // making a table (ISS02962): only while the feature is on
         if (\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD)) {
             $tools = array_merge($tools, static::buildDefinitions());
+            // the drafts of the changes waiting for an approval (ISS03149): only while that feature is on
+            if (ChangeApproval::enabled()) {
+                $tools = array_merge($tools, static::changeSetDefinitions());
+            }
         }
         return $tools;
     }
@@ -234,6 +244,10 @@ class McpTools
             ], 'required' => ['column']]],
         ];
         $who = ' For the system administrators, with a key or token of the scope "' . ApiScope::TABLE_WRITE . '".';
+        // the approval of the changes (ISS03149): the change becomes a draft a person approves
+        if (ChangeApproval::enabled()) {
+            $who .= ' ' . static::APPROVAL_NOTE;
+        }
         return [
             [
                 'name' => 'plan_table',
@@ -330,6 +344,35 @@ class McpTools
                 'description' => 'Make the new notification of a plan, after the person said yes to it: the same request as plan_notify, and its confirmation. Nothing that is there is changed.' . $who,
                 'inputSchema' => ['type' => 'object', 'properties' => $notify + ['confirmation' => ['type' => 'string', 'description' => 'The confirmation plan_notify gave for this request.']], 'required' => ['table', 'name', 'trigger', 'targets', 'channels', 'confirmation']],
                 'annotations' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            ],
+        ];
+    }
+
+    /**
+     * The tools that read the change sets of the user (ISS03149): read only; an approval is given
+     * by a person on the pages of Exment, never here.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    protected static function changeSetDefinitions(): array
+    {
+        $readOnly = ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
+        return [
+            [
+                'name' => 'get_change_set',
+                'description' => 'A change of the settings you asked for that became a draft (the "pending" answer of create_table, add_columns, create_view, add_menu, add_relation, add_workflow, add_notify): its status (draft: waiting; applied: made, with what was made and its URL; rejected: with the reason; withdrawn, expired, conflict: changed by someone in between, failed), and its URL. There is no tool to approve: a person approves on the page of Exment.',
+                'inputSchema' => ['type' => 'object', 'properties' => ['change_set' => ['type' => 'integer', 'description' => 'The number of the change set.']], 'required' => ['change_set']],
+                'annotations' => $readOnly,
+            ],
+            [
+                'name' => 'list_change_sets',
+                'description' => 'The changes of the settings you asked for that became drafts, the newest first: number, title, status. status: only those of a status (optional).',
+                'inputSchema' => ['type' => 'object', 'properties' => [
+                    'status' => ['type' => 'string', 'enum' => \Exceedone\Exment\Model\ChangeSet::STATUSES],
+                    'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => static::maxRows()],
+                    'offset' => ['type' => 'integer', 'minimum' => 0],
+                ]],
+                'annotations' => $readOnly,
             ],
         ];
     }
@@ -462,6 +505,11 @@ class McpTools
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_table with the same request, show the plan to the person, and use its confirmation.');
                     }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('create_table', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
+                    }
                     $table = TableBuilder::create($plan, $this->user);
                     $made = ['table' => $table->table_name, 'label' => $table->table_view_name, 'url' => admin_urls('data', $table->table_name)];
                     // made as JSON because it cannot have typed columns (NewTableStorage, M3): said to the person
@@ -483,6 +531,11 @@ class McpTools
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_columns'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_columns with the same request, show the plan to the person, and use its confirmation.');
                     }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('add_columns', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
+                    }
                     $added = TableBuilder::addColumns($table, $plan, $this->user);
                     return $this->answer(['added' => ['table' => $table->table_name, 'columns' => $added, 'url' => admin_urls('column', $table->table_name)]]);
                 case 'plan_menu':
@@ -495,6 +548,11 @@ class McpTools
                     $plan = MenuBuilder::plan($table, $args);
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_menu'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_menu with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('add_menu', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
                     }
                     MenuBuilder::add($table, $plan, $this->user);
                     return $this->answer(['added' => ['table' => $table->table_name, 'folder' => $plan['folder'], 'url' => admin_urls('data', $table->table_name)]]);
@@ -509,6 +567,11 @@ class McpTools
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'create_view'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_view with the same request, show the plan to the person, and use its confirmation.');
                     }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('create_view', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
+                    }
                     $view = ViewBuilder::create($table, $plan, $this->user);
                     return $this->answer(['made' => ['table' => $table->table_name, 'view' => $view->view_view_name, 'url' => admin_urls('data', $table->table_name) . '?view=' . $view->suuid]]);
                 case 'plan_relation':
@@ -522,6 +585,11 @@ class McpTools
                     $plan = RelationBuilder::plan($parent, $child, $args);
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_relation'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_relation with the same request, show the plan to the person, and use its confirmation.');
+                    }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('add_relation', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
                     }
                     RelationBuilder::add($parent, $child, $plan, $this->user);
                     return $this->answer(['made' => $plan + ['url' => admin_urls('relation', $parent->table_name)]]);
@@ -540,6 +608,11 @@ class McpTools
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_workflow'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_workflow with the same request, show the plan to the person, and use its confirmation.');
                     }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('add_workflow', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
+                    }
                     $workflow = WorkflowBuilder::add($table, $plan, $this->user);
                     return $this->answer(['made' => ['table' => $table->table_name, 'workflow' => $workflow->workflow_view_name, 'url' => admin_urls('workflow', $workflow->id, 'edit')]]);
                 case 'plan_notify':
@@ -553,8 +626,32 @@ class McpTools
                     if (!hash_equals(TableBuilder::confirmationOf($plan, $this->user, 'add_notify'), strval($args['confirmation'] ?? ''))) {
                         throw new ToolError('The confirmation is not the one of this request: call plan_notify with the same request, show the plan to the person, and use its confirmation.');
                     }
+                    // a draft waiting for an approval (ISS03149), when the site asks for one
+                    $pending = $this->pending('add_notify', $args, $plan);
+                    if (isset($pending)) {
+                        return $this->answer($pending);
+                    }
                     $notify = NotifyBuilder::add($table, $plan, $this->user);
                     return $this->answer(['made' => ['table' => $table->table_name, 'notify' => $notify->notify_view_name, 'url' => admin_urls('notify', $table->table_name, $notify->id, 'edit')]]);
+                case 'get_change_set':
+                case 'list_change_sets':
+                    $this->needChangeSets();
+                    if ($name === 'get_change_set') {
+                        $set = ChangeSets::ofAuthor($this->intArg($args, 'change_set'), $this->user);
+                        if (!isset($set)) {
+                            throw new ToolError('No such change set of yours.');
+                        }
+                        return $this->answer(ChangeSets::describe($set));
+                    }
+                    $status = isset($args['status']) && in_array($args['status'], \Exceedone\Exment\Model\ChangeSet::STATUSES, true) ? strval($args['status']) : null;
+                    $limit = max(1, min(static::maxRows(), intval($args['limit'] ?? 20)));
+                    $offset = max(0, intval($args['offset'] ?? 0));
+                    $sets = ChangeSets::listOfAuthor($this->user, $status, $limit + 1, $offset);
+                    return $this->answer([
+                        'change_sets' => $sets->take($limit)->map(fn ($set) => ChangeSets::describe($set, false))->values()->all(),
+                        'offset' => $offset,
+                        'next_offset' => $sets->count() > $limit ? $offset + $limit : null,
+                    ]);
                 case 'add_rows':
                     $this->needRows();
                     $table = $this->table($args);
@@ -717,6 +814,39 @@ class McpTools
         $this->needScope(ApiScope::TABLE_WRITE);
     }
 
+    /**
+     * The draft of a change of the settings (ISS03149): made instead of the change when the
+     * approval of the changes is on and a rule asks for it (null: the change is made at once, as
+     * before).
+     *
+     * @param array<string, mixed> $args
+     * @param array<string, mixed> $plan
+     * @return array<string, mixed>|null the answer
+     */
+    protected function pending(string $tool, array $args, array $plan): ?array
+    {
+        if (!ChangeApproval::enabled()) {
+            return null;
+        }
+        $rules = ChangeApproval::rulesFor(McpChanges::items($tool, $plan), \Exceedone\Exment\Model\ChangeApprovalRule::SOURCE_AI);
+        if (count($rules) === 0) {
+            return null;
+        }
+        return ChangeSets::pendingAnswer(ChangeSets::proposeMcp($tool, $args, $plan, $this->user, $rules));
+    }
+
+    /**
+     * Reading the change sets: the approval of the changes on, and the scope table_read (the user's
+     * own change sets only).
+     */
+    protected function needChangeSets(): void
+    {
+        if (!\Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP_BUILD) || !ChangeApproval::enabled()) {
+            throw new ToolError('The approval of the changes is not used on this site.');
+        }
+        $this->needScope(ApiScope::TABLE_READ);
+    }
+
     protected function needScope(string $scope): void
     {
         if (!$this->user->tokenCan($scope)) {
@@ -736,6 +866,13 @@ class McpTools
         // the same answer for a table that is not there and one the user may not see
         // a table hidden from AI (BYO AI) is as a table that is not there
         if (!isset($custom_table) || AiDataFilter::tableHidden($custom_table) || $custom_table->enableAccess() !== true || !UserApiKeys::allowsTable($this->user, $custom_table->table_name)) {
+            // a new table still waiting for its approval (ISS03149): said so, to wait for it
+            if (!isset($custom_table) && is_string($name) && $name !== '' && ChangeApproval::enabled()) {
+                $waiting = ChangeSets::waitingTable($name, $this->user);
+                if (isset($waiting)) {
+                    throw new ToolError("The table \"$name\" waits for the approval of a person (change set {$waiting->id}): go on after it is approved (get_change_set).");
+                }
+            }
             throw new ToolError('No such table, or no permission for it.');
         }
         return $custom_table;
