@@ -119,15 +119,36 @@ final class StorageRowRepair
     }
 
     /**
-     * The same comparison as the repair of a table (StorageCellRepair::repair).
+     * What to do about a record that was refused with one side, in words: the other side, for this record only; or, when that
+     * is refused too, whom to ask.
+     *
+     * @param string $take the side that was refused
+     * @param array<string, mixed> $raw the stored row
+     * @param array<string, array{json: mixed, shown: mixed, same: bool}> $cells cells()
+     */
+    public static function advice(CustomTable $table, int $id, string $take, array $raw, array $cells): string
+    {
+        $json = $take === StorageCellRepair::TAKE_JSON;
+        $other = $json ? static::refusalOfTyped($table, $id, $raw, $cells) : static::taken($table, $id, $cells)['refusal'];
+        if ($other !== null) {
+            return strval(exmtrans('storage_conversion.repair_neither', ['id' => $id]));
+        }
+        // a value the screen shows as empty is erased only when it is said
+        $empty = array_filter($cells, fn (array $cell) => $cell['shown'] === null && !is_nullorempty($cell['json']));
+        return strval(exmtrans('storage_conversion.' . ($json ? 'repair_use_typed' : 'repair_use_json'), ['id' => $id, 'empty' => count($empty) > 0 ? ' --empty-json-values' : '']));
+    }
+
+    /**
+     * The same comparison as the repair of a table (StorageCellRepair::repair), but no key and a null are the same here: the
+     * screen shows both as empty.
      *
      * @param array<string, mixed> $before the stored row
      * @param array<string, mixed> $after
      */
     private static function shownChanged(CustomTable $table, int $id, array $before, array $after): ?string
     {
-        $before = PublicValueResolver::publicOfStored($table, $before) ?? [];
-        $after = PublicValueResolver::publicOfStored($table, $after) ?? [];
+        $before = array_filter(PublicValueResolver::publicOfStored($table, $before) ?? [], fn ($value) => $value !== null);
+        $after = array_filter(PublicValueResolver::publicOfStored($table, $after) ?? [], fn ($value) => $value !== null);
         if (ShadowCopyRunner::samePublic($before, $after)) {
             return null;
         }
@@ -293,7 +314,27 @@ final class StorageRowRepair
         if (!in_array($take, StorageCellRepair::TAKES, true)) {
             throw new \InvalidArgumentException('take must be ' . implode(' or ', StorageCellRepair::TAKES) . ", not {$take}");
         }
-        return DB::transaction(function () use ($table, $id, $take, $keep) {
+        $refused = null;
+        try {
+            return static::repairLocked($table, $id, $take, $keep, $refused);
+        } catch (StorageConversionException $ex) {
+            if ($refused === null) {
+                throw $ex;
+            }
+            // the record is as it was again: what to do about it is worked out from that
+            throw new StorageConversionException($ex->reason() . ' ' . static::advice($table, $id, $take, $refused['raw'], $refused['cells']), $ex->details());
+        }
+    }
+
+    /**
+     * @param \Closure(int, array<int, array{name: string, json: mixed, shown: mixed, calculated: bool}>): void|null $keep
+     * @param array{raw: array<string, mixed>, cells: array<string, array{json: mixed, shown: mixed, same: bool}>}|null $refused set
+     *        when this side is refused for the values of the record (not for an error): the row before the repair
+     * @return array<string, array{json: mixed, shown: mixed, same: bool}>
+     */
+    private static function repairLocked(CustomTable $table, int $id, string $take, ?\Closure $keep, ?array &$refused): array
+    {
+        return DB::transaction(function () use ($table, $id, $take, $keep, &$refused) {
             $storage = StorageWriteGate::lock($table);
             if ($storage === null || !$storage->readsPhysical() || !in_array($storage->state(), self::STATES, true)) {
                 throw new StorageConversionException('repair refused: the state is ' . ($storage === null ? '-' : $storage->mode() . '/' . $storage->state()), ['table' => $table->table_name]);
@@ -312,6 +353,7 @@ final class StorageRowRepair
                 $taken = static::taken($table, $id, $other);
                 $changed = $taken['changed'];
                 if ($taken['refusal'] !== null) {
+                    $refused = ['raw' => (array)$row, 'cells' => $cells];
                     throw new StorageConversionException($taken['refusal'], ['table' => $table->table_name, 'id' => $id, 'columns' => array_keys($other)]);
                 }
                 /** @var CustomValue $model */
@@ -327,18 +369,20 @@ final class StorageRowRepair
             }
 
             $after = DB::table($db)->where('id', $id)->first(static::columnsToRead($table));
+            $refusal = $take === StorageCellRepair::TAKE_TYPED && $after !== null ? static::shownChanged($table, $id, (array)$row, (array)$after) : null;
+            if ($refusal !== null) {
+                $refused = ['raw' => (array)$row, 'cells' => $cells];
+                throw new StorageConversionException($refusal, ['table' => $table->table_name, 'id' => $id]);
+            }
             if ($after === null || count(static::cells($table, $storage->state(), (array)$after)) > 0) {
                 throw new StorageConversionException(strval(exmtrans('storage_conversion.repair_failed', ['id' => $id, 'error' => 'value'])), ['table' => $table->table_name, 'id' => $id]);
-            }
-            $refusal = $take === StorageCellRepair::TAKE_TYPED ? static::shownChanged($table, $id, (array)$row, (array)$after) : null;
-            if ($refusal !== null) {
-                throw new StorageConversionException($refusal, ['table' => $table->table_name, 'id' => $id]);
             }
             if ($take === StorageCellRepair::TAKE_JSON) {
                 // a value that a save sets itself
                 $now = PublicValueResolver::copyOfStored($table, (array)$after);
                 $same = array_keys(array_filter($other, fn (array $cell, string $name) => json_encode($now[$name] ?? null) === json_encode($cell['shown']), ARRAY_FILTER_USE_BOTH));
                 if (count($same) > 0) {
+                    $refused = ['raw' => (array)$row, 'cells' => $cells];
                     throw new StorageConversionException(static::notTaken($id, $same), ['table' => $table->table_name, 'id' => $id, 'columns' => $same]);
                 }
             }

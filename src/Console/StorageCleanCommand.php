@@ -595,9 +595,10 @@ class StorageCleanCommand extends Command
         $take = $this->take();
         $found = [];
         $erased = [];
+        $emptied = [];
         $encrypted = \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table);
         $refused = 0;
-        StorageRowRepair::find($table, $ids, function (int $id, array $cells, array $raw) use (&$found, &$erased, &$refused, $look, $take, $table, $say, $encrypted) {
+        StorageRowRepair::find($table, $ids, function (int $id, array $cells, array $raw) use (&$found, &$erased, &$emptied, &$refused, $look, $take, $table, $say, $encrypted) {
             foreach ($cells as $name => $cell) {
                 if (count($found) < self::LISTED_CELLS) {
                     $hidden = in_array($name, $encrypted, true);
@@ -605,6 +606,7 @@ class StorageCleanCommand extends Command
                 }
                 if ($cell['shown'] === null && !is_nullorempty($cell['json'])) {
                     $erased[$name] = ($erased[$name] ?? 0) + 1;
+                    $emptied[$id] = $id;
                 }
             }
             // the calculated columns that change with a value taken: listed as the values are
@@ -617,7 +619,7 @@ class StorageCleanCommand extends Command
                 $refusal = StorageRowRepair::refusalOfTyped($table, $id, $raw, $cells);
             }
             if ($refusal !== null && $refused++ < self::LISTED_CELLS) {
-                $this->error('  ' . $refusal);
+                $this->error('  ' . $refusal . ' ' . StorageRowRepair::advice($table, $id, strval($take), $raw, $cells));
             }
             $found[] = $id;
         });
@@ -632,7 +634,7 @@ class StorageCleanCommand extends Command
         $refusesEmpty = $take === StorageCellRepair::TAKE_TYPED && count($erased) > 0 && !boolval($this->option('empty-json-values'));
         if ($refusesEmpty) {
             $list = implode(', ', array_map(fn ($name) => "{$name} {$erased[$name]}", array_keys($erased)));
-            $this->error('  ' . $say('repair_would_empty', ['columns' => $list]));
+            $this->error('  ' . $say('repair_would_empty', ['columns' => $list, 'ids' => implode(',', $emptied)]));
         }
         if ($look) {
             $this->info('  ' . $say('repair_look'));

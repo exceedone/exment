@@ -201,68 +201,108 @@ class StorageRowRepairTest extends FeatureTestBase
         $before = $this->stored($name);
         [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
         $this->assertSame(1, $code);
-        $this->assertStringContainsString($this->say('repair_would_empty', ['columns' => 'qty 1']), $output);
+        $this->assertStringContainsString($this->say('repair_would_empty', ['columns' => 'qty 1', 'ids' => 1]), $output);
         $this->assertSame($before, $this->stored($name));
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed', '--empty-json-values' => true])[0]);
         $this->assertEquals([null, [8, null]], [$this->shown($name, 1), $this->history($name, 1)]);
     }
 
     /**
-     * --take=typed looks once more at what the record shows. value_original keeps a null that is not written any more: the
-     * repair would write the cell again without it. The look says the same as the repair.
+     * value_original keeps a null that is not written any more, and the JSON has a value the checks refuse: json is refused and
+     * names the way with typed; that one repairs it (a null and no key are the same on the screen).
      */
-    public function testTypedIsPutBackWhenTheShownValueWouldChange(): void
+    public function testANullThatIsNotWrittenAnyMoreIsNoOtherValue(): void
     {
-        $name = $this->filled('copy', 2);
-        $db = getDBTableName($this->fresh($name));
-        DB::table($db)->where('id', 1)->update(['value_original' => '{"qty":null}']);
-        foreach ([1, 2] as $id) {
-            $this->writeAround($name, $id, '{"qty":8}');
-        }
+        $name = $this->filled('copy', 1);
+        DB::table(getDBTableName($this->fresh($name)))->where('id', 1)->update(['value_original' => '{"qty":null}']);
+        $this->writeAround($name, 1, '{"qty":999}');
         $before = $this->stored($name);
-        $said = $this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']);
-        $typed = ['--take' => 'typed', '--empty-json-values' => true];
-        [$code, $output] = $this->repair($name, '1,2', $typed + ['--dry-run' => true]);
-        $this->assertSame(1, $code, $output);
-        $this->assertStringContainsString($said, $output);
-        $this->assertStringNotContainsString($this->say('repair_shown_changes', ['id' => 2, 'columns' => 'qty']), $output);
-        $this->assertSame($before, $this->stored($name));
-        [$code, $output] = $this->repair($name, '1,2', $typed);
-        $this->assertSame(1, $code, $output);
-        $this->assertStringContainsString($said, $output);
-        $this->assertStringContainsString($this->say('repair_done', ['count' => 1, 'refused' => 1]), $output);
-        $after = $this->stored($name);
-        $this->assertSame($before[0][0], $after[0][0], 'as it was, also its JSON');
-        $this->assertSame($before[1] + 1, $after[1], 'only the other record has a new entry in the history');
-        // the way out that is said
-        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
-        $this->assertEquals(8, $this->shown($name, 1));
+        foreach ([['--dry-run' => true], []] as $options) {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString($this->say('repair_use_typed', ['id' => 1, 'empty' => ' --empty-json-values']), $output);
+            $this->assertSame($before, $this->stored($name));
+        }
+        foreach ([['--dry-run' => true], []] as $options) {
+            [$code, $output] = $this->repair($name, '1', ['--take' => 'typed', '--empty-json-values' => true] + $options);
+            $this->assertSame(0, $code, $output);
+        }
+        $this->assertNull($this->shown($name, 1));
+        $this->assertSame(0, $this->repair($name, '1')[0]);
+        $this->fresh($name)->getValueModel()->find(1)->setValue(['qty' => 20])->save();
+        $this->assertEquals(20, $this->shown($name, 1));
     }
 
-    /** Something of the database changes the typed column while the record is repaired (a trigger): put back and said. */
-    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
-    public function testTypedIsPutBackWhenTheDatabaseChangesTheShownValue(string $kind): void
+    /** @return array<string, array{0: string, 1: string}> */
+    public static function kindsAndValuesOfATrigger(): array
     {
-        $name = $this->filled($kind, 1);
-        $this->writeAround($name, 1, '{"qty":8}');
+        return ['copy, another value' => ['copy', '99'], 'copy, emptied' => ['copy', 'null'], 'only, another value' => ['only', '99'], 'only, emptied' => ['only', 'null']];
+    }
+
+    /** @return array{0: int, 1: string} repair() while a trigger of the database writes $value into a typed column */
+    private function repairWithTrigger(string $name, string $column, string $value, string $take): array
+    {
         $table = $this->fresh($name);
-        $db = getDBTableName($table);
-        $pcol = PublicValueResolver::typedColumns($table)['qty']['pcol'];
-        $before = $this->stored($name);
-        DB::connection()->getPdo()->exec("create trigger `zz_{$name}` before update on `$db` for each row set new.`$pcol` = 99");
+        $pcol = PublicValueResolver::typedColumns($table)[$column]['pcol'];
+        DB::connection()->getPdo()->exec("create trigger `zz_{$name}` before update on `" . getDBTableName($table) . "` for each row set new.`$pcol` = $value");
         try {
-            [$code, $output] = $this->repair($name, '1', ['--take' => 'typed']);
+            return $this->repair($name, '1', ['--take' => $take]);
         } finally {
             DB::connection()->getPdo()->exec("drop trigger if exists `zz_{$name}`");
         }
+    }
+
+    /** --take=typed looks once more at what the record shows: something of the database changes it meanwhile (a trigger). Put back and said. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('kindsAndValuesOfATrigger')]
+    public function testTypedIsPutBackWhenTheShownValueWouldChange(string $kind, string $value): void
+    {
+        $name = $this->filled($kind, 1);
+        $this->writeAround($name, 1, '{"qty":8}');
+        $before = $this->stored($name);
+        [$code, $output] = $this->repairWithTrigger($name, 'qty', $value, 'typed');
         $this->assertSame(1, $code, $output);
         $this->assertStringContainsString($this->say('repair_done', ['count' => 0, 'refused' => 1]), $output);
-        if ($kind === 'only') { // with the copy the JSON differs again, which is said first
-            $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']), $output);
-        }
+        $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']) . ' ' . $this->say('repair_use_json', ['id' => 1]), $output);
         $this->assertSame($before, $this->stored($name));
         $this->assertEquals(10, $this->shown($name, 1));
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
+    }
+
+    /** Neither side can repair the record: it is said once, and the other side is not named. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('typedKinds')]
+    public function testWhenNeitherSideCanRepairItSaysSo(string $kind): void
+    {
+        foreach (['{"qty":999}', '{"twice":99}', '{"num":8}'] as $json) {
+            $name = $this->makeTable($kind, 'hyb_rri_', [
+                ['qty', ColumnType::INTEGER, ['number_max' => 100]], ['num', ColumnType::INTEGER, []], ['twice', ColumnType::INTEGER, ['calc_formula' => '${value:qty} * 2']],
+                ['half', ColumnType::INTEGER, ['calc_formula' => 'floor(${value:num} / 2)']],
+            ])->table_name;
+            $this->fresh($name)->getValueModel()->setValue(['qty' => 10, 'num' => 4, 'twice' => 20, 'half' => 2])->save();
+            $this->writeAround($name, 1, $json);
+            $before = $this->stored($name);
+            [$code, $output] = $this->repairWithTrigger($name, 'qty', '55', 'typed');
+            $this->assertSame(1, $code, $output);
+            $this->assertStringContainsString($this->say('repair_shown_changes', ['id' => 1, 'columns' => 'qty']) . ' ' . $this->say('repair_neither', ['id' => 1]), $output);
+            $this->assertStringNotContainsString('--take=json', $output);
+            $this->assertSame($before, $this->stored($name));
+        }
+    }
+
+    /** A text that recommends a side names the record: used over all of the table it would take that side for every record. */
+    public function testEveryAdviceNamesTheRecord(): void
+    {
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+            $all = \Illuminate\Support\Arr::get(require dirname(__DIR__, 2) . "/resources/lang/$locale/exment.php", 'storage_conversion');
+            foreach (['repair_use_typed' => '--rows=:id --take=typed:empty', 'repair_use_json' => '--rows=:id --take=json', 'repair_would_empty' => '--rows=:ids --take=json'] as $key => $words) {
+                $this->assertStringContainsString($words, $all[$key], "$locale $key");
+            }
+            $this->assertStringContainsString('--rows=:ids --take=typed --empty-json-values', $all['repair_would_empty'], $locale);
+            $this->assertStringContainsString(':id', $all['repair_neither'], $locale);
+            foreach (['repair_neither', 'repair_not_taken', 'repair_calc_left', 'repair_refused'] as $key) {
+                $this->assertStringNotContainsString('--take', $all[$key], "$locale $key");
+            }
+            $this->assertStringNotContainsString('--take=json', $all['repair_shown_changes'], $locale);
+        }
     }
 
     /** A table without a history: the values that go are in a file. */
@@ -375,7 +415,7 @@ class StorageRowRepairTest extends FeatureTestBase
         foreach ([['--dry-run' => true], []] as $options) {
             [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
             $this->assertSame(1, $code, $output);
-            $this->assertStringContainsString($this->say('repair_not_taken', ['id' => 1, 'columns' => 'twice']), $output);
+            $this->assertStringContainsString($this->say('repair_not_taken', ['id' => 1, 'columns' => 'twice']) . ' ' . $this->say('repair_use_typed', ['id' => 1, 'empty' => '']), $output);
             $this->assertSame($before, $this->stored($name));
         }
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
@@ -470,7 +510,7 @@ class StorageRowRepairTest extends FeatureTestBase
             foreach ([['--dry-run' => true], []] as $options) {
                 [$code, $output] = $this->repair($name, '1', ['--take' => 'json'] + $options);
                 $this->assertSame(1, $code, $output);
-                $this->assertStringContainsString($this->say('repair_calc_left', ['id' => 1, 'columns' => $column]), $output);
+                $this->assertStringContainsString($this->say('repair_calc_left', ['id' => 1, 'columns' => $column]) . ' ' . $this->say('repair_use_typed', ['id' => 1, 'empty' => '']), $output);
                 $this->assertSame($before, $this->stored($name));
             }
             $this->assertSame(0, $this->repair($name, '1', ['--take' => 'typed'])[0]);
