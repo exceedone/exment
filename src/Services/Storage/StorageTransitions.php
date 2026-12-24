@@ -63,6 +63,15 @@ class StorageTransitions
                 ($plan->valueOriginal()['action'] ?? null) === 'exists' ? [] : [PhysicalNaming::VALUE_ORIGINAL]
             )]);
         }
+        // from the preparation on every write takes the lock, also in a process that began while the conversion was off
+        TableStorage::waitForReaders((int)$table->id);
+        // a conversion cancelled and not cleaned up leaves the values of then in the typed columns, and a record may have been
+        // emptied since: the JSON is right there. Not when the table has records of a later number: these settings are older
+        $storage = TableStorage::fresh($table);
+        if (TableStorage::recordedGeneration($storage->tableId()) > $storage->generation()
+            || !StorageConversionStatus::cleanupNeeded($storage->tableId(), $storage->generation(), null)) {
+            CopiedRows::assertJsonHasTheValues($table);
+        }
         return $this->transition($table, [StorageState::PROVISIONED], StorageMode::JSON, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId, null, function (TableStorage $locked) {
             if (StorageRunRepository::running($locked->tableId(), StagingCleanup::KIND, $locked->generation())) {
                 throw new StorageConversionException('dual-write refused: a staging cleanup of this generation is running', []);
@@ -78,6 +87,9 @@ class StorageTransitions
         $this->assertAvailable();
         DriverSupport::require(DriverSupport::BACKFILL);
         $attestation->assertComplete();
+        // a write that knows the table as JSON only is not seen by the run once its row was copied
+        TableStorage::waitForReaders((int)$table->id);
+        LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, [StorageState::DUALWRITE], StorageMode::JSON, StorageState::BACKFILLING, StorageMode::JSON, false, $actorUserId, ['drain' => $attestation->toArray()], function (TableStorage $locked) use ($attestation) {
             $since = DB::table('custom_table_storage_transitions')
                 ->where('custom_table_id', $locked->tableId())
@@ -127,6 +139,8 @@ class StorageTransitions
      */
     public function cancel(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
+        TableStorage::waitForReaders((int)$table->id);
+        LateRows::lookBeforeTypedAreLost($table);
         return $this->transition($table, StorageState::dualWriteStates(), StorageMode::JSON, StorageState::PROVISIONED, StorageMode::JSON, true, $actorUserId, null);
     }
 
@@ -149,6 +163,8 @@ class StorageTransitions
         $this->assertAvailable();
         DriverSupport::require(DriverSupport::VERIFY);
         $rawWriterExclusion->assertComplete();
+        // the rows themselves, not only the runs; before the lock: a row written from now on is written to both
+        CopiedRows::assertCopied($table);
         $next = $this->transition($table, [StorageState::AWAITING_CONFIRMATION], StorageMode::JSON, StorageState::PHYSICAL_READ, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'confirmation' => $confirmation->toArray()],
             function (TableStorage $locked) use ($table, $confirmation, $rawWriterExclusion) {
@@ -237,6 +253,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_start'],
             function (TableStorage $locked) use ($table) {
@@ -302,6 +319,7 @@ class StorageTransitions
         if (count($notReady) > 0) {
             throw new StorageConversionException('cleanup refused: plugins use the table and have not declared ' . PhysicalOnlyPlugins::READY_KEY, ['plugins' => $notReady]);
         }
+        TableStorage::waitForReaders((int)$table->id);
         return $this->transition($table, [StorageState::REHYDRATING], StorageMode::PHYSICAL, StorageState::CLEANING, StorageMode::PHYSICAL, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'operation' => 'cleanup_resume'], function (TableStorage $locked) use ($table) {
                 $this->assertSchemaComplete($table, 'cleanup');
@@ -341,8 +359,13 @@ class StorageTransitions
      */
     private function transition(CustomTable $table, array $from, string $fromMode, string $to, string $toMode, bool $bumpGeneration, ?int $actorUserId, ?array $audit, ?\Closure $check = null): TableStorage
     {
-        return DB::transaction(function () use ($table, $from, $fromMode, $to, $toMode, $bumpGeneration, $actorUserId, $audit, $check) {
+        if (\Exceedone\Exment\Services\BackupRestore\BackupRuns::restoringStatus() !== null) {
+            throw new \Exceedone\Exment\Exceptions\StorageStepWaitedException(strval(exmtrans('storage_conversion.message_restore_runs')), []);
+        }
+        $before = null;
+        $changed = DB::transaction(function () use ($table, $from, $fromMode, $to, $toMode, $bumpGeneration, $actorUserId, $audit, $check, &$before) {
             $locked = TableStorage::lockedForTransition((int)$table->id);
+            $before = $locked->state();
             if (!in_array($locked->state(), $from, true) || $locked->mode() !== $fromMode) {
                 throw new StorageConversionException("transition to $to refused: storage is {$locked->mode()}/{$locked->state()}", []);
             }
@@ -365,6 +388,8 @@ class StorageTransitions
             ]);
             return $next;
         });
+        LateRows::watch($changed, strval($before));
+        return $changed;
     }
 
     private function assertAvailable(): void

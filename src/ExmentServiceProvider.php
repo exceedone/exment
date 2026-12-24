@@ -122,6 +122,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\StorageTextCollationCommand::class,
         \Exceedone\Exment\Console\StorageCleanCommand::class,
         \Exceedone\Exment\Console\StorageReleaseCommand::class,
+        \Exceedone\Exment\Console\StorageLateRowsCommand::class,
         \Exceedone\Exment\Console\IndexNumericCommand::class,
         \Exceedone\Exment\Console\FileColumnImportCommand::class,
         \Exceedone\Exment\Console\DocumentImportCommand::class,
@@ -169,6 +170,8 @@ class ExmentServiceProvider extends ServiceProvider
     protected $middleware = [
         // the records of the logs after the response (ISS02903)
         \Exceedone\Exment\Middleware\WriteLogsAfterResponse::class,
+        // the rows a save wrote late into a converted table, after the response (Services\Storage\LateRows)
+        \Exceedone\Exment\Middleware\LookForLateRows::class,
         \Exceedone\Exment\Middleware\TrustProxies::class,
         \Exceedone\Exment\Middleware\ExmentDebug::class,
         // the operator's maintenance, before the database and the login (MaintenanceMode::earlyResponse)
@@ -492,6 +495,18 @@ class ExmentServiceProvider extends ServiceProvider
             if ($event instanceof \Illuminate\Database\Events\TransactionRolledBack || $level === ($event instanceof \Illuminate\Database\Events\TransactionBeginning ? 1 : 0)) {
                 \Exceedone\Exment\Services\Storage\StorageWriteGate::forgetLocks();
             }
+            $begins = $event instanceof \Illuminate\Database\Events\TransactionBeginning;
+            if ($level === ($begins ? 1 : 0) && $event->connection->getName() === \Illuminate\Support\Facades\DB::getDefaultConnection()) {
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::transactionBegan($begins ? hrtime(true) / 1e9 : null);
+            }
+            if ($level === 0) {
+                \Exceedone\Exment\Services\Storage\TableStorage::transactionEnded();
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::endRefused($event->connection, false);
+            }
+        });
+        // a transaction that was refused is not committed
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionCommitting::class, function ($event) {
+            \Exceedone\Exment\Services\Storage\StorageWriteGate::endRefused($event->connection, true);
         });
         // when the user signed in to the pages (SSO too): a user of SSO makes an API key only soon after
         // "php artisan cache:clear" keeps the restart signal of the queue (ISS02908)
@@ -1028,6 +1043,14 @@ class ExmentServiceProvider extends ServiceProvider
         $schedule->command('exment:data-archive schedule')->dailyAt('04:00')->withoutOverlapping(180);
         // the IT audit report of the month or the quarter before, when it is set (ISS02840)
         $schedule->command('exment:audit-report')->dailyAt('04:10')->withoutOverlapping(60);
+        // the rows saved in the old form while a table was converted: also by the web requests, after their answer
+        $schedule->command('exment:storage-late-rows --due')->everyTenMinutes()->withoutOverlapping(30)->when(function () {
+            try {
+                return \Exceedone\Exment\Services\Storage\LateRows::due();
+            } catch (\Throwable $e) {
+                return false;
+            }
+        });
         // the counts of the data for the tuning page (ISS02927)
         $schedule->command('exment:tuning-data')->dailyAt('04:30')->withoutOverlapping(120);
         // the upkeep of the database at the hour of its plan (ISS02989): nothing without a plan

@@ -194,6 +194,16 @@ class UpdateCommand extends Command
             \Illuminate\Support\Facades\Log::warning('storage: the columns to sort by were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
         }
 
+        // the rows a save wrote in the old form while a table was converted (Services\Storage\LateRows)
+        try {
+            $rows = \Exceedone\Exment\Services\Storage\LateRows::lookAll(60.0);
+            if ($rows > 0) {
+                $this->info($rows . ' rows saved while a table was converted were written in the form of now');
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the rows written late were not looked for (' . $e->getMessage() . ')');
+        }
+
         // the features the site has not decided on yet (they are off): told at the end
         try {
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();
@@ -306,7 +316,13 @@ class UpdateCommand extends Command
         // the schema as it is now (a restore in this process may have replaced it)
         \Exceedone\Exment\Services\BackupRestore\SchemaCheck::forgetProcessCaches();
 
-        $this->prepareSkeletonMigrations();
+        try {
+            $this->prepareSkeletonMigrations();
+        } catch (\Exceedone\Exment\Services\Installer\SkeletonTableException $ex) {
+            $this->error($ex->getMessage());
+            $this->migrateExitCode = 1;
+            return;
+        }
 
         // no question: "migrate" would ask on a production site, and without a terminal its
         // answer is "no", so the update ended with the database not updated
@@ -395,7 +411,8 @@ class UpdateCommand extends Command
 
     /**
      * Run the Laravel 11+ skeleton migrations (0001_01_01_*) that find their tables already there,
-     * e.g. a v6 backup restored into a fresh v7 install, so that `migrate` does not stop on them.
+     * e.g. a v6 backup restored into a fresh v7 install, so that `migrate` does not stop on them. The other migrations of the
+     * skeleton (jobs, personal_access_tokens...) too, after a backup of an older version was imported over the database.
      *
      * @return void
      */
