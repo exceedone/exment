@@ -1000,7 +1000,7 @@ class StorageValuePathTest extends FeatureTestBase
                     $write();
                     $this->fail('refused');
                 } catch (StorageConversionException $ex) {
-                    $this->assertStringContainsString('being converted', $ex->getMessage());
+                    $this->assertSame('write refused: ' . strval(exmtrans('storage_conversion.message_being_converted', ['table' => strval($table->table_view_name)])), $ex->reason());
                 }
             }
         } finally {
