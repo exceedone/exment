@@ -271,6 +271,34 @@ class StorageConversionController extends AdminControllerBase
         }, true);
     }
 
+    /** So many records a site without a queue worker writes back inside the request (10,000: about 10 seconds). */
+    private const REHYDRATE_IN_THE_REQUEST = 10000;
+
+    /**
+     * A table that keeps no JSON copy (cleaned): the copy is written back (what exment:storage-clean --rehydrate does), the
+     * first step of the way back to JSON. Started again in rehydrating (a run that was stopped goes on).
+     *
+     * @param mixed $id
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function rehydrate(Request $request, $id)
+    {
+        return $this->act($id, function (CustomTable $table) use ($request) {
+            if (StorageJobProgress::status((int)$table->id) !== null && StorageJobFailure::latest((int)$table->id) === null) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.job_already_queued')), []);
+            }
+            if (StorageConversionStatus::queueRunsInline() && \DB::table(getDBTableName($table))->offset(self::REHYDRATE_IN_THE_REQUEST)->limit(1)->exists()) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.rehydrate_on_the_server', ['command' => "php artisan exment:storage-clean {$table->table_name} --rehydrate"])), []);
+            }
+            if (TableStorage::fresh($table)->state() !== StorageState::REHYDRATING) {
+                $this->attestation($request);
+                app(StorageTransitions::class)->startRehydrate($table, (int)\Exment::getUserId());
+            }
+            $this->dispatchFor($table, StorageConversionJob::OP_REHYDRATE);
+            return 'message_queued';
+        }, true);
+    }
+
     /**
      * Staging cleanup after cancellation: typed table name as explicit intent.
      *
@@ -289,7 +317,7 @@ class StorageConversionController extends AdminControllerBase
     /**
      * Run again the queued step that failed last (StorageJobFailure): the page shows the failure with this
      * button. The failure is closed in the history (job_retried) and the same step is queued again; the
-     * cleanup (a step back to JSON) is offered while the conversion is unavailable too.
+     * cleanup and the rehydrate (steps back to JSON) are offered while the conversion is unavailable too.
      *
      * @param mixed $id
      * @return \Illuminate\Http\RedirectResponse
@@ -309,7 +337,7 @@ class StorageConversionController extends AdminControllerBase
             StorageJobFailure::retried((int)$table->id, $step, (int)\Exment::getUserId());
             $this->dispatchFor($table, $step);
             return 'message_queued';
-        }, $step === StorageConversionJob::OP_CLEANUP);
+        }, in_array($step, StorageConversionJob::STEPS_BACK, true));
     }
 
     /**
@@ -322,7 +350,7 @@ class StorageConversionController extends AdminControllerBase
      * old one stops at its next check (before it starts, before each batch, before it queues a next part), and every
      * step continues from the database under its locks and does nothing twice (StorageConversionJob). The reserved row
      * of the old job is deleted (database driver), so the queue does not deliver it again after retry_after.
-     * The cleanup is a step back to JSON.
+     * The cleanup and the rehydrate are steps back to JSON.
      *
      * @param mixed $id
      * @return \Illuminate\Http\RedirectResponse
@@ -346,7 +374,7 @@ class StorageConversionController extends AdminControllerBase
                 StorageJobProgress::deleteReserved($job['job_id'], $job['reserved_at']);
             }
             return 'message_queued';
-        }, $step === StorageConversionJob::OP_CLEANUP);
+        }, in_array($step, StorageConversionJob::STEPS_BACK, true));
     }
 
     /**

@@ -4,6 +4,7 @@
     $disabled = !$execution['available'] ? 'disabled' : '';
     // the steps back to JSON are offered while the conversion is unavailable too: a restore needs them (ISS00064 H-08)
     $backDisabled = '';
+    $stepsBack = \Exceedone\Exment\Jobs\StorageConversionJob::STEPS_BACK;
     // a text of the language for a code of the service; the code or the service's own text when there is none
     $sc = function (string $group, $code, $fallback = null, array $params = []) {
         $key = 'storage_conversion.' . $group . '.' . $code;
@@ -103,7 +104,7 @@
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-{{ str_replace('_', '-', $job['hint']) }}">
                         <div>{{ exmtrans('storage_conversion.job_hint_' . $job['hint'], ['minutes' => $job['minutes']]) }}</div>
                         <form method="POST" action="{{ $actionBase }}/requeue" class="mt-2 mb-0">{{ csrf_field() }}
-                            <button type="submit" class="btn btn-default btn-sm" {{ $job['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
+                            <button type="submit" class="btn btn-default btn-sm" {{ in_array($job['step'], $stepsBack, true) ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
                         </form>
                     </div>
                 @endif
@@ -155,7 +156,7 @@
                 {{-- the internal name of the error, for the administrator who looks in the log: folded --}}
                 @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $failure['error'] }}</span></details>@endif
                 <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
-                    <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
+                    <button type="submit" class="btn btn-default btn-sm" {{ in_array($failure['step'], $stepsBack, true) ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
                     <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
                 </form>
             </div>
@@ -414,6 +415,16 @@
         @if(in_array($state, ['dualwrite', 'backfilling', 'verifying', 'awaiting_confirmation'], true))
             <form method="POST" action="{{ $actionBase }}/cancel" class="mb-3 sc-action--warn">{{ csrf_field() }}
                 <button type="submit" class="btn btn-warning" {{ $backDisabled }}>{{ exmtrans('storage_conversion.action_cancel') }}</button>
+            </form>
+        @endif
+        {{-- no JSON copy: the way back to JSON begins with writing it back (exment:storage-clean --rehydrate) --}}
+        @if(in_array($state, ['cleaned', 'cleaning', 'rehydrating'], true))
+            <form method="POST" action="{{ $actionBase }}/rehydrate" class="mb-3 sc-action--warn sc-rehydrate">{{ csrf_field() }}
+                <p class="text-muted">{{ exmtrans('storage_conversion.rehydrate_help', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'cancel' => exmtrans('storage_conversion.action_cancel'), 'cleanup' => exmtrans('storage_conversion.action_cleanup'), 'deprovision' => exmtrans('storage_conversion.action_deprovision')]) }}</p>
+                @if($state !== 'rehydrating')
+                    @include('exment::storage-conversion.attestation', ['codes' => $attestationCodes])
+                @endif
+                <button type="submit" class="btn btn-warning" {{ $jobPending ? 'disabled' : $backDisabled }}><i class="fa fa-undo"></i> {{ exmtrans($state === 'rehydrating' ? 'storage_conversion.action_rehydrate_again' : 'storage_conversion.action_rehydrate') }}</button>
             </form>
         @endif
         @if($state === 'initializing')

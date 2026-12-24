@@ -76,6 +76,9 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
     /** physical-only: write the JSON copy back into the rows (state rehydrating, StorageRehydrate) */
     public const OP_REHYDRATE = 'rehydrate';
 
+    /** The steps back to JSON: they run while the conversion is unavailable too (ISS00064 H-08). */
+    public const STEPS_BACK = [self::OP_CLEANUP, self::OP_REHYDRATE];
+
     public const BATCH_SIZE = 1000;
     public const BATCHES_PER_JOB = 20;
     public const IDLE_DELAY_SECONDS = 60;
@@ -147,8 +150,7 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
         }
         StorageJobProgress::started($this->tableId, $this->operation, $this->delivery);
         try {
-            // the cleanup and the rehydrate go back to JSON: they run while the conversion is unavailable too (ISS00064 H-08)
-            if (!in_array($this->operation, [self::OP_CLEANUP, self::OP_REHYDRATE], true) && !app(ConversionAvailability::class)->isAvailable()) {
+            if (!in_array($this->operation, self::STEPS_BACK, true) && !app(ConversionAvailability::class)->isAvailable()) {
                 // the page saw the server switch on, this worker has it off: it was started before .env changed
                 $reason = ($this->serverSwitch === true && !ConversionSwitch::serverEnabled())
                     ? StorageJobFailure::REASON_WORKER_RESTART : StorageJobFailure::REASON_UNAVAILABLE;
@@ -205,6 +207,10 @@ class StorageConversionJob implements ShouldQueue, ShouldBeUniqueUntilProcessing
                     \Exceedone\Exment\Services\Storage\LateRows::lookDue(5.0);
                 } elseif ($this->operation === self::OP_REHYDRATE) {
                     app(\Exceedone\Exment\Services\Storage\StorageTransitions::class)->finishRehydrate($table);
+                    // the next step back asks for a verification of what was written (or for the JSON to be accepted as it is)
+                    if (app(ConversionAvailability::class)->isAvailable() && !$this->superseded()) {
+                        static::enqueue($this->tableId, self::OP_VERIFY, $this->generation, $this->serverSwitch);
+                    }
                 }
             }
         } catch (StorageStepWaitedException $ex) {
