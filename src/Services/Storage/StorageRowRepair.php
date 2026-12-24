@@ -149,6 +149,10 @@ final class StorageRowRepair
         if ($model === null) {
             return [[], []];
         }
+        // while it is only looked at, the JSON still has these values: set again they would count as not changed
+        $raw = $model->getAttributes();
+        $raw['value'] = Projection::encodeObject(array_diff_key(Projection::decode($raw['value'] ?? null) ?? [], $values));
+        $model->setRawAttributes($raw, true);
         $model->setValue($values);
         $worked = [];
         $left = [];

@@ -350,6 +350,7 @@ class StorageRowRepairTest extends FeatureTestBase
         }
         // one that reads the result of another one follows too, and the others stay
         $this->writeAround($name, 1, '{"other":7}');
+        $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json', '--dry-run' => true])[0]);
         $this->assertSame(0, $this->repair($name, '1', ['--take' => 'json'])[0]);
         $this->assertEquals([4, 7, 2, 14, 15], array_map(fn (string $column) => $this->shown($name, 1, $column), ['num', 'other', 'half', 'twice', 'more']));
     }
