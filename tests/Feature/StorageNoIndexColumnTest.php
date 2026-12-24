@@ -222,6 +222,7 @@ class StorageNoIndexColumnTest extends FeatureTestBase
         $this->assertCount(3, $this->generated($table));
         CustomColumn::create(['custom_table_id' => $table->id, 'column_name' => 'later', 'column_view_name' => 'later', 'column_type' => ColumnType::SELECT, 'options' => self::CHOICES + $search]);
         $table = $this->fresh($table->table_name);
+        $db = getDBTableName($table);
         $this->assertCount(3, $this->generated($table));
         foreach (['完了', 'Done', null, '作業中', '完了'] as $i => $text) {
             $table->getValueModel()->setValue(['choice' => $text, 'later' => $text, 'n' => strval($i), 'title' => $text])->save();
@@ -237,10 +238,18 @@ class StorageNoIndexColumnTest extends FeatureTestBase
             $this->assertNotContains($table->table_name, $indexer->makeSortColumnsOnUpdate());
         };
         $quiet($table);
+        // what each index column holds: nothing for the ones made from the JSON; the text's is made from the typed column and is read
+        $held = function (CustomTable $table) use ($db): array {
+            $there = SchemaColumns::listing($db);
+            $names = array_filter(['choice', 'n', 'title', 'later'], fn ($name) => in_array(PhysicalNaming::virtualColumn($this->column($name, $table)), $there, true));
+            return array_combine($names, array_map(fn ($name) => intval(((array)\DB::selectOne('select count(`' . PhysicalNaming::virtualColumn($this->column($name, $table)) . "`) as c from `$db`"))['c']), $names));
+        };
+        $this->assertSame(['choice' => 0, 'n' => 0, 'title' => 4], $held($table));
         $this->assertContains($table->table_name, $indexer->dropNeedlessIndexColumnsOnUpdate());
         $this->assertNotContains($table->table_name, $indexer->dropNeedlessIndexColumnsOnUpdate());
         $table = $this->fresh($table->table_name);
         $this->assertSame([PhysicalNaming::virtualColumn($this->column('title', $table))], array_keys($this->generated($table)));
+        $this->assertSame(['title' => 4], $held($table));
         $this->assertSame($before, $all($table));
         $quiet($table);
         $table->getValueModel()->setValue(['choice' => 'done', 'later' => 'done', 'n' => '7', 'title' => 'x'])->save();
