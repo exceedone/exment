@@ -121,7 +121,7 @@ class Date extends CustomItem
     }
 
     /**
-     * A date written in another way (2026/01/12, 2026-1-12, 20260112) as a save stores it, to look for the stored value:
+     * A date written in another way (2026/01/12, 20260112, 1/12/2026) as a save stores it, to look for the stored value:
      * the key of an import, the check of a unique column. Null: it is written that way already, or it is no date.
      *
      * @param mixed $value
@@ -129,7 +129,7 @@ class Date extends CustomItem
      */
     public function storedForm($value): ?string
     {
-        if (!is_string($value) || preg_match($this->otherForms(), trim($value), $m) !== 1 || (isset($m['y']) && !checkdate((int)$m['m'], (int)$m['d'], (int)$m['y']))) {
+        if (!is_string($value) || !$this->isReadAsDate(trim($value))) {
             return null;
         }
         try {
@@ -140,10 +140,15 @@ class Date extends CustomItem
         return $stored === $value ? null : $stored;
     }
 
-    /** The texts read as a date (with a time or without, as a save does). */
-    protected function otherForms(): string
+    /**
+     * Whether the text has a day, a month and a year: what the rule "date" of the column accepts and a save reads. Not a
+     * day followed only by letters PHP takes for a time zone ("2026-01-10x"): a slip of the hand.
+     */
+    protected function isReadAsDate(string $value): bool
     {
-        return '/^(?:(?<y>\d{4})(?<s>[-\/])(?<m>\d{1,2})\k<s>(?<d>\d{1,2})|(?<y>\d{4})(?<m>\d{2})(?<d>\d{2}))(?:[ T](?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/J';
+        $date = date_parse($value);
+        return $date['error_count'] === 0 && $date['year'] !== false && $date['month'] !== false && $date['day'] !== false
+            && checkdate($date['month'], $date['day'], $date['year']) && !($date['is_localtime'] && $date['hour'] === false);
     }
 
     /**
