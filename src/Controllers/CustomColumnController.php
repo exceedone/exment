@@ -137,19 +137,20 @@ class CustomColumnController extends AdminControllerTableBase
     }
 
     /**
-     * MariaDB, a large table: the others wait with their saves while a column is added or deleted (AlterWaitNotice). Said on
-     * the page and asked before: in the question of the delete buttons, or before the form of a new column is sent.
+     * A large table: the others wait with their saves while a column is deleted, and on MariaDB while one is added
+     * (AlterWaitNotice). Said on the page and asked before: in the question of the delete buttons, or before the form of a new column is sent.
      */
     protected function tellTheWait(Content $content, bool $delete): void
     {
         $message = AlterWaitNotice::message($this->custom_table);
-        if ($message === null) {
-            return;
+        if ($message !== null) {
+            // the question before a new column is sent: public/vendor/exment/js/alter-wait.js, with the words of this page
+            $content->row('<div class="callout callout-warning" id="exment-alter-wait" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title'))
+                . '" data-confirm="' . esc_html(trans('admin.confirm')) . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
         }
-        // the question before a new column is sent: public/vendor/exment/js/alter-wait.js, with the words of this page
-        $content->row('<div class="callout callout-warning" id="exment-alter-wait" data-title="' . esc_html(exmtrans('storage_conversion.alter_wait_title'))
-            . '" data-confirm="' . esc_html(trans('admin.confirm')) . '" data-cancel="' . esc_html(trans('admin.cancel')) . '">' . esc_html($message) . '</div>');
-        if (!$delete) {
+        // in the question only: the page is opened for other work too
+        $message = $delete ? ($message ?? AlterWaitNotice::deleteMessage($this->custom_table)) : null;
+        if ($message === null) {
             return;
         }
         // The delete buttons of the page (the list, the form) ask with this text: the question, and below it, smaller, the

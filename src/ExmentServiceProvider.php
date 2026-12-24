@@ -496,6 +496,18 @@ class ExmentServiceProvider extends ServiceProvider
             if ($event instanceof \Illuminate\Database\Events\TransactionRolledBack || $level === ($event instanceof \Illuminate\Database\Events\TransactionBeginning ? 1 : 0)) {
                 \Exceedone\Exment\Services\Storage\StorageWriteGate::forgetLocks();
             }
+            $begins = $event instanceof \Illuminate\Database\Events\TransactionBeginning;
+            if ($level === ($begins ? 1 : 0) && $event->connection->getName() === \Illuminate\Support\Facades\DB::getDefaultConnection()) {
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::transactionBegan($begins ? hrtime(true) / 1e9 : null);
+            }
+            if ($level === 0) {
+                \Exceedone\Exment\Services\Storage\TableStorage::transactionEnded();
+                \Exceedone\Exment\Services\Storage\StorageWriteGate::endRefused($event->connection, false);
+            }
+        });
+        // a transaction that was refused is not committed
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Database\Events\TransactionCommitting::class, function ($event) {
+            \Exceedone\Exment\Services\Storage\StorageWriteGate::endRefused($event->connection, true);
         });
         // when the user signed in to the pages (SSO too): a user of SSO makes an API key only soon after
         // "php artisan cache:clear" keeps the restart signal of the queue (ISS02908)

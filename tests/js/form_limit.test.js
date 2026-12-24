@@ -137,6 +137,82 @@ test('files chosen just before are sent while the plugin has their input disable
     assert.ok(!sent[0].includes('hidden') && !sent[0].includes('plain'), 'hidden by its condition: stays disabled');
 });
 
+/**
+ * A form with file inputs of bootstrap-fileinput (with the real jQuery; the plugin takes 2 KB for one file): the events it
+ * raises when files are chosen. A file too large: it raises "fileerror" with all the files chosen, then empties the input.
+ */
+const uploads = (fields) => {
+    const jquery = fs.readFileSync(path.join(path.dirname(require.resolve('jquery')), 'jquery.js'), 'utf8');
+    const { window } = new JSDOM('<form method="post" enctype="multipart/form-data">' + fields + '<button type="submit">x</button></form>', { runScripts: 'outside-only' });
+    window.eval(jquery);
+    window.exmentFormLimit = Object.assign({}, LIMIT, { textLarge: 'large :name (:max)' });
+    let told = [];
+    window.toastr = { error: (text) => told.push(text.replace(/<br>.*/, '')) };
+    window.eval(fs.readFileSync(path.join(__dirname, '../../public/vendor/exment/js/form_limit.js'), 'utf8'));
+    const $ = window.jQuery;
+    const form = window.document.querySelector('form');
+    const input = (name) => form.querySelector('[name="' + name + '"]');
+    form.querySelectorAll('[type=file]').forEach((el) => $.data(el, 'fileinput', { maxFileSize: 2, maxFileSizeHuman: '2 KB' }));
+    let sent = 0;
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); sent++; });
+    return {
+        $, form, input,
+        pick: (name, sizes) => {
+            const files = Object.entries(sizes).map(([file, size]) => new window.File(['x'.repeat(size)], file));
+            const refused = files.some((file) => file.size > 2048);
+            const set = (value) => Object.defineProperty(input(name), 'files', { configurable: true, value });
+            set(files);
+            if (refused) {
+                $(input(name)).trigger('fileerror', [{ files }, 'red text']);
+                set([]);
+            }
+        },
+        save: () => {
+            told = [];
+            sent = 0;
+            window.document.querySelector('button').click();
+            return [sent, told];
+        },
+    };
+};
+
+test('a file too large for its field: not sent, and the user is told which one; also when smaller ones were chosen with it', { skip }, () => {
+    const page = uploads('<input type="file" name="value[doc]"><input type="file" name="value[docs][]" multiple><input type="file" name="rows[new_1][value][doc]"><input type="hidden" name="rows[new_1][_remove_]" value="0">');
+    assert.deepEqual(page.save(), [1, []], 'nothing chosen');
+    page.pick('value[doc]', { 'just.txt': 2048 });
+    assert.deepEqual(page.save(), [1, []], 'as large as it may be');
+    page.pick('value[docs][]', { 'small.txt': 10, 'a:max.txt': 2049, 'b.txt': 3000 });
+    assert.deepEqual(page.save(), [0, ['large a:max.txt, b.txt (2 KB)']]);
+    assert.deepEqual(page.save(), [0, ['large a:max.txt, b.txt (2 KB)']], 'each time');
+    page.pick('rows[new_1][value][doc]', { 'row.txt': 3000 });
+    assert.deepEqual(page.save(), [0, ['large a:max.txt, b.txt, row.txt (2 KB)']]);
+    page.pick('value[docs][]', { 'small.txt': 10 });
+    assert.deepEqual(page.save(), [0, ['large row.txt (2 KB)']], 'others chosen instead');
+    page.input('rows[new_1][_remove_]').value = '1';
+    assert.deepEqual(page.save(), [1, []], 'the row is taken out');
+});
+
+test('a file too large that is taken out of the field again, or is not sent, stops nothing', { skip }, () => {
+    for (const event of ['filecleared', 'fileremoved', 'filereset']) {
+        const page = uploads('<input type="file" name="doc">');
+        page.pick('doc', { 'large.txt': 3000 });
+        assert.equal(page.save()[0], 0);
+        page.$(page.input('doc')).trigger(event);
+        assert.deepEqual(page.save(), [1, []], event);
+    }
+    const hidden = uploads('<div class="form-group"><input type="file" name="doc" data-filter="{}"></div>');
+    hidden.pick('doc', { 'large.txt': 3000 });
+    hidden.form.querySelector('.form-group').style.display = 'none';
+    assert.deepEqual(hidden.save(), [1, []], 'hidden by its condition');
+});
+
+test('another error of the field is left to the field', { skip }, () => {
+    const page = uploads('<input type="file" name="doc">');
+    page.$(page.input('doc')).trigger('fileerror', [{ files: [{ name: 'a.txt', size: 5 }] }, 'red text']);
+    page.$(page.input('doc')).trigger('fileerror', [{}, 'red text']);
+    assert.deepEqual(page.save(), [1, []]);
+});
+
 test('the last field says how many files are sent, for this time only', { skip }, async () => {
     let form = null;
     let value = null;
@@ -169,6 +245,12 @@ test('a form that is too large is not sent', { skip }, () => {
     const { sent, told } = send({ n: 6, value: 'x'.repeat(2000) });
     assert.equal(sent.length, 0);
     assert.match(told[0], /^too large /);
+});
+
+test('the size is counted in bytes, not in letters', { skip }, () => {
+    const form = { n: 3, attributes: 'method="post" enctype="multipart/form-data"' };
+    assert.equal(send({ ...form, value: 'x'.repeat(4000) }).sent.length, 1);
+    assert.match(send({ ...form, value: '\u3042'.repeat(1600) }).told[0], /^too large /);
 });
 
 test('the last field stays the last one', { skip }, () => {
@@ -227,6 +309,9 @@ test('no word of it: given up here, the page is left, a page opened, an answer o
     assert.deepEqual(await answered({ status: 504, type: 'GET' }), []);
     assert.deepEqual(await answered({ status: 504, mark: '1' }), []);
     assert.deepEqual(await answered({ status: 500, mark: '1', direct: true }), [false, []], 'an error of Exment');
+    // 413 with a message: larger than the server takes, the page stays
+    assert.deepEqual(await answered({ status: 413, mark: '1', body: '{"result":false,"message":"too much"}' }), ['too much']);
+    assert.deepEqual(await answered({ status: 413, body: '<html>of a proxy</html>' }), [], 'blocked_notice.js');
     for (const status of [403, 413, 419, 422]) {
         assert.deepEqual(await answered({ status, direct: true }), [false, []], String(status));
     }
