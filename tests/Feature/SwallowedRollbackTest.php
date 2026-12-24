@@ -359,6 +359,121 @@ class SwallowedRollbackTest extends ApiTestBase
         }
     }
 
+    /** @return array<string, array{0: string, 1: int}> how the outer transaction is begun, and the rounds of the loop in it */
+    public static function loops(): array
+    {
+        return ['a closure, 2 rounds' => ['closure', 2], 'a closure, 3 rounds' => ['closure', 3], 'with attempts' => ['attempts', 3], 'by hand' => ['hand', 3]];
+    }
+
+    /**
+     * Begun by hand inside of the "try", in a loop: were the second begin an exception, the rollBack() of the "catch" would end
+     * the outer transaction, the third round would be saved by itself, and the outer one would end with success.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('loops')]
+    public function testALoopThatBeginsInsideOfItsTry(string $outer, int $rounds): void
+    {
+        $k = uniqid('lp');
+        $deadlock = true;
+        $work = function () use ($k, $rounds, &$deadlock) {
+            $this->make($k . 'a');
+            for ($i = 1; $i <= $rounds; $i++) {
+                try {
+                    DB::beginTransaction();
+                    if ($i === 1 && $deadlock) {
+                        $deadlock = false;
+                        $this->deadlock();
+                    }
+                    $this->make($k . $i);
+                    DB::commit();
+                } catch (\Throwable $e) {
+                    DB::rollBack();
+                }
+            }
+        };
+        $run = function () use ($outer, $work) {
+            if ($outer !== 'hand') {
+                DB::transaction($work, $outer === 'attempts' ? 2 : 1);
+                return;
+            }
+            DB::beginTransaction();
+            $work();
+            DB::commit();
+        };
+        $stored = fn () => array_map(fn ($n) => $this->stored($k . $n), array_merge(['a'], range(1, $rounds)));
+        [$told] = $this->told($run);
+        if ($outer === 'attempts' && DB::getDriverName() !== 'sqlsrv') {
+            $this->assertSame(['success', [1, 1, 1, 1]], [$told, $stored()], 'tried again: each once');
+            return;
+        }
+        $this->assertSame([TransactionRolledBackException::class, array_fill(0, $rounds + 1, 0), 0], [$told, $stored(), DB::transactionLevel()]);
+        [$told] = $this->told($run);
+        $this->assertSame(['success', array_fill(0, $rounds + 1, 1)], [$told, $stored()], 'again: each once');
+    }
+
+    /** What is rolled back on purpose and goes on is right, and stays a success. */
+    public function testRolledBackOnPurpose(): void
+    {
+        $k = uniqid('op');
+        // a round that fails, by hand and by a closure: only its own level
+        foreach (['hand', 'closure'] as $way) {
+            [$told] = $this->told(fn () => DB::transaction(function () use ($k, $way) {
+                $this->make($k . $way . 'a');
+                foreach ([1, 2, 3] as $i) {
+                    $round = function () use ($k, $way, $i) {
+                        $this->make($k . $way . $i);
+                        if ($i === 1) {
+                            throw new \RuntimeException('not this one');
+                        }
+                    };
+                    try {
+                        if ($way === 'closure') {
+                            DB::transaction($round);
+                            continue;
+                        }
+                        DB::beginTransaction();
+                        $round();
+                        DB::commit();
+                    } catch (\RuntimeException $e) {
+                        $way === 'hand' ? DB::rollBack() : null;
+                    }
+                }
+            }));
+            $this->assertSame(['success', 1, 0, 1, 1], [$told, $this->stored($k . $way . 'a'), $this->stored($k . $way . 1), $this->stored($k . $way . 2), $this->stored($k . $way . 3)], $way);
+        }
+        // everything given up by its own code, and done once more: also after a deadlock
+        foreach (['no deadlock' => false, 'a deadlock' => true] as $name => $deadlock) {
+            [$told] = $this->told(fn () => DB::transaction(function () use ($k, $deadlock) {
+                $this->make($k . 'x');
+                if ($deadlock) {
+                    $this->swallowed();
+                }
+                DB::rollBack();
+                DB::beginTransaction();
+                $this->make($k . 'y' . intval($deadlock));
+            }));
+            $this->assertSame(['success', 0, 1, 0], [$told, $this->stored($k . 'x'), $this->stored($k . 'y' . intval($deadlock)), DB::transactionLevel()], $name);
+        }
+    }
+
+    /** A statement that begins with a comment (a hint, the name of its plugin) is one that reads or writes rows, too. */
+    public function testADeadlockOfAStatementThatBeginsWithAComment(): void
+    {
+        foreach (['/* a plugin */ ', "-- a plugin\n", "# a plugin; select\n", '/* ' . str_repeat('long ', 60) . "*/\n"] as $n => $comment) {
+            if (DB::getDriverName() === 'sqlsrv' && $comment[0] === '#') {
+                continue;
+            }
+            $k = uniqid('cm');
+            [$told] = $this->told(fn () => DB::transaction(function () use ($k, $comment) {
+                $this->make($k . 'a');
+                try {
+                    $this->deadlock($comment);
+                } catch (\PDOException $e) {
+                }
+            }));
+            $this->assertSame([TransactionRolledBackException::class, 0], [$told, $this->stored($k . 'a')], "comment $n");
+        }
+    }
+
     /** A transaction somebody left open that the database did not roll back is left as it is, as before. */
     public function testAnOpenTransactionIsLeftOpen(): void
     {

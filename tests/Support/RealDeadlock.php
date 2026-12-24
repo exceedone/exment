@@ -79,10 +79,10 @@ trait RealDeadlock
      *
      * @throws \Illuminate\Database\QueryException
      */
-    private function deadlock(): void
+    private function deadlock(string $comment = ''): void
     {
         if (DB::getDriverName() === 'sqlsrv') {
-            DB::select("select cast('abc' as int) as n");
+            DB::select($comment . "select cast('abc' as int) as n");
         }
         $c = DB::connection()->getConfig();
         $code = '$p = new PDO("mysql:host=' . $c['host'] . ';port=' . $c['port'] . ';dbname=' . $c['database'] . '", $argv[1], (string)getenv("EXMENT_TEST_OTHER"));'
@@ -94,7 +94,7 @@ trait RealDeadlock
         $this->assertSame("ready\n", fgets($pipes[1]));
         usleep(300000); // the other process waits for row 1 now
         try {
-            DB::table(self::$deadlockTable)->where('id', 2)->update(['n' => 5]);
+            DB::update($comment . 'update ' . self::$deadlockTable . ' set n = 5 where id = 2');
         } finally {
             stream_get_contents($pipes[1]);
             proc_close($process);
