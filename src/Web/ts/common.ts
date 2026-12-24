@@ -783,9 +783,9 @@ namespace Exment {
                     console.warn('[Exment] redirectCallback error (suppressed):', e);
                 }
 
-                // show toastr
+                // show toastr (toastrStay: until the user closes it)
                 if (hasValue(res.toastr)) {
-                    toastr.success(res.toastr);
+                    toastr.success(res.toastr, undefined, res.toastrStay ? { timeOut: 0, extendedTimeOut: 0, closeButton: true } : undefined);
                 }
                 else if(hasValue(res.swal)){
                     swal(res.swal, (hasValue(res.swaltext) ? res.swaltext : ''), 'success');

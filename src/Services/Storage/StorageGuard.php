@@ -21,6 +21,10 @@ final class StorageGuard
         if (!isset($column->custom_table_id)) {
             return;
         }
+        // whatever the storage: a column with values does not go from several to one
+        if ($operation === 'update') {
+            \Exceedone\Exment\Services\SeveralToOne::assertAllowed($column);
+        }
         try {
             $storage = TableStorage::fresh((int)$column->custom_table_id);
         } catch (\InvalidArgumentException $ex) {
