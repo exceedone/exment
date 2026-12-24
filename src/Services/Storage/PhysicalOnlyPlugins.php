@@ -28,7 +28,6 @@ final class PhysicalOnlyPlugins
      */
     public static function notReady(CustomTable $table): array
     {
-        $creator = strval($table->getOption(PluginTableStorage::CREATOR_OPTION) ?? '');
         $names = [];
         try {
             $plugins = Plugin::query()->where('active_flg', 1)->get();
@@ -36,17 +35,22 @@ final class PhysicalOnlyPlugins
             return [];
         }
         foreach ($plugins as $plugin) {
-            $options = (array)($plugin->options ?? []);
-            $targets = $options['target_tables'] ?? [];
-            $targets = is_array($targets) ? $targets : stringToArray($targets);
-            $uses = in_array((string)$table->table_name, array_map('strval', $targets), true)
-                || ($creator !== '' && strcasecmp($creator, strval($plugin->uuid)) === 0);
-            if ($uses && !static::isReady($options)) {
+            if (static::usesTable($plugin, $table) && !static::isReady((array)($plugin->options ?? []))) {
                 $names[] = strval($plugin->plugin_name);
             }
         }
         sort($names);
         return $names;
+    }
+
+    /** Whether the table is one of the target tables of the plugin, or the plugin created it. */
+    public static function usesTable(Plugin $plugin, CustomTable $table): bool
+    {
+        $targets = ((array)($plugin->options ?? []))['target_tables'] ?? [];
+        $targets = is_array($targets) ? $targets : stringToArray($targets);
+        $creator = strval($table->getOption(PluginTableStorage::CREATOR_OPTION) ?? '');
+        return in_array((string)$table->table_name, array_map('strval', $targets), true)
+            || ($creator !== '' && strcasecmp($creator, strval($plugin->uuid)) === 0);
     }
 
     /**

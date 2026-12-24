@@ -37,7 +37,7 @@
         "laravel/socialite": "^5.20",
         "bacon/bacon-qr-code": "^3.0",
         "elibyy/tcpdf-laravel": "^13.0",
-        "exceedone/exment-admin-core": "^3.0",
+        "exceedone/exment-admin-core": "^3.0.4",
         "sabre/dav": "^4.7",
         "pragmarx/google2fa": "^8.0"
     },
