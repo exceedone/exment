@@ -89,7 +89,7 @@ class SelectValtext extends Select
         // enable multiple
         $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"))
             ->attribute(['data-filtertrigger' =>true])
-            ->help(exmtrans("custom_column.help.multiple_enabled"));
+            ->help(exmtrans("custom_column.help.multiple_enabled") . $this->multipleToSingleHelp());
 
         $form->switchbool('check_radio_enabled', exmtrans("custom_column.options.check_radio_enabled"))
             ->help(exmtrans("custom_column.help.check_radio_enabled"));

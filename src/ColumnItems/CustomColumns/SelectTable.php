@@ -1079,7 +1079,8 @@ class SelectTable extends CustomItem
             ->default("0");
 
         // enable multiple
-        $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"));
+        $form->switchbool('multiple_enabled', exmtrans("custom_column.options.multiple_enabled"))
+            ->help($this->multipleToSingleHelp());
     }
 
 
