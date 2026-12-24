@@ -136,7 +136,7 @@ final class ValuePath
      * The custom table of a value table name when a write has to reach its typed columns, else null: a table without the
      * copy, and a table with typed columns and the JSON copy, where a save writes both (being converted, or converted).
      */
-    private static function withTypedColumns(string $dbTableName): ?CustomTable
+    public static function withTypedColumns(string $dbTableName): ?CustomTable
     {
         $table = static::withoutCopy($dbTableName);
         if ($table !== null || !str_starts_with($dbTableName, 'exm__')) {

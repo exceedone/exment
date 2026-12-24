@@ -16,6 +16,20 @@ use Illuminate\Database\MySqlConnection as BaseConnection;
 class MySqlConnection extends BaseConnection implements ConnectionInterface
 {
     use ConnectionTrait;
+
+    /**
+     * Run a statement. SQL a plugin wrote by hand that asks the JSON of a table for a value it does not keep there is
+     * told of (PluginValueNotices); it runs as it is.
+     *
+     * @param string $query
+     * @param array<mixed> $bindings
+     * @return mixed
+     */
+    protected function run($query, $bindings, \Closure $callback)
+    {
+        \Exceedone\Exment\Services\Storage\PluginValueNotices::watch(strval($query));
+        return parent::run($query, $bindings, $callback);
+    }
     use MySqlClientTrait;
 
     // @phpstan-ignore-next-line

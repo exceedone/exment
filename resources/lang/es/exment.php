@@ -1724,6 +1724,14 @@ return [
         ],
     ],
     'plugin' => [
+        'value_notice' => [
+            'title' => 'Es posible que el plugin ":plugin" no encuentre los valores de algunas tablas',
+            'code' => 'Código que puede leer o escribir los valores con su propio SQL o directamente desde el JSON: :places',
+            'tables' => 'Usa estas tablas, que guardan sus valores solo en columnas, y no declara que las admite. Pregunte a su autor si funciona con ellas: :tables',
+            'seen' => 'En :place buscó la columna ":column" de la tabla ":table" en el JSON de las filas. La tabla guarda esa columna solo como columna, por lo que allí no hay valor.',
+            'seen_whole' => 'En :place usó todo el JSON "value" de la tabla ":table" en su propio SQL (una búsqueda, una lectura o una escritura). La tabla guarda sus columnas de un solo valor como columnas, a las que ese SQL no llega.',
+            'todo' => 'En una tabla que guarda sus valores solo en columnas (el valor predeterminado de las tablas nuevas desde la 8.0), ese código no encuentra nada. Una escritura con una expresión SQL, como increment(), se rechaza, también en una tabla convertida a columnas. El plugin puede usar getValue(), setValue(), findValue() o getQueryKey(). Consulte a su autor.',
+        ],
         'database_ex' => [
             'header' => 'Base de datos externa',
             'driver' => 'Tipo de base de datos',

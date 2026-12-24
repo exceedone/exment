@@ -1765,6 +1765,14 @@ return [
     ],
 
     'plugin' => [
+        'value_notice' => [
+            'title' => 'The plugin ":plugin" may not find the values of some tables',
+            'code' => 'Code that may read or write the values with its own SQL or from the JSON itself: :places',
+            'tables' => 'It uses these tables, which keep their values in columns only, and does not say that it supports them. Please ask its author whether it works with them: :tables',
+            'seen' => 'At :place it asked the table ":table" for the column ":column" in the JSON of the rows. The table keeps this column only as a column, so nothing was found there.',
+            'seen_whole' => 'At :place it used the whole JSON "value" of the table ":table" in SQL of its own (a search in it, a read or a write). The table keeps its single-value columns as columns, which this SQL does not reach.',
+            'todo' => 'On a table that keeps its values in columns only (the default for new tables from 8.0), such code finds nothing. A write with an SQL expression, such as increment(), is refused, also on a table converted to columns. The plugin can use getValue(), setValue(), findValue() or getQueryKey() instead. Please ask its author.',
+        ],
         'database_ex' => [
             'header' => 'External database',
             'driver' => 'Database type',

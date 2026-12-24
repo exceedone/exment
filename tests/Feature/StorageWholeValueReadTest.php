@@ -227,6 +227,48 @@ class StorageWholeValueReadTest extends FeatureTestBase
         $this->assertSame(1, $this->asPlugin('return \DB::query()->fromSub(\DB::table($db)->select("*"), "s")->where("' . $pcol . '", "back")->where("id", 1)->count();', $db));
     }
 
+    /** Counts, exists, distinct, locks and an "insert ... select" of a plugin on the three kinds of tables. */
+    public function testCountsLocksAndDistinctOfAPlugin(): void
+    {
+        $tables = $this->tables();
+        \Schema::dropIfExists('zz_whole');
+        \Schema::create('zz_whole', function ($table) {
+            $table->integer('rec');
+            $table->string('suuid')->nullable();
+        });
+        $code = 'function ($r) { return json_decode(strval($r->value), true)["code"] ?? null; }';
+        $reads = [
+            'count' => 'return [\DB::table($db)->count(), \DB::table($db)->count("*"), \DB::table($db)->select("*")->count(), \DB::table($db)->where("value->qty", "3")->count()];',
+            'exists' => 'return [\DB::table($db)->where("value->qty", "3")->exists(), \DB::table($db)->where("value->qty", "4")->exists(), \DB::table($db)->where("id", 99)->doesntExist()];',
+            'distinct value' => 'return \DB::table($db)->whereIn("id", [1, 2])->distinct()->select("value")->get()->map(' . $code . ')->sort()->values()->all();',
+            'distinct *' => 'return \DB::table($db)->whereIn("id", [1, 2])->distinct()->orderBy("id")->get()->map(' . $code . ')->all();',
+            'distinct count' => 'return \DB::table($db)->distinct()->count("value->code");',
+            'lock for update' => 'return \DB::transaction(fn () => \DB::table($db)->where("id", 1)->lockForUpdate()->get()->map(' . $code . ')->all());',
+            'shared lock' => 'return \DB::transaction(fn () => json_decode(\DB::table($db)->where("id", 1)->sharedLock()->value("value"), true)["code"]);',
+            'insertUsing' => '\DB::table("zz_whole")->delete(); $n = \DB::table("zz_whole")->insertUsing(["rec", "suuid"], \DB::table($db)->where("value->qty", "3")->select("id", "suuid")); return [$n, \DB::table("zz_whole")->pluck("suuid")->all()];',
+        ];
+        try {
+            foreach ($reads as $label => $body) {
+                $json = $this->asPlugin($body, getDBTableName($tables['json']));
+                $this->assertNotEmpty($json, $label);
+                foreach (['copy', 'only'] as $kind) {
+                    $this->assertSame($json, $this->asPlugin($body, getDBTableName($tables[$kind])), "$label ($kind)");
+                }
+            }
+            // the subquery reads what is stored
+            $db = getDBTableName($tables['only']);
+            \Schema::table('zz_whole', fn ($table) => $table->text('value')->nullable());
+            $sql = [];
+            DB::listen(function ($query) use (&$sql) {
+                $sql[] = $query->sql;
+            });
+            $this->asPlugin('return \DB::table("zz_whole")->insertUsing(["rec", "value"], \DB::table($db)->select("id", "value"));', $db);
+            $this->assertStringNotContainsString('json_merge_patch', implode("\n", $sql));
+        } finally {
+            \Schema::dropIfExists('zz_whole');
+        }
+    }
+
     /** A cursor of a plugin that finds no row, one row, or more. */
     public function testACursorWithoutRowsGivesNothing(): void
     {
