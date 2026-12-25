@@ -968,6 +968,7 @@ class PhysicalSchemaManager
             throw new StorageConversionException('storage state changed concurrently; staging columns were dropped', ['dropped' => $drop]);
         }
         StorageAudit::record($next->tableId(), $storage->state(), StorageState::JSON, $storage->generation(), $next->generation(), ['operation' => 'deprovision', 'dropped' => $drop]);
+        app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table);
 
         $kept = array_map(function ($w) {
             return (string)$w['message'];

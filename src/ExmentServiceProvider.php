@@ -700,6 +700,8 @@ class ExmentServiceProvider extends ServiceProvider
             // and the generation of the cache, read again: a job within a second of the one before would read the
             // values of before a change made meanwhile from a store that keeps them (redis)
             \Exceedone\Exment\Model\System::forgetCacheGeneration();
+            // and the indexes of the tables: a name another process dropped meanwhile is an error in IGNORE INDEX (1176)
+            \Exceedone\Exment\Services\Storage\StorageListIndexHint::forget();
         });
 
         // register global middleware.
