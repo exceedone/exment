@@ -65,10 +65,14 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     protected const SECRET = '090-1234-5678';
     protected const OTHER = '080-9999-0000';
 
+    /** @var array<int, string|null> the options of every column before the test */
+    private array $optionsBefore = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->initAllTest();
+        $this->optionsBefore = DB::table('custom_columns')->pluck('options', 'id')->all();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         Notification::fake();
         $this->keys('k1:' . base64_encode(str_repeat('a', 32)));
@@ -79,6 +83,13 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
     {
         EncryptedColumns::$formPost = null;
         $this->keys('');
+        // a column made on a table with typed columns ends the transaction of the test: no column may stay encrypted then,
+        // the tests after this one have no key
+        foreach (DB::table('custom_columns')->pluck('options', 'id')->all() as $id => $options) {
+            if (array_key_exists($id, $this->optionsBefore) && $this->optionsBefore[$id] !== $options) {
+                DB::table('custom_columns')->where('id', $id)->update(['options' => $this->optionsBefore[$id]]);
+            }
+        }
         System::clearCache();
         System::clearRequestSession();
         parent::tearDown();
@@ -1116,12 +1127,20 @@ class EncryptedColumnsEveryWriteTest extends FeatureTestBase
         ]);
         CustomViewColumn::create(['custom_view_id' => $view->id, 'view_column_type' => ConditionType::COLUMN, 'view_column_table_id' => $other->id,
             'view_column_target_id' => $secret->id, 'order' => 1, 'options' => ['view_pivot_column_id' => $link->id ?? 'parent_id', 'view_pivot_table_id' => $table->id]]);
-        System::clearRequestSession();
-        $content = strval($this->get(admin_urls('data', $tableName) . '?view=' . $view->suuid)->assertOk()->getContent());
-        $this->assertStringContainsString('data/' . $tableName . '/' . $row->id, stripslashes($content), 'its card is there');
-        $this->assertStringContainsString('****5678', $content);
-        $this->assertStringNotContainsString(static::SECRET, $content);
-        $this->assertStringNotContainsString('enc:v1:', $content);
+        try {
+            System::clearRequestSession();
+            $content = strval($this->get(admin_urls('data', $tableName) . '?view=' . $view->suuid)->assertOk()->getContent());
+            $this->assertStringContainsString('data/' . $tableName . '/' . $row->id, stripslashes($content), 'its card is there');
+            $this->assertStringContainsString('****5678', $content);
+            $this->assertStringNotContainsString(static::SECRET, $content);
+            $this->assertStringNotContainsString('enc:v1:', $content);
+        } finally {
+            // see tearDown(): what the test made stays then, and goes here
+            $view->delete();
+            $row->forceDelete();
+            $of->forceDelete();
+            $group->delete();
+        }
     }
 
     public function testTheWebhookAndTheLogHaveNoPlainText(): void
