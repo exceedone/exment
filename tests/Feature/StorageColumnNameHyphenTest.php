@@ -62,6 +62,7 @@ class StorageColumnNameHyphenTest extends FeatureTestBase
      */
     private function stopping(string $verb, string $db, callable $do): int
     {
+        /** @var bool $on turned off below, after $do */
         $on = true;
         $stopped = 0;
         DB::connection()->beforeExecuting(function ($sql, $bindings, $connection) use ($verb, $db, &$on, &$stopped) {
