@@ -26,8 +26,8 @@ use Illuminate\Support\Facades\DB;
  *     the table is in use (storage_conversion.message_table_busy, in the user's language; nothing is saved).
  *   - the generated index column of the "search index" (column_<suuid>, CustomColumn::alterColumn) is added or dropped
  *     here too, before the metadata row changes and with the same short wait (PhysicalSchemaManager::addIndexColumnDdl,
- *     dropIndexColumnDdl); alterColumn after the save then finds nothing to do. A multi-valued column created indexed
- *     and a switch between single and multi-valued keep alterColumn's own DDL (it rebuilds the index column).
+ *     dropIndexColumnDdl); alterColumn after the save then finds nothing to do. A switch between single and multi-valued
+ *     keeps alterColumn's own DDL too (it rebuilds the index column, which has its room by then).
  * A writer that loaded the old column list in another process may fail once with a database error after
  * the column was dropped; it cannot write a wrong value (DualWriter::assertColumnsExist).
  *
@@ -82,6 +82,8 @@ final class PhysicalColumnLifecycle
         $key = spl_object_id($column);
 
         if ($operation === 'delete') {
+            // the values are taken out after the column is gone: refused now or not at all
+            StorageBulkWrite::assertRemoveKeySupported($table, (string)$column->column_name);
             if (!empty($column->suuid)) {
                 // the search index column first, with the short lock wait: a refusal leaves the column as it was
                 $this->schema->dropIndexColumnDdl($table, $column);
@@ -94,14 +96,18 @@ final class PhysicalColumnLifecycle
             if (is_nullorempty($column->suuid)) {
                 $column->suuid = short_uuid(); // the typed column is named from it, before the row exists
             }
+            $this->schema->refuseOverTheIndexes($table, $column);
             $this->addTyped($table, $column, $generation);
-            // the search index column before the row says it exists (a multi-valued column keeps CustomColumn::alterColumn,
-            // which rebuilds the index column itself)
-            if (boolval($column->index_enabled) && !$column->isMultipleEnabled()) {
-                $this->schema->addIndexColumnDdl($table, $column);
-                // the index of the typed column, after the row is saved (afterChange)
-                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+            // the search index column before the row says it exists: a column that has no room in the row is refused here,
+            // and nothing of it is kept. A column of several values has one without the search index too (a filter reads it)
+            if (boolval($column->index_enabled) || $column->isMultipleEnabled()) {
+                $this->addIndexColumnOrTakeBack($table, $column);
+                if (!$column->isMultipleEnabled()) {
+                    // the index of the typed column, after the row is saved (afterChange)
+                    self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+                }
             }
+            $this->removeValuesOfHalfDeleted($table, $column, $generation);
             return;
         }
 
@@ -130,6 +136,7 @@ final class PhysicalColumnLifecycle
             $wasIndexed = boolval($old->index_enabled);
             $isIndexed = boolval($column->index_enabled);
             if ($isIndexed && !$wasIndexed) {
+                $this->schema->refuseOverTheIndexes($table, $column);
                 $this->schema->addIndexColumnDdl($table, $column);
                 if (!$isMulti) {
                     self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
@@ -146,11 +153,21 @@ final class PhysicalColumnLifecycle
             ])));
         }
         if ($isMulti) {
-            // single -> multi: the typed column is no longer written; dropped after the metadata is saved
+            $this->schema->refuseOverTheIndexes($table, $column);
+            // single -> multi: the index column is needed now (the values are in the JSON); without room for it, refused here
+            if (boolval($column->index_enabled)) {
+                $this->schema->addIndexColumnDdl($table, $column);
+            }
+            // the typed column is no longer written; dropped after the metadata is saved
             self::$pending[$key] = ['drop' => (string)$column->suuid, 'table' => (int)$table->id, 'generation' => $generation];
         } else {
             // multi -> single: the typed column must exist before the metadata says single-valued
+            $this->schema->refuseOverTheIndexes($table, $column);
             $this->addTyped($table, $column, $generation);
+            if (boolval($column->index_enabled)) {
+                // the index of the typed column, after the row is saved (afterChange)
+                self::$pending[$key] = ['ensure_index' => true, 'table' => (int)$table->id];
+            }
         }
     }
 
@@ -245,7 +262,21 @@ final class PhysicalColumnLifecycle
             $this->assertFence($table, $generation);
         }
         if ($newTyped) {
-            $this->addTyped($table, $column, $generation);
+            try {
+                $this->addTyped($table, $column, $generation);
+            } catch (StorageConversionException $ex) {
+                // no room for the new type: the typed column of the old one again (it held no value)
+                if (!$old->isMultipleEnabled() && PhysicalColumnType::of($old) !== null) {
+                    try {
+                        $this->schema->addColumnDdl($table, $old);
+                        app(StorageAutoIndexer::class)->ensureSearchIndex($table, $old);
+                    } catch (\Throwable $e) {
+                        // the table is in use: said is why the change was refused; reconcile() makes the column
+                        \Illuminate\Support\Facades\Log::warning('storage: the typed column of the old type was not made again (table ' . $table->id . ', column ' . $column->column_name . ', ' . get_class($e) . ')');
+                    }
+                }
+                throw $ex;
+            }
             self::$pending[spl_object_id($column)] = ['reproject' => (string)$column->column_name, 'table' => (int)$table->id, 'generation' => $generation];
         }
     }
@@ -280,6 +311,90 @@ final class PhysicalColumnLifecycle
     {
         $this->schema->addColumnDdl($table, $column);
         $this->assertFence($table, $generation);
+    }
+
+    /**
+     * The index column of a new column. Refused: what was made of the column goes again, the typed column too - nobody
+     * knows it, and it takes room in the row.
+     *
+     * @throws StorageConversionException
+     */
+    private function addIndexColumnOrTakeBack(CustomTable $table, CustomColumn $column): void
+    {
+        try {
+            $this->schema->addIndexColumnDdl($table, $column);
+        } catch (StorageConversionException $ex) {
+            $this->takeBack($table, $column);
+            throw $ex;
+        }
+    }
+
+    /** What was made of a new column that is refused goes again. */
+    private function takeBack(CustomTable $table, CustomColumn $column): void
+    {
+        try {
+            $this->schema->dropIndexColumnDdl($table, $column);
+            $this->schema->dropColumnDdl($table, (string)$column->suuid);
+        } catch (\Throwable $e) {
+            // stays an orphan that is never read; reconcile() takes it away
+            \Illuminate\Support\Facades\Log::warning('storage: what was made of a refused column was not taken back (table ' . $table->id . ', ' . get_class($e) . ')');
+        }
+    }
+
+    /**
+     * Release candidates before 8.0.0-rc.27 stopped half way when a column with a hyphen in its name was deleted: the column was
+     * gone, its values stayed in the JSON and its typed column stayed. Made again with that name, the new typed column is empty
+     * and a record whose JSON says otherwise cannot be saved. Those values go now, as when a column is deleted
+     * (CustomColumn::deleted). Only then: a name with a hyphen, on a table with a typed column that no column owns; values under
+     * the name of a new column that came another way (a plugin) are not touched. The last step: when it fails, the new column is
+     * refused, and nothing of it is kept.
+     */
+    private function removeValuesOfHalfDeleted(CustomTable $table, CustomColumn $column, int $generation): void
+    {
+        $name = (string)$column->column_name;
+        if (!str_contains($name, '-') || !DriverSupport::supports(DriverSupport::BULK_REMOVE_KEY)
+            || empty(array_diff($this->schema->orphanStagingColumns($table), [PhysicalNaming::stagingColumn($column)]))) {
+            return;
+        }
+        try {
+            $rows = $this->rowsWithKey($table, $name);
+            if ($rows === 0) {
+                return;
+            }
+            \Exceedone\Exment\Model\ValueBulkWriter::removeKey($table->getValueQuery(), $name);
+        } catch (\Throwable $ex) {
+            unset(self::$pending[spl_object_id($column)]);
+            $this->takeBack($table, $column);
+            throw $ex;
+        }
+        // no value
+        \Illuminate\Support\Facades\Log::info("storage: the values of a column deleted half way before were taken away when the column was made again (table {$table->table_name}, column $name, $rows records)");
+        try {
+            $state = TableStorage::fresh($table)->state();
+            StorageAudit::record((int)$table->id, $state, $state, $generation, $generation,
+                ['operation' => 'half_deleted_values_removed', 'column' => $name, 'rows' => $rows]);
+        } catch (\Throwable $ex) {
+            // the values are gone: the column is made all the same
+            \Illuminate\Support\Facades\Log::warning('storage: the record of the values taken away was not written (table ' . $table->id . ', ' . get_class($ex) . ')');
+        }
+    }
+
+    /** The number of rows, the deleted ones too, whose JSON or value_original holds the key (a table without the JSON copy has it in the latter). */
+    private function rowsWithKey(CustomTable $table, string $name): int
+    {
+        $db = getDBTableName($table);
+        $path = '$."' . $name . '"';
+        $columns = array_filter(['value', PhysicalNaming::VALUE_ORIGINAL], fn (string $c): bool => DB::connection()->getSchemaBuilder()->hasColumn($db, $c));
+        return PhysicalSchemaManager::storedRows($db)->where(function ($query) use ($columns, $path) {
+            foreach ($columns as $c) {
+                $c = DB::connection()->getQueryGrammar()->wrap($c);
+                if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+                    $query->orWhereRaw("(JSON_VALUE($c, ?) IS NOT NULL OR JSON_QUERY($c, ?) IS NOT NULL)", [$path, $path]);
+                } else {
+                    $query->orWhereRaw("JSON_EXTRACT($c, ?) IS NOT NULL", [$path]);
+                }
+            }
+        })->count();
     }
 
     private function runPending(CustomColumn $column): void
