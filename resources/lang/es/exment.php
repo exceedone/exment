@@ -5302,6 +5302,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
                 'child_id_of_another' => 'El ID de esta fila de detalle pertenece a otra fila de detalle. Para agregarla como fila nueva, deje vacía su columna de ID (si importa el mismo archivo otra vez, se duplicará).',
                 'id_taken' => 'Otro registro ya usa este ID (también cuenta otra fila de este archivo). Para agregarlo como registro nuevo, deje vacía la columna de ID.',
                 'id_taken_in_trash' => 'Un registro de la papelera usa este ID. Para agregarlo como registro nuevo, deje vacía la columna de ID.',
+                'not_date' => 'El valor «:value» de :column_name no puede ser una fecha. Corrija en Excel el formato de la celda o el valor.',
             ],
         ],
         'sendmail' => [

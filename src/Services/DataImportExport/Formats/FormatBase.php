@@ -35,6 +35,13 @@ abstract class FormatBase
      */
     protected $tmpdir;
 
+    /**
+     * The values of the sheets read that are no date (see addNotDate()): sheet => [number of the record, message]
+     *
+     * @var array<string, array<int, array{0: int, 1: string}>>
+     */
+    protected $notDates = [];
+
 
     public function __destruct()
     {
@@ -213,6 +220,47 @@ abstract class FormatBase
             'page' => null, // if set, getting target page count
             'take' => null, // if set, taking data count
         ], $options);
+    }
+
+    /**
+     * Note a value of an imported sheet that is no date, in a cell with the format of a date (20261224, which Excel shows
+     * as "####"). Not in the two lines of headers, nor in a column without a name: they are not imported.
+     *
+     * @param array<int, array<mixed>> $data the rows read before this one
+     * @param int $column_no from 0
+     */
+    protected function addNotDate(string $sheetName, array $data, int $column_no, string $value): void
+    {
+        $name = $data[0][$column_no] ?? null;
+        if (count($data) < 2 || is_nullorempty($name)) {
+            return;
+        }
+        $title = $data[1][$column_no] ?? null;
+        $this->notDates[$sheetName][] = [
+            count($data) - 1,
+            exmtrans('custom_value.import.message.not_date', [
+                'column_name' => (is_nullorempty($title) ? '' : $title) . '(' . preg_replace('/^value\./', '', $name) . ')',
+                'value' => $value,
+            ]),
+        ];
+    }
+
+    /**
+     * The errors of the values noted by addNotDate(), all of them, or null.
+     *
+     * @param array<string, mixed> $datalist the sheets that are imported => rows
+     */
+    public function notDateError(array $datalist): ?string
+    {
+        $errors = [];
+        foreach (array_intersect_key($this->notDates, $datalist) as $sheetName => $notDates) {
+            foreach ($notDates as [$row_no, $message]) {
+                $errors[] = count($datalist) > 1
+                    ? sprintf(exmtrans('custom_value.import.import_error_format_sheet'), $sheetName, $row_no, $message)
+                    : sprintf(exmtrans('custom_value.import.import_error_format'), $row_no, $message);
+            }
+        }
+        return count($errors) > 0 ? implode("\r\n", $errors) : null;
     }
 
     /**
