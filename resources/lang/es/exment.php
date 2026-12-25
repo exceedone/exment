@@ -10282,6 +10282,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'header' => 'BYO AI: datos dados a la IA',
         'description' => 'Cuántos datos se dieron a la IA, por día, agente de IA, persona, app de IA y tabla. Nunca los datos mismos.',
         'help' => 'Filas y valores son los de las tablas dadas a la IA (tras enmascarar); KB es el tamaño de las respuestas de MCP y de lo que envió el servidor. Tokens solo del servidor. Se guardan 400 días.',
+        'guard_help' => 'Detenga aquí de inmediato lo que se da a la IA. También se aplica a las apps de IA conectadas por MCP (claves API), se usen o no los agentes de IA.',
         'today' => 'Hoy',
         'of_limit' => ':percent% del límite diario del sitio (:mb MB)',
         'by_day' => 'Por día',

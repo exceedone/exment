@@ -351,17 +351,20 @@ class McpTools
         // what this call masks is counted from 0 (kept in the log of the MCP calls)
         AiMasking::takeCounts();
         try {
-            // an administrator stopped BYO AI on the site: nothing is given to an AI
-            if (AiAgents::enabled() && AiGuard::siteStopped() !== null) {
+            // the guard of the data given to AI (AiGuard::dataGuardActive: always true here, as MCP is on):
+            // the stop and the daily limits, with the AI workers on or off
+
+            // an administrator stopped giving data to AI on the site: nothing is given to an AI
+            if (AiGuard::siteStopped() !== null) {
                 throw new ToolError(AiGuard::SITE_STOPPED_MESSAGE);
             }
-            // an AI app not in the list of the apps allowed (BYO AI): nothing is given to it
+            // an AI app not in the list of the apps allowed (BYO AI, while the AI workers are on): nothing is given to it
             if (AiAgents::enabled() && AiGuard::clientRefused($client = McpClients::of($this->user))) {
                 throw new ToolError(AiGuard::clientRefusedMessage($client));
             }
-            // the daily limits of the data given to AI (BYO AI): the tools that give the values of rows
-            if (AiAgents::enabled() && AiGuard::givesRowData($name)) {
-                $task = isset($args['task']) && is_numeric($args['task']) ? \Exceedone\Exment\Model\AiAgentRun::query()->find(intval($args['task'])) : null;
+            // the daily limits of the data given to AI: the tools that give the values of rows
+            if (AiGuard::givesRowData($name)) {
+                $task = AiAgents::enabled() && isset($args['task']) && is_numeric($args['task']) ? \Exceedone\Exment\Model\AiAgentRun::query()->find(intval($args['task'])) : null;
                 $limit = AiGuard::limitReached(isset($task) ? intval($task->ai_agent_id) : null, intval($this->user->base_user_id));
                 if (isset($limit)) {
                     throw new ToolError(AiGuard::limitMessage($limit));

@@ -10282,6 +10282,7 @@ ${document_summary}
         'header' => 'BYO AI：提供给 AI 的数据',
         'description' => '提供给 AI 的数据量，按日、AI 工作者、人员、AI 应用和表。从不保存数据本身。',
         'help' => '行和值是提供给 AI 的表的行和值（遮蔽后）；KB 是 MCP 回答和服务器发送内容的大小。令牌仅为服务器的。保存 400 天。',
+        'guard_help' => '可在此立即停止向 AI 提供数据。无论是否使用 AI 工作者，对通过 MCP 连接的 AI（API 密钥）同样有效。',
         'today' => '今天',
         'of_limit' => '站点每日上限（:mb MB）的 :percent%',
         'by_day' => '按日',

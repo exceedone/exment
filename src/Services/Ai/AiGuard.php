@@ -360,6 +360,17 @@ class AiGuard
     // ---------------------------------------------------------------- the stop
 
     /**
+     * Whether the guard of the data given to AI is used on the site: a way that gives the data of
+     * Exment to an AI is on (MCP, or the AI workers of BYO AI). The one rule for the counts (AiSent),
+     * the stop, the daily limits and the page of the usage.
+     */
+    public static function dataGuardActive(): bool
+    {
+        return \Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP)
+            || \Exceedone\Exment\Services\AiAgent\AiAgents::enabled();
+    }
+
+    /**
      * Who stopped the site, when and why (null: not stopped).
      *
      * @return array{at: string, by: int, reason: string}|null

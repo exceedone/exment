@@ -10282,6 +10282,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'header' => 'BYO AI: an KI gegebene Daten',
         'description' => 'Wie viele Daten an KI gegeben wurden, nach Tag, KI-Agenten, Person, KI-App und Tabelle. Nie die Daten selbst.',
         'help' => 'Zeilen und Werte sind die der Tabellen, die an KI gegeben wurden (nach dem Maskieren); KB ist die Größe der MCP-Antworten und dessen, was der Server sendete. Tokens nur die des Servers. 400 Tage aufbewahrt.',
+        'guard_help' => 'Hier stoppen Sie sofort, was an KI gegeben wird. Das gilt auch für KI-Apps, die über MCP (API-Schlüssel) verbunden sind, ob KI-Agenten verwendet werden oder nicht.',
         'today' => 'Heute',
         'of_limit' => ':percent% des Tageslimits der Site (:mb MB)',
         'by_day' => 'Nach Tag',

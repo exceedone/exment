@@ -10282,6 +10282,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'header' => 'BYO AI: dữ liệu đã đưa cho AI',
         'description' => 'Lượng dữ liệu đã đưa cho AI, theo ngày, tác tử AI, người, ứng dụng AI và bảng. Không bao giờ lưu chính dữ liệu.',
         'help' => 'Dòng và giá trị là của các bảng đã đưa cho AI (sau khi che); KB là kích thước câu trả lời MCP và nội dung máy chủ đã gửi. Token chỉ của máy chủ. Lưu 400 ngày.',
+        'guard_help' => 'Dừng ngay việc đưa dữ liệu cho AI tại đây. Việc dừng cũng áp dụng cho các ứng dụng AI kết nối qua MCP (khóa API), dù có dùng tác tử AI hay không.',
         'today' => 'Hôm nay',
         'of_limit' => ':percent% giới hạn hằng ngày của trang (:mb MB)',
         'by_day' => 'Theo ngày',

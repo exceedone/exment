@@ -4,10 +4,13 @@ namespace Exceedone\Exment\Controllers;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Model\AiAgent;
+use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiSent;
 use Exceedone\Exment\Services\AiAgent\AiAgentRoles;
+use Exceedone\Exment\Services\AiAgent\AiAgents;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +18,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * How much data was given to AI (BYO AI, ISS03067, stage 2): by the day of a month, by AI worker,
  * person, AI app and table, today against the daily limits; as CSV too. Never the data. For the
- * system administrators, "BYO AI: manage the AI workers" and Audit; "not found" while the feature
- * of the AI workers is off (Features).
+ * system administrators, "BYO AI: manage the AI workers" and Audit; "not found" while neither MCP nor
+ * the AI workers are on (AiGuard::dataGuardActive).
+ *
+ * The stop of what is given to AI is here too, and the daily limits while the AI workers are off: their
+ * pages (ai_agents, ai_guard) are "not found" then, and MCP still gives data.
  */
 class AiUsageController extends AdminControllerBase
 {
@@ -52,8 +58,94 @@ class AiUsageController extends AdminControllerBase
             'limit_site_bytes' => $limits['site_bytes'],
             'site_percent' => $limits['site_bytes'] > 0 ? min(100, intval(round($today['bytes_sent'] * 100 / $limits['site_bytes']))) : null,
             'limits' => $limits,
+            // the records of the calls are of the AI workers and the features of BYO AI (Features)
+            'records' => AiAgents::enabled(),
         ];
-        return $this->AdminContent($content)->row(view('exment::ai_agent.usage', $data)->render());
+        $content = $this->AdminContent($content);
+        $stopped = AiGuard::describe(AiGuard::siteStopped());
+        if (AiAgentRoles::canManage()) {
+            $content->row('<p class="help-block" data-ai-usage-guard>' . esc_html(exmtrans('ai_usage.guard_help')) . '</p>');
+            $content->row(AiAgentController::stopBox(admin_urls('ai_usage', 'stop'), admin_urls('ai_usage', 'resume')));
+        } elseif (isset($stopped)) {
+            // Audit: told of the stop, without the button
+            $content->row('<div class="alert alert-danger">' . esc_html($stopped) . '</div>');
+        }
+        if (static::limitsHere()) {
+            $content->row(view('exment::ai_agent.limits', [
+                'action' => admin_urls('ai_usage', 'limits'),
+                'values' => ['limit_site_mb' => intdiv($limits['site_bytes'], 1048576), 'limit_user_rows' => $limits['user_rows']],
+            ])->render());
+        }
+        return $content->row(view('exment::ai_agent.usage', $data)->render());
+    }
+
+    /**
+     * Whether the daily limits are set on this page: by the system administrators, while the page of
+     * the guard of BYO AI, which has them, is off with the AI workers.
+     */
+    protected static function limitsHere(): bool
+    {
+        return !AiAgents::enabled() && boolval(\Exment::user()?->hasPermission(Permission::SYSTEM));
+    }
+
+    /**
+     * Stop giving data to AI on the site (AiGuard::stopAll; the request is in the operation log).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function stop(Request $request)
+    {
+        $reason = $request->input('reason');
+        $count = AiGuard::stopAll($this->manager(), is_string($reason) ? $reason : null);
+        admin_toastr(strval(exmtrans('ai_guard.stop.stopped_all', ['count' => $count])));
+        return redirect(admin_url('ai_usage'));
+    }
+
+    /**
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function resume()
+    {
+        AiGuard::resumeAll($this->manager());
+        admin_toastr(strval(exmtrans('ai_guard.stop.resumed_all')));
+        return redirect(admin_url('ai_usage'));
+    }
+
+    /**
+     * Save the daily limits of the site and of a person (that of an AI worker is kept).
+     *
+     * @return \Illuminate\Http\RedirectResponse
+     */
+    public function limits(Request $request)
+    {
+        $this->allow();
+        if (!static::limitsHere()) {
+            abort(403);
+        }
+        $request->validate([
+            'limit_site_mb' => 'required|integer|min:0|max:1000000',
+            'limit_user_rows' => 'required|integer|min:0|max:100000000',
+        ], [], [
+            'limit_site_mb' => strval(exmtrans('ai_guard.limits.site_mb')),
+            'limit_user_rows' => strval(exmtrans('ai_guard.limits.user_rows')),
+        ]);
+        AiGuard::saveLimits(intval($request->input('limit_site_mb')) * 1048576, AiGuard::settings()['limits']['agent_rows'], intval($request->input('limit_user_rows')));
+        admin_toastr(strval(trans('admin.save_succeeded')));
+        return redirect(admin_url('ai_usage'));
+    }
+
+    /**
+     * Who presses the stop: a system administrator, or "BYO AI: manage the AI workers" (as on the page
+     * of the AI workers); Audit only reads the page.
+     */
+    protected function manager(): LoginUser
+    {
+        $this->allow();
+        $user = \Exment::user();
+        if (!$user instanceof LoginUser || !AiAgentRoles::canManage($user)) {
+            abort(403);
+        }
+        return $user;
     }
 
     /**
@@ -89,7 +181,8 @@ class AiUsageController extends AdminControllerBase
 
     protected function allow(): void
     {
-        if (!AiSent::tableExists()) {
+        // with the guard of the data given to AI: MCP or the AI workers
+        if (!AiGuard::dataGuardActive() || !AiSent::tableExists()) {
             abort(404);
         }
         if (!AiAgentRoles::canSeeRuns()) {

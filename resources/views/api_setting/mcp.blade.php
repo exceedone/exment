@@ -15,7 +15,7 @@
         @elseif (!$api_on)
             <div class="callout callout-warning"><p>{{ exmtrans('api.mcp.api_off') }}</p></div>
         @else
-            <p><a href="{{ $feature_url }}">{{ exmtrans('api.mcp.feature_link') }}</a></p>
+            <p><a href="{{ $feature_url }}">{{ exmtrans('api.mcp.feature_link') }}</a> · <a href="{{ admin_url('ai_usage') }}" data-ai-usage-link>{{ exmtrans('ai_usage.header') }}</a></p>
         @endif
         <p><strong>{{ exmtrans('api.mcp.url') }}</strong> <code>{{ $url }}</code></p>
         <p class="text-muted">{{ exmtrans('api.mcp.keys_help') }} <a href="{{ $keys_url }}">{{ exmtrans('api.mcp.keys_link') }}</a></p>

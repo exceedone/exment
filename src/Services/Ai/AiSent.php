@@ -4,7 +4,6 @@ namespace Exceedone\Exment\Services\Ai;
 
 use Carbon\Carbon;
 use Exceedone\Exment\Model\AiAgentRun;
-use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
  * call of MCP and each work of the server is counted, then kept by the day (ai_usage_days): the AI
  * worker, the person, the way (mcp: the tools of MCP; task: the work of an AI worker through MCP;
  * server: the server called the AI), the AI app, the table. A work keeps its own counts too
- * (ai_agent_runs.sent_*). Counted while the feature of the AI workers is on.
+ * (ai_agent_runs.sent_*). Counted while AiGuard::dataGuardActive() (MCP or the AI workers).
  *
  * - rows_sent: the rows given (each row through AiDataFilter::values())
  * - values_sent: the values of those rows
@@ -56,11 +55,12 @@ class AiSent
     }
 
     /**
-     * Whether it is counted: the feature of the AI workers is on and the table is there.
+     * Whether it is counted: the guard of the data given to AI is used (AiGuard::dataGuardActive:
+     * MCP or the AI workers; the daily limits need the counts of both) and the table is there.
      */
     public static function enabled(): bool
     {
-        return AiAgents::enabled() && static::tableExists();
+        return AiGuard::dataGuardActive() && static::tableExists();
     }
 
     /**

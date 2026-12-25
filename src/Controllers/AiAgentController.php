@@ -84,14 +84,15 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
-     * The stop of all of BYO AI, or the band and the button to resume it.
+     * The stop of all of BYO AI, or the band and the button to resume it (its own buttons by default,
+     * or those of the page of the usage: AiUsageController).
      */
-    public static function stopBox(): string
+    public static function stopBox(?string $stopUrl = null, ?string $resumeUrl = null): string
     {
         return view('exment::ai_agent.stop', [
             'stopped' => AiGuard::describe(AiGuard::siteStopped()),
-            'stop_url' => admin_urls('ai_agents', 'stop_all'),
-            'resume_url' => admin_urls('ai_agents', 'resume_all'),
+            'stop_url' => $stopUrl ?? admin_urls('ai_agents', 'stop_all'),
+            'resume_url' => $resumeUrl ?? admin_urls('ai_agents', 'resume_all'),
             'max' => AiGuard::REASON_LENGTH,
         ])->render();
     }
