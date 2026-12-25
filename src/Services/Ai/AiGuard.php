@@ -385,6 +385,8 @@ class AiGuard
      * Who stopped the site, when and why (null: not stopped).
      *
      * @return array{at: string, by: int, reason: string}|null
+     *
+     * @phpstan-impure
      */
     public static function siteStopped(): ?array
     {

@@ -1791,7 +1791,7 @@ parameters:
 		-
 			message: '#^Parameter &\$json by\-ref type of method Exceedone\\Exment\\Model\\CustomTable\:\:importReplaceJson\(\) expects array\<string, mixed\>, array given\.$#'
 			identifier: parameterByRef.type
-			count: 2
+			count: 4
 			path: vendor/exceedone/exment/src/Model/CustomTable.php
 
 		-
