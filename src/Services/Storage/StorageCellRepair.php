@@ -279,18 +279,25 @@ final class StorageCellRepair
     {
         $encrypted = in_array($name, \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOf($table), true);
         $value = function ($v, bool $present = true) use ($encrypted) {
-            if (!$present) {
-                return '(no key)';
-            }
-            if ($encrypted) {
-                return '(encrypted)';
-            }
-            $text = (string)json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-            return mb_strlen($text) > self::SHOWN_LENGTH ? mb_substr($text, 0, self::SHOWN_LENGTH) . '...' : $text;
+            return $present ? static::shown($v, $encrypted) : '(no key)';
         };
         return "{$name} ({$cell['kind']}, take " . ($cell['take'] ?? 'none') . '): JSON ' . $value($cell['json_before'])
             . ' -> ' . $value($cell['json_after'], $cell['json_after_has_key'])
             . '; shown ' . $value($cell['shown_before']) . ' -> ' . $value($cell['shown_after']);
+    }
+
+    /**
+     * A value as the lists of the command print it: a long one is cut, an encrypted one never printed.
+     *
+     * @param mixed $value
+     */
+    public static function shown($value, bool $encrypted): string
+    {
+        if ($encrypted) {
+            return '(encrypted)';
+        }
+        $text = (string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+        return mb_strlen($text) > self::SHOWN_LENGTH ? mb_substr($text, 0, self::SHOWN_LENGTH) . '...' : $text;
     }
 
     /** @throws \InvalidArgumentException a side that is not TAKE_TYPED or TAKE_JSON */
@@ -310,6 +317,18 @@ final class StorageCellRepair
      */
     private static function shownFromJson(CustomTable $table, array $raw, string $name, array $json)
     {
+        return (PublicValueResolver::publicOfStored($table, static::rowFromJson($table, $raw, $name, $json)) ?? [])[$name] ?? null;
+    }
+
+    /**
+     * A stored row with the typed column and the value_original entry of one column as they are written from this JSON.
+     *
+     * @param array<string, mixed> $raw
+     * @param array<string, mixed> $json
+     * @return array<string, mixed>
+     */
+    public static function rowFromJson(CustomTable $table, array $raw, string $name, array $json): array
+    {
         $column = static::column($table, $name);
         $projection = Projection::ofColumn($column, $json);
         $pcol = PhysicalNaming::stagingColumn($column);
@@ -321,7 +340,7 @@ final class StorageCellRepair
             unset($original[$name]);
         }
         $raw[PhysicalNaming::VALUE_ORIGINAL] = Projection::encodeObject($original);
-        return (PublicValueResolver::publicOfStored($table, $raw) ?? [])[$name] ?? null;
+        return $raw;
     }
 
     /**
@@ -335,13 +354,13 @@ final class StorageCellRepair
     }
 
     /**
-     * A revision of the row for a repair that changed what Exment shows (--take=json): the value before and after, as a
-     * save keeps them. Only where the table keeps revisions.
+     * A revision of the row for a repair that changed what Exment shows (--take=json), or that took away the value of the
+     * JSON (StorageRowRepair): the value before and after, as a save keeps them. Only where the table keeps revisions.
      *
      * @param array<string, mixed>|null $before
      * @param array<string, mixed>|null $after
      */
-    private static function recordRevision(CustomTable $table, int $id, ?array $before, ?array $after): void
+    public static function recordRevision(CustomTable $table, int $id, ?array $before, ?array $after): void
     {
         if (!boolval($table->getOption('revision_flg', true))) {
             return;

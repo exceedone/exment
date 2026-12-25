@@ -21,6 +21,7 @@ class ValueWritesOfExmentTest extends UnitTestBase
         'Services/Storage/LateRows.php' => ['StorageBulkWrite::run(', 2],
         'Services/Storage/ShadowCopyRunner.php' => ['ValuePath::asItIs(', 1],
         'Services/Storage/StorageCellRepair.php' => ['ValuePath::asItIs(', 1],
+        'Services/Storage/StorageRowRepair.php' => ['ValuePath::asItIs(', 1], // takes the keys written around Exment out, what is shown stays; the value of the JSON is taken by a save
     ];
 
     public function testEveryWriteOfTheValueIsKnown(): void

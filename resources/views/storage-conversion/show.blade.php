@@ -4,6 +4,7 @@
     $disabled = !$execution['available'] ? 'disabled' : '';
     // the steps back to JSON are offered while the conversion is unavailable too: a restore needs them (ISS00064 H-08)
     $backDisabled = '';
+    $stepsBack = \Exceedone\Exment\Jobs\StorageConversionJob::STEPS_BACK;
     // a text of the language for a code of the service; the code or the service's own text when there is none
     $sc = function (string $group, $code, $fallback = null, array $params = []) {
         $key = 'storage_conversion.' . $group . '.' . $code;
@@ -16,10 +17,14 @@
     // a table that reads the typed columns needs no conversion: that is not a problem of the preflight (from 8.0 every new
     // table is so), it is said in one sentence instead
     $preflight = $status['preflight'] ?? ['eligible' => true, 'blockers' => [], 'warnings' => []];
-    $readsPhysical = $state === 'physical_read';
+    $readsPhysical = in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true);
     if ($readsPhysical) {
         $preflight['blockers'] = array_values(array_filter((array)($preflight['blockers'] ?? []), function ($item) {
             return ($item['code'] ?? '') !== 'state_not_json';
+        }));
+        // an advice for before the conversion
+        $preflight['warnings'] = array_values(array_filter((array)($preflight['warnings'] ?? []), function ($item) {
+            return ($item['code'] ?? '') !== 'driver_unverified';
         }));
     }
     // the preparation runs in a queue worker: on the sync queue it would run inside the request (refused by the controller too)
@@ -64,6 +69,9 @@
 @if(!empty($status['plugin_warning']))
 <div class="alert alert-warning exm-storage-plugin-warning"><i class="fa fa-exclamation-triangle"></i> {{ $status['plugin_warning'] }}</div>
 @endif
+@if(!empty($status['plugin_unknown_warning']))
+<div class="alert alert-info exm-storage-plugin-unknown"><i class="fa fa-info-circle"></i> {{ $status['plugin_unknown_warning'] }}</div>
+@endif
 
 @if(!empty($status['late_rows']))
 <div class="alert alert-warning exm-storage-late-rows"><i class="fa fa-exclamation-triangle"></i> {!! implode('<br>', array_map('esc_html', \Exceedone\Exment\Services\Storage\LateRows::texts($status['late_rows']))) !!}</div>
@@ -103,7 +111,7 @@
                     <div class="alert alert-warning mt-2 mb-0 sc-job-hint-{{ str_replace('_', '-', $job['hint']) }}">
                         <div>{{ exmtrans('storage_conversion.job_hint_' . $job['hint'], ['minutes' => $job['minutes']]) }}</div>
                         <form method="POST" action="{{ $actionBase }}/requeue" class="mt-2 mb-0">{{ csrf_field() }}
-                            <button type="submit" class="btn btn-default btn-sm" {{ $job['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
+                            <button type="submit" class="btn btn-default btn-sm" {{ in_array($job['step'], $stepsBack, true) ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_requeue') }}</button>
                         </form>
                     </div>
                 @endif
@@ -155,7 +163,7 @@
                 {{-- the internal name of the error, for the administrator who looks in the log: folded --}}
                 @if(!empty($failure['error']))<details class="mt-1 sc-job-failed-detail"><summary><small>{{ exmtrans('storage_conversion.detail') }}</small></summary><span style="display: inline-block; margin-top: .25em; padding: .15em .5em; background: #fff; color: #333; border: 1px solid #ddd; border-radius: 4px; font-size: .9em; overflow-wrap: anywhere;">{{ $failure['error'] }}</span></details>@endif
                 <form method="POST" action="{{ admin_url('storage_conversion/' . $table->id) }}/retry" class="mt-2 mb-0">{{ csrf_field() }}
-                    <button type="submit" class="btn btn-default btn-sm" {{ $failure['step'] === 'cleanup' ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
+                    <button type="submit" class="btn btn-default btn-sm" {{ in_array($failure['step'], $stepsBack, true) ? '' : $disabled }}><i class="fa fa-repeat"></i> {{ exmtrans('storage_conversion.action_retry') }}</button>
                     <small class="text-muted">{{ exmtrans('storage_conversion.job_failed_help') }}</small>
                 </form>
             </div>
@@ -310,6 +318,12 @@
         <h3 class="box-title fs-5 m-0">{{ exmtrans('storage_conversion.actions') }}</h3>
     </div>
     <div class="box-body sc-actions">
+        @if(is_string(session('storage_conversion_refused')))
+            {{-- a command on a line of its own, to copy it --}}
+            <div class="alert alert-danger sc-refused" style="overflow-wrap: anywhere;">{!! preg_replace_callback('/php artisan exment:[\x20-\x27\x2a-\x7e]+/', function ($m) {
+                return '<code class="d-block my-2 p-2 bg-white text-dark sc-command" style="user-select: all;">' . trim($m[0]) . '</code>';
+            }, e(session('storage_conversion_refused'))) !!}</div>
+        @endif
         {{-- advice, not a condition: the saves stay right during a conversion; a plugin that writes the database itself may not --}}
         {{-- while the table can still be converted; the maintenance mode stops the queue by default (MaintenanceMode stop_queue), and the steps run on the queue --}}
         @if(!in_array($state, ['physical_read', 'cleaning', 'cleaned', 'rehydrating'], true))
@@ -414,6 +428,20 @@
         @if(in_array($state, ['dualwrite', 'backfilling', 'verifying', 'awaiting_confirmation'], true))
             <form method="POST" action="{{ $actionBase }}/cancel" class="mb-3 sc-action--warn">{{ csrf_field() }}
                 <button type="submit" class="btn btn-warning" {{ $backDisabled }}>{{ exmtrans('storage_conversion.action_cancel') }}</button>
+            </form>
+        @endif
+        {{-- no JSON copy: the way back to JSON begins with writing it back (exment:storage-clean --rehydrate) --}}
+        @if(in_array($state, ['cleaned', 'cleaning', 'rehydrating'], true))
+            <form method="POST" action="{{ $actionBase }}/rehydrate" class="mb-3 sc-action--warn sc-rehydrate">{{ csrf_field() }}
+                <p class="text-muted">{{ exmtrans('storage_conversion.rehydrate_help', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'cancel' => exmtrans('storage_conversion.action_cancel'), 'cleanup' => exmtrans('storage_conversion.action_cleanup'), 'deprovision' => exmtrans('storage_conversion.action_deprovision')]) }}</p>
+                <p>{{ exmtrans('storage_conversion.rehydrate_cost') }}</p>
+                @if(!$execution['available'])
+                    <p>{{ exmtrans('storage_conversion.rehydrate_not_verified', ['rollback' => exmtrans('storage_conversion.action_rollback'), 'accept' => exmtrans('storage_conversion.accept_json_as_source')]) }}</p>
+                @endif
+                @if($state !== 'rehydrating')
+                    @include('exment::storage-conversion.attestation', ['codes' => $attestationCodes])
+                @endif
+                <button type="submit" class="btn btn-warning" {{ $jobPending ? 'disabled' : $backDisabled }}><i class="fa fa-undo"></i> {{ exmtrans($state === 'rehydrating' ? 'storage_conversion.action_rehydrate_again' : 'storage_conversion.action_rehydrate') }}</button>
             </form>
         @endif
         @if($state === 'initializing')
