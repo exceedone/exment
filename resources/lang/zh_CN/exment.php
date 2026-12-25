@@ -10443,6 +10443,19 @@ ${document_summary}
             'notify_agent_subject' => 'BYO AI：AI 工作者“:name”已停止',
             'notify_agent_body' => ':user 停止了 AI 工作者“:name”。原因：:reason ／ 退回给人员的 AI 工作：:count 个',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => '停止向 AI 提供全部数据',
+            'stop_all_help' => '停止期间，通过 MCP 连接的 AI 应用（API 密钥）无法读取或写入本站点的数据。',
+            'stop_all_confirm' => '现在停止向 AI 提供全部数据吗？',
+            'site_stopped' => '本站点已停止向 AI 提供数据。',
+            'resume_all' => '恢复向 AI 提供数据',
+            'resume_all_confirm' => '恢复向 AI 提供数据吗？',
+            'stopped_all' => '已停止向 AI 提供数据。',
+            'resumed_all' => '已恢复向 AI 提供数据。',
+            'notify_site_subject' => '已停止向 AI 提供数据',
+            'notify_site_body' => ':user 停止了本站点向 AI 提供的全部数据。原因：:reason',
+        ],
     ],
     'storage_usage' => [
         'header' => '存储使用量',

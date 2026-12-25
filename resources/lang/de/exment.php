@@ -10443,6 +10443,19 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'notify_agent_subject' => 'BYO AI: Der KI-Agent ":name" wurde gestoppt',
             'notify_agent_body' => ':user hat den KI-Agenten ":name" gestoppt. Grund: :reason / An Personen zurückgegebene KI-Arbeiten: :count',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Alle Daten an KI stoppen',
+            'stop_all_help' => 'Solange gestoppt, können die über MCP (API-Schlüssel) verbundenen KI-Apps die Daten dieser Website weder lesen noch schreiben.',
+            'stop_all_confirm' => 'Jetzt alle Daten an KI stoppen?',
+            'site_stopped' => 'Die Daten dieser Website an KI sind gestoppt.',
+            'resume_all' => 'Daten an KI fortsetzen',
+            'resume_all_confirm' => 'Daten an KI fortsetzen?',
+            'stopped_all' => 'Die Daten an KI wurden gestoppt.',
+            'resumed_all' => 'Die Daten an KI wurden fortgesetzt.',
+            'notify_site_subject' => 'Die Daten an KI wurden gestoppt',
+            'notify_site_body' => ':user hat alle Daten dieser Website an KI gestoppt. Grund: :reason',
+        ],
     ],
     'storage_usage' => [
         'header' => 'Speichernutzung',

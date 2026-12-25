@@ -10469,6 +10469,19 @@ ${document_summary}
             'notify_agent_subject' => 'BYO AI：AI エージェント「:name」が止められました',
             'notify_agent_body' => ':user さんが AI エージェント「:name」を止めました。理由：:reason ／ 人に戻した AI の作業：:count 件',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'AI へのデータをすべて止める',
+            'stop_all_help' => '止めている間、MCP でつないだ AI アプリ（API キー）は、このサイトのデータを読むことも書き込むこともできません。',
+            'stop_all_confirm' => 'AI へのデータをすべて止めますか？',
+            'site_stopped' => 'このサイトから AI へのデータは止まっています。',
+            'resume_all' => 'AI へのデータを再開する',
+            'resume_all_confirm' => 'AI へのデータを再開しますか？',
+            'stopped_all' => 'AI へのデータを止めました。',
+            'resumed_all' => 'AI へのデータを再開しました。',
+            'notify_site_subject' => 'AI へのデータが止められました',
+            'notify_site_body' => ':user さんが、このサイトから AI へのデータをすべて止めました。理由：:reason',
+        ],
     ],
     'storage_usage' => [
         'header' => 'ストレージの使用量',

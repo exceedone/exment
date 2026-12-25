@@ -10443,6 +10443,19 @@ ${document_summary}
             'notify_agent_subject' => 'BYO AI: AI 에이전트 ":name"이(가) 중지되었습니다',
             'notify_agent_body' => ':user 님이 AI 에이전트 ":name"을(를) 중지했습니다. 이유: :reason / 사람에게 돌려준 AI 작업: :count 건',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'AI로 보내는 데이터 모두 중지',
+            'stop_all_help' => '중지된 동안 MCP로 연결된 AI 앱(API 키)은 이 사이트의 데이터를 읽거나 쓸 수 없습니다.',
+            'stop_all_confirm' => '지금 AI로 보내는 데이터를 모두 중지하시겠습니까?',
+            'site_stopped' => '이 사이트에서 AI로 보내는 데이터가 중지되어 있습니다.',
+            'resume_all' => 'AI로 보내는 데이터 재개',
+            'resume_all_confirm' => 'AI로 보내는 데이터를 재개하시겠습니까?',
+            'stopped_all' => 'AI로 보내는 데이터를 중지했습니다.',
+            'resumed_all' => 'AI로 보내는 데이터를 재개했습니다.',
+            'notify_site_subject' => 'AI로 보내는 데이터가 중지되었습니다',
+            'notify_site_body' => ':user 님이 이 사이트에서 AI로 보내는 데이터를 모두 중지했습니다. 이유: :reason',
+        ],
     ],
     'storage_usage' => [
         'header' => '스토리지 사용량',

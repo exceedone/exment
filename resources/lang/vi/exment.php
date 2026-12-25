@@ -10443,6 +10443,19 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'notify_agent_subject' => 'BYO AI: tác tử AI ":name" đã bị dừng',
             'notify_agent_body' => ':user đã dừng tác tử AI ":name". Lý do: :reason / Công việc AI trả lại cho người: :count',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Dừng toàn bộ dữ liệu gửi cho AI',
+            'stop_all_help' => 'Trong khi dừng, các ứng dụng AI kết nối qua MCP (khóa API) không thể đọc hay ghi dữ liệu của trang này.',
+            'stop_all_confirm' => 'Dừng toàn bộ dữ liệu gửi cho AI ngay bây giờ?',
+            'site_stopped' => 'Dữ liệu từ trang này gửi cho AI đang bị dừng.',
+            'resume_all' => 'Tiếp tục gửi dữ liệu cho AI',
+            'resume_all_confirm' => 'Tiếp tục gửi dữ liệu cho AI?',
+            'stopped_all' => 'Đã dừng dữ liệu gửi cho AI.',
+            'resumed_all' => 'Đã tiếp tục gửi dữ liệu cho AI.',
+            'notify_site_subject' => 'Dữ liệu gửi cho AI đã bị dừng',
+            'notify_site_body' => ':user đã dừng toàn bộ dữ liệu từ trang này gửi cho AI. Lý do: :reason',
+        ],
     ],
     'storage_usage' => [
         'header' => 'Dung lượng lưu trữ',

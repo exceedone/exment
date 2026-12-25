@@ -160,7 +160,10 @@ class AiGuardWithoutAgentsTest extends ApiTestBase
         $this->assertNull(AiGuard::siteStopped());
         $this->get(admin_url('ai_usage'))->assertOk()
             ->assertSee(admin_urls('ai_usage', 'stop'))->assertDontSee(admin_urls('ai_usage', 'resume'))
-            ->assertDontSee('data-ai-records-link', false);
+            ->assertDontSee('data-ai-records-link', false)
+            // in the words of a site without the AI workers, and what it stops
+            ->assertSee(exmtrans('ai_guard.stop_data.stop_all'))->assertSee(exmtrans('ai_guard.stop_data.stop_all_help'))
+            ->assertDontSee(exmtrans('ai_guard.stop.stop_all'));
 
         $this->post(admin_urls('ai_usage', 'stop'), ['reason' => "Checking <b>a leak</b>\n"])->assertRedirect(admin_url('ai_usage'));
         AiGuard::reset();
@@ -171,7 +174,9 @@ class AiGuardWithoutAgentsTest extends ApiTestBase
         $this->screen(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         $this->get(admin_url('ai_usage'))->assertOk()
             ->assertSee(AiGuard::userName($stopped['by']))->assertSee($stopped['at'])->assertSee('Checking <b>a leak</b>')->assertDontSee('<b>a leak</b>', false)
-            ->assertSee(admin_urls('ai_usage', 'resume'))->assertDontSee(admin_urls('ai_usage', 'stop') . '"', false);
+            ->assertSee(admin_urls('ai_usage', 'resume'))->assertDontSee(admin_urls('ai_usage', 'stop') . '"', false)
+            ->assertSee(exmtrans('ai_guard.stop_data.site_stopped'))->assertSee(exmtrans('ai_guard.stop_data.stop_all_help'))
+            ->assertDontSee(exmtrans('ai_guard.stop.site_stopped'));
 
         // every tool of MCP answers that it is stopped
         foreach (['list_tables' => [], 'get_data' => ['table' => static::TABLE, 'id' => $id], 'search_data' => ['table' => static::TABLE]] as $name => $args) {
@@ -190,7 +195,8 @@ class AiGuardWithoutAgentsTest extends ApiTestBase
         $this->features(true, true);
         $this->screen(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
         // the limits are on the page of the guard of BYO AI then, not here
-        $this->get(admin_url('ai_usage'))->assertOk()->assertDontSee('data-ai-usage-limits', false)->assertSee('data-ai-records-link', false);
+        $this->get(admin_url('ai_usage'))->assertOk()->assertDontSee('data-ai-usage-limits', false)->assertSee('data-ai-records-link', false)
+            ->assertSee(exmtrans('ai_guard.stop.stop_all'))->assertDontSee(exmtrans('ai_guard.stop_data.stop_all'));
         $this->assertSame(403, $this->post(admin_urls('ai_usage', 'limits'), ['limit_site_mb' => 1, 'limit_user_rows' => 1], static::AJAX)->getStatusCode());
 
         $this->post(admin_urls('ai_usage', 'stop'), ['reason' => 'from the usage'])->assertRedirect(admin_url('ai_usage'));

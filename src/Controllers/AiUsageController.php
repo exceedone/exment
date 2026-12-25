@@ -64,7 +64,10 @@ class AiUsageController extends AdminControllerBase
         $content = $this->AdminContent($content);
         $stopped = AiGuard::describe(AiGuard::siteStopped());
         if (AiAgentRoles::canManage()) {
-            $content->row('<p class="help-block" data-ai-usage-guard>' . esc_html(exmtrans('ai_usage.guard_help')) . '</p>');
+            // with the AI workers off, the box itself tells what it stops
+            if (AiAgents::enabled()) {
+                $content->row('<p class="help-block" data-ai-usage-guard>' . esc_html(exmtrans('ai_usage.guard_help')) . '</p>');
+            }
             $content->row(AiAgentController::stopBox(admin_urls('ai_usage', 'stop'), admin_urls('ai_usage', 'resume')));
         } elseif (isset($stopped)) {
             // Audit: told of the stop, without the button
@@ -97,7 +100,7 @@ class AiUsageController extends AdminControllerBase
     {
         $reason = $request->input('reason');
         $count = AiGuard::stopAll($this->manager(), is_string($reason) ? $reason : null);
-        admin_toastr(strval(exmtrans('ai_guard.stop.stopped_all', ['count' => $count])));
+        admin_toastr(AiGuard::siteText('stopped_all', ['count' => $count]));
         return redirect(admin_url('ai_usage'));
     }
 
@@ -107,7 +110,7 @@ class AiUsageController extends AdminControllerBase
     public function resume()
     {
         AiGuard::resumeAll($this->manager());
-        admin_toastr(strval(exmtrans('ai_guard.stop.resumed_all')));
+        admin_toastr(AiGuard::siteText('resumed_all'));
         return redirect(admin_url('ai_usage'));
     }
 

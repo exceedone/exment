@@ -10470,6 +10470,19 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'notify_agent_subject' => 'BYO AI: the AI agent ":name" was stopped',
             'notify_agent_body' => ':user stopped the AI agent ":name". Reason: :reason / AI works given back to people: :count',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Stop all data to AI',
+            'stop_all_help' => 'While stopped, the AI apps connected through MCP (API keys) cannot read or write the data of this site.',
+            'stop_all_confirm' => 'Stop all data to AI now?',
+            'site_stopped' => 'Data from this site to AI is stopped.',
+            'resume_all' => 'Resume data to AI',
+            'resume_all_confirm' => 'Resume data to AI?',
+            'stopped_all' => 'Data to AI was stopped.',
+            'resumed_all' => 'Data to AI was resumed.',
+            'notify_site_subject' => 'Data to AI was stopped',
+            'notify_site_body' => ':user stopped all data from this site to AI. Reason: :reason',
+        ],
     ],
     'storage_usage' => [
         'header' => 'Storage usage',

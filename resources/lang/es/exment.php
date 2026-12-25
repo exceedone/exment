@@ -10443,6 +10443,19 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'notify_agent_subject' => 'BYO AI: se detuvo el agente de IA ":name"',
             'notify_agent_body' => ':user detuvo el agente de IA ":name". Motivo: :reason / Trabajos de IA devueltos a las personas: :count',
         ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Detener todos los datos a la IA',
+            'stop_all_help' => 'Mientras están detenidos, las apps de IA conectadas por MCP (claves API) no pueden leer ni escribir los datos de este sitio.',
+            'stop_all_confirm' => '¿Detener ahora todos los datos a la IA?',
+            'site_stopped' => 'Los datos de este sitio a la IA están detenidos.',
+            'resume_all' => 'Reanudar los datos a la IA',
+            'resume_all_confirm' => '¿Reanudar los datos a la IA?',
+            'stopped_all' => 'Los datos a la IA se detuvieron.',
+            'resumed_all' => 'Los datos a la IA se reanudaron.',
+            'notify_site_subject' => 'Los datos a la IA se detuvieron',
+            'notify_site_body' => ':user detuvo todos los datos de este sitio a la IA. Motivo: :reason',
+        ],
     ],
     'storage_usage' => [
         'header' => 'Uso del almacenamiento',
