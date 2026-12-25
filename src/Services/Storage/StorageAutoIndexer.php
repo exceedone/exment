@@ -162,7 +162,7 @@ class StorageAutoIndexer
         $columnsPresent = [];
         if ($schema->hasTable($db_table_name)) {
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
         }
         $secondary = array_values(array_filter($indexes, function ($i) {
@@ -235,7 +235,7 @@ class StorageAutoIndexer
      *
      * @param array<int, string> $usedBy what the views of the table use the column for (columnsUsedByViews())
      * @param array<string, array<int, string>> $leading column => the indexes whose first column it is
-     * @param array<string, bool> $columnsPresent the columns of the table
+     * @param array<string, string> $columnsPresent the columns of the table => their type
      * @return array<string, mixed>|null
      */
     private static function candidateOf(CustomColumn $column, array $usedBy, array $leading, array $columnsPresent, int $keyMax): ?array
@@ -264,8 +264,10 @@ class StorageAutoIndexer
             if (PhysicalTextSearch::isTextType($type)) {
                 // a text column read from its typed column (exment.storage_text_on_pcol): mediumtext by its first
                 // 255 characters, varchar(768) alone (3072 bytes: the whole key the engine allows)
-                $entry['prefix'] = $type === PhysicalColumnType::MEDIUMTEXT ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
-                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768;
+                // (a varchar type may be a mediumtext: PhysicalSchemaManager::typedColumnsAsText)
+                $isText = $type === PhysicalColumnType::MEDIUMTEXT || ($columnsPresent[PhysicalNaming::stagingColumn($column)] ?? '') === 'mediumtext';
+                $entry['prefix'] = $isText ? PhysicalTextSearch::MEDIUMTEXT_INDEX_PREFIX : null;
+                $entry['alone'] = $type === PhysicalColumnType::VARCHAR768 && !$isText;
             }
             $pcol = PhysicalNaming::stagingColumn($column);
             $entry['staging_column'] = $pcol;
@@ -340,6 +342,7 @@ class StorageAutoIndexer
                 // the end of the chain of index jobs (the last one may have counted a candidate it may not create):
                 // the generated index columns as (column, id), then fresh statistics of every index
                 $upgraded = $this->upgradeGeneratedIndexes($table);
+                $this->ensureChangedTimeIndex($table);
                 StorageStatistics::refresh($table, 'indexes');
             }
             return ['outcome' => $claim['outcome'], 'reason' => $claim['reason'], 'index_name' => $claim['index_name'] ?? null, 'remaining' => $this->remaining($table), 'generated' => $upgraded];
@@ -374,6 +377,7 @@ class StorageAutoIndexer
                 // the last index of the table: the generated index columns as (column, id), then the optimizer
                 // sees them all with fresh statistics
                 $upgraded = $this->upgradeGeneratedIndexes($table);
+                $this->ensureChangedTimeIndex($table);
                 StorageStatistics::refresh($table, 'indexes');
             }
             return ['outcome' => 'created', 'reason' => null, 'index_name' => $next['index_name'], 'remaining' => $remaining, 'generated' => $upgraded];
@@ -420,6 +424,9 @@ class StorageAutoIndexer
     /** exment:update makes the sort columns (PhysicalTextSearch::sortKey) of tables with up to this many records itself. */
     public const SORT_COLUMNS_ON_UPDATE_ROWS = 100000;
 
+    /** The index of the time of change is not made when fewer places than this are left for the ones of the columns. */
+    public const PLACES_LEFT_FOR_COLUMNS = 8;
+
     /**
      * exment:update: the tables without the JSON copy made by a version whose long texts have no column to sort by. The ones
      * with few records get them now, the others are told (exment:storage-reindex makes them; until then a list sorted by
@@ -443,6 +450,119 @@ class StorageAutoIndexer
             }
         }
         return $left;
+    }
+
+    /**
+     * exment:update: the empty index columns of the tables without the JSON copy made by an older version are taken away
+     * (PhysicalSchemaManager::dropNeedlessIndexColumns): room for more columns in the row. Virtual columns: the records are
+     * not copied. A table in use now is left for the next update; nothing depends on it.
+     *
+     * @return array<int, string> the names of the tables changed
+     */
+    public function dropNeedlessIndexColumnsOnUpdate(): array
+    {
+        $changed = [];
+        if (!TableStorage::installed()) {
+            return $changed;
+        }
+        $schema = app(PhysicalSchemaManager::class);
+        foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::CLEANED)->get() as $table) {
+            try {
+                if ($schema->dropNeedlessIndexColumns($table)) {
+                    $changed[] = strval($table->table_name);
+                }
+            } catch (\Throwable $e) {
+                Log::info("storage: the empty index columns of table {$table->id} were left (" . $e->getMessage() . ')');
+            }
+        }
+        return $changed;
+    }
+
+    /**
+     * exment:update: the index of the time of change of the tables that have none yet (ensureChangedTimeIndex()): the ones
+     * with few records get it now, the others are told.
+     *
+     * @return array<int, string> the names of the tables left
+     */
+    public function makeChangedTimeIndexesOnUpdate(int $maxRows = self::SORT_COLUMNS_ON_UPDATE_ROWS): array
+    {
+        $left = [];
+        if (!TableStorage::installed() || !in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true)) {
+            return $left;
+        }
+        foreach (CustomTable::query()->where('storage_mode', StorageMode::PHYSICAL)->where('storage_state', StorageState::PHYSICAL_READ)->get() as $table) {
+            if (self::hasChangedTimeIndex(getDBTableName($table))) {
+                continue;
+            }
+            if (DB::table(getDBTableName($table))->offset($maxRows)->limit(1)->exists() || strpos($this->ensureChangedTimeIndex($table), 'failed') === 0) {
+                $left[] = strval($table->table_name);
+            }
+        }
+        return $left;
+    }
+
+    /** Whether an index of the table begins with the time of change. */
+    private static function hasChangedTimeIndex(string $db_table_name): bool
+    {
+        foreach (DB::connection()->getSchemaBuilder()->getIndexes($db_table_name) as $index) {
+            if (strval($index['columns'][0] ?? '') === 'updated_at') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The index (updated_at, deleted_at) of a table with typed columns and the JSON copy (physical_read), for its list sorted
+     * by the time of change; on a table in any other state it is taken away. The rows with the copy are the largest: 100,000
+     * of them no longer fit a buffer pool of 256 MB, and the sort read every one from the disk (2026-12-25: 2.1-4.3 s, with the
+     * index 0.14 s). A page with another condition does not walk it (StorageListIndexHint::indexesNotToWalk()).
+     *
+     * MySQL and MariaDB (the hint is theirs). The last places for an index are left to the columns of the search index.
+     * Never refuses the change that called it: a failure is logged, and exment:storage-reindex makes it later.
+     *
+     * @return string created | present | dropped | skipped:<reason> | failed:<reason>
+     */
+    public function ensureChangedTimeIndex(CustomTable $table): string
+    {
+        $name = StorageListIndexHint::CHANGED_TIME_INDEX;
+        try {
+            if (!in_array(PhysicalSchemaManager::driverFamily(), ['mysql', 'mariadb'], true)) {
+                return 'skipped:driver';
+            }
+            $db_table_name = getDBTableName($table);
+            $indexes = DB::connection()->getSchemaBuilder()->getIndexes($db_table_name);
+            $storage = TableStorage::fresh($table);
+            if ($storage->state() !== StorageState::PHYSICAL_READ || $storage->mode() !== StorageMode::PHYSICAL) {
+                if (!in_array($name, array_column($indexes, 'name'), true)) {
+                    return 'skipped:not_with_the_copy';
+                }
+                DdlLockTimeout::run(function () use ($db_table_name, $name) {
+                    DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($name) {
+                        $blueprint->dropIndex($name);
+                    });
+                });
+                return 'dropped';
+            }
+            if (self::hasChangedTimeIndex($db_table_name)) {
+                return 'present';
+            }
+            $secondary = count(array_filter($indexes, fn ($index) => empty($index['primary'])));
+            if ($secondary >= min(static::budget() ?? PHP_INT_MAX, PhysicalSchemaManager::MYSQL_MAX_INDEXES - self::PLACES_LEFT_FOR_COLUMNS)) {
+                return 'skipped:budget_exhausted';
+            }
+            DdlLockTimeout::run(function () use ($db_table_name, $name) {
+                DB::connection()->getSchemaBuilder()->table($db_table_name, function (Blueprint $blueprint) use ($name) {
+                    $blueprint->index(['updated_at', self::SOFT_DELETE_COLUMN], $name);
+                });
+            });
+            return 'created';
+        } catch (\Throwable $ex) {
+            Log::warning('storage: the index of the time of change was not made or not taken away (' . $ex->getMessage() . '); exment:storage-reindex does it', ['table_id' => $table->id]);
+            return 'failed:' . ($ex instanceof \Illuminate\Database\QueryException ? PhysicalSchemaManager::dbErrorCode($ex) : 'error');
+        } finally {
+            StorageListIndexHint::forget();
+        }
     }
 
     /** Whether a long text of a table without the JSON copy has no column to sort by, or one without its index. */
@@ -521,7 +641,7 @@ class StorageAutoIndexer
             $indexes = $schema->getIndexes($db_table_name);
             $columnsPresent = [];
             foreach ($schema->getColumns($db_table_name) as $c) {
-                $columnsPresent[(string)$c['name']] = true;
+                $columnsPresent[(string)$c['name']] = strtolower($c['type_name']);
             }
             $leading = [];
             $secondary = 0;
@@ -933,7 +1053,7 @@ class StorageAutoIndexer
      *  'off'                - exment.storage_auto_index_low_cardinality = off (indexes as before)
      *
      * @param array<int, array<string, mixed>> $indexes Schema::getIndexes of the table
-     * @param array<string, bool> $columnsPresent
+     * @param array<string, string> $columnsPresent
      * @return array<int, array{column: string, generated_column: string, index_name: string, status: string, columns: array<int, string>, has: array<int, string>}>
      */
     private function generatedIndexes(CustomTable $table, array $indexes, array $columnsPresent): array
@@ -995,7 +1115,7 @@ class StorageAutoIndexer
         }
         $present = [];
         foreach ($schema->getColumns($db_table_name) as $c) {
-            $present[(string)$c['name']] = true;
+            $present[(string)$c['name']] = strtolower($c['type_name']);
         }
         $grammar = DB::connection()->getQueryGrammar();
         $family = PhysicalSchemaManager::driverFamily();

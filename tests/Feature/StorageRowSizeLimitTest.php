@@ -244,6 +244,10 @@ class StorageRowSizeLimitTest extends ApiTestBase
                 return $ex->reason();
             }
         };
+        // long texts with the search index: each has the column it is sorted by (2,306 bytes)
+        foreach (['t0', 't1'] as $text) {
+            CustomColumn::create(['custom_table_id' => $fresh()->id, 'column_name' => $text, 'column_view_name' => $text, 'column_type' => ColumnType::TEXT, 'options' => ['index_enabled' => '1']]);
+        }
         $refused = null;
         for ($made = 0; $made < 40 && is_null($refused); $made++) {
             $refused = $add("f$made");
@@ -251,14 +255,14 @@ class StorageRowSizeLimitTest extends ApiTestBase
         $made--;
         self::fact("file columns with the search index a table without the JSON copy takes: $made");
         $this->assertNotNull($refused, 'the limit is reached');
-        $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused);
+        $this->assertSame(exmtrans('storage_conversion.message_row_too_large_or_json'), $refused);
         $this->assertStringNotContainsString('mysql', $refused);
 
         // nothing of the refused column is kept
         $table = $fresh();
-        $this->assertSame($made, CustomColumn::where('custom_table_id', $table->id)->count());
-        // the search index of other columns turned off makes room (one frees 2,306 bytes, a searched file column takes 5,380)
-        foreach (['f0', 'f1', 'f2'] as $column) {
+        $this->assertSame($made + 2, CustomColumn::where('custom_table_id', $table->id)->count());
+        // the search index of the long texts turned off makes room (one frees 2,306 bytes, a file column takes 3,074)
+        foreach (['t0', 't1'] as $column) {
             /** @var CustomColumn $other */
             $other = CustomColumn::getEloquent($column, $fresh());
             $other->setOption('index_enabled', '0');
@@ -266,7 +270,10 @@ class StorageRowSizeLimitTest extends ApiTestBase
         }
         $this->assertNull($add('after_index_off'));
         // and so does a column deleted
-        $this->assertNotNull($add('full_again'));
+        for ($more = 0, $full = null; $more < 10 && is_null($full); $more++) {
+            $full = $add("again$more");
+        }
+        $this->assertNotNull($full, 'full again');
         CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f5')->firstOrFail()->delete();
         $this->assertNull($add('after_delete'));
     }
