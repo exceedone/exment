@@ -88,9 +88,11 @@ class StorageSortIndexWalkTest extends ApiTestBase
         $db = getDBTableName($table);
         foreach (["`$db`.`$day` desc", "`$db`.`$day` desc, `$db`.`id` desc", "$day asc"] as $sql) {
             // the way the list of the screen sorts
+            // @phpstan-ignore-next-line (the key of the sort is no literal)
             $this->assertContains($index[0], $this->ignored($this->base($table)->where($n, 5)->orderByRaw($sql), $table, 3), $sql);
         }
         foreach (["cast(`$db`.`$day` as char) desc", "`other`.`$day` desc"] as $sql) {
+            // @phpstan-ignore-next-line (the key of the sort is no literal)
             $this->assertNotContains($index[0], $this->ignored($this->base($table)->where($n, 5)->orderByRaw($sql), $table, 3), $sql);
         }
         $this->assertContains($index[0], $this->ignored($page(), $table, 60), 'three times the records of the page');
@@ -116,19 +118,20 @@ class StorageSortIndexWalkTest extends ApiTestBase
         $this->assertSame($expected, $hinted->pluck('sid')->all());
         foreach ([3, 60, 61, 100000, null] as $total) {
             $query = $all()->where($n, 5);
+            // @phpstan-ignore-next-line (the key of the sort is no literal)
             $raw = $this->base($table)->where($n, 5)->orderByRaw("`$db`.`updated_at` desc");
             $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($raw, $table, $total), 'the list of the screen');
-            $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($query, $table, $total), json_encode($total));
+            $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($query, $table, $total), var_export($total, true));
             $this->assertCount(3, $query->pluck('sid')->all());
         }
         // on the time of change itself, that index finds the records; with another condition too it is a walk again
         $since = fn (): Builder => $all()->where("$db.updated_at", '>', '2026-01-01');
         foreach ([5, 100000, null] as $total) {
-            $this->assertNotContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($since(), $table, $total), json_encode($total));
+            $this->assertNotContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($since(), $table, $total), var_export($total, true));
             $this->assertNotContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($all()->where(function ($query) use ($db) {
                 $query->where("$db.updated_at", '>', '2026-01-01')->where("$db.updated_at", '<', '2099-01-01');
             }), $table, $total), 'nested');
-            $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($since()->where($n, 5), $table, $total), json_encode($total));
+            $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($since()->where($n, 5), $table, $total), var_export($total, true));
             $this->assertContains(StorageListIndexHint::CHANGED_TIME_INDEX, $this->ignored($all()->whereRaw('1 = 1'), $table, $total), 'raw SQL');
         }
         $joined = $all()->join("$db as other", 'other.id', '=', "$db.id");
