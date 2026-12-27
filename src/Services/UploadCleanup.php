@@ -64,6 +64,8 @@ class UploadCleanup
         } catch (\Throwable $e) {
             return;
         }
-        ExmentFile::deletePathsAfterCommit(array_values(array_diff_key($files, array_flip($kept))));
+        // SQL Server gives the number of a file in capitals
+        $kept = array_flip(array_map(fn ($uuid) => strtolower(strval($uuid)), $kept));
+        ExmentFile::deletePathsAfterCommit(array_values(array_diff_key(array_change_key_case($files), $kept)));
     }
 }
