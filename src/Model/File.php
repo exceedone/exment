@@ -303,12 +303,33 @@ class File extends ModelBase
      */
     public static function deleteAfterCommit(iterable $files): void
     {
-        $paths = [];
+        $paths = $uuids = [];
         foreach ($files as $file) {
             $paths[] = $file->path;
+            $uuids[strval($file->path)] = strtolower(strval($file->uuid));
             $file->delete();
         }
-        static::deletePathsAfterCommit($paths);
+        static::deletePathsAfterCommit($paths, $uuids);
+    }
+
+    /**
+     * The database may have rolled back everything at an error that was caught (a deadlock; on SQL Server also a value that
+     * cannot be converted), and what came after it was committed. The rows deleted before that error are there again, and so
+     * their files have to stay.
+     *
+     * @param array<string, string> $uuids by the path
+     * @return array<int, string> the paths
+     */
+    protected static function pathsOfRowsBack(array $uuids): array
+    {
+        $back = [];
+        foreach (array_chunk($uuids, 1000, true) as $chunk) {
+            // SQL Server gives the number of a file in capitals
+            $there = static::query()->useWritePdo()->whereIn('uuid', array_values($chunk))->pluck('uuid')
+                ->map(fn ($uuid) => strtolower(strval($uuid)))->all();
+            $back = array_merge($back, array_keys(array_intersect($chunk, $there)));
+        }
+        return array_map('strval', $back);
     }
 
     /**
@@ -316,9 +337,10 @@ class File extends ModelBase
      * transaction); their rows are not touched.
      *
      * @param array<int, string> $paths
+     * @param array<string, string> $uuids the rows just deleted, by the path: a file whose row is there again stays
      * @return void
      */
-    public static function deletePathsAfterCommit(array $paths): void
+    public static function deletePathsAfterCommit(array $paths, array $uuids = []): void
     {
         $paths = array_values(array_filter($paths, function ($path) {
             return !is_nullorempty($path);
@@ -328,10 +350,11 @@ class File extends ModelBase
         }
 
         $diskName = config('admin.upload.disk');
-        \DB::afterCommit(function () use ($paths, $diskName) {
+        \DB::afterCommit(function () use ($paths, $diskName, $uuids) {
             try {
                 // shown by another record since the delete looked for them
                 $paths = array_diff($paths, \Exceedone\Exment\Services\SharedFiles::kept($paths));
+                $paths = array_diff($paths, static::pathsOfRowsBack(array_intersect_key($uuids, array_flip($paths))));
             } catch (\Throwable $e) {
                 // not known: a file too many does no harm
                 \Log::warning('[Exment] the files of deleted data stay, who shows them could not be read: ' . $e->getMessage());
