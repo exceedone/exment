@@ -409,7 +409,8 @@ class FileController extends AdminControllerBase
         }
 
         if (!$shared) {
-            File::deletePathsAfterCommit([$path]);
+            // the row goes below, when it does
+            File::deletePathsAfterCommit([$path], boolval($options['removeFileInfo']) ? [strval($path) => strtolower(strval($data->uuid))] : []);
         }
 
         // if has document, remove document info
