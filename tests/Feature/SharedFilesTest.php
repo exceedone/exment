@@ -684,4 +684,25 @@ class SharedFilesTest extends FeatureTestBase
         $this->assertFalse($this->disk()->exists($path));
         $this->assertNull(ExmentFile::getData($path));
     }
+
+    /**
+     * A delete whose rows are there again at the commit: a deadlock that was caught rolls back what was written before it, and
+     * the rest is committed.
+     */
+    public function testTheFileOfARowThatIsBackStays(): void
+    {
+        $back = ExmentFile::getData($this->file($this->record()));
+        $gone = ExmentFile::getData($this->file($this->record()));
+        $this->assertNotNull($back);
+        $this->assertNotNull($gone);
+
+        DB::transaction(function () use ($back, $gone) {
+            $row = (array)DB::table('files')->where('uuid', $back->uuid)->first();
+            ExmentFile::deleteAfterCommit([$back, $gone]);
+            DB::table('files')->insert($row);
+        });
+
+        $this->assertTrue($this->disk()->exists($back->path));
+        $this->assertFalse($this->disk()->exists($gone->path));
+    }
 }
