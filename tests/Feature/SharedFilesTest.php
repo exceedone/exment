@@ -435,6 +435,34 @@ class SharedFilesTest extends FeatureTestBase
         $this->assertSame($files, $this->newFiles());
     }
 
+    /** The row of an import stays when something fails after it was saved: its file stays too. */
+    public function testAnErrorAfterTheRecordOfAnImportIsSavedLeavesItsFile(): void
+    {
+        $value = $this->record();
+        $path = $this->file($value);
+        $max = $this->maxId();
+        $provider = new DefaultTableProvider(['custom_table' => $this->table(), 'primary_key' => 'id']);
+        Event::listen('eloquent.saved: ' . get_class($value), function (CustomValue $model) {
+            // in capitals, as SQL Server gives them
+            foreach (DB::table('files')->where('parent_type', static::TABLE)->where('parent_id', $model->id)->pluck('uuid') as $uuid) {
+                DB::table('files')->where('uuid', $uuid)->update(['uuid' => strtoupper(strval($uuid))]);
+            }
+            throw new \RuntimeException('after the save');
+        });
+
+        try {
+            $provider->importData(['model' => $this->table()->getValueModel(), 'data' => ['id' => null, 'value' => ['text' => 'imported', 'file' => $path]]]);
+            $this->fail('there was no error');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('after the save', $e->getMessage());
+        }
+
+        $made = $this->made($max);
+        $this->assertNotSame($path, $this->file($made));
+        $this->assertOwnFile($made, $this->file($made));
+        $this->assertOwnFile($value, $path);
+    }
+
     public function testAFileTheUserMayNotSeeIsNotCopied(): void
     {
         $table = TestDefine::TESTDATA_TABLE_NAME_EDIT;

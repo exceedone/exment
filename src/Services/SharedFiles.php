@@ -93,7 +93,9 @@ class SharedFiles
         try {
             // from the database that is written to: a replica may be behind
             $kept = ExmentFile::query()->useWritePdo()->whereIn('uuid', array_keys($made))->pluck('uuid')->all();
-            foreach (array_diff_key($made, array_flip($kept)) as $path) {
+            // SQL Server gives the number of a file in capitals
+            $kept = array_flip(array_map(fn ($uuid) => strtolower(strval($uuid)), $kept));
+            foreach (array_diff_key(array_change_key_case($made), $kept) as $path) {
                 Storage::disk(config('admin.upload.disk'))->delete($path);
             }
         } catch (\Throwable $e) {
