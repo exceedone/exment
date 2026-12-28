@@ -134,13 +134,8 @@ final class PhysicalQueryRouting
         $physical = PhysicalColumnType::of($column);
         switch ($castType) {
             case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_INTEGER:
-                // SQL Server: the grammar's integer cast is `int` (32 bit) and CAST(bigint AS int) RAISES an
-                // overflow error (8115) above 2147483647 [measured]. On a physical BIGINT column the cast is
-                // therefore NOT an identity - it is a defect of the JSON-era expression (the JSON path keeps
-                // it: unchanged). The integer semantics the operation wants (compare / order as an integer)
-                // are the column's own, so the cast is dropped: values beyond the signed INT range filter
-                // and sort correctly instead of failing the whole query. INTENTIONAL OVERFLOW BUG FIX
-                // (physical_read tables only; documented 02 §15.21).
+                // the integer cast of the grammars is 64 bit (signed / bigint): the same values, so the column
+                // itself is used and its index with it
                 return in_array($physical, [PhysicalColumnType::BIGINT, PhysicalColumnType::UINT], true);
             case \Exceedone\Exment\Enums\DatabaseDataType::TYPE_DATE:
                 return $physical === PhysicalColumnType::DATE;

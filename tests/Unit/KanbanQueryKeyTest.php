@@ -88,7 +88,7 @@ class KanbanQueryKeyTest extends UnitTestBase
 
     protected function intCast(): string
     {
-        return static::sqlServer() ? 'int' : 'signed';
+        return static::sqlServer() ? 'bigint' : 'signed';
     }
 
     /** the start of the date the grid writes for "now" */

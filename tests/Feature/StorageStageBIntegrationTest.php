@@ -516,9 +516,8 @@ class StorageStageBIntegrationTest extends FeatureTestBase
 
     /**
      * Integer values beyond the signed INT range on a physical BIGINT column: filter and sort return the right
-     * RECORDS (checked on the rows, not on SQL text). On SQL Server the JSON-era expression CAST(.. AS int)
-     * overflows (error 8115) as soon as such a value is read - the JSON table keeps that behaviour; the physical
-     * table no longer casts a BIGINT column (intentional overflow bug fix, 02 §15.21).
+     * RECORDS (checked on the rows, not on SQL text), and so does the JSON table before: the integer cast is 64 bit
+     * on every database.
      */
     public function testBigintBeyondIntRangeFiltersAndSortsByRecord(): void
     {
@@ -579,18 +578,8 @@ class StorageStageBIntegrationTest extends FeatureTestBase
             return ['sql' => $q->toSql(), 'ids' => array_map('intval', $q->pluck('id')->all())];
         };
 
-        // JSON table: unchanged behaviour. SQL Server raises the overflow when it reads a value beyond INT;
-        // the other drivers' cast is 64 bit
-        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
-            try {
-                $run('json overflow', FilterOption::NUMBER_GT, '0', 1);
-                $this->fail('expected the JSON-table CAST(.. AS int) overflow on SQL Server');
-            } catch (\Illuminate\Database\QueryException $ex) {
-                // the JSON text is converted to int: "overflowed an int column" (22003); a bigint column cast: 8115
-                $this->assertMatchesRegularExpression('/overflow/i', $ex->getMessage(), 'arithmetic overflow, as before');
-            }
-        } else {
-            $this->assertSame($expect(function ($v) { return $v > 0; }), $run('json', FilterOption::NUMBER_GT, '0', 1)['ids']);
+        foreach ($cases as $label => [$cond, $text, $keep]) {
+            $this->assertSame($expect($keep), $run("json $label", $cond, $text, 1)['ids'], "JSON table: $label");
         }
 
         $this->toPhysicalRead($table);

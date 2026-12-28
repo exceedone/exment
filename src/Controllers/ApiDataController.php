@@ -237,9 +237,10 @@ class ApiDataController extends AdminControllerTableBase
                     // the number as its text: the database reads it as a number against the numeric column
                     $values[2] = trim($values[2]);
                 } elseif ($compared && NumericIndexColumn::castsWithoutKey($column)) {
-                    // a number column of a table between the forms without either (the numeric index column not made):
+                    // a number column of a table between the forms without either (the numeric index column not made), or
+                    // of a JSON table on SQL Server (never made there):
                     // the cast of the value, never the text ('90' >= '199')
-                    $column_name = \DB::raw($column->column_item->getCastWrapTableColumn());
+                    $column_name = \DB::raw(NumericIndexColumn::castExpression($column));
                     $values[2] = trim($values[2]);
                 } else {
                     $column_name = ColumnQueryKey::index($column)->expression();
@@ -1805,7 +1806,7 @@ class ApiDataController extends AdminControllerTableBase
                 // a number column of a table between the forms without either (the numeric index column not made): the
                 // cast of the value, never the order of the text (99, 98, ..., 100)
                 $cast = $numeric === null && NumericIndexColumn::castsWithoutKey($column)
-                    ? \DB::raw($column->column_item->getCastWrapTableColumn()) : null;
+                    ? \DB::raw(NumericIndexColumn::castExpression($column)) : null;
                 // a long text by the column it is sorted by; a date or a time of a table reading its typed columns by the
                 // typed one, as a list sorts it: the same order as the text of the index column, and a smaller sort
                 $column_name = $numeric ?? $cast ?? \Exceedone\Exment\Services\Storage\PhysicalTextSearch::sortKey($column)

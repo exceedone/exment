@@ -256,6 +256,10 @@ class StorageNewTableParityTest extends FeatureTestBase
                 $valuesOf = function (array $order) use ($rows, $column) {
                     return array_map(function ($i) use ($rows, $column) {
                         $v = $rows[$i][$column] ?? null;
+                        // an integer as a save writes it ('' and 'abc' are 0): rows with the same number may come in any order
+                        if ($column === 'n' && !is_null($v)) {
+                            $v = strval(intval($v));
+                        }
                         // empty and null are both empty: they may come in any order between them
                         // a text compares as its search index column (utf8mb4_general_ci): 'A' and 'a' are the same value, and
                         // rows with the same value may come in any order
