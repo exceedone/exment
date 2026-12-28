@@ -93,6 +93,22 @@ class Library
         return Storage::disk(Define::DISKNAME_ADMIN);
     }
 
+    /**
+     * A file of the disk to send, open.
+     *
+     * @return resource
+     * @throws \Throwable the disk does not read it (it may say so, or answer with nothing)
+     */
+    public static function open(string $path)
+    {
+        $stream = static::disk()->readStream($path);
+        if (!is_resource($stream)) {
+            throw new \RuntimeException('The file cannot be read: ' . $path);
+        }
+
+        return $stream;
+    }
+
     // ---------------------------------------------------------------- workspaces
 
     /**
