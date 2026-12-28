@@ -283,7 +283,7 @@ class BulkInsertCommand extends Command
         $cmd =<<<__EOT__
         LOAD DATA local INFILE '%s' 
         INTO TABLE %s 
-        CHARACTER SET 'UTF8' 
+        CHARACTER SET '%s' 
         FIELDS TERMINATED BY '\t' 
         OPTIONALLY ENCLOSED BY '\"' 
         ESCAPED BY '\"' 
@@ -297,7 +297,10 @@ class BulkInsertCommand extends Command
             deleted_user_id = nullif(deleted_user_id, 0),
             parent_id = nullif(parent_id, 0)
 __EOT__;
-        $query = sprintf($cmd, addslashes($file->getPathName()), $targets[0]);
+        // the file is read with the charset of the connection, as a restore does: 'UTF8' means utf8mb3, which has no
+        // 4-byte character (emoji, rare kanji)
+        $charset = config('database.connections.mysql.charset', 'utf8mb4');
+        $query = sprintf($cmd, addslashes($file->getPathName()), $targets[0], $charset);
         \DB::transaction(function () use ($query, $targets) {
             // the state was looked at before the file was converted: it stays JSON until the rows are in (a step of a
             // conversion waits for the end of this transaction)
