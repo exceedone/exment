@@ -336,7 +336,9 @@ final class StorageBulkWrite
     public static function assertRemoveKeySupported(CustomTable $table, string $column_name): void
     {
         DriverSupport::require(DriverSupport::BULK_REMOVE_KEY);
-        if (!preg_match('/^[A-Za-z0-9_]+$/', $column_name)) {
+        // the names the screens take (Define::RULES_REGEX_SYSTEM_NAME: a hyphen too), and letters of any language of an old
+        // version: the path is quoted, a quote or a backslash would end it
+        if (preg_match('/\A[\w-]+\z/u', $column_name) !== 1) {
             throw new StorageConversionException('set-based remove refused: column name is not a safe JSON path key', ['column' => $column_name]);
         }
     }
