@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\ColumnItems\CustomColumns;
 
+use Exceedone\Exment\Services\Storage\ReferenceId;
 use Exceedone\Exment\Services\Storage\KeyLookup;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValueKey;
@@ -62,10 +63,39 @@ class SelectTable extends CustomItem
         $v = array_map(function ($n) {
             return strval($n);
         }, $v);
+        $v = $this->withIds($v);
         if ($this->isMultipleEnabled()) {
             return $v;
         }
         return count($v) == 0 ? null : $v[0];
+    }
+
+    /**
+     * The values given in another form of the same id ("1.0", "01") as that id (ReferenceId). One the record has already is
+     * left as it is: a save that does not change the reference does not change its text (no history of it).
+     *
+     * @param array<int|string, string> $values
+     * @return array<int|string, string>
+     */
+    private function withIds(array $values): array
+    {
+        $kept = null;
+        foreach ($values as $i => $value) {
+            $id = ReferenceId::of($value);
+            if ($id === null || $id === $value) {
+                continue;
+            }
+            if ($kept === null) {
+                $record = $this->custom_value;
+                $kept = $record instanceof CustomValue && $record->exists
+                    ? array_filter(toArray(array_get($record->loadedValue(), $this->custom_column->column_name)) ?? [], 'is_scalar') : [];
+                $kept = array_map('strval', $kept);
+            }
+            if (!in_array($value, $kept, true)) {
+                $values[$i] = $id;
+            }
+        }
+        return $values;
     }
 
     /**

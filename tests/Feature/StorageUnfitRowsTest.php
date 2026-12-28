@@ -151,7 +151,7 @@ class StorageUnfitRowsTest extends FeatureTestBase
         $page->assertSee($report->version());
 
         $lines = $this->csvLines($table);
-        $this->assertSame(['id,column,reason,deleted', "$big,amount,out_of_range,0", "$bigToo,amount,out_of_range,0"], $lines);
+        $this->assertSame(['id,column,reason,deleted,value', "$big,amount,out_of_range,0,", "$bigToo,amount,out_of_range,0,"], $lines);
 
         // the list changes nothing of the confirmation: without the box the cutover is refused
         $form = $this->cutoverForm($table);
@@ -229,7 +229,7 @@ class StorageUnfitRowsTest extends FeatureTestBase
         $page->assertSee(exmtrans('storage_conversion.unfit_out_of_range_rows', ['count' => '2']));
         $page->assertSee(admin_urls('data', $table->table_name, $saved), false);
         $page->assertDontSee('12345678901234');
-        $this->assertSame(['id,column,reason,deleted', "$saved,amount,out_of_range,0", "$bulk,amount,out_of_range,0"], $this->csvLines($table));
+        $this->assertSame(['id,column,reason,deleted,value', "$saved,amount,out_of_range,0,", "$bulk,amount,out_of_range,0,"], $this->csvLines($table));
     }
 
     /**

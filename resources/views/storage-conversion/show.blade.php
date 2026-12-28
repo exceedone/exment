@@ -222,7 +222,7 @@
 </div>
 @endif
 
-{{-- the rows whose values do not fit the typed columns: ids, columns and reasons, never a value (UnfitCells) --}}
+{{-- the rows whose values do not fit the typed columns: ids, columns and reasons, and the value of a reference that is no id (UnfitCells) --}}
 @if(!empty($status['unfit']))
 @php
     $unfit = $status['unfit'];
@@ -267,6 +267,9 @@
                                     <span class="text-muted">{{ $rowId }} ({{ exmtrans('storage_conversion.unfit_deleted') }})</span>
                                 @else
                                     <a href="{{ admin_urls('data', $table->table_name, $rowId) }}" target="_blank" rel="noopener">{{ $rowId }}</a>
+                                @endif
+                                @if(isset($group['values'][$rowId]))
+                                    <span class="sc-unfit-value">({{ $group['values'][$rowId] }})</span>
                                 @endif
                             @endforeach
                             @if($group['count'] > count($group['ids']))

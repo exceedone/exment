@@ -117,8 +117,8 @@ class StorageConversionController extends AdminControllerBase
     }
 
     /**
-     * Every row whose values do not fit the typed columns, as CSV: row id, column, reason, deleted. Read-only, like
-     * the page; never a value (UnfitCells).
+     * Every row whose values do not fit the typed columns, as CSV: row id, column, reason, deleted, and the value of a reference
+     * that is no id. Read-only, like the page; no other value (UnfitCells).
      *
      * @param mixed $id
      * @return \Symfony\Component\HttpFoundation\StreamedResponse
@@ -133,12 +133,18 @@ class StorageConversionController extends AdminControllerBase
             if ($out === false) {
                 return;
             }
-            fputcsv($out, ['id', 'column', 'reason', 'deleted'], ',', '"', '');
-            UnfitCells::each($table, function (int $rowId, string $column, string $reason, bool $deleted) use ($out) {
-                fputcsv($out, [$rowId, $column, $reason, $deleted ? '1' : '0'], ',', '"', '');
+            fputcsv($out, ['id', 'column', 'reason', 'deleted', 'value'], ',', '"', '');
+            UnfitCells::each($table, function (int $rowId, string $column, string $reason, bool $deleted, ?string $value) use ($out) {
+                fputcsv($out, [$rowId, $column, $reason, $deleted ? '1' : '0', self::csvText($value ?? '')], ',', '"', '');
             });
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** A text a spreadsheet does not take for a formula. */
+    private static function csvText(string $text): string
+    {
+        return preg_match('/^[=+\-@\t\r]/', $text) === 1 ? "'" . $text : $text;
     }
 
     // ------------------------------------------------------------------ actions
