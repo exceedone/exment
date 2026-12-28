@@ -180,7 +180,8 @@ class CustomItemQueryPurposeTest extends UnitTestBase
         [$where, $bindings] = $this->filterSql(FilterOption::NUMBER_GT, $this->item($column), 5);
 
         $this->assertSame('CAST(' . $this->jsonExpr('p2_num') . ' AS ' . $this->intCast() . ') > ?', $where);
-        $this->assertSame([5], $bindings);
+        // SQL Server compares the text of the column with the text a save writes
+        $this->assertSame([static::sqlServer() ? '5' : 5], $bindings);
         $this->assertSame(0, $column->alterCount);
     }
 
