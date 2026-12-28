@@ -119,7 +119,11 @@ class LogOperation extends BaseLogOperation
             return \Exceedone\Exment\Services\LogManagement\LogPrivacy::keysOnly($data);
         }
         $data = \Exceedone\Exment\Services\LogManagement\LogPrivacy::maskSecrets($data);
-        $data = static::maskArrayRecursive($data, static::getHideColumnsByPath($path));
+        $data = static::maskArrayRecursive($data, array_merge(
+            static::getHideColumnsByPath($path),
+            // what is kept encrypted in the row is not written here as plain text (ISS00148)
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOfRequest($path, $data)
+        ));
 
         // laravel-admin posts the previous page url as "_previous_"; it can contain
         // sensitive path segments (e.g. api_setting/{client_id}/edit). The log view
@@ -231,6 +235,12 @@ class LogOperation extends BaseLogOperation
             'lookup_japanpost_secret_key_new',
             'lookup_nta_app_id',
             'lookup_nta_app_id_new',
+            // the passwords of the mail server and of the database of a plugin, the private key of SAML (a text pasted
+            // on the login settings) and the password of the CRUD API of a plugin: here, whatever the list of the config has
+            'system_mail_password',
+            'custom_password',
+            'saml_sp_privatekey',
+            'crud_auth_password',
         ];
     }
 

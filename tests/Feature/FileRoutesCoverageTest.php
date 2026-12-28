@@ -13,6 +13,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +29,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class FileRoutesCoverageTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     /**
      * @var array<int, array{0: string, 1: string}> disk name and path of the files the test stored
@@ -37,6 +39,7 @@ class FileRoutesCoverageTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
     }
 
@@ -240,6 +243,7 @@ class FileRoutesCoverageTest extends FeatureTestBase
         // the header logo of a public form is a PUBLIC_FORM file the form links to through its own route
         $custom_table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST);
         $logo = $this->store(FileType::PUBLIC_FORM, $png, "publicform/{$custom_table->table_name}", 'logo.png');
+        $public_form->setOption('header_logo', $logo->path)->save();
         $url = ExmentFile::getUrl($logo->uuid, ['asPublicForm' => true, 'publicFormKey' => $public_form->uuid]);
         $this->assertNotNull($url);
         $response = $this->get((string) $url)->assertOk()->assertHeader('Content-Type', 'image/png');

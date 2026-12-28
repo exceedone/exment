@@ -195,6 +195,18 @@ class Decimal extends CustomItem
         return is_array($stored) ? $stored : null;
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    protected function urlValueShown($value, \ExmentAdminCore\Admin\Form\Field $field)
+    {
+        // the input takes numbers only when the digits are set (setAdminOptions())
+        if (array_key_value_exists('decimal_digit', $this->custom_column->options)) {
+            return $this->urlNumberShown($value);
+        }
+        return is_array($value) ? null : $value;
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {

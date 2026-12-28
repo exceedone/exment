@@ -623,6 +623,10 @@ class DataArchiver
                 $connection->statement('SET IDENTITY_INSERT ' . $connection->getQueryGrammar()->wrapTable($table) . ' OFF');
             }
         }
+        if (isset($custom)) {
+            // the values of the encrypted columns that are not in the encrypted form yet are converted
+            \Exceedone\Exment\Services\Encryption\PlainValues::afterRestore($custom);
+        }
         $archive->update([
             'status' => is_null($only) ? DataArchive::STATUS_RESTORED : $archive->status,
             'restored_count' => intval($archive->restored_count) + $inserted,

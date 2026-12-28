@@ -277,6 +277,39 @@ class DataArchiveWholeTableTest extends FeatureTestBase
         return $view;
     }
 
+    /** an archive with values that are not converted yet: converted when it comes back, the history too */
+    public function testTheEncryptedColumnsAreEncryptedWhenItComesBack(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        try {
+            $table = $this->makeTable(static::TABLE);
+            $this->rows($table);
+            DB::table('custom_columns')->where('custom_table_id', $table->id)->where('column_name', 'title')->update(['options->encrypted' => '1', 'options->index_enabled' => '0']);
+            System::clearCache();
+            System::clearRequestSession();
+            $archive = TableArchiver::archive($this->tableOf(static::TABLE), 2, 1);
+            System::clearCache();
+            System::clearRequestSession();
+            $this->assertSame(2, DataArchiver::restore($archive, 1));
+            System::clearCache();
+            System::clearRequestSession();
+            $table = $this->tableOf(static::TABLE);
+            $this->assertSame(['title' => ['rows' => 0, 'revisions' => 0]], \Exceedone\Exment\Services\Encryption\PlainValues::count($table));
+            $this->assertSame(['first', 'second'], $table->getValueModel()->newQuery()->orderBy('id')->get()->map(fn ($row) => $row->getValue('title'))->all());
+        } finally {
+            config(['exment.data_encryption_keys' => '']);
+            \Exceedone\Exment\Services\Encryption\DataKeys::reset();
+        }
+    }
+
+    private function tableOf(string $name): CustomTable
+    {
+        $table = CustomTable::getEloquent($name);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        return $table;
+    }
+
     public function testTheTableCanBeUsedAsBeforeAfterARestore(): void
     {
         $ajax = ['X-Requested-With' => 'XMLHttpRequest'];

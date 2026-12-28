@@ -595,13 +595,24 @@ class DocumentRenderer
     }
 
     /**
+     * Whether the amounts of the lines include the tax: as the layout says, else as the record says (its column
+     * price_mode, by which its totals are saved: DocumentAutoValues), else no.
+     *
+     * @param array<mixed> $block the tax_summary block
+     */
+    protected function taxIncluded(array $block): bool
+    {
+        return ($block['price_mode'] ?? $this->context->record()->field(['price_mode'])['raw'] ?? 'exclusive') === 'inclusive';
+    }
+
+    /**
      * The table of the tax by rate: the rate, the amount of the rate, its tax.
      *
      * @param array<mixed> $block
      */
     protected function taxBlock(array $block): string
     {
-        $inclusive = ($block['price_mode'] ?? 'exclusive') === 'inclusive';
+        $inclusive = $this->taxIncluded($block);
         $html = '<table border="0.3" cellpadding="3"><thead><tr style="background-color:#eeeeee;font-weight:bold;">'
             . '<th width="30%" align="center">' . static::text($this->word('rate')) . '</th>'
             . '<th width="40%" align="center">' . static::text($this->word($inclusive ? 'amount_included' : 'amount_excluded')) . '</th>'
@@ -651,7 +662,7 @@ class DocumentRenderer
             $this->tax = TaxSummary::calculate(
                 $lines,
                 strval($block['rounding'] ?? TaxSummary::ROUNDING_FLOOR),
-                ($block['price_mode'] ?? 'exclusive') === 'inclusive'
+                $this->taxIncluded($block)
             );
         } catch (\InvalidArgumentException $ex) {
             throw new DocumentRenderException('tax_invalid', ['message' => $ex->getMessage()]);

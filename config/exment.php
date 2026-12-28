@@ -1367,6 +1367,10 @@ return [
     | File download inline
     |--------------------------------------------------------------------------
     |
+    | The extensions of the files shown in the page, not downloaded ("png,jpg,pdf,txt"). Pictures, pdf,
+    | text, sound and video only, each sent with one fixed type of its extension. Any other extension,
+    | and svg, html and xml, are always downloaded, also when they are written here.
+    |
     */
     'file_download_inline_extensions' => env('EXMENT_FILE_DOWNLOAD_INLINE_EXTENSIONS', ''),
 
@@ -2037,6 +2041,10 @@ return [
         // (a name twice for two settings)
         'map_env' => env('EXMENT_SECRETS_MAP', ''),
     ],
+
+    // exment:update converts the values of the encrypted columns that are not in the encrypted form yet (a part of the
+    // rows at a time; about 15 s for 1,000,000 rows with 1,000,000 entries of history). false: not in the update; "php artisan exment:encrypt-column --all" does it at a quiet time
+    'update_encrypts_plain_values' => env('EXMENT_UPDATE_ENCRYPTS_PLAIN_VALUES', true),
 
     // the seconds a value shown with the "show" button stays shown before it is masked again
     'encrypted_reveal_seconds' => env('EXMENT_ENCRYPTED_REVEAL_SECONDS', 30),

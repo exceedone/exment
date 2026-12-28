@@ -755,6 +755,47 @@ abstract class CustomValue extends ModelBase
     }
 
     /**
+     * The attributes of the UPDATE. The encrypted columns are written encrypted by every save, one without events
+     * (saveQuietly(), withoutEvents()) too (ISS00148).
+     *
+     * @return array<string, mixed>
+     */
+    protected function getDirtyForUpdate()
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptStatement($this, parent::getDirtyForUpdate());
+    }
+
+    /**
+     * The attributes of the INSERT, as getDirtyForUpdate().
+     *
+     * @return array<string, mixed>
+     */
+    protected function getAttributesForInsert()
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptStatement($this, parent::getAttributesForInsert());
+    }
+
+    /**
+     * The "before" of the revision, with the encrypted columns encrypted (also of a row that is not converted yet).
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $this->original, $this->attributes);
+    }
+
+    /**
+     * The "after" of the revision, with the encrypted columns encrypted (a delete does not save the row).
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUpdatedData(): array
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $this->attributes);
+    }
+
+    /**
      * Move the row to the trash with one UPDATE: deleted_at, updated_at, deleted_user_id and
      * updated_user_id (ISS03092).
      *
@@ -1089,7 +1130,7 @@ abstract class CustomValue extends ModelBase
 
                 foreach (toArray($values) as $value) {
                     $file = File::getData($value);
-                    if (!$file) {
+                    if (!$file || \Exceedone\Exment\Services\SharedFiles::keep($file, $value, $this->custom_table, $this->id)) {
                         continue;
                     }
                     File::deleteFileInfo($file);
@@ -1231,7 +1272,15 @@ abstract class CustomValue extends ModelBase
             }
             $this->setValidationDestroy(true);
         }
-        parent::delete();
+
+        $delete = function () {
+            parent::delete();
+        };
+        // for good: the record and what goes with it, all or nothing
+        $deleteForce = $this->isForceDeleting() || boolval(config('exment.delete_force_custom_value', false));
+        $deleteForce
+            ? \Exceedone\Exment\Services\SharedFiles::ahead([$this], fn () => \ExmentDB::transaction($delete))
+            : $delete();
     }
 
     /**

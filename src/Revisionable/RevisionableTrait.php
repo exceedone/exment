@@ -132,6 +132,26 @@ trait RevisionableTrait
     }
 
     /**
+     * The "before" of the revision: the attributes of the row as it was read.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionOriginalData(): array
+    {
+        return $this->original;
+    }
+
+    /**
+     * The "after" of the revision: the attributes of the row now.
+     *
+     * @return array<string, mixed>
+     */
+    protected function revisionUpdatedData(): array
+    {
+        return $this->attributes;
+    }
+
+    /**
     * Invoked before a model is saved. Return false to abort the operation.
     */
     // @phpstan-ignore-next-line
@@ -140,8 +160,8 @@ trait RevisionableTrait
         if (!isset($this->revisionEnabled) || $this->revisionEnabled) {
             // if there's no revisionEnabled. Or if there is, if it's true
 
-            $this->originalData = $this->original;
-            $this->updatedData = $this->attributes;
+            $this->originalData = $this->revisionOriginalData();
+            $this->updatedData = $this->revisionUpdatedData();
 
             // we can only safely compare basic items,
             // so for now we drop any object based items, like DateTime

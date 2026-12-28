@@ -23,6 +23,7 @@ use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ViewType;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\UserTimezone;
 
 /**
@@ -716,7 +717,7 @@ class KanbanGrid extends GridBase
                 }
                 $item->setCustomValue($record);
                 $raw = $item->value();
-                $values[$column_name] = static::normalizeKey($raw);
+                $values[$column_name] = static::pageKey($item, $raw);
                 // a date and time in the time zone of the user, as its text and the edit of the deadline (ISS02835)
                 if (isset($datetime_columns[$column_name])) {
                     $values[$column_name] = UserTimezone::formatToUser($values[$column_name]);
@@ -772,7 +773,7 @@ class KanbanGrid extends GridBase
                 // table, none of which are board columns.
                 $value = isset($card_field['custom_column'])
                     ? array_get($values, $card_field['custom_column']->column_name, '')
-                    : static::normalizeKey($item->value());
+                    : static::pageKey($item, $item->value());
 
                 $field = [
                     'label' => $card_field['label'],
@@ -4113,6 +4114,21 @@ class KanbanGrid extends GridBase
         }
 
         return $keys;
+    }
+
+
+    /**
+     * The board key of the value of an item, as it goes into the source of the page: a value of an
+     * encrypted column (of this table, or of a parent or linked one on the card) masked, as it is shown.
+     *
+     * @param mixed $item the column item
+     * @param mixed $value its value
+     * @return string
+     */
+    protected static function pageKey($item, $value)
+    {
+        $key = static::normalizeKey($value);
+        return $item instanceof CustomItem && $item->isEncryptedColumn() ? EncryptedColumns::masked($item->getCustomColumn(), $key) : $key;
     }
 
 
