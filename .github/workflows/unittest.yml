@@ -142,7 +142,7 @@ jobs:
             src/Services/BackupRestore/* src/Console/InitTestCommand.php
             tests/Feature/Storage* tests/Unit/Storage* tests/Support/* tests/ExmentTestCase.php tests/ExmentTestTrait.php tests/TestTrait.php tests/TestDefine.php tests/InstalledStateTrait.php
             tests/Unit/R3MultiValueWorkflowAuthorityTest.php tests/Feature/MigrateFromOldSchemaTest.php
-            tests/Feature/RestoreOldBackupsTest.php tests/Feature/ImportKeyKeepsIdTest.php tests/Feature/HiddenReferencesTest.php
+            tests/Feature/RestoreOldBackupsTest.php tests/Feature/ImportKeyKeepsIdTest.php tests/Feature/HiddenReferencesTest.php tests/Feature/NumbersOfJsonTablesTest.php
             tests/data/* tests/fixtures/*
           # a pull request runs unit and feature on tables without the JSON copy (physonly-*) when it changes one of these:
           # what reads, writes, shows or searches the values
@@ -184,7 +184,7 @@ jobs:
               return re.fullmatch(r'tests/(Feature|Unit)/Storage[^/]*Test\.php', f) is not None or f in (
                   'tests/Unit/R3MultiValueWorkflowAuthorityTest.php', 'tests/Feature/MigrateFromOldSchemaTest.php',
                   'tests/Feature/RestoreOldBackupsTest.php', 'tests/Feature/ImportKeyKeepsIdTest.php',
-                  'tests/Feature/HiddenReferencesTest.php')
+                  'tests/Feature/HiddenReferencesTest.php', 'tests/Feature/NumbersOfJsonTablesTest.php')
           def test_file(f):
               return re.fullmatch(r'tests/(Feature|Unit|Browser)/.*Test\.php', f) is not None
           def document(f):
