@@ -142,7 +142,8 @@ jobs:
             src/Services/BackupRestore/* src/Console/InitTestCommand.php
             tests/Feature/Storage* tests/Unit/Storage* tests/Support/* tests/ExmentTestCase.php tests/ExmentTestTrait.php tests/TestTrait.php tests/TestDefine.php tests/InstalledStateTrait.php
             tests/Unit/R3MultiValueWorkflowAuthorityTest.php tests/Feature/MigrateFromOldSchemaTest.php
-            tests/Feature/RestoreOldBackupsTest.php tests/data/* tests/fixtures/*
+            tests/Feature/RestoreOldBackupsTest.php tests/Feature/ImportKeyKeepsIdTest.php tests/Feature/HiddenReferencesTest.php
+            tests/data/* tests/fixtures/*
           # a pull request runs unit and feature on tables without the JSON copy (physonly-*) when it changes one of these:
           # what reads, writes, shows or searches the values
           PHYSONLY_PATHS: >-
@@ -182,7 +183,8 @@ jobs:
           def storage_test(f):
               return re.fullmatch(r'tests/(Feature|Unit)/Storage[^/]*Test\.php', f) is not None or f in (
                   'tests/Unit/R3MultiValueWorkflowAuthorityTest.php', 'tests/Feature/MigrateFromOldSchemaTest.php',
-                  'tests/Feature/RestoreOldBackupsTest.php')
+                  'tests/Feature/RestoreOldBackupsTest.php', 'tests/Feature/ImportKeyKeepsIdTest.php',
+                  'tests/Feature/HiddenReferencesTest.php')
           def test_file(f):
               return re.fullmatch(r'tests/(Feature|Unit|Browser)/.*Test\.php', f) is not None
           def document(f):
@@ -429,6 +431,15 @@ jobs:
           docker compose -f docker-compose.yml exec -T php composer update --no-interaction --no-scripts exceedone/exment-plugins-release
           docker compose -f docker-compose.yml exec -T php composer require --dev --no-interaction --no-scripts "anthropic-ai/sdk:$ANTHROPIC_SDK_VERSION"
           docker compose -f docker-compose.yml exec -T php composer show anthropic-ai/sdk | head -5
+
+      # directorytree/ldaprecord is only suggested too (a site installs it for the login with LDAP): without it every
+      # test of LdapServiceTest skips. The directory of the tests is the one the package brings, no server.
+      - name: The package of the LDAP login for the unit tests (directorytree/ldaprecord)
+        if: matrix.test == 'unit' || matrix.test == 'physonly-unit'
+        working-directory: docker-exment
+        run: |
+          docker compose -f docker-compose.yml exec -T php composer require --dev --no-interaction --no-scripts "directorytree/ldaprecord:^4.1"
+          docker compose -f docker-compose.yml exec -T php composer show directorytree/ldaprecord | head -5
 
       # the whole unit suite reached PHP's default 512M near its end (2400+ tests);
       # 1024M, written in M because SystemRequireTest compares the value without "M"

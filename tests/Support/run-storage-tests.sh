@@ -84,7 +84,10 @@ if [ "$SHARD_COUNT" -gt 1 ]; then echo "shard $SHARD_INDEX of $SHARD_COUNT"; fi
 # MigrateFromOldSchemaTest makes the schema of an older version (6.2) out of the database and migrates it to the
 # end; RestoreOldBackupsTest restores backups of the older versions (6.2, 7.x), which replaces the whole database:
 # they run here, on a database of their own.
-FILES="$TESTS/Feature/Storage*Test.php $TESTS/Unit/Storage*Test.php $TESTS/Unit/R3MultiValueWorkflowAuthorityTest.php $TESTS/Feature/MigrateFromOldSchemaTest.php $TESTS/Feature/RestoreOldBackupsTest.php"
+# ImportKeyKeepsIdTest and HiddenReferencesTest make tables of every form of the storage (IsolatedStorageFixture,
+# TablesOfEveryStorage) and skip on any other database. A test like them is named Storage...Test, or its file is
+# added here, and in unittest.yml (STORAGE_PATHS, storage_test): StorageTestsRunTest checks it.
+FILES="$TESTS/Feature/Storage*Test.php $TESTS/Unit/Storage*Test.php $TESTS/Unit/R3MultiValueWorkflowAuthorityTest.php $TESTS/Feature/MigrateFromOldSchemaTest.php $TESTS/Feature/RestoreOldBackupsTest.php $TESTS/Feature/ImportKeyKeepsIdTest.php $TESTS/Feature/HiddenReferencesTest.php"
 
 # the reason a file would skip every test on this database, known before its database is made (empty: it runs)
 skip_reason() {

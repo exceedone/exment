@@ -57,13 +57,16 @@ jobs:
       - name: The tests of the js (no browser)
         run: node --test tests/js/*.test.js
 
-      # flatpickr is not in this repository (exment-admin-core brings it): it is fetched for this step
-      # only, outside the checkout. Without it these tests skip (jsdom is installed above).
-      - name: The tests of the date pickers with the real flatpickr (exment-admin-core) in jsdom
+      # flatpickr, select2 and bootstrap-fileinput are not in this repository (exment-admin-core brings them): they are
+      # fetched for this step only, outside the checkout. Without them the tests with the real libraries skip (jsdom is
+      # installed above). Every file runs, and none may skip here.
+      - name: The tests of the js with the real libraries (exment-admin-core) in jsdom
         env:
-          ADMIN_CORE_TAG: v3.0.2
+          ADMIN_CORE_TAG: v3.0.4
         run: |
+          set -o pipefail
           # a folder of its own for each run: a self-hosted runner keeps $RUNNER_TEMP of an earlier run
           ADMIN_CORE_DIR="$RUNNER_TEMP/exment-admin-core-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           git clone --quiet --depth 1 --branch "$ADMIN_CORE_TAG" https://github.com/exceedone/exment-admin-core.git "$ADMIN_CORE_DIR"
-          EXMENT_LAZY_PICKER_REAL=1 EXMENT_TEST_ADMIN_CORE="$ADMIN_CORE_DIR" node --test tests/js/lazy_date_picker.test.js
+          EXMENT_LAZY_PICKER_REAL=1 EXMENT_TEST_ADMIN_CORE="$ADMIN_CORE_DIR" node --test --test-reporter=tap tests/js/*.test.js | tee "$RUNNER_TEMP/js.tap"
+          if ! grep -qx '# skipped 0' "$RUNNER_TEMP/js.tap"; then echo "::error::a test of the js was skipped"; grep '# SKIP' "$RUNNER_TEMP/js.tap"; exit 1; fi
