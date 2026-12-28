@@ -65,6 +65,8 @@ class SystemRequireList
         Tuning\ComposerAutoloadTuning::class,
         Tuning\ExmentCacheTuning::class,
         Tuning\CacheDriverTuning::class,
+        // a name of .env the configuration does not use (CACHE_STORE / CACHE_DRIVER and the like)
+        Tuning\EnvNamesTuning::class,
         Tuning\QueueTuning::class,
         Tuning\DebugLogTuning::class,
         // the level of the application log (LOG_LEVEL)
