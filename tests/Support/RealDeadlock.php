@@ -74,19 +74,20 @@ trait RealDeadlock
     }
 
     /**
-     * Another process has changed the rows 2.. and waits for row 1, which is changed here; then this connection asks for row 2.
-     * The other one has changed more rows, so this one is rolled back.
+     * Another process has changed the rows 2 to 100 and waits for row 1, which is changed here; then this connection asks for row 2.
+     * The other one has changed more rows, so this one is rolled back. Not "id > 1": MariaDB 11.4 reads the whole table for it, and
+     * waits for row 1 at once.
      *
      * @throws \Illuminate\Database\QueryException
      */
-    private function deadlock(): void
+    private function deadlock(string $comment = ''): void
     {
         if (DB::getDriverName() === 'sqlsrv') {
-            DB::select("select cast('abc' as int) as n");
+            DB::select($comment . "select cast('abc' as int) as n");
         }
         $c = DB::connection()->getConfig();
         $code = '$p = new PDO("mysql:host=' . $c['host'] . ';port=' . $c['port'] . ';dbname=' . $c['database'] . '", $argv[1], (string)getenv("EXMENT_TEST_OTHER"));'
-            . '$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $p->beginTransaction(); $p->exec("update ' . self::$deadlockTable . ' set n = n + 1 where id > 1");'
+            . '$p->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $p->beginTransaction(); $p->exec("update ' . self::$deadlockTable . ' set n = n + 1 where id between 2 and 100");'
             . 'echo "ready\n"; try { $p->exec("update ' . self::$deadlockTable . ' set n = n + 1 where id = 1"); } catch (Throwable $e) { echo $e->getMessage(); } $p->rollBack();';
         DB::table(self::$deadlockTable)->where('id', 1)->update(['n' => 5]);
         $process = proc_open([PHP_BINARY, '-r', $code, '--', $c['username']], [1 => ['pipe', 'w']], $pipes, null, ['EXMENT_TEST_OTHER' => strval($c['password'])]);
@@ -94,7 +95,7 @@ trait RealDeadlock
         $this->assertSame("ready\n", fgets($pipes[1]));
         usleep(300000); // the other process waits for row 1 now
         try {
-            DB::table(self::$deadlockTable)->where('id', 2)->update(['n' => 5]);
+            DB::update($comment . 'update ' . self::$deadlockTable . ' set n = 5 where id = 2');
         } finally {
             stream_get_contents($pipes[1]);
             proc_close($process);
