@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\DataArchive\TableRows;
 use Exceedone\Exment\Services\DataImportExport\Actions\Export\CustomTableAction;
 use Exceedone\Exment\Services\DataImportExport\Formats\PhpSpreadSheet;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\StorageBulkWrite;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
@@ -308,7 +309,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
     /**
      * An archive of the rows of a table without the copy holds the whole value (taken from the typed columns), and
      * its restore puts them back into the typed columns, without the copy: the same public values. An archive of the
-     * whole table holds the whole values too, and its restore (a JSON table) gives the same public values.
+     * whole table holds the whole values too, and its restore gives the same public values, in typed columns as before.
      */
     public function testAnArchiveOfATableWithoutTheCopyIsCompleteAndComesBack(): void
     {
@@ -365,7 +366,7 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             $this->assertSame($before[$id]['text'], $this->publicOf($table, $id)['text'], "row $id came back");
         }
 
-        // the whole table: it comes back as a table that keeps its values in the JSON
+        // the whole table: it comes back in the form it had
         $name = $table->table_name;
         $archive = TableArchiver::archive($table, 3, 1);
         System::clearCache();
@@ -377,11 +378,14 @@ class StorageShadowFreeWriteTest extends ApiTestBase
             ArchiveStore::delete(strval($archive->disk), strval($archive->path));
         }
         $table = $this->freshTable($name);
-        $this->assertFalse(TableStorage::fresh($table)->readsPhysical(), 'the restore makes a JSON table');
+        $this->assertTrue(TableStorage::fresh($table)->readsPhysical(), 'in typed columns, as it was');
+        if (PhysicalOnlyDefault::enabled()) {
+            $this->assertNoCopy($table, $ids);
+        }
         foreach ($ids as $id) {
-            $raw = $this->rawValue(getDBTableName($table), $id);
-            $this->assertArrayHasKey('int', $raw, "row $id: the whole value in the JSON");
-            $this->assertArrayHasKey('text', $raw, "row $id: the whole value in the JSON");
+            if (!PhysicalOnlyDefault::enabled()) {
+                $this->assertArrayHasKey('int', $this->rawValue(getDBTableName($table), $id), "row $id: where new tables keep the JSON copy, it has it");
+            }
             $this->assertSame($before[$id]['value'], $this->publicOf($table, $id)['value'], "row $id came back");
             $this->assertSame($before[$id]['text'], $this->publicOf($table, $id)['text'], "row $id came back");
         }
