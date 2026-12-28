@@ -195,7 +195,7 @@ class FilterValueTest extends DashboardUnitTestCase
         $sqlServer->andReturn(true);
         $q = new FakeQuery();
         FilterValue::apply($q, $this->multiple('select_table', true), ['in' => ['1', '2']]);
-        $list = "REPLACE(REPLACE(REPLACE(REPLACE(" . $this->wrap('exm__fake.column_grade') . ", '[', ''), ' ', ''), ']', ''), '\"', '')";
+        $list = "REPLACE(REPLACE(REPLACE(REPLACE(" . FilterValue::columnExpr($this->multiple('select_table', true)) . ", '[', ''), ' ', ''), ']', ''), '\"', '')";
         $this->assertSame(["EXISTS (SELECT 1 FROM STRING_SPLIT({$list}, ',') AS list_items WHERE list_items.value IN (?,?)) [\"1\",\"2\"]"], $q->sql());
     }
 
