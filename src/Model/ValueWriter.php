@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Model;
 
+use Exceedone\Exment\ColumnItems\CustomColumns\Date;
+
 /**
  * The single place that writes the JSON `value` of one custom value record (B1).
  *
@@ -88,11 +90,17 @@ final class ValueWriter
                 continue;
             }
             // get saving value
-            $v = $custom_column->column_item->setCustomValue($model)->saving();
+            $item = $custom_column->column_item;
+            $v = $item->setCustomValue($model)->saving();
             // if has value, update
             if (isset($v)) {
                 array_set($value, $column_name, $v);
                 $update_flg = true;
+            }
+            // an empty text for a date or a time is no value: null, taken out below. Kept as '', it was a text before
+            // every date to the filters of a table that reads the JSON, and not empty to "is empty"
+            elseif ($item instanceof Date && array_key_exists($column_name, $value) && is_nullorempty($value[$column_name])) {
+                $value[$column_name] = null;
             }
 
             if (static::takeOriginal($model, $value, $original, $custom_column)) {

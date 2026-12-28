@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ApiScope;
+use Exceedone\Exment\Enums\FilterOption;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Define;
@@ -13,6 +14,7 @@ use Exceedone\Exment\Services\Automation\RunContext;
 use Exceedone\Exment\Services\Automation\RunLimits;
 use Exceedone\Exment\Services\Mcp\RowBuilder;
 use Exceedone\Exment\Services\Mcp\ToolError;
+use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 
@@ -126,6 +128,48 @@ class EmptyTextIsNoValueTest extends ApiTestBase
         $record = $this->record(['date' => '']);
         $this->assertNoValue($record, ['date'], 'saved');
         $this->assertTrue(is_nullorempty($record->getValue('date', true)), 'nor shown as today');
+        $this->assertNull(array_get($record->value, 'date'), 'no empty text is kept');
+    }
+
+    public function testDatesAndTimesGivenEmptyByAProgramAreEmptied(): void
+    {
+        $table = CustomTable::getEloquent(static::ALL_COLUMNS);
+        $given = ['date' => '2031-01-12', 'time' => '10:20:30', 'datetime' => '2031-01-12 10:20:30'];
+        $record = $table->getValueModel();
+        $record->setValue($given + ['text' => 'empty']);
+        $record->saveOrFail();
+        $id = intval($record->id);
+        $this->assertSame('2031-01-12', strval($this->stored(static::ALL_COLUMNS, $id)->getValue('date')));
+
+        // a save that does not give them keeps them
+        $record = $this->stored(static::ALL_COLUMNS, $id);
+        $record->setValue(['text' => 'kept']);
+        $record->saveOrFail();
+        $record = $this->stored(static::ALL_COLUMNS, $id);
+        $this->assertSame('2031-01-12', strval($record->getValue('date')));
+
+        $record->setValue(array_fill_keys(array_keys($given), ''));
+        $record->saveOrFail();
+        $record = $this->stored(static::ALL_COLUMNS, $id);
+        foreach (array_keys($given) as $column) {
+            $this->assertNull(array_get($record->value, $column), $column);
+        }
+        $this->assertSame('kept', $record->getValue('text'));
+    }
+
+    /** A row without a date is not before any date, and it is empty. */
+    public function testAnEmptyDateIsNotFoundByTheFiltersOfADate(): void
+    {
+        $record = $this->record(['date' => '']);
+        $item = CustomTable::getEloquent(static::TABLE)->custom_columns_cache->firstWhere('column_name', 'date')->column_item;
+        $found = function (int $condition, ?string $value) use ($item, $record): bool {
+            $query = CustomTable::getEloquent(static::TABLE)->getValueModel()->query()->withoutGlobalScopes()->where('id', $record->id);
+            ViewFilterBase::make($condition, $item)->setFilter($query, $value);
+            return $query->exists();
+        };
+        $this->assertFalse($found(FilterOption::DAY_ON_OR_BEFORE, '2031-01-12'), 'on or before');
+        $this->assertTrue($found(FilterOption::DAY_NULL, null), 'is empty');
+        $this->assertFalse($found(FilterOption::DAY_NOT_NULL, null), 'is not empty');
     }
 
     /** What the API does with an empty text (this was so before). */
