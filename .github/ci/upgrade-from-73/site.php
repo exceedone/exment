@@ -7,6 +7,7 @@
  * Run from the root of the installed site (the boilerplate):
  *
  *   php site.php seed                          a custom table "upgrade_check" with a few rows (run on 7.3)
+ *   php site.php saml-setting                  a login setting of SAML, not active (leg saml, run on 7.3)
  *   php site.php snapshot <file.json>          the versions, the rows of every table, the rows of upgrade_check
  *   php site.php compare <before> <after> <summary.md>
  *                                              what changed between two snapshots; exit 1 when data is lost
@@ -37,6 +38,9 @@ switch ($mode) {
     case 'seed':
         up_boot_console();
         exit(up_seed());
+    case 'saml-setting':
+        up_boot_console();
+        exit(up_saml_setting());
     case 'snapshot':
         up_boot_console();
         exit(up_snapshot(strval($argv[2] ?? '')));
@@ -48,7 +52,7 @@ switch ($mode) {
         up_step(strval($argv[2] ?? ''), strval($argv[3] ?? ''));
         exit(0);
 }
-fwrite(STDERR, "usage: php site.php seed | snapshot <file> | compare <before> <after> <summary> | http <folder> <label> <summary>\n");
+fwrite(STDERR, "usage: php site.php seed | saml-setting | snapshot <file> | compare <before> <after> <summary> | http <folder> <label> <summary>\n");
 exit(2);
 
 // =====================================================================================================
@@ -67,6 +71,21 @@ function up_boot_console(): void
 {
     $app = up_app();
     $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+}
+
+/**
+ * A login setting of SAML that is not active: a site whose SAML login exists but is not used now.
+ */
+function up_saml_setting(): int
+{
+    \Illuminate\Support\Facades\DB::table('login_settings')->insert([
+        'login_view_name' => 'SAML of the 7.3 site',
+        'login_type' => 'saml',
+        'active_flg' => 0,
+    ]);
+    echo "a login setting of SAML, not active\n";
+
+    return 0;
 }
 
 /**
