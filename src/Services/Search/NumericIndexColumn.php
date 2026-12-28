@@ -186,14 +186,20 @@ final class NumericIndexColumn
      *
      * On SQL Server a cast stops the whole query at a text that is not a number, and a number the caller sends as "0.5"
      * at an integer: TRY_CAST gives null for the text (no row, and first in the order), and a float takes any number.
+     *
+     * @return literal-string made of the wrapped name of the column and fixed SQL, no value of a person
      */
     public static function castExpression(CustomColumn $column): string
     {
         $item = $column->column_item;
         if (!\Exment::isSqlServer()) {
-            return $item->getCastWrapTableColumn();
+            /** @var literal-string $sql */
+            $sql = $item->getCastWrapTableColumn();
+            return $sql;
         }
-        return 'TRY_CAST(NULLIF(' . \Exment::wrapColumn($item->getTableColumn()) . ", '') AS float)";
+        /** @var literal-string $sql */
+        $sql = 'TRY_CAST(NULLIF(' . \Exment::wrapColumn($item->getTableColumn()) . ", '') AS float)";
+        return $sql;
     }
 
     /** Whether the database can have the column: MySQL 8.0+ or MariaDB 10.11+ (never SQL Server). */

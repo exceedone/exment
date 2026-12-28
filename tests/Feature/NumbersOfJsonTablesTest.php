@@ -95,6 +95,7 @@ class NumbersOfJsonTablesTest extends ApiTestBase
     {
         $table = $this->filled();
         $column = $this->column($table, 'num');
+        /** @var \Exceedone\Exment\Database\Query\Grammars\GrammarInterface $grammar */
         $grammar = \DB::getQueryGrammar();
         $text = TypedComparison::textExpression(PhysicalColumnType::DECIMAL, 'x');
         $this->assertNull(TypedComparison::textExpression(PhysicalColumnType::BIGINT, 'x'));
