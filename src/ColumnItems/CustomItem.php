@@ -468,7 +468,86 @@ abstract class CustomItem implements ItemInterface
         if (is_nullorempty($default)) {
             return null;
         }
+        // a list (value_x[]=1&value_x[]=2) is for a column with several values only
+        if (is_array($default)) {
+            if (!$this->isMultipleEnabled()) {
+                return null;
+            }
+            $values = [];
+            foreach ($default as $d) {
+                if (is_string($d) && !is_nullorempty($d)) {
+                    $values = array_merge($values, array_values(toArray($this->getPureValueByQuery($d))));
+                }
+            }
+            return count($values) > 0 ? $values : null;
+        }
         return $this->getPureValueByQuery($default);
+    }
+
+    /**
+     * The value a new form of this column starts with, as the page shows and sends it: the default
+     * (getDefaultValue()), but a value of the URL only when the input of the page takes it and the
+     * checks of the column accept it. null: the input is empty.
+     *
+     * @param \Exceedone\Exment\Model\CustomFormColumn $form_column
+     * @return mixed
+     */
+    public function getDefaultValueShown($form_column)
+    {
+        $value = $this->getDefaultValueByQuery();
+        if (is_nullorempty($value)) {
+            return $this->getDefaultValue();
+        }
+
+        $field = $this->getAdminField($form_column);
+        // a text, not an input (e.g. an automatic number or date)
+        if ($field instanceof Field\Display) {
+            return null;
+        }
+        $value = $this->urlValueShown($value, $field);
+        if (is_nullorempty($value)) {
+            return null;
+        }
+
+        $validator = $field->getValidator([$field->column() => $value]);
+        return $validator && $validator->fails() ? null : $value;
+    }
+
+    /**
+     * A value of the URL as the input of the page shows it; null when the input stays empty.
+     *
+     * @param mixed $value
+     * @param Field $field the input
+     * @return mixed
+     */
+    protected function urlValueShown($value, Field $field)
+    {
+        // a choice: only what is in the list of the page
+        if ($field instanceof Field\Select || $field instanceof Field\Radio) {
+            $keys = array_keys(toArray($field->getOptions($value)));
+            $selected = array_map('strval', array_values(array_filter($keys, function ($key) use ($value) {
+                // as the views select an option; a text with commas is one value
+                return strval($key) !== '' && in_array($key, (array)$value);
+            })));
+            if ($field instanceof Field\MultipleSelect) {
+                return $selected;
+            }
+            return $selected[0] ?? null;
+        }
+        return is_array($value) ? null : $value;
+    }
+
+    /**
+     * A value of the URL in an input of numbers (type="number"): the browser leaves anything else
+     * out, also a number with commas.
+     *
+     * @param mixed $value
+     * @return string|null
+     */
+    protected function urlNumberShown($value): ?string
+    {
+        $value = is_scalar($value) ? trim(strval($value)) : '';
+        return preg_match('/^-?(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/D', $value) === 1 ? $value : null;
     }
 
     /**

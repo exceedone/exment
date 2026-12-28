@@ -242,6 +242,48 @@ class CustomForm extends ModelBase implements Interfaces\TemplateImporterInterfa
     }
 
     /**
+     * Whether this form shows the column of its own table without letting the user change it.
+     */
+    public function keepsColumn(CustomColumn $column): bool
+    {
+        return $this->columnsShown($column, FormBlockType::DEFAULT)->contains(function (CustomFormColumn $formColumn) {
+            return $formColumn->keepsValue();
+        });
+    }
+
+    /**
+     * Whether the user changes the column in the child rows (1:n) of this form.
+     */
+    public function editsColumnOfRows(CustomColumn $column): bool
+    {
+        $shown = $this->columnsShown($column, FormBlockType::ONE_TO_MANY);
+        return $shown->isNotEmpty() && !$shown->contains(function (CustomFormColumn $formColumn) {
+            return $formColumn->keepsValue();
+        });
+    }
+
+    /**
+     * @param int|string $blockType
+     * @return \Illuminate\Support\Collection<int, CustomFormColumn>
+     */
+    protected function columnsShown(CustomColumn $column, $blockType)
+    {
+        $result = collect();
+        foreach ($this->custom_form_blocks as $block) {
+            if (!isMatchString($block->form_block_type, $blockType) || !$block->available
+                || !isMatchString($block->form_block_target_table_id, $column->custom_table_id)) {
+                continue;
+            }
+            foreach ($block->custom_form_columns as $formColumn) {
+                if ($formColumn->form_column_type == FormColumnType::COLUMN && isMatchString($formColumn->form_column_target_id, $column->id)) {
+                    $result->push($formColumn);
+                }
+            }
+        }
+        return $result;
+    }
+
+    /**
      * get default form using table
      *
      * @param mixed $tableObj table_name, object or id eic

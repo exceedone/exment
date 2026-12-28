@@ -7,10 +7,12 @@ use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Form\Field;
 use Exceedone\Exment\Database\Eloquent\ExtendedBuilder;
 use Exceedone\Exment\Model\File as ExmentFile;
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Enums\UrlTagType;
 use Exceedone\Exment\Enums\FileType;
+use Exceedone\Exment\Services\SharedFiles;
 use Exceedone\Exment\Validator;
 use Illuminate\Contracts\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -153,7 +155,13 @@ class File extends CustomItem
     {
         // set file options
         $fileOption = File::getFileOptions($this->custom_column, $this->id);
-        $field->options($fileOption)->removable();
+        $field->options($fileOption);
+        if ($this->readonly()) {
+            // no delete button (Field::options() keeps the options set first)
+            $field->options(['initialPreviewShowDelete' => false]);
+        } else {
+            $field->removable();
+        }
         $field->help(array_get($fileOption, 'maxFileSizeHelp'));
 
         // Paste a screenshot into this column instead of saving it to disk first.
@@ -166,8 +174,18 @@ class File extends CustomItem
         // set filename rule
         $custom_table = $this->getCustomTable();
         $multiple = $this->isMultipleEnabled();
+        $id = $this->id;
         $field->move($custom_table->table_name)
-        ->callableName(function ($file) use ($custom_table, $multiple) {
+        ->callableName(function ($file, $field) use ($custom_table, $multiple, $id) {
+            // the field itself would delete the file before while the save is still going on: it is
+            // deleted once the save has committed instead. That of the record itself, when the new
+            // one is given to it (saveCustomValueAndColumn); one another record shows stays
+            $field->retainable();
+            $path = $multiple ? null : $field->original();
+            $before = is_string($path) && $path !== '' ? ExmentFile::getData($path) : null;
+            if (is_nullorempty($before->parent_id ?? null) && !SharedFiles::keep($before, $path, $custom_table, $id)) {
+                ExmentFile::deleteReplaced($path);
+            }
             return \Exment::setFileInfo($this, $file, FileType::CUSTOM_VALUE_COLUMN, $custom_table, !$multiple);
         })->fileIndex(function ($index, $file) {
             $file = ExmentFile::getData($file);
@@ -246,32 +264,54 @@ class File extends CustomItem
      * Delete attachment's file
      *
      * @param string $del_key
-     * @return void
+     * @return bool false: the column does not have that file, nothing is done
      */
     public function deleteFile(string $del_key)
     {
         $del_column_name = $this->custom_column->column_name;
-        $field = $this->getAdminField();
 
         // get original value
-        $value = $this->getOriginalForDeleteFile();
-        $field->setOriginal($value);
-        $fileValue = array_get($value, $del_column_name);
+        $fileValue = array_get($this->getOriginalForDeleteFile(), $del_column_name);
 
-        $field->destroy($del_key); // delete file
-        ExmentFile::deleteFileInfo($del_key); // delete file table
+        // the key is of a file this column does not have
+        $file = ExmentFile::getData($del_key);
+        if (isset($file) && !in_array($file->path, toArray($fileValue) ?? [], true)) {
+            return false;
+        }
+        // the file of the page is gone, and the column has another one since: that one stays
+        if (is_null($file) && !$this->isMultipleEnabled() && is_uuid($del_key) && !is_null(ExmentFile::getData($fileValue))) {
+            return false;
+        }
 
         // updated value
         if (!$this->isMultipleEnabled()) {
+            $path = $fileValue;
             $updatedValue = null;
         } else {
+            $fileValue = $fileValue ?? [];
+            $path = array_get($fileValue, $del_key);
             array_forget($fileValue, $del_key);
             $updatedValue = array_values($fileValue);
         }
 
-        $this->custom_value->setValue($this->custom_column->column_name, $updatedValue)
-            ->remove_file_columns($del_column_name)
-            ->save();
+        // the record and the row of the file together; the file goes once they are committed
+        \ExmentDB::transaction(function () use ($del_column_name, $path, $updatedValue) {
+            $this->custom_value->setValue($del_column_name, $updatedValue)
+                ->remove_file_columns($del_column_name)
+                ->save();
+
+            $file = is_string($path) ? ExmentFile::getData($path) : null;
+            // not a file another record shows
+            if (SharedFiles::keep($file, $path, $this->custom_table, $this->custom_value->id)) {
+                return;
+            }
+            if (isset($file)) {
+                ExmentFile::deleteFileInfo($file);
+            } else {
+                ExmentFile::deletePathsAfterCommit(is_string($path) ? [$path] : []);
+            }
+        });
+        return true;
     }
 
     /**
@@ -307,12 +347,32 @@ class File extends CustomItem
         return $value;
     }
 
+    /**
+     * The address of the delete button, with the form of the page when it is a chosen one (formid),
+     * as the save sends it: that of the record, or that of its parent (a child row).
+     *
+     * @param \Exceedone\Exment\Model\CustomColumn $custom_column
+     * @param mixed $id
+     */
+    protected static function getDeleteUrl($custom_column, $id): string
+    {
+        $table = $custom_column->custom_table;
+        $url = admin_urls('data', $table->table_name, $id, 'filedelete');
+        $formid = request()->input('formid');
+        $form = is_string($formid) && $formid !== '' ? CustomForm::findBySuuid($formid) : null;
+        if (is_null($form)) {
+            return $url;
+        }
+        $name = isMatchString($form->custom_table_id, $table->id) ? 'formid' : 'parent_formid';
+        return $url . '?' . http_build_query([$name => $formid]);
+    }
+
     // @phpstan-ignore-next-line
     protected static function getFileOptions($custom_column, $id)
     {
         $options = [
             'showPreview' => true,
-            'deleteUrl' => admin_urls('data', $custom_column->custom_table->table_name, $id, 'filedelete'),
+            'deleteUrl' => static::getDeleteUrl($custom_column, $id),
             'deleteExtraData'      => [
                 Field::FILE_DELETE_FLAG         => $custom_column->column_name,
                 '_token'                         => csrf_token(),

@@ -1357,6 +1357,7 @@ return [
             'edit_filename_confirm' => 'Dateiname bearbeiten',
             'edit_filename_text' => 'Geben Sie den Dateinamen der Sicherungsdatei ein. Einige Zeichen können nicht verwendet werden.',
             'same_filename' => 'Eine Sicherungsdatei mit diesem Dateinamen wurde bereits erstellt.',
+            'no_administrator' => 'Um diese Seite zu verwenden, wählen Sie in den Systemeinstellungen einen Systemadministrator aus (auf einer Website ohne Berechtigungsverwaltung können nur Systemadministratoren sie verwenden). Die Sicherung per Befehl (php artisan exment:backup) funktioniert wie bisher.',
             'notfound_file' => 'Die Datei wurde nicht gefunden.',
             'restore_caution' => 'Bei der Migration in eine andere Umgebung können aufgrund von Unterschieden zwischen Quell- und Zielumgebung Probleme auftreten.<br>Insbesondere wenn sich das Betriebssystem (Windows oder Linux), der Datenbanktyp (MySQL oder MariaDB), die Version usw. unterscheiden, kann der Vorgang aus verschiedenen Gründen fehlschlagen.<br>Prüfen Sie dies unbedingt vorab.',
             'cmd_check_error' => 'Der folgende Befehl wurde nicht erfolgreich abgeschlossen. Bitte prüfen Sie das Handbuch und überprüfen Sie die Server- und Datenbankeinstellungen erneut.  :cmd',
@@ -5264,6 +5265,7 @@ return [
             'help_revisions' => 'Der Änderungsverlauf der Daten bleibt erhalten. Seine Dateien werden als „(gelöscht)“ angezeigt.',
             'help_trash' => 'Die Dateien gelöschter Daten (im Papierkorb) sind eingeschlossen.',
             'help_not_touched' => 'Bilder in Rich-Text und Kommentare werden nicht gelöscht.',
+            'warning_copied' => 'Eine Kopiereinstellung kopiert eine Dateispalte dieser Tabelle. Datensätze, die mit einer früheren Version kopiert wurden, verwenden möglicherweise dieselbe Datei wie der ursprüngliche Datensatz: Werden die Dateien der Datei- und Bildspalten gelöscht, können auch diese Datensätze sie nicht mehr öffnen.',
             'kinds' => 'Was gelöscht wird',
             'kind' => [
                 'document' => 'Die Anhänge der Daten (mit ihren älteren Versionen)',

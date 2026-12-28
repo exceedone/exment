@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Services\ReplaceFormat\Items;
 
+use Exceedone\Exment\Model\CustomTable;
+
 /**
  * replace value
  */
@@ -36,5 +38,10 @@ class Child extends ItemBase
 
             return $str;
         }
+    }
+
+    public function valueHtmlType(): string
+    {
+        return count($this->length_array) <= 3 ? static::VALUE_TEXT : static::columnHtmlType(CustomTable::getEloquent($this->length_array[1]), $this->length_array[2]);
     }
 }

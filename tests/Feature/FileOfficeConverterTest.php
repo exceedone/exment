@@ -30,9 +30,12 @@ class FileOfficeConverterTest extends FeatureTestBase
 
     /** @var string[] */
     protected array $locals = [];
+    /** The time limit of the process before the test. */
+    protected int $timeLimit = 0;
 
     protected function setUp(): void
     {
+        $this->timeLimit = intval(ini_get('max_execution_time'));
         parent::setUp();
         $this->initAllTest();
         Storage::fake(Define::DISKNAME_ADMIN);
@@ -41,10 +44,15 @@ class FileOfficeConverterTest extends FeatureTestBase
 
     protected function tearDown(): void
     {
-        foreach ($this->locals as $local) {
-            @unlink($local);
+        try {
+            foreach ($this->locals as $local) {
+                @unlink($local);
+            }
+            parent::tearDown();
+        } finally {
+            // a conversion on view sets the limit of one conversion: not for the tests after this one
+            set_time_limit($this->timeLimit);
         }
-        parent::tearDown();
     }
 
     protected function admin(): Library

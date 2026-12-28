@@ -211,7 +211,8 @@ class File extends ModelBase
             ->get();
 
             foreach ($oldFiles as $oldFile) {
-                if (!is_nullorempty($oldFile) && !is_nullorempty($oldFile->custom_column_id)) {
+                if (!is_nullorempty($oldFile) && !is_nullorempty($oldFile->custom_column_id)
+                    && !\Exceedone\Exment\Services\SharedFiles::keep($oldFile, $oldFile->path, CustomTable::getEloquent($oldFile->parent_type), $oldFile->parent_id)) {
                     static::deleteFileInfo($oldFile);
                 }
             }
@@ -272,7 +273,9 @@ class File extends ModelBase
 
 
     /**
-     * delete file info to database
+     * Delete the row of a file, and the file itself once the transaction has committed (at once
+     * outside a transaction).
+     *
      * @param string|File $file
      * @return File|null|void
      */
@@ -285,12 +288,108 @@ class File extends ModelBase
         if (is_null($file)) {
             return;
         }
-        $path = $file->path;
-        $file->delete();
-
-        Storage::disk(config('admin.upload.disk'))->delete($path);
+        static::deleteAfterCommit([$file]);
 
         return $file;
+    }
+
+
+    /**
+     * Delete the rows of these files, and the files themselves once the transaction has committed
+     * (at once outside a transaction): a delete rolled back keeps both.
+     *
+     * @param iterable<File> $files
+     * @return void
+     */
+    public static function deleteAfterCommit(iterable $files): void
+    {
+        $paths = $uuids = [];
+        foreach ($files as $file) {
+            $paths[] = $file->path;
+            $uuids[strval($file->path)] = strtolower(strval($file->uuid));
+            $file->delete();
+        }
+        static::deletePathsAfterCommit($paths, $uuids);
+    }
+
+    /**
+     * The database may have rolled back everything at an error that was caught (a deadlock; on SQL Server also a value that
+     * cannot be converted), and what came after it was committed. The rows deleted before that error are there again, and so
+     * their files have to stay.
+     *
+     * @param array<string, string> $uuids by the path
+     * @return array<int, string> the paths
+     */
+    protected static function pathsOfRowsBack(array $uuids): array
+    {
+        $back = [];
+        foreach (array_chunk($uuids, 1000, true) as $chunk) {
+            // SQL Server gives the number of a file in capitals
+            $there = static::query()->useWritePdo()->whereIn('uuid', array_values($chunk))->pluck('uuid')
+                ->map(fn ($uuid) => strtolower(strval($uuid)))->all();
+            $back = array_merge($back, array_keys(array_intersect($chunk, $there)));
+        }
+        return array_map('strval', $back);
+    }
+
+    /**
+     * Delete files from the disk once the transaction has committed (at once outside a
+     * transaction); their rows are not touched.
+     *
+     * @param array<int, string> $paths
+     * @param array<string, string> $uuids the rows just deleted, by the path: a file whose row is there again stays
+     * @return void
+     */
+    public static function deletePathsAfterCommit(array $paths, array $uuids = []): void
+    {
+        $paths = array_values(array_filter($paths, function ($path) {
+            return !is_nullorempty($path);
+        }));
+        if (empty($paths)) {
+            return;
+        }
+
+        $diskName = config('admin.upload.disk');
+        \DB::afterCommit(function () use ($paths, $diskName, $uuids) {
+            try {
+                // shown by another record since the delete looked for them
+                $paths = array_diff($paths, \Exceedone\Exment\Services\SharedFiles::kept($paths));
+                $paths = array_diff($paths, static::pathsOfRowsBack(array_intersect_key($uuids, array_flip($paths))));
+            } catch (\Throwable $e) {
+                // not known: a file too many does no harm
+                \Log::warning('[Exment] the files of deleted data stay, who shows them could not be read: ' . $e->getMessage());
+                return;
+            }
+            foreach ($paths as $path) {
+                try {
+                    Storage::disk($diskName)->delete($path);
+                } catch (\Throwable $e) {
+                    // the rows are gone already: the other files still go
+                    \Log::warning('[Exment] a file of deleted data could not be removed: ' . $path . ' ' . $e->getMessage());
+                }
+            }
+        });
+    }
+
+
+    /**
+     * A form saves another file in the place of this one, which is not the file of a record: it
+     * goes once the save has committed.
+     *
+     * @param mixed $path the path the column had
+     * @return void
+     */
+    public static function deleteReplaced($path): void
+    {
+        if (!is_string($path) || $path === '') {
+            return;
+        }
+        $file = static::getData($path);
+        if (is_null($file)) {
+            static::deletePathsAfterCommit([$path]);
+        } elseif (is_nullorempty($file->parent_id)) {
+            static::deleteAfterCommit([$file]);
+        }
     }
 
 
@@ -301,29 +400,32 @@ class File extends ModelBase
     // @phpstan-ignore-next-line
     public static function deleteDocumentModel($file, bool $isDeleteFile = true)
     {
-        if ($isDeleteFile) {
-            $file = static::deleteFileInfo($file);
-        } else {
-            $file = static::getData($file);
-        }
+        // the attachment, its older versions and the rows of their files, all or nothing
+        \ExmentDB::transaction(function () use ($file, $isDeleteFile) {
+            if ($isDeleteFile) {
+                $file = static::deleteFileInfo($file);
+            } else {
+                $file = static::getData($file);
+            }
 
-        if (!$file) {
-            return;
-        }
+            if (!$file) {
+                return;
+            }
 
-        $column_name = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getIndexColumnName('file_uuid');
-        $query = getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid);
+            $column_name = CustomTable::getEloquent(SystemTableName::DOCUMENT)->getIndexColumnName('file_uuid');
+            $query = getModelName(SystemTableName::DOCUMENT)::where($column_name, $file->uuid);
 
-        // the older versions of the attachment (replaced files) go with it
-        if (\Exceedone\Exment\Services\DocumentVersionService::available()) {
-            // @phpstan-ignore-next-line the query of the document model
-            \Exceedone\Exment\Services\DocumentVersionService::deleteFor((clone $query)->pluck('id')->all());
-            // the file may be an older version itself
-            \Exceedone\Exment\Services\DocumentVersionService::forgetFile(strval($file->uuid));
-        }
+            // the older versions of the attachment (replaced files) go with it
+            if (\Exceedone\Exment\Services\DocumentVersionService::available()) {
+                // @phpstan-ignore-next-line the query of the document model
+                \Exceedone\Exment\Services\DocumentVersionService::deleteFor((clone $query)->pluck('id')->all());
+                // the file may be an older version itself
+                \Exceedone\Exment\Services\DocumentVersionService::forgetFile(strval($file->uuid));
+            }
 
-        // delete document info
-        $query->delete();
+            // delete document info
+            $query->delete();
+        });
     }
 
     /**

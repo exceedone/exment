@@ -17,6 +17,10 @@
             <li>{{ exmtrans('data_maintenance.attachments.help_not_touched') }}</li>
         </ul>
 
+        @if($copied)
+        <div class="alert alert-warning" id="data-maintenance-copied">{{ exmtrans('data_maintenance.attachments.warning_copied') }}</div>
+        @endif
+
         @if(isset($error))
         <div class="alert alert-danger">{{ $error }}</div>
         @endif

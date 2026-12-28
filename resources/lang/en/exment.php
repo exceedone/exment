@@ -1404,6 +1404,7 @@ return [
             'edit_filename_confirm' => 'Edit File Name',
             'edit_filename_text' => 'Enter the file name of the backup file. Some of the characters cannot be used.',
             'same_filename' => 'A backup file with that file name has already been created.',
+            'no_administrator' => 'To use this page, choose a system administrator in the system settings (on a site that does not use permission management, only the system administrators can use it). The backup by command (php artisan exment:backup) works as before.',
             'notfound_file' => 'Not found the file.',
             'restore_caution' => 'When migrating to another environment, problems may occur due to the difference between the original environment and the destination environment.<br>In particular, if the OS is different (Windows or Linux), the type of database (MySQL or MariaDB), the version, etc., it will not be completed normally due to various factors.<br>Be sure to check in advance.',
             'cmd_check_error' => 'The following command did not complete successfully. Please double check the server settings and database settings.  :cmd',
@@ -5079,6 +5080,7 @@ return [
             'help_revisions' => 'The data change history stays. Its files are shown as "(deleted)".',
             'help_trash' => 'The files of deleted data (in the trash) are included.',
             'help_not_touched' => 'The images in rich text and the comments are not deleted.',
+            'warning_copied' => 'A copy setting copies a file column of this table. Records copied in an earlier version may use the same file as the record they were copied from: when the files of the file and image columns are deleted, those records cannot open them either.',
             'kinds' => 'What to delete',
             'kind' => [
                 'document' => 'The attachments of the data (with their older versions)',

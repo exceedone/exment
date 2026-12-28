@@ -52,11 +52,12 @@ class DocumentVersionService
         $old_name = strval($document->getValue('document_name'));
         $old_file = ExmentFile::getData($old_uuid);
 
-        // store the new file first: if the database part fails, only an unused file is left
-        $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $httpfile, $custom_table->table_name, $filename)
-            ->saveCustomValue($custom_value->id, null, $custom_table);
+        DB::transaction(function () use ($custom_value, $custom_table, $httpfile, $document, $filename, $old_uuid, $old_name, $old_file) {
+            // if the database part fails, the new file does not stay
+            $file = ExmentFile::storeAs(FileType::CUSTOM_VALUE_DOCUMENT, $httpfile, $custom_table->table_name, $filename);
+            UploadCleanup::watch($file);
+            $file->saveCustomValue($custom_value->id, null, $custom_table);
 
-        DB::transaction(function () use ($document, $file, $filename, $old_uuid, $old_name, $old_file) {
             $version = new DocumentVersion([
                 'document_id' => $document->id,
                 'version_no' => static::olderCount($document->id) + 1,
@@ -204,11 +205,13 @@ class DocumentVersionService
      */
     public static function deleteVersion(DocumentVersion $version): void
     {
-        $file = ExmentFile::getData($version->file_uuid);
-        if (isset($file)) {
-            ExmentFile::deleteFileInfo($file);
-        }
-        $version->delete();
+        DB::transaction(function () use ($version) {
+            $file = ExmentFile::getData($version->file_uuid);
+            if (isset($file)) {
+                ExmentFile::deleteFileInfo($file);
+            }
+            $version->delete();
+        });
     }
 
     /**

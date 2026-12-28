@@ -1357,6 +1357,7 @@ return [
             'edit_filename_confirm' => 'Sửa tên tệp',
             'edit_filename_text' => 'Vui lòng nhập tên tệp của bản sao lưu. *Không thể sử dụng một số ký tự.',
             'same_filename' => 'Đã có bản sao lưu với tên tệp này.',
+            'no_administrator' => 'Để dùng màn hình này, hãy chọn quản trị viên hệ thống trong cài đặt hệ thống (trên trang không dùng quản lý quyền, chỉ quản trị viên hệ thống mới dùng được). Sao lưu bằng lệnh (php artisan exment:backup) vẫn hoạt động như trước.',
             'notfound_file' => 'Không tìm thấy tệp.',
             'restore_caution' => 'Khi chuyển sang môi trường khác, có thể phát sinh sự cố do khác biệt giữa môi trường gốc và môi trường đích.<br>Đặc biệt, khi hệ điều hành (Windows hoặc Linux), loại cơ sở dữ liệu (MySQL hoặc MariaDB), phiên bản... khác nhau, quá trình có thể không hoàn tất bình thường do nhiều nguyên nhân.<br>Vui lòng nhất định kiểm tra trước.',
             'cmd_check_error' => 'Lệnh sau chưa hoàn tất thành công. Vui lòng xem hướng dẫn và kiểm tra lại cài đặt máy chủ, cài đặt cơ sở dữ liệu. :cmd',
@@ -5264,6 +5265,7 @@ return [
             'help_revisions' => 'Lịch sử thay đổi dữ liệu vẫn được giữ. Các tệp trong đó sẽ hiển thị là "(đã xóa)".',
             'help_trash' => 'Bao gồm cả tệp của dữ liệu đã xóa (trong thùng rác).',
             'help_not_touched' => 'Hình ảnh trong văn bản định dạng và bình luận không bị xóa.',
+            'warning_copied' => 'Bảng này có thiết lập sao chép sao chép cột tệp. Dữ liệu được sao chép ở phiên bản trước có thể dùng chung tệp với dữ liệu gốc: nếu xóa tệp của các cột tệp và hình ảnh, dữ liệu được sao chép cũng không mở được tệp đó.',
             'kinds' => 'Nội dung cần xóa',
             'kind' => [
                 'document' => 'Tệp đính kèm của dữ liệu (kèm các phiên bản cũ)',

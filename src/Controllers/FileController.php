@@ -15,6 +15,7 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\File;
 use Exceedone\Exment\Model\PublicForm;
+use Exceedone\Exment\Services\SharedFiles;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -36,7 +37,13 @@ class FileController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function downloadPublicForm(Request $request, $publicFormUuid, $uuid)
     {
-        return static::downloadFile($uuid);
+        // the files of this form only: another one is as one that is not there
+        $file = PublicForm::fileOfForm($publicFormUuid, $uuid);
+        if (!isset($file)) {
+            return response('', 404);
+        }
+
+        return static::downloadFile($file->uuid);
     }
 
     /**
@@ -229,8 +236,8 @@ class FileController extends AdminControllerBase
             ]);
         }
 
-        // Disposition is attachment because inline is SVG XSS.
-        $disposition = static::isDispositionInline($name) ? 'inline' : 'attachment';
+        // attachment, else (a setting) inline only with a type that has no script in it
+        [$disposition, $type] = static::dispositionAndType($name, $type);
 
         return static::responseStream($disk, $path, $type, $name, $disposition);
     }
@@ -284,10 +291,12 @@ class FileController extends AdminControllerBase
         $headers = [
             'Content-Type' => $type ?: 'application/octet-stream',
             'Content-Disposition' => "$disposition; filename*=UTF-8''$name",
+            'X-Content-Type-Options' => 'nosniff',
         ];
 
         if ($disk->getAdapter() instanceof LocalFilesystemAdapter) {
-            return response()->file($disk->path($path), $headers);
+            // not "public", the default of a file: it is behind the rights of the user
+            return response()->file($disk->path($path), $headers)->setPrivate();
         }
 
         if ($disk->providesTemporaryUrls()) {
@@ -369,12 +378,36 @@ class FileController extends AdminControllerBase
             return $checkParentPermission;
         }
 
-        $path = $data->path;
-        $exists = Storage::disk(config('admin.upload.disk'))->exists($path);
+        // the rows and the value of the record together; the file goes once they are committed
+        return \ExmentDB::transaction(function () use ($uuid, $data, $options) {
+            return static::deleteFileRows($uuid, $data, $options);
+        });
+    }
 
-        // if exists, delete file
-        if ($exists) {
-            Storage::disk(config('admin.upload.disk'))->delete($path);
+    /**
+     * Delete the rows of a file, take it out of the column of its record (api), and delete the file.
+     *
+     * @param string $uuid
+     * @param File $data
+     * @param array<string, mixed> $options
+     * @return mixed
+     */
+    protected static function deleteFileRows($uuid, $data, array $options)
+    {
+        $path = $data->path;
+
+        // a file of a column another record shows too: it stays for that record, this one lets it go
+        $owner = clone $data;
+        $shared = ColumnType::isAttachment(CustomColumn::getEloquent($data->custom_column_id))
+            && SharedFiles::keep($data, $path, CustomTable::getEloquent($data->parent_type), $data->parent_id);
+        if ($shared) {
+            $data = $owner;
+            $options['removeDocumentInfo'] = $options['removeFileInfo'] = false;
+        }
+
+        if (!$shared) {
+            // the row goes below, when it does
+            File::deletePathsAfterCommit([$path], boolval($options['removeFileInfo']) ? [strval($path) => strtolower(strval($data->uuid))] : []);
         }
 
         // if has document, remove document info
@@ -384,11 +417,10 @@ class FileController extends AdminControllerBase
 
         // delete file info
         if (boolval($options['removeFileInfo'])) {
-            $file = File::getData($uuid);
-            File::deleteFileInfo($file);
+            File::getData($uuid)?->delete();
         }
 
-        if ($options['asApi']) {
+        if ($options['asApi'] || $shared) {
             $custom_table = CustomTable::getEloquent($options['tableKey'] ?? $data->parent_type);
             if ($custom_table) {
                 $custom_column = CustomColumn::getEloquent($data->custom_column_id);
@@ -428,6 +460,8 @@ class FileController extends AdminControllerBase
                 // @phpstan-ignore-next-line
                 $custom_value->save();
             }
+        }
+        if ($options['asApi']) {
             return response(null, 204);
         }
 
@@ -522,6 +556,56 @@ class FileController extends AdminControllerBase
     }
 
     /**
+     * The key in the cache of the mark of a temporary file: of one session only.
+     */
+    protected static function tempMarkKey(string $uuid): string
+    {
+        return 'exment_temp_file:' . hash('sha256', session()->getId() . '|' . strtolower($uuid));
+    }
+
+    /**
+     * Keep that this session put a temporary file, with its name: in the session, and in the cache for a
+     * day. Two files put at the same time write the whole session one over the other, and the session may
+     * lose one of them.
+     *
+     * @param mixed $name the name the file had
+     */
+    protected static function keepTempMark(string $uuid, $name): void
+    {
+        try {
+            session()->put($uuid, $name);
+        } catch (\Exception $e) {
+        }
+        try {
+            \Cache::put(static::tempMarkKey($uuid), strval($name), now()->addDay());
+        } catch (\Throwable $e) {
+            // the session has it
+        }
+    }
+
+    /**
+     * The name of a temporary file this session put, null when it is not one of this session.
+     *
+     * @param mixed $uuid
+     */
+    public static function tempFileName($uuid): ?string
+    {
+        if (!is_string($uuid) || !is_uuid($uuid)) {
+            return null;
+        }
+        if (session()->has($uuid)) {
+            return strval(session()->get($uuid));
+        }
+        try {
+            $name = \Cache::get(static::tempMarkKey($uuid));
+        } catch (\Throwable $e) {
+            return null;
+        }
+
+        return is_string($name) ? $name : null;
+    }
+
+    /**
      *  upload file as temporary
      */
     // @phpstan-ignore-next-line
@@ -549,10 +633,7 @@ class FileController extends AdminControllerBase
         $uuid = make_uuid();
         // store uploaded file
         $filename = $file->storeAs('', $uuid, Define::DISKNAME_TEMP_UPLOAD);
-        try {
-            $request->session()->put($uuid, $original_name);
-        } catch (\Exception $e) {
-        }
+        static::keepTempMark($uuid, $original_name);
 
         // If this request is as public_form, return as url
         if ($public_form) {
@@ -586,7 +667,18 @@ class FileController extends AdminControllerBase
         // delete old temporary files
         $this->removeTempFiles();
 
-        return static::downloadTemp($uuid);
+        // for the visitor who put it only; another one is told what a file that is not there tells
+        if (is_null(static::tempFileName($uuid))) {
+            abort(404);
+        }
+
+        // of this visitor only: not kept by a browser or a proxy
+        $response = static::downloadTemp($uuid);
+        $response->headers->set('Cache-Control', 'private, no-store');
+        $response->headers->remove('ETag');
+        $response->headers->remove('Last-Modified');
+
+        return $response;
     }
 
 
@@ -675,6 +767,85 @@ class FileController extends AdminControllerBase
         }
 
         return true;
+    }
+
+    /**
+     * The types of the files that may be shown in the page, not downloaded: extension => the type that
+     * is sent (never the one read from the content) and the types of a content that fits. What can have
+     * a script in it (svg, html, xml) is not here: it is always downloaded, also when the setting has it.
+     */
+    protected const INLINE_TYPES = [
+        'png' => ['image/png', 'picture'],
+        'jpg' => ['image/jpeg', 'picture'],
+        'jpeg' => ['image/jpeg', 'picture'],
+        'jpe' => ['image/jpeg', 'picture'],
+        'jfif' => ['image/jpeg', 'picture'],
+        'gif' => ['image/gif', 'picture'],
+        'webp' => ['image/webp', 'picture'],
+        'bmp' => ['image/bmp', 'picture'],
+        'ico' => ['image/x-icon', 'picture'],
+        'avif' => ['image/avif', 'picture'],
+        'tif' => ['image/tiff', 'picture'],
+        'tiff' => ['image/tiff', 'picture'],
+        'heic' => ['image/heic', 'picture'],
+        'pdf' => ['application/pdf', 'pdf'],
+        'txt' => ['text/plain', 'text'],
+        'text' => ['text/plain', 'text'],
+        'log' => ['text/plain', 'text'],
+        'csv' => ['text/plain', 'text'],
+        'md' => ['text/plain', 'text'],
+        'json' => ['text/plain', 'text'],
+        'mp4' => ['video/mp4', 'media'],
+        'm4v' => ['video/mp4', 'media'],
+        'webm' => ['video/webm', 'media'],
+        'mp3' => ['audio/mpeg', 'media'],
+        'm4a' => ['audio/mp4', 'media'],
+        'wav' => ['audio/wav', 'media'],
+        'ogg' => ['audio/ogg', 'media'],
+    ];
+
+    /**
+     * How a file is sent: "inline" with the type of its extension, when the setting has the extension
+     * and the content is of that kind; else "attachment" with the type as it is.
+     *
+     * @param string $fileName
+     * @param mixed $type the type read from the content (or kept by the storage)
+     * @return array{0: string, 1: mixed} the disposition and the type
+     */
+    protected static function dispositionAndType($fileName, $type): array
+    {
+        $inline = static::INLINE_TYPES[strtolower(pathinfo($fileName, PATHINFO_EXTENSION))] ?? null;
+        if (!isset($inline) || !static::isDispositionInline($fileName) || !static::isContentOf($inline[1], $type)) {
+            return ['attachment', $type];
+        }
+
+        return ['inline', $inline[0]];
+    }
+
+    /**
+     * Whether the type of a content is of a kind of INLINE_TYPES.
+     *
+     * @param mixed $type
+     */
+    protected static function isContentOf(string $kind, $type): bool
+    {
+        $type = strtolower(trim(explode(';', strval($type))[0]));
+        if ($type === '' || preg_match('/html|xml|xsl|svg|script/', $type) === 1) {
+            return false;
+        }
+        switch ($kind) {
+            case 'picture':
+                return strpos($type, 'image/') === 0;
+            case 'pdf':
+                return $type === 'application/pdf';
+            case 'text':
+                // a source code, a list ... is a text too: it is sent as text/plain
+                return strpos($type, 'text/') === 0 || in_array($type, ['application/json', 'application/csv', 'application/x-empty', 'inode/x-empty'], true);
+            case 'media':
+                return strpos($type, 'video/') === 0 || strpos($type, 'audio/') === 0 || in_array($type, ['application/ogg', 'application/mp4'], true);
+        }
+
+        return false;
     }
 
     /**
