@@ -108,7 +108,7 @@ class ExpenseApp
                     $waiting[] = [
                         'id' => intval($claim->id), 'url' => $claim->getUrl(),
                         'date' => $date, 'days' => isset($date) && $date->lessThanOrEqualTo($today) ? intval($date->diffInDays($today)) : 0,
-                        'title' => strval($claim->getValue('title')),
+                        'title' => strval($claim->getValue('title', true)),
                         'applicant' => strval($claim->created_user),
                         'department' => $hasDepartment ? strval($claim->getValue(static::DEPARTMENT, true)) : '',
                         'amount' => floatval($claim->getValue('total')),

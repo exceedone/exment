@@ -50,6 +50,7 @@ class DataMaintenanceController extends AdminControllerTableBase
 
         $content->row(view('exment::data_maintenance.index', [
             'table' => $this->custom_table,
+            'copied' => \Exceedone\Exment\Services\SharedFiles::isCopied($this->custom_table),
             'menu' => $menu,
             'kinds' => $kinds,
             'before' => isset($before) ? $before->toDateString() : null,

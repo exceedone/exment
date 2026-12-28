@@ -29,4 +29,10 @@ class SelectTableValue extends ItemBase
 
         return $str;
     }
+
+    public function valueHtmlType(): string
+    {
+        // replace() took the first key away
+        return static::columnHtmlType($this->custom_value->custom_table ?? null, implode(',', $this->length_array));
+    }
 }

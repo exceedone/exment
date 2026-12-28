@@ -276,6 +276,36 @@ class AiAgentController extends AdminControllerBase
         $form->switchbool('active', exmtrans('ai_agent.active'))->default('1')
             ->help(exmtrans('ai_agent.help.active'));
 
+        // a table or column of the options only (what the list offers to who edits): one kept from before stays
+        // (an administrator gave it), a new one the editor may not read is refused
+        $form->saving(function (Form $form) {
+            $original = $form->model();
+            $checks = [
+                'read_tables' => array_keys(static::tableOptions()),
+                'write_columns' => array_keys(static::columnOptions()),
+            ];
+            foreach ($checks as $key => $allowed) {
+                $kept = array_map('strval', (array)($original->{$key} ?? []));
+                $posted = array_values(array_filter(array_map('strval', (array)request()->input($key, []))));
+                foreach ($posted as $value) {
+                    if (!in_array($value, $allowed, true) && !in_array($value, $kept, true)) {
+                        return back()->withInput()->withErrors([$key => exmtrans('ai_agent.not_readable_table', ['value' => $value])]);
+                    }
+                }
+                // who is not a system administrator: the ones kept that they do not see in the list (not offered to
+                // them) are not dropped. A system administrator sees every table that can be given: what is not in their
+                // list (a table deleted, hidden from AI, a column that cannot be written) goes when they save
+                $user = \Exment::user();
+                if (isset($user) && $user->isAdministrator()) {
+                    continue;
+                }
+                $unseen = array_values(array_diff($kept, $allowed));
+                if (count($unseen) > 0) {
+                    $form->input($key, array_values(array_unique(array_merge($posted, $unseen))));
+                }
+            }
+        });
+
         $form->disableEditingCheck(false);
         return $form;
     }
@@ -330,8 +360,14 @@ class AiAgentController extends AdminControllerBase
     public static function tableOptions(): array
     {
         $options = [];
+        // who is not a system administrator ("manage the AI workers") gives the AI worker only the tables they read
+        $user = \Exment::user();
+        $all = !isset($user) || $user->isAdministrator();
         foreach (CustomTable::allRecords() as $table) {
             if (!$table instanceof CustomTable || in_array($table->table_name, SystemTableName::arrays(), true) || AiDataFilter::tableHidden($table)) {
+                continue;
+            }
+            if (!$all && $table->enableAccess() !== true) {
                 continue;
             }
             $options[strval($table->table_name)] = strval($table->table_view_name);

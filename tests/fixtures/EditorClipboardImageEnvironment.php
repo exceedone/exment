@@ -45,6 +45,14 @@ namespace Exceedone\Exment\ColumnItems\CustomColumns {
     }
 }
 
+namespace Exceedone\Exment\Controllers {
+    // the mark of an upload (FileController::tempFileName())
+    function session()
+    {
+        return \Exceedone\Exment\ColumnItems\CustomColumns\session();
+    }
+}
+
 namespace App\Plugins\PmPortal {
     function admin_urls(...$segments): string
     {

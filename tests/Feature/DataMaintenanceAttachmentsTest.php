@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\DataMaintenance\AttachmentCleanup;
 use Exceedone\Exment\Services\DocumentVersionService;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Storage;
 class DataMaintenanceAttachmentsTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     protected const TABLE = 'all_columns_table';
 
@@ -36,6 +38,7 @@ class DataMaintenanceAttachmentsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
         Notification::fake();
@@ -181,6 +184,27 @@ class DataMaintenanceAttachmentsTest extends FeatureTestBase
         ])->assertRedirect(admin_urls('data_maintenance', static::TABLE));
         $this->assertNull(ExmentFile::getData($file->uuid));
         $this->assertSame(0, $this->documentCount($record));
+    }
+
+    public function testThePageWarnsWhenAFileColumnIsCopied(): void
+    {
+        Features::save([Features::DATA_MAINTENANCE => ['enabled' => true]]);
+        $url = admin_urls('data_maintenance', static::TABLE);
+        System::clearRequestSession();
+        $this->get($url)->assertOk()->assertDontSee('data-maintenance-copied');
+
+        $table = $this->table();
+        $copy = new \Exceedone\Exment\Model\CustomCopy();
+        $copy->from_custom_table_id = $copy->to_custom_table_id = $table->id;
+        $copy->options = [];
+        $copy->save();
+        $id = \Exceedone\Exment\Model\CustomColumn::getEloquent('file', $table)?->id;
+        \DB::table('custom_copy_columns')->insert([
+            'custom_copy_id' => $copy->id, 'copy_column_type' => 0, 'from_column_type' => 0,
+            'from_column_target_id' => $id, 'to_column_type' => 0, 'to_column_target_id' => $id,
+        ]);
+        System::clearRequestSession();
+        $this->get($url)->assertOk()->assertSee('data-maintenance-copied');
     }
 
     public function testAUserWhoMayNotChangeTheTableCannotUseIt(): void

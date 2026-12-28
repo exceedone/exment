@@ -17,6 +17,7 @@ use Exceedone\Exment\ColumnItems;
 use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Form\Widgets\ModalForm;
 use Exceedone\Exment\Form\Tools;
+use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\Define;
@@ -1288,6 +1289,30 @@ EOT;
     }
 
     /**
+     * Whether the user may take the file out of the column: the form in use lets the user change
+     * the column, or the form of the parent record does (a child row edited there).
+     */
+    protected function canDeleteColumnFile(CustomColumn $column, Request $request): bool
+    {
+        // set only once: the forms show the value as a text
+        if (boolval($column->getOption('init_only'))) {
+            return false;
+        }
+        if (!isset($this->custom_form) || !$this->custom_form->keepsColumn($column)) {
+            return true;
+        }
+
+        $parent = $this->custom_value->getParentValue();
+        if (!($parent instanceof CustomValue) || $parent->enableEdit(true) !== true) {
+            return false;
+        }
+        $formid = $request->input('parent_formid');
+        $form = is_string($formid) ? CustomForm::findBySuuid($formid) : $parent->custom_table->getPriorityForm($parent->id);
+        return $form instanceof CustomForm && isMatchString($form->custom_table_id, $parent->custom_table->id)
+            && $form->editsColumnOfRows($column);
+    }
+
+    /**
      * file delete custom column.
      */
    public function filedelete(Request $request, $form)
@@ -1301,13 +1326,23 @@ EOT;
         $custom_column = CustomColumn::getEloquent($del_column_name, $this->custom_table);
         /** @var ColumnItems\CustomItem|null $custom_item */
         $custom_item = $custom_column ? $custom_column->column_item : null;
+        if ($custom_column && !$this->canDeleteColumnFile($custom_column, $request)) {
+            return response()->json([
+                'result' => false,
+                'toastr' => trans('admin.deny'),
+                'error' => trans('admin.deny'),
+            ], 403);
+        }
         // the edit page sends the version it opened (EditConflict): another person saved since, nothing is deleted
         $version = \Exceedone\Exment\Services\EditConflict::ofFileDelete($request, $this->custom_value);
         if (is_null($version)) {
             return getAjaxResponse(['result' => false, 'error' => exmtrans('custom_value.help.lock_error')]);
         }
         if ($custom_item && method_exists($custom_item, 'deleteFile')) {
-            $custom_item->setCustomValue($this->custom_value)->deleteFile($del_key);
+            if ($custom_item->setCustomValue($this->custom_value)->deleteFile(strval($del_key)) === false) {
+                $message = trans('admin.delete_failed');
+                return response()->json(['result' => false, 'toastr' => $message, 'error' => $message], 404);
+            }
         }
 
         // Reget custom value and updated_at

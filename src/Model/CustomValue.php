@@ -1024,7 +1024,19 @@ abstract class CustomValue extends ModelBase
      */
     protected function revisionOriginalData(): array
     {
-        return $this->withLoadedTypedValue($this->original);
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $this->withLoadedTypedValue($this->original), $this->attributes);
+    }
+
+    /**
+     * The "after" of the revision, with the encrypted columns encrypted (a delete does not save the row): the whole
+     * value first (revisionUnsavedData()), then the encryption of all of it.
+     *
+     * @param bool $saves false: the row is not saved
+     * @return array<string, mixed>
+     */
+    protected function revisionUpdatedData(bool $saves = true): array
+    {
+        return \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptForHistory($this, $saves ? $this->attributes : $this->revisionUnsavedData());
     }
 
     /**
@@ -2002,47 +2014,13 @@ abstract class CustomValue extends ModelBase
 
 
     /**
-     * delete file and document.
+     * Delete the files of the file columns and the attachments of a record deleted for good.
+     *
+     * @return void
      */
-
-    // @phpstan-ignore-next-line
     public function deleteFile()
     {
-        ///// delete file column
-        $this->custom_table
-            ->custom_columns_cache
-            ->filter(function ($custom_column) {
-                return ColumnType::isAttachment($custom_column);
-            })->each(function ($custom_column) {
-                $values = array_get($this->value, $custom_column->column_name);
-                if (!$values) {
-                    return;
-                }
-
-                foreach (toArray($values) as $value) {
-                    $file = File::getData($value);
-                    if (!$file) {
-                        continue;
-                    }
-                    File::deleteFileInfo($file);
-                }
-            });
-
-
-        // Delete Attachment ----------------------------------------------------
-        $this->getDocuments()
-            ->each(function ($document) {
-                $value = array_get($document->value, 'file_uuid');
-                if (!$value) {
-                    return;
-                }
-
-                $file = File::getData($value);
-                if (!$file) {
-                    return;
-                }
-                File::deleteDocumentModel($file);
-            });
+        \Exceedone\Exment\Services\RecordPurge::files($this);
     }
 
 
@@ -2105,6 +2083,8 @@ abstract class CustomValue extends ModelBase
                 ->delete();
         }
 
+        \Exceedone\Exment\Services\RecordPurge::comments($this);
+
         // delete value_authoritables
         CustomValueAuthoritable::deleteValueAuthoritable($this);
         // delete role group
@@ -2163,7 +2143,15 @@ abstract class CustomValue extends ModelBase
             }
             $this->setValidationDestroy(true);
         }
-        parent::delete();
+
+        $delete = function () {
+            parent::delete();
+        };
+        // for good: the record and what goes with it, all or nothing
+        $deleteForce = $this->isForceDeleting() || boolval(config('exment.delete_force_custom_value', false));
+        $deleteForce
+            ? \Exceedone\Exment\Services\SharedFiles::ahead([$this], fn () => \ExmentDB::transaction($delete))
+            : $delete();
     }
 
     /**

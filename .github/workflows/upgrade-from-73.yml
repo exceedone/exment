@@ -14,7 +14,11 @@ name: upgrade-from-73
 # Legs:
 #   documented  step 1 as written (composer require --no-update ..., composer config audit.ignore ...)
 #   prepare-80  step 1 done by "php artisan exment:prepare-80 --write" of 7.3
-#   saml        a 7.3 site with aacotroneo/laravel-saml2 in composer.json: step 1 with the SAML lines
+#   saml        a 7.3 site with aacotroneo/laravel-saml2 in composer.json: step 1 with the SAML lines.
+#               While composer cannot install onelogin/php-saml ^4.6 (every version it needs of
+#               robrichards/xmlseclibs has a security advisory), step 1 takes the SAML packages out,
+#               as the update page says for a site that does not log in with SAML; the job shows a
+#               warning then. The lines with php-saml come back by themselves when it can be installed.
 #
 # By hand (another branch, a tag or a commit of Exment 8.0, e.g. an rc branch):
 #   gh workflow run upgrade-from-73.yml -R exceedone/exment --ref develop/8.0.0 -f ref=rc/8.0.0-rc14
@@ -203,6 +207,10 @@ jobs:
         run: |
           start=$(date +%s)
           php "$CI_DIR/site.php" seed
+          if [ "$LEG" = saml ]; then
+            # a login setting of SAML, not active
+            php "$CI_DIR/site.php" saml-setting
+          fi
           php artisan exment:version
           php artisan migrate:status | tail -5
           php "$CI_DIR/site.php" snapshot "$OUT/before.json"
@@ -228,8 +236,22 @@ jobs:
             composer config audit.ignore PKSA-2q83-1815-s24b
             if [ "$LEG" = saml ]; then
               # "If composer.json has aacotroneo/laravel-saml2 (the old SAML package)"
-              composer remove --no-update aacotroneo/laravel-saml2
-              composer require --no-update "onelogin/php-saml:^4.6"
+              # can composer install php-saml 4.6 today?
+              mkdir -p "$OUT/saml-probe"
+              echo '{"require":{"onelogin/php-saml":"^4.6"}}' > "$OUT/saml-probe/composer.json"
+              if composer update --dry-run --no-progress --working-dir="$OUT/saml-probe" > "$OUT/saml-probe.log" 2>&1; then
+                composer remove --no-update aacotroneo/laravel-saml2
+                composer require --no-update "onelogin/php-saml:^4.6"
+                echo "SAML_PACKAGES=new" >> "$GITHUB_ENV"
+              elif grep -q 'affected by security advisories' "$OUT/saml-probe.log"; then
+                echo "::warning::composer cannot install onelogin/php-saml ^4.6 (security advisories): the SAML packages are taken out"
+                composer remove --no-update aacotroneo/laravel-saml2 onelogin/php-saml robrichards/xmlseclibs
+                echo "SAML_PACKAGES=none" >> "$GITHUB_ENV"
+              else
+                cat "$OUT/saml-probe.log"
+                echo "::error::composer could not tell whether onelogin/php-saml ^4.6 can be installed"
+                exit 1
+              fi
             fi
           fi
           echo "::group::what step 1 changed in composer.json"
@@ -314,8 +336,20 @@ jobs:
             ng "$pending migration(s) pending after exment:update"
           fi
 
-          # the SAML packages (leg saml): the old package is gone, php-saml 4.6 or later is there
-          if [ "$LEG" = saml ]; then
+          # the SAML packages (leg saml): the old package is gone, php-saml 4.6 or later is there (or
+          # none of them, when step 1 took them out)
+          if [ "$LEG" = saml ] && [ "$SAML_PACKAGES" = none ]; then
+            left=""
+            for package in aacotroneo/laravel-saml2 onelogin/php-saml robrichards/xmlseclibs; do
+              if composer show "$package" > /dev/null 2>&1; then left="$left $package"; fi
+            done
+            if [ -z "$left" ]; then
+              row "The SAML packages are taken out (php-saml 4.6 cannot be installed today: security advisories)" OK ""
+            else
+              row "The SAML packages are taken out (php-saml 4.6 cannot be installed today: security advisories)" '**NG**' "still installed:$left"
+              ng "still installed:$left"
+            fi
+          elif [ "$LEG" = saml ]; then
             saml=$(composer show onelogin/php-saml --format=json 2>/dev/null | php -r 'echo ltrim(strval(json_decode(stream_get_contents(STDIN), true)["versions"][0] ?? ""), "v");')
             if composer show aacotroneo/laravel-saml2 > /dev/null 2>&1; then
               row "aacotroneo/laravel-saml2 is gone, onelogin/php-saml is 4.6 or later" '**NG**' "aacotroneo/laravel-saml2 is still installed"

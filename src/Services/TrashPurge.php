@@ -242,7 +242,7 @@ class TrashPurge
         }
 
         try {
-            DB::transaction(function () use ($value, $table, $children, $files, $now) {
+            SharedFiles::ahead([$value], fn () => DB::transaction(function () use ($value, $table, $children, $files, $now) {
                 DeletedArchive::create([
                     'custom_table_id' => $table->id,
                     'custom_table_name' => $table->table_name,
@@ -261,7 +261,7 @@ class TrashPurge
                 // no mails for each row of the night
                 $value->saved_notify(false);
                 $value->forceDelete();
-            });
+            }));
         } catch (\Throwable $e) {
             // the copies are removed only when the files of the row are still there
             $source = static::sourceDisk();
@@ -327,7 +327,8 @@ class TrashPurge
             'suuid' => $value->suuid,
             'parent_id' => $value->parent_id,
             'parent_type' => $value->parent_type,
-            'value' => $json,
+            // the archive is a table too: the encrypted columns stay encrypted in it (ISS00148)
+            'value' => \Exceedone\Exment\Services\Encryption\EncryptedColumns::storedValues($value, $json),
             'created_at' => static::date($value->created_at),
             'updated_at' => static::date($value->updated_at),
             'deleted_at' => static::date($value->deleted_at),

@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\ColumnQueryKey;
+use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\Search\NumericIndexColumn;
 use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\CustomView;
@@ -659,15 +660,21 @@ class ApiDataController extends AdminControllerTableBase
             ], ErrorCode::VALIDATION_ERROR());
         }
 
-        \ExmentDB::transaction(function () use ($custom_values, $forceDelete) {
-            foreach ($custom_values as $custom_value) {
-                if ($forceDelete) {
-                    $custom_value->forceDelete();
-                } else {
-                    $custom_value->delete();
+        $delete = function () use ($custom_values, $forceDelete) {
+            \ExmentDB::transaction(function () use ($custom_values, $forceDelete) {
+                foreach ($custom_values as $custom_value) {
+                    if ($forceDelete) {
+                        $custom_value->forceDelete();
+                    } else {
+                        $custom_value->delete();
+                    }
                 }
-            }
-        });
+            });
+        };
+        // for good: who shows the files of the records is looked for before the transaction
+        $forceDelete || boolval(config('exment.delete_force_custom_value', false))
+            ? \Exceedone\Exment\Services\SharedFiles::ahead($custom_values, $delete)
+            : $delete();
 
         if (boolval($request->input('webresponse'))) {
             return response([
@@ -1207,19 +1214,22 @@ class ApiDataController extends AdminControllerTableBase
                 $model = $custom_value;
             }
 
-            // Save file data
-            $this->saveFile($this->custom_table, $files[$index], $rootValue['value'], $model->value);
+            // the files and the record together: a save that fails leaves no new file
+            \ExmentDB::transaction(function () use ($model, $files, $index, &$rootValue) {
+                // Save file data
+                $this->saveFile($this->custom_table, $files[$index], $rootValue['value'], $model->value);
 
-            $model->setValue($rootValue['value']);
+                $model->setValue($rootValue['value']);
 
-            if (array_key_exists('parent_id', $rootValue)) {
-                $model->parent_id = $rootValue['parent_id'];
-            }
-            if (array_key_exists('parent_type', $rootValue)) {
-                $model->parent_type = $rootValue['parent_type'];
-            }
+                if (array_key_exists('parent_id', $rootValue)) {
+                    $model->parent_id = $rootValue['parent_id'];
+                }
+                if (array_key_exists('parent_type', $rootValue)) {
+                    $model->parent_type = $rootValue['parent_type'];
+                }
 
-            $model->saveOrFail();
+                $model->saveOrFail();
+            });
 
             $response[] = $this->modifyAfterGetValue($request, $model);
         }
@@ -1475,11 +1485,12 @@ class ApiDataController extends AdminControllerTableBase
                     'textColor' => $custom_view_column->view_column_font_color,
 
                     'id' => $row->id,
-                    'value' => $row->value,
+                    // the encrypted columns masked, as the API gives a record (ISS00148)
+                    'value' => EncryptedColumns::maskValues($row->value, $this->custom_table),
                 ];
                 if (boolval(config('exment.calendar_data_get_value'))) {
                     $task['id'] = $row->id;
-                    $task['value'] = $row->value;
+                    $task['value'] = EncryptedColumns::maskValues($row->value, $this->custom_table);
                 }
 
                 $this->setCalendarDate($task, $row, $target_start_column, $target_end_column);
@@ -1684,6 +1695,8 @@ class ApiDataController extends AdminControllerTableBase
                 $custom_column = array_get($fileInfo, 'custom_column');
                 // save filename
                 $file = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
+
+                \Exceedone\Exment\Services\UploadCleanup::watch($file);
 
                 // save file info
                 \Exment::setFileRequestSession(

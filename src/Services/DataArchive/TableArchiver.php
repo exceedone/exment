@@ -508,6 +508,7 @@ class TableArchiver
                     }
                 }
             });
+            \Exceedone\Exment\Services\Encryption\PlainValues::afterRestore($table);
             static::$notes = $notes;
             $message = count($notes) > 0 ? mb_substr(implode(' ', $notes), 0, 1000) : null;
             $archive->update(['status' => DataArchive::STATUS_RESTORED, 'restored_count' => intval($archive->restored_count) + $inserted, 'custom_table_id' => $table->id, 'message' => $message]);

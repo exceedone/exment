@@ -2,9 +2,11 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\FileType;
 use Exceedone\Exment\Model\CustomForm;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
@@ -13,7 +15,9 @@ use Exceedone\Exment\Services\Site\PublicFormPaths;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * ISS03105: the public forms under the public prefix (the public layer ①). The old place
@@ -189,5 +193,41 @@ class PublicFormRoutesTest extends FeatureTestBase
         $this->get($new . '/confirm')->assertRedirect($new);
         $old = asset('publicform/' . $publicForm->uuid);
         $this->get($old . '/confirm')->assertRedirect($old);
+    }
+
+    /** the files of a form at both places, whichever of the two addresses is written in it */
+    public function testTheFilesOfTheFormAtBothPlaces(): void
+    {
+        $this->turn(true);
+        Storage::fake(strval(config('admin.upload.disk')));
+        $publicForm = $this->publicForm();
+        $png = strval(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+        $make = function () use ($png): ExmentFile {
+            return ExmentFile::storeAs(FileType::PUBLIC_FORM, $png, 'test', 'a.png');
+        };
+        $places = [asset('forms/' . $publicForm->uuid), asset('publicform/' . $publicForm->uuid)];
+        [$logo, $writtenNew, $writtenOld, $other] = [$make(), $make(), $make(), $make()];
+        $publicForm->setOption('header_logo', $logo->path);
+        $publicForm->setOption('custom_css', "a { background: url({$places[0]}/files/{$writtenNew->uuid}) } b { background: url({$places[1]}/files/{$writtenOld->uuid}) }");
+        $publicForm->save();
+        System::clearCache();
+        foreach ($places as $place) {
+            foreach ([$logo, $writtenNew, $writtenOld] as $file) {
+                $this->get($place . '/files/' . $file->uuid)->assertOk();
+            }
+            $this->get($place . '/files/' . $other->uuid)->assertNotFound();
+        }
+
+        // a picture put in the editor at the new place: at that place, for its visitor
+        $this->flushSession();
+        $answer = $this->post($places[0] . '/tmpimages', ['file' => UploadedFile::fake()->createWithContent('a.png', $png)])->assertOk();
+        $location = strval(array_get(json_decode(strval($answer->getContent()), true), 'location'));
+        $this->assertStringStartsWith($places[0] . '/tmpfiles/', $location);
+        $this->get($location)->assertOk();
+        $this->flushSession();
+        $this->withCookie(strval(config('session.cookie')), str_repeat('b', 40));
+        $this->get($location)->assertNotFound();
+        Storage::disk(Define::DISKNAME_TEMP_UPLOAD)->delete(basename($location));
+        Storage::forgetDisk(strval(config('admin.upload.disk')));
     }
 }

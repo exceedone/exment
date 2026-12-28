@@ -117,11 +117,13 @@ class SiteSpecTest extends FeatureTestBase
 
         $markdown = $this->post(admin_url('site_spec/download'), ['format' => 'md', 'scope' => 'all'])->assertOk();
         $this->assertStringContainsString('text/markdown', strval($markdown->headers->get('Content-Type')));
+        $this->assertStringContainsString('no-store', strval($markdown->headers->get('Cache-Control')), 'not kept by a browser or a proxy');
         $this->assertStringContainsString('`' . TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL . '`', $markdown->getContent() ?: '');
         $this->assertStringContainsString('```mermaid', $markdown->getContent() ?: '');
 
         $excel = $this->post(admin_url('site_spec/download'), ['format' => 'xlsx', 'scope' => 'tables', 'tables' => [TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL]])->assertOk();
         $this->assertStringContainsString('.xlsx', strval($excel->headers->get('Content-Disposition')));
+        $this->assertStringContainsString('no-store', strval($excel->headers->get('Cache-Control')));
         $base = $excel->baseResponse;
         $this->assertInstanceOf(\Symfony\Component\HttpFoundation\BinaryFileResponse::class, $base);
         $file = $base->getFile();
@@ -131,6 +133,7 @@ class SiteSpecTest extends FeatureTestBase
         // PDF: the same rows as Excel, to print
         $pdf = $this->post(admin_url('site_spec/download'), ['format' => 'pdf', 'scope' => 'tables', 'tables' => [TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL]])->assertOk();
         $this->assertSame('application/pdf', strval($pdf->headers->get('Content-Type')));
+        $this->assertStringContainsString('no-store', strval($pdf->headers->get('Cache-Control')));
         $this->assertStringStartsWith('%PDF', $pdf->getContent() ?: '');
     }
 

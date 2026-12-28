@@ -84,7 +84,7 @@ class AiUsageController extends AdminControllerBase
                 fputcsv($out, array_map(fn ($v) => is_string($v) && preg_match('/\A[=+\-@\t\r]/', $v) === 1 ? "'" . $v : $v, $line), ',', '"', '');
             }
             fclose($out);
-        }, 'ai_usage_' . $from->format('Y-m') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'ai_usage_' . $from->format('Y-m') . '.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store']);
     }
 
     protected function allow(): void

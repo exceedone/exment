@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Console;
 
 use Exceedone\Exment\Services\FileServer\TextExtractor;
+use Exceedone\Exment\Services\Meili\FileTextReader;
 use Illuminate\Console\Command;
 
 /**
@@ -24,6 +25,10 @@ class MeiliExtractTextCommand extends Command
     {
         $path = strval($this->argument('path'));
         $name = strval($this->argument('name'));
+        // the name comes with a fixed beginning (FileTextReader::command()): never an option of artisan
+        if (str_starts_with($name, FileTextReader::NAME_PREFIX)) {
+            $name = substr($name, strlen(FileTextReader::NAME_PREFIX));
+        }
         if (!is_file($path)) {
             $this->line(strval(json_encode(['ok' => false])));
             return 1;

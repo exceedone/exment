@@ -84,7 +84,7 @@ class SalesApp
                 }
                 $action = static::date($deal->getValue('next_action_date'));
                 if (isset($action) && $action->lessThanOrEqualTo($today->copy()->addDays(static::NEXT_DAYS))) {
-                    $next[] = static::row($deal, ['date' => $action, 'name' => strval($deal->getValue('deal_name')), 'stage' => strval($deal->getValue('stage', true)), 'owner' => strval($deal->getValue('owner', true)), 'amount' => floatval($deal->getValue('expected_amount')), 'late' => $action->lessThan($today)]);
+                    $next[] = static::row($deal, ['date' => $action, 'name' => strval($deal->getValue('deal_name', true)), 'stage' => strval($deal->getValue('stage', true)), 'owner' => strval($deal->getValue('owner', true)), 'amount' => floatval($deal->getValue('expected_amount')), 'late' => $action->lessThan($today)]);
                 }
             }
             // won this month: only the deals won since the start of the month
@@ -143,7 +143,7 @@ class SalesApp
                 $total = floatval($invoice->getValue('total'));
                 $due = static::date($invoice->getValue('due_date'));
                 if (isset($due) && $due->lessThan($today)) {
-                    $overdue[] = static::row($invoice, ['date' => $due, 'name' => trim(strval($invoice->getValue('invoice_no')) . ' ' . strval($invoice->getValue('subject'))), 'customer' => strval($invoice->getValue('customer', true)), 'amount' => $total, 'days' => intval($due->diffInDays($today))]);
+                    $overdue[] = static::row($invoice, ['date' => $due, 'name' => trim(strval($invoice->getValue('invoice_no', true)) . ' ' . strval($invoice->getValue('subject', true))), 'customer' => strval($invoice->getValue('customer', true)), 'amount' => $total, 'days' => intval($due->diffInDays($today))]);
                 }
             }
             usort($overdue, fn ($a, $b) => $a['date'] <=> $b['date']);

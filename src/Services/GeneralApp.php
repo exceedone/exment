@@ -71,7 +71,7 @@ class GeneralApp
                     'id' => intval($booking->id), 'url' => $booking->getUrl(),
                     'start' => $start, 'end' => $end,
                     'resource' => strval($booking->getValue('resource', true)),
-                    'title' => strval($booking->getValue('title')),
+                    'title' => strval($booking->getValue('title', true)),
                     'booked_by' => strval($booking->getValue('booked_by', true)),
                     'now' => $start->lessThanOrEqualTo($now) && $end->greaterThan($now),
                     'today' => $start->lessThan($today->copy()->addDay()),
@@ -115,9 +115,9 @@ class GeneralApp
                 $rows[] = [
                     'id' => intval($filing->id), 'url' => $filing->getUrl(), 'date' => $due,
                     'late' => $due->lessThan($today), 'days' => intval($today->diffInDays($due, false)),
-                    'name' => strval($filing->getValue('filing_name')),
+                    'name' => strval($filing->getValue('filing_name', true)),
                     'type' => strval($filing->getValue('filing_type', true)),
-                    'authority' => strval($filing->getValue('authority')),
+                    'authority' => strval($filing->getValue('authority', true)),
                     'status' => strval($filing->getValue('status', true)),
                     'owner' => strval($filing->getValue('owner', true)),
                 ];
@@ -146,11 +146,11 @@ class GeneralApp
                 $rows[] = [
                     'id' => intval($inspection->id), 'url' => $inspection->getUrl(), 'date' => $next,
                     'late' => $next->lessThan($today),
-                    'title' => strval($inspection->getValue('title')),
-                    'target' => strval($inspection->getValue('target')),
+                    'title' => strval($inspection->getValue('title', true)),
+                    'target' => strval($inspection->getValue('target', true)),
                     'cycle' => strval($inspection->getValue('cycle', true)),
                     'owner' => strval($inspection->getValue('owner', true)),
-                    'vendor' => strval($inspection->getValue('vendor')),
+                    'vendor' => strval($inspection->getValue('vendor', true)),
                 ];
             }
             usort($rows, fn ($a, $b) => [$a['date'], $a['id']] <=> [$b['date'], $b['id']]);

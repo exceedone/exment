@@ -58,17 +58,20 @@ class SiteSpecController extends AdminControllerBase
         if ($format === 'xlsx') {
             $path = tempnam(sys_get_temp_dir(), 'exment-spec');
             ExcelWriter::write($spec, strval($path));
-            return response()->download(strval($path), "$name.xlsx")->deleteFileAfterSend(true);
+            // not kept by a browser or a proxy (as the export of the access review)
+            return response()->download(strval($path), "$name.xlsx", ['Cache-Control' => 'no-store'])->deleteFileAfterSend(true);
         }
         if ($format === 'pdf') {
             return response(PdfWriter::write($spec), 200, [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'attachment; filename="' . $name . '.pdf"',
+                'Cache-Control' => 'no-store',
             ]);
         }
         return response(MarkdownWriter::write($spec), 200, [
             'Content-Type' => 'text/markdown; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $name . '.md"',
+            'Cache-Control' => 'no-store',
         ]);
     }
 

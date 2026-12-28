@@ -3,12 +3,18 @@
 namespace Exceedone\Exment\Services\ReplaceFormat\Items;
 
 use Exceedone\Exment\Enums\SystemTableName;
+use Exceedone\Exment\Model\CustomTable;
 
 /**
  * replace value
  */
 class Value extends ItemBase
 {
+    /**
+     * @var bool whether the value is the label of the record
+     */
+    protected $is_label = false;
+
     /**
      * Replace value from format. ex. ${value:user_name} to user_name's value
      */
@@ -25,6 +31,7 @@ class Value extends ItemBase
         }
         // get value from model
         elseif (count($this->length_array) <= 1) {
+            $this->is_label = true;
             $str = $target_value->getLabel();
         } else {
             // get comma string from index 1.
@@ -34,5 +41,13 @@ class Value extends ItemBase
         }
 
         return $str;
+    }
+
+    public function valueHtmlType(): string
+    {
+        // replace() took the first key away; none is left for the label
+        $table = $this->key == 'value' ? ($this->custom_value->custom_table ?? null) : SystemTableName::BASEINFO;
+
+        return $this->is_label ? static::VALUE_TEXT : static::columnHtmlType(CustomTable::getEloquent($table), implode(',', $this->length_array));
     }
 }

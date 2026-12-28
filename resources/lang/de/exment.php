@@ -6505,6 +6505,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'help_revisions' => 'Der Änderungsverlauf der Daten bleibt erhalten. Seine Dateien werden als „(gelöscht)“ angezeigt.',
             'help_trash' => 'Die Dateien gelöschter Daten (im Papierkorb) sind eingeschlossen.',
             'help_not_touched' => 'Bilder in Rich-Text und Kommentare werden nicht gelöscht.',
+            'warning_copied' => 'Eine Kopiereinstellung kopiert eine Dateispalte dieser Tabelle. Datensätze, die mit einer früheren Version kopiert wurden, verwenden möglicherweise dieselbe Datei wie der ursprüngliche Datensatz: Werden die Dateien der Datei- und Bildspalten gelöscht, können auch diese Datensätze sie nicht mehr öffnen.',
             'kinds' => 'Was gelöscht wird',
             'kind' => [
                 'document' => 'Die Anhänge der Daten (mit ihren älteren Versionen)',
@@ -10047,7 +10048,9 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'review_header' => 'Wer seine Arbeit rückgängig machen oder stoppen darf',
         'message_manage_needed' => 'Um einen KI-Agenten als Bearbeiter zu wählen, ist die Berechtigung "BYO AI: KI-Agenten verwalten" nötig.',
         'warning_wider' => 'Der Benutzer der KI liest Tabellen, die eine Person, die für sie handeln darf, nicht liest: :tables. Die KI liest nur Daten, die sowohl der Benutzer der KI als auch die bearbeitende Person lesen dürfen. Wenn nicht nötig, schränken Sie die Rechte des KI-Benutzers ein.',
+        'not_readable_table' => 'Diese Tabelle oder Spalte können Sie nicht wählen, weil Sie sie nicht lesen dürfen: :value',
         'run' => [
+            'values_hidden' => 'Nicht angezeigt: Sie dürfen diese Zeile nicht lesen',
             'header' => 'BYO AI: KI-Arbeiten',
             'description' => 'Die Arbeiten der KI-Agenten: wer sie angefordert hat, wer sie ausgeführt hat, die verwendete KI, der Status und die geschriebenen Spalten. Telefonnummern, E-Mail-Adressen usw. in den Werten werden maskiert.',
             'box' => 'BYO AI: Vorschläge der KI',

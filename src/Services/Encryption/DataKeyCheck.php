@@ -154,7 +154,7 @@ class DataKeyCheck
 
             $after = 0;
             do {
-                $revisions = \DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($table))->where('key', 'value')
+                $revisions = \DB::table('revisions')->whereIn('revisionable_type', ColumnConverter::revisionTypes($table))->where('key', 'value')
                     ->where('id', '>', $after)
                     ->where(function ($query) use ($like) {
                         $query->where('old_value', 'like', $like)->orWhere('new_value', 'like', $like);

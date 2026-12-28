@@ -2,11 +2,13 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AssetApp;
 use Exceedone\Exment\Services\ContractApp;
+use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\ExpenseApp;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\GeneralApp;
@@ -15,6 +17,7 @@ use Exceedone\Exment\Services\SalesApp;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The pages of the packs (contracts, sales, assets, people, expenses, general affairs): a plain user opens each of
@@ -118,6 +121,106 @@ class PackPagesAccessTest extends FeatureTestBase
             if (isset($template)) {
                 $response->assertSee($tile, false)->assertDontSee($none, false);
             }
+        }
+    }
+
+    /**
+     * The columns of text kept encrypted are shown in the lists of the pages as everywhere in Exment: masked,
+     * also the name of a row that is linked, also to the administrator.
+     */
+    public function testEncryptedColumnsAreMaskedInTheListsOfThePages(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        $this->installPacks();
+        if (!CustomTable::getEloquent(SalesApp::DEAL)) {
+            $folder = exment_package_path('templates/sales_pack');
+            $importer = new TemplateImporter();
+            $importer->import($importer->getMergeJson(strval(file_get_contents($folder . '/config.json')), ['basePath' => $folder]));
+            System::clearCache();
+        }
+        $soon = now()->addDays(5)->format('Y-m-d');
+        $past = now()->subDays(5)->format('Y-m-d');
+        $rows = [
+            'contracts' => [
+                [ContractApp::TABLE, ['status' => 'active', 'end_date' => $soon, 'notice_period' => 3], ['contract_no', 'title', 'partner']],
+            ],
+            'sales_board' => [
+                [SalesApp::DEAL, ['stage' => SalesApp::OPEN_STAGES[0], 'next_action_date' => $soon], ['deal_name']],
+                [SalesApp::INVOICE, ['status' => SalesApp::UNPAID[0], 'due_date' => $past, 'total' => 100], ['invoice_no', 'subject']],
+            ],
+            'asset_board' => [
+                [AssetApp::ITEM, ['status' => 'in_use', 'warranty_end' => $soon], ['asset_no', 'asset_name', 'location']],
+                [AssetApp::LENDING, ['asset' => AssetApp::ITEM, 'lend_date' => $past, 'due_date' => $past], []],
+            ],
+            'hr_board' => [
+                [HrApp::EMPLOYEE, ['status' => 'active', 'contract_end' => $soon, 'qualification_expiry' => $soon], ['employee_no', 'qualification']],
+                [HrApp::PROCEDURE, ['procedure_type' => 'join', 'status' => 'todo', 'scheduled_date' => $soon], ['person_name']],
+            ],
+            'general_board' => [
+                [GeneralApp::RESOURCE, ['resource_type' => 'room', 'active' => 1], ['resource_name']],
+                [GeneralApp::BOOKING, ['resource' => GeneralApp::RESOURCE, 'start_at' => now()->addDays(2)->format('Y-m-d H:i:s'), 'end_at' => now()->addDays(3)->format('Y-m-d H:i:s')], ['title']],
+                [GeneralApp::FILING, ['filing_type' => 'other', 'status' => 'todo', 'due_date' => $soon], ['filing_name', 'authority']],
+                [GeneralApp::INSPECTION, ['cycle' => 'yearly', 'next_date' => $soon], ['title', 'target', 'vendor']],
+            ],
+        ];
+        $ids = [];
+        $marks = [];
+        // the columns as they were (the index of a column is made and taken away with DDL: not rolled back)
+        $columns = [];
+        try {
+            foreach ($rows as $endpoint => $tables) {
+                foreach ($tables as [$name, $values, $texts]) {
+                    $table = CustomTable::getEloquent($name);
+                    $this->assertInstanceOf(CustomTable::class, $table, $name);
+                    foreach ($texts as $text) {
+                        $column = CustomColumn::getEloquent($text, $table);
+                        $this->assertInstanceOf(CustomColumn::class, $column, $name . '.' . $text);
+                        $columns[$column->id] = $column->options;
+                        foreach (['index_enabled' => '0', 'unique' => '0', 'encrypted' => '1'] as $option => $value) {
+                            $column->setOption($option, $value);
+                        }
+                        $column->save();
+                        // four letters of its own at the end: what a masked value still shows
+                        $marks[$endpoint][$name . '.' . $text] = $last = sprintf('%04d', 7000 + count($marks, COUNT_RECURSIVE));
+                        $values[$text] = 'PPE-HIDDEN-' . $last;
+                    }
+                    System::clearCache();
+                    System::clearRequestSession();
+                    foreach ($values as $key => $value) {
+                        $values[$key] = $ids[$value] ?? $value;
+                    }
+                    $row = CustomTable::getEloquent($name)->getValueModel();
+                    $row->setValue($values);
+                    $row->save();
+                    $ids[$name] = $row->id;
+                }
+            }
+            $this->login(TestDefine::TESTDATA_USER_LOGINID_ADMIN);
+            foreach ($marks as $endpoint => $names) {
+                $response = $this->get(admin_url($endpoint))->assertOk()->assertDontSee('PPE-HIDDEN')->assertDontSee('enc:v1:');
+                foreach ($names as $column => $last) {
+                    $this->assertStringContainsString('****' . $last, strval($response->getContent()), $endpoint . ' ' . $column);
+                }
+            }
+        } finally {
+            foreach ($ids as $name => $id) {
+                DB::table(getDBTableName($name))->where('id', $id)->delete();
+                DB::table('revisions')->where('revisionable_type', $name)->where('revisionable_id', $id)->delete();
+            }
+            foreach ($columns as $id => $options) {
+                $column = CustomColumn::query()->find($id);
+                if ($column instanceof CustomColumn) {
+                    // (an option left out of the array would stay)
+                    foreach (['index_enabled', 'unique', 'encrypted'] as $option) {
+                        $column->setOption($option, $options[$option] ?? '0');
+                    }
+                    $column->save();
+                }
+            }
+            config(['exment.data_encryption_keys' => '']);
+            DataKeys::reset();
+            System::clearCache();
         }
     }
 

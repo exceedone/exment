@@ -225,6 +225,39 @@ class StorageTrashRevisionTest extends ApiTestBase
         }
     }
 
+    /** An encrypted column changed in memory, or another column, and deleted without a save: the whole value, the column encrypted. */
+    public function testAnEncryptedColumnAndAChangeThatIsNotSaved(): void
+    {
+        config(['exment.data_encryption_keys' => 'k1:' . base64_encode(str_repeat('a', 32))]);
+        DataKeys::reset();
+        $columns = array_intersect_key(self::COLUMNS, array_flip(['text', 'int', 'day', 'sel', 'tags'])) + ['secret' => [ColumnType::TEXT, ['encrypted' => '1']]];
+        $expected = [];
+        foreach (self::MODES as $mode) {
+            $table = $this->tableOf($mode, 'trn', $columns);
+            foreach ([['secret' => 'words never saved'], ['text' => 'Beta'], ['secret' => 'words never saved', 'int' => '77'], ['secret' => null]] as $case => $change) {
+                $id = $this->add($table, array_intersect_key($this->values(), $columns) + ['secret' => 'plain words']);
+                $this->row($table, $id)->setValue($change)->delete();
+
+                $revision = $this->trashRevisions($table, $id)->firstOrFail();
+                $text = strval($revision->getAttribute('new_value'));
+                $this->assertStringNotContainsString('words', $text, "$mode, $case: the encrypted column");
+                $values = array_filter(self::sorted($text), fn ($value) => $value !== null);
+                $secret = $change['secret'] ?? (array_key_exists('secret', $change) ? null : 'plain words');
+                if (isset($secret)) {
+                    $this->assertTrue(EncryptedValue::isEncrypted($values['secret'] ?? null), "$mode, $case");
+                    $this->assertSame($secret, EncryptedValue::decrypt($values['secret']), "$mode, $case");
+                } else {
+                    $this->assertArrayNotHasKey('secret', $values, "$mode, $case");
+                }
+                unset($values['secret']);
+                $this->assertSame(['day', 'int', 'sel', 'tags', 'text'], array_keys($values), "$mode, $case: every other column is there");
+                $expected[$case] ??= $values;
+                $this->assertSame($expected[$case], $values, "$mode, $case: as on a JSON table");
+                $this->assertStringNotContainsString('words', strval(json_encode(DB::table(getDBTableName($table))->where('id', $id)->first())), "$mode, $case: the row");
+            }
+        }
+    }
+
     /** A value taken out and not saved before the delete does not come back in the revision. */
     public function testAValueChangedAndNotSaved(): void
     {

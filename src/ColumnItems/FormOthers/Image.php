@@ -31,10 +31,7 @@ class Image extends FormOtherItem
             }
 
             $public_form = $this->isPublicForm() ? array_get($this->options, 'public_form') : null;
-            $url = ExmentFile::getUrl($file, [
-                'asPublicForm' => $this->isPublicForm(),
-                'publicFormKey' => $public_form ? $public_form->uuid : null,
-            ]);
+            $url = ExmentFile::getUrl($file, $public_form ? $public_form->fileUrlOptions() : []);
         }
 
         $imageTag = '<img src="'.esc_html($url).'" class="mw-100 image_html" />';

@@ -363,6 +363,8 @@ class AttachmentCleanup
             }
             $value[$column->column_name] = null;
         }
+        // `value` was read with the encrypted columns as their plain values: written encrypted (ISS00148)
+        $value = \Exceedone\Exment\Services\Encryption\EncryptedColumns::storedValues($record, $value);
         // not save(): no notify, no workflow, the last updater stays
         // hybrid storage (ISS00064): on a converted table the typed column follows the JSON
         $dbTable = $record->getTable();

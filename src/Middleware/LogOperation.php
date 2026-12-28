@@ -120,7 +120,11 @@ class LogOperation extends BaseLogOperation
             return \Exceedone\Exment\Services\LogManagement\LogPrivacy::keysOnly($data);
         }
         $data = \Exceedone\Exment\Services\LogManagement\LogPrivacy::maskSecrets($data);
-        $data = static::maskArrayRecursive($data, static::getHideColumnsByPath($path));
+        $data = static::maskArrayRecursive($data, array_merge(
+            static::getHideColumnsByPath($path),
+            // what is kept encrypted in the row is not written here as plain text (ISS00148)
+            \Exceedone\Exment\Services\Encryption\EncryptedColumns::namesOfRequest($path, $data)
+        ));
 
         // laravel-admin posts the previous page url as "_previous_"; it can contain
         // sensitive path segments (e.g. api_setting/{client_id}/edit). The log view
@@ -209,6 +213,19 @@ class LogOperation extends BaseLogOperation
             // _token), and inside one they may be a user-defined column, like client_secret.
             'line_channel_secret',
             'line_channel_access_token',
+            // the key of the search engine (Meilisearch): the system setting, and the input of its settings page (a
+            // new key; "_new" at the end: not caught by the suffixes of LogPrivacy::maskSecrets). Here and not only in
+            // the config: a site keeps its own config/exment.php
+            'meili_key',
+            'meili_key_new',
+            // the password of the mail server (system setting) and of the database of a plugin: here, whatever the list of
+            // the config has
+            'system_mail_password',
+            'custom_password',
+            // the private key of SAML (a text pasted on the login settings) and the password of the CRUD API of a
+            // plugin (->encpassword)
+            'saml_sp_privatekey',
+            'crud_auth_password',
             // the address of the Teams workflow: whoever has it can post to the chats
             'system_teams_workflow_url',
             'system_teams_workflow_url_new',

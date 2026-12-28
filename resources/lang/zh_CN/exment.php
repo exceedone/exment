@@ -6505,6 +6505,7 @@ IP 地址: :ip
             'help_revisions' => '数据的变更历史会保留。其中的文件将显示为“（已删除）”。',
             'help_trash' => '已删除数据（回收站中）的文件也包括在内。',
             'help_not_touched' => '富文本中的图片和评论不会被删除。',
+            'warning_copied' => '此表有复制文件列的复制设置。用以前版本复制的数据可能与原数据使用同一个文件：删除文件列和图片列的文件后，复制的数据也无法打开这些文件。',
             'kinds' => '删除对象',
             'kind' => [
                 'document' => '数据的附件（包括旧版本）',
@@ -10047,7 +10048,9 @@ ${document_summary}
         'review_header' => '可以撤销或停止其工作的人',
         'message_manage_needed' => '要选择 AI 工作者作为处理人，需要“BYO AI：管理 AI 工作者”权限。',
         'warning_wider' => 'AI 的用户可以读取可代为操作的人无法读取的表：:tables。AI 只读取 AI 的用户和执行工作的人都能读取的数据。如无必要，请缩小 AI 用户的权限。',
+        'not_readable_table' => '您无法读取该表或列，因此不能选择：:value',
         'run' => [
+            'values_hidden' => '未显示：您无法读取这一行',
             'header' => 'BYO AI：AI 的工作',
             'description' => 'AI 代理的工作列表：请求人、执行人、使用的 AI、状态和写入的列。值中的电话号码、邮箱地址等会被遮盖显示。',
             'box' => 'BYO AI：AI 的建议',

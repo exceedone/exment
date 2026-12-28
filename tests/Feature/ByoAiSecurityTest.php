@@ -527,6 +527,7 @@ class ByoAiSecurityTest extends FeatureTestBase
         $response = $this->get(admin_url('ai_usage/records.csv') . '?from=2027-04-01&to=2027-04-30');
         $response->assertOk();
         $this->assertStringStartsWith('text/csv', strval($response->headers->get('Content-Type')));
+        $this->assertStringContainsString('no-store', strval($response->headers->get('Cache-Control')), 'not kept by a browser or a proxy');
         $csv = strval($response->streamedContent());
         $lines = array_values(array_filter(preg_split('/\r\n|\n/', $csv) ?: []));
         $this->assertCount(4, $lines);

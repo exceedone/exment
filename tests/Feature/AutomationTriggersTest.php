@@ -320,6 +320,25 @@ class AutomationTriggersTest extends FeatureTestBase
         $this->post($url($flow->id))->assertNotFound();
     }
 
+    /** Who cannot edit the row: no button, and pressing it is not found; nothing runs. */
+    public function testWhoCannotEditTheRowCannotPressTheButton(): void
+    {
+        $flow = $this->flowOf(['type' => 'button', 'table' => TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, 'label' => 'Mark it']);
+        $record = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL)->getValueModel();
+        $record->setValue(['text' => 'button ' . uniqid(), 'index_text' => 'before']);
+        $record->saveOrFail();
+
+        $this->login(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $record = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL)->getValueModel($record->id);
+        $this->assertNotNull($record, 'the person reads the row');
+        $this->assertNotSame(true, $record->enableEdit(true), 'the person cannot edit the row');
+
+        $url = admin_urls('data', TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL, $record->id, 'automation', $flow->id);
+        $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])->post($url)->assertNotFound();
+        $this->assertCount(0, $this->runs($flow), 'nothing ran');
+        $this->assertSame('before', CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL)->getValueModel($record->id)?->getValue('index_text'));
+    }
+
     public function testManyFlowsOfOneSaveStopAtTheRuns(): void
     {
         // 25 flows on "created", each making a record of another table: one save runs 20 of them,

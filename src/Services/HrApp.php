@@ -109,7 +109,7 @@ class HrApp
                             $due[] = static::row($person, [
                                 'date' => $date, 'kind' => $column, 'late' => $date->lessThan($today),
                                 'name' => static::name($person), 'department' => $department,
-                                'detail' => $column === 'qualification_expiry' ? strval($person->getValue('qualification')) : $type,
+                                'detail' => $column === 'qualification_expiry' ? strval($person->getValue('qualification', true)) : $type,
                             ]);
                         }
                     }
@@ -139,7 +139,7 @@ class HrApp
                 if (!isset($date) || $date->greaterThan($today->copy()->addDays(static::PLAN_DAYS))) {
                     continue;
                 }
-                $person = strval($procedure->getValue('person_name'));
+                $person = strval($procedure->getValue('person_name', true));
                 $plans[] = static::row($procedure, [
                     'date' => $date, 'late' => $date->lessThan($today),
                     'type' => strval($procedure->getValue('procedure_type')),
@@ -164,7 +164,7 @@ class HrApp
     protected static function name(CustomValue $person): string
     {
         $name = strval($person->getValue('user', true));
-        return $name !== '' ? $name : strval($person->getValue('employee_no'));
+        return $name !== '' ? $name : strval($person->getValue('employee_no', true));
     }
 
     /**

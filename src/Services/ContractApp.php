@@ -80,9 +80,9 @@ class ContractApp
             $notice = intval($value->getValue('notice_period'));
             $rows[] = [
                 'id' => intval($value->id),
-                'contract_no' => strval($value->getValue('contract_no')),
-                'title' => strval($value->getValue('title')),
-                'partner' => strval($value->getValue('partner')),
+                'contract_no' => strval($value->getValue('contract_no', true)),
+                'title' => strval($value->getValue('title', true)),
+                'partner' => strval($value->getValue('partner', true)),
                 'type' => strval($value->getValue('contract_type')),
                 'type_text' => strval($value->getValue('contract_type', true)),
                 'status_text' => strval($value->getValue('status', true)),

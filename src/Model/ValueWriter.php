@@ -128,6 +128,8 @@ final class ValueWriter
      */
     public static function projectStatement(CustomValue $model, array $attributes, bool $insert): array
     {
+        // the encrypted columns are written encrypted by every save, one without events too (ISS00148)
+        $attributes = \Exceedone\Exment\Services\Encryption\EncryptedColumns::encryptStatement($model, $attributes);
         $context = $model->storageWriteContext();
         if ($context === null) {
             return $attributes;

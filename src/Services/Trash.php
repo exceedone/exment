@@ -254,9 +254,20 @@ class Trash
      */
     public static function forceDelete(array $items): ?string
     {
-        return static::run($items, function (CustomTable $table, CustomValue $value) {
-            $value->forceDelete();
-            return null;
+        $values = (function () use ($items) {
+            foreach ($items as [$table, $id]) {
+                $value = $table->getValueModel($id, true);
+                if ($value instanceof CustomValue) {
+                    yield $value;
+                }
+            }
+        })();
+        // who shows the files of the records is looked for before the transaction
+        return SharedFiles::ahead($values, function () use ($items) {
+            return static::run($items, function (CustomTable $table, CustomValue $value) {
+                $value->forceDelete();
+                return null;
+            });
         });
     }
 

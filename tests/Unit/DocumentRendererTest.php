@@ -127,10 +127,11 @@ class DocumentRendererTest extends UnitTestBase
 
     /**
      * @param array<int, DocumentRecord>|null $lines
+     * @param array<string, mixed> $fields
      */
-    protected function quoteRecord(?array $lines = null): DocumentRecord
+    protected function quoteRecord(?array $lines = null, array $fields = []): DocumentRecord
     {
-        return $this->record([
+        return $this->record($fields + [
             'quote_title' => 'ご提案 <tcpdf method="AddPage" />',
             'quote_date' => '2026-11-29',
             'valid_until' => ['2026-12-31', '2026-12-31 00:00:00'],
@@ -304,6 +305,22 @@ class DocumentRendererTest extends UnitTestBase
         $this->assertStringContainsString(exmtrans('document_layout.pdf.amount_included'), $html);
         $this->assertStringContainsString('<td width="30%" align="center">10%</td><td width="40%" align="right">¥1,100</td><td width="30%" align="right">¥100</td>', $html);
         $this->assertStringContainsString('>¥1,100</td>', $html);
+
+        // the layout does not say it: as the record (price_mode, by which its totals are saved); the word of the layout first
+        foreach ([
+            [[], 'inclusive', 'amount_included', '¥100', '¥1,100'],
+            [[], 'exclusive', 'amount_excluded', '¥110', '¥1,210'],
+            [[], '', 'amount_excluded', '¥110', '¥1,210'],
+            [['price_mode' => 'exclusive'], 'inclusive', 'amount_excluded', '¥110', '¥1,210'],
+            [['price_mode' => 'inclusive'], 'exclusive', 'amount_included', '¥100', '¥1,100'],
+        ] as [$layout, $record, $word, $tax, $total]) {
+            $definition = $this->quote();
+            $definition['blocks'][4] = $layout + $definition['blocks'][4];
+            $html = DocumentRenderer::html($definition, $this->context($this->quoteRecord($lines, ['price_mode' => $record])));
+            $this->assertStringContainsString(exmtrans('document_layout.pdf.' . $word), $html);
+            $this->assertStringContainsString('<td width="30%" align="center">10%</td><td width="40%" align="right">¥1,100</td><td width="30%" align="right">' . $tax . '</td>', $html);
+            $this->assertStringContainsString('font-size:14pt;font-weight:bold;">' . $total . '</td>', $html);
+        }
 
         // a line the tax cannot read
         $lines = [$this->record(['amount' => '12.5', 'tax_rate' => 10, 'order' => 1, 'item_name' => 'x', 'quantity' => 1, 'unit_price' => 1])];

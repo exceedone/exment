@@ -12,7 +12,6 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\ValueBulkWriter;
 use Exceedone\Exment\Services\Dashboard\ColumnOptions;
-use Exceedone\Exment\Services\Encryption\ColumnConverter;
 use Exceedone\Exment\Services\Encryption\DataKeyCheck;
 use Exceedone\Exment\Services\Encryption\DataKeys;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
@@ -358,7 +357,7 @@ class StorageShadowlessReadersTest extends ApiTestBase
             $model->setValue(['secret' => 'Yamada Taro', 'plain' => 'x'])->save();
             $cleanedId = (int)$model->id;
             // the revisions hold the encrypted value too: without them, only the typed column has it
-            DB::table('revisions')->where('revisionable_type', ColumnConverter::morphClass($cleaned))->delete();
+            DB::table('revisions')->where('revisionable_type', strval($cleaned->table_name))->delete();
             $this->assertSame(['k1'], DataKeyCheck::usedIds(), 'the id of the key in the typed column');
 
             $physical = $this->physicalTable('hyb_sre_p', $columns);

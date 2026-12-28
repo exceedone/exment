@@ -3,6 +3,9 @@
 namespace Exceedone\Exment\Console;
 
 use Illuminate\Console\Command;
+use Exceedone\Exment\Services\Encryption\ColumnConverter;
+use Exceedone\Exment\Services\Encryption\DataKeys;
+use Exceedone\Exment\Services\Encryption\PlainValues;
 use Exceedone\Exment\Services\Installer\ComposerJsonUpgrade;
 use Exceedone\Exment\Services\Installer\SkeletonMigrationReconciler;
 use Exceedone\Exment\Services\Update\SiteUpgrade;
@@ -258,7 +261,77 @@ class UpdateCommand extends Command
 
         $this->restoreConfigCache($configCached);
 
+        // the last step: the site is updated already, whatever happens here
+        $this->encryptPlainValues();
+
         return 0;
+    }
+
+    /** @var int the seconds the update takes at the most for the plain values (looking and encrypting) */
+    protected const PLAIN_VALUES_SECONDS = 60;
+
+    /**
+     * An update asked for on a screen, or by a script with a time limit, is not cut off in the middle: less than what is left of it.
+     */
+    protected function secondsForPlainValues(): float
+    {
+        $limit = intval(ini_get('max_execution_time'));
+        if ($limit <= 0) {
+            return static::PLAIN_VALUES_SECONDS;
+        }
+        $used = microtime(true) - floatval($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true));
+        return max(0.0, min(static::PLAIN_VALUES_SECONDS, $limit - $used - 10));
+    }
+
+    /**
+     * The values of the encrypted columns that are not in the encrypted form yet are converted (PlainValues): one line when
+     * there were some, nothing on a site without them. The archives and the logs are not changed here. Never the end of
+     * the update: what is left is told, with the command.
+     */
+    public function encryptPlainValues(): void
+    {
+        if (!boolval(config('exment.update_encrypts_plain_values', true))) {
+            return;
+        }
+        $byHand = 'php artisan exment:encrypt-column --all';
+        try {
+            if (count(PlainValues::tables()) === 0) {
+                return;
+            }
+            DataKeys::reset();
+            $until = microtime(true) + $this->secondsForPlainValues();
+            $start = $position = PlainValues::position();
+            $tooLong = $more = [];
+            $found = PlainValues::run(null, null, true, $until, $position, $tooLong);
+            if ($start !== null && $position === null) {
+                // from the beginning too: rows before that place may have to be converted again (another version was in use for a while)
+                foreach (PlainValues::run(null, null, true, $until, $position, $more) as $name => $count) {
+                    $found[$name] = ['rows' => ($found[$name]['rows'] ?? 0) + $count['rows'], 'revisions' => ($found[$name]['revisions'] ?? 0) + $count['revisions']];
+                }
+            }
+            PlainValues::keepPosition($position);
+            foreach (array_keys($tooLong + $more) as $name) {
+                // every update tells them: they are looked at again, and never stop it
+                $line = 'Encrypted columns: ' . ColumnConverter::tooLongLine($name, array_values(array_unique(array_merge($tooLong[$name] ?? [], $more[$name] ?? []))));
+                $this->warn($line);
+                \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+            }
+            if (count($found) > 0) {
+                $counts = array_map(fn ($name, $count) => "{$name}: {$count['rows']} rows, {$count['revisions']} in the history", array_keys($found), $found);
+                $line = 'Encrypted columns: values that were not encrypted yet are encrypted now (' . implode('; ', $counts) . ')';
+                $this->info($line);
+                \Illuminate\Support\Facades\Log::info('exment:update ' . $line);
+            }
+            if ($position !== null) {
+                $line = "Encrypted columns: not all rows were looked at, to keep the update short. Run \"{$byHand}\" (or the next update goes on where this one stopped).";
+                $this->warn($line);
+                \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+            }
+        } catch (\Throwable $e) {
+            $line = "The encrypted columns were not repaired: {$e->getMessage()} Later: \"{$byHand}\".";
+            $this->warn($line);
+            \Illuminate\Support\Facades\Log::warning('exment:update ' . $line);
+        }
     }
 
     /**

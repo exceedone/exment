@@ -140,7 +140,7 @@ class DocumentDeliveries
         $html = !isMatchString(System::system_mail_body_type(), \Exceedone\Exment\Enums\MailBodyType::PLAIN);
         $sender = MailSender::make(MailKeyName::DOCUMENT_DELIVERY, $delivery->to_email)
             ->subject($delivery->subject)
-            ->prms(static::mailParameters($delivery, $token, $html))
+            ->prms($html ? static::htmlParameters(static::mailParameters($delivery, $token, true)) : static::mailParameters($delivery, $token, false))
             // the link is a key: not kept in the history of the mails
             ->disableHistoryBody();
         if (count((array)$delivery->cc) > 0) {
@@ -199,6 +199,23 @@ class DocumentDeliveries
             'document_summary' => static::summaryText($delivery, $html),
             'document_expires' => $text($delivery->expires_at->format('Y-m-d')),
         ];
+    }
+
+    /**
+     * The parameters of an HTML mail (mailParameters()) marked as HTML: they are escaped already.
+     *
+     * @param array<string, string> $prms
+     * @return array<string, string|\Illuminate\Support\HtmlString>
+     */
+    protected static function htmlParameters(array $prms): array
+    {
+        foreach ($prms as $key => $value) {
+            // the name of the sender of the mail is a text
+            if ($key !== 'document_from_name') {
+                $prms[$key] = new \Illuminate\Support\HtmlString($value);
+            }
+        }
+        return $prms;
     }
 
     /**
