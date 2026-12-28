@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\PublicForm;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Form\Builder;
 use ExmentAdminCore\Admin\Form\Footer;
@@ -28,6 +29,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class PublicFormSettingsCoverageTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     /**
      * @var string|null file stored on the upload disk by a test
@@ -37,6 +39,7 @@ class PublicFormSettingsCoverageTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->runAfterCommit();
         $this->initAllTest();
         $this->be(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
     }

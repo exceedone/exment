@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Services\BackupRestore;
 
+use Exceedone\Exment\Database\MySqlConnection;
 use Exceedone\Exment\Enums\BackupTarget;
 use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\Installer\EnvTrait;
@@ -83,6 +84,12 @@ class Restore
 
             // unzip backup file
             $this->unzipFile($file, $tmp);
+
+            // before anything is changed: whether the data of the tables can be loaded
+            $connection = \DB::connection();
+            if ($connection instanceof MySqlConnection) {
+                $connection->checkLocalInfile($this->diskService->tmpDiskItem()->dirFullPath());
+            }
 
             $result = 0;
 

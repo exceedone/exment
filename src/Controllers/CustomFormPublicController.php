@@ -696,6 +696,7 @@ class CustomFormPublicController extends AdminControllerTableBase
 
         /** @var PublicForm $model */
         $model = $form->getModelByInputs(null, $original_public_form);
+        $model->isPreview = true;
 
         // Now, cannot set header logo by getModelByInputs.
         if ($original_public_form) {

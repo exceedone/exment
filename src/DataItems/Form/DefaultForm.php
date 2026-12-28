@@ -535,11 +535,14 @@ EOT;
                     }
                     $item->setFormColumnOptions($form_column);
                     // a public form with "use URL values as defaults": the values of the URL,
-                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery)
+                    // which the form keeps in the address it sends to (PublicForm::getDefaultQuery),
+                    // as the page showed them
                     if ($this->enableDefaultQuery) {
-                        $item->options(['enable_default_query' => true]);
+                        $this->setColumnItemOption($item, $custom_form_block->custom_form_columns);
+                        $value = $item->getDefaultValueShown($form_column);
+                    } else {
+                        $value = $item->getDefaultValue();
                     }
-                    $value = $item->getDefaultValue();
 
                     // a copy: the value of the record it was made from (the default when that is
                     // empty, as the form shows it)
@@ -558,6 +561,75 @@ EOT;
             // record copied. A new record has none
             $start = $model->exists ? $model->value : ($start ?? $this->readOnlyStartValues());
             $input = $this->readOnlyCalcValues($model, $input, $calc_columns, is_array($start) ? $start : []);
+        }
+        return $this->keepReadOnlyChildValues($model, $input);
+    }
+
+    /**
+     * The rows of a child table (1:n) in the form: a column the block shows as read-only keeps the
+     * value the row has, and for a file or an image nothing sent is used. Left as sent:
+     * - the other columns of a new row (no id, or not a row of this record);
+     * - a column filled by the data linkage and a column with a calc formula: the page works
+     *   them out.
+     *
+     * @param \Illuminate\Database\Eloquent\Model $model the record of the form
+     * @param array<mixed> $input
+     * @return array<mixed>
+     */
+    protected function keepReadOnlyChildValues($model, array $input): array
+    {
+        foreach ($this->custom_form->custom_form_blocks as $custom_form_block) {
+            if (!isMatchString($custom_form_block->form_block_type, FormBlockType::ONE_TO_MANY) || !$custom_form_block->available) {
+                continue;
+            }
+            list($custom_relation, $relation_name) = $custom_form_block->getRelationInfo();
+            $rows = $custom_relation && is_string($relation_name) ? array_get($input, $relation_name) : null;
+            if (!is_array($rows) || !method_exists($model, $relation_name)) {
+                continue;
+            }
+
+            $names = [];
+            $files = [];
+            foreach ($custom_form_block->custom_form_columns as $form_column) {
+                $options = $form_column->options ?? [];
+                if ($form_column->form_column_type != FormColumnType::COLUMN
+                    || (!array_boolval($options, 'read_only') && array_get($options, 'field_showing_type') != 'read_only')
+                    || (array_key_value_exists('changedata_target_column_id', $options) && array_key_value_exists('changedata_column_id', $options))) {
+                    continue;
+                }
+                $column = CustomColumn::getEloquent($form_column->form_column_target_id);
+                if (!isset($column) || CalcEvaluator::hasFormula($column)) {
+                    continue;
+                }
+                if (ColumnType::isAttachment($column->column_type)) {
+                    $files[] = $column->column_name;
+                } else {
+                    $names[] = $column->column_name;
+                }
+            }
+            if (count($names) === 0 && count($files) === 0) {
+                continue;
+            }
+
+            foreach ($rows as $key => $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+                // the file the row has stays as it is
+                foreach ($files as $name) {
+                    array_forget($row, 'value.' . $name);
+                }
+                $id = array_get($row, 'id');
+                if ($model->exists && count($names) > 0 && (is_int($id) || (is_string($id) && $id !== ''))) {
+                    // a row of this record only
+                    $child = $model->$relation_name()->find($id);
+                    foreach (isset($child) ? $names : [] as $name) {
+                        array_set($row, 'value.' . $name, array_get($child->value, $name));
+                    }
+                }
+                $rows[$key] = $row;
+            }
+            $input[$relation_name] = $rows;
         }
         return $input;
     }

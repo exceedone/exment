@@ -933,7 +933,7 @@ abstract class CustomValue extends ModelBase
 
                 foreach (toArray($values) as $value) {
                     $file = File::getData($value);
-                    if (!$file) {
+                    if (!$file || \Exceedone\Exment\Services\SharedFiles::keep($file, $value, $this->custom_table, $this->id)) {
                         continue;
                     }
                     File::deleteFileInfo($file);
@@ -1075,7 +1075,15 @@ abstract class CustomValue extends ModelBase
             }
             $this->setValidationDestroy(true);
         }
-        parent::delete();
+
+        $delete = function () {
+            parent::delete();
+        };
+        // for good: the record and what goes with it, all or nothing
+        $deleteForce = $this->isForceDeleting() || boolval(config('exment.delete_force_custom_value', false));
+        $deleteForce
+            ? \Exceedone\Exment\Services\SharedFiles::ahead([$this], fn () => \ExmentDB::transaction($delete))
+            : $delete();
     }
 
     /**
