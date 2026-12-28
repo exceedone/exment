@@ -1687,6 +1687,21 @@ class ApiDataController extends AdminControllerTableBase
     // @phpstan-ignore-next-line
     protected function saveFile($custom_table, $files, &$value, $originalValue)
     {
+        // all the files of the record first: when the storage does not take one, the others are of no record
+        $stored = [];
+        try {
+            foreach ($files as $column_name => $fileInfos) {
+                foreach (is_vector($fileInfos) ? $fileInfos : [$fileInfos] as $i => $fileInfo) {
+                    $stored[$column_name][$i] = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
+                }
+            }
+        } catch (\Exceedone\Exment\Exceptions\FileNotStoredException $ex) {
+            foreach (array_merge(...array_values(array_map('array_values', $stored))) as $file) {
+                rescue(fn () => File::deleteFileInfo($file));
+            }
+            throw $ex;
+        }
+
         foreach ($files as $column_name => $fileInfos) {
             $result = [];
 
@@ -1694,10 +1709,9 @@ class ApiDataController extends AdminControllerTableBase
                 $fileInfos = [$fileInfos];
             }
 
-            foreach ($fileInfos as $fileInfo) {
+            foreach ($fileInfos as $i => $fileInfo) {
                 $custom_column = array_get($fileInfo, 'custom_column');
-                // save filename
-                $file = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
+                $file = $stored[$column_name][$i];
 
                 \Exceedone\Exment\Services\UploadCleanup::watch($file);
 
