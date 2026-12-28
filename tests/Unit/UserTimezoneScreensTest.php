@@ -19,6 +19,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\UserTimezone;
 use Exceedone\Exment\Services\Workflow\WorkflowTaskService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Facade;
@@ -32,6 +33,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  */
 class UserTimezoneScreensTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     protected const SITE_TZ = 'Asia/Tokyo';
@@ -370,8 +372,7 @@ class UserTimezoneScreensTest extends UnitTestBase
      */
     protected function storedValue(CustomTable $table, int $id, string $column_name)
     {
-        $value = \DB::table(getDBTableName($table))->where('id', $id)->value('value');
-        return array_get(json_decode(strval($value), true) ?? [], $column_name);
+        return array_get($this->storedValues($table, $id), $column_name);
     }
 
     /**

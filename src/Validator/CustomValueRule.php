@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Validator;
 use Illuminate\Contracts\Validation\Rule;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
+use Exceedone\Exment\Services\Storage\ReferenceId;
 
 /**
  * CustomValueRule.
@@ -48,7 +49,8 @@ class CustomValueRule implements Rule
             return true;
         }
 
-        $value = array_unique(array_filter(stringToArray($value)));
+        // an id in another form ("1.0") is that id
+        $value = array_unique(array_map(fn ($id) => ReferenceId::of($id) ?? $id, array_filter(stringToArray($value))));
 
         // check custom table's data
         if (!$this->hasData($value)) {

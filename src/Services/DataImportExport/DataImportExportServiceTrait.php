@@ -398,12 +398,26 @@ trait DataImportExportServiceTrait
 
         // filter data
         $datalist = $this->importAction->filterDatalist($datalist);
+        if (!is_null($error = $formatObj->notDateError($datalist))) {
+            return [
+                'result' => false,
+                'toastr' => exmtrans('common.message.import_error'),
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $error]],
+            ];
+        }
 
         if (count($datalist) == 0 || (count($datalist) == 1 && array_has($datalist, Define::SETTING_SHEET_NAME))) {
             return [
                 'result' => false,
                 'toastr' => exmtrans('common.message.import_error'),
                 'errors' => ['import_error_message' => ['type' => 'input', 'message' => exmtrans('error.failure_import_file')]],
+            ];
+        }
+        if (!is_null($error = $this->emptyTitlesError($datalist))) {
+            return [
+                'result' => false,
+                'toastr' => exmtrans('common.message.import_error'),
+                'errors' => ['import_error_message' => ['type' => 'input', 'message' => $error]],
             ];
         }
 
@@ -416,6 +430,25 @@ trait DataImportExportServiceTrait
         return $response;
     }
 
+
+    /**
+     * The error of a file whose row of titles, the one after the names of the columns, is empty: the first record would be
+     * taken for the titles, or the titles further down for a record. The readers give that row also when it has no value.
+     * A file without any record is imported as before (there is nothing to import).
+     *
+     * @param array<string, mixed> $datalist sheet or file => rows
+     * @return string|null
+     */
+    protected function emptyTitlesError(array $datalist): ?string
+    {
+        $errors = [];
+        foreach ($datalist as $name => $rows) {
+            if (is_array($rows) && count($rows) > 2 && count(array_filter($rows[1], fn ($value) => !is_nullorempty($value))) === 0) {
+                $errors[] = "$name: " . exmtrans('error.import_titles_empty');
+            }
+        }
+        return count($errors) > 0 ? implode("\r\n", $errors) : null;
+    }
 
     /**
      * @param string $file_path
@@ -441,6 +474,12 @@ trait DataImportExportServiceTrait
         $datalist = $formatObj->getDataTable($file_path, $options);
         // filter data
         $datalist = $this->importAction->filterDatalist($datalist);
+        if (!is_null($error = $formatObj->notDateError($datalist))) {
+            $command->error($error);
+            return [
+                'result' => false,
+            ];
+        }
 
         if (count($datalist) == 0) {
             $command->error(exmtrans('error.failure_import_file'));
@@ -454,6 +493,13 @@ trait DataImportExportServiceTrait
         $settingFile = array_get($options, 'setting_file');
         if (is_string($settingFile) && $settingFile !== '' && !array_key_exists(Define::SETTING_SHEET_NAME, $datalist)) {
             $datalist[Define::SETTING_SHEET_NAME] = $this->readSettingFile($settingFile);
+        }
+
+        if (!is_null($error = $this->emptyTitlesError($datalist))) {
+            $command->error($error);
+            return [
+                'result' => false,
+            ];
         }
 
         $result = $this->importAction->importChunk($datalist, $options);

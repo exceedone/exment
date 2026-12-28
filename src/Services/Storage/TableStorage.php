@@ -243,11 +243,34 @@ final class TableStorage
         // the first step (its typed columns are made) does not count the generation up, and a write has to take the lock from
         // then on (StorageWriteGate::skipsGate)
         $prepared = $seen->generation() === $known && !$seen->isJson() && ($table->getAttribute('storage_state') ?? StorageState::JSON) === StorageState::JSON;
-        if ($seen->generation() <= $known && !$prepared) {
+        if ($seen->generation() <= $known && !$prepared && !static::isCopyBack($table, $seen)) {
             return false;
         }
         static::learn($table, $seen);
         return true;
+    }
+
+    /**
+     * The end of the way back (rehydrating -> physical_read) does not count the generation up either. A generation never goes
+     * from physical_read to rehydrating, so an answer that comes late changes nothing.
+     */
+    private static function isCopyBack(CustomTable $table, self $seen): bool
+    {
+        return $seen->generation() === (int)($table->getAttribute('storage_generation') ?? 0) && $seen->mode() === StorageMode::PHYSICAL
+            && $seen->state() === StorageState::PHYSICAL_READ && $table->getAttribute('storage_state') === StorageState::REHYDRATING;
+    }
+
+    /**
+     * This process changed the state of a table: known at once, so that a query made after it is not taken for one of before.
+     * Not in a transaction, which may be rolled back.
+     */
+    public static function changedHere(CustomTable $table, self $storage): void
+    {
+        if (DB::transactionLevel() > 0) {
+            return;
+        }
+        self::$seen[$storage->tableId()] = $storage;
+        static::takeSeen($table);
     }
 
     /**
@@ -348,6 +371,13 @@ final class TableStorage
         if ($row !== null) {
             static::saw($row);
             static::assertRowsOfNow($table, self::$seen[(int)$table->id]);
+            if (DB::transactionLevel() > 0 && static::isCopyBack($table, self::$seen[(int)$table->id])) {
+                // the rows this transaction sees may be the ones of before the copy was written back
+                $own = DB::table('custom_tables')->useWritePdo()->where('id', $table->id)->first(['id', 'storage_mode', 'storage_state', 'storage_generation']);
+                if ($own !== null) {
+                    static::saw($own);
+                }
+            }
         }
         return static::takeSeen($table);
     }

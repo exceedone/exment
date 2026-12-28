@@ -214,6 +214,18 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->assertFalse($more['plan']['columns'][0]['indexed']);
     }
 
+    /** The search index of a column: its index column made from the JSON, or the index of its typed column on a table without the copy */
+    private function assertHasSearchIndex(CustomColumn $column): void
+    {
+        $table = CustomTable::getEloquent($column->custom_table_id);
+        $this->assertInstanceOf(CustomTable::class, $table);
+        if (\Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table)) {
+            $this->assertTrue(\Exceedone\Exment\Services\SchemaColumns::leadsIndex(getDBTableName($table), \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($column)), $column->column_name);
+            return;
+        }
+        $this->assertTrue(\Schema::hasColumn(getDBTableName($table), $column->getIndexColumnName()), $column->column_name);
+    }
+
     public function testAColumnThatPointsToATable(): void
     {
         $key = $this->adminKey();
@@ -226,11 +238,11 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         // a column of a select type has a search index (its virtual column), and a text column
         // too, to be found by words
         $this->assertTrue(boolval($column->getOption('index_enabled')));
-        $this->assertTrue(\Schema::hasColumn(getDBTableName($column->custom_table_id), $column->getIndexColumnName()));
+        $this->assertHasSearchIndex($column);
         $city = CustomColumn::getEloquent('city', $site);
         $this->assertTrue(boolval($city->getOption('index_enabled')));
         $this->assertTrue(boolval($city->getOption('freeword_search')));
-        $this->assertTrue(\Schema::hasColumn(getDBTableName($site), $city->getIndexColumnName()));
+        $this->assertHasSearchIndex($city);
         // get_table says the table it points to
         $columns = array_column($this->data($this->tool($key, 'get_table', ['table' => static::CHECK]))['columns'], null, 'column');
         $this->assertSame(static::SITE, $columns['checked_site']['target_table']);

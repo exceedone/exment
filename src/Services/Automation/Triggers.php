@@ -230,6 +230,8 @@ class Triggers
                 try {
                     $results[] = Automations::run($flow, $context(), Destinations::all());
                 } catch (\Throwable $ex) {
+                    // rolled back by the database: the record is gone too
+                    \Exceedone\Exment\Exceptions\TransactionRolledBackException::throwIfRolledBack();
                     \Log::warning('[Exment] automation ' . $flow->key() . ': ' . $ex->getMessage());
                 }
             }

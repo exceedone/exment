@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Model;
 
+use Exceedone\Exment\Database\Query\WideCharacters;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\SearchType;
 use Exceedone\Exment\Enums\RelationType;
@@ -73,6 +74,14 @@ class RelationTable
 
     // @phpstan-ignore-next-line
     public $subQueryCallbacks = [];
+
+    /**
+     * For a reference that takes several records: what the sub query has (subQueryCallbacks), put together for each record
+     * referred to - the sums and counts added, the smallest and the largest kept (setPerTarget()).
+     *
+     * @var array<int, \Closure>
+     */
+    public $perTargetCallbacks = [];
 
 
 
@@ -609,7 +618,7 @@ class RelationTable
                 if (\is_nullorempty($custom_column) && !\is_nullorempty($parent_table)) {
                     $custom_column = $parent_table->getSelectTableColumns($child_table)->first();
                 }
-                return $this->setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, $leftJoin);
+                return $this->setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, $leftJoin, boolval(array_get($params, 'perTarget')));
         }
 
         return $query;
@@ -636,6 +645,7 @@ class RelationTable
 
         // Append join query.
         $joinName = $leftJoin ? 'leftJoin' : 'join';
+        WideCharacters::joined($this->tableUniqueName, $parent_table_name);
         $query->{$joinName}("$parent_table_name AS {$this->tableUniqueName}", "{$this->tableUniqueName}.id", "=", "$child_table_name.parent_id");
 
         return $query;
@@ -668,6 +678,7 @@ class RelationTable
 
         // Append join query.
         $joinName = $leftJoin ? 'leftJoin' : 'join';
+        WideCharacters::joined($this->tableUniqueName, $parent_table_name);
         $query->{$joinName}($relation_name, "$child_table_name.id", "=", "$relation_name.child_id")
             ->{$joinName}("$parent_table_name AS {$this->tableUniqueName}", function($join) use($relation_name) {
                 $join->on("{$this->tableUniqueName}.id", "=", "$relation_name.parent_id")
@@ -710,13 +721,14 @@ class RelationTable
         // reference ('abc'); TRY_CAST makes it NULL = no match. A typed physical column needs no cast.
         $tryCast = \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv'
             && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null;
+        WideCharacters::joined($unique_table_name, $parent_table_name);
         $query->{$joinName}("$parent_table_name AS $unique_table_name", function ($join) use ($custom_item, $child_table_name, $unique_table_name, $query_key, $tryCast) {
             // If multiple, join as array string
             if ($custom_item->isMultipleEnabled()) {
                 $join->whereInArrayColumn("$unique_table_name.id", "$child_table_name.$query_key");
             } elseif ($tryCast) {
                 $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$child_table_name.$query_key") . ' AS bigint)');
+                $join->whereRaw($grammar->wrap("$unique_table_name.id") . ' = ' . static::sqlServerId($grammar->wrap("$child_table_name.$query_key")));
             } else {
                 $join->whereColumn("$unique_table_name.id", "=", "$child_table_name.$query_key");
             }
@@ -726,6 +738,31 @@ class RelationTable
         return $query;
     }
 
+
+    /**
+     * SQL Server: the id in the text of a reference. "1.0" is 1, as MySQL compares it; what is no whole number ("1.5", "abc")
+     * is NULL = no match, not an error.
+     *
+     * @param string $expression the column, quoted
+     * @return string
+     */
+    protected static function sqlServerId(string $expression): string
+    {
+        $number = "TRY_CAST($expression AS decimal(38,18))";
+        return "COALESCE(TRY_CAST($expression AS bigint), CASE WHEN $number = FLOOR($number) THEN TRY_CAST($number AS bigint) END)";
+    }
+
+    /**
+     * The number in the text of a reference to one record, as the database compares that text with an id: "02" and "2.0" are 2,
+     * "1.5" is no id. On MySQL and MariaDB a text ("abc") is 0, which no record has.
+     *
+     * @param string $expression the column, quoted
+     * @return string
+     */
+    protected static function referenceNumber(string $expression): string
+    {
+        return \Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv' ? static::sqlServerId($expression) : "($expression + 0)";
+    }
 
     /**
      * Set summary child join for 1:n relation. join sub query.
@@ -858,11 +895,14 @@ class RelationTable
      * @param \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query
      * @param CustomTable $parent_table
      * @param CustomColumn $custom_column select_table's column in $query's table
+     * @param bool $perTarget a column that takes several records: one row for each record referred to, made with
+     *     perTargetCallbacks (a summary view). Without it a row for each different list, as the callers with
+     *     subQueryCallbacks only expect it: they put the rows together themselves
      * @return mixed
      */
 
     // @phpstan-ignore-next-line
-    public function setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, bool $leftJoin = false)
+    public function setSummaryChildJoinSelectTable($query, $parent_table, $custom_column, bool $leftJoin = false, bool $perTarget = false)
     {
         if (is_nullorempty($parent_table) || is_nullorempty($custom_column)) {
             return;
@@ -886,9 +926,14 @@ class RelationTable
             ? "{$this->tableUniqueName}.$query_key"
             : "{$this->tableUniqueName}.$query_key as $sub_key";
 
+        // The text of a reference (JSON, index column): the children are grouped by the id it means. Grouped by the text, a
+        // record referred to as "2" and as "02" or "2.0" would be joined twice, and its own numbers counted twice.
+        $byNumber = !$custom_item->isMultipleEnabled()
+            && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null;
+
         // Append join query.
         $joinName = $leftJoin ? 'leftJoinSub' : 'joinSub';
-        $query->{$joinName}(function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item) {
+        $children = function ($subQuery) use ($child_table_name, $query_key, $selectKey, $sub_key, $custom_item, $byNumber) {
             // SQL Server: json_value (the generic JSON selector) is NULL for a JSON array, so a multiple pivot read
             // from JSON is selected and grouped through the list expression of the grammar (json_query first)
             /** @var \Illuminate\Database\Query\Grammars\Grammar $grammar */
@@ -899,6 +944,12 @@ class RelationTable
                     ->selectRaw($list . ' AS ' . $grammar->wrap($sub_key))
                     ->whereNull("{$this->tableUniqueName}.deleted_at")
                     ->groupByRaw($list);
+            } elseif ($byNumber) {
+                $number = static::referenceNumber($grammar->wrap("{$this->tableUniqueName}.$query_key"));
+                $subQuery->from("$child_table_name AS {$this->tableUniqueName}")
+                    ->selectRaw($number . ' AS ' . $grammar->wrap($sub_key))
+                    ->whereNull("{$this->tableUniqueName}.deleted_at")
+                    ->groupByRaw($number);
             } else {
                 // set from and default group by, select.
                 $subQuery->from("$child_table_name AS {$this->tableUniqueName}")
@@ -911,24 +962,62 @@ class RelationTable
             foreach ($this->subQueryCallbacks as $callback) {
                 $callback($subQuery, $this);
             };
-        }, $this->tableUniqueName, function ($join) use ($custom_item, $parent_table_name, $unique_table_name, $sub_key, $custom_column) {
-            // If multiple, join as array string
-            if ($custom_item->isMultipleEnabled()) {
+        };
+        if ($custom_item->isMultipleEnabled() && !$perTarget) {
+            $query->{$joinName}($children, $this->tableUniqueName, function ($join) use ($parent_table_name, $unique_table_name, $sub_key) {
+                // join as array string
                 $join->whereInArrayColumn("$parent_table_name.id", "$unique_table_name.$sub_key");
-            } elseif (\Exceedone\Exment\Services\Storage\PhysicalSchemaManager::driverFamily() === 'sqlsrv'
-                && \Exceedone\Exment\Services\Storage\PhysicalQueryRouting::keyFor($custom_column, CustomColumn::QUERY_PURPOSE_GENERAL) === null) {
-                // invalid reference text ('abc') must not match, not fail the numeric compare
-                $grammar = $join->getGrammar();
-                $join->whereRaw($grammar->wrap("$parent_table_name.id") . ' = TRY_CAST(' . $grammar->wrap("$unique_table_name.$sub_key") . ' AS bigint)');
-            } else {
-                $join->whereColumn("$parent_table_name.id", "=", "$unique_table_name.$sub_key");
-            }
-        });
+            });
+            return $query;
+        }
+        if ($custom_item->isMultipleEnabled()) {
+            $lists = $children;
+            $children = function ($subQuery) use ($lists, $sub_key) {
+                $this->setPerTarget($subQuery, $lists, $sub_key);
+            };
+        }
+        $query->{$joinName}($children, $this->tableUniqueName, "$parent_table_name.id", "=", "$unique_table_name.$sub_key");
 
         return $query;
     }
 
 
+
+    /**
+     * The sub query of a reference that takes several records: one row for each record referred to. The children are grouped by
+     * their list first ("[1,2]"), then each list is taken apart and the groups with the same record are put together. Joined
+     * by the list, a record in two lists would be joined twice, and its own numbers counted twice. A record that is twice in
+     * one list ("[1,1]", "[1,01]") is there once.
+     *
+     * @param \Illuminate\Database\Query\Builder $perTarget
+     * @param \Closure $children what makes the sub query grouped by the list
+     * @param string $sub_key the name of the list there, and of the id here
+     * @return void
+     */
+    protected function setPerTarget($perTarget, \Closure $children, string $sub_key)
+    {
+        /** @var \Exceedone\Exment\Database\Query\Grammars\MySqlGrammar|\Exceedone\Exment\Database\Query\Grammars\SqlServerGrammar $grammar */
+        $grammar = $perTarget->getGrammar();
+        $groups = $perTarget->newQuery();
+        $children($groups);
+        // one group, one number: two groups with the same values stay two
+        // @phpstan-ignore argument.type (quoted names)
+        $groups->selectRaw('min(' . $grammar->wrap("{$this->tableUniqueName}.id") . ') AS ' . $grammar->wrap('group_no'));
+
+        [$items, $item] = $grammar->listItems($grammar->wrap("list_groups.$sub_key"));
+        $apart = $perTarget->newQuery()
+            // @phpstan-ignore argument.type (quoted names)
+            ->selectRaw('distinct ' . $grammar->wrap('list_groups') . '.*, ' . static::referenceNumber($item) . ' AS ' . $grammar->wrap('target_id'))
+            // @phpstan-ignore argument.type (the SQL of the builder above and quoted names)
+            ->fromRaw('(' . $groups->toSql() . ') AS ' . $grammar->wrap('list_groups') . ' ' . $items, $groups->getBindings());
+
+        $perTarget->fromSub($apart, $this->tableUniqueName)
+            ->select("{$this->tableUniqueName}.target_id AS $sub_key")
+            ->groupBy("{$this->tableUniqueName}.target_id");
+        foreach ($this->perTargetCallbacks as $callback) {
+            $callback($perTarget, $this);
+        }
+    }
 
     /**
      * Create subquery for Workflow status join

@@ -309,7 +309,7 @@ final class ValuePath
         if ($this->deeper || !PhysicalTextSearch::isTextType($this->type) || !PhysicalTextSearch::jsonPathComparesAsIndex($this->column)) {
             return null;
         }
-        $collation = PhysicalTextSearch::collationFor(getDBTableName($this->table), PhysicalNaming::virtualColumn($this->column));
+        $collation = PhysicalTextSearch::collationOf($this->table, $this->column);
         return preg_match('/^\w+$/', $collation) === 1 ? $collation : null;
     }
 
@@ -775,7 +775,7 @@ final class ValuePath
 
     private static function beingConverted(CustomTable $table): StorageConversionException
     {
-        return new \Exceedone\Exment\Exceptions\StorageJustConvertedException("write refused: the storage of the table {$table->table_name} is being converted; try again when it is done", ['table' => (string)$table->table_name], getDBTableName($table));
+        return new \Exceedone\Exment\Exceptions\StorageJustConvertedException('write refused: ' . strval(exmtrans('storage_conversion.message_being_converted', ['table' => strval($table->table_view_name)])), ['table' => (string)$table->table_name], getDBTableName($table));
     }
 
     /**

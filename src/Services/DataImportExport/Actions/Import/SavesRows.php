@@ -27,6 +27,9 @@ trait SavesRows
                 if (method_exists($provider, 'dataProcessing')) {
                     $row['data'] = $provider->dataProcessing(array_get($row, 'data'));
                 }
+                if (isset($row['not_saved'])) {
+                    throw new StorageConversionException($row['not_saved']);
+                }
                 $provider->importData($row);
                 $saved++;
             } catch (StorageConversionException $ex) {

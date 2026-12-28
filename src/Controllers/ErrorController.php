@@ -57,7 +57,7 @@ class ErrorController extends Controller
                 ;
             }
             $content->row(new Box(exmtrans("error.header"), $form));
-        }), static::statusCode($exception));
+        }), static::isOfAFile($request, $exception) ? 500 : static::statusCode($exception));
     }
 
     /**
@@ -69,6 +69,43 @@ class ErrorController extends Controller
     public function notFound()
     {
         abort(404);
+    }
+
+    /** What sends the bytes of a file, not a page (FileErrorStatusTest: every GET route of these controllers is one or the other). */
+    public const FILE_ACTIONS = [
+        FileController::class => ['download', 'downloadTable', 'downloadTempFile', 'downloadPublicForm', 'downloadTempFilePublicForm', 'downloadFavicon', 'downloadLoginBackground', 'downloadLoginHeader'],
+        FileServerController::class => ['download', 'content', 'thumbnail', 'downloadZip'],
+        FileShareController::class => ['download', 'content'],
+    ];
+
+    /**
+     * An error of a request for a file that has no number of its own (statusCode()), and that is no answer in itself
+     * (a login, a refusal, a redirect).
+     *
+     * @param \Illuminate\Http\Request $request
+     * @param mixed $exception
+     */
+    public static function isOfAFile($request, $exception): bool
+    {
+        if (static::statusCode($exception) !== 200
+            || $exception instanceof \Illuminate\Http\Exceptions\HttpResponseException
+            || $exception instanceof \Illuminate\Auth\AuthenticationException
+            || $exception instanceof \Illuminate\Auth\Access\AuthorizationException
+            || $exception instanceof \Illuminate\Validation\ValidationException) {
+            return false;
+        }
+        $route = $request->route();
+        if (!$route instanceof \Illuminate\Routing\Route) {
+            return false;
+        }
+        [$controller, $method] = array_pad(explode('@', strval($route->getActionName())), 2, '');
+        foreach (self::FILE_ACTIONS as $class => $methods) {
+            if (is_a(ltrim($controller, '\\'), $class, true) && in_array($method, $methods, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

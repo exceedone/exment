@@ -167,8 +167,8 @@ class ListUnknownSortTest extends FeatureTestBase
         [$all, $page] = $this->listSql($table, ['view' => $view->suuid, '_sort' => ['column' => 'ckey_x', 'type' => 1]]);
         $this->assertNoSqlHas($all, 'ckey_x');
         // the sort of the view (desc), then the id in its direction
-        // the index column, or the typed column of a table without the JSON copy (physical only)
-        $this->assertStringContainsString($column->getIndexQueryKey(false), $page);
+        // the index column, or the typed column of a table that reads its typed columns
+        $this->assertStringContainsString($column->getQueryKeyFor(CustomColumn::QUERY_PURPOSE_SORT), $page);
         $this->assertMatchesRegularExpression('/ desc, ' . preg_quote($db . '.id', '/') . ' desc/', $page);
         $this->assertStringNotContainsString($db . '.id asc', $page);
     }

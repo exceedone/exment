@@ -7,6 +7,7 @@ use Exceedone\Exment\Services\DataImportExport\DataImportExportService;
 use Exceedone\Exment\Enums\ErrorCode;
 use Exceedone\Exment\Enums\ValidateCalledType;
 use Exceedone\Exment\Model\CustomValueModelScope;
+use Exceedone\Exment\Services\Storage\ReferenceId;
 use Illuminate\Support\Facades\DB;
 
 class DefaultTableProvider extends ProviderBase
@@ -109,6 +110,8 @@ class DefaultTableProvider extends ProviderBase
         $headers = [];
         $value_customs = [];
         $primary_values = [];
+        // the number of the record among the rows of data, from 1, also in a file imported in parts
+        $records = [];
         $row_count = 0;
 
         foreach ($data as $line_no => $value) {
@@ -140,6 +143,7 @@ class DefaultTableProvider extends ProviderBase
             }
 
             $value_customs[$line_no] = $value_custom;
+            $records[$line_no] = $row_count;
 
             // get primary values
             $primary_values[] = array_get($value_custom, $this->primary_key);
@@ -157,7 +161,7 @@ class DefaultTableProvider extends ProviderBase
         foreach ($value_customs as $line_no => $value_custom) {
             $options['datalist'] = $value_customs;
             ///// convert data first.
-            $value_custom = $this->dataProcessingFirst($value_custom, $line_no, $options);
+            $value_custom = $this->dataProcessingFirst($value_custom, $records[$line_no], $options);
 
             // get model
             $modelName = getModelName($this->custom_table);
@@ -182,10 +186,11 @@ class DefaultTableProvider extends ProviderBase
             $count = $this->otherIdCount;
             $value_custom = $this->keepIdOfRecord($value_custom, $model);
 
-            $results[] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
+            // the errors of the checks count from the key
+            $results[$records[$line_no] - 1] = ['data' => $value_custom, 'model' => $model, 'line' => $line_no + 1, 'other_id' => $this->otherIdCount > $count];
         }
 
-        return $results;
+        return $this->withoutTakenSuuids($results);
     }
 
     /**
@@ -200,6 +205,10 @@ class DefaultTableProvider extends ProviderBase
     protected function keepIdOfRecord(array $data, $model): array
     {
         $id = array_get($data, 'id');
+        if (is_scalar($id) && !is_null($same = ReferenceId::of($id)) && $same !== strval($id)) {
+            // "12.0" is 12
+            $data['id'] = $id = $same;
+        }
         if (!$model->exists && $this->primary_key != 'id' && !is_nullorempty($id)) {
             $this->newIds[static::idKey($id)] = true;
         }
@@ -260,10 +269,7 @@ class DefaultTableProvider extends ProviderBase
     public function takenIdErrors(array $rows): array
     {
         $new = array_filter(array_map(fn ($row) => $row['model']->exists ? 0 : intval(array_get($row['data'], 'id')), $rows));
-        $taken = [];
-        foreach (array_chunk($new, 1000) as $ids) {
-            $taken += DB::table(getDBTableName($this->custom_table))->whereIn('id', $ids)->pluck('deleted_at', 'id')->all();
-        }
+        $taken = $this->existing('id', $new);
         $errors = [];
         foreach ($new as $index => $id) {
             if (array_key_exists($id, $taken)) {
@@ -273,6 +279,39 @@ class DefaultTableProvider extends ProviderBase
             $taken += [$id => null];
         }
         return $errors;
+    }
+
+    /**
+     * @param array<int, int|string> $values
+     * @return array<int|string, string|null> the values that records have, also in the trash => deleted_at
+     */
+    private function existing(string $column, array $values): array
+    {
+        $found = [];
+        foreach (array_chunk($values, 1000) as $chunk) {
+            $found += DB::table(getDBTableName($this->custom_table))->whereIn($column, $chunk)->pluck('deleted_at', $column)->all();
+        }
+        return $found;
+    }
+
+    /**
+     * A new record whose SUUID is another record's, or that of a row before, gets a new one: a child row imported again
+     * without its ID. When the key is the SUUID it stays as it is.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    private function withoutTakenSuuids(array $rows): array
+    {
+        $suuids = $this->primary_key == 'suuid' ? [] : array_filter(array_map(fn ($row) => $row['model']->exists ? '' : strval(array_get($row['data'], 'suuid')), $rows));
+        $taken = $this->existing('suuid', $suuids);
+        foreach ($suuids as $index => $suuid) {
+            if (array_key_exists($suuid, $taken)) {
+                $rows[$index]['data']['suuid'] = null;
+            }
+            $taken += [$suuid => null];
+        }
+        return $rows;
     }
 
     /**
@@ -501,16 +540,16 @@ class DefaultTableProvider extends ProviderBase
      * Data processing before getting model using imported data
      *
      * @param array $data
-     * @param int $line_no
+     * @param int $record_no the number of the record, from 1
      * @param array $options
      * @return array
      */
     // @phpstan-ignore-next-line
-    public function dataProcessingFirst($data, $line_no, $options = [])
+    public function dataProcessingFirst($data, $record_no, $options = [])
     {
         ///// convert data first.
-        $options['errorCallback'] = function ($message, $key) use ($line_no) {
-            $this->selectTableNotFounds[] = sprintf(exmtrans('custom_value.import.import_error_format'), ($line_no-1), $message);
+        $options['errorCallback'] = function ($message, $key) use ($record_no) {
+            $this->selectTableNotFounds[] = sprintf(exmtrans('custom_value.import.import_error_format'), $record_no, $message);
         };
 
         return DataImportExportService::processCustomValue($this->custom_columns, $data, $options);

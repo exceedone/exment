@@ -152,6 +152,7 @@ final class StorageConversionStatus
             'index_outcomes' => $indexOutcomes,
             'storage' => $storage ? $storage->toArray() : null,
             'plugin_warning' => PluginTableStorage::warning($table),
+            'plugin_unknown_warning' => PluginTableStorage::unknownWarning($table),
             'preflight' => [
                 'eligible' => $eligibility ? $eligibility->isEligible() : false,
                 'blockers' => $eligibility ? $eligibility->blockers() : [['code' => 'storage_not_installed']],

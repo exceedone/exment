@@ -35,6 +35,13 @@ abstract class FormatBase
      */
     protected $tmpdir;
 
+    /**
+     * The values of the sheets read that are no date (see addNotDate()): sheet => [number of the record, message]
+     *
+     * @var array<string, array<int, array{0: int, 1: string}>>
+     */
+    protected $notDates = [];
+
 
     public function __destruct()
     {
@@ -216,6 +223,47 @@ abstract class FormatBase
     }
 
     /**
+     * Note a value of an imported sheet that is no date, in a cell with the format of a date (20261224, which Excel shows
+     * as "####"). Not in the two lines of headers, nor in a column without a name: they are not imported.
+     *
+     * @param array<int, array<mixed>> $data the rows read before this one
+     * @param int $column_no from 0
+     */
+    protected function addNotDate(string $sheetName, array $data, int $column_no, string $value): void
+    {
+        $name = $data[0][$column_no] ?? null;
+        if (count($data) < 2 || is_nullorempty($name)) {
+            return;
+        }
+        $title = $data[1][$column_no] ?? null;
+        $this->notDates[$sheetName][] = [
+            count($data) - 1,
+            exmtrans('custom_value.import.message.not_date', [
+                'column_name' => (is_nullorempty($title) ? '' : $title) . '(' . preg_replace('/^value\./', '', $name) . ')',
+                'value' => $value,
+            ]),
+        ];
+    }
+
+    /**
+     * The errors of the values noted by addNotDate(), all of them, or null.
+     *
+     * @param array<string, mixed> $datalist the sheets that are imported => rows
+     */
+    public function notDateError(array $datalist): ?string
+    {
+        $errors = [];
+        foreach (array_intersect_key($this->notDates, $datalist) as $sheetName => $notDates) {
+            foreach ($notDates as [$row_no, $message]) {
+                $errors[] = count($datalist) > 1
+                    ? sprintf(exmtrans('custom_value.import.import_error_format_sheet'), $sheetName, $row_no, $message)
+                    : sprintf(exmtrans('custom_value.import.import_error_format'), $row_no, $message);
+            }
+        }
+        return count($errors) > 0 ? implode("\r\n", $errors) : null;
+    }
+
+    /**
      * The value of a number cell of an imported sheet, without the exponent PHP writes a small or a large float in:
      * a cell 0.00005 (an xlsx of the export, format "0.00000") is read as the float 5.0E-5, and its text "5.0E-5" was
      * refused by a decimal column ("数値を指定してください"). Its plain digits ("0.00005") instead, as PHP writes the
@@ -344,6 +392,47 @@ abstract class FormatBase
         }
     }
 
+
+    /**
+     * Whether a row has a value. A row of empty cells, of cells with spaces only (also wide and non-breaking ones, see
+     * mbTrim()), or of formulas whose result is empty has none; a "0" is a value.
+     *
+     * @param array<mixed> $cells the trimmed values
+     */
+    protected static function hasValue(array $cells): bool
+    {
+        foreach ($cells as $value) {
+            if (!is_nullorempty($value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Whether an import skips a row: it has no value. Not the row after the names of the columns: that is the row of the
+     * titles, also when nobody filled it in, or the first record would be taken for the titles.
+     *
+     * @param array<int, mixed> $data the rows read before it
+     */
+    protected static function skipsRow(array $data, bool $hasValue): bool
+    {
+        return !$hasValue && count($data) !== 1;
+    }
+
+    /**
+     * Add a row of the file to the rows of an import. The first two rows (the names of the columns and their titles) have
+     * the keys 0 and 1. The rows of data have their number in the file less 1, so that the rows skipped before them count:
+     * key + 1 is the row as Excel shows it.
+     *
+     * @param array<int, mixed> $data
+     * @param array<mixed> $cells
+     * @param int $row_no the number in the file, from 1
+     */
+    protected static function addRow(array &$data, array $cells, int $row_no): void
+    {
+        $data[count($data) < 2 ? count($data) : $row_no - 1] = $cells;
+    }
 
     /**
      * Whether this sheet row reads.

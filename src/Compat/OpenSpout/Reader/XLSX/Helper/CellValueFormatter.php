@@ -98,25 +98,25 @@ final readonly class CellValueFormatter
         }
         $vNodeValue = $this->getVNodeValue($node);
 
-        $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
-        if (null !== $fNodeValue) {
-            $computedValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
-
-            return new Cell\FormulaCell(
-                '='.$fNodeValue,
-                null,
-                $computedValue instanceof Cell\ErrorCell ? null : $computedValue
-            );
+        // no value: also a formula whose result is not in the file or is an empty text, and an error (#N/A)
+        if (('' === $vNodeValue && self::CELL_TYPE_INLINE_STRING !== $cellType) || self::CELL_TYPE_ERROR === $cellType) {
+            return Cell::fromValue('');
         }
 
-        if ('' === $vNodeValue && self::CELL_TYPE_INLINE_STRING !== $cellType) {
-            return Cell::fromValue($vNodeValue);
+        try {
+            $rawValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+        } catch (InvalidValueException) {
+            // a number that is no date in a cell with the format of a date (Excel shows "####")
+            return new Cell\ErrorCell($vNodeValue, null);
         }
-
-        $rawValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
 
         if ($rawValue instanceof Cell) {
             return $rawValue;
+        }
+
+        $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
+        if (null !== $fNodeValue) {
+            return new Cell\FormulaCell('='.$fNodeValue, null, $rawValue);
         }
 
         return Cell::fromValue($rawValue);

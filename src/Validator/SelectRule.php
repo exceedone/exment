@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Validator;
 
 use Illuminate\Contracts\Validation\Rule;
+use Illuminate\Support\Collection;
 
 /**
  * Select Rule.
@@ -33,6 +34,11 @@ class SelectRule implements Rule
     {
         if (is_nullorempty($value) || is_nullorempty($this->keys)) {
             return true;
+        }
+
+        // a list read back from the record comes as a Collection, which can't be compared with a number
+        if ($value instanceof Collection) {
+            $value = $value->toArray();
         }
 
         if (!is_array($value) && in_array($value, $this->keys)) {

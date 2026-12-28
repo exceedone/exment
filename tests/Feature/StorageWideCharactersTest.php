@@ -13,7 +13,9 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
 use Exceedone\Exment\Model\CustomViewColumn;
+use Exceedone\Exment\Model\CustomViewFilter;
 use Exceedone\Exment\Model\CustomViewSummary;
+use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportParentLookup;
 use Exceedone\Exment\Services\Dashboard\ColumnOptions;
@@ -228,6 +230,60 @@ class StorageWideCharactersTest extends FeatureTestBase
         foreach (['😀絵' => 2, '?絵' => 1, 'q?' => 1] as $value => $count) {
             $sub = DB::table($joined)->select(["$joined.id"])->where($key, $value);
             $this->assertCount($count, $table->getValueQuery()->joinSub($sub, 'sub', 'sub.id', '=', "$from.id")->get(), "the inner query: $value");
+        }
+    }
+
+    /**
+     * A view filtered by a text of the table a reference goes to, and of the parent table: Exment joins it under a name of its
+     * own and writes the condition in a closure.
+     */
+    #[DataProvider('kinds')]
+    public function testAViewFilteredByAColumnOfAReferenceAndOfTheParent(string $kind): void
+    {
+        $master = $this->rows($kind);
+        $table = $this->makeTable($kind, 'widev_', [['ref', ColumnType::SELECT_TABLE, ['index_enabled' => '1', 'select_target_table' => $master->id]], ['memo', ColumnType::TEXT, []]]);
+        CustomRelation::create(['parent_custom_table_id' => $master->id, 'child_custom_table_id' => $table->id, 'relation_type' => RelationType::ONE_TO_MANY]);
+        foreach ($master->getValueModel()->newQuery()->orderBy('id')->get() as $record) {
+            $row = $table->getValueModel();
+            $row->setValue(['ref' => $record->id, 'memo' => $record->getValue('name')]);
+            $row->save();
+            DB::table(getDBTableName($table))->where('id', $row->id)->update(['parent_id' => $record->id, 'parent_type' => $master->table_name]);
+        }
+        if ($kind === 'json') {
+            DB::table(getDBTableName($master))->where('id', $master->getValueModel()->newQuery()->min('id') + 2)->update(['value->marks' => '😁']);
+        }
+        $find = function ($pivot, int $option, string $text, string $of = 'name') use ($master, $table): array {
+            $view = CustomView::create(['custom_table_id' => $table->id, 'view_view_name' => uniqid(), 'view_type' => 0, 'view_kind_type' => 0]);
+            $filter = new CustomViewFilter();
+            $filter->custom_view_id = $view->id;
+            $filter->view_column_type = ConditionType::COLUMN;
+            $filter->view_column_table_id = $master->id;
+            $filter->view_column_target_id = $this->column($master, $of)->id;
+            $filter->view_filter_condition = $option;
+            $filter->view_filter_condition_value_text = $text;
+            $filter->setOption('view_pivot_table_id', $table->id);
+            $filter->setOption('view_pivot_column_id', $pivot);
+            $filter->save();
+            System::clearCache();
+            $view = CustomView::getEloquent($view->id);
+            $this->assertInstanceOf(CustomView::class, $view);
+            $query = $this->fresh(strval($table->table_name))->getValueQuery();
+            $view->filterModel($query);
+            // the columns of the table itself: the joined one has a `value` too
+            return $this->names($query->select(getDBTableName($table) . '.*'), 'memo');
+        };
+        foreach (['a reference' => $this->column($table, 'ref')->id, 'the parent' => Define::PARENT_ID_NAME] as $what => $pivot) {
+            foreach (['😀絵' => 2, '?絵' => 1, '𠮷野' => 1] as $text => $count) {
+                $this->assertSame(array_fill(0, $count, $text), $find($pivot, FilterOption::EQ, $text), "$what: $text");
+                $this->assertCount(count(self::ROWS) - $count, $find($pivot, FilterOption::NE, $text), "$what: not $text");
+            }
+            $this->assertSame(['Abc😀'], $find($pivot, FilterOption::EQ, 'aBC😀'), $what);
+            // a column that takes several choices, also a record saved while it took one (it has no list)
+            foreach (['😀' => ['😀絵'], '😁' => $kind === 'json' ? ['😀絵', '😁絵'] : ['😀絵'], '?' => ['😀絵']] as $mark => $names) {
+                $list = json_encode([$mark], JSON_UNESCAPED_UNICODE) ?: '';
+                $this->assertSame($names, $find($pivot, FilterOption::SELECT_EXISTS, $list, 'marks'), "$what: has $mark");
+                $this->assertCount(count(self::ROWS) - count($names), $find($pivot, FilterOption::SELECT_NOT_EXISTS, $list, 'marks'), "$what: has not $mark");
+            }
         }
     }
 

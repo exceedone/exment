@@ -280,6 +280,10 @@ final class StorageWriteGate
     private static function openAgain(): bool
     {
         $connection = DB::connection();
+        // begun again only after a commit (an ALTER TABLE), not after the database rolled everything back
+        if (method_exists($connection, 'assertNotRolledBack')) {
+            $connection->assertNotRolledBack();
+        }
         if ($connection->getPdo()->inTransaction()) {
             return false;
         }

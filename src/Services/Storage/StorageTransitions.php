@@ -217,7 +217,7 @@ class StorageTransitions
         // allowed while the conversion is unavailable too: a step back to JSON, which a restore needs
         // (ISS00064 H-08). The attestation of the raw writers is still required.
         $rawWriterExclusion->assertComplete();
-        return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId,
+        $back = $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'accept_json_as_source' => $acceptJsonAsSource],
             function (TableStorage $locked) use ($table, $acceptJsonAsSource) {
                 if (!$acceptJsonAsSource) {
@@ -232,6 +232,9 @@ class StorageTransitions
                     throw new StorageConversionException('rollback refused: physical schema changed', ['blockers' => $plan->blockers()]);
                 }
             });
+        // the index of the time of change is for the state that is left; a failure is logged (deprovision() tries again)
+        app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table);
+        return $back;
     }
 
     /**
@@ -273,6 +276,13 @@ class StorageTransitions
             ['operation' => 'cleanup_finish'], function (TableStorage $locked) {
                 $this->assertRunPassed($locked, StorageCleanup::KIND, 'cleanup');
             });
+        app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table);
+        // the index columns made from the JSON that is gone are empty now: away with the ones nothing sorts by
+        try {
+            $this->schema->dropNeedlessIndexColumns($table);
+        } catch (\Throwable $ex) {
+            \Illuminate\Support\Facades\Log::info("storage: the empty index columns of table {$table->id} were left (" . $ex->getMessage() . '); exment:update takes them away');
+        }
         // the index columns of the long texts were made from the JSON that is gone: from the typed columns now, to sort by.
         // A failure is logged and changes no answer (exment:storage-reindex makes them).
         app(StorageAutoIndexer::class)->ensureSearchIndexes($table);
@@ -282,12 +292,21 @@ class StorageTransitions
     /**
      * cleaning | cleaned -> rehydrating (gen+1): from now on writes keep the whole JSON copy again, and the rehydrate run
      * (StorageRehydrate) writes it back into the rows without it. A step back to JSON: allowed while the conversion is
-     * unavailable too (ISS00064 H-08). From cleaning it abandons the cleanup (the rows it reached get the copy back).
+     * unavailable too (ISS00064 H-08). Refused, with nothing changed, when a row has another value in its JSON than in its
+     * typed column (StorageRehydrate::notAgreeing). From cleaning it abandons the cleanup (the rows it reached get the copy back).
      */
     public function startRehydrate(CustomTable $table, ?int $actorUserId = null): TableStorage
     {
         // the index columns made from the typed columns: from the JSON again, first (a refusal leaves the table as it is)
         if (in_array(TableStorage::fresh($table)->state(), [StorageState::CLEANING, StorageState::CLEANED], true)) {
+            // the run would stop at these rows, with the table between the two forms: said now, while nothing is changed
+            $rows = StorageRehydrate::notAgreeing($table);
+            if (count($rows) > 0) {
+                throw new StorageConversionException(strval(exmtrans('storage_conversion.message_json_written_around', [
+                    'rows' => implode(', ', array_map(fn ($id, $columns) => $id . ' (' . implode(', ', $columns) . ')', array_keys($rows), $rows)) . (count($rows) >= StorageRehydrate::LISTED_ROWS ? ', ...' : ''),
+                    'command' => "php artisan exment:storage-clean {$table->table_name} --repair --take=typed --rows=" . implode(',', array_keys($rows)) . ' --dry-run',
+                ])), []);
+            }
             $this->schema->restoreIndexColumns($table);
         }
         return $this->transition($table, [StorageState::CLEANING, StorageState::CLEANED], StorageMode::PHYSICAL, StorageState::REHYDRATING, StorageMode::PHYSICAL, true, $actorUserId,
@@ -388,6 +407,7 @@ class StorageTransitions
             ]);
             return $next;
         });
+        TableStorage::changedHere($table, $changed);
         LateRows::watch($changed, strval($before));
         return $changed;
     }

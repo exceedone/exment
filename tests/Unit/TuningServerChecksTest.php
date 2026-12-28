@@ -517,6 +517,53 @@ class TuningServerChecksTest extends UnitTestBase
     }
 
     /**
+     * SQL Server: Exment makes the column of a "search index" and no index on it. The columns are not told as missing
+     * their index (the command of the hint makes none); one without its column still is.
+     *
+     * @return void
+     */
+    public function testIndexMissingOnSqlServer()
+    {
+        // the search index columns of the tables, as the database has them, and no index
+        $columns = [];
+        foreach (\Exceedone\Exment\Model\CustomColumn::indexEnabled()->get() as $column) {
+            $table = $column->custom_table_cache;
+            if (!is_null($table)) {
+                $columns[strtolower(getDBTableName($table))][] = strtolower(strval($column->getIndexColumnName(false)));
+            }
+        }
+        $this->assertNotEmpty($columns);
+        $check = fn (array $columns) => new class ($columns) extends Tuning\IndexMissingTuning {
+            /** @var array<string, array<int, string>> */
+            private static array $columns = [];
+
+            /** @param array<string, array<int, string>> $columns */
+            public function __construct(array $columns)
+            {
+                self::$columns = $columns;
+            }
+
+            /** @return array{columns: array<string, array<int, string>>, indexes: array<string, array<int, string>>} */
+            protected static function schemaMaps(): array
+            {
+                return ['columns' => self::$columns, 'indexes' => []];
+            }
+        };
+        $sqlServer = false;
+        /** @var \Mockery\Expectation $mock */
+        $mock = \Exment::partialMock()->shouldReceive('isSqlServer');
+        $mock->andReturnUsing(function () use (&$sqlServer) {
+            return $sqlServer;
+        });
+        $this->assertNotSame([], $check($columns)->missing(), 'MySQL and MariaDB: every index is missing');
+        $sqlServer = true;
+        $this->assertSame([], $check($columns)->missing());
+        $this->assertSame(SystemRequireResult::OK, $check($columns)->checkResult());
+        $first = array_key_first($columns);
+        $this->assertNotSame([], $check(array_merge($columns, [$first => ['id']]))->missing(), 'a column that is not there');
+    }
+
+    /**
      * PHP-FPM against the CPUs: the pools of all the sites on the server count together
      * (ex1task, 2026-12: 10 pools of 6 on 2 vCPU).
      *

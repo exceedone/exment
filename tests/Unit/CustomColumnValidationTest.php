@@ -6,6 +6,7 @@ use Illuminate\Validation\ValidationException;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\TestDefine;
 
 class CustomColumnValidationTest extends UnitTestBase
@@ -986,9 +987,13 @@ class CustomColumnValidationTest extends UnitTestBase
      */
     public function testSuccessSelectTable2()
     {
+        // a typed column of one reference holds one id (SingleReferenceRule); a JSON table takes the text as before
+        $typed = TableStorage::fromModel(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS_FORTEST))->readsPhysical();
         $this->executeTestAllColumns(ColumnType::SELECT_TABLE, [
             ColumnType::SELECT_TABLE => '1,2',
-        ]);
+        ], $typed ? [
+            ColumnType::SELECT_TABLE => [exmtrans('validation.single_reference', ['attribute' => ColumnType::SELECT_TABLE, 'value' => '1,2'])],
+        ] : []);
     }
     /**
      * @return void

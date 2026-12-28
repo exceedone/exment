@@ -22,6 +22,7 @@ use Exceedone\Exment\Services\Storage\EnabledConversion;
 use Exceedone\Exment\Services\Storage\PhysicalNaming;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\PhysicalTextSearch;
+use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\Storage\StorageAutoIndexer;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Services\Storage\ValueKey;
@@ -203,6 +204,10 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
      */
     private function writeJsonNull(CustomTable $table, int $id): void
     {
+        if (ShadowlessQuery::appliesTo($table)) {
+            // no JSON copy: a cleared value is NULL in the typed column, there is no JSON null to write
+            return;
+        }
         $db = getDBTableName($table);
         $value = json_decode(strval(DB::table($db)->where('id', $id)->value('value')), true);
         $value = is_array($value) ? $value : [];
@@ -409,10 +414,19 @@ class StorageTextOnTypedColumnTest extends ApiTestBase
         $db = getDBTableName($table);
         $id = array_search($n, self::$labelOf['on']['physical'], true);
         $this->assertNotFalse($id, "input $n is a row");
+        // the JSON side: the same row, or (no JSON copy) the row of the same input in the JSON table
+        $jsonDb = $db;
+        $jsonId = $id;
+        if (ShadowlessQuery::appliesTo($table)) {
+            $jsonDb = getDBTableName($tables['json']);
+            $jsonId = array_search($n, self::$labelOf['on']['json'], true);
+            $this->assertNotFalse($jsonId, "input $n is a row of the JSON table");
+        }
         foreach (self::COLUMNS as $name) {
             $c = $this->column($table, $name);
             // the typed column, and the JSON key as the JSON side reads it (json_unquote(json_extract(...)))
-            $row = (array)DB::table($db)->where('id', $id)->select([PhysicalNaming::stagingColumn($c) . ' as typed', "value->$name as j"])->first();
+            $row = (array)DB::table($db)->where('id', $id)->select([PhysicalNaming::stagingColumn($c) . ' as typed'])->first()
+                + (array)DB::table($jsonDb)->where('id', $jsonId)->select(["value->$name as j"])->first();
             if ($n === self::JSON_NULL) {
                 $this->assertNull($row['typed'], "$name: a JSON null is NULL in the typed column (D-3)");
                 continue;

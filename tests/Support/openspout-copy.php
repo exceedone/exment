@@ -7,9 +7,9 @@
  *   php tests/Support/openspout-copy.php /tmp/openspout
  *
  * Every class is read from the release, given the namespace of Exment and the line that says so, and compared with the
- * copy. What differs beyond that is printed: only the limit of the columns in Reader/XLSX/RowIterator.php. The exit code
- * is 0 when that is all, 1 when there is another difference. A class of the release that is not in the copy must be named
- * below ($left). Nothing is written.
+ * copy. What differs beyond that is printed: only the limit of the columns in Reader/XLSX/RowIterator.php, and the cells
+ * without a value in Reader/XLSX/Helper/CellValueFormatter.php. The exit code is 0 when that is all, 1 when there is
+ * another difference. A class of the release that is not in the copy must be named below ($left). Nothing is written.
  */
 
 $release = rtrim(strval($argv[1] ?? ''), '/\\') . '/';
@@ -22,6 +22,52 @@ if (!is_dir($release . 'src/Reader/XLSX')) {
 $changes = ['Reader/XLSX/RowIterator.php' => [
     ["final class RowIterator implements RowIteratorInterface\n{\n", "final class RowIterator implements RowIteratorInterface\n{\n    public const MAX_COLUMNS_EXCEL = 16384;\n\n"],
     ["            \$numberOfColumnsForRow = (int) \$numberOfColumnsForRow;\n", "            // The spans come from the file: never more columns than a sheet has\n            \$numberOfColumnsForRow = max(0, min((int) \$numberOfColumnsForRow, self::MAX_COLUMNS_EXCEL));\n"],
+], 'Reader/XLSX/Helper/CellValueFormatter.php' => [
+    [<<<'RELEASED'
+        $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
+        if (null !== $fNodeValue) {
+            $computedValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+
+            return new Cell\FormulaCell(
+                '='.$fNodeValue,
+                null,
+                $computedValue instanceof Cell\ErrorCell ? null : $computedValue
+            );
+        }
+
+        if ('' === $vNodeValue && self::CELL_TYPE_INLINE_STRING !== $cellType) {
+            return Cell::fromValue($vNodeValue);
+        }
+
+        $rawValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+
+        if ($rawValue instanceof Cell) {
+            return $rawValue;
+        }
+
+RELEASED, <<<'COPY'
+        // no value: also a formula whose result is not in the file or is an empty text, and an error (#N/A)
+        if (('' === $vNodeValue && self::CELL_TYPE_INLINE_STRING !== $cellType) || self::CELL_TYPE_ERROR === $cellType) {
+            return Cell::fromValue('');
+        }
+
+        try {
+            $rawValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+        } catch (InvalidValueException) {
+            // a number that is no date in a cell with the format of a date (Excel shows "####")
+            return new Cell\ErrorCell($vNodeValue, null);
+        }
+
+        if ($rawValue instanceof Cell) {
+            return $rawValue;
+        }
+
+        $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
+        if (null !== $fNodeValue) {
+            return new Cell\FormulaCell('='.$fNodeValue, null, $rawValue);
+        }
+
+COPY],
 ]];
 
 // the classes of the release that are not taken: a folder, or a file
@@ -80,6 +126,6 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($copy, Fil
         $other[] = $name;
     }
 }
-echo "$same files are the ones of the release but for the namespace and the line that says so, $changed with the change above; $notTaken classes are left out as named\n";
+echo "$same files are the ones of the release but for the namespace and the line that says so, $changed with the changes above; $notTaken classes are left out as named\n";
 echo count($other) === 0 ? "no other difference\n" : 'OTHER DIFFERENCES: ' . implode(', ', $other) . "\n";
-exit(count($other) === 0 && $changed === 1 ? 0 : 1);
+exit(count($other) === 0 && $changed === count($changes) ? 0 : 1);

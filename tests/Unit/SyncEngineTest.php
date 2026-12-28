@@ -24,6 +24,7 @@ use Exceedone\Exment\Services\Sync\SyncConnectors;
 use Exceedone\Exment\Services\Sync\SyncEngine;
 use Exceedone\Exment\Services\Sync\SyncException;
 use Exceedone\Exment\Services\Sync\SyncSecrets;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Cache;
@@ -170,6 +171,7 @@ class FakeWriterConnector extends FakeSyncConnector implements \Exceedone\Exment
  */
 class SyncEngineTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     protected function setUp(): void
@@ -291,8 +293,7 @@ class SyncEngineTest extends UnitTestBase
         foreach (['r1' => 'Sync one', 'r2' => 'Sync two', 'r3' => 'Sync three'] as $remoteId => $title) {
             $id = SyncLink::query()->where('sync_mapping_id', $mapping->id)->where('remote_id', $remoteId)->value('custom_value_id');
             $this->assertNotNull($id, $remoteId);
-            $json = json_decode(strval(\DB::table(getDBTableName($this->table()))->where('id', $id)->value('value')), true);
-            $this->assertSame($title, array_get($json, 'text'), $remoteId . ': the required text');
+            $this->assertSame($title, array_get($this->storedValues($this->table(), intval($id)), 'text'), $remoteId . ': the required text');
         }
         $this->assertSame(0, SyncRunError::query()->where('sync_run_id', $run->id)->count());
 

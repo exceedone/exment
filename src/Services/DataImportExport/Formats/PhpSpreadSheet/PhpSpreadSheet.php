@@ -322,9 +322,15 @@ abstract class PhpSpreadSheet extends FormatBase
                     $cells[] = mbTrim($value);
                 }
             }
-            if (collect($cells)->filter(function ($v) {
-                return !is_nullorempty($v);
-            })->count() == 0) {
+            // an import reads on after a row without a value
+            if ($options['skip_empty_rows'] ?? false) {
+                if (!static::skipsRow($data, static::hasValue($cells))) {
+                    static::addRow($data, $cells, intval($row_no));
+                }
+                continue;
+            }
+            // a template, and a plugin that reads a sheet, end there
+            if (!static::hasValue($cells)) {
                 break;
             }
             $data[] = $cells;

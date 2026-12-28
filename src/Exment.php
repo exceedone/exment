@@ -301,6 +301,13 @@ class Exment
                 return $callback($request, $exception);
             }
 
+            // what asked for a file (a picture of a page, "save as") must not get a page instead of it, with 200:
+            // the number of an error and nothing else, as for a file that is not there. The exception is in the log.
+            // (A form sent, the selected files as a zip: the page with the message, with the number)
+            if ($request->isMethodSafe() && \Exceedone\Exment\Controllers\ErrorController::isOfAFile($request, $exception)) {
+                return response('', 500);
+            }
+
             $errorController = app(\Exceedone\Exment\Controllers\ErrorController::class);
             return $errorController->error($request, $exception, $unreachable);
         } catch (\Exception $ex) {

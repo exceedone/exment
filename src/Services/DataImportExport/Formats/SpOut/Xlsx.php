@@ -6,6 +6,7 @@ use Exceedone\Exment\Exceptions\InvalidZipEntryException;
 use Exceedone\Exment\Services\DataImportExport\Formats\XlsxTrait;
 use Exceedone\Exment\Compat\OpenSpout\Common\Exception\OpenSpoutException;
 use Exceedone\Exment\Compat\OpenSpout\Reader\ReaderInterface;
+use Exceedone\Exment\Compat\OpenSpout\Reader\XLSX\Options as ReaderOptions;
 use Exceedone\Exment\Compat\OpenSpout\Reader\XLSX\Reader;
 use Exceedone\Exment\Compat\OpenSpout\Writer\XLSX\Writer;
 
@@ -63,6 +64,18 @@ class Xlsx extends SpOut
 
 
     /**
+     * A sheet of Excel has 1,048,576 rows. A file that names a later one was not made by it, and every row up to that number
+     * would be gone through.
+     */
+    protected function checkRowNo(int $row_no): void
+    {
+        if ($row_no > 1048576) {
+            throw new InvalidZipEntryException(strval(exmtrans('error.failure_import_file')));
+        }
+    }
+
+
+    /**
      * Get all sheet's row count
      *
      * @param ReaderInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\SheetIteratorInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\SheetInterface<\Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface>>> $reader
@@ -75,10 +88,7 @@ class Xlsx extends SpOut
         // get data count
         // cannot row count directry, so loop
         foreach ($reader->getSheetIterator() as $sheet) {
-            $sheetName = $sheet->getName();
-            foreach ($sheet->getRowIterator() as $row) {
-                $count++;
-            }
+            $count += $this->countRows($sheet);
         }
 
         return $count;
@@ -100,6 +110,9 @@ class Xlsx extends SpOut
      */
     protected function createReader()
     {
-        return new Reader();
+        $options = new ReaderOptions();
+        // for the number of a row in the file; getDataFromSheet() skips them
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        return new Reader($options);
     }
 }

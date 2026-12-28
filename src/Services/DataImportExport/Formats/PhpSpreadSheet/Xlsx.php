@@ -31,7 +31,7 @@ class Xlsx extends PhpSpreadSheet
             $datalist = [];
             foreach ($spreadsheet->getSheetNames() as $sheetName) {
                 $sheet = $spreadsheet->getSheetByName($sheetName);
-                $datalist[$sheetName] = $this->getDataFromSheet($sheet, false, true, $options);
+                $datalist[$sheetName] = $this->getDataFromSheet($sheet, false, true, ['skip_empty_rows' => true] + $options);
             }
 
             return $datalist;

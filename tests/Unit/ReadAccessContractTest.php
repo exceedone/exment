@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\Login\CustomLoginUserBase;
 use Exceedone\Exment\Services\Login\LoginService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\Support\DriverSql;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -28,6 +29,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class ReadAccessContractTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
     use DriverSql;
 
@@ -75,17 +77,18 @@ class ReadAccessContractTest extends UnitTestBase
         $column = CustomColumn::getEloquent('parent_select_table', $child);
         $this->assertTrue((bool)$column->index_enabled, 'precondition: indexed select_table column');
         $cdb = getDBTableName($child);
-        $parentId = intval(array_get(json_decode(\DB::table($cdb)->whereNull('deleted_at')->orderBy('id')->value('value'), true), 'parent_select_table'));
+        $parentId = intval($this->storedValues($child, intval(\DB::table($cdb)->whereNull('deleted_at')->orderBy('id')->value('id')))['parent_select_table'] ?? 0);
         $record = $parent->getValueModel()->query()->find($parentId);
 
         [$query, $log] = $this->logged(function () use ($record, $column) {
             return $record->getChildrenValues($column, true);
         });
-        $this->assertSame('select * from ' . static::q($cdb) . ' where ' . static::q('column_' . $column->suuid) . ' = ? and ' . static::q("$cdb.deleted_at") . ' is null', $query->toSql());
+        // the index column, or the typed column of a table without the JSON copy
+        $this->assertSame('select * from ' . static::q($cdb) . ' where ' . static::q($column->getQueryKey()) . ' = ? and ' . static::q("$cdb.deleted_at") . ' is null', $query->toSql());
         $this->assertSame([$parentId], array_map('intval', $query->getBindings()));
 
-        $expected = \DB::table($cdb)->whereNull('deleted_at')->get()->filter(function ($row) use ($parentId) {
-            return intval(array_get(json_decode($row->value, true), 'parent_select_table')) === $parentId;
+        $expected = \DB::table($cdb)->whereNull('deleted_at')->get()->filter(function ($row) use ($child, $parentId) {
+            return intval($this->storedValues($child, intval($row->id))['parent_select_table'] ?? 0) === $parentId;
         })->pluck('id')->map(function ($v) {
             return intval($v);
         })->sort()->values()->all();

@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Admin;
 use ExmentAdminCore\Admin\Form;
@@ -33,6 +34,7 @@ use Illuminate\Support\ViewErrorBag;
  */
 class ChildRowOrderTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
 
     private const PARENT_TABLE = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
@@ -776,7 +778,7 @@ class ChildRowOrderTest extends UnitTestBase
         $response->assertSessionHasNoErrors();
 
         System::clearRequestSession();
-        $parent = $parent_table->getValueQuery()->where('value->text', $marker)->first();
+        $parent = $parent_table->getValueQuery()->where($this->storedKey($parent_table, 'text'), $marker)->first();
         $this->assertNotNull($parent, 'the parent record was saved');
 
         $children = $child_table->getValueQuery()

@@ -60,7 +60,7 @@ final class CellConverter
             case PhysicalColumnType::BIGINT:
                 return static::integer($value, self::BIGINT_MAX_DIGITS, null);
             case PhysicalColumnType::UINT:
-                return static::integer($value, 10, self::UINT_MAX);
+                return static::reference($value);
             case PhysicalColumnType::DECIMAL:
                 return static::decimal($value);
             case PhysicalColumnType::DATE:
@@ -141,6 +141,21 @@ final class CellConverter
         }
         $lossless = $fromString && strval($typed) === $value;
         return new ConvertedCell($typed, $lossless, $lossless ? null : ($fromString ? 'text_form' : 'json_type'));
+    }
+
+    /**
+     * The id of a reference: a number in another form ("1.0", "01") is that id (ReferenceId), with the text kept.
+     *
+     * @param mixed $value
+     */
+    private static function reference($value): ConvertedCell
+    {
+        $id = is_string($value) ? ReferenceId::of($value) : null;
+        if ($id === null || $id === $value) {
+            return static::integer($value, 10, self::UINT_MAX);
+        }
+        $cell = static::integer($id, 10, self::UINT_MAX);
+        return $cell->typed() === null ? $cell : new ConvertedCell($cell->typed(), false, 'text_form');
     }
 
     /** @param mixed $value */

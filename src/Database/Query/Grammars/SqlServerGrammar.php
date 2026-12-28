@@ -60,6 +60,18 @@ class SqlServerGrammar extends BaseGrammar implements GrammarInterface
     }
 
     /**
+     * The items of a column that holds a list (["1", "2"], also "1,2" of before), a row for each: what comes after the
+     * table in "from", and the text of the item. An empty list, and what is no list, has none.
+     *
+     * @param string $column the column, quoted
+     * @return array{0: string, 1: string}
+     */
+    public function listItems(string $column): array
+    {
+        return ["cross apply STRING_SPLIT(REPLACE(REPLACE(REPLACE(REPLACE($column, '[', ''), ' ', ''), ']', ''), '\"', ''), ',') AS [list_items]", '[list_items].[value]'];
+    }
+
+    /**
      * wherein string.
      * Ex. column is 1,12,23,31 , and want to match 1, getting.
      *

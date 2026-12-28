@@ -928,7 +928,8 @@ class StorageStageBIntegrationTest extends FeatureTestBase
         $r = $indexer->runOnce($table);
         $this->assertSame(['skipped', 'nothing_to_create'], [$r['outcome'], $r['reason']]);
         $names = $this->indexNames($db);
-        $this->assertSame($before + 2, count($names), 'exactly two indexes created');
+        // and the one of the time of change at the end of the chain (ensureChangedTimeIndex())
+        $this->assertSame($before + 2, count(array_diff($names, [\Exceedone\Exment\Services\Storage\StorageListIndexHint::CHANGED_TIME_INDEX])), 'exactly two indexes created');
         $this->assertContains('manual_day_idx', $names, 'manual index preserved');
         $this->assertNotContains($idx('day'), $names, 'no duplicate of the manual index');
 

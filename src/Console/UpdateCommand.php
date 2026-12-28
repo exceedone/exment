@@ -206,6 +206,15 @@ class UpdateCommand extends Command
             \Illuminate\Support\Facades\Log::warning('storage: the columns to sort by were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
         }
 
+        // tables with typed columns and the JSON copy: the index of their list sorted by the time of change
+        try {
+            foreach (app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->makeChangedTimeIndexesOnUpdate() as $left) {
+                \Illuminate\Support\Facades\Log::info('storage: the list of ' . $left . ' sorted by the time of change is quicker after exment:storage-reindex ' . $left);
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the indexes of the time of change were not made (' . $e->getMessage() . '); exment:storage-reindex makes them');
+        }
+
         // the rows a save wrote in the old form while a table was converted (Services\Storage\LateRows)
         try {
             $rows = \Exceedone\Exment\Services\Storage\LateRows::lookAll(60.0);
@@ -214,6 +223,27 @@ class UpdateCommand extends Command
             }
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('storage: the rows written late were not looked for (' . $e->getMessage() . ')');
+        }
+
+        // references given as "1.0", which a release candidate left without an id in the typed column
+        try {
+            $all = true;
+            $cells = \Exceedone\Exment\Services\Storage\ReferenceCells::fillAll(60.0, $all);
+            if ($cells > 0) {
+                $this->info($cells . ' references written in another form ("1.0") are found by their id now');
+            }
+            if (!$all) {
+                $this->warn('references written in another form ("1.0"): not all rows were reached. Run php artisan exment:storage-late-rows --references');
+            }
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the references without an id were not looked for (' . $e->getMessage() . ')');
+        }
+
+        // the empty index columns of the tables without the JSON copy made by an older version: room for more columns
+        try {
+            app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->dropNeedlessIndexColumnsOnUpdate();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the empty index columns were left (' . $e->getMessage() . ')');
         }
 
         // the features the site has not decided on yet (they are off): told at the end
@@ -260,6 +290,8 @@ class UpdateCommand extends Command
         $this->makePassportKeys();
 
         $this->restoreConfigCache($configCached);
+
+        $this->tellEnvNames($configCached);
 
         // the last step: the site is updated already, whatever happens here
         $this->encryptPlainValues();
@@ -354,6 +386,24 @@ class UpdateCommand extends Command
     }
 
     /**
+     * A name of .env that the configuration of the site does not use (CACHE_STORE / CACHE_DRIVER and the like,
+     * EnvNames). With a config cache, from the cache just made again: the configuration of this process was
+     * read before the update.
+     */
+    public function tellEnvNames(bool $configCached): void
+    {
+        try {
+            $path = $this->laravel->getCachedConfigPath();
+            $fresh = $configCached && is_file($path) ? require $path : null;
+            foreach (\Exceedone\Exment\Services\EnvNames::messages(null, is_array($fresh) ? $fresh : null) as $line) {
+                $this->warn($line);
+            }
+        } catch (\Throwable $e) {
+            // not told
+        }
+    }
+
+    /**
      * Whether the site has a config cache (before the update clears it).
      */
     public function configCached(): bool
@@ -361,13 +411,21 @@ class UpdateCommand extends Command
         return is_file($this->laravel->getCachedConfigPath());
     }
 
+    /** @var bool|null tests: whether the server is Windows (null: PHP_OS_FAMILY) */
+    public static $onWindows = null;
+
     /**
      * Make the config cache again when there was one: the same routine as the tuning
-     * (readable by the owner and the group only). A site without one gets none.
+     * (readable by the owner and the group only). A site without one gets none; on Windows it is
+     * told how to make one (PHP in threads, as Apache of XAMPP, reads .env into the environment of
+     * the whole process without it, and many requests at once can see each other's values).
      */
     public function restoreConfigCache(bool $configCached): void
     {
         if (!$configCached) {
+            if (static::$onWindows ?? (PHP_OS_FAMILY === 'Windows')) {
+                $this->line(strval(exmtrans('command.update.config_cache_advice')));
+            }
             return;
         }
         try {

@@ -10,6 +10,8 @@ use Exceedone\Exment\Model\CustomColumn;
  * (column_<suuid>, made from the JSON) and an index on it (index_column_<suuid>) (ISS02823).
  * When one of them is missing (a restore, a failed change), filtering and sorting by the column
  * read every row although the setting says it is indexed. "exment:patchdata alter_index_all" makes them again.
+ * SQL Server: Exment makes the column only, never the index (SqlServerGrammar::compileAlterIndexColumn), so only a column
+ * that is missing is told.
  */
 class IndexMissingTuning extends TuningBase
 {
@@ -36,6 +38,7 @@ class IndexMissingTuning extends TuningBase
         // MySQL and MariaDB: the columns and the indexes of every table of the data in two
         // queries (a site has a table for each custom table: two queries for each was slow)
         $maps = static::schemaMaps();
+        $withIndex = !\Exment::isSqlServer();
         try {
             foreach (CustomColumn::indexEnabled()->get() as $column) {
                 $table = $column->custom_table_cache;
@@ -53,7 +56,7 @@ class IndexMissingTuning extends TuningBase
                         continue;
                     }
                     if (!in_array(strtolower($dbColumn), $maps['columns'][$key], true)
-                        || !in_array(strtolower("index_{$dbColumn}"), $maps['indexes'][$key] ?? [], true)) {
+                        || ($withIndex && !in_array(strtolower("index_{$dbColumn}"), $maps['indexes'][$key] ?? [], true))) {
                         $this->missing[] = $table->table_view_name . ' / ' . $column->column_view_name;
                     }
                     continue;
@@ -64,6 +67,9 @@ class IndexMissingTuning extends TuningBase
                 }
                 if (!hasColumn($dbTable, $dbColumn)) {
                     $this->missing[] = $table->table_view_name . ' / ' . $column->column_view_name;
+                    continue;
+                }
+                if (!$withIndex) {
                     continue;
                 }
                 if (!isset($indexes[$dbTable])) {

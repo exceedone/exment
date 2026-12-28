@@ -112,6 +112,8 @@ class Handler extends ExceptionHandler
      */
     public function render($request, Throwable $exception)
     {
+        // begun by hand and rolled back by nobody: the session and the logs of this answer are written again
+        TransactionRolledBackException::endAll();
         // the consent screen of OAuth asks the user to log in again (prompt=login): Passport has logged
         // the user out, and its exception would send them to the route "login", which Exment does not have
         if ($exception instanceof PassportAuthenticationException) {

@@ -109,13 +109,22 @@ abstract class SpOut extends FormatBase
     {
         $data = [];
         foreach ($sheet->getRowIterator() as $row_no => $row) {
+            $this->checkRowNo(intval($row_no));
             if (!$this->isReadSheetRow($row_no, $options)) {
+                continue;
+            }
+
+            // the rows after it are read
+            if (static::skipsRow($data, static::rowHasValue($row))) {
                 continue;
             }
 
             $cellItems = $row->getCells();
             $cells = [];
             foreach ($cellItems as $column_no => $cell) {
+                if ($cell instanceof Cell\ErrorCell) {
+                    $this->addNotDate($sheet->getName(), $data, $column_no, $cell->getRawValue());
+                }
                 $value = $this->getCellValue($cell, $sheet, $isGetMerge);
 
                 // if keyvalue, set array as key value
@@ -128,17 +137,50 @@ abstract class SpOut extends FormatBase
                     $cells[] = mbTrim($value);
                 }
             }
-            if (collect($cells)->filter(function ($v) {
-                return !is_nullorempty($v);
-            })->count() == 0) {
-                break;
-            }
-            $data[] = $cells;
+            static::addRow($data, $cells, intval($row_no));
         }
 
         return $data;
     }
 
+
+    /**
+     * Refuse a file whose row number cannot be (Xlsx).
+     */
+    protected function checkRowNo(int $row_no): void
+    {
+    }
+
+    /**
+     * The number of rows with a value, to compare with the limit of an import.
+     *
+     * @param SheetInterface<covariant \Exceedone\Exment\Compat\OpenSpout\Reader\RowIteratorInterface> $sheet
+     */
+    protected function countRows($sheet): int
+    {
+        $count = 0;
+        foreach ($sheet->getRowIterator() as $row_no => $row) {
+            $this->checkRowNo(intval($row_no));
+            if (static::rowHasValue($row)) {
+                $count++;
+            }
+        }
+        return $count;
+    }
+
+    /**
+     * hasValue() of a row as it is read: a file can have very many rows of empty cells, which are not converted.
+     */
+    protected static function rowHasValue(Row $row): bool
+    {
+        foreach ($row->getCells() as $cell) {
+            $value = static::getRawCellValue($cell);
+            if (!is_null($value) && $value !== '' && static::hasValue([is_string($value) ? mbTrim($value) : $value])) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * get cell value
@@ -198,6 +240,7 @@ abstract class SpOut extends FormatBase
      * openspout makes a FormulaCell from every text starting with "=" (a CSV cell, a text cell in xlsx).
      * Such a cell has no computed value, so its text is the value ("=abc" stays "=abc", as in 7.3).
      * A formula saved in xlsx has the value computed by the program that saved the file.
+     * An ErrorCell is a value that is no date in a cell with the format of a date: what is in the file.
      *
      * @param Cell|\PhpOffice\PhpSpreadsheet\Cell\Cell $cell
      * @return mixed
@@ -206,6 +249,9 @@ abstract class SpOut extends FormatBase
     {
         if ($cell instanceof Cell\FormulaCell) {
             return $cell->getComputedValue() ?? $cell->getValue();
+        }
+        if ($cell instanceof Cell\ErrorCell) {
+            return $cell->getRawValue();
         }
         return $cell->getValue();
     }

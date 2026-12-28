@@ -28,6 +28,7 @@ use Exceedone\Exment\Services\Storage\StorageTransitions;
 use Exceedone\Exment\Services\Storage\StorageVerifier;
 use Exceedone\Exment\Services\Storage\TableStorage;
 use Exceedone\Exment\Tests\Support\IsolatedStorageFixture;
+use Exceedone\Exment\Tests\Support\SavesInBetween;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Grid;
 use Illuminate\Support\Facades\Artisan;
@@ -374,6 +375,12 @@ class StorageCleanupTest extends ApiTestBase
         // not cleaned: the verification finds a row changed outside Exment; the command says so and changes nothing
         DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."tn"\', \'Outside\') where `id` = ?', [$ids[0]]);
         $generation = TableStorage::fresh($table)->generation();
+        // the dry run does not compare, and says so; with --repair it lists the cell
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true]), $this->commandOutput);
+        $this->assertStringContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertSame(0, $this->artisanCall(['table' => $name, '--dry-run' => true, '--repair' => true]), $this->commandOutput);
+        $this->assertStringNotContainsString(strval(exmtrans('storage_conversion.clean_dry_not_compared')), $this->commandOutput);
+        $this->assertStringContainsString("dry run: would leave row {$ids[0]}: tn", $this->commandOutput);
         $this->assertSame(1, $this->clean($name));
         $this->assertStringContainsString("{$name}: NOT cleaned", $this->commandOutput);
         $this->assertStringContainsString('verification did not pass', $this->commandOutput);
@@ -603,9 +610,63 @@ class StorageCleanupTest extends ApiTestBase
     }
 
     /**
-     * Two rows changed outside Exment, each to be repaired from another side: --rows limits --repair --take (and its
-     * --dry-run) to the rows named. The first run keeps the typed value of row A and leaves row B (the table stays
-     * physical_read); the second takes the JSON of row B, and the table is cleaned. Wrong --rows are refused.
+     * A reference written as "1.0" or "01" (the API takes them, and an older site can have them in its JSON) names record 1
+     * on the screens. No form of the cleanup may lose it: the record is still shown after it, or the command stops with the
+     * row in its output.
+     */
+    public function testAReferenceWrittenAsADecimalIsNotLost(): void
+    {
+        $ways = ['plain' => [], 'repair' => ['--repair' => true]];
+        foreach (StorageCellRepair::TAKES as $take) {
+            $ways[$take] = ['--repair' => true, '--take' => $take];
+        }
+        foreach ($ways as $way => $options) {
+            $table = $this->newTable('hyb_clr_' . $way[0] . substr(md5((string)microtime(true)), 0, 6), [
+                ['ref', ColumnType::SELECT_TABLE, ['select_target_table' => CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)?->id]],
+                ['usr', ColumnType::USER, []],
+            ]);
+            $name = $table->table_name;
+            $db = getDBTableName($table);
+            $this->asAdmin();
+            $written = ['1.0', '01', '1'];
+            $rows = [];
+            // before the first conversion, and by a save of a table that reads its typed columns
+            foreach (['before', 'after'] as $when) {
+                foreach ($written as $text) {
+                    /** @var CustomValue $model */
+                    $model = $this->freshTable($name)->getValueModel();
+                    $model->setValue(['ref' => $text, 'usr' => $text])->save();
+                    $rows[(int)$model->id] = "$when: \"$text\"";
+                }
+                if ($when === 'before') {
+                    $this->toPhysicalRead($table);
+                    $this->asAdmin();
+                }
+            }
+            $shown = function () use ($name, $rows): array {
+                $out = [];
+                foreach (array_keys($rows) as $id) {
+                    $model = $this->freshTable($name)->getValueModel()->find($id);
+                    $this->assertInstanceOf(CustomValue::class, $model);
+                    foreach (['ref', 'usr'] as $column) {
+                        $out[$id][$column] = optional($model->getValue($column))->id;
+                    }
+                }
+                return $out;
+            };
+            $wanted = array_fill_keys(array_keys($rows), ['ref' => 1, 'usr' => 1]);
+            $this->assertEquals($wanted, $shown(), "$way: before the cleanup " . json_encode($rows));
+            $code = $this->clean($name, $options);
+            $this->assertEquals($wanted, $shown(), "$way: after the cleanup " . json_encode($rows) . $this->commandOutput);
+            if ($code !== 0) {
+                $this->assertMatchesRegularExpression('/row \d+: mismatch/', $this->commandOutput, $way);
+            }
+        }
+    }
+
+    /**
+     * Two rows changed outside Exment, each to be repaired from another side: --rows repairs the rows named and nothing
+     * else (the table stays physical_read); once no row differs the table is cleaned. Wrong --rows are refused.
      */
     public function testRowsLetEachRowTakeItsOwnSide(): void
     {
@@ -645,23 +706,19 @@ class StorageCleanupTest extends ApiTestBase
 
         // the dry run lists only the rows named
         $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b, '--dry-run' => true]), $this->commandOutput);
-        $this->assertStringContainsString("would repair row {$b}: t1 (differs, take json)", $this->commandOutput);
-        $this->assertStringNotContainsString("row {$a}: t1", $this->commandOutput);
-        $this->assertStringContainsString("--take=json --rows={$b} would write 1 cell(s) and leave 0", $this->commandOutput);
+        $this->assertStringContainsString(exmtrans('storage_conversion.repair_cell', ['id' => $b, 'column' => 't1', 'shown' => '"0034"', 'json' => '34']), $this->commandOutput);
+        $this->assertStringNotContainsString("ID {$a},", $this->commandOutput);
 
-        // row A keeps the typed value; row B is left: not cleaned yet
-        $this->assertSame(1, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => (string)$a]));
-        $this->assertStringContainsString("took t1 (differs, take typed)", $this->commandOutput);
-        $this->assertStringContainsString("repaired row {$a}: t1", $this->commandOutput);
-        $this->assertStringNotContainsString("repaired row {$b}", $this->commandOutput);
+        // row A keeps the typed value; row B is left
+        $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'typed', '--rows' => (string)$a]), $this->commandOutput);
         $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state());
         $this->assertSame('0012', $this->rawRows($db)[$a]['t1'] ?? null, 'row A: the JSON set to the typed value');
         $this->assertSame(34, $this->rawRows($db)[$b]['t1'] ?? null, 'row B: left as it was');
 
-        // row B takes the JSON: no row differs any more, the table is cleaned
+        // row B takes the JSON: no row differs any more, the table can be cleaned
         $this->assertSame(0, $this->clean($name, ['--repair' => true, '--take' => 'json', '--rows' => (string)$b]), $this->commandOutput);
-        $this->assertStringContainsString("took t1 (differs, take json)", $this->commandOutput);
-        $this->assertStringContainsString("{$name}: cleaned", $this->commandOutput);
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($table)->state(), 'the storage of the table stays');
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
         $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
         $this->assertSame('0012', $shown($a), 'row A keeps what the screens showed');
         $this->assertSame('34', $shown($b), 'row B takes the value of the JSON');
@@ -901,6 +958,179 @@ class StorageCleanupTest extends ApiTestBase
             };
             $this->assertStringContainsString(exmtrans('storage_conversion.clean_saved_ids', $listed), $this->commandOutput, $what);
             $this->assertSame(StorageState::CLEANED, TableStorage::fresh($table)->state());
+        }
+    }
+
+    /**
+     * Others save without a pause: at each comparison, once the table is in the state $comparison->state, one more record of
+     * $ids is saved between the reading of the rows (snapshot()) and the one through the model.
+     *
+     * @param array<int, int> $ids
+     */
+    private function saveAtEachComparison(string $name, array $ids): SavesInBetween
+    {
+        $db = getDBTableName(CustomTable::getEloquent($name));
+        $comparison = new SavesInBetween();
+        $comparison->state = StorageState::CLEANED;
+        DB::listen(function ($query) use ($name, $db, $ids, $comparison) {
+            if ($comparison->saving || !isset($ids[$comparison->saves]) || strpos($query->sql, 'select `id`, `value`, `deleted_at`, `value_original`') !== 0
+                || strpos($query->sql, $db) === false || DB::table('custom_tables')->where('table_name', $name)->value('storage_state') !== $comparison->state) {
+                return;
+            }
+            $comparison->saving = true;
+            getModelName(CustomTable::getEloquent($name))::find($ids[$comparison->saves])->setValue(['text' => 'saved ' . $comparison->saves])->save();
+            $comparison->saves++;
+            $comparison->saving = false;
+        });
+        return $comparison;
+    }
+
+    /** A record saved in the middle of the comparison is a saved record, not one that is read otherwise; in both directions */
+    public function testARecordSavedBetweenTheTwoReadingsIsASavedOne(): void
+    {
+        $table = $this->physicalTable('hyb_clb_');
+        $ids = array_slice($this->seedRows($table), 0, 4);
+        $this->savedLongAgo($table);
+        $name = $table->table_name;
+        $comparison = $this->saveAtEachComparison($name, $ids);
+        foreach ([StorageState::CLEANED => [], StorageState::PHYSICAL_READ => ['--rehydrate' => true]] as $state => $options) {
+            $comparison->state = $state;
+            $before = $comparison->saves;
+            $this->assertSame(0, $this->clean($name, $options), $this->commandOutput);
+            $this->assertSame($before + 2, $comparison->saves, 'saved at both comparisons');
+            $this->assertSame($state, TableStorage::fresh($this->freshTable($name))->state());
+        }
+        foreach ($ids as $i => $id) {
+            $this->assertSame("saved $i", getModelName(CustomTable::getEloquent($name))::find($id)->getValue('text'));
+        }
+    }
+
+    /** A saved record that the API and the export really read otherwise than it is stored is still named, with exit code 1 */
+    public function testASavedRecordReadOtherwiseIsNamed(): void
+    {
+        $table = $this->physicalTable('hyb_clo_');
+        $ids = array_slice($this->seedRows($table), 0, 2);
+        $this->savedLongAgo($table);
+        $comparison = $this->saveAtEachComparison($table->table_name, $ids);
+        // a reader that gives another value than the row has
+        getModelName($table)::retrieved(function ($model) use ($ids, $comparison) {
+            if (!$comparison->saving && $comparison->saves > 0 && intval($model->id) === $ids[$comparison->saves - 1]) {
+                $model->setValue('text', 'not what is stored');
+            }
+        });
+        $this->assertSame(1, $this->clean($table->table_name), $this->commandOutput);
+        $this->assertSame(2, $comparison->saves);
+        $this->assertStringContainsString(exmtrans('storage_conversion.clean_read_otherwise', ['ids' => strval($ids[1])]), $this->commandOutput);
+    }
+
+    /** @return CustomTable a table whose copy was written back by a command that stopped before the verification */
+    private function rehydratedNotVerified(): CustomTable
+    {
+        $table = $this->physicalTable('hyb_clv_');
+        $this->seedRows($table);
+        $name = $table->table_name;
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
+        $transitions = app(StorageTransitions::class);
+        $transitions->startRehydrate($this->freshTable($name));
+        $status = app(\Exceedone\Exment\Services\Storage\StorageRehydrate::class)->run($this->freshTable($name), 500);
+        $this->assertSame('passed', $status['result']);
+        $transitions->finishRehydrate($this->freshTable($name));
+        return $this->freshTable($name);
+    }
+
+    /** Stopped after the copy was written back and before its verification: the same command goes on, and the rollback works */
+    public function testARehydrateStoppedBeforeItsVerificationGoesOn(): void
+    {
+        $name = $this->rehydratedNotVerified()->table_name;
+        $transitions = app(StorageTransitions::class);
+        // found with --all too; --dry-run says what is left and does not do it: the rollback stays refused
+        foreach ([['table' => $name], ['--all' => true]] as $which) {
+            $this->assertSame(0, $this->artisanCall($which + ['--rehydrate' => true, '--dry-run' => true]), $this->commandOutput);
+            $this->assertMatchesRegularExpression("/^table $name .*\\R.*dry run: would compare/mu", $this->commandOutput);
+        }
+        try {
+            $transitions->rollback($this->freshTable($name), $this->attestation(), false);
+            $this->fail('the dry run verified the table');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $e) {
+            $this->assertStringContainsString('rollback refused', $e->getMessage());
+        }
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $transitions->rollback($this->freshTable($name), $this->attestation(), false);
+        $this->assertSame(StorageState::DUALWRITE, TableStorage::fresh($this->freshTable($name))->state());
+    }
+
+    /** A plugin wrote another value into the JSON with its own SQL: said before anything is changed, with the row and the column */
+    public function testARehydrateThatWouldStopIsNotStarted(): void
+    {
+        $table = $this->physicalTable('hyb_clp_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $this->assertSame(0, $this->clean($name), $this->commandOutput);
+        $write = fn (int $id, string $value) => DB::statement('update `' . $db . '` set `value` = JSON_SET(coalesce(`value`, \'{}\'), \'$."text"\', ?) where `id` = ?', [$value, $id]);
+        $write($ids[0], 'another');
+        $write($ids[1], 'row 2'); // the value it has: no reason to stop
+        $rows = fn () => DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
+        $columns = fn () => DB::connection()->getSchemaBuilder()->getColumnListing($db);
+        $before = [$rows(), $columns(), TableStorage::fresh($this->freshTable($name))->generation()];
+        $this->assertSame([$ids[0] => ['text']], \Exceedone\Exment\Services\Storage\StorageRehydrate::notAgreeing($this->freshTable($name)));
+
+        $this->assertSame(1, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $said = exmtrans('storage_conversion.message_json_written_around', ['rows' => "{$ids[0]} (text)", 'command' => "php artisan exment:storage-clean {$name} --repair --take=typed --rows={$ids[0]} --dry-run"]);
+        $this->assertStringContainsString($said, $this->commandOutput);
+        $this->assertSame(StorageState::CLEANED, TableStorage::fresh($this->freshTable($name))->state());
+        $this->assertSame($before, [$rows(), $columns(), TableStorage::fresh($this->freshTable($name))->generation()]);
+
+        // the key taken away: it goes
+        DB::statement('update `' . $db . '` set `value` = JSON_REMOVE(`value`, \'$."text"\') where `id` = ?', [$ids[0]]);
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame('row 1', getModelName($this->freshTable($name))::find($ids[0])->getValue('text'));
+    }
+
+    /** A record saved between the reading of the JSON and the one of the typed columns: both sides are of one moment, nothing to repair */
+    public function testARecordSavedWhileTheJsonIsLookedAtAgrees(): void
+    {
+        $table = $this->physicalTable('hyb_clw_');
+        $ids = $this->seedRows($table);
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        // stopped while the copy is taken out: the rows still have it, a saved one no longer
+        app(StorageVerifier::class)->run($table, 500);
+        app(StorageTransitions::class)->startCleanup($this->freshTable($name), $this->attestation());
+        $saved = 0;
+        DB::listen(function ($query) use (&$saved, $name, $db, $ids) {
+            if ($saved === 0 && strpos($query->sql, "select `id`, `value` from `$db`") === 0) {
+                $saved = 1;
+                getModelName(CustomTable::getEloquent($name))::find($ids[1])->setValue(['text' => 'saved meanwhile'])->save();
+            }
+        });
+        $this->assertSame([], \Exceedone\Exment\Services\Storage\StorageRehydrate::notAgreeing($this->freshTable($name)));
+        $this->assertSame(1, $saved);
+        $this->assertSame(0, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertSame('saved meanwhile', getModelName($this->freshTable($name))::find($ids[1])->getValue('text'));
+    }
+
+    /** The JSON and the typed columns do not agree any more: named, exit code 1, nothing changes, and the way back stays closed */
+    public function testARehydrateThatDoesNotAgreeStops(): void
+    {
+        $table = $this->rehydratedNotVerified();
+        $name = $table->table_name;
+        $db = getDBTableName($table);
+        $id = intval(DB::table($db)->min('id'));
+        // written around Exment
+        DB::statement('update `' . $db . '` set `value` = JSON_SET(`value`, \'$."text"\', \'another\') where `id` = ?', [$id]);
+        $rows = fn () => DB::table($db)->orderBy('id')->get()->map(fn ($row) => (array)$row)->all();
+        $before = $rows();
+        $this->assertSame(1, $this->clean($name, ['--rehydrate' => true]), $this->commandOutput);
+        $this->assertStringContainsString("row $id", $this->commandOutput);
+        $this->assertStringContainsString('nothing was changed', $this->commandOutput);
+        $this->assertSame($before, $rows());
+        $this->assertSame(StorageState::PHYSICAL_READ, TableStorage::fresh($this->freshTable($name))->state());
+        try {
+            app(StorageTransitions::class)->rollback($this->freshTable($name), $this->attestation(), false);
+            $this->fail('the rollback was not refused');
+        } catch (\Exceedone\Exment\Exceptions\StorageConversionException $e) {
+            $this->assertStringContainsString('rollback refused', $e->getMessage());
         }
     }
 

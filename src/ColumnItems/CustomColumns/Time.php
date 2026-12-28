@@ -15,10 +15,10 @@ class Time extends Date
     // @phpstan-ignore-next-line
     protected $format = 'H:i:s';
 
-    /** The texts read as a time (9:05, 09:05). */
-    protected function otherForms(): string
+    /** What the rule of the column accepts (9:05, 09:05, 0905, 090530). */
+    protected function isReadAsDate(string $value): bool
     {
-        return '/^(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/';
+        return (new Validator\TimeRule())->passes($this->name(), $value);
     }
 
     // @phpstan-ignore-next-line

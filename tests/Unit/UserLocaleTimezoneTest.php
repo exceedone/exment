@@ -246,7 +246,9 @@ class UserLocaleTimezoneTest extends UnitTestBase
         UserTimezone::setCurrent(null);
         $query = $this->getQuery();
         ViewFilterBase::make(FilterOption::DAY_TODAY, $item)->setFilter($query, null);
-        $this->assertSame(['2026-11-23', '2026-11-24'], array_slice($query->getQuery()->getBindings(), -2));
+        $days = array_slice($query->getQuery()->getBindings(), -2);
+        // a typed column (a table without the JSON copy) is compared with a time: the same moments
+        $this->assertSame(['2026-11-23', '2026-11-24'], array_map(fn ($day) => (string)preg_replace('/ 00:00:00$/', '', strval($day)), $days));
     }
 
     // ----------------------------------------------------

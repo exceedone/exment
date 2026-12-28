@@ -31,10 +31,29 @@ use Illuminate\Support\Facades\DB;
  * of deleted_at, looking each one up. 1,000,000 rows, 2026-12-22: 1.7 s on a JSON table and in 7.3, 5.6-7.9 s on a table with
  * typed columns and the JSON copy that does not fit in the memory (MySQL 8.4, 1 GB). Without that index the whole
  * page is read from the index of the column (column, deleted_at, id): 0.3 s, the same rows in the same order.
+ *
+ * And the index of the column a page is sorted by is not walked when it would meet few of the records of the page
+ * (indexesNotToWalk()): with a condition that few records meet, it looks up nearly every record of the table one by one.
+ * 100,000 rows with typed columns and the JSON copy (288 MB, MariaDB 10.11, buffer pool 256 MB), 2026-12-25: a word of 5
+ * records, sorted by a day: 4.4 s, and 2.1 s without that index (7.3: 2.0 s).
+ *
+ * The index of the time of change (CHANGED_TIME_INDEX) is for the list without any other condition: how many records meet a
+ * condition does not say where they are. The ids of a page of 20, the same table: 100 to 1,000 records spread over it took
+ * 0.04-0.7 s with the index and 1.2-1.9 s without; as many, all among the ones changed the longest ago ("the finished ones
+ * only"), 2.2-3.6 s with it and 1.5-1.7 s without.
  */
 final class StorageListIndexHint
 {
     public const SOFT_DELETE_COLUMN = 'deleted_at';
+
+    /** The index of a table with typed columns and the JSON copy for its list sorted by the time of change (StorageAutoIndexer::ensureChangedTimeIndex()). */
+    public const CHANGED_TIME_INDEX = 'custom_values_updated_at_index';
+
+    /**
+     * How many times the records up to the end of the page must meet the conditions for the index of the sort to be
+     * walked: it looks up about (records of the table) * (records to the end of the page) / (records that meet them).
+     */
+    public const FEW_RECORDS_FACTOR = 3;
 
     /** @var array<string, string|null> table => the name of its index on deleted_at alone (per process) */
     private static $deletedAtIndexes = [];
@@ -42,26 +61,33 @@ final class StorageListIndexHint
     /**
      * Put the hint on the query of the ids of a page of $table, when it applies (see the class comment).
      *
-     * @return string|null the index ignored, or null
+     * @param int|null $total how many records meet the conditions, when it is known (they were counted for the page links)
+     * @param int $upTo how many of them are read to the end of the page
+     * @return string|null the indexes ignored (comma separated), or null
      */
-    public static function apply(Builder $query, CustomTable $table): ?string
+    public static function apply(Builder $query, CustomTable $table, ?int $total = null, int $upTo = 0): ?string
     {
         if (isset($query->indexHint) || !is_string($query->from) || $query->from !== getDBTableName($table)) {
             return null;
         }
         $family = PhysicalSchemaManager::driverFamily();
-        if (!TableStorage::fromModel($table)->readsPhysical() || !in_array($family, ['mysql', 'mariadb'], true)) {
+        if (!in_array($family, ['mysql', 'mariadb'], true)) {
             return null;
         }
-        $sorted = static::readsSortedByAnIndex($query, $query->from);
-        if (!$sorted && !($family === 'mariadb' && static::readsLiveRowsWithAFilter($query, $query->from))) {
+        $physical = TableStorage::fromModel($table)->readsPhysical();
+        $ignored = static::indexesNotToWalk($query, $query->from, $physical, $total, $upTo);
+        $sorted = $physical && static::readsSortedByAnIndex($query, $query->from);
+        if ($sorted || ($physical && $family === 'mariadb' && static::readsLiveRowsWithAFilter($query, $query->from))) {
+            $index = static::deletedAtIndex($query->from);
+            if ($index !== null) {
+                array_unshift($ignored, $index);
+            }
+        }
+        if (count($ignored) === 0) {
             return null;
         }
-        $index = static::deletedAtIndex($query->from);
-        if ($index === null) {
-            return null;
-        }
-        $query->ignoreIndex($index);
+        $ignored = implode(',', $ignored);
+        $query->ignoreIndex($ignored);
         if ($sorted && $family === 'mariadb') {
             // every record, but said of the sorted column: MariaDB then reads its index as a range. Without it, it read the
             // table all the same now and then (1,000,000 rows, the same statement: 0.3 s and 5 s).
@@ -70,7 +96,75 @@ final class StorageListIndexHint
                 $query->whereNull($column)->orWhereNotNull($column);
             });
         }
-        return $index;
+        return $ignored;
+    }
+
+    /** The column of the table a query is sorted by first, or null (an expression). The list writes it as SQL: "`table`.`column` desc". */
+    private static function firstSortedColumn(Builder $query, string $table): ?string
+    {
+        $order = array_values((array)$query->orders)[0] ?? [];
+        $column = $order['column'] ?? null;
+        if ($column === null && preg_match('/^\s*((?:`?\w+`?\.)?`?\w+`?)(?:\s+(?:asc|desc))?\s*(?:,|$)/i', strval($order['sql'] ?? ''), $m) === 1) {
+            $column = $m[1];
+        }
+        if (!is_string($column)) {
+            return null;
+        }
+        $parts = explode('.', str_replace('`', '', $column));
+        return count($parts) === 1 || (count($parts) === 2 && $parts[0] === $table) ? end($parts) : null;
+    }
+
+    /**
+     * The indexes that begin with the column a page is sorted by, when the page has a condition on something else:
+     *  - the index of the time of change, on any table and however many records meet the conditions (see the class comment);
+     *  - another one when few records meet the conditions ($total, FEW_RECORDS_FACTOR), on a table that reads its typed
+     *    columns, and no condition is on the sorted column itself (the index finds the records then).
+     *
+     * @return array<int, string>
+     */
+    public static function indexesNotToWalk(Builder $query, string $table, bool $physical, ?int $total, int $upTo): array
+    {
+        $column = static::firstSortedColumn($query, $table);
+        if ($column === null || $column === 'id' || !empty($query->groups) || !empty($query->unions)) {
+            return [];
+        }
+        $conditions = array_filter((array)$query->wheres, fn (array $where): bool => !static::isDeletedAt($where, $table));
+        if (count($conditions) === 0 && empty($query->joins)) {
+            return [];
+        }
+        $changedTime = $column === 'updated_at'
+            && (!empty($query->joins) || count(array_filter($conditions, fn (array $where): bool => !static::isOnlyOn($where, $table, $column))) > 0);
+        $few = $physical && $total !== null && $upTo > 0 && $total <= $upTo * self::FEW_RECORDS_FACTOR
+            && stripos($query->getGrammar()->compileWheres($query), $column) === false;
+        if (!$changedTime && !$few) {
+            return [];
+        }
+        $names = [];
+        foreach (static::indexesOf($table) as $name => $columns) {
+            if ($columns[0] === $column && ($name === self::CHANGED_TIME_INDEX ? $changedTime : $few) && preg_match('/^[A-Za-z0-9_$]+$/', $name)) {
+                $names[] = $name;
+            }
+        }
+        return $names;
+    }
+
+    /**
+     * Whether a condition is on this column and nothing else (a nested one: every one in it).
+     *
+     * @param array<string, mixed> $where
+     */
+    private static function isOnlyOn(array $where, string $table, string $column): bool
+    {
+        if (($where['type'] ?? null) === 'Nested') {
+            foreach ((array)$where['query']->wheres as $inner) {
+                if (!static::isOnlyOn($inner, $table, $column)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        $on = $where['column'] ?? null;
+        return is_string($on) && in_array(str_replace('`', '', $on), [$column, $table . '.' . $column], true);
     }
 
     /**
@@ -132,14 +226,14 @@ final class StorageListIndexHint
         return false;
     }
 
-    /** @var array<string, array<int, array<int, string>>> table => the columns of each of its indexes (per process) */
+    /** @var array<string, array<string, array<int, string>>> table => name => the columns of each of its indexes (per process) */
     private static $indexColumns = [];
 
     /**
      * The columns of each index of a table, without the ones that begin with a mediumtext: they hold its first characters
      * only.
      *
-     * @return array<int, array<int, string>>
+     * @return array<string, array<int, string>> name => columns
      */
     private static function indexesOf(string $table): array
     {
@@ -150,7 +244,7 @@ final class StorageListIndexHint
             foreach ($schema->getIndexes($table) as $index) {
                 $columns = array_map('strval', (array)$index['columns']);
                 if (count($columns) > 0 && strtolower(strval($types[$columns[0]] ?? '')) !== 'mediumtext') {
-                    $found[] = $columns;
+                    $found[strval($index['name'])] = $columns;
                 }
             }
             self::$indexColumns[$table] = $found;

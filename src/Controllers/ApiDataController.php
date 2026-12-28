@@ -1215,10 +1215,13 @@ class ApiDataController extends AdminControllerTableBase
             }
 
             // the files and the record together: a save that fails leaves no new file
-            \ExmentDB::transaction(function () use ($model, $files, $index, &$rootValue) {
+            \ExmentDB::transaction(function () use ($request, $model, $files, $index, &$rootValue) {
                 // Save file data
                 $this->saveFile($this->custom_table, $files[$index], $rootValue['value'], $model->value);
 
+                if (boolval($request->get(GridInlineEditor::SCREEN_WRITE_KEY)) && $model->exists) {
+                    $rootValue['value'] = \Exceedone\Exment\Services\HiddenReferences::keepOnScreen($this->custom_table, $rootValue['value'], $model->value);
+                }
                 $model->setValue($rootValue['value']);
 
                 if (array_key_exists('parent_id', $rootValue)) {
@@ -1684,6 +1687,23 @@ class ApiDataController extends AdminControllerTableBase
     // @phpstan-ignore-next-line
     protected function saveFile($custom_table, $files, &$value, $originalValue)
     {
+        // all the files of the record first: when the storage does not take one, the others are of no record
+        $stored = [];
+        try {
+            foreach ($files as $column_name => $fileInfos) {
+                foreach (is_vector($fileInfos) ? $fileInfos : [$fileInfos] as $i => $fileInfo) {
+                    $stored[$column_name][$i] = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
+                    // at once: when a later one is not taken, the transaction goes back and this one is removed with it
+                    \Exceedone\Exment\Services\UploadCleanup::watch($stored[$column_name][$i]);
+                }
+            }
+        } catch (\Exceedone\Exment\Exceptions\FileNotStoredException $ex) {
+            foreach (array_merge(...array_values(array_map('array_values', $stored))) as $file) {
+                rescue(fn () => File::deleteFileInfo($file));
+            }
+            throw $ex;
+        }
+
         foreach ($files as $column_name => $fileInfos) {
             $result = [];
 
@@ -1691,12 +1711,9 @@ class ApiDataController extends AdminControllerTableBase
                 $fileInfos = [$fileInfos];
             }
 
-            foreach ($fileInfos as $fileInfo) {
+            foreach ($fileInfos as $i => $fileInfo) {
                 $custom_column = array_get($fileInfo, 'custom_column');
-                // save filename
-                $file = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
-
-                \Exceedone\Exment\Services\UploadCleanup::watch($file);
+                $file = $stored[$column_name][$i];
 
                 // save file info
                 \Exment::setFileRequestSession(
