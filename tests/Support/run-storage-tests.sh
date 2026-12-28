@@ -12,14 +12,16 @@
 # then each file to the shard with the least so far (every shard works out the same deal), so the shards together
 # run every file once. Without them, every file runs.
 #
-# Most of the time of a file is the fresh database (db:wipe and exment:inittest, 60-200 s on the CI runners), not
-# its tests: a file whose tests would all skip on this database is left out before it, when that is known from
+# Without a dump, most of the time of a file is the fresh database (db:wipe and exment:inittest, 60-200 s on the CI
+# runners), not its tests. With STORAGE_TEST_DUMP it is restored for each file instead (seconds). A file whose tests would all skip on this database is left out before it, when that is known from
 # the environment (StorageLargeScaleTest without EXMENT_TEST_LARGE_ROWS, StorageSqlServerIndexWarningPageTest
 # off SQL Server).
 #
 # EXMENT_TEST_CONVERSION_DATABASE   the database to wipe and use; its name must contain "test" (it is also the guard)
 # EXMENT_TEST_CONVERSION_HOSTS      host names to accept besides loopback (a CI database is a docker service: "mysql")
 # EXMENT_TEST_CONVERSION_PORT       optional, the port the connection must have
+# STORAGE_TEST_DUMP                 optional: a dump (SQL) of the database as exment:inittest made it, with the same environment;
+#                                   restore-test-database.php puts it back before each file. MySQL and MariaDB
 # STORAGE_TEST_FILTER               only the files whose name contains this text
 # STORAGE_TEST_SKIP                 names (space separated) to leave out; default: StorageRestoreRoundTripTest
 #                                   (it runs the real backup and restore, which need the client of the same version as the server)
@@ -53,6 +55,7 @@ fi
 
 TESTS=${EXMENT_TESTS_DIR:-vendor/exceedone/exment/tests}
 FILTER=${STORAGE_TEST_FILTER:-}
+DUMP=${STORAGE_TEST_DUMP:-}
 SKIP=${STORAGE_TEST_SKIP-StorageRestoreRoundTripTest}
 ALLOW_ALL_SKIPPED=${STORAGE_TEST_ALLOW_ALL_SKIPPED-StorageConversionHttpTest StorageLargeScaleTest StorageSqlServerIndexWarningPageTest}
 HEAVY=${STORAGE_TEST_HEAVY-RestoreOldBackupsTest}
@@ -142,14 +145,24 @@ for name in $candidates; do
 done
 if [ "$SHARD_COUNT" -gt 1 ]; then echo "the deal (weights by shard):$loads"; fi
 
+# the database as exment:inittest makes it, for the file $1
+fresh_database() {
+    if [ -n "$DUMP" ]; then
+        rm -rf storage/framework/cache/data/*
+        php "$TESTS/Support/restore-test-database.php" "$DUMP" > "$LOG/$1.init" 2>&1
+    else
+        php artisan db:wipe --force > "$LOG/$1.init" 2>&1 \
+            && CACHE_STORE=file CACHE_DRIVER=file php artisan exment:inittest --yes >> "$LOG/$1.init" 2>&1
+    fi
+}
+
 for file in $FILES; do
     [ -f "$file" ] || continue
     name=$(basename "$file" .php)
     case "$mine" in *" $name "*) ;; *) continue ;; esac
     started=$(date +%s)
 
-    if ! php artisan db:wipe --force > "$LOG/$name.init" 2>&1 \
-        || ! CACHE_STORE=file CACHE_DRIVER=file php artisan exment:inittest --yes >> "$LOG/$name.init" 2>&1; then
+    if ! fresh_database "$name"; then
         echo "::error::the test database could not be initialised for $name"
         tail -20 "$LOG/$name.init"
         failed=$((failed + 1))

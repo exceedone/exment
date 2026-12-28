@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Unit;
 
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Enums\ConditionType;
 use Exceedone\Exment\Enums\FileType;
@@ -24,6 +25,7 @@ use Illuminate\Support\Collection;
 
 class CustomViewGridFilterTest extends UnitTestBase
 {
+    use StoredValues;
     use CustomViewTrait;
     use DatabaseTransactions;
 
@@ -123,10 +125,8 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.text', 'hoge')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['text' => 'hoge']);
 
         $custom_column = CustomColumn::getEloquent('text', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -145,10 +145,8 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.url', 'https://exment.net/docs/#/ja/')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['url' => 'https://exment.net/docs/#/ja/']);
 
         $custom_column = CustomColumn::getEloquent('url', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -167,10 +165,8 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.email', 'hoge@test.com')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['email' => 'hoge@test.com']);
 
         $custom_column = CustomColumn::getEloquent('email', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -240,12 +236,9 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.date', '2020-11-30')")]);
-        \DB::table($dbTableName)->where('id', 20)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.date', '2020-12-01')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['date' => '2020-11-30']);
+        $this->writeStoredValues($table, 20, ['date' => '2020-12-01']);
 
         $custom_column = CustomColumn::getEloquent('date', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -264,12 +257,9 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.time', '10:00:00')")]);
-        \DB::table($dbTableName)->where('id', 20)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.time', '09:59:59')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['time' => '10:00:00']);
+        $this->writeStoredValues($table, 20, ['time' => '09:59:59']);
 
         $custom_column = CustomColumn::getEloquent('time', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -288,12 +278,9 @@ class CustomViewGridFilterTest extends UnitTestBase
     {
         $this->init();
 
-        $dbTableName = \getDBTableName($this->table_name);
-        $json_func = $this->getJsonUpdateFunction();
-        \DB::table($dbTableName)->where('id', 10)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.datetime', '2020-11-30 23:59:59')")]);
-        \DB::table($dbTableName)->where('id', 20)
-            ->update(['value' => \DB::raw("{$json_func}(value, '$.datetime', '2020-12-01 00:00:01')")]);
+        $table = CustomTable::getEloquent($this->table_name);
+        $this->writeStoredValues($table, 10, ['datetime' => '2020-11-30 23:59:59']);
+        $this->writeStoredValues($table, 20, ['datetime' => '2020-12-01 00:00:01']);
 
         $custom_column = CustomColumn::getEloquent('datetime', $this->table_name);
         $db_column_name = $custom_column->getIndexColumnName(false);
@@ -731,7 +718,7 @@ class CustomViewGridFilterTest extends UnitTestBase
         // 対象データを抽出
         $values = $custom_table->getValueModel()
             ->whereIn('updated_user_id', $targets)
-            ->whereIn('value->select', ['bar', 'baz'])
+            ->whereIn($this->storedKey($custom_table, 'select'), ['bar', 'baz'])
             ->get();
 
         $monthly_sum = $this->getGroupingData($values);
@@ -754,8 +741,8 @@ class CustomViewGridFilterTest extends UnitTestBase
         $db_column_name = $custom_column->getIndexColumnName(false);
 
         $values = $custom_table->getValueModel()
-            ->whereBetween('value->integer', [100, 100000])
-            ->whereIn('value->select', ['bar', 'baz'])
+            ->whereBetween($this->storedKey($custom_table, 'integer'), [100, 100000])
+            ->whereIn($this->storedKey($custom_table, 'select'), ['bar', 'baz'])
             ->get();
 
         $monthly_sum = $this->getGroupingData($values);
@@ -778,8 +765,8 @@ class CustomViewGridFilterTest extends UnitTestBase
         $db_column_name = $custom_column->getIndexColumnName(false);
 
         $values = $custom_table->getValueModel()
-            ->whereIn('value->select_valtext', ['foo', 'baz'])
-            ->whereIn('value->select', ['bar', 'baz'])
+            ->whereIn($this->storedKey($custom_table, 'select_valtext'), ['foo', 'baz'])
+            ->whereIn($this->storedKey($custom_table, 'select'), ['bar', 'baz'])
             ->get();
 
         $monthly_sum = $this->getGroupingData($values);
@@ -885,7 +872,7 @@ class CustomViewGridFilterTest extends UnitTestBase
         $pivot_column = CustomColumn::getEloquent('select_table', $custom_table);
 
         $values = $custom_table->getValueModel()
-            ->whereIn('value->select', ['bar', 'baz'])
+            ->whereIn($this->storedKey($custom_table, 'select'), ['bar', 'baz'])
             ->get()
             ->filter(function($data) {
                 $select_data = $data->getValue('select_table');
@@ -1021,15 +1008,6 @@ class CustomViewGridFilterTest extends UnitTestBase
 
             /** @var mixed $data */
             $this->assertTrue($matchResult, 'matchResult is false. Target id is ' . $data->id);
-        }
-    }
-
-    protected function getJsonUpdateFunction(): string
-    {
-        if (\Exment::isSqlServer()) {
-            return 'JSON_MODIFY';
-        } else {
-            return 'JSON_SET';
         }
     }
 }

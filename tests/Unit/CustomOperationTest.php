@@ -15,10 +15,12 @@ use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Condition;
 use Exceedone\Exment\Model\LoginUser;
+use Exceedone\Exment\Tests\Support\StoredValues;
 use Exceedone\Exment\Tests\TestDefine;
 
 class CustomOperationTest extends UnitTestBase
 {
+    use StoredValues;
     use DatabaseTransactions;
     use CustomTableTrait;
 
@@ -307,7 +309,7 @@ class CustomOperationTest extends UnitTestBase
         $custom_table = CustomTable::getEloquent($settings['custom_table_name']);
         /** @var mixed $custom_value */
         $custom_value = $custom_table->getValueModel()
-            ->where('value->organization', '<>', TestDefine::TESTDATA_ORGANIZATION_DEV)->first();
+            ->where($this->storedKey($custom_table, 'organization'), '<>', TestDefine::TESTDATA_ORGANIZATION_DEV)->first();
         $custom_value->setValue("text", 'test operation data update');
         $custom_value->save();
 
