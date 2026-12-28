@@ -1269,9 +1269,11 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                         $form = $this->uniqueForm($column, $value, $custom_value);
                         // a typed column has the number itself
                         $typed = str_contains($key_name, \Exceedone\Exment\Services\Storage\PhysicalNaming::STAGING_PREFIX);
-                        if (($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
+                        // a number too large for the typed column is found where its text is kept
+                        $kept = $typed && \Exceedone\Exment\Services\Storage\KeyLookup::whereNumberNotHeld($query, $column, $key_name, [$form, $value]);
+                        if (!$kept && ($typed || !$unchanged) && is_scalar($form) && strval($form) !== strval($value)) {
                             $query->whereIn($key_name, $typed ? [strval($form)] : [strval($form), strval($value)]);
-                        } else {
+                        } elseif (!$kept) {
                             $query->where($key_name, $value);
                         }
     
