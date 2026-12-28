@@ -5322,6 +5322,7 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
                 'id_taken' => 'Diese ID wird bereits von einem anderen Datensatz verwendet (auch eine andere Zeile dieser Datei zählt). Lassen Sie die ID-Spalte leer, um einen neuen Datensatz anzulegen.',
                 'id_taken_in_trash' => 'Diese ID wird von einem Datensatz im Papierkorb verwendet. Lassen Sie die ID-Spalte leer, um einen neuen Datensatz anzulegen.',
                 'parent_not_saved' => 'Nicht gespeichert, weil der übergeordnete Datensatz nicht gespeichert werden konnte.',
+                'not_date' => 'Der Wert „:value“ von :column_name kann kein Datum sein. Bitte korrigieren Sie in Excel das Format der Zelle oder den Wert.',
             ],
         ],
         'sendmail' => [

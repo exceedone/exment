@@ -5322,6 +5322,7 @@ Si no fue usted, cambie su contraseña y avise a los administradores.",
                 'id_taken' => 'Otro registro ya usa este ID (también cuenta otra fila de este archivo). Para agregarlo como registro nuevo, deje vacía la columna de ID.',
                 'id_taken_in_trash' => 'Un registro de la papelera usa este ID. Para agregarlo como registro nuevo, deje vacía la columna de ID.',
                 'parent_not_saved' => 'No se guardó porque no se pudo guardar su registro principal.',
+                'not_date' => 'El valor «:value» de :column_name no puede ser una fecha. Corrija en Excel el formato de la celda o el valor.',
             ],
         ],
         'sendmail' => [
