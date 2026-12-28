@@ -388,6 +388,7 @@ class StorageTransitions
             ]);
             return $next;
         });
+        TableStorage::changedHere($table, $changed);
         LateRows::watch($changed, strval($before));
         return $changed;
     }
