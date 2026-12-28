@@ -547,9 +547,30 @@ trait MySqlClientTrait
     }
 
     /**
+     * Whether a file of mysqldump or mariadb-dump stops before its end: its first lines have the name
+     * of the program, but its last ones do not have "-- Dump completed". A backup before 7.2.9 kept the
+     * file of a mysqldump that failed (e.g. a user without LOCK TABLES: only the first lines are
+     * there). A file without comments
+     * ("skip-comments") has neither, and is taken as it is.
+     */
+    public static function isDumpCutShort(string $path): bool
+    {
+        $handle = is_file($path) ? fopen($path, 'rb') : false;
+        if ($handle === false) {
+            return false;
+        }
+        $head = strval(fread($handle, 4096));
+        fseek($handle, max(0, intval(filesize($path)) - 4096));
+        $tail = strval(fread($handle, 4096));
+        fclose($handle);
+
+        return preg_match('/^-- (?:MySQL|MariaDB) dump /mi', $head) === 1 && strpos($tail, '-- Dump completed') === false;
+    }
+
+    /**
      * Check a restore before the database is changed:
      * - the backup has something to restore, and a definition of the tables with its data
-     * - every .sql file to import has data
+     * - every .sql file to import has data, and the data of a table are not cut short
      * - the mysql client connects (SELECT 1, with the options of the restore)
      * - LOAD DATA LOCAL INFILE is allowed, when there are data of the custom tables (.tsv)
      *
@@ -586,6 +607,11 @@ trait MySqlClientTrait
             clearstatcache(true, $file);
             if (!is_file($file) || filesize($file) === 0) {
                 throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.restore_empty_file', ['file' => basename($file)])));
+            }
+            // the data of a table cut short: the table would be emptied, and a part or none of its
+            // rows loaded. The definition is checked on its own (checkTablesNotInDefinition())
+            if ($file !== $def && static::isDumpCutShort($file)) {
+                throw RestoreFailedException::nothingChanged(strval(exmtrans('backup.message.dump_incomplete', ['file' => basename($file)])));
             }
         }
 
