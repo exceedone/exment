@@ -1693,6 +1693,8 @@ class ApiDataController extends AdminControllerTableBase
             foreach ($files as $column_name => $fileInfos) {
                 foreach (is_vector($fileInfos) ? $fileInfos : [$fileInfos] as $i => $fileInfo) {
                     $stored[$column_name][$i] = File::storeAs(FileType::CUSTOM_VALUE_COLUMN, array_get($fileInfo, 'data'), $custom_table->table_name, array_get($fileInfo, 'name'));
+                    // at once: when a later one is not taken, the transaction goes back and this one is removed with it
+                    \Exceedone\Exment\Services\UploadCleanup::watch($stored[$column_name][$i]);
                 }
             }
         } catch (\Exceedone\Exment\Exceptions\FileNotStoredException $ex) {
@@ -1712,8 +1714,6 @@ class ApiDataController extends AdminControllerTableBase
             foreach ($fileInfos as $i => $fileInfo) {
                 $custom_column = array_get($fileInfo, 'custom_column');
                 $file = $stored[$column_name][$i];
-
-                \Exceedone\Exment\Services\UploadCleanup::watch($file);
 
                 // save file info
                 \Exment::setFileRequestSession(

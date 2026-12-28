@@ -13,6 +13,7 @@ use Exceedone\Exment\Services\DataImportExport\Providers\Import\FileColumnProvid
 use Exceedone\Exment\Services\DocumentExcelService;
 use Exceedone\Exment\Services\DocumentVersionService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\RunsAfterCommit;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
@@ -31,6 +32,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class FileNotStoredApiTest extends FeatureTestBase
 {
     use DatabaseTransactions;
+    use RunsAfterCommit;
 
     private const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
@@ -52,6 +54,7 @@ class FileNotStoredApiTest extends FeatureTestBase
     {
         parent::setUp();
         $this->initAllTest();
+        $this->runAfterCommit();
         self::$takesNothing = false;
         self::$why = null;
         $this->root = sys_get_temp_dir() . '/exment-refusing-' . uniqid();
