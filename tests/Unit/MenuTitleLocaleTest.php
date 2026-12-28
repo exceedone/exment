@@ -100,6 +100,24 @@ class MenuTitleLocaleTest extends UnitTestBase
     }
 
     /**
+     * The group "groupware" is called the same by the install template and by the language files
+     * (an update makes it with Menu::systemTitle), in every language: the template is read first,
+     * and its Vietnamese title was the English "Groupware".
+     */
+    public function testTheGroupOfTheGroupwareInEveryLanguage(): void
+    {
+        $titles = $this->templateTitles();
+        $key = MenuType::PARENT_NODE . '|groupware';
+        $this->assertArrayHasKey($key, $titles);
+        foreach (static::LOCALES as $locale) {
+            $this->assertSame(trans('exment::exment.menu.system_definitions.groupware', [], $locale), $titles[$key][$locale] ?? null, "groupware in $locale");
+        }
+        $this->assertSame('Phần mềm nhóm', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', 'Groupware'), 'vi'));
+        $this->assertSame('Phần mềm nhóm', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', 'グループウェア'), 'vi'));
+        $this->assertSame('Groupware', MenuTitle::localize($this->row(MenuType::PARENT_NODE, 'groupware', 'Phần mềm nhóm'), 'en'));
+    }
+
+    /**
      * The tables the install makes (基本情報, 組織, ユーザー, お知らせ, 通知テンプレート, the performance log):
      * their menus are read in the language of the user.
      */

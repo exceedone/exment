@@ -24,7 +24,7 @@ class NotifyController extends AdminControllerBase
         $this->AdminContent($content);
         // the message of the header shows its text as text: the links are in the view
         $content->row(view('exment::notify.moved', [
-            'manual_url' => getManualUrl('notify') . '?id=' . exmtrans('notify.notify_moved_tag'),
+            'manual_url' => getManualUrl('notify') . '?id=' . \Exment::getManualAnchor('notify.notify_moved_tag'),
             'table_url' => admin_url('table'),
         ]));
         return $content;

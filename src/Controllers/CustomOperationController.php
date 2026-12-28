@@ -245,7 +245,7 @@ class CustomOperationController extends AdminControllerTableBase
         ]);
 
         $hasManyTable->callbackField(function ($field) {
-            $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+            $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
             $field->descriptionHtml(sprintf(exmtrans("custom_operation.help.custom_operation_columns"), $manualUrl));
             $field->setTableColumnWidth(4, 3, 4, 1);
         });

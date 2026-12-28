@@ -262,6 +262,10 @@ class SamlService implements LoginServiceInterface
             }
 
             return LoginService::getLoginResult(true, [], [], $custom_login_user);
+        } catch (SsoLoginErrorException $ex) {
+            // the message is for the user (e.g. the e-mail address is not confirmed)
+            // @phpstan-ignore-next-line
+            return LoginService::getLoginResult(SsoLoginErrorType::PROVIDER_ERROR, $ex->getSsoErrorMessage(), $ex->getSsoAdminErrorMessage());
         } catch (\Exception $ex) {
             \Log::error($ex);
 

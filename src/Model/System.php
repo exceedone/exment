@@ -388,13 +388,13 @@ class System extends ModelBase
 
             // set cache
             if (boolval(config('exment.use_cache', false))) {
-                static::store()->put(static::storeKey($key), $val, Define::CACHE_CLEAR_MINUTE);
+                \Exceedone\Exment\Services\PlainCache::put(static::storeKey($key), $val, Define::CACHE_CLEAR_MINUTE, static::store());
             }
             return $val;
         }
 
         static::setRequestSession($key, $value);
-        static::store()->put(static::storeKey($key), $value, Define::CACHE_CLEAR_MINUTE);
+        \Exceedone\Exment\Services\PlainCache::put(static::storeKey($key), $value, Define::CACHE_CLEAR_MINUTE, static::store());
     }
 
     /** @var string|null the generation of the cache last read from the database */

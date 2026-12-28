@@ -58,7 +58,7 @@ class CalendarGrid extends GridBase
     {
         static::setViewInfoboxFields($form);
 
-        $manualUrl = getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'));
+        $manualUrl = getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'));
 
         $custom_view = array_get($options, 'custom_view');
 

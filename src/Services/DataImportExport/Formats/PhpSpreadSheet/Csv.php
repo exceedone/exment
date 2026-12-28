@@ -238,24 +238,47 @@ class Csv extends PhpSpreadSheet
     // @phpstan-ignore-next-line
     protected function getCsvArray($file, array $options = [])
     {
-        // @phpstan-ignore-next-line
-        $original_locale = setlocale(LC_CTYPE, 0);
-
-        // set C locale
-        if (0 === strpos(PHP_OS, 'WIN')) {
-            setlocale(LC_CTYPE, 'C');
+        // the texts of the file as they are: the reader of PhpSpreadsheet took a text that looks like a number for one
+        // ("12E3" became 12000, a suuid "74257027182785906e52" became "7.4257027182786E+68" in a text column); the
+        // column types convert the texts as they do for a form or the API. The rows as getDataFromSheet() gave them:
+        // numbered from 1 (skip_excel_row_no), as wide as the widest row, an empty field null, trimmed, up to the first
+        // empty row.
+        $handle = fopen(strval($file), 'rb');
+        if ($handle === false) {
+            throw new \RuntimeException('Cannot open the CSV file to read.');
+        }
+        $rows = [];
+        $width = 0;
+        try {
+            while (($row = fgetcsv($handle, null, ',', '"', '')) !== false) {
+                if (count($rows) === 0 && isset($row[0])) {
+                    // the BOM
+                    $row[0] = preg_replace('/^\xEF\xBB\xBF/', '', $row[0]);
+                }
+                $rows[] = $row;
+                $width = max($width, count($row));
+            }
+        } finally {
+            fclose($handle);
         }
 
-        $reader = $this->createReader();
-        $reader->setInputEncoding('UTF-8');
-        $reader->setDelimiter(",");
-        $spreadsheet = $reader->load($file);
-        $array = $this->getDataFromSheet($spreadsheet->getActiveSheet(), false, false, $options);
-
-        // revert to original locale
-        // @phpstan-ignore-next-line
-        setlocale(LC_CTYPE, $original_locale);
-
-        return $array;
+        $data = [];
+        foreach ($rows as $index => $row) {
+            if (!$this->isReadSheetRow($index + 1, $options)) {
+                continue;
+            }
+            $cells = [];
+            for ($i = 0; $i < $width; $i++) {
+                $value = $row[$i] ?? null;
+                $cells[] = ($value === null || $value === '') ? null : mbTrim($value);
+            }
+            if (collect($cells)->filter(function ($v) {
+                return !is_nullorempty($v);
+            })->count() == 0) {
+                break;
+            }
+            $data[] = $cells;
+        }
+        return $data;
     }
 }

@@ -78,7 +78,7 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
                 continue;
             }
 
-            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data()];
+            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->data(), 'textColumns' => $provider->textColumnIndexes()];
             $this->count .= $provider->getCount();
         }
 
@@ -90,7 +90,7 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
      * written (ProviderBase::rows()): the rows of a large table are never all in memory.
      * getCount() is right once the file was written.
      *
-     * @return array<int, array{name: mixed, outputs: iterable<int, mixed>}>
+     * @return array<int, array{name: mixed, outputs: iterable<int, mixed>, textColumns: array<int, int>}>
      */
     public function datalistLazy(): array
     {
@@ -101,7 +101,7 @@ class CustomTableAction extends ExportActionBase implements ActionInterface
                 continue;
             }
 
-            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->rows()];
+            $datalist[] = ['name' => $provider->name(), 'outputs' => $provider->rows(), 'textColumns' => $provider->textColumnIndexes()];
             $this->lazyProviders[] = $provider;
         }
 

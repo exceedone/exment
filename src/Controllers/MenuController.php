@@ -174,9 +174,18 @@ class MenuController extends AdminControllerBase
                         break;
                 }
 
-                // escape html
-                $branch['title'] = esc_html($branch['title']);
-                $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>{$branch['title']}</strong>";
+                // the title in the language of the user, as the menu of the pages shows it; the
+                // stored title (what the form edits) after it when it is not the same
+                $stored = strval($branch['title']);
+                $shown = \Exceedone\Exment\Services\MenuTitle::shownTitle($branch);
+                $shown = is_string($shown) && trim($shown) !== '' ? $shown : $stored;
+                $payload = "<i class='fa {$icon}'></i>&nbsp;<strong>" . esc_html($shown) . "</strong>";
+                if (trim($shown) !== trim($stored)) {
+                    // full-width parentheses in Japanese and Chinese, " (...)" in the other languages
+                    $payload .= \Illuminate\Support\Str::startsWith(strval(app()->getLocale()), ['ja', 'zh'])
+                        ? "<small class=\"text-muted exm-menu-stored-title\">（" . esc_html($stored) . "）</small>"
+                        : " <small class=\"text-muted exm-menu-stored-title\">(" . esc_html($stored) . ")</small>";
+                }
                 if (boolval($branch['feature_hidden'] ?? false)) {
                     $payload .= '&nbsp;<span class="label label-default">' . esc_html(exmtrans('menu.feature_hidden')) . '</span>';
                 }

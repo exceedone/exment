@@ -17,6 +17,7 @@ use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\FilterOption;
+use Exceedone\Exment\Enums\Permission;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Form\Field;
 use ExmentAdminCore\Admin\Grid\Filter;
@@ -347,6 +348,55 @@ class SelectTable extends CustomItem
             'select_option' => $selectOption, // select option's option
             'as_modal' => array_get($this->options, 'as_modal'),
         ]);
+    }
+
+    /**
+     * A line under the box for a user who may change the target table, when typing in the box
+     * can find nothing: the box asks the server as the user types (the target table has more
+     * rows than a box loads), and the server searches the columns of the target table that have
+     * both "search index" and "freeword search target" on (CustomValue::setSearchQueryOrWhere()).
+     * With no such column every word finds nothing, without a reason.
+     *
+     * Nothing is added when the box loads its rows itself, when the target table has a column to
+     * search, on a public form, or for a user who may not change the target table.
+     *
+     * @return string|null
+     */
+    protected function getAppendHelpText(): ?string
+    {
+        if (!isset($this->target_table) || boolval(array_get($this->options, 'public_form')) || is_null(\Exment::user())) {
+            return null;
+        }
+        // once per target table and request: a form draws this box once per row of a child
+        // table, and a table with no such column read every column again for each of them
+        // (CustomColumn::allRecords() reads all again when nothing matches)
+        $target_table = $this->target_table;
+        $hasSearchColumn = System::requestSession('select_table_has_freeword_column_' . $target_table->id, function () use ($target_table) {
+            return count($target_table->getFreewordSearchColumns()) > 0;
+        });
+        if ($hasSearchColumn) {
+            return null;
+        }
+        // Meilisearch answers the box: another search
+        if (boolval(config('meilisearch.select_table')) && boolval(config('meilisearch.global_search'))) {
+            return null;
+        }
+        // the box has every row (few rows) and filters them itself
+        if (is_null($this->target_table->getOptionAjaxPath($this->getSelectFieldOptions()))) {
+            return null;
+        }
+        if (!$this->target_table->hasPermission(Permission::CUSTOM_TABLE)) {
+            return null;
+        }
+
+        $message = e(exmtrans('custom_value.select_search_no_target', [
+            'table' => $this->target_table->table_view_name,
+            'index' => exmtrans('custom_column.options.index_enabled'),
+            'freeword' => exmtrans('custom_column.options.freeword_search'),
+        ]));
+        $url = e(admin_urls('column', $this->target_table->table_name));
+        $label = e(exmtrans('custom_value.search_no_target_setting'));
+        return "<span class=\"exm-select-search-no-target text-warning\">{$message}&nbsp;<a href=\"{$url}\" target=\"_blank\" rel=\"noopener\">{$label}</a></span>";
     }
 
     // @phpstan-ignore-next-line
@@ -887,7 +937,7 @@ class SelectTable extends CustomItem
             });
 
         $custom_table = $this->custom_table;
-        $manual_url = getManualUrl('data_import_export?id='.exmtrans('custom_column.help.select_import_column_id_key'));
+        $manual_url = getManualUrl('data_import_export?id=' . \Exment::getManualAnchor('custom_column.help.select_import_column_id_key'));
         $form->select('select_import_column_id', exmtrans("custom_column.options.select_import_column_id"))
             ->help(exmtrans("custom_column.help.select_import_column_id", $manual_url))
             ->options(function ($select_table, $field) use ($id, $custom_table, $user_org) {

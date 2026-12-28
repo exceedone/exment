@@ -10,6 +10,14 @@ use PhpOffice\PhpSpreadsheet\Cell;
 abstract class PhpSpreadSheet extends FormatBase
 {
     /**
+     * The columns of the sheet being written whose values are texts (0: the first; ProviderBase::textColumnIndexes),
+     * keyed by their index.
+     *
+     * @var array<int, true>
+     */
+    protected $textColumns = [];
+
+    /**
      * create file
      * 1 sheet - 1 table data
      */
@@ -28,6 +36,10 @@ abstract class PhpSpreadSheet extends FormatBase
         foreach ($this->datalist as $index => $data) {
             $sheet_name = array_get($data, 'name');
             $outputs = array_get($data, 'outputs');
+            $this->textColumns = [];
+            foreach ((array)array_get($data, 'textColumns', []) as $textColumn) {
+                $this->textColumns[(int)$textColumn] = true;
+            }
             $isFirst = $first;
             $first = false;
 
@@ -66,11 +78,13 @@ abstract class PhpSpreadSheet extends FormatBase
                 $outputs = iterator_to_array($outputs, false);
             }
 
+            // in the workbook before it is filled: the style of a cell (the number format of a small decimal,
+            // smallDecimalAsNumber) needs the workbook of its sheet
             $sheet = new Worksheet($spreadsheet, $sheet_name);
+            $spreadsheet->addSheet($sheet);
             $this->fillSheet($sheet, $outputs);
 
             if ($this->isOutputAsZip()) {
-                $spreadsheet->addSheet($sheet);
                 $spreadsheet->removeSheetByIndex(0);
 
                 // save file
@@ -84,8 +98,6 @@ abstract class PhpSpreadSheet extends FormatBase
 
                 // recreate Spreadsheet
                 $spreadsheet = new Spreadsheet();
-            } else {
-                $spreadsheet->addSheet($sheet);
             }
         }
 
@@ -110,7 +122,9 @@ abstract class PhpSpreadSheet extends FormatBase
 
     /**
      * Put the rows into the sheet, as the export writes them: a text starting with "=" or ending
-     * with "%" stays a text, the columns sized to their content.
+     * with "%" stays a text, and so does a text like "12e3" (ExportValueBinder), the columns sized
+     * to their content. The values of a text column (textColumns) are text cells, whatever they look like
+     * ("-0", "+5", "0012", "0.00005"): the file has the text of the record, and gives it back when imported.
      *
      * @param Worksheet $sheet
      * @param array<mixed> $outputs
@@ -118,7 +132,17 @@ abstract class PhpSpreadSheet extends FormatBase
      */
     protected function fillSheet(Worksheet $sheet, array $outputs)
     {
-        $sheet->fromArray($outputs, null, 'A1', false);
+        $outputs = array_values($outputs);
+        // PhpSpreadsheet 1 has one value binder for all the cells: put it back after the rows
+        $binder = Cell\Cell::getValueBinder();
+        Cell\Cell::setValueBinder(new ExportValueBinder());
+        try {
+            $sheet->fromArray($outputs, null, 'A1', false);
+        } finally {
+            Cell\Cell::setValueBinder($binder);
+        }
+
+        $smallDecimalsAsNumbers = $this instanceof Xlsx;
 
         // set autosize
         if (count($outputs) > 0) {
@@ -129,12 +153,22 @@ abstract class PhpSpreadSheet extends FormatBase
             for ($row = 1; $row <= $highestRow; ++$row) {
                 for ($col = 1; $col <= $highestColumnIndex; ++$col) {
                     $cell = $sheet->getCellByColumnAndRow($col, $row);
+                    // a text column: its text as it is (the binder took "-0" for the number 0)
+                    if (isset($this->textColumns[$col - 1])) {
+                        static::textCell($cell, $outputs[$row - 1] ?? null, $col - 1);
+                        continue;
+                    }
                     if (strpos_ex($cell->getValue(), '=') === 0) {
                         $cell->setDataType(Cell\DataType::TYPE_STRING);
                     }
                     // set percent last, set as string
                     elseif (rstrpos($cell->getValue(), '%') === 0) {
                         $cell->setDataType(Cell\DataType::TYPE_STRING);
+                    }
+                    // xlsx: a small decimal ("0.00005", kept a text by ExportValueBinder for the csv) is a number with
+                    // a format of its digits ("0.00000"): Excel's General would show 5E-05, and the column sorts as numbers
+                    elseif ($smallDecimalsAsNumbers) {
+                        static::smallDecimalAsNumber($cell);
                     }
                 }
             }
@@ -143,6 +177,44 @@ abstract class PhpSpreadSheet extends FormatBase
                 $sheet->getColumnDimension(getCellAlphabet($i + 1))->setAutoSize(true);
             }
         }
+    }
+
+    /**
+     * The cell of a text column: the text of its value in the row as given (not as the binder typed it).
+     *
+     * @param mixed $row the row of the outputs
+     */
+    protected static function textCell(Cell\Cell $cell, $row, int $index): void
+    {
+        if (!is_array($row)) {
+            return;
+        }
+        // the cells of a row are put in its order (fromArray), whatever its keys
+        $value = array_is_list($row) ? ($row[$index] ?? null) : (array_values($row)[$index] ?? null);
+        if (is_string($value) || is_int($value)) {
+            $cell->setValueExplicit((string)$value, Cell\DataType::TYPE_STRING);
+        }
+    }
+
+    /**
+     * A cell with the text of a small decimal (ExportValueBinder::isSmallDecimal): the number, with a number format
+     * of exactly its digits ("0.00005": "0.00000"), so Excel shows the digits and not 5E-05.
+     */
+    protected static function smallDecimalAsNumber(Cell\Cell $cell): void
+    {
+        $value = $cell->getValue();
+        if (!is_string($value) || !ExportValueBinder::isSmallDecimal($value)) {
+            return;
+        }
+        $plain = \Exceedone\Exment\Services\DecimalText::plain($value);
+        // a large one (more digits than a float holds) stays the text of its digits
+        if (!is_string($plain) || abs((float)$plain) >= 1) {
+            return;
+        }
+        $point = strpos($plain, '.');
+        $decimals = $point === false ? 0 : strlen($plain) - $point - 1;
+        $cell->setValueExplicit((float)$plain, Cell\DataType::TYPE_NUMERIC);
+        $cell->getStyle()->getNumberFormat()->setFormatCode($decimals > 0 ? '0.' . str_repeat('0', $decimals) : '0');
     }
 
     /**
@@ -248,6 +320,6 @@ abstract class PhpSpreadSheet extends FormatBase
         elseif ($value instanceof \PhpOffice\PhpSpreadsheet\RichText\RichText) {
             $value = $value->getPlainText();
         }
-        return $value;
+        return \Exceedone\Exment\Services\DataImportExport\Formats\FormatBase::plainNumberCell($value);
     }
 }

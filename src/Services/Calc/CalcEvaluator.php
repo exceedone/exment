@@ -123,11 +123,13 @@ class CalcEvaluator
      * not count empty values as 0, a division by zero), or [UNSUPPORTED, null] when the formula
      * has something not read here (%, a function such as round()).
      *
+     * @param CustomValue|null $parent the parent's values for ${parent:...} (a form being sent),
+     *   instead of the parent record saved
      * @return array{0: string, 1: int|float|null}
      */
-    public static function outcome(CustomColumn $custom_column, CustomValue $custom_value): array
+    public static function outcome(CustomColumn $custom_column, CustomValue $custom_value, ?CustomValue $parent = null): array
     {
-        [$state, $result] = static::work(strval($custom_column->getOption('calc_formula')), $custom_value, null, static::emptyAsZero($custom_column));
+        [$state, $result] = static::work(strval($custom_column->getOption('calc_formula')), $custom_value, null, static::emptyAsZero($custom_column), $parent);
         if ($state !== static::RESULT || is_null($result)) {
             return [$state === static::RESULT ? static::UNSUPPORTED : $state, null];
         }
@@ -177,7 +179,7 @@ class CalcEvaluator
      *
      * @return array{0: string, 1: float|null}
      */
-    protected static function work(string $formula, CustomValue $custom_value, ?CustomTable $custom_table, bool $empty_as_zero): array
+    protected static function work(string $formula, CustomValue $custom_value, ?CustomTable $custom_table, bool $empty_as_zero, ?CustomValue $parent = null): array
     {
         $custom_table = $custom_table ?? $custom_value->custom_table;
         if (!isset($custom_table) || trim($formula) === '') {
@@ -185,7 +187,7 @@ class CalcEvaluator
         }
         $expression = $formula;
         foreach (CalcService::getCalcParamsFromString($formula, $custom_table) as $param) {
-            $number = static::paramValue($param, $custom_value, $custom_table);
+            $number = static::paramValue($param, $custom_value, $custom_table, $parent);
             if (is_null($number)) {
                 // calc.ts: an empty value is 0 with force_caculate, otherwise nothing is worked out
                 if (!$empty_as_zero) {
@@ -203,7 +205,7 @@ class CalcEvaluator
      *
      * @param array<string, mixed> $param one of CalcService::getCalcParamsFromString
      */
-    protected static function paramValue(array $param, CustomValue $custom_value, CustomTable $custom_table): ?float
+    protected static function paramValue(array $param, CustomValue $custom_value, CustomTable $custom_table, ?CustomValue $parent = null): ?float
     {
         $splits = explode('.', strval(array_get($param, 'inner_key')));
         $column_name = strval(array_get($param, 'formula_column'));
@@ -222,6 +224,9 @@ class CalcEvaluator
                 return isset($target) ? static::number(array_get($target->value, $column_name)) : null;
 
             case 'parent':
+                if (isset($parent)) {
+                    return static::number(array_get($parent->value, $column_name));
+                }
                 if (is_nullorempty($custom_value->parent_type) || is_nullorempty($custom_value->parent_id)) {
                     return null;
                 }

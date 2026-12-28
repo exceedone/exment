@@ -10,6 +10,7 @@ use Exceedone\Exment\Model\FileWorkspace;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Services\FileServer\Access;
 use Exceedone\Exment\Services\FileServer\FileServerException;
+use Exceedone\Exment\Services\FileServer\Governance;
 use Exceedone\Exment\Services\FileServer\Level;
 use Exceedone\Exment\Services\FileServer\Library;
 use Exceedone\Exment\Services\FileServer\ShareLinks;
@@ -169,6 +170,75 @@ class FileShareTest extends FeatureTestBase
 
         // a token that is not there: the same page as a link that ended
         $this->get('/' . ShareLinks::basePath() . '/' . str_repeat('a', ShareLinks::TOKEN_LENGTH))->assertStatus(404);
+    }
+
+    public function testAShareLinkFollowsTheApprovalOfItsFile(): void
+    {
+        $manager = $this->admin();
+        $ws = $manager->createWorkspace(['name' => 'Share']);
+        $free = $manager->createFolder($ws, null, 'Free');
+        $approval = $manager->createFolder($ws, null, 'Approval');
+        Governance::setRules($manager, $ws, $approval, ['requires_approval' => true]);
+        $this->addMember($ws, TestDefine::TESTDATA_USER_LOGINID_USER1, Level::EDIT);
+        $user1 = $this->libraryFor(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        // the file is made by user1 (its maker keeps editing it while it waits)
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+
+        $file = $user1->storeFile($ws, $free->refresh(), 'plan.txt', $this->local('first text'));
+        $this->assertSame($this->userId(TestDefine::TESTDATA_USER_LOGINID_USER1), $file->created_user_id);
+        $link = $this->links($user1)->create($ws, $file, FileShareLink::KIND_SHARE, ['allow_download' => true]);
+        $token = strval($link->plainToken());
+        $this->get($this->shareUrl($link))->assertOk()->assertSee('first text');
+
+        // moved into a folder that needs an approval: the file waits, and so does the link
+        $user1->move($ws, $file->refresh(), $approval->refresh());
+        $this->assertTrue($file->refresh()->isDraft());
+        $user1->addVersion($ws, $file->refresh(), $this->local('second text'));
+        $this->assertNull(ShareLinks::resolve($token));
+        $this->assertNull(ShareLinks::nodeInLink($link, null));
+        $this->get($this->shareUrl($link))->assertStatus(404)->assertDontSee('second text');
+        $this->get($this->shareUrl($link, 'download'))->assertStatus(404);
+        $this->get($this->shareUrl($link, 'content') . '?node=' . $file->id)->assertStatus(404);
+
+        // sent back: still closed
+        Governance::reject($manager, $ws, $file->refresh());
+        $this->assertTrue($file->refresh()->isDraft());
+        $this->assertNull(ShareLinks::resolve($token));
+        $this->get($this->shareUrl($link, 'download'))->assertStatus(404);
+
+        // approved: the link opens again, with the approved version
+        $user1->addVersion($ws, $file->refresh(), $this->local('third text'));
+        Governance::approve($manager, $ws, $file->refresh());
+        $this->assertNotNull(ShareLinks::resolve($token));
+        $download = $this->get($this->shareUrl($link, 'download'));
+        $download->assertOk();
+        $this->assertSame('third text', $download->streamedContent());
+    }
+
+    public function testAFolderLinkFollowsTheApprovalOfTheFilesInIt(): void
+    {
+        $manager = $this->admin();
+        $ws = $manager->createWorkspace(['name' => 'Share']);
+        $approval = $manager->createFolder($ws, null, 'Approval');
+        Governance::setRules($manager, $ws, $approval, ['requires_approval' => true]);
+        $this->addMember($ws, TestDefine::TESTDATA_USER_LOGINID_USER1, Level::EDIT);
+        $link = $this->links($manager)->create($ws, $approval->refresh(), FileShareLink::KIND_SHARE, ['allow_download' => true]);
+
+        $user1 = $this->libraryFor(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER1));
+        $draft = $user1->storeFile($ws, $approval->refresh(), 'waiting.txt', $this->local('waiting text'));
+        $this->assertTrue($draft->isDraft());
+
+        $this->get($this->shareUrl($link))->assertOk()->assertDontSee('waiting.txt');
+        $this->get($this->shareUrl($link, 'item/' . $draft->id))->assertStatus(404);
+        $this->get($this->shareUrl($link, 'download') . '?node=' . $draft->id)->assertStatus(404);
+        $this->get($this->shareUrl($link, 'content') . '?node=' . $draft->id)->assertStatus(404);
+
+        Governance::approve($manager, $ws, $draft->refresh());
+        $this->get($this->shareUrl($link))->assertOk()->assertSee('waiting.txt');
+        $download = $this->get($this->shareUrl($link, 'download') . '?node=' . $draft->id);
+        $download->assertOk();
+        $this->assertSame('waiting text', $download->streamedContent());
     }
 
     public function testAPreviewOnlyLinkDoesNotDownload(): void

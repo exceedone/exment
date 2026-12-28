@@ -77,15 +77,6 @@ class OAuthUser extends CustomLoginUserBase
     protected static function isEmailUnverified($provider_user): bool
     {
         $raw = is_object($provider_user) && isset($provider_user->user) ? (array)$provider_user->user : [];
-        foreach (['email_verified', 'verified_email'] as $key) {
-            if (!array_key_exists($key, $raw)) {
-                continue;
-            }
-            $value = $raw[$key];
-            if ($value === false || $value === 0 || (is_string($value) && in_array(strtolower($value), ['false', '0'], true))) {
-                return true;
-            }
-        }
-        return false;
+        return static::saysEmailUnverified($raw);
     }
 }

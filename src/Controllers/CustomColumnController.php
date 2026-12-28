@@ -304,7 +304,7 @@ class CustomColumnController extends AdminControllerTableBase
                     new Validator\CustomColumnUsingIndexRule($id),
                 ])
                 ->attribute(['data-filtertrigger' =>true])
-                ->help(sprintf(exmtrans("custom_column.help.index_enabled"), getManualUrl('column?id='.exmtrans('custom_column.options.index_enabled'))));
+                ->help(sprintf(exmtrans("custom_column.help.index_enabled"), getManualUrl('column?id=' . \Exment::getManualAnchor('custom_column.options.index_enabled'))));
 
             $form->switchbool('freeword_search', exmtrans("custom_column.options.freeword_search"))
                 ->attribute(['data-filter' => json_encode(['parent' => 1, 'key' => 'options_index_enabled', 'value' => '1'])])

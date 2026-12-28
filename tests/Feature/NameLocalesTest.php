@@ -288,4 +288,40 @@ class NameLocalesTest extends FeatureTestBase
             $this->assertArrayNotHasKey(NameLocales::key('en'), (array) array_get($menu, 'options'));
         }
     }
+
+    /**
+     * The left menu on a page where the names are as stored (the menu settings, the table
+     * settings) shows a group in the language of the user, as the other pages do. The stored
+     * title is not changed, and the menus for the export of a template keep it.
+     */
+    public function testTheLeftMenuOnTheSettingsPagesShowsTheGroupInTheLanguage(): void
+    {
+        $id = Menu::groupParentId('groupware');
+        $this->assertNotNull($id);
+        \App::setLocale('vi');
+        $titleOn = function (string $path, bool $withHidden = false): ?string {
+            $this->onPage($path);
+            NameLocales::reset();
+            MenuTitle::reset();
+            \Exceedone\Exment\Services\MenuVisibility::forgetRows();
+            $menu = new Menu();
+            foreach (($withHidden ? $menu->withHidden() : $menu)->allNodes() as $node) {
+                if (array_get($node, 'menu_type') === MenuType::PARENT_NODE && array_get($node, 'menu_name') === 'groupware') {
+                    return strval(array_get($node, 'title'));
+                }
+            }
+            return null;
+        };
+
+        \DB::table('admin_menu')->where('id', $id)->update(['title' => 'Groupware', 'options' => json_encode([NameLocales::key('vi') => 'Nhóm (thử)'])]);
+        foreach (['', 'auth/menu', 'table'] as $path) {
+            $this->assertSame('Nhóm (thử)', $titleOn($path), "page: $path");
+        }
+        \DB::table('admin_menu')->where('id', $id)->update(['title' => 'Groupware', 'options' => null]);
+        foreach (['', 'auth/menu'] as $path) {
+            $this->assertSame('Phần mềm nhóm', $titleOn($path), "page: $path");
+        }
+        $this->assertSame('Groupware', $titleOn('auth/menu', true));
+        $this->assertSame('Groupware', \DB::table('admin_menu')->where('id', $id)->value('title'));
+    }
 }

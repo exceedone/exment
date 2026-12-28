@@ -524,7 +524,7 @@ class ApiController extends AdminControllerBase
         $cacheKey = NotifyNavbar::navbarCacheKey();
         $page = is_null($cacheKey)
             ? $this->buildNotifyPage()
-            : \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\NotifyNav::interval(), function () {
+            : \Exceedone\Exment\Services\PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\NotifyNav::interval(), function () {
                 return $this->buildNotifyPage();
             });
 
@@ -621,7 +621,7 @@ class ApiController extends AdminControllerBase
                 return $this->buildWorkflowTaskPage();
             }
 
-            return \Cache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
+            return \Exceedone\Exment\Services\PlainCache::remember($cacheKey, \Exceedone\Exment\Form\Navbar\WorkflowTaskNav::interval(), function () {
                 return $this->buildWorkflowTaskPage();
             });
         } catch (\Illuminate\Database\QueryException $e) {

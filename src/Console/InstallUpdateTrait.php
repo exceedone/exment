@@ -5,6 +5,52 @@ namespace Exceedone\Exment\Console;
 trait InstallUpdateTrait
 {
     /**
+     * The database of .env, reached before anything is changed. When it refuses the login (a wrong
+     * DB_PASSWORD or DB_USERNAME), or cannot be reached (DB_HOST, the server down), the command
+     * stops here with one clear message and the reason the database gave, instead of an uncaught
+     * error with its stack trace later (migrate). $missingIsNew: a database that does not exist yet
+     * is not an error (exment:install: migrate makes it).
+     *
+     * @return bool false: stopped (the message is written, nothing was changed)
+     */
+    protected function databaseReachable(bool $missingIsNew = false): bool
+    {
+        try {
+            \DB::connection()->getPdo();
+            return true;
+        } catch (\Throwable $e) {
+            $default = strval(config('database.default'));
+            $driver = strval(config("database.connections.{$default}.driver"));
+            $database = strval(config("database.connections.{$default}.database"));
+            if ($missingIsNew && InstallCommand::databaseMissing($e, $driver, $database)) {
+                return true;
+            }
+            $this->error(strval($this->getName()) . ': the database cannot be reached: ' . static::databaseErrorReason($e));
+            $this->error('Nothing was changed. Check DB_* in .env (DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD) and run again.');
+            return false;
+        }
+    }
+
+    /**
+     * The reason the database gave, on one line: the message of the innermost PDOException
+     * ("SQLSTATE[HY000] [1045] Access denied for user ..."), without the "(Connection: ..., SQL: ...)"
+     * Laravel adds.
+     */
+    public static function databaseErrorReason(\Throwable $e): string
+    {
+        $reason = $e;
+        for ($ex = $e; $ex !== null; $ex = $ex->getPrevious()) {
+            if ($ex instanceof \PDOException) {
+                $reason = $ex;
+            }
+        }
+        $message = strval(preg_replace('/\s*\(Connection: .*$/s', '', $reason->getMessage()));
+        $lines = preg_split('/\R/u', trim($message));
+        $line = trim(strval(is_array($lines) ? ($lines[0] ?? '') : $message));
+        return $line !== '' ? $line : get_class($reason);
+    }
+
+    /**
      * The keys of Passport (the API, the MCP and the apps sign their tokens with them), as the web
      * installer makes them: without them every call of the API stops with "Invalid key supplied".
      * Made only when missing: keys already there (another server of the same site) are kept.

@@ -103,6 +103,11 @@ class UpdateCommand extends Command
      */
     protected function runUpdate()
     {
+        // the database refuses the login (DB_PASSWORD...): one clear message, nothing changed
+        if (!$this->databaseReachable()) {
+            return 1;
+        }
+
         // no question, also on a production site: running the command is the choice (--force is
         // accepted and changes nothing). When composer.json or the packages need fixing, and
         // composer may run here: the same as exment:upgrade (composer, then this command again in

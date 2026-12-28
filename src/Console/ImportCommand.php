@@ -85,6 +85,9 @@ class ImportCommand extends Command
             // The zip of an export "with comments" has the file "comment.csv": the comments of the
             // exported rows, for reading only. The import of the zip from the screen ignores it; so here.
             $files = $this->withoutCommentsOfExport($files);
+            // numbered from 1 as counted: the files taken out above left holes in the keys, and
+            // the numbers said "2" and "3" of 2 files
+            $files = array_values($files);
 
             $this->line(exmtrans('command.import.file_count').count($files));
 
