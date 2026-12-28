@@ -624,6 +624,37 @@ exit 2");
         ])), $e->getMessage());
     }
 
+    public function testARestoreWithTheDataOfATableCutShortChangesNothing(): void
+    {
+        $this->fakeMysqlBin('exit 0');
+        // mysqldump of a user without LOCK TABLES: the first lines only, one table among good ones
+        $head = "-- MySQL dump 10.13  Distrib 8.4.10, for Linux (aarch64)\n--\n/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;\n";
+        $mariadb = "/*M!999999\\- enable the sandbox mode */ \n-- MariaDB dump 10.19-11.8.9-MariaDB, for debian-linux-gnu (aarch64)\n--\n";
+        $foot = "/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;\n\n-- Dump completed on 2026-12-24 10:00:00\n";
+        $good = [
+            'table_definition.sql' => $head . $foot,
+            // a table without a row, mariadb-dump, and dumps without comments (skip-comments, compact)
+            'roles.sql' => "{$head}LOCK TABLES `roles` WRITE;\nUNLOCK TABLES;\n{$foot}",
+            'custom_forms.sql' => "{$mariadb}INSERT INTO `custom_forms` VALUES (1);\n{$foot}",
+            'custom_tables.sql' => "/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE */;\nINSERT INTO `custom_tables` VALUES (1);\n/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;\n",
+            'custom_views.sql' => "INSERT INTO `custom_views` VALUES (1);\n",
+        ];
+        \ExmentDB::checkRestore($this->restoreFolder($good));
+
+        foreach ([$head, $mariadb, "{$head}INSERT INTO `custom_columns` VALUES (1),(2"] as $data) {
+            $dir = $this->restoreFolder(array_merge($good, ['custom_columns.sql' => $data]));
+            $count = \DB::table('custom_columns')->count();
+            $e = $this->restoreFailure(function () use ($dir) {
+                \ExmentDB::restoreDatabase($dir);
+            });
+            $this->assertFalse($e->databaseChanged());
+            $this->assertSame(strval(exmtrans('backup.message.restore_nothing_restored', [
+                'reason' => exmtrans('backup.message.dump_incomplete', ['file' => 'custom_columns.sql']),
+            ])), $e->getMessage());
+            $this->assertSame($count, \DB::table('custom_columns')->count());
+        }
+    }
+
     public function testARestoreWhoseClientCannotConnectChangesNothing(): void
     {
         $this->fakeMysqlBin('exit 0', "echo 'ERROR 2026 (HY000): TLS/SSL error: self-signed certificate in certificate chain' >&2\nexit 1");
