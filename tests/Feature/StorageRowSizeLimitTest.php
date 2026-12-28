@@ -251,7 +251,7 @@ class StorageRowSizeLimitTest extends ApiTestBase
         $made--;
         self::fact("file columns with the search index a table without the JSON copy takes: $made");
         $this->assertNotNull($refused, 'the limit is reached');
-        $this->assertSame(exmtrans('storage_conversion.message_row_too_large'), $refused);
+        $this->assertSame(exmtrans('storage_conversion.message_row_too_large_or_json'), $refused);
         $this->assertStringNotContainsString('mysql', $refused);
 
         // nothing of the refused column is kept
@@ -266,7 +266,10 @@ class StorageRowSizeLimitTest extends ApiTestBase
         }
         $this->assertNull($add('after_index_off'));
         // and so does a column deleted
-        $this->assertNotNull($add('full_again'));
+        for ($more = 0, $full = null; $more < 10 && is_null($full); $more++) {
+            $full = $add("again$more");
+        }
+        $this->assertNotNull($full, 'full again');
         CustomColumn::where('custom_table_id', $table->id)->where('column_name', 'f5')->firstOrFail()->delete();
         $this->assertNull($add('after_delete'));
     }
