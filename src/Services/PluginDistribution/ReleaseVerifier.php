@@ -239,10 +239,15 @@ class ReleaseVerifier
             $depth = null;
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = $zip->getNameIndex($i);
-                if ($name === false || basename($name) !== 'config.json') {
+                if ($name === false) {
                     continue;
                 }
-                $d = substr_count(str_replace('\\', '/', $name), '/');
+                // "\" between the folders (a zip made by Compress-Archive of PowerShell 5.1)
+                $normalized = str_replace('\\', '/', $name);
+                if (basename($normalized) !== 'config.json') {
+                    continue;
+                }
+                $d = substr_count($normalized, '/');
                 if ($depth === null || $d < $depth) {
                     $depth = $d;
                     $found = $name;
