@@ -35,6 +35,31 @@ class SecretsOutOfReachTest extends UnitTestBase
         $this->assertNull(Backup::appKeyFingerprint(''));
     }
 
+    /**
+     * The help of the targets of a backup says what the zip holds: APP_KEY goes in it (a restore
+     * needs it, see above), the keys of the encrypted columns do not.
+     */
+    public function testTheHelpOfTheBackupSaysTheZipHoldsAppKey(): void
+    {
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $lang) {
+            $lines = require dirname(__DIR__, 2) . "/resources/lang/{$lang}/exment.php";
+            $this->assertIsArray($lines, $lang);
+            $help = strval($lines['backup']['help']['backup_target'] ?? '');
+            $this->assertStringContainsString('APP_KEY', $help, $lang);
+            $this->assertStringContainsString('DATA_ENCRYPTION_KEYS', $help, $lang);
+        }
+        $lines = require dirname(__DIR__, 2) . '/resources/lang/ja/exment.php';
+        $this->assertIsArray($lines);
+        $help = strval($lines['backup']['help']['backup_target'] ?? '');
+        $this->assertStringContainsString('この zip には、アプリの鍵（APP_KEY）が入ります', $help);
+        $this->assertStringNotContainsString('鍵・パスワード・トークンなどの秘密情報は zip に含まれません', $help);
+        // what the code puts in the zip: APP_KEY, not DATA_ENCRYPTION_KEYS (never matched)
+        $this->assertTrue(Backup::envKept('APP_KEY', true));
+        $source = strval(file_get_contents(dirname(__DIR__, 2) . '/src/Services/BackupRestore/Backup.php'));
+        $this->assertStringContainsString("'keys' => ['APP_KEY', 'APP_LOCALE', 'APP_TIMEZONE']", $source);
+        $this->assertStringNotContainsString("'DATA_ENCRYPTION_KEYS'", $source);
+    }
+
     public function testTheRestoreNamesTheSecretsThisServerDoesNotHave(): void
     {
         $env = "APP_KEY=base64:x\nexport EXMENT_SMTP_PASSWORD=\"set\"\nEXMENT_EMPTY_TOKEN=\n# EXMENT_COMMENTED_KEY=x\n";
