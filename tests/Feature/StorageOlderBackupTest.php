@@ -220,7 +220,7 @@ class StorageOlderBackupTest extends FeatureTestBase
         $id = DB::table($db)->min('id');
         DB::table($db)->update([$num => DB::raw('id + 100')]);
         $this->assertStringNotContainsString('--empty-json-values', $run(['--take' => 'typed', '--rows' => strval($id)])[1]);
-        $this->assertEquals($id + 100, $json()[0], 'the other rows still differ: the copy stays');
+        $this->assertEquals($id + 100, $json()[0], 'the storage of the table stays as it is');
         // asked for by its name
         DB::table($db)->where('id', $id)->update([$num => null]);
         $run(['--take' => 'typed', '--rows' => strval($id), '--empty-json-values' => true]);

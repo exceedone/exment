@@ -294,13 +294,9 @@ class StorageShadowFreeWriteTest extends ApiTestBase
                 $model->setValue('sel', 'c')->save();
                 $this->fail("$mode: the save of a row changed outside Exment is refused");
             } catch (StorageConversionException $ex) {
-                if ($mode === 'cleaned') {
-                    $this->assertStringContainsString('value of a single-valued column in its JSON', $ex->getMessage(), $mode);
-                } else {
-                    // the screen is told what repairs it: the command, as a save cannot
-                    $this->assertSame(['text'], $ex->details()['columns'] ?? null, $mode);
-                    $this->assertStringContainsString('exment:storage-clean ' . $table->table_name . ' --repair --take=typed', $ex->reason(), $mode);
-                }
+                // the screen is told what repairs it: the command, as a save cannot
+                $this->assertSame(['text'], $ex->details()['columns'] ?? null, $mode);
+                $this->assertStringContainsString('exment:storage-clean ' . $table->table_name . ' --repair --take=typed', $ex->reason(), $mode);
             }
             $this->assertSame('a', $this->publicOf($table, $id)['value']['sel'], "$mode: nothing was written");
         }
