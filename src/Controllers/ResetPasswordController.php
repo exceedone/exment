@@ -57,7 +57,7 @@ class ResetPasswordController extends Controller
      * @return \Illuminate\Contracts\Foundation\Application|\Illuminate\Contracts\View\View|\Illuminate\Http\RedirectResponse|\Illuminate\Routing\Redirector
      */
     // @phpstan-ignore-next-line
-    public function showResetForm(Request $request, $token)
+    public function showResetForm(Request $request, #[\SensitiveParameter] $token)
     {
         // get email
         $email = $this->getEmailByToken($token);
@@ -139,7 +139,7 @@ class ResetPasswordController extends Controller
      * @param  string  $password
      * @return void
      */
-    protected function resetPassword(LoginUser $user, $password)
+    protected function resetPassword(LoginUser $user, #[\SensitiveParameter] $password)
     {
         // password sets at LoginUser Model
         $user->password = $password;
@@ -177,7 +177,7 @@ class ResetPasswordController extends Controller
      * @return string|null
      */
     // @phpstan-ignore-next-line
-    protected function getEmailByToken($token)
+    protected function getEmailByToken(#[\SensitiveParameter] $token)
     {
         $broker = $this->broker();
         $expire = (int)config('auth.passwords.exment_admins.expire', 60);

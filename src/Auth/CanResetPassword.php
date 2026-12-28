@@ -23,7 +23,7 @@ trait CanResetPassword
      * @param string $token
      * @return MailSender
      */
-    public function sendPasswordResetNotification($token): MailSender
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): MailSender
     {
         $sender = MailSender::make(MailKeyName::RESET_PASSWORD, $this->getEmailForPasswordReset())
             ->prms([

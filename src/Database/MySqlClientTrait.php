@@ -316,7 +316,7 @@ trait MySqlClientTrait
      * @param string|null $password the password, masked in $errors
      * @return int the exit code
      */
-    protected static function execClient(string $command, string $redirect, ?string &$errors = null, ?string $password = null): int
+    protected static function execClient(string $command, string $redirect, ?string &$errors = null, #[\SensitiveParameter] ?string $password = null): int
     {
         $errorFile = static::dumpErrorFile();
         // the password in a file of the user only, not on the command line (where the other users of
@@ -345,7 +345,7 @@ trait MySqlClientTrait
      * by the user of PHP only (0600), in the temporary folder of the system. It must be the first
      * option of the command: DEFAULTS_ARGUMENT is put just after the name of the program.
      */
-    protected static function defaultsFile(string $password): string
+    protected static function defaultsFile(#[\SensitiveParameter] string $password): string
     {
         // the files left by a PHP stopped while a command ran (killed, out of time): an hour old
         foreach (glob(path_join(sys_get_temp_dir(), 'exment-my-*')) ?: [] as $old) {
@@ -378,7 +378,7 @@ trait MySqlClientTrait
      * The error output of mysqldump / mysql to be shown: without the warning about the password on
      * the command line, without the password, and not too long.
      */
-    public static function dumpErrorDetail(string $errors, ?string $password = null): string
+    public static function dumpErrorDetail(string $errors, #[\SensitiveParameter] ?string $password = null): string
     {
         $lines = collect(preg_split('/\r\n|\r|\n/', $errors) ?: [])
             ->map(function ($line) {
@@ -644,7 +644,7 @@ trait MySqlClientTrait
      *
      * @throws RestoreFailedException the database is changed already (midway)
      */
-    protected static function importSqlFile(string $mysqlcmd, string $file, string $password): void
+    protected static function importSqlFile(string $mysqlcmd, string $file, #[\SensitiveParameter] string $password): void
     {
         $exitCode = static::execClient($mysqlcmd, '< ' . escapeshellarg($file), $errors, $password);
         if ($exitCode !== 0) {

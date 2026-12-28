@@ -127,7 +127,7 @@ class ApiRateRaises
     /**
      * The user of a user API key (ISS00437): read only while a raise of a user is in use.
      */
-    public static function userOfApiKey(string $plain): ?int
+    public static function userOfApiKey(#[\SensitiveParameter] string $plain): ?int
     {
         if (!static::used() || count(static::active()[ApiRateRaise::TARGET_USER] ?? []) === 0) {
             return null;

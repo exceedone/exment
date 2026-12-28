@@ -20,7 +20,7 @@ class ExmentPasswordBroker extends PasswordBroker
      *
      * @throws \UnexpectedValueException
      */
-    public function getUser(array $credentials)
+    public function getUser(#[\SensitiveParameter] array $credentials)
     {
         $credentials = Arr::except($credentials, ['token']);
 

@@ -4,6 +4,9 @@
 
         <form action="{{ admin_url('auth-2factor/verify') }}" method="post">
             <div class="form-group mb-3 has-feedback {!! !$errors->has('verify_code') ?: 'has-error' !!}">
+                @if(!empty($google_unavailable))
+                <p class="text-warning" role="status"><i class="fa fa-exclamation-triangle"></i> {{ $google_unavailable }}</p>
+                @endif
                 <p>
                     {!! $email_send_verify !!}
                 </p>

@@ -168,7 +168,7 @@ class GuestInvitations
      * Choose the password with a link of invitePassword: a login with a password of Exment, a guest
      * like the other logins of the person (the same end date). The link is used.
      */
-    public static function acceptPassword(GuestInvitation $invitation, string $password): LoginUser
+    public static function acceptPassword(GuestInvitation $invitation, #[\SensitiveParameter] string $password): LoginUser
     {
         return DB::transaction(function () use ($invitation, $password) {
             /** @var GuestInvitation $fresh */
@@ -270,7 +270,7 @@ class GuestInvitations
     /**
      * Accept an invitation: the user, its login as a guest, its profile. The invitation is used.
      */
-    public static function accept(GuestInvitation $invitation, string $name, string $password): LoginUser
+    public static function accept(GuestInvitation $invitation, string $name, #[\SensitiveParameter] string $password): LoginUser
     {
         return DB::transaction(function () use ($invitation, $name, $password) {
             /** @var GuestInvitation $fresh */

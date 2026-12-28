@@ -17,12 +17,12 @@ interface LoginServiceInterface
      * @param array<mixed> $credentials
      * @return mixed
      */
-    public static function retrieveByCredential(array $credentials);
+    public static function retrieveByCredential(#[\SensitiveParameter] array $credentials);
 
     /**
      * @param Authenticatable $login_user
      * @param array<mixed> $credentials
      * @return mixed
      */
-    public static function validateCredential(Authenticatable $login_user, array $credentials);
+    public static function validateCredential(Authenticatable $login_user, #[\SensitiveParameter] array $credentials);
 }

@@ -45,7 +45,7 @@
         },
         {
             "table_name": "comment",
-            "table_view_name": "Cocument",
+            "table_view_name": "Comment",
             "description": null,
             "showlist_flg": "0",
             "options": {
@@ -60,7 +60,7 @@
             "custom_columns": [
                 {
                     "column_name": "comment_detail",
-                    "column_view_name": "Cocument detail",
+                    "column_view_name": "Comment detail",
                     "column_type": "textarea",
                     "description": null,
                     "system_flg": "1",
