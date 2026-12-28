@@ -170,7 +170,7 @@ class SelectTable extends CustomItem
      * @param mixed $value
      * @return array<int, mixed>|null
      */
-    private function idsOfTexts($value): ?array
+    public function idsOfTexts($value): ?array
     {
         $ids = [];
         $found = false;
@@ -467,6 +467,13 @@ class SelectTable extends CustomItem
         $url = e(admin_urls('column', $this->target_table->table_name));
         $label = e(exmtrans('custom_value.search_no_target_setting'));
         return "<span class=\"exm-select-search-no-target text-warning\">{$message}&nbsp;<a href=\"{$url}\" target=\"_blank\" rel=\"noopener\">{$label}</a></span>";
+    }
+
+    // @phpstan-ignore-next-line
+    protected function appendHelp(Field $field)
+    {
+        parent::appendHelp($field);
+        \Exceedone\Exment\Services\HiddenReferences::showIn($field, $this, $this->id, $this->pureValue());
     }
 
     // @phpstan-ignore-next-line

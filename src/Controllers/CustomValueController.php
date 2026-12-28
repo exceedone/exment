@@ -1838,6 +1838,7 @@ class CustomValueController extends AdminControllerTableBase
                     'is_operation' => true,
                 ]
             ]);
+            \Exceedone\Exment\Services\HiddenReferences::showInDialog($field, $this->custom_table, $operation_input_column->custom_column, $id);
             $form->pushField($field);
         }
         $form->hidden('suuid')->default($suuid);

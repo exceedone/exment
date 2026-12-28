@@ -1215,10 +1215,13 @@ class ApiDataController extends AdminControllerTableBase
             }
 
             // the files and the record together: a save that fails leaves no new file
-            \ExmentDB::transaction(function () use ($model, $files, $index, &$rootValue) {
+            \ExmentDB::transaction(function () use ($request, $model, $files, $index, &$rootValue) {
                 // Save file data
                 $this->saveFile($this->custom_table, $files[$index], $rootValue['value'], $model->value);
 
+                if (boolval($request->get(GridInlineEditor::SCREEN_WRITE_KEY)) && $model->exists) {
+                    $rootValue['value'] = \Exceedone\Exment\Services\HiddenReferences::keepOnScreen($this->custom_table, $rootValue['value'], $model->value);
+                }
                 $model->setValue($rootValue['value']);
 
                 if (array_key_exists('parent_id', $rootValue)) {

@@ -5343,6 +5343,8 @@ Wenn Sie es nicht waren, ändern Sie Ihr Passwort und informieren Sie die Admini
             'template' => 'Lädt die Vorlagendatei für den Import herunter.',
             'import' => 'Zeigt einen Dialog zum Ausführen des Imports an. *Verwenden Sie für den Import Daten, die mit „Vorlage exportieren“ oder „Export (alle System-/benutzerdefinierten Spalten)“ ausgegeben wurden.',
             'document_upload' => 'Sie können Anhänge zu diesen Daten hochladen. Die maximale Größe einer Datei beträgt :max_size, und Sie können bis zu :max_count Dateien gleichzeitig hochladen.',
+            'hidden_references' => 'Es gibt :count weitere (Sie haben keine Berechtigung, sie zu sehen). Sie bleiben unverändert.',
+            'hidden_reference' => 'Sie haben keine Berechtigung, den gewählten Eintrag zu sehen. Er bleibt, solange Sie keinen anderen wählen.',
         ],
         'message' => [
             'operation_notfound' => 'Die zu aktualisierenden Daten wurden nicht gefunden.',
