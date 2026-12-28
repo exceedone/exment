@@ -104,6 +104,13 @@ class StorageReindexCommand extends Command
         }
         if (!boolval($this->option('dry-run'))) {
             IndexesOfColumns::dropLeft(getDBTableName($table));
+            if ($state !== StorageState::PHYSICAL_READ) {
+                // the index of the time of change is for a table with the JSON copy only: one left on another goes (any table, also
+                // one in JSON again)
+                if (app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table) === 'dropped') {
+                    $this->line('  the index of the time of change: dropped');
+                }
+            }
         }
         if ($storage->readsPhysical() && $state !== StorageState::PHYSICAL_READ) {
             $this->info("table {$table->table_name} (id {$table->id}, {$state}): the indexes of the columns of the search index");

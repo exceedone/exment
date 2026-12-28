@@ -217,7 +217,7 @@ class StorageTransitions
         // allowed while the conversion is unavailable too: a step back to JSON, which a restore needs
         // (ISS00064 H-08). The attestation of the raw writers is still required.
         $rawWriterExclusion->assertComplete();
-        return $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId,
+        $back = $this->transition($table, [StorageState::PHYSICAL_READ], StorageMode::PHYSICAL, StorageState::DUALWRITE, StorageMode::JSON, true, $actorUserId,
             ['raw_writer_exclusion' => $rawWriterExclusion->toArray(), 'accept_json_as_source' => $acceptJsonAsSource],
             function (TableStorage $locked) use ($table, $acceptJsonAsSource) {
                 if (!$acceptJsonAsSource) {
@@ -232,6 +232,9 @@ class StorageTransitions
                     throw new StorageConversionException('rollback refused: physical schema changed', ['blockers' => $plan->blockers()]);
                 }
             });
+        // the index of the time of change is for the state that is left; a failure is logged (deprovision() tries again)
+        app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table);
+        return $back;
     }
 
     /**
@@ -273,6 +276,7 @@ class StorageTransitions
             ['operation' => 'cleanup_finish'], function (TableStorage $locked) {
                 $this->assertRunPassed($locked, StorageCleanup::KIND, 'cleanup');
             });
+        app(StorageAutoIndexer::class)->ensureChangedTimeIndex($table);
         // the index columns made from the JSON that is gone are empty now: away with the ones nothing sorts by
         try {
             $this->schema->dropNeedlessIndexColumns($table);

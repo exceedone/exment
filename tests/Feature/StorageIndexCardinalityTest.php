@@ -339,7 +339,9 @@ class StorageIndexCardinalityTest extends FeatureTestBase
         $typedIndexes = count(array_filter(array_keys($indexes), function ($n) {
             return strpos($n, PhysicalNaming::STAGING_INDEX_PREFIX) === 0;
         }));
-        $this->assertSame($before + $typedIndexes, count($indexes), 'the rebuild adds no index');
+        // the end of the chain makes the index of the time of change (ensureChangedTimeIndex()): not one of the rebuild
+        $changedTime = isset($indexes[\Exceedone\Exment\Services\Storage\StorageListIndexHint::CHANGED_TIME_INDEX]) ? 1 : 0;
+        $this->assertSame($before + $typedIndexes + $changedTime, count($indexes), 'the rebuild adds no index');
 
         // again: nothing to do
         $this->assertSame([], $indexer->upgradeGeneratedIndexes($table));

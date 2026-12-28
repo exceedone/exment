@@ -130,7 +130,7 @@ class ExtendedBuilder extends Builder
         $perPage = value($perPage, $total) ?: $this->model->getPerPage();
 
         $results = $total
-            ? $this->executeQuery($page, $perPage, $columns)
+            ? $this->executeQuery($page, $perPage, $columns, null, intval($total))
             : $this->model->newCollection();
 
         return $this->paginator($results, $total, $perPage, $page, [
@@ -218,9 +218,10 @@ class ExtendedBuilder extends Builder
 
     /**
      * @param int|null $limit how many from the first of the page (default: the page)
+     * @param int|null $total how many rows there are, when they were counted
      */
     // @phpstan-ignore-next-line
-    protected function executeQuery($page, $perPage, $columns, ?int $limit = null)
+    protected function executeQuery($page, $perPage, $columns, ?int $limit = null, ?int $total = null)
     {
         if (isset($this->query->groups) && count($this->query->groups) > 0) {
             return $this->forPage($page, $perPage)->limit($limit ?? $perPage)->get($columns);
@@ -234,7 +235,7 @@ class ExtendedBuilder extends Builder
         // so a string value such as '01' stays a string. Inlining it as the number 01 made
         // FIND_IN_SET(01, '01') fail and emptied the later pages (#1718).
         $inner = $_query->select($table . '.id as sid')->forPage($page, $perPage)->limit($limit ?? $perPage)->toBase();
-        $this->hintThePage($inner);
+        $this->hintThePage($inner, $total, intval($page) * intval($perPage));
         $query = $inner->toRawSql();
         return $this->join(\DB::raw('(' . $query . ') s'), function ($join) use ($table) {
             $join->whereRaw($table . '.id in (s.sid)');
@@ -243,9 +244,10 @@ class ExtendedBuilder extends Builder
 
     /**
      * The ids of a page of a converted table do not read the index of deleted_at alone: with a filter on MariaDB, and
-     * sorted by a column on MySQL too (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
+     * sorted by a column on MySQL too; the index of the sort is not walked for the few rows that meet the filter
+     * (StorageListIndexHint, ISS00064). Any trouble: the query as it is.
      */
-    protected function hintThePage(\Illuminate\Database\Query\Builder $inner): void
+    protected function hintThePage(\Illuminate\Database\Query\Builder $inner, ?int $total = null, int $upTo = 0): void
     {
         if (!($this->model instanceof \Exceedone\Exment\Model\CustomValue)) {
             return;
@@ -253,7 +255,7 @@ class ExtendedBuilder extends Builder
         try {
             $table = $this->model->custom_table;
             if ($table instanceof \Exceedone\Exment\Model\CustomTable) {
-                \Exceedone\Exment\Services\Storage\StorageListIndexHint::apply($inner, $table);
+                \Exceedone\Exment\Services\Storage\StorageListIndexHint::apply($inner, $table, $total, $upTo);
             }
         } catch (\Throwable $e) {
             // no hint
