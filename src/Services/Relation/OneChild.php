@@ -5,6 +5,7 @@ namespace Exceedone\Exment\Services\Relation;
 use Exceedone\Exment\Enums\RelationType;
 use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Services\DataImportExport\Providers\Import\ImportUniqueCheckIndex;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -30,7 +31,8 @@ class OneChild
      *
      * @param array<string, mixed> $value the input: parent_id and parent_type at its top (API, import)
      * @param \Exceedone\Exment\Model\CustomValue|null $custom_value the record saved (null: a new one)
-     * @param array<string, mixed> $options uniqueCheckSiblings: the other rows of the same import;
+     * @param array<string, mixed> $options uniqueCheckIndex, uniqueCheckRowKey: the rows of the same import and this one;
+     *                                      uniqueCheckSiblings: the other rows, when there is no index;
      *                                      skipOneChild: a row of the parent's form (counted there)
      * @return array<string, array<int, string>>
      */
@@ -72,6 +74,16 @@ class OneChild
                         break;
                     }
                 }
+            }
+            // an import: name the rows of the file with the same parent
+            $index = array_get($options, 'uniqueCheckIndex');
+            $lines = !$taken && $index instanceof ImportUniqueCheckIndex ? $index->linesOfParent($parentId) : [];
+            if (count($lines) > 1 && in_array(array_get($options, 'uniqueCheckRowKey'), $lines, true)) {
+                return ['parent_id' => [exmtrans('custom_relation.message.one_child_same_file', [
+                    'parent' => $parent->table_view_name,
+                    'count' => count($lines),
+                    'rows' => implode(', ', array_map(fn ($line) => intval($line) + 1, array_slice($lines, 0, 10))) . (count($lines) > 10 ? ', ...' : ''),
+                ])]];
             }
             if ($taken) {
                 return ['parent_id' => [exmtrans('custom_relation.message.one_child_taken', ['parent' => $parent->table_view_name])]];

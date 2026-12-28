@@ -12,6 +12,7 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\DataImportExport\Actions\Import\CustomTableAction;
 use Exceedone\Exment\Services\Relation\OneChild;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
@@ -145,6 +146,42 @@ class OneChildRelationTest extends FeatureTestBase
         // another parent in the other row: allowed
         $other = $this->newParent();
         $this->assertSame([], $this->newChildErrors($parent, ['uniqueCheckSiblings' => [['parent_id' => $other->id, 'value' => ['text' => 'other row']]]]));
+    }
+
+    /** The import itself (it gives the check an index of the rows, not the list): two rows of a parent, nothing is saved. */
+    public function testAnImportWithTwoRowsOfTheSameParent(): void
+    {
+        [$one, $two, $three] = [$this->newParent(), $this->newParent(), $this->newParent()];
+        $moved = $this->newChild($three);
+        $type = $this->parent->table_name;
+        $import = function (array $rows) use ($type) {
+            System::clearRequestSession();
+            $sheet = [['id', 'parent_id', 'parent_type', 'value.index_text', 'deleted_at'], ['ID', 'parent', 'type', 'text', 'deleted']];
+            foreach ($rows as $i => [$id, $parent, $deleted]) {
+                $sheet[] = [$id, $parent, $type, 'imported ' . uniqid() . $i, $deleted];
+            }
+            $result = (new CustomTableAction(['custom_table' => $this->child]))->import([$this->child->table_name => $sheet]);
+            return is_array($result) ? '' : strval(json_decode(strval($result->getContent()), true)['errors']['import_error_message']['message']);
+        };
+        $children = fn ($parent) => $this->child->getValueModel()->query()->where('parent_id', $parent->id)->where('parent_type', $type)->count();
+
+        $this->setOneChild(true);
+        // (the IDs of an xlsx file are numbers, those of a csv file text)
+        $error = $import([['', $one->id, ''], ['', $two->id, ''], ['', strval($one->id), '']]);
+        $message = exmtrans('custom_relation.message.one_child_same_file', ['parent' => $this->parent->table_view_name, 'count' => 2, 'rows' => '1, 3']);
+        $this->assertSame(2, substr_count($error, $message), $error);
+        $this->assertSame([0, 0], [$children($one), $children($two)], 'nothing is saved');
+        // an existing child moved to a parent that gets a new one in the same file
+        $this->assertNotSame('', $import([[$moved->id, $one->id, ''], ['', $one->id, '']]));
+        // a parent that has its child already
+        $this->assertStringContainsString(exmtrans('custom_relation.message.one_child_taken', ['parent' => $this->parent->table_view_name]), $import([['', $three->id, '']]));
+
+        $this->assertSame('', $import([['', $one->id, ''], ['', $two->id, ''], ['', '', ''], ['', '', '']]), 'one for each parent, and two without a parent');
+        $this->assertSame([1, 1, 1], [$children($one), $children($two), $children($three)]);
+
+        $this->setOneChild(false);
+        $this->assertSame('', $import([['', $one->id, ''], ['', $one->id, '']]), 'the relation takes several children');
+        $this->assertSame(3, $children($one));
     }
 
     public function testTheParentsFormTakesOneRow(): void

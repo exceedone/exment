@@ -33,17 +33,39 @@ class ImportUniqueCheckIndex
     protected $indexes = [];
 
     /**
+     * Lines of the rows of each parent (without the rows that go to the trash).
+     *
+     * @var array<string, array<int, int|string>>
+     */
+    protected $linesOfParents = [];
+
+    /**
      * @param array<int|string, mixed> $dataObjects rows of ['data' => ..., 'model' => ...]
      */
     public function __construct($dataObjects)
     {
         foreach ($dataObjects as $line_no => $value) {
             $this->rows[$line_no] = array_get($value, 'data');
+            $parentId = array_get($value, 'data.parent_id');
+            if (is_scalar($parentId) && strval($parentId) !== '' && in_array(array_get($value, 'data.deleted_at'), [null, ''], true)) {
+                $this->linesOfParents[strval($parentId)][] = $line_no;
+            }
             $model = array_get($value, 'model');
             if (isset($model) && !is_null($id = array_get($model, 'id'))) {
                 $this->ignoreIds[] = $id;
             }
         }
+    }
+
+    /**
+     * The lines of the rows with this parent.
+     *
+     * @param mixed $parentId
+     * @return array<int, int|string>
+     */
+    public function linesOfParent($parentId): array
+    {
+        return $this->linesOfParents[strval($parentId)] ?? [];
     }
 
     /**
