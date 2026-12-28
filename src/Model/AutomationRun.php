@@ -27,6 +27,10 @@ class AutomationRun extends Model
 
     public const DEFAULT_DAYS = 90;
 
+    /** purge() deletes this many records at a time, and at most PURGE_MAX in one run. */
+    public const PURGE_PORTION = 1000;
+    public const PURGE_MAX = 100000;
+
     protected $table = 'automation_runs';
 
     protected $guarded = ['id'];
@@ -91,9 +95,23 @@ class AutomationRun extends Model
         return max(1, intval($days ?: static::DEFAULT_DAYS));
     }
 
-    /** Remove the records older than days(); returns how many. */
-    public static function purge(): int
+    /**
+     * Remove the records older than days(), the oldest first; returns how many. In portions, and at
+     * most $max: a site with millions of old records loses them over some nights, not in one long
+     * statement.
+     */
+    public static function purge(int $max = self::PURGE_MAX): int
     {
-        return static::query()->where('created_at', '<', now()->subDays(static::days()))->delete();
+        $before = now()->subDays(static::days());
+        $deleted = 0;
+        while ($deleted < $max) {
+            $portion = min(static::PURGE_PORTION, $max - $deleted);
+            $count = \DB::table('automation_runs')->where('created_at', '<', $before)->orderBy('created_at')->orderBy('id')->limit($portion)->delete();
+            $deleted += $count;
+            if ($count < $portion) {
+                break;
+            }
+        }
+        return $deleted;
     }
 }

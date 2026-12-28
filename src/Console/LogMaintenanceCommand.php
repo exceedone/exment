@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Console;
 
+use Exceedone\Exment\Model\AutomationRun;
 use Exceedone\Exment\Model\MailFailedContent;
 use Exceedone\Exment\Services\LogManagement\LogCatalog;
 use Exceedone\Exment\Services\MailQueue\FailedMails;
@@ -51,6 +52,17 @@ class LogMaintenanceCommand extends Command
             }
         } catch (\Throwable $e) {
             \Log::warning('Exment log maintenance: mail_failed_contents: ' . get_class($e));
+        }
+        // the runs of the automations (ISS00165) past their days, also when the feature is no longer used
+        try {
+            if (hasTable('automation_runs')) {
+                $count = AutomationRun::purge();
+                if ($count > 0) {
+                    $this->info("automation_runs: {$count} deleted");
+                }
+            }
+        } catch (\Throwable $e) {
+            \Log::warning('Exment log maintenance: automation_runs: ' . get_class($e));
         }
         return 0;
     }

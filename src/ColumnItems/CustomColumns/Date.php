@@ -113,7 +113,7 @@ class Date extends CustomItem
             return $this->getOriginalValue();
         }
 
-        if (!isset($this->value)) {
+        if (is_nullorempty($this->value)) {
             return null;
         }
 
@@ -163,6 +163,11 @@ class Date extends CustomItem
     {
         if (is_array($v)) {
             $v = array_get($v, 'date');
+        }
+
+        // no date: Carbon reads an empty text as now
+        if (is_nullorempty($v)) {
+            return null;
         }
 
         try {

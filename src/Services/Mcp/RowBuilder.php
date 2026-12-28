@@ -89,6 +89,9 @@ class RowBuilder
                 continue;
             }
 
+            // an empty text is no value, as in the API (Laravel gives null for it there; the body of
+            // MCP is read as it is): an optional column stays empty, a required one is refused
+            $values = array_map(fn ($value) => $value === '' ? null : $value, $values);
             $values = $table->setDefaultValue($values);
             $validate = ['value' => $values];
             if (isset($parentId)) {
