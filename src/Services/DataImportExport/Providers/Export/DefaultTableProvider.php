@@ -481,7 +481,10 @@ class DefaultTableProvider extends ProviderBase
         // if array convert value and append comma
         return collect($values)->map(function ($value) use ($convertValueFunc, $column, $view_column_type) {
             return $convertValueFunc($value, $column, $view_column_type);
-        })->filter()->implode(",");
+        })->filter(function ($value) {
+            // only what is empty is left out: "0" is a choice
+            return $value !== false && !is_nullorempty($value);
+        })->implode(",");
     }
 
     /**
