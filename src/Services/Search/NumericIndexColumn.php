@@ -197,7 +197,7 @@ final class NumericIndexColumn
             $sql = $item->getCastWrapTableColumn();
             return $sql;
         }
-        /** @var literal-string $sql */
+        /** @var literal-string&non-falsy-string $sql */
         $sql = 'TRY_CAST(NULLIF(' . \Exment::wrapColumn($item->getTableColumn()) . ", '') AS float)";
         return $sql;
     }
