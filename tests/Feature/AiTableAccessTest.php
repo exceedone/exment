@@ -470,13 +470,23 @@ class AiTableAccessTest extends ApiTestBase
         $this->assertSame(AiDataFilter::ACCESS_NONE, AiDataFilter::tableAccess(CustomTable::getEloquent(static::TABLE)));
 
         $this->setFeatures([Features::MCP => ['enabled' => true, 'role_groups' => null], Features::API_KEYS => ['enabled' => true, 'role_groups' => null]]);
-        $this->assertGreaterThan(0, AiTablesGivenBefore::keep());
+        // a table a feature opens by itself keeps the level of the feature; its name only: it was read before
+        $byFeature = [TestDefine::TESTDATA_TABLE_NAME_EDIT => AiDataFilter::ACCESS_WRITE, TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL => AiDataFilter::ACCESS_NAME];
+        AiDataFilter::openByDefault('test', fn (CustomTable $table) => $byFeature[strval($table->table_name)] ?? null);
+        try {
+            $this->assertGreaterThan(0, AiTablesGivenBefore::keep());
+            $this->assertSame(AiDataFilter::ACCESS_WRITE, AiDataFilter::tableAccess(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)));
+            $this->assertNull($this->saved(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT)->id)->getOption(AiDataFilter::TABLE_OPTION));
+            $this->assertSame(AiDataFilter::ACCESS_READ, AiDataFilter::tableAccess(CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL)));
+            $this->assertSame(0, AiTablesGivenBefore::keep(), 'run again: nothing more');
+        } finally {
+            AiDataFilter::openByDefault('test', fn (CustomTable $table) => null);
+        }
         $this->assertSame(AiDataFilter::ACCESS_READ, AiDataFilter::tableAccess(CustomTable::getEloquent(static::TABLE)), 'read, not written');
         $this->assertSame(AiDataFilter::ACCESS_NAME, AiDataFilter::tableAccess(CustomTable::getEloquent(SystemTableName::USER)), 'chosen already');
         $this->assertNull($this->saved(CustomTable::getEloquent(SystemTableName::MAIL_TEMPLATE)->id)->getOption(AiDataFilter::TABLE_OPTION), 'not a table of the system');
         $this->assertSame(AiDataFilter::ACCESS_NONE, AiDataFilter::tableAccess($this->saved($id)), 'hidden before');
         $this->assertSame(AiDataFilter::ACCESS_NONE, AiDataFilter::tableAccess(new CustomTable(['table_name' => 'new'])), 'a table made later is closed');
-        $this->assertSame(0, AiTablesGivenBefore::keep(), 'run again: nothing more');
     }
 
     /** The words of a search are not looked for in the names of a table that is closed. */

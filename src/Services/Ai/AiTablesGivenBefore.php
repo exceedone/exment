@@ -26,7 +26,9 @@ class AiTablesGivenBefore
         }
         $count = 0;
         foreach (CustomTable::query()->get() as $table) {
-            if (!AiDataFilter::tableChoosable($table) || AiDataFilter::chosenAccess($table) !== null) {
+            // a table a feature opens by itself (AiDataFilter::openByDefault()) is read already, or changed too:
+            // it goes on by its feature
+            if (!AiDataFilter::tableChoosable($table) || AiDataFilter::chosenAccess($table) !== null || !AiDataFilter::tableHidden($table)) {
                 continue;
             }
             // only the option is written: the form of the table is not saved again, and the objects inside
