@@ -653,7 +653,7 @@ class ImportKeyKeepsIdTest extends FeatureTestBase
         try {
             self::$refuse = new \Exceedone\Exment\Exceptions\StorageConversionException('write refused: a test');
             $links = $this->links->getSheetName();
-            foreach (["$type:3, $type:5, $child:3, $child:5, $links:1" => $sheets, "$type:3, $type:5, $links:1, $child:3, $child:5" => array_reverse($sheets, true)] as $lines => $file) {
+            foreach (["$type:3, $type:5, $child:3, $child:5, $links:3" => $sheets, "$type:3, $type:5, $links:3, $child:3, $child:5" => array_reverse($sheets, true)] as $lines => $file) {
                 DB::table($this->links->getRelationName())->delete();
                 DB::table(getDBTableName($this->child))->delete();
                 DB::table(getDBTableName($this->main))->where('id', '>', $a)->delete();
