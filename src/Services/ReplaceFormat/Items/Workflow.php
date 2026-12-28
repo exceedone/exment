@@ -38,10 +38,10 @@ class Workflow extends ItemBase
                 return $workflow_action->action_name;
             case 'status_name':
                 $statusTo = $workflow_action->getStatusToId($this->custom_value);
-                $statusToName = esc_html(WorkflowStatus::getWorkflowStatusName($statusTo, $workflow));
+                $statusToName = WorkflowStatus::getWorkflowStatusName($statusTo, $workflow);
                 return $statusToName;
             case 'status_from_name':
-                return esc_html(WorkflowStatus::getWorkflowStatusName($workflow_action->status_from, $workflow));
+                return WorkflowStatus::getWorkflowStatusName($workflow_action->status_from, $workflow);
             case 'comment':
                 return $workflow_value->comment;
         }

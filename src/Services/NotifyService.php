@@ -12,7 +12,9 @@ use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\File as ExmentFile;
 use Exceedone\Exment\Model\RelationTable;
 use Exceedone\Exment\Model\Define;
+use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
+use Exceedone\Exment\Enums\MailBodyType;
 use Exceedone\Exment\Enums\NotifyAction;
 use Exceedone\Exment\Enums\CustomOperationType;
 use Exceedone\Exment\Enums\ColumnType;
@@ -167,7 +169,9 @@ class NotifyService
 
         if ($replace) {
             $mail_subject = replaceTextFromFormat($mail_subject, $this->custom_value);
-            $mail_body = replaceTextFromFormat($mail_body, $this->custom_value);
+            $mail_body = replaceTextFromFormat($mail_body, $this->custom_value, [
+                'escapeValueCallback' => static::isHtmlMail() ? [static::class, 'toMailSource'] : null,
+            ]);
         }
 
         // create form fields
@@ -191,7 +195,8 @@ class NotifyService
             ->required();
 
         $form->textarea('mail_message', exmtrans('custom_value.sendmail.mail_message'))
-            ->default($mail_body)
+            // the views do not encode "&lt;" again (Blade::withoutDoubleEncoding()): it would be "<" in the box
+            ->default(static::isHtmlMail() ? str_replace('&', '&amp;', strval($mail_body)) : $mail_body)
             ->required()
             ->rows(10);
 
@@ -567,7 +572,10 @@ class NotifyService
 
         // replace value
         $mail_subject = static::replaceWord($subject, $custom_value, $prms, $replaceOptions);
-        $mail_body = static::replaceWord($body, $custom_value, $prms, $replaceOptions);
+        // the page shows the body as cleaned HTML: the values put in it are text, as in an HTML mail
+        $mail_body = static::cutNavbarBody(static::replaceWord($body, $custom_value, $prms, array_merge([
+            'escapeValueCallback' => [\Exceedone\Exment\Services\ReplaceFormat\ReplaceFormatService::class, 'escapeForMail'],
+        ], (array)$replaceOptions)));
 
         $sender = Notifications\NavbarSender::make(array_get($notify, 'id', -1), $mail_subject, $mail_body, $params);
         $sender->custom_value($custom_value)
@@ -767,6 +775,56 @@ class NotifyService
         }
         $text = str_replace('${', '$ {', $text);
         return strtr($text, $marks);
+    }
+
+    /**
+     * The body of a notification of the page in the length of its column (escaped values are longer),
+     * with no tag and no entity cut in two at the end.
+     *
+     * @param mixed $body
+     * @return mixed
+     */
+    protected static function cutNavbarBody($body)
+    {
+        if (!is_string($body) || mb_strlen($body) <= 2000) {
+            return $body;
+        }
+
+        return preg_replace('/(?:<[^<>]*|&[#a-zA-Z0-9]*)\z/u', '', mb_substr($body, 0, 2000)) ?? '';
+    }
+
+    /**
+     * Whether the mails of the site are HTML.
+     */
+    protected static function isHtmlMail(): bool
+    {
+        return !isMatchString(System::system_mail_body_type(), MailBodyType::PLAIN);
+    }
+
+    /**
+     * A value in the body of the dialog "send mail", which is the source of an HTML mail: as little as
+     * needed is escaped, because the user reads and edits it ("A & B" stays). The quotes too: a value is
+     * put in the attribute of a link (${value:column/link=1}).
+     */
+    public static function toMailSource(string $text): string
+    {
+        return strtr($text, ['<' => '&lt;', '>' => '&gt;', '"' => '&quot;', "'" => '&#039;']);
+    }
+
+    /**
+     * The body of the dialog "send mail" for an action that shows no HTML (a chat): the text
+     * before toMailSource().
+     *
+     * @param mixed $body
+     * @return mixed
+     */
+    public static function fromMailSource($body)
+    {
+        if (!is_string($body) || !static::isHtmlMail()) {
+            return $body;
+        }
+
+        return strtr($body, ['&lt;' => '<', '&gt;' => '>', '&quot;' => '"', '&#039;' => "'"]);
     }
 
     // @phpstan-ignore-next-line

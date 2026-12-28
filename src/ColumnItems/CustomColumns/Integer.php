@@ -40,6 +40,14 @@ class Integer extends CustomItem
         return strval(intval($rmv));
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    protected function urlValueShown($value, \Encore\Admin\Form\Field $field)
+    {
+        return $this->urlNumberShown($value);
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {

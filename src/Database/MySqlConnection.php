@@ -505,6 +505,57 @@ class MySqlConnection extends BaseConnection implements ConnectionInterface
 
 
     /**
+     * Whether the data of the custom tables (.tsv) of an unzipped backup can be loaded:
+     * importTsv() uses LOAD DATA LOCAL INFILE, which the server (@@local_infile, off by default
+     * since MySQL 8) and the client (PDO::MYSQL_ATTR_LOCAL_INFILE) both have to allow. Asked
+     * before a restore changes anything, as it empties a table before it loads its data.
+     *
+     * @param string $dirFullPath the folder of the unzipped backup
+     * @return void
+     * @throws BackupRestoreCheckException nothing was restored
+     */
+    public function checkLocalInfile($dirFullPath)
+    {
+        $files = array_filter(\File::files($dirFullPath), function ($file) {
+            return preg_match('/.+\.tsv$/i', $file->getFilename()) === 1;
+        });
+        if (count($files) === 0) {
+            return;
+        }
+
+        $server = $this->isLocalInfileServer();
+        if ($server && $this->isLocalInfileClient()) {
+            return;
+        }
+        throw new BackupRestoreCheckException(
+            strval(exmtrans($server ? 'backup.message.restore_local_infile_client' : 'backup.message.restore_local_infile_off'))
+            . ' / ' . strval(exmtrans('backup.message.local_infile_hint'))
+        );
+    }
+
+    /**
+     * Whether the server allows LOAD DATA LOCAL INFILE.
+     */
+    protected function isLocalInfileServer(): bool
+    {
+        $row = (array) $this->selectOne('SELECT @@local_infile AS local_infile');
+        return in_array(strtolower(strval(array_values($row)[0] ?? '')), ['1', 'on'], true);
+    }
+
+    /**
+     * Whether this connection of PHP allows LOAD DATA LOCAL INFILE (Exment turns it on,
+     * Initialize::initializeConfig()).
+     */
+    protected function isLocalInfileClient(): bool
+    {
+        if (!defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+            return false;
+        }
+        $options = $this->getConfig('options');
+        return is_array($options) && boolval($options[\PDO::MYSQL_ATTR_LOCAL_INFILE] ?? false);
+    }
+
+    /**
      * insert table data from backup tsv files.
      *
      * @param string $dirFullPath restore file path
