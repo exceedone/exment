@@ -14,8 +14,10 @@ use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
+use Exceedone\Exment\Services\Mcp\McpWriting;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -26,6 +28,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiKeyTablesTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** the table of the work */
@@ -39,6 +42,7 @@ class AiKeyTablesTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true, 'exment.mcp_calls_per_minute' => 6000]);
@@ -211,6 +215,11 @@ class AiKeyTablesTest extends ApiTestBase
                 case 'table':
                     $args = ['table' => static::TABLE, 'id' => 1, 'parent' => static::TABLE, 'child' => static::OTHER,
                         'rows' => [['values' => []]], 'columns' => [], 'name' => 'x', 'steps' => [], 'trigger' => 'created', 'targets' => [], 'channels' => [], 'confirmation' => 'x'];
+                    if (in_array($name, McpWriting::TOOLS, true)) {
+                        // these refuse an argument they do not have before anything else
+                        $schema = array_column(McpTools::definitions(), 'inputSchema', 'name')[$name];
+                        $args = array_intersect_key(['column' => 'text', 'updated_at' => 'x', 'values' => ['text' => 'x']] + $args, $schema['properties']);
+                    }
                     $this->assertStringContainsString('No such table', $this->error($this->tool($limited, $name, $args), $name), $name);
                     break;
                 case 'task':

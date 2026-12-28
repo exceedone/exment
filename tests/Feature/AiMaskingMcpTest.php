@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\LogManagement\McpLogs;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -25,6 +26,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiMaskingMcpTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = 'custom_value_access_all';
@@ -35,6 +37,7 @@ class AiMaskingMcpTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.mcp_max_rows' => config('exment.mcp_max_rows'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 600]);

@@ -20,6 +20,7 @@ use Exceedone\Exment\Services\AiVia;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -31,6 +32,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiAgentPlansTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_ALL_COLUMNS;
@@ -41,6 +43,7 @@ class AiAgentPlansTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);

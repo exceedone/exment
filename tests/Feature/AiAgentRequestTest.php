@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\AccountSuspensions;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiProviderException;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\Ai\FakeAiProvider;
@@ -19,6 +20,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Queue;
 
@@ -30,6 +32,7 @@ use Illuminate\Support\Facades\Queue;
  */
 class AiAgentRequestTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** @var array<string, mixed> */
@@ -38,6 +41,7 @@ class AiAgentRequestTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = ['exment.ai_agent' => config('exment.ai_agent'), 'exment.features_locked' => config('exment.features_locked'),
             'exment.ai_enable' => config('exment.ai_enable')];
@@ -237,6 +241,32 @@ class AiAgentRequestTest extends FeatureTestBase
         AccountSuspensions::suspend($agent, 'Stopped', intval($this->admin()->base_user_id));
         AiAgentRunner::run($run->id);
         $this->assertSame(AiAgentRunner::AGENT_USER, $run->refresh()->reason);
+    }
+
+    public function testATableOpenToBeReadIsNotWorkedOn(): void
+    {
+        Queue::fake();
+        $agent = AiAgentUsers::create('AI agent');
+        $row = $this->readableRow();
+        $run = AiAgents::request($row, intval($agent->base_user_id), null, ['columns' => ['text']]);
+        $this->setAiAccess(AiDataFilter::ACCESS_READ, TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL);
+
+        // asked before the level was changed: given back, and no AI is asked (nor paid)
+        $fake = new FakeAiProvider([FakeAiProvider::answer(['summary' => 'Done.', 'values' => []])]);
+        AiProviders::fake($fake);
+        AiAgentRunner::run($run->id);
+        $run->refresh();
+        $this->assertSame([AiAgentRun::FAILED, AiAgentRunner::TABLE_READ_ONLY], [$run->status, $run->reason]);
+        $this->assertSame([], $fake->requests);
+        $this->assertNotSame('exment::exment.ai_agent.run.reasons.table_read_only', exmtrans('ai_agent.run.reasons.table_read_only'));
+
+        // and asked now: told at once
+        try {
+            AiAgents::request($row, intval($agent->base_user_id), null, ['columns' => ['text']]);
+            $this->fail('asked on a table that is read only');
+        } catch (AiAgentException $e) {
+            $this->assertSame(AiAgentException::TABLE_READ_ONLY, $e->reason);
+        }
     }
 
     public function testAPlanNotTakenGoesBackToAPerson(): void

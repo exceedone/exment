@@ -22,6 +22,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\AiAgent\AiPlanException;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Queue;
 
@@ -33,6 +34,7 @@ use Illuminate\Support\Facades\Queue;
  */
 class AiAgentChildRowsTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const PARENT = TestDefine::TESTDATA_TABLE_NAME_PARENT_TABLE;
@@ -45,6 +47,7 @@ class AiAgentChildRowsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'), 'exment.ai_agent' => config('exment.ai_agent')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);
@@ -150,9 +153,9 @@ class AiAgentChildRowsTest extends FeatureTestBase
         $this->assertSame([static::CHILD => ['text', 'odd_even']], $rules['children']);
         $this->assertSame([], $agent->rulesFor(static::CHILD)['children'], 'a child has no children here');
 
-        // a child table hidden from AI is not one
+        // a child table closed to AI is not one
         $child = CustomTable::getEloquent(static::CHILD);
-        $child->setOption(AiDataFilter::TABLE_OPTION, '1');
+        $child->setOption(AiDataFilter::TABLE_OPTION, AiDataFilter::ACCESS_NONE);
         $child->save();
         System::clearCache();
         $this->assertFalse(AiAgentChildren::isChildTable(static::PARENT, static::CHILD));
@@ -266,12 +269,16 @@ class AiAgentChildRowsTest extends FeatureTestBase
             $this->assertStringContainsString($expected, $this->errorsOf($theRun, $agent, $proposal), $expected);
         }
 
-        // a child table hidden from AI since the work was made
-        $child = CustomTable::getEloquent(static::CHILD);
-        $child->setOption(AiDataFilter::TABLE_OPTION, '1');
-        $child->save();
-        System::clearCache();
-        $this->assertStringContainsString('not one of the tables this work adds rows to', $this->errorsOf($run, $agent, ['children' => [['values' => ['text' => 'x']]]]));
+        // a child table closed to AI since the work was made, or opened to be read only
+        foreach ([AiDataFilter::ACCESS_NONE, AiDataFilter::ACCESS_READ] as $level) {
+            $child = CustomTable::getEloquent(static::CHILD);
+            $child->setOption(AiDataFilter::TABLE_OPTION, $level);
+            $child->save();
+            System::clearCache();
+            $rows = ['children' => [['table' => static::CHILD, 'values' => ['text' => 'x']]]];
+            $this->assertStringContainsString('this work does not add rows', $this->errorsOf($run, $agent, $rows), $level);
+            $this->assertStringContainsString('not one of the tables this work adds rows to', $this->errorsOf($two, $agent, $rows), $level);
+        }
 
         // nothing was added
         $this->assertSame(0, CustomTable::getEloquent(static::CHILD)->getValueModel()->newQueryWithoutScopes()->where('created_user_id', $agent->base_user_id)->count());

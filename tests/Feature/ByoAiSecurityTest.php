@@ -22,13 +22,14 @@ use Exceedone\Exment\Services\AiFeatures\ByoAiOcrConsent;
 use Exceedone\Exment\Services\AiFeatures\AiRecords;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\UploadedFile;
 
 /**
  * The security of BYO AI for the features of AI (ISS03119):
  *
- * - the data: the columns "Not given to AI" and the tables "Hidden from AI" never go to AI-OCR; the
+ * - the data: the columns "Not given to AI" never go to AI-OCR (the tables closed to AI do not matter to it); the
  *   texts (emails, phone numbers, personal numbers, card numbers) are masked in AI-OCR and the
  *   chatbot (on by default); an image cannot be masked: the person agrees once, before anything is sent
  * - the administrators: the providers and models allowed by the guard, and who may use each feature
@@ -38,6 +39,7 @@ use Illuminate\Http\UploadedFile;
  */
 class ByoAiSecurityTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** @var array<string, mixed> */
@@ -54,6 +56,7 @@ class ByoAiSecurityTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = [
             'exment.features_locked' => config('exment.features_locked'),
@@ -248,7 +251,7 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertFalse(ByoAiOcrConsent::given($other));
     }
 
-    public function testTheColumnsNotGivenToAiAndTheTablesHiddenFromAiAreNeverRead(): void
+    public function testTheColumnsNotGivenToAiAreNeverReadByAiOcr(): void
     {
         $client = $this->client();
         $user = $this->login();
@@ -270,15 +273,22 @@ class ByoAiSecurityTest extends FeatureTestBase
         $this->assertArrayNotHasKey(strval($text->column_name), $params['outputConfig']['format']['schema']['properties']);
         $this->assertStringNotContainsString('"name":"' . $text->column_name . '"', strval(json_encode($params, JSON_UNESCAPED_UNICODE)));
 
-        // "Hidden from AI": no button, its URL not found, nothing sent
+        // "Read only for AI": the AI-OCR would write it
+        AiDataFilter::setColumnLevel($text, AiDataFilter::COLUMN_READ);
+        $text->save();
+        System::clearCache();
+        System::clearRequestSession();
+        $this->assertNotContains(strval($text->column_name), array_map(fn ($c) => strval($c->column_name), ByoAiOcr::columns($this->table())));
+
+        // a table closed to AI: AI-OCR is given no row of it, so it works as before
         $table = $this->table();
-        $table->setOption(AiDataFilter::TABLE_OPTION, '1');
+        $table->setOption(AiDataFilter::TABLE_OPTION, AiDataFilter::ACCESS_NONE);
         $table->save();
         System::clearCache();
         System::clearRequestSession();
-        $this->assertFalse(ByoAiOcr::available($this->table()));
-        $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)->assertNotFound();
-        $this->assertCount(1, $client->messages->calls);
+        $this->assertTrue(ByoAiOcr::available($this->table()));
+        $this->post($this->ocrUrl(), ['file' => $this->upload()], static::AJAX)->assertOk();
+        $this->assertCount(2, $client->messages->calls);
     }
 
     public function testPersonalValuesAreMaskedInTheChatbotAndAiOcr(): void

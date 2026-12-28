@@ -16,6 +16,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\AuthUserOrgHelper;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Queue;
 
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\Queue;
  */
 class AiAgentSettingsTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** @var array<string, mixed> */
@@ -34,6 +36,7 @@ class AiAgentSettingsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);
@@ -118,9 +121,9 @@ class AiAgentSettingsTest extends FeatureTestBase
         $this->assertTrue($agent->readsTable(TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL));
         $this->assertFalse($agent->readsTable(TestDefine::TESTDATA_TABLE_NAME_EDIT));
 
-        // a table hidden from AI is not read
+        // a table closed to AI is not read
         $table = CustomTable::getEloquent(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL);
-        $table->setOption(AiDataFilter::TABLE_OPTION, '1');
+        $table->setOption(AiDataFilter::TABLE_OPTION, AiDataFilter::ACCESS_NONE);
         $table->save();
         System::clearCache();
         $this->assertFalse($agent->readsTable(TestDefine::TESTDATA_TABLE_NAME_EDIT_ALL));
@@ -165,6 +168,16 @@ class AiAgentSettingsTest extends FeatureTestBase
         $this->assertSame([TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL . '.text'], array_values(array_filter((array)$made->write_columns)));
         $this->assertTrue(AiAgentUsers::isUser(intval($made->agent_user_id)));
         $this->get(admin_url('ai_agents/' . $made->id . '/edit'))->assertOk()->assertSee('Made on the page');
+
+        // the tables closed to AI later stay chosen when the page is saved again, and are not used
+        $chosen = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
+        $this->setAiAccess(AiDataFilter::ACCESS_NONE, $chosen);
+        $this->get(admin_url('ai_agents/' . $made->id . '/edit'))->assertOk()->assertSee(exmtrans('ai_agent.not_open'));
+        $this->put(admin_url('ai_agents/' . $made->id), ['name' => 'Saved again', 'mode' => AiAgentRun::MODE_MCP, 'instruction' => 'Do the work.',
+            'read_tables' => [$chosen], 'write_columns' => [$chosen . '.text'], 'write_comment' => '1', 'active' => '1'])->assertRedirect();
+        $made->refresh();
+        $this->assertSame(['Saved again', [$chosen], [$chosen . '.text']], [$made->name, array_values(array_filter((array)$made->read_tables)), array_values(array_filter((array)$made->write_columns))]);
+        $this->assertFalse($made->readsTable($chosen));
 
         // not for the other users (asked as ajax: the page of a refusal ends the process)
         $this->be($this->user(TestDefine::TESTDATA_USER_LOGINID_USER2));

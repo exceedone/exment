@@ -9,11 +9,13 @@ use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpServer;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog;
 use Illuminate\Support\Facades\RateLimiter;
@@ -25,11 +27,15 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpServerTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
+        // read only: the tools that write are not of these tests
+        $this->setAiAccess(AiDataFilter::ACCESS_READ);
         Features::reset();
         config(['exment.features_locked' => '', 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 60]);
         $this->setFeatures([

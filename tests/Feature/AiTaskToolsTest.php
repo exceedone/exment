@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Auth\UserApiKeyToken;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Model\AiAgent;
 use Exceedone\Exment\Model\AiAgentRun;
@@ -13,10 +14,13 @@ use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\Mcp\AiTaskTools;
 use Exceedone\Exment\Services\Mcp\McpGuide;
 use Exceedone\Exment\Services\Mcp\McpTools;
+use Exceedone\Exment\Services\Mcp\ToolError;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -28,6 +32,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiTaskToolsTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
@@ -39,6 +44,7 @@ class AiTaskToolsTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true, 'exment.mcp_calls_per_minute' => 600]);
@@ -54,12 +60,13 @@ class AiTaskToolsTest extends ApiTestBase
         parent::tearDown();
     }
 
-    protected function features(bool $on): void
+    protected function features(bool $on, bool $write = true): void
     {
         System::features([
             Features::MCP => ['enabled' => $on, 'role_groups' => null],
             Features::API_KEYS => ['enabled' => $on, 'role_groups' => null],
             AiAgents::FEATURE => ['enabled' => $on, 'role_groups' => null],
+            Features::MCP_WRITE => ['enabled' => $write, 'role_groups' => null],
         ]);
         System::clearCache();
         System::clearRequestSession();
@@ -82,16 +89,25 @@ class AiTaskToolsTest extends ApiTestBase
 
     /**
      * @param array<string, mixed> $arguments
-     * @return array<string, mixed>
+     * @return \Illuminate\Testing\TestResponse<\Symfony\Component\HttpFoundation\Response>
      */
-    protected function tool(string $bearer, string $name, array $arguments = []): array
+    protected function rpc(string $bearer, string $name, array $arguments)
     {
         \Auth::forgetGuards();
-        $response = $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
+        return $this->call('POST', exment_api_urls('api', 'mcp'), [], [], [], $this->transformHeadersToServerVars([
             'Authorization' => "Bearer $bearer",
             'Content-Type' => 'application/json',
             'Accept' => 'application/json, text/event-stream',
         ]), (string)json_encode(['jsonrpc' => '2.0', 'id' => 9, 'method' => 'tools/call', 'params' => ['name' => $name, 'arguments' => $arguments]]));
+    }
+
+    /**
+     * @param array<string, mixed> $arguments
+     * @return array<string, mixed>
+     */
+    protected function tool(string $bearer, string $name, array $arguments = []): array
+    {
+        $response = $this->rpc($bearer, $name, $arguments);
         $response->assertOk();
         $result = $response->json('result');
         $this->assertIsArray($result, (string)$response->getContent());
@@ -167,6 +183,28 @@ class AiTaskToolsTest extends ApiTestBase
         $this->assertNotContains('list_ai_tasks', McpTools::names(), 'none while the feature is off');
     }
 
+    /** Who may write through MCP (the role groups of the switch) and the tables of a key count for the work too. */
+    public function testTheSwitchAndTheTablesOfTheKey(): void
+    {
+        [, $run] = $this->work();
+        $user = (int)$this->login(TestDefine::TESTDATA_USER_LOGINID_USER1)->base_user_id;
+        $scopes = array_merge(UserApiKeys::readOnlyScopes(), [ApiScope::AI_WORK]);
+        $limited = UserApiKeys::create($user, 'ai task test', $scopes, [static::OTHER])[1];
+        $this->assertNotContains($run->id, array_column($this->data($this->tool($limited, 'list_ai_tasks'))['tasks'], 'task'));
+        $this->assertStringContainsString('No such work', $this->error($this->tool($limited, 'get_ai_task', ['task' => $run->id])));
+
+        $settings = Features::settings();
+        $settings[Features::MCP_WRITE] = ['enabled' => true, 'role_groups' => [999999]];
+        System::features($settings);
+        System::clearRequestSession();
+        Features::reset();
+        $key = $this->key(TestDefine::TESTDATA_USER_LOGINID_USER1);
+        $this->data($this->tool($key, 'get_ai_task', ['task' => $run->id]));
+        foreach (['plan_ai_task', 'submit_ai_task'] as $name) {
+            $this->assertStringContainsString('lets other people write', $this->error($this->tool($key, $name, ['task' => $run->id, 'values' => [], 'updated_at' => 'x'])));
+        }
+    }
+
     public function testAWorkTakenPlannedAndWritten(): void
     {
         [$agent, $run, $row] = $this->work();
@@ -221,6 +259,28 @@ class AiTaskToolsTest extends ApiTestBase
         $this->assertSame('A draft of the reply', $planned['plan']['values'][0]['after']);
 
         $this->assertStringContainsString('The confirmation is not', $this->error($this->tool($key, 'submit_ai_task', ['task' => $run->id, 'confirmation' => 'wrong'])));
+
+        // "Writing through MCP" off: the work is read still, and nothing is written (the plan made before neither)
+        $this->features(true, false);
+        foreach (['plan_ai_task', 'submit_ai_task'] as $name) {
+            $this->assertNotContains($name, McpTools::names());
+            $arguments = ['task' => $run->id, 'confirmation' => $planned['confirmation']];
+            $this->assertSame('Unknown tool.', $this->rpc($key, $name, $arguments)->json('error.message'));
+            // refused by the tool itself too, not only left out of the list
+            $user = $this->login(TestDefine::TESTDATA_USER_LOGINID_USER1);
+            $user->withAccessToken(new UserApiKeyToken(UserApiKeys::create((int)$user->base_user_id, 'ai task test', [ApiScope::AI_WORK])[0]));
+            try {
+                (new AiTaskTools($user))->call($name, $arguments);
+                $this->fail($name);
+            } catch (ToolError $e) {
+                $this->assertStringContainsString('Writing through MCP is not used', $e->getMessage());
+            }
+        }
+        $this->assertContains('get_ai_task', McpTools::names());
+        $this->data($this->tool($key, 'list_ai_tasks'));
+        $this->assertSame(AiAgentRun::PENDING, $run->refresh()->status);
+        $this->features(true);
+
         $written = $this->data($this->tool($key, 'submit_ai_task', ['task' => $run->id, 'confirmation' => $planned['confirmation']]));
         $this->assertSame(['text'], $written['written']);
         $this->assertTrue($written['comment']);

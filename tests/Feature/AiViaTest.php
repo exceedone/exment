@@ -9,6 +9,7 @@ use Exceedone\Exment\Revisionable\Revision;
 use Exceedone\Exment\Services\AiVia;
 use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use ExmentAdminCore\Admin\Auth\Database\OperationLog;
 use Illuminate\Http\Request;
@@ -20,11 +21,13 @@ use Illuminate\Http\Request;
  */
 class AiViaTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         AiVia::reset();
         $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN), 'admin');
