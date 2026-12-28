@@ -247,8 +247,8 @@ class ValueWriteObservationTest extends FeatureTestBase
 
         $this->assertSame([['kind' => ValueWriteObservation::KIND_BULK_REMOVE_KEY, 'db' => $db, 'id' => null, 'column' => 'w6_col']], $this->normalized($rec->seen));
         $sequence = $this->sequence($rec, $db);
-        if (ShadowlessQuery::appliesTo($table)) {
-            // physical only: value_original and the typed column of the rows follow the JSON_REMOVE (StorageBulkWrite)
+        if (\Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->readsPhysical()) {
+            // typed columns: value_original and the typed column of the rows follow the JSON_REMOVE (StorageBulkWrite)
             $this->assertSame(['obs', 'write'], array_slice($sequence, 0, 2), 'told before the JSON_REMOVE');
             $this->assertNotContains('obs', array_slice($sequence, 2), 'told once');
         } else {
@@ -279,7 +279,9 @@ class ValueWriteObservationTest extends FeatureTestBase
         $this->assertSame(array_map(function ($id) use ($db) {
             return ['kind' => ValueWriteObservation::KIND_BULK_SET_KEY, 'db' => $db, 'id' => $id, 'column' => 'decimal'];
         }, $ids), $mine);
-        $this->assertSame(['obs', 'write', 'obs', 'write'], $this->sequence($rec, $db), 'each JSON_SET told before it runs');
+        // with typed columns each JSON_SET is followed by the UPDATE of the typed column of its row (StorageBulkWrite)
+        $each = \Exceedone\Exment\Services\Storage\TableStorage::fromModel($table)->readsPhysical() ? ['obs', 'write', 'write'] : ['obs', 'write'];
+        $this->assertSame(array_merge($each, $each), $this->sequence($rec, $db), 'each JSON_SET told before it runs');
         foreach ($ids as $id) {
             $this->assertSame('1000', $this->stored($table, $id)['decimal']);
         }

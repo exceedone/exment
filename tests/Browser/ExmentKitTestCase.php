@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Browser;
 
 use Exceedone\Exment\Tests\Constraints;
+use Exceedone\Exment\Tests\Support\PhysicalOnlyMode;
 use Exceedone\Exment\Tests\TestTrait;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
@@ -15,6 +16,7 @@ use Laravel\BrowserKitTesting\TestCase as BaseTestCase;
 abstract class ExmentKitTestCase extends BaseTestCase
 {
     use TestTrait;
+    use PhysicalOnlyMode;
 
     /**
      * @var string

@@ -13,6 +13,7 @@ use Exceedone\Exment\Exceptions\StorageConversionException;
 use Exceedone\Exment\Services\Storage\ConversionAvailability;
 use Exceedone\Exment\Services\Storage\EnabledConversion;
 use Exceedone\Exment\Services\Storage\NewTableStorage;
+use Exceedone\Exment\Services\Storage\PhysicalOnlyDefault;
 use Exceedone\Exment\Services\Storage\PhysicalSchemaManager;
 use Exceedone\Exment\Services\Storage\PhysicalTableInitializer;
 use Exceedone\Exment\Services\Storage\TableStorage;
@@ -87,7 +88,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         config(['exment.storage_new_table_mode' => 'column']);
         $physical = $this->uniqueName('hyb_nt_scr_c');
         $this->post(admin_url('table'), ['table_name' => $physical, 'table_view_name' => $physical, 'options' => []]);
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($physical), 'column: a new table is physical');
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], $this->modeOf($physical), 'column: a new table is physical');
 
         // JSON chosen on the screen wins over the setting
         $chosen = $this->uniqueName('hyb_nt_scr_x');
@@ -103,7 +104,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         config(['exment.storage_new_table_mode' => 'column']);
         $name = $this->uniqueName('hyb_nt_tpl_');
         (new TemplateImporter())->import($this->templateJson($name, [['a', ColumnType::TEXT], ['n', ColumnType::INTEGER]]));
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($name));
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], $this->modeOf($name));
 
         config(['exment.storage_new_table_mode' => 'json']);
         $json = $this->uniqueName('hyb_nt_tpl_j');
@@ -120,7 +121,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
             ['name' => 'amount', 'label' => 'amount', 'type' => 'integer'],
         ]]);
         TableBuilder::create($plan, LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($name));
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], $this->modeOf($name));
 
         // a record made afterwards goes to the typed columns and reads back
         $table = $this->fresh($name);
@@ -174,7 +175,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         // a table within the limits is still physical, with no note
         $small = $this->uniqueName('hyb_nt_small_');
         (new TemplateImporter())->import($this->templateJson($small, [['f1', ColumnType::FILE], ['n', ColumnType::INTEGER]]));
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($small));
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], $this->modeOf($small));
         $this->assertSame([], NewTableStorage::takeNotes());
     }
 
@@ -210,7 +211,7 @@ class StorageNewTableModeCreationTest extends FeatureTestBase
         \Exceedone\Exment\Services\Studio\BlankFormBuilder::build(\Exceedone\Exment\Services\Studio\BlankFormBuilder::normalize([
             'table_view_name' => $small, 'table_name' => $small, 'fields' => $fields(2),
         ]));
-        $this->assertSame([StorageMode::PHYSICAL, StorageState::PHYSICAL_READ], $this->modeOf($small));
+        $this->assertSame([StorageMode::PHYSICAL, PhysicalOnlyDefault::enabled() ? StorageState::CLEANED : StorageState::PHYSICAL_READ], $this->modeOf($small));
         $this->assertSame([], NewTableStorage::takeNotes());
     }
 
