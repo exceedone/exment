@@ -1910,11 +1910,12 @@ if (!function_exists('getUserName')) {
         if ($id instanceof CustomValue) {
             $user = $id;
         } else {
-            $user = CustomTable::getEloquent(SystemTableName::USER)->getValueModel($id, true);
+            // a list shows the same user in many cells: a deleted one is read once (ISS00413)
+            $user = CustomTable::getEloquent(SystemTableName::USER)->getValueModelWithTrashedForDisplay($id);
         }
 
         if (!isset($user)) {
-            if (CustomTable::getEloquent(SystemTableName::USER)->hasCustomValueInDB($id)) {
+            if (CustomTable::getEloquent(SystemTableName::USER)->hasCustomValueInDBForDisplay($id)) {
                 return exmtrans('common.message.no_permission');
             }
             return null;
