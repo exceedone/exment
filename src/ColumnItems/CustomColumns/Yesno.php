@@ -52,6 +52,21 @@ class Yesno extends CustomItem
         return boolval($this->value) ? 1 : 0;
     }
 
+    /**
+     * {@inheritdoc}
+     */
+    protected function urlValueShown($value, \ExmentAdminCore\Admin\Form\Field $field)
+    {
+        // the switch turns these words into its values
+        switch (is_string($value) ? strtolower($value) : $value) {
+            case 'true':
+                return '1';
+            case 'false':
+                return '0';
+        }
+        return is_array($value) ? null : strval($value);
+    }
+
     // @phpstan-ignore-next-line
     protected function getAdminFieldClass()
     {

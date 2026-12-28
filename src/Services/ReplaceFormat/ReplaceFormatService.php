@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Services\ReplaceFormat;
 
 use Exceedone\Exment\Model\Define;
+use Illuminate\Contracts\Support\Htmlable;
 
 /**
  * replace format
@@ -26,6 +27,10 @@ class ReplaceFormatService
                 'afterCallBack' => null,
                 'escapeValue' => false, // escape html value
                 'getReplaceValue' => false, // get replace value
+                // the format is HTML: a callback(string): string that escapes each value put in it (not
+                // the format). A value that is HTML itself (the text of an editor, a link, a Htmlable
+                // parameter) is not escaped, the text of an editor is cleaned.
+                'escapeValueCallback' => null,
             ],
             $options
         );
@@ -39,7 +44,9 @@ class ReplaceFormatService
                 for ($i = 0; $i < count($matches[1]); $i++) {
                     $str = null;
                     $matchString = null;
+                    $callbacked = false;
                     $matchOptions = [];
+                    $item = null;
 
                     try {
                         $match = $matches[1][$i];
@@ -67,7 +74,6 @@ class ReplaceFormatService
                         // get length
                         $length_array = explode(":", $targetFormat);
 
-                        $callbacked = false;
                         if (array_key_value_exists('matchBeforeCallback', $options)) {
                             // execute callback
                             $callbackFunc = $options['matchBeforeCallback'];
@@ -97,6 +103,8 @@ class ReplaceFormatService
                         $str = '';
                     }
 
+                    $str = static::escapeReplaceValue($str, $callbacked ? null : $item, $options['escapeValueCallback']);
+
                     if (array_key_value_exists('link', $matchOptions) && isset($item)) {
                         $str = $item->getLink($str);
                     }
@@ -122,5 +130,44 @@ class ReplaceFormatService
             $format = $callbackFunc($format, $custom_value, $options);
         }
         return $format;
+    }
+
+    /**
+     * Escape a text for the body of an HTML mail. (esc_html() writes "'" as "&apos;", which some mail
+     * programs show as it is.)
+     */
+    public static function escapeForMail(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
+    /**
+     * A value as it is put in the format: as it is, or escaped for a format that is HTML.
+     *
+     * @param mixed $value
+     * @param Items\ItemBase|null $item the item that gave the value (null: a parameter)
+     * @param callable|null $escape
+     * @return mixed
+     */
+    protected static function escapeReplaceValue($value, $item, $escape)
+    {
+        if (is_null($escape)) {
+            return $value instanceof Htmlable ? (method_exists($value, '__toString') ? $value->__toString() : $value->toHtml()) : $value;
+        }
+        if ($value instanceof Htmlable) {
+            return $value->toHtml();
+        }
+        if (is_null($value) || is_array($value) || (is_object($value) && !method_exists($value, '__toString'))) {
+            return $value;
+        }
+        $type = isset($item) ? $item->valueHtmlType() : Items\ItemBase::VALUE_TEXT;
+        if ($type === Items\ItemBase::VALUE_HTML) {
+            return $value;
+        }
+        if ($type === Items\ItemBase::VALUE_EDITOR) {
+            return html_clean(strval($value));
+        }
+
+        return $escape(strval($value));
     }
 }

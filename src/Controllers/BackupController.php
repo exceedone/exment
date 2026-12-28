@@ -43,6 +43,12 @@ class BackupController extends AdminControllerBase
      */
     public function index(Request $request, Content $content)
     {
+        if (static::noAdministrator() && \Exment::user() !== null) {
+            $this->AdminContent($content);
+            admin_error_once(exmtrans('common.error'), exmtrans('backup.message.no_administrator'));
+            return $content;
+        }
+        static::denyUnlessSystem();
         $this->AdminContent($content);
         $disk = $this->backup->disk();
 
@@ -91,6 +97,30 @@ class BackupController extends AdminControllerBase
         return $content;
     }
 
+    /**
+     * The check of every action of the page: a system administrator. With the roles: Auth\Permission. Without them: the
+     * system administrators of the settings.
+     */
+    protected static function denyUnlessSystem(): void
+    {
+        if (boolval(System::permission_available())) {
+            return;
+        }
+        $user = \Exment::user();
+        if (!isset($user) || !boolval($user->isAdministrator())) {
+            abort(403, static::noAdministrator() ? strval(exmtrans('backup.message.no_administrator')) : '');
+        }
+    }
+
+    /**
+     * A site that does not use the roles and has no system administrator in the settings: the page says to choose one.
+     */
+    protected static function noAdministrator(): bool
+    {
+        return !boolval(System::permission_available())
+            && count(array_filter((array)System::system_admin_users())) === 0;
+    }
+
     // @phpstan-ignore-next-line
     protected function settingFormBox()
     {
@@ -134,6 +164,7 @@ class BackupController extends AdminControllerBase
      */
     public function postSetting(Request $request)
     {
+        static::denyUnlessSystem();
         $validator = Validator::make($request->all(), [
             'backup_target.0' => 'required',
         ]);
@@ -169,6 +200,7 @@ class BackupController extends AdminControllerBase
      */
     public function delete(Request $request)
     {
+        static::denyUnlessSystem();
         $disk = $this->backup->disk();
 
         $data = $request->all();
@@ -206,6 +238,7 @@ class BackupController extends AdminControllerBase
      */
     public function save(Request $request)
     {
+        static::denyUnlessSystem();
         \Exment::setTimeLimitLong();
         $data = $request->all();
 
@@ -242,6 +275,7 @@ class BackupController extends AdminControllerBase
     // @phpstan-ignore-next-line
     public function download($arg)
     {
+        static::denyUnlessSystem();
         $ymdhms = urldecode($arg);
 
         // validate "\", "/", "."
@@ -273,6 +307,7 @@ class BackupController extends AdminControllerBase
      */
     public function importModal($file_key = null)
     {
+        static::denyUnlessSystem();
         $import_path = admin_url(url_join('backup', 'import'));
         // create form fields
         $form = new ModalForm();
@@ -328,6 +363,7 @@ class BackupController extends AdminControllerBase
      */
     public function import(Request $request)
     {
+        static::denyUnlessSystem();
         \Exment::setTimeLimitLong();
 
         // validation
@@ -361,7 +397,8 @@ class BackupController extends AdminControllerBase
             $filename = $request->get('restore_zipfile');
             try {
                 $result = $this->restore->execute($filename);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         } elseif ($request->has('upload_zipfile')) {
             // get upload file
@@ -370,7 +407,8 @@ class BackupController extends AdminControllerBase
             $filename = $file->storeAs('', $file->getClientOriginalName(), Define::DISKNAME_ADMIN_TMP);
             try {
                 $result = $this->restore->execute($filename, true);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         }
 
@@ -395,14 +433,31 @@ class BackupController extends AdminControllerBase
     }
 
     /**
+     * The answer when a restore is refused before anything is changed: why, and what to do.
+     * toastr shows it as HTML, and the name of a file of the backup may be in it: it is escaped.
+     *
+     * @param BackupRestoreCheckException $e
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected function restoreRefused(BackupRestoreCheckException $e)
+    {
+        return getAjaxResponse([
+            'result' => false,
+            'toastr' => esc_html($e->getMessage()),
+            'errors' => [],
+        ]);
+    }
+
+    /**
      * restore from backup file.
      *
      * @param Request $request
-     * @return \Illuminate\Http\JsonResponse
+     * @return \Symfony\Component\HttpFoundation\Response
      * @throws \Exception
      */
     public function restore(Request $request)
     {
+        static::denyUnlessSystem();
         \Exment::setTimeLimitLong();
 
         $data = $request->all();
@@ -414,7 +469,8 @@ class BackupController extends AdminControllerBase
         if ($validator->passes()) {
             try {
                 $result = $this->restore->execute($data['file']);
-            } finally {
+            } catch (BackupRestoreCheckException $e) {
+                return $this->restoreRefused($e);
             }
         }
 
@@ -444,6 +500,7 @@ class BackupController extends AdminControllerBase
      */
     public function editname(Request $request)
     {
+        static::denyUnlessSystem();
         $data = $request->all();
 
         // validate "\", "/", "."
