@@ -55,10 +55,7 @@ class Csv extends SpOut
 
             // cannot row count directry, so loop
             foreach ($reader->getSheetIterator() as $sheet) {
-                $sheetName = $sheet->getName();
-                foreach ($sheet->getRowIterator() as $row) {
-                    $count++;
-                }
+                $count += $this->countRows($sheet);
             }
         }
 
@@ -116,6 +113,8 @@ class Csv extends SpOut
         $options = new ReaderOptions();
         $options->ENCODING = 'UTF-8';
         $options->FIELD_DELIMITER = ',';
+        // for the number of a row in the file; getDataFromSheet() skips them
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
         return new Reader($options);
     }
 }
