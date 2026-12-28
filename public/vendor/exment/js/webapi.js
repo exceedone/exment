@@ -67,7 +67,7 @@ var Exment;
                     $d.resolve(modeldata, this);
                 })
                     .fail(function (errordata) {
-                    $d.reject();
+                    $d.reject(errordata);
                 });
             }
             return WebApi.track($d.promise());
