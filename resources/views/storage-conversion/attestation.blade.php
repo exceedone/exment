@@ -12,7 +12,7 @@
         </div>
     @endforeach
     <label class="form-label mt-2" for="attest_measures">{{ exmtrans('storage_conversion.attest_measures') }}</label>
-    <textarea id="attest_measures" name="attest_measures" class="form-control" rows="2" required></textarea>
+    <textarea id="attest_measures" name="attest_measures" class="form-control" rows="2" required>{{ old('attest_measures') }}</textarea>
 </fieldset>
 <script>
 (function () {
