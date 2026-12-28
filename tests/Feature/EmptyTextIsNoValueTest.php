@@ -164,6 +164,7 @@ class EmptyTextIsNoValueTest extends ApiTestBase
         $item = CustomTable::getEloquent(static::TABLE)->custom_columns_cache->firstWhere('column_name', 'date')->column_item;
         $found = function (int $condition, ?string $value) use ($item, $record): bool {
             $query = CustomTable::getEloquent(static::TABLE)->getValueModel()->query()->withoutGlobalScopes()->where('id', $record->id);
+            // @phpstan-ignore-next-line (as a view gives it: a query of records)
             ViewFilterBase::make($condition, $item)->setFilter($query, $value);
             return $query->exists();
         };
