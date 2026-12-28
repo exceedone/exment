@@ -42,7 +42,6 @@ class PluginValueNoticesTest extends UnitTestBase
             '$q->where(\'value\', \'like\', "%$word%");',
             '$q->orWhere("t.value", "LIKE", $word);',
             '$q->whereRaw("t.value like ?", [$word]);',
-            '$q->increment(\'value->count\');',
             'DB::table($t)->upsert([\'id\' => 1, \'value\' => $json], [\'id\']);',
             '$q->update([\'value->qty\' => \DB::raw("qty + 1")]);',
         ];
@@ -65,6 +64,7 @@ $json = json_encode(['value' => $value]); $data = json_decode($response->body(),
 $options = json_decode($plugin->options, true); $x = ['value' => json_decode($text, true)];
 $q->whereRaw("json_extract(options, '$.icon') = ?", ['a']);
 $items = array_map(fn ($item) => $item->value->name, $list);
+$q->where('id', 1)->increment('value->count', 5); $q->decrement('t.value->count');
 CODE;
         $this->assertSame([], PluginValueNotices::linesOf($code));
     }
