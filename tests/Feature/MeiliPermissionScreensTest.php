@@ -2,6 +2,7 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Exceedone\Exment\Enums\ColumnType;
 use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\CustomTable;
@@ -15,10 +16,11 @@ use Exceedone\Exment\Services\Meili\ExmentIndexer;
 use Exceedone\Exment\Services\Meili\FilterConfig;
 use Exceedone\Exment\Services\Meili\IndexingContext;
 use Exceedone\Exment\Services\Meili\IndexSettings;
-use Exceedone\Exment\Services\Meili\MeiliClientFactory;
 use Exceedone\Exment\Services\Meili\MeiliIndexOwnership;
 use Exceedone\Exment\Services\Meili\MeiliSearchService;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\Support\MeiliServer;
+use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Tests\TestTrait;
 
 /**
@@ -35,18 +37,20 @@ use Exceedone\Exment\Tests\TestTrait;
  *    or answer a download with a 500.
  *
  * A live Meilisearch is needed, and the test builds a throwaway index of its
- * own; everything skips when there is none.
+ * own; everything skips when there is none (MeiliServer: not in the group of the
+ * CI that has one). The two tables are made by the test and removed again.
  */
 class MeiliPermissionScreensTest extends FeatureTestBase
 {
     use TestTrait;
     use DatabaseTransactions;
+    use MeiliServer;
 
-    private const LINKED_TABLE = 'torihikisaki';
-    private const TABLE = 'keiyaku';
+    private const LINKED_TABLE = 'meili_test_supplier';
+    private const TABLE = 'meili_test_order';
 
     /** A freeword column of TABLE left empty in every document, so the index never learns it. */
-    private const EMPTIED_COLUMN = 'kanri_no';
+    private const EMPTIED_COLUMN = 'code_no';
 
     /**
      * The highlight marker as someone reading the source would write it. The real
@@ -69,6 +73,39 @@ class MeiliPermissionScreensTest extends FeatureTestBase
     /** Kept so the drop below can reach Meilisearch after the application is gone. */
     private static ?string $host = null;
     private static ?string $key = null;
+
+    /**
+     * The tables are made before the transaction of the test begins (DDL would end it), and removed after its rollback.
+     *
+     * @return array<mixed>
+     */
+    protected function setUpTraits()
+    {
+        $this->initAllTest();
+        $this->makeTables();
+        $uses = parent::setUpTraits();
+        $this->beforeApplicationDestroyed(fn () => $this->dropMeiliTables());
+
+        return $uses;
+    }
+
+    private function makeTables(): void
+    {
+        $this->actAs(LoginUser::find(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $linked = $this->makeMeiliTable(self::LINKED_TABLE, [['name', ColumnType::TEXT, self::searched() + ['required' => '1']]]);
+        $table = $this->makeMeiliTable(self::TABLE, [
+            ['title', ColumnType::TEXT, self::searched()],
+            ['supplier', ColumnType::SELECT_TABLE, self::searched() + ['select_target_table' => $linked->id]],
+            ['note', ColumnType::TEXT, self::searched()],
+            [self::EMPTIED_COLUMN, ColumnType::TEXT, self::searched()],
+        ]);
+        foreach (['Northwind Paper' => 'Annual maintenance', 'Lakeside Tools' => 'Printer rental', 'Hilltop Foods' => 'Catering service'] as $name => $title) {
+            $supplier = $linked->getValueModel()->setValue(['name' => $name]);
+            $supplier->save();
+            $table->getValueModel()->setValue(['title' => $title, 'supplier' => strval($supplier->id), 'note' => 'a note', self::EMPTIED_COLUMN => 'N-' . $supplier->id])->save();
+        }
+        $this->actAs(null);
+    }
 
     protected function setUp(): void
     {
@@ -224,7 +261,7 @@ class MeiliPermissionScreensTest extends FeatureTestBase
         $table = CustomTable::getEloquent(self::TABLE);
         $linked = CustomTable::getEloquent(self::LINKED_TABLE);
         if (!$table || !$linked) {
-            $this->markTestSkipped('the test data has no ' . self::TABLE . ' / ' . self::LINKED_TABLE . ' table');
+            $this->fail('the tables ' . self::TABLE . ' / ' . self::LINKED_TABLE . ' were not made');
         }
 
         foreach (LoginUser::all() as $user) {
@@ -261,7 +298,7 @@ class MeiliPermissionScreensTest extends FeatureTestBase
             }
         }
 
-        $this->markTestSkipped('no login user who can be given the contracts without the suppliers');
+        $this->meiliMissing('no login user who can be given the contracts without the suppliers');
     }
 
     /**
@@ -288,21 +325,16 @@ class MeiliPermissionScreensTest extends FeatureTestBase
             return self::$sharedBuilt;
         }
 
-        $client = MeiliClientFactory::make();
-        try {
-            $client->health();
-        } catch (\Throwable $e) {
-            $this->markTestSkipped('needs a running Meilisearch: ' . $e->getMessage());
-        }
+        $client = $this->meiliClient();
 
         $table = CustomTable::getEloquent(self::TABLE);
         $mapper = new DocumentMapper();
         $columns = $table->getFreewordSearchColumns();
         $linkedColumn = $columns->first(
-            fn ($c) => \Exceedone\Exment\Enums\ColumnType::isSelectTable($c->column_type)
+            fn ($c) => ColumnType::isSelectTable($c->column_type)
         );
         if (!$linkedColumn) {
-            $this->markTestSkipped(self::TABLE . ' has no freeword linked column');
+            $this->fail(self::TABLE . ' has no freeword linked column');
         }
 
         $docs = [];
@@ -333,7 +365,7 @@ class MeiliPermissionScreensTest extends FeatureTestBase
         });
 
         if (empty($docs) || $supplier === '' || $supplier === null) {
-            $this->markTestSkipped('the test data has no indexable contract with a supplier');
+            $this->fail('no indexable contract with a supplier');
         }
 
         $index = 'exment_test_screens_' . substr(md5((string) mt_rand()), 0, 8);

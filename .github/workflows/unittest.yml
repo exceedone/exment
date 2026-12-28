@@ -138,6 +138,11 @@ jobs:
             tests/Feature/Storage* tests/Unit/Storage* tests/Support/* tests/ExmentTestCase.php tests/ExmentTestTrait.php tests/TestTrait.php tests/TestDefine.php tests/InstalledStateTrait.php
             tests/Unit/R3MultiValueWorkflowAuthorityTest.php tests/Feature/MigrateFromOldSchemaTest.php
             tests/Feature/RestoreOldBackupsTest.php tests/data/* tests/fixtures/*
+          # a pull request runs the group with a Meilisearch only when it changes one of these
+          MEILI_PATHS: >-
+            .github/workflows/unittest.yml composer.json config/meilisearch.php resources/meilisearch/* resources/views/search/*
+            src/*Meili* src/*Search* src/Services/Encryption/* src/Controllers/ApiDataTrait.php src/Controllers/CustomColumnController.php
+            src/Model/CustomValueModelScope.php src/Model/CustomTable.php src/Auth/* tests/*Meili* tests/Support/MeiliServer.php
         run: |
           default=$(grep -E '^EXMENT_DOCKER_PHP_VERSION=' docker-exment/.env | cut -d= -f2)
           python3 - "$default" <<'EOF'
@@ -161,6 +166,8 @@ jobs:
           if scope == 'pr' and os.path.exists(path):
               changed = [line.rstrip('\n').split(' ', 1) for line in open(path, encoding='utf-8') if ' ' in line]
           storage_paths = os.environ['STORAGE_PATHS'].split()
+          meili_paths = os.environ['MEILI_PATHS'].split()
+          meili = changed is None or any(fnmatch.fnmatchcase(f, pat) for _, f in changed for pat in meili_paths)
           def storage_related(f):
               return any(fnmatch.fnmatchcase(f, pat) for pat in storage_paths)
           # the files the storage script runs (they need their own database: not in the job "changed")
@@ -187,6 +194,8 @@ jobs:
               if any(storage_test(f) for _, f in changed):
                   for i in range(1, storage_parts + 1):
                       add('default', default, 'mysql', f'storage-{i}')
+              if meili:
+                  add('default', default, 'mysql', 'meili')
           else:
               for db in (['mysql', 'mariadb'] if full else ['mysql']):
                   for test in tests:
@@ -203,6 +212,9 @@ jobs:
               for db in (['mysql', 'mariadb'] if full else ['mysql']):
                   add('default', default, db, 'systables')
               add('default', default, 'mysql', 'skeleton')
+              # the tests that need a running Meilisearch: they skip themselves in the other jobs
+              if full or scope == 'merge' or meili:
+                  add('default', default, 'mysql', 'meili')
           if changed is not None:
               print(f"pull request: {len(changed)} files, tests only: {tests_only}, storage: {storage}")
           if scope == 'physonly':
@@ -538,6 +550,29 @@ jobs:
             tail -20 "$RUNNER_TEMP/phpunit.log"
             exit 1
           fi
+
+      # The tests that need a running Meilisearch: the version the setup of Exment installs (docker-exment uses the same), on
+      # the network of the php container, without a port to the outside; the key is only for this throwaway server.
+      # Nothing may be skipped here (EXMENT_TEST_MEILISEARCH, tests/Support/MeiliServer.php): the summary is looked at too.
+      - name: PHPUnit Test (with a Meilisearch)
+        if: matrix.test == 'meili'
+        working-directory: docker-exment
+        env:
+          MEILI_TEST_KEY: exment-ci-test-key-0123456789
+        run: |
+          set -o pipefail
+          version=$(sed -n 's/^MEILI_DEFAULT_VERSION="\(v[0-9.]*\)"$/\1/p' exment-boilerplate/exment/resources/meilisearch/install-meilisearch.sh)
+          [ -n "$version" ] || { echo "::error::no version of Meilisearch in install-meilisearch.sh"; exit 1; }
+          php=$(docker compose -f docker-compose.yml ps -q php)
+          network=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' "$php" | head -1)
+          docker run -d --name exment-ci-meilisearch --network "$network" --network-alias meilisearch -e MEILI_NO_ANALYTICS=true -e MEILI_ENV=production -e MEILI_MASTER_KEY="$MEILI_TEST_KEY" "getmeili/meilisearch:$version"
+          for i in $(seq 1 60); do
+            if docker compose -f docker-compose.yml exec -T php php -r 'exit(@file_get_contents("http://meilisearch:7700/health") === false ? 1 : 0);'; then echo "Meilisearch $version answers (try $i)"; break; fi
+            if [ "$i" = 60 ]; then echo "::error::Meilisearch did not answer"; docker logs exment-ci-meilisearch | tail -20; exit 1; fi
+            sleep 1
+          done
+          docker compose -f docker-compose.yml exec -T php composer run exment:test:init
+          docker compose -f docker-compose.yml exec -T -e EXMENT_TEST_MEILISEARCH=1 -e MEILISEARCH_HOST=http://meilisearch:7700 -e MEILISEARCH_KEY="$MEILI_TEST_KEY" php sh ./vendor/exceedone/exment/tests/Support/run-meili-tests.sh 2>&1 | tee "$RUNNER_TEMP/phpunit.log"
 
       # a pull request that changes only tests: the changed feature tests (matrix.files), on the test data
       - name: PHPUnit Test (the changed tests)
