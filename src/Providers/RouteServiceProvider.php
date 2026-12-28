@@ -548,6 +548,10 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('ai_usage/records.csv', 'ByoAiRecordController@export');
             $router->get('ai_usage/records', 'ByoAiRecordController@index');
             $router->post('ai_guard', 'AiGuardController@post');
+            // the tables AI can see: of every feature that gives rows to an AI
+            $router->get('ai_tables', 'AiTablesController@index');
+            $router->post('ai_tables', 'AiTablesController@post');
+            $router->get('ai_tables/columns/{tableId}', 'AiTablesController@columns')->where('tableId', '[0-9]+');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');
             $router->post('ai_masking', 'AiMaskingController@post');

@@ -504,15 +504,21 @@ class WorkflowAction extends ModelBase
 
         // notify workflow
         if ($next === true && isset($workflow_value)) {
-            foreach ($workflow->notifies as $notify) {
-                $notify->notifyWorkflow($custom_value, $this, $workflow_value, $status_to);
+            $tell = function () use ($workflow, $custom_value, $workflow_value, $status_to, $sameOrgUserIds) {
+                foreach ($workflow->notifies as $notify) {
+                    $notify->notifyWorkflow($custom_value, $this, $workflow_value, $status_to);
+                }
+
+                // Feature 1 (part B): notify the other members of the assigned organization(s)
+                \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::notify($this, $custom_value, $sameOrgUserIds);
+
+                // the automations started by a step of a workflow (ISS00165)
+                \Exceedone\Exment\Services\Automation\Triggers::workflowMoved($custom_value, $status_to);
+            };
+            // a step that may still be taken back: told once it is kept
+            if (!\Exceedone\Exment\Services\SavedEffects::hold($tell)) {
+                $tell();
             }
-
-            // Feature 1 (part B): notify the other members of the assigned organization(s)
-            \Exceedone\Exment\Services\Notify\SameOrganizationWorkflowNotify::notify($this, $custom_value, $sameOrgUserIds);
-
-            // the automations started by a step of a workflow (ISS00165)
-            \Exceedone\Exment\Services\Automation\Triggers::workflowMoved($custom_value, $status_to);
 
             // the AI workers among the workers of the next step: their work is made (BYO AI)
             \Exceedone\Exment\Services\AiAgent\AiAgentWorkflow::stepEntered($custom_value, $this, $workflow_value, $status_to);

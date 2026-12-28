@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomRelation;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 
 /**
  * A relation of two tables made from the MCP server, as a table is (TableBuilder): first the plan
@@ -62,7 +63,7 @@ class RelationBuilder
             $other = CustomRelation::query()->where('child_custom_table_id', $child->id)->where('relation_type', RelationType::ONE_TO_MANY)->first();
             if (isset($other)) {
                 $otherParent = CustomTable::getEloquent($other->parent_custom_table_id);
-                throw new ToolError("The table \"{$child->table_name}\" is the child of \"" . strval($otherParent->table_name ?? '') . '" (one_to_many) already: a table has one parent of one_to_many. Use many_to_many.');
+                throw new ToolError("The table \"{$child->table_name}\" is the child of " . (AiDataFilter::tableHidden($otherParent) ? 'another table' : '"' . strval($otherParent->table_name ?? '') . '"') . ' (one_to_many) already: a table has one parent of one_to_many. Use many_to_many.');
             }
         }
         return ['parent' => strval($parent->table_name), 'child' => strval($child->table_name), 'type' => $type];

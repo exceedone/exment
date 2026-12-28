@@ -16,6 +16,7 @@ use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowTable;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
@@ -179,7 +180,7 @@ class WorkflowBuilder
     {
         $name = trim(strval(is_scalar($value) ? $value : ''));
         $column = $name === '' ? null : CustomColumn::getEloquent($name, $table);
-        if (!$column instanceof CustomColumn || !in_array($column->column_type, [ColumnType::USER, ColumnType::ORGANIZATION], true)) {
+        if (!$column instanceof CustomColumn || AiDataFilter::columnExcluded($column) || !in_array($column->column_type, [ColumnType::USER, ColumnType::ORGANIZATION], true)) {
             throw new ToolError("$key: the table has no column \"$name\" of type user or organization.");
         }
         return strval($column->column_name);

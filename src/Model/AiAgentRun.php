@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Model;
 
 use Carbon\Carbon;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Encryption\Secrets;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
@@ -260,14 +261,61 @@ class AiAgentRun extends Model
 
     /**
      * What the run may write: the columns (names), whether one comment, and the child tables it
-     * may add rows to under the row of the work (table name => the columns of those rows).
+     * may add rows to under the row of the work (table name => the columns of those rows). Only in the
+     * tables an AI may write now (AiDataFilter::tableWritable()).
      *
      * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
      */
     public function writeRules(): array
     {
+        return static::writableRules(strval($this->table_name), $this->askedRules());
+    }
+
+    /**
+     * Whether the run was to write, and no table of it may be written by an AI now.
+     */
+    public function isReadOnly(): bool
+    {
+        return static::readOnlyRules(strval($this->table_name), $this->askedRules());
+    }
+
+    /**
+     * The rules it was asked with.
+     *
+     * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
+     */
+    protected function askedRules(): array
+    {
         $rules = json_decode(strval($this->write_rules), true);
         return static::rulesOf(is_array($rules) ? $rules : []);
+    }
+
+    /**
+     * Rules without what is of a table an AI may not write.
+     *
+     * @param array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>} $rules
+     * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
+     */
+    protected static function writableRules(string $tableName, array $rules): array
+    {
+        if (!AiDataFilter::tableWritable(CustomTable::getEloquent($tableName))) {
+            $rules['columns'] = [];
+            $rules['comment'] = false;
+        }
+        $rules['children'] = array_filter($rules['children'], fn ($childName) => AiDataFilter::tableWritable(CustomTable::getEloquent(strval($childName))), ARRAY_FILTER_USE_KEY);
+        return $rules;
+    }
+
+    /**
+     * Whether rules write something, and nothing of it is in a table an AI may write.
+     *
+     * @param array<mixed> $rules
+     */
+    public static function readOnlyRules(string $tableName, array $rules): bool
+    {
+        $rules = static::rulesOf($rules);
+        $none = ['columns' => [], 'comment' => false, 'children' => []];
+        return $rules !== $none && static::writableRules($tableName, $rules) === $none;
     }
 
     /**

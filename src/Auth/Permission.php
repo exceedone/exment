@@ -397,7 +397,8 @@ class Permission
             case "log_alerts":
             case "log_integrity":
             case "country_filter":
-            // the masking of the texts given to an AI (BYO AI)
+            // the tables AI can see, and the masking of the texts given to an AI
+            case "ai_tables":
             case "ai_masking":
             // the guard of BYO AI: the AI allowed
             case "ai_guard":

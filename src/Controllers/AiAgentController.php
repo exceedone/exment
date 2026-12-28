@@ -6,6 +6,7 @@ use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Model\AiAgent;
 use Exceedone\Exment\Model\AiAgentRun;
+use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Services\Ai\AiDataFilter;
@@ -267,11 +268,12 @@ class AiAgentController extends AdminControllerBase
             ->options(RoleGroup::all()->pluck('role_group_view_name', 'id'));
 
         $form->exmheader(exmtrans('ai_agent.data_header'))->hr();
+        $agent = isset($id) ? AiAgent::query()->find(intval($id)) : null;
         $form->multipleSelect('read_tables', exmtrans('ai_agent.read_tables'))
-            ->options(static::tableOptions())
+            ->options(static::tableOptions() + static::keptOptions($agent?->read_tables))
             ->help(exmtrans('ai_agent.help.read_tables'));
         $form->multipleSelect('write_columns', exmtrans('ai_agent.write_columns'))
-            ->options(static::columnOptions())
+            ->options(static::columnOptions() + static::keptOptions($agent?->write_columns))
             ->help(exmtrans('ai_agent.help.write_columns'));
         $form->switchbool('write_comment', exmtrans('ai_agent.write_comment'))->default('0')
             ->help(exmtrans('ai_agent.help.write_comment'));
@@ -358,7 +360,7 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
-     * The tables an AI worker may read: those made by people, not hidden from AI.
+     * The tables an AI worker may read: those made by people that AI may read.
      *
      * @return array<string, string>
      */
@@ -381,8 +383,30 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
+     * The tables and columns chosen before, that are not open to AI now: still offered, with a note, so that a
+     * save of the page does not take them out. The AI worker does not use them until they are opened again.
+     *
+     * @param mixed $chosen names of tables, or "table.column"
+     * @return array<string, string>
+     */
+    protected static function keptOptions($chosen): array
+    {
+        $options = [];
+        foreach (is_array($chosen) ? $chosen : [] as $key) {
+            [$tableName, $columnName] = array_pad(explode('.', strval($key), 2), 2, null);
+            $table = CustomTable::getEloquent($tableName);
+            $column = isset($table, $columnName) ? CustomColumn::getEloquent($columnName, $table) : null;
+            if (!isset($table) || (isset($columnName) && !isset($column))) {
+                continue;
+            }
+            $options[strval($key)] = $table->table_view_name . (isset($column) ? ' : ' . $column->column_view_name : '') . ' ' . exmtrans('ai_agent.not_open');
+        }
+        return $options;
+    }
+
+    /**
      * The columns an AI worker may write ("table.column"): of the types an AI writes, not "Not
-     * given to AI", not encrypted, of a table it may read.
+     * given to AI" or "Read only for AI", not encrypted, of a table AI may write.
      *
      * @return array<string, string>
      */
@@ -391,11 +415,11 @@ class AiAgentController extends AdminControllerBase
         $options = [];
         foreach (static::tableOptions() as $tableName => $label) {
             $table = CustomTable::getEloquent($tableName);
-            if (!isset($table)) {
+            if (!AiDataFilter::tableWritable($table)) {
                 continue;
             }
             foreach ($table->custom_columns_cache as $column) {
-                if (AiDataFilter::columnExcluded($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, AiAgentPlans::WRITABLE_TYPES, true)) {
+                if (!AiDataFilter::columnWritable($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, AiAgentPlans::WRITABLE_TYPES, true)) {
                     continue;
                 }
                 $options[$tableName . '.' . $column->column_name] = $label . ' : ' . $column->column_view_name;

@@ -131,6 +131,11 @@
             <div class="box-header with-border"><h3 class="box-title">{{ exmtrans('feature.categories.' . $exmCategory) }}</h3></div>
             <div class="box-body table-responsive">
                 <p class="help-block">{{ exmtrans('feature.categories_help.' . $exmCategory) }} {{ exmtrans('feature.categories_note') }}</p>
+                {{-- the tables AI can see: one setting for every AI, so above the features --}}
+                @if ($exmCategory === \Exceedone\Exment\Services\Features::CATEGORY_AI && isset($ai_tables))
+                    @include('exment::ai_tables._styles')
+                    <div class="exm-aic">@include('exment::ai_tables._summary', ['summary' => $ai_tables])</div>
+                @endif
                 <table class="table table-condensed">
                     <thead><tr>
                         <th>{{ exmtrans('feature.name') }}</th><th class="exm-feature-col" style="width:130px">{{ exmtrans('feature.status') }}</th>

@@ -34,12 +34,23 @@ class AiAgentChildren
     public const ROWS_SHOWN = 20;
 
     /**
-     * The child table of a table by its name: a relation one to many, a table made by people, not
-     * hidden from AI (null: not a child table an AI adds rows to).
+     * The child table of a table by its name: a relation one to many, a table made by people that AI
+     * may write (null: not a child table an AI adds rows to).
      *
      * @param CustomTable|string|null $parent
      */
     public static function childTable($parent, string $childName): ?CustomTable
+    {
+        $child = static::readChildTable($parent, $childName);
+        return AiDataFilter::tableWritable($child) ? $child : null;
+    }
+
+    /**
+     * The same, with a child table that is opened to AI to be read only.
+     *
+     * @param CustomTable|string|null $parent
+     */
+    protected static function readChildTable($parent, string $childName): ?CustomTable
     {
         if ($childName === '') {
             return null;
@@ -57,13 +68,14 @@ class AiAgentChildren
     }
 
     /**
-     * Whether a table is a child table of another an AI adds rows to.
+     * Whether a table is a child table of another opened to AI (one read only too: the rules of a work
+     * keep it, and AiAgentRun::writeRules() leaves it out while it is not written).
      *
      * @param CustomTable|string|null $parent
      */
     public static function isChildTable($parent, string $childName): bool
     {
-        return static::childTable($parent, $childName) !== null;
+        return static::readChildTable($parent, $childName) !== null;
     }
 
     /**
@@ -192,9 +204,10 @@ class AiAgentChildren
      *
      * @param \Closure(CustomValue): bool|null $reads whether the AI worker reads a row too (the AI of a person)
      * @param bool $withRows false: the tables and their columns only
+     * @param \Closure|null $named fn(CustomTable): bool, the tables whose rows are named (AiDataFilter::references())
      * @return array<int, array<string, mixed>>
      */
-    public static function forAi(AiAgentRun $run, CustomValue $record, ?\Closure $reads = null, bool $withRows = true): array
+    public static function forAi(AiAgentRun $run, CustomValue $record, ?\Closure $reads = null, bool $withRows = true, ?\Closure $named = null): array
     {
         $out = [];
         foreach ($run->writeRules()['children'] as $childName => $columns) {
@@ -215,6 +228,7 @@ class AiAgentChildren
                     $rows[] = [
                         'id' => intval($row->id),
                         'values' => AiDataFilter::values($row->value, $childTable, true),
+                        'references' => (object)AiDataFilter::references($row, $named),
                         'created_at' => $row->created_at?->format('Y-m-d H:i:s'),
                         'draft' => static::isDraft($row),
                     ];

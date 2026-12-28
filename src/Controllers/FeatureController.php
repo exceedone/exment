@@ -9,6 +9,8 @@ use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\Plugin;
 use Exceedone\Exment\Model\RoleGroup;
 use Exceedone\Exment\Model\RoleGroupPermission;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiTableAccess;
 use Exceedone\Exment\Services\DemoMode;
 use Exceedone\Exment\Services\FeaturePacks;
 use Exceedone\Exment\Services\Features;
@@ -111,6 +113,8 @@ class FeatureController extends AdminControllerBase
             'bundled' => $this->bundledRows(),
             'bundled_url' => admin_url('feature/bundled'),
             'bundled_updates' => BundledPlugins::updatesAllowed(),
+            // the tables AI can see: one setting for every AI (its page: ai_tables)
+            'ai_tables' => AiDataFilter::settingShown() && \Exment::user()->isAdministrator() ? AiTableAccess::summary() : null,
         ]));
         return $content;
     }

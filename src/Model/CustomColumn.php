@@ -450,6 +450,8 @@ class CustomColumn extends ModelBase implements Interfaces\TemplateImporterInter
             if (!is_null($policy = \Exceedone\Exment\Services\TablePolicy::of($model->custom_table?->table_name))) {
                 $policy->savingColumn($model);
             }
+            // what an AI is given of the column: made wider by a system administrator only
+            \Exceedone\Exment\Services\Ai\AiDataFilter::keepColumnLevel($model);
             // The name goes into SQL (JSON paths, generated index columns). The
             // screens check it; a template or an import saves without them, so
             // a new or changed name is checked here too.

@@ -124,7 +124,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         // storage_*: per-installation storage metadata; neither exported nor imported (the import
         // assigns attributes directly, bypassing $guarded) - an imported table is JSON
         // options.created_by_plugin: the plugin that created the table on this site (PluginTableStorage), not exported
-        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation', 'options.created_by_plugin'],
+        // options.ai_access: the administrator of each site opens its tables to AI; a template never does
+        'excepts' => ['suuid', 'name_locales', 'storage_mode', 'storage_state', 'storage_generation', 'options.created_by_plugin', 'options.' . \Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION],
         'uniqueKeys' => ['table_name'],
         'langs' => [
             'keys' => ['table_name'],
@@ -738,6 +739,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
                 }
             }
             $model->prepareJson('options');
+            // what an AI is given of the table: chosen by a system administrator only
+            \Exceedone\Exment\Services\Ai\AiDataFilter::keepTableLevel($model);
         });
 
         // a new table to be made physical: inserted closed to its data until it is initialized (NewTableStorage::claimNewRows)
@@ -1971,7 +1974,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
         }
 
         // refer_column_name is a helper key added during export; strip it so it is never stored in options.
-        array_forget($json, 'options.refer_column_name');
+        // A template made by hand does not open a table to AI either.
+        array_forget($json, ['options.refer_column_name', 'options.' . \Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION]);
     }
 
 
@@ -4609,6 +4613,8 @@ class CustomTable extends ModelBase implements Interfaces\TemplateImporterInterf
             foreach (static::$barcodeOptionKeys as $optionKey) {
                 $new_table->setOption($optionKey, null);
             }
+            // a copy is a new table: closed to AI until a system administrator opens it
+            $new_table->setOption(\Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION, null);
 
             $new_table->save();
 

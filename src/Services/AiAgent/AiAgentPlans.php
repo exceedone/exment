@@ -27,7 +27,7 @@ use ExmentAdminCore\Admin\Auth\Database\OperationLog as OperationLogModel;
  *
  * The check (check()):
  * - the columns are those the run may write (write_rules), of the types an AI writes, not "Not
- *   given to AI", not encrypted; the table is not "Hidden from AI"
+ *   given to AI", not encrypted; the table is opened to AI
  * - a value of a select column is one of its choices; every value is checked as the API checks it
  * - nothing masked is written back ("＊＊＊")
  * - one comment at most, when the run may write one, not longer than COMMENT_LENGTH
@@ -76,7 +76,7 @@ class AiAgentPlans
         $table = $record->custom_table;
         $errors = [];
         if (!isset($table) || AiDataFilter::tableHidden($table)) {
-            throw new AiPlanException(['The table is hidden from AI.']);
+            throw new AiPlanException(['The table is not open to AI.']);
         }
         if (strval($run->table_name) !== strval($table->table_name) || intval($run->record_id) !== intval($record->id)) {
             throw new AiPlanException(['The plan is not of the row of the work.']);
@@ -313,7 +313,7 @@ class AiAgentPlans
         $columns = [];
         foreach ($names as $columnName) {
             $column = CustomColumn::getEloquent($columnName, $table);
-            if (!isset($column) || AiDataFilter::columnExcluded($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, static::WRITABLE_TYPES, true)) {
+            if (!AiDataFilter::columnWritable($column) || EncryptedColumns::isEncrypted($column) || !in_array($column->column_type, static::WRITABLE_TYPES, true)) {
                 continue;
             }
             $row = ['column' => $columnName, 'label' => $column->column_view_name, 'type' => $column->column_type, 'required' => boolval($column->getOption('required'))];
@@ -559,6 +559,9 @@ class AiAgentPlans
     {
         if (!isset($column) || AiDataFilter::columnExcluded($column)) {
             return "values.$name: the table has no such column.";
+        }
+        if (!AiDataFilter::columnWritable($column)) {
+            return "values.$name: " . AiDataFilter::READONLY_MESSAGE;
         }
         if (EncryptedColumns::isEncrypted($column)) {
             return "values.$name: an encrypted column is not written by an AI.";
