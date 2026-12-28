@@ -685,6 +685,12 @@ class ExmentServiceProvider extends ServiceProvider
             config(['app.previous_keys' => array_values(array_filter(array_map('trim', explode(',', strval(config('exment.app_previous_keys'))))))]);
         }
 
+        // left by the job before: this comes before the next job is fetched, and a queue in the database fetches it in a
+        // transaction, which cannot begin in one that was rolled back (no answer here: false would make the worker wait)
+        $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function (): void {
+            \Exceedone\Exment\Exceptions\TransactionRolledBackException::endAll();
+        });
+
         // maintenance mode: the queue workers wait (a listener of Looping that answers false)
         $this->app->make('events')->listen(\Illuminate\Queue\Events\Looping::class, function () {
             return \Exceedone\Exment\Services\MaintenanceMode::stopsQueue() ? false : null;
@@ -696,6 +702,8 @@ class ExmentServiceProvider extends ServiceProvider
             if ($event->connectionName === 'sync' || $event->job instanceof \Illuminate\Queue\Jobs\SyncJob) {
                 return;
             }
+            // left by the job before
+            \Exceedone\Exment\Exceptions\TransactionRolledBackException::endAll();
             \Exceedone\Exment\Model\System::clearRequestSession();
             // and the generation of the cache, read again: a job within a second of the one before would read the
             // values of before a change made meanwhile from a store that keeps them (redis)

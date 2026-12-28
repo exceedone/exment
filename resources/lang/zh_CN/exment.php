@@ -257,6 +257,7 @@ return [
         'manual' => '使用手册',
     ],
     'error' => [
+        'transaction_rolled_back' => '数据库取消了此操作。此操作的内容均未保存。请重新执行。',
         'input_cut' => '表单在中途被截断，因此未保存任何内容（此服务器一次最多接收 :max 个字段）。请减少行数分几次保存，或请服务器管理员将 PHP 的 max_input_vars 设为 :recommend 以上。',
         'input_cut_kept' => '本页面可能缺少您输入内容的末尾部分。',
         'input_too_many' => '字段过多，因此尚未保存（本页面有 :count 个，此服务器一次最多接收 :max 个）。请减少行数分几次保存，或请服务器管理员将 PHP 的 max_input_vars 设为 :recommend 以上。',

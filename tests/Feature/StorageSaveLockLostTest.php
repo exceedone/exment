@@ -3,6 +3,7 @@
 namespace Exceedone\Exment\Tests\Feature;
 
 use Exceedone\Exment\Enums\ColumnType;
+use Exceedone\Exment\Exceptions\TransactionRolledBackException;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomValue;
@@ -19,6 +20,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * A plugin that ends the transaction of a save in an event of it (a column added: ALTER TABLE commits; a commit; a
  * deadlock it catches), while another process converts the table: the row is written in the form the table has then
  * (CustomValue::lockStorageAgain). Without it the row was written in the form of before, and its values were not shown.
+ *
+ * The deadlock is not as the others any more: until then the save took the lock again and succeeded. The database had
+ * rolled back whatever was written before in that transaction (by the plugin too), and the save cannot know what that
+ * was, so it cannot say "saved": an error, nothing written, and saved again the row is written once, in the form the
+ * table has then. The others (ALTER TABLE, a commit) lose nothing: there the lock is taken again, as before.
  *
  * ISOLATED test database only (DDL, not transactional): run by tests/Support/run-storage-tests.sh.
  */
@@ -266,6 +272,21 @@ class StorageSaveLockLostTest extends FeatureTestBase
                         $save = function () use ($model) {
                             $model->setValue(self::VALUE)->save();
                         };
+                        if ($ending === 'a deadlock it catches') {
+                            // the database rolled back everything: an error, nothing is written, and it is saved again
+                            $before = $insert ? null : DB::table(getDBTableName($table))->where('id', $model->id)->value('updated_at');
+                            try {
+                                $save();
+                                $this->fail("$label: a transaction that was rolled back ended with success");
+                            } catch (TransactionRolledBackException $ex) {
+                                $this->assertSame(0, DB::transactionLevel(), $label);
+                            }
+                            $this->assertSame($insert ? 0 : 1, DB::table(getDBTableName($table))->count(), "$label: no row more");
+                            if (!$insert) {
+                                $this->assertSame($before, DB::table(getDBTableName($table))->where('id', $model->id)->value('updated_at'), "$label: the row as before");
+                                $this->assertSame('old', $this->find($table, $model->id)->getValue('code'), "$label: the row as before");
+                            }
+                        }
                         try {
                             $inForm ? DB::transaction($save) : $save();
                         } catch (\Throwable $ex) {
@@ -275,6 +296,7 @@ class StorageSaveLockLostTest extends FeatureTestBase
                         $this->assertSame(0, DB::transactionLevel(), $label);
                         $this->assertFalse(DB::connection()->getPdo()->inTransaction(), "$label: no transaction left open");
                         $this->assertStored($table, intval($model->id), self::VALUE, $to, $label);
+                        $this->assertSame(1, DB::table(getDBTableName($table))->count(), "$label: once");
                         // the same instance and a new one are saved again
                         $model->setValue('code', 'again')->save();
                         $next = $this->find($table, $model->id);
