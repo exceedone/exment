@@ -167,7 +167,9 @@ class Integer extends CustomItem
         if (is_null($value)) {
             return null;
         }
-        return intval($value);
+        // SQL Server reads the text of the column as an int to compare it with a number, and stops the whole query at the
+        // first value over 2147483647: compared as the text a save writes (saving()) there
+        return \Exment::isSqlServer() ? strval(intval($value)) : intval($value);
     }
 
 

@@ -74,7 +74,7 @@ class CustomItemQueryPurposeTest extends UnitTestBase
     /** the type of CAST(... AS x) that the grammar uses for an integer */
     protected function intCast(): string
     {
-        return static::sqlServer() ? 'int' : 'signed';
+        return static::sqlServer() ? 'bigint' : 'signed';
     }
 
     protected function jsonExpr(string $name): string

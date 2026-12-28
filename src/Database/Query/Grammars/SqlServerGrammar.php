@@ -214,7 +214,8 @@ class SqlServerGrammar extends BaseGrammar implements GrammarInterface
         $cast = '';
         switch ($type) {
             case DatabaseDataType::TYPE_INTEGER:
-                $cast = 'int';
+                // 64 bit, as MySQL's "signed": an int stops the whole query at the first value over 2147483647
+                $cast = 'bigint';
                 break;
             case DatabaseDataType::TYPE_DECIMAL:
                 $cast = 'decimal';

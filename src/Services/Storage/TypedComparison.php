@@ -285,14 +285,19 @@ final class TypedComparison
 
     /**
      * The SQL giving the text a JSON table holds, for a text search: a decimal without the zeros at its end. Null: the
-     * column itself (the database gives the same text), or SQL Server (kept as it is).
+     * column itself (the database gives the same text).
      *
      * @param string $wrapped the column, quoted
      */
     public static function textExpression(string $type, string $wrapped): ?string
     {
-        if ($type !== PhysicalColumnType::DECIMAL || PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+        if ($type !== PhysicalColumnType::DECIMAL) {
             return null;
+        }
+        if (PhysicalSchemaManager::driverFamily() === 'sqlsrv') {
+            // no TRIM(TRAILING ...) before SQL Server 2022: the zeros, then the point, as spaces at the end for RTRIM
+            $zeros = "replace(rtrim(replace(convert(varchar(40), {$wrapped}), '0', ' ')), ' ', '0')";
+            return "replace(rtrim(replace({$zeros}, '.', ' ')), ' ', '.')";
         }
         return "trim(trailing '.' from trim(trailing '0' from cast({$wrapped} as char)))";
     }
