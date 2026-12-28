@@ -594,6 +594,8 @@ class Notify extends ModelBase
                 $custom_table = $custom_value->custom_table;
                 $query = $custom_table->getValueQuery();
                 $table_name = getDBTableName($custom_table);
+                // the view is kept for the request: the joins of the record checked before are not of this query
+                $custom_view->resetSearchService();
                 if ($notifySavedType === NotifySavedType::DELETE) {
                     return $custom_view->setValueFilters($query)->where("$table_name.id", $custom_value->id)->withTrashed()->exists();
                 } else {
