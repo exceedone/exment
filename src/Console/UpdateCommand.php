@@ -230,6 +230,13 @@ class UpdateCommand extends Command
             \Illuminate\Support\Facades\Log::warning('storage: the references without an id were not looked for (' . $e->getMessage() . ')');
         }
 
+        // the empty index columns of the tables without the JSON copy made by an older version: room for more columns
+        try {
+            app(\Exceedone\Exment\Services\Storage\StorageAutoIndexer::class)->dropNeedlessIndexColumnsOnUpdate();
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('storage: the empty index columns were left (' . $e->getMessage() . ')');
+        }
+
         // the features the site has not decided on yet (they are off): told at the end
         try {
             $features = \Exceedone\Exment\Services\PluginDistribution\AdminNotices::newFeatures();

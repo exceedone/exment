@@ -166,7 +166,9 @@ class StudioBundleTest extends FeatureTestBase
         $this->assertNotNull($status);
         $this->assertTrue(boolval($status->index_enabled));
         $this->assertFalse(boolval(CustomColumn::getEloquent('title', $table)?->index_enabled));
-        $this->assertTrue(hasColumn(getDBTableName($table), $status->getIndexColumnName(false)));
+        // the index a search reads: of the index column made from the JSON, or of the typed column on a table without the copy
+        $key = \Exceedone\Exment\Services\Storage\ShadowlessQuery::appliesTo($table) ? \Exceedone\Exment\Services\Storage\PhysicalNaming::stagingColumn($status) : $status->getIndexColumnName(false);
+        $this->assertTrue(\Exceedone\Exment\Services\SchemaColumns::leadsIndex(getDBTableName($table), $key));
     }
 
     /**

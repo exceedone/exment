@@ -309,7 +309,7 @@ final class ValuePath
         if ($this->deeper || !PhysicalTextSearch::isTextType($this->type) || !PhysicalTextSearch::jsonPathComparesAsIndex($this->column)) {
             return null;
         }
-        $collation = PhysicalTextSearch::collationFor(getDBTableName($this->table), PhysicalNaming::virtualColumn($this->column));
+        $collation = PhysicalTextSearch::collationOf($this->table, $this->column);
         return preg_match('/^\w+$/', $collation) === 1 ? $collation : null;
     }
 
