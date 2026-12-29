@@ -1169,22 +1169,55 @@ namespace Exment {
                     box.onfocus = () => {
                         expression = box;
                     };
+                    const suggestions = el(right, 'div', '', 'rd-tools');
+                    const hint = el(right, 'small');
+                    const functions = Object.keys(config.functions);
+                    const insert = (v: string, replace = 0) => {
+                        if (!v) return;
+                        const example = v + '(' + Array(Math.abs(config.functions[v])).fill('').join(',') + ')';
+                        const start = box.selectionStart - replace;
+                        box.setRangeText(example, start, box.selectionEnd, 'end');
+                        box.focus();
+                        box.selectionStart = box.selectionEnd = start + v.length + 1;
+                        box.dispatchEvent(new Event('input'));
+                        hint.textContent = t['fn_' + v];
+                    };
                     box.oninput = () => {
                         remember();
                         b[key] =
                             key === 'text' && b.type !== 'formula' && !b.expression ? box.value : serialise(box.value);
                         changed();
                         draw();
+                        suggestions.replaceChildren();
+                        const prefix = box.value
+                            .slice(0, box.selectionStart)
+                            .match(/(?:^|[,(+\-*\/\s])([a-z]+)$/i)?.[1]
+                            ?.toUpperCase();
+                        if (prefix && (key === 'condition' || b.type === 'formula' || b.expression)) {
+                            const matches = functions.filter((name) => name.startsWith(prefix));
+                            hint.textContent = matches.length ? t['fn_' + matches[0]] : '';
+                            for (const name of matches.slice(0, 6)) {
+                                const option = button(suggestions, name, () => insert(name, prefix.length));
+                                option.title = t['fn_' + name];
+                            }
+                        }
                     };
-                    select(right, 'functions', [['', t.functions], ...Object.keys(config.functions)], '', (v) => {
-                        if (!v) return;
-                        const example = v + '(' + Array(Math.abs(config.functions[v])).fill('').join(',') + ')';
-                        const start = box.selectionStart;
-                        box.setRangeText(example, start, box.selectionEnd, 'end');
-                        box.focus();
-                        box.selectionStart = box.selectionEnd = start + v.length + 1;
-                        box.dispatchEvent(new Event('input'));
-                    });
+                    if (key === 'condition' || b.type === 'formula' || b.expression) {
+                        const list = select(
+                            right,
+                            'functions',
+                            [
+                                ['', t.functions],
+                                ...functions.map((name) => [name, t['fn_' + name]] as [string, string]),
+                            ],
+                            '',
+                            (v) => insert(v),
+                        );
+                        list.onchange = () => {
+                            insert(list.value);
+                            list.value = '';
+                        };
+                    }
                 }
                 if (['text', 'formula', 'barcode', 'check'].includes(b.type)) formula('text');
                 if (['chart', 'pivot'].includes(b.type)) {
