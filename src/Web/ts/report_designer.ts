@@ -20,6 +20,7 @@ namespace Exment {
         width: number;
         height: number;
         margin: number;
+        margins?: Record<string, number>;
         items: ReportPart[];
         heights: Record<string, number>;
         groups: string[];
@@ -40,6 +41,7 @@ namespace Exment {
         custom_table_id: number;
     }
     interface ReportConfig {
+        permissions: string[];
         schema: Record<
             number,
             {
@@ -127,19 +129,36 @@ namespace Exment {
         let expression: HTMLTextAreaElement = null;
         let versions = [],
             outputs = [],
+            taskPage = 1,
             tasks = [],
             frequency = 'once',
             due = '',
             mail = false;
         const past: string[] = [],
             future: string[] = [];
-        const editable = () => !!schema[d.table]?.edit;
+        const allowed = (key: string) => config.permissions.includes(key);
+        async function authorize(key: string) {
+            const response = await fetch(config.url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ action: key, table: d.table }),
+            });
+            if (!response.ok) notify(t.error);
+            return response.ok;
+        }
+        const editable = () => !!schema[d.table]?.edit && allowed(id ? 'edit' : 'create');
         const selectedParts = () => d.items.filter((b) => selected.includes(b.id));
         const round = (n: number) => Math.round(n * 100) / 100;
         const limit = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
         const px = (mm: number) => mm * zoom + 'px';
+        const margin = (side: string) => d.margins?.[side] ?? d.margin;
+        const innerWidth = () => d.width - margin('left') - margin('right');
         const offset = (band: string) =>
-            d.margin + bands.slice(0, bands.indexOf(band)).reduce((n, k) => n + (d.heights[k] || 0), 0);
+            margin('top') + bands.slice(0, bands.indexOf(band)).reduce((n, k) => n + (d.heights[k] || 0), 0);
         const partName = (b: ReportPart) =>
             config.reports.find((r) => +r.id === b.report)?.name || b.text || (b.field && label(b.field)) || t[b.type];
         function el<K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = '', css = '') {
@@ -282,7 +301,13 @@ namespace Exment {
                             Accept: 'application/json',
                             'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]').content,
                         },
-                        body: JSON.stringify({ action: 'preview', table: d.table, ids: [+first], definition: d }),
+                        body: JSON.stringify({
+                            action: 'preview',
+                            id: id || null,
+                            table: d.table,
+                            ids: [+first],
+                            definition: d,
+                        }),
                     });
                     if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/pdf'))
                         throw Error();
@@ -507,6 +532,8 @@ namespace Exment {
             id = revision = 0;
             selected = [];
             versions = [];
+            tasks = [];
+            taskPage = 1;
             outputs = [];
             dirty = false;
             past.length = future.length = 0;
@@ -560,6 +587,7 @@ namespace Exment {
             candidate = d,
             task = 0,
             split = false,
+            page = taskPage,
         ) {
             if (busy) return;
             if (action === 'save' && !name.trim()) {
@@ -581,11 +609,16 @@ namespace Exment {
                     revision: version || null,
                 };
                 if (['preview', 'save', 'check'].includes(action)) payload.definition = candidate;
-                if (action === 'save') payload.name = name.trim();
+                if (action === 'save') {
+                    payload.name = name.trim();
+                    payload.bindings = portable().bindings;
+                }
                 if (task) payload.task = task;
+                if (action === 'tasks' || task) payload.page = page;
                 if (action === 'schedule') {
                     if (password) throw new Error(t.no_password);
-                    Object.assign(payload, { frequency, due: due || null, mail });
+                    if (split) Object.assign(payload, { frequency: 'once', part_size: partSize });
+                    else Object.assign(payload, { frequency, due: due || null, mail });
                 }
                 if (split) payload.split = true;
                 if (['preview', 'print', 'schedule', 'zip'].includes(action)) {
@@ -604,7 +637,7 @@ namespace Exment {
                         payload.parameters = parameters;
                     }
                 }
-                if (binary || action === 'schedule') {
+                if ((binary && action !== 'fetch') || action === 'schedule') {
                     if (ids.trim() && !/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids)) throw new Error(t.invalid);
                     payload.ids = ids
                         .split(',')
@@ -656,6 +689,7 @@ namespace Exment {
                     return;
                 }
                 if (data.tasks) {
+                    taskPage = action === 'schedule' ? 1 : page;
                     tasks = data.tasks;
                     properties();
                     return;
@@ -673,15 +707,21 @@ namespace Exment {
                 }
                 if (action === 'open') {
                     const report = config.reports.find((r) => +r.id === reportId);
+                    const candidate = data.repair ? await remap(data.repair) : data.definition;
+                    if (!candidate || candidate.table !== +report.custom_table_id) {
+                        render();
+                        notify(t.invalid);
+                        return;
+                    }
                     reset(+report.custom_table_id);
-                    d = data.definition;
+                    d = candidate;
                     normalise(d);
-                    versions = data.versions;
-                    outputs = data.outputs;
+                    versions = data.versions || [];
+                    outputs = data.outputs || [];
                     id = reportId;
                     name = report.name;
                     revision = +report.revision;
-                    dirty = !!version && version !== revision;
+                    dirty = !!data.repair || (!!version && version !== revision);
                 } else {
                     config.reports = data.reports;
                     if (action === 'delete') {
@@ -707,9 +747,9 @@ namespace Exment {
             return 'f' + serial++;
         }
         function clampPart(b: ReportPart) {
-            b.w = round(limit(b.w, 0.1, d.width - 2 * d.margin));
+            b.w = round(limit(b.w, 0.1, innerWidth()));
             b.h = round(limit(b.h, 0.1, d.heights[b.band]));
-            b.x = round(limit(b.x, 0, d.width - 2 * d.margin - b.w));
+            b.x = round(limit(b.x, 0, innerWidth() - b.w));
             b.y = round(limit(b.y, 0, d.heights[b.band] - b.h));
         }
         function add(type: string, field = '', x = 4, y = 4, band = active) {
@@ -728,7 +768,7 @@ namespace Exment {
                 if (type === 'subreport') {
                     b.band = 'detail';
                     b.keys = [['id', 'id']];
-                    b.w = d.width - 2 * d.margin;
+                    b.w = innerWidth();
                     b.x = 0;
                     b.h = Math.min(20, d.heights.detail);
                     b.y = 0;
@@ -744,7 +784,7 @@ namespace Exment {
                     }
                     b.field = b.category = 'id';
                     if (type === 'pivot') b.column = 'id';
-                    b.w = d.width - 2 * d.margin;
+                    b.w = innerWidth();
                     b.x = b.y = 0;
                     b.h = d.heights[b.band];
                 }
@@ -874,7 +914,7 @@ namespace Exment {
 
         function point(e: MouseEvent) {
             const box = sheet.getBoundingClientRect();
-            return [(e.clientX - box.left) / zoom - d.margin, (e.clientY - box.top) / zoom];
+            return [(e.clientX - box.left) / zoom - margin('left'), (e.clientY - box.top) / zoom];
         }
         function pointer(e: PointerEvent) {
             if (busy || e.button !== 0 || !editable()) return;
@@ -924,7 +964,7 @@ namespace Exment {
                     );
                     draw();
                     Object.assign(el(sheet, 'div', '', 'rd-selection').style, {
-                        left: px(l + d.margin),
+                        left: px(l + margin('left')),
                         top: px(a),
                         width: px(r - l),
                         height: px(z - a),
@@ -972,7 +1012,7 @@ namespace Exment {
                             b.y = limit(old.y + dy, 0, old.y + old.h - 1);
                             b.h = old.h + old.y - b.y;
                         }
-                        if (handle.includes('e')) b.w = limit(old.w + dx, 1, d.width - 2 * d.margin - b.x);
+                        if (handle.includes('e')) b.w = limit(old.w + dx, 1, innerWidth() - b.x);
                         if (handle.includes('s')) b.h = limit(old.h + dy, 1, d.heights[b.band] - b.y);
                     } else {
                         b.x = old.x + dx;
@@ -985,7 +1025,7 @@ namespace Exment {
                     Object.assign(
                         el(sheet, 'div', '', 'rd-guide').style,
                         axis === 'x'
-                            ? { height: '100%', width: '1px', top: '0', left: px(d.margin + value) }
+                            ? { height: '100%', width: '1px', top: '0', left: px(margin('left') + value) }
                             : { width: '100%', height: '1px', left: '0', top: px(offset(part.band) + value) },
                     );
                 }
@@ -1016,8 +1056,8 @@ namespace Exment {
                 if (!d.heights[k]) continue;
                 const band = el(sheet, 'div', '', 'rd-band');
                 Object.assign(band.style, {
-                    left: px(d.margin),
-                    right: px(d.margin),
+                    left: px(margin('left')),
+                    right: px(margin('right')),
                     top: px(offset(k)),
                     height: px(d.heights[k]),
                     borderBottom: '1px dashed #8aa3c9',
@@ -1029,7 +1069,7 @@ namespace Exment {
                 node.dataset.id = b.id;
                 node.setAttribute('aria-label', t[b.type]);
                 Object.assign(node.style, {
-                    left: px(d.margin + b.x),
+                    left: px(margin('left') + b.x),
                     top: px(offset(b.band) + b.y),
                     width: px(b.w),
                     height: px(b.h),
@@ -1043,6 +1083,16 @@ namespace Exment {
                     textDecoration: b.style?.includes('U') ? 'underline' : 'none',
                     padding: px(b.pad || 0),
                     letterSpacing: px(b.spacing || 0),
+                    lineHeight: String(b.leading ?? 1.25),
+                    whiteSpace: b.wrap === false ? 'nowrap' : 'pre-wrap',
+                    fontFamily:
+                        b.font === 'dejavuserif'
+                            ? 'serif'
+                            : b.font === 'dejavusansmono'
+                              ? 'monospace'
+                              : b.font
+                                ? 'sans-serif'
+                                : '',
                     transform: 'rotate(' + (-b.rotate || 0) + 'deg)',
                     opacity: b.opacity ?? 1,
                     border: b.border || ['ellipse', 'rectangle'].includes(b.type) ? '1px solid currentColor' : '',
@@ -1051,7 +1101,13 @@ namespace Exment {
                 });
                 if (b.type === 'line')
                     node.style.background =
-                        'linear-gradient(to bottom left,transparent 47%,currentColor 50%,transparent 53%)';
+                        b.direction === '↓'
+                            ? 'linear-gradient(to right,currentColor 1px,transparent 1px)'
+                            : b.direction === '→'
+                              ? 'linear-gradient(to bottom,currentColor 1px,transparent 1px)'
+                              : 'linear-gradient(to ' +
+                                (b.direction === '↗' ? 'bottom right' : 'bottom left') +
+                                ',transparent 47%,currentColor 50%,transparent 53%)';
                 else if (b.type === 'image' && b.image) {
                     const image = el(node, 'img');
                     image.src = 'data:image/png;base64,' + b.image;
@@ -1088,10 +1144,11 @@ namespace Exment {
                 };
             }
         }
+        let partSize = 50;
         function schedule() {
             const report = config.reports.find((r) => +r.id === id);
-            if (!report?.published) return;
-            const panel = details(right, 'schedule', !!tasks.length);
+            if (!report?.published || !allowed('schedule') || !allowed('print')) return;
+            const panel = details(right, 'schedule', !!tasks.length || taskPage > 1);
             select(
                 panel,
                 'schedule',
@@ -1104,14 +1161,55 @@ namespace Exment {
             button(panel, 'schedule', () => {
                 if (!mail || confirm(t.mail)) request('schedule');
             });
+            if (allowed('batch')) {
+                input(panel, 'part_size', partSize, (v) => (partSize = +v), 'number');
+                button(panel, 'split_job', () => {
+                    if (confirm(t.split_warn)) request('schedule', id, revision, d, 0, true);
+                });
+            }
             button(panel, 'tasks', () => request('tasks'));
+            if (taskPage > 1)
+                button(panel, '← ' + (taskPage - 1), () => request('tasks', id, revision, d, 0, false, taskPage - 1));
+            if (tasks.length === 100)
+                button(panel, taskPage + 1 + ' →', () => request('tasks', id, revision, d, 0, false, taskPage + 1));
+            const batches = new Map<string, HTMLElement>();
             for (const task of tasks.filter((v) => +v.report_id === id)) {
-                el(panel, 'p', task.due_at + ' · ' + t[task.state] + ' · v' + task.revision);
+                let container: HTMLElement = panel;
+                if (task.batch_id) {
+                    if (!batches.has(task.batch_id)) {
+                        const percent = Math.floor((100 * task.completed) / task.parts);
+                        const group = details(
+                            panel,
+                            task.due_at +
+                                ' · v' +
+                                task.revision +
+                                ' · ' +
+                                task.completed +
+                                ' / ' +
+                                task.parts +
+                                ' (' +
+                                percent +
+                                '%)',
+                            !batches.size || task.pending > 0,
+                        );
+                        batches.set(task.batch_id, group);
+                        const progress = el(group, 'progress');
+                        progress.max = task.parts;
+                        progress.value = task.completed;
+                        if (task.pending)
+                            button(group, 'stopBatch', () => request('stopBatch', id, revision, d, +task.id));
+                    }
+                    if (['waiting', 'running'].includes(task.state)) continue;
+                    container = batches.get(task.batch_id);
+                }
+                const label = task.part ? task.part + ' / ' + task.parts : task.due_at + ' · v' + task.revision;
+                el(container, 'p', label + ' · ' + t[task.state]);
                 if (task.artifact && task.state !== 'cancelled')
-                    button(panel, 'download', () => request('fetch', id, revision, d, +task.id));
-                if (task.state === 'failed') button(panel, 'retry', () => request('retry', id, revision, d, +task.id));
-                if (!['done', 'cancelled'].includes(task.state))
-                    button(panel, 'cancel', () => request('cancel', id, revision, d, +task.id));
+                    button(container, 'download', () => request('fetch', id, revision, d, +task.id));
+                if (task.state === 'failed')
+                    button(container, 'retry', () => request('retry', id, revision, d, +task.id));
+                if (!['done', 'empty', 'cancelled'].includes(task.state))
+                    button(container, 'cancel', () => request('cancel', id, revision, d, +task.id));
             }
         }
         function properties() {
@@ -1298,6 +1396,7 @@ namespace Exment {
                     rotate: 0,
                     pad: 0,
                     spacing: 0,
+                    leading: 1.25,
                     opacity: 1,
                     level: 0,
                 })) {
@@ -1311,6 +1410,25 @@ namespace Exment {
                         (v) => property(key, v),
                         'color',
                     );
+                if (b.type === 'line')
+                    select(right, 'direction', ['↘', '↗', '→', '↓'], b.direction || '↘', (v) =>
+                        property('direction', v),
+                    );
+                if (['field', 'text', 'formula', 'page', 'date'].includes(b.type)) {
+                    select(
+                        right,
+                        'font',
+                        [
+                            ['', '—'],
+                            ['dejavusans', 'DejaVu Sans'],
+                            ['dejavuserif', 'DejaVu Serif'],
+                            ['dejavusansmono', 'DejaVu Sans Mono'],
+                        ],
+                        b.font || '',
+                        (v) => property('font', v),
+                    );
+                    input(right, 'wrap', b.wrap ?? true, (v) => property('wrap', v), 'checkbox');
+                }
                 select(right, 'style', [['', '—'], 'B', 'I', 'U', 'BI', 'BU', 'IU', 'BIU'], b.style || '', (v) =>
                     property('style', v),
                 );
@@ -1345,8 +1463,11 @@ namespace Exment {
                 return;
             }
             const paper = details(right, 'paper', true);
-            const size = (w: number, h: number, m = d.margin) => {
-                const delta = h - d.height - 2 * (m - d.margin);
+            const size = (w: number, h: number, m = d.margin, sides = d.margins) => {
+                const delta =
+                    h - d.height + margin('top') + margin('bottom') - (sides?.top ?? m) - (sides?.bottom ?? m);
+                if ((sides?.left ?? m) + (sides?.right ?? m) >= w || Object.values(sides || {}).some((v) => v < 0))
+                    return properties();
                 if (w < 25 || h < 25 || m < 0 || m * 3 > Math.min(w, h) || d.heights.detail + delta < 1) {
                     notify(t.invalid);
                     properties();
@@ -1356,6 +1477,7 @@ namespace Exment {
                     d.width = w;
                     d.height = h;
                     d.margin = m;
+                    d.margins = sides;
                     d.heights.detail = round(d.heights.detail + delta);
                     d.items.forEach(clampPart);
                 });
@@ -1372,7 +1494,16 @@ namespace Exment {
             button(paper, 'orientation', () => size(d.height, d.width));
             input(paper, 'width', d.width, (v) => size(v, d.height), 'number');
             input(paper, 'height', d.height, (v) => size(d.width, v), 'number');
-            input(paper, 'margin', d.margin, (v) => size(d.width, d.height, v), 'number');
+            input(paper, 'margin', d.margin, (v) => size(d.width, d.height, v, {}), 'number');
+            for (const side of ['top', 'right', 'bottom', 'left']) {
+                input(
+                    paper,
+                    side,
+                    margin(side),
+                    (v) => size(d.width, d.height, d.margin, { ...d.margins, [side]: v }),
+                    'number',
+                );
+            }
             const background = details(right, 'backdrop', !!d.backdrop);
             const file = el(background, 'input');
             file.type = 'file';
@@ -1554,17 +1685,19 @@ namespace Exment {
                         render();
                         return;
                     }
-                    if (editable()) request('open', +v, 0);
+                    if (schema[d.table]?.edit && allowed('edit')) request('open', +v, 0);
                     else {
+                        reset(d.table);
                         id = +v;
                         render();
                     }
                 },
             );
-            if (editable()) {
+            if (schema[d.table]?.edit && allowed('create'))
                 button(files, 'new', () => {
                     if (discard()) reset(d.table);
                 });
+            if (editable()) {
                 const field = input(files, 'name', name, (v) => {
                     name = v;
                 });
@@ -1573,23 +1706,27 @@ namespace Exment {
                     name = field.value;
                     changed();
                 };
-                button(files, 'save', () => request('save'), true);
-                button(files, 'preview', () => request('preview'));
+                if (allowed(id ? 'edit' : 'create')) button(files, 'save', () => request('save'), true);
+                if (allowed('print')) button(files, 'preview', () => request('preview'));
                 if (current) {
-                    button(files, 'copy', () => {
-                        id = revision = 0;
-                        name += ' · ' + t.copy;
-                        versions = [];
-                        outputs = [];
-                        changed();
-                        render();
-                    });
-                    button(files, 'publish', () => request('publish')).disabled =
-                        dirty || +current.published === revision;
-                    if (current.published) button(files, 'unpublish', () => request('unpublish'));
-                    button(files, 'delete', () => {
-                        if (confirm(t.confirm)) request('delete');
-                    });
+                    if (allowed('copy') && allowed('create'))
+                        button(files, 'copy', async () => {
+                            if (!(await authorize('copy'))) return;
+                            id = revision = 0;
+                            name += ' · ' + t.copy;
+                            versions = [];
+                            outputs = [];
+                            changed();
+                            render();
+                        });
+                    if (allowed('publish'))
+                        button(files, 'publish', () => request('publish')).disabled =
+                            dirty || +current.published === revision;
+                    if (current.published && allowed('publish')) button(files, 'unpublish', () => request('unpublish'));
+                    if (allowed('delete'))
+                        button(files, 'delete', () => {
+                            if (confirm(t.confirm)) request('delete');
+                        });
                 }
                 button(tools, 'undo', () => undo(past, future));
                 button(tools, 'redo', () => undo(future, past));
@@ -1604,21 +1741,22 @@ namespace Exment {
                     'checkbox',
                 );
                 input(tools, 'snap', snap, (v) => (snap = v), 'checkbox');
-                input(
-                    tools,
-                    'live',
-                    live,
-                    (v) => {
-                        live = v;
-                        refreshLive();
-                        if (live) {
-                            zoom = Math.max(0.378, Math.min(zoom, (stage.clientWidth - 52) / d.width));
-                            render();
-                        }
-                    },
-                    'checkbox',
-                );
-                input(tools, 'auto', auto, (v) => (auto = v), 'checkbox');
+                if (allowed('print'))
+                    input(
+                        tools,
+                        'live',
+                        live,
+                        (v) => {
+                            live = v;
+                            refreshLive();
+                            if (live) {
+                                zoom = Math.max(0.378, Math.min(zoom, (stage.clientWidth - 52) / d.width));
+                                render();
+                            }
+                        },
+                        'checkbox',
+                    );
+                if (allowed(id ? 'edit' : 'create')) input(tools, 'auto', auto, (v) => (auto = v), 'checkbox');
                 input(
                     tools,
                     'zoom',
@@ -1634,12 +1772,14 @@ namespace Exment {
                     draw();
                 });
                 button(tools, 'validate', () => request('check'));
-                button(tools, 'export', () =>
-                    download(
-                        new Blob([JSON.stringify(portable())], { type: 'application/json' }),
-                        (name || 'report') + '.json',
-                    ),
-                );
+                if (allowed('export'))
+                    button(tools, 'export', async () => {
+                        if (!(await authorize('export'))) return;
+                        download(
+                            new Blob([JSON.stringify(portable())], { type: 'application/json' }),
+                            (name || 'report') + '.json',
+                        );
+                    });
                 const file = el(tools, 'input');
                 file.type = 'file';
                 file.accept = '.json';
@@ -1657,7 +1797,7 @@ namespace Exment {
                         notify(t.invalid);
                     }
                 };
-                button(tools, 'import', () => file.click());
+                if (allowed('create')) button(tools, 'import', () => file.click());
             }
             const views = config.views[d.table] || {};
             if (!views[view]) view = 0;
@@ -1668,10 +1808,10 @@ namespace Exment {
                 if (live) refreshLive();
             };
             input(files, 'password', password, (v) => (password = v), 'password').autocomplete = 'new-password';
-            if (current?.published) {
+            if (current?.published && allowed('print')) {
                 button(files, 'print', () => request('print'), true);
-                button(files, 'zip', () => request('zip'));
-                button(files, 'split', () => request('zip', id, revision, d, 0, true));
+                if (allowed('batch')) button(files, 'zip', () => request('zip'));
+                if (allowed('batch')) button(files, 'split', () => request('zip', id, revision, d, 0, true));
             }
             if (!editable()) {
                 properties();

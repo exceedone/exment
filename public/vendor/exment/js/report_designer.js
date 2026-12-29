@@ -42,14 +42,31 @@ var Exment;
         let zoom = 2.6, grid = true, snap = true, auto = false, busy = false, dirty = false, active = 'detail';
         let serial = 0, seq = 0, timer = 0, sheet, selected = [], clipboard = [];
         let expression = null;
-        let versions = [], outputs = [], tasks = [], frequency = 'once', due = '', mail = false;
+        let versions = [], outputs = [], taskPage = 1, tasks = [], frequency = 'once', due = '', mail = false;
         const past = [], future = [];
-        const editable = () => { var _a; return !!((_a = schema[d.table]) === null || _a === void 0 ? void 0 : _a.edit); };
+        const allowed = (key) => config.permissions.includes(key);
+        async function authorize(key) {
+            const response = await fetch(config.url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                },
+                body: JSON.stringify({ action: key, table: d.table }),
+            });
+            if (!response.ok)
+                notify(t.error);
+            return response.ok;
+        }
+        const editable = () => { var _a; return !!((_a = schema[d.table]) === null || _a === void 0 ? void 0 : _a.edit) && allowed(id ? 'edit' : 'create'); };
         const selectedParts = () => d.items.filter((b) => selected.includes(b.id));
         const round = (n) => Math.round(n * 100) / 100;
         const limit = (v, a, b) => Math.max(a, Math.min(b, v));
         const px = (mm) => mm * zoom + 'px';
-        const offset = (band) => d.margin + bands.slice(0, bands.indexOf(band)).reduce((n, k) => n + (d.heights[k] || 0), 0);
+        const margin = (side) => { var _a, _b; return (_b = (_a = d.margins) === null || _a === void 0 ? void 0 : _a[side]) !== null && _b !== void 0 ? _b : d.margin; };
+        const innerWidth = () => d.width - margin('left') - margin('right');
+        const offset = (band) => margin('top') + bands.slice(0, bands.indexOf(band)).reduce((n, k) => n + (d.heights[k] || 0), 0);
         const partName = (b) => { var _a; return ((_a = config.reports.find((r) => +r.id === b.report)) === null || _a === void 0 ? void 0 : _a.name) || b.text || (b.field && label(b.field)) || t[b.type]; };
         function el(parent, tag, text = '', css = '') {
             const node = document.createElement(tag);
@@ -184,7 +201,13 @@ var Exment;
                             Accept: 'application/json',
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
                         },
-                        body: JSON.stringify({ action: 'preview', table: d.table, ids: [+first], definition: d }),
+                        body: JSON.stringify({
+                            action: 'preview',
+                            id: id || null,
+                            table: d.table,
+                            ids: [+first],
+                            definition: d,
+                        }),
                     });
                     if (!response.ok || !((_a = response.headers.get('Content-Type')) === null || _a === void 0 ? void 0 : _a.startsWith('application/pdf')))
                         throw Error();
@@ -423,6 +446,8 @@ var Exment;
             id = revision = 0;
             selected = [];
             versions = [];
+            tasks = [];
+            taskPage = 1;
             outputs = [];
             dirty = false;
             past.length = future.length = 0;
@@ -469,7 +494,7 @@ var Exment;
                 dialog.showModal();
             });
         }
-        async function request(action, reportId = id, version = revision, candidate = d, task = 0, split = false) {
+        async function request(action, reportId = id, version = revision, candidate = d, task = 0, split = false, page = taskPage) {
             var _a, _b;
             if (busy)
                 return;
@@ -493,14 +518,21 @@ var Exment;
                 };
                 if (['preview', 'save', 'check'].includes(action))
                     payload.definition = candidate;
-                if (action === 'save')
+                if (action === 'save') {
                     payload.name = name.trim();
+                    payload.bindings = portable().bindings;
+                }
                 if (task)
                     payload.task = task;
+                if (action === 'tasks' || task)
+                    payload.page = page;
                 if (action === 'schedule') {
                     if (password)
                         throw new Error(t.no_password);
-                    Object.assign(payload, { frequency, due: due || null, mail });
+                    if (split)
+                        Object.assign(payload, { frequency: 'once', part_size: partSize });
+                    else
+                        Object.assign(payload, { frequency, due: due || null, mail });
                 }
                 if (split)
                     payload.split = true;
@@ -524,7 +556,7 @@ var Exment;
                         payload.parameters = parameters;
                     }
                 }
-                if (binary || action === 'schedule') {
+                if ((binary && action !== 'fetch') || action === 'schedule') {
                     if (ids.trim() && !/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids))
                         throw new Error(t.invalid);
                     payload.ids = ids
@@ -576,6 +608,7 @@ var Exment;
                     return;
                 }
                 if (data.tasks) {
+                    taskPage = action === 'schedule' ? 1 : page;
                     tasks = data.tasks;
                     properties();
                     return;
@@ -593,15 +626,21 @@ var Exment;
                 }
                 if (action === 'open') {
                     const report = config.reports.find((r) => +r.id === reportId);
+                    const candidate = data.repair ? await remap(data.repair) : data.definition;
+                    if (!candidate || candidate.table !== +report.custom_table_id) {
+                        render();
+                        notify(t.invalid);
+                        return;
+                    }
                     reset(+report.custom_table_id);
-                    d = data.definition;
+                    d = candidate;
                     normalise(d);
-                    versions = data.versions;
-                    outputs = data.outputs;
+                    versions = data.versions || [];
+                    outputs = data.outputs || [];
                     id = reportId;
                     name = report.name;
                     revision = +report.revision;
-                    dirty = !!version && version !== revision;
+                    dirty = !!data.repair || (!!version && version !== revision);
                 }
                 else {
                     config.reports = data.reports;
@@ -631,9 +670,9 @@ var Exment;
             return 'f' + serial++;
         }
         function clampPart(b) {
-            b.w = round(limit(b.w, 0.1, d.width - 2 * d.margin));
+            b.w = round(limit(b.w, 0.1, innerWidth()));
             b.h = round(limit(b.h, 0.1, d.heights[b.band]));
-            b.x = round(limit(b.x, 0, d.width - 2 * d.margin - b.w));
+            b.x = round(limit(b.x, 0, innerWidth() - b.w));
             b.y = round(limit(b.y, 0, d.heights[b.band] - b.h));
         }
         function add(type, field = '', x = 4, y = 4, band = active) {
@@ -654,7 +693,7 @@ var Exment;
                 if (type === 'subreport') {
                     b.band = 'detail';
                     b.keys = [['id', 'id']];
-                    b.w = d.width - 2 * d.margin;
+                    b.w = innerWidth();
                     b.x = 0;
                     b.h = Math.min(20, d.heights.detail);
                     b.y = 0;
@@ -672,7 +711,7 @@ var Exment;
                     b.field = b.category = 'id';
                     if (type === 'pivot')
                         b.column = 'id';
-                    b.w = d.width - 2 * d.margin;
+                    b.w = innerWidth();
                     b.x = b.y = 0;
                     b.h = d.heights[b.band];
                 }
@@ -802,7 +841,7 @@ var Exment;
         }
         function point(e) {
             const box = sheet.getBoundingClientRect();
-            return [(e.clientX - box.left) / zoom - d.margin, (e.clientY - box.top) / zoom];
+            return [(e.clientX - box.left) / zoom - margin('left'), (e.clientY - box.top) / zoom];
         }
         function pointer(e) {
             if (busy || e.button !== 0 || !editable())
@@ -848,7 +887,7 @@ var Exment;
                         .map((b) => b.id));
                     draw();
                     Object.assign(el(sheet, 'div', '', 'rd-selection').style, {
-                        left: px(l + d.margin),
+                        left: px(l + margin('left')),
                         top: px(a),
                         width: px(r - l),
                         height: px(z - a),
@@ -902,7 +941,7 @@ var Exment;
                             b.h = old.h + old.y - b.y;
                         }
                         if (handle.includes('e'))
-                            b.w = limit(old.w + dx, 1, d.width - 2 * d.margin - b.x);
+                            b.w = limit(old.w + dx, 1, innerWidth() - b.x);
                         if (handle.includes('s'))
                             b.h = limit(old.h + dy, 1, d.heights[b.band] - b.y);
                     }
@@ -915,7 +954,7 @@ var Exment;
                 draw();
                 for (const [axis, value] of guides) {
                     Object.assign(el(sheet, 'div', '', 'rd-guide').style, axis === 'x'
-                        ? { height: '100%', width: '1px', top: '0', left: px(d.margin + value) }
+                        ? { height: '100%', width: '1px', top: '0', left: px(margin('left') + value) }
                         : { width: '100%', height: '1px', left: '0', top: px(offset(part.band) + value) });
                 }
             };
@@ -928,7 +967,7 @@ var Exment;
             };
         }
         function draw() {
-            var _a, _b, _c, _d;
+            var _a, _b, _c, _d, _e;
             stage.replaceChildren();
             sheet = el(stage, 'div', '', 'rd-sheet');
             sheet.style.width = px(d.width);
@@ -948,8 +987,8 @@ var Exment;
                     continue;
                 const band = el(sheet, 'div', '', 'rd-band');
                 Object.assign(band.style, {
-                    left: px(d.margin),
-                    right: px(d.margin),
+                    left: px(margin('left')),
+                    right: px(margin('right')),
                     top: px(offset(k)),
                     height: px(d.heights[k]),
                     borderBottom: '1px dashed #8aa3c9',
@@ -961,7 +1000,7 @@ var Exment;
                 node.dataset.id = b.id;
                 node.setAttribute('aria-label', t[b.type]);
                 Object.assign(node.style, {
-                    left: px(d.margin + b.x),
+                    left: px(margin('left') + b.x),
                     top: px(offset(b.band) + b.y),
                     width: px(b.w),
                     height: px(b.h),
@@ -975,15 +1014,30 @@ var Exment;
                     textDecoration: ((_c = b.style) === null || _c === void 0 ? void 0 : _c.includes('U')) ? 'underline' : 'none',
                     padding: px(b.pad || 0),
                     letterSpacing: px(b.spacing || 0),
+                    lineHeight: String((_d = b.leading) !== null && _d !== void 0 ? _d : 1.25),
+                    whiteSpace: b.wrap === false ? 'nowrap' : 'pre-wrap',
+                    fontFamily: b.font === 'dejavuserif'
+                        ? 'serif'
+                        : b.font === 'dejavusansmono'
+                            ? 'monospace'
+                            : b.font
+                                ? 'sans-serif'
+                                : '',
                     transform: 'rotate(' + (-b.rotate || 0) + 'deg)',
-                    opacity: (_d = b.opacity) !== null && _d !== void 0 ? _d : 1,
+                    opacity: (_e = b.opacity) !== null && _e !== void 0 ? _e : 1,
                     border: b.border || ['ellipse', 'rectangle'].includes(b.type) ? '1px solid currentColor' : '',
                     borderRadius: b.type === 'ellipse' ? '50%' : '0',
                     cursor: b.locked ? 'not-allowed' : 'move',
                 });
                 if (b.type === 'line')
                     node.style.background =
-                        'linear-gradient(to bottom left,transparent 47%,currentColor 50%,transparent 53%)';
+                        b.direction === '↓'
+                            ? 'linear-gradient(to right,currentColor 1px,transparent 1px)'
+                            : b.direction === '→'
+                                ? 'linear-gradient(to bottom,currentColor 1px,transparent 1px)'
+                                : 'linear-gradient(to ' +
+                                    (b.direction === '↗' ? 'bottom right' : 'bottom left') +
+                                    ',transparent 47%,currentColor 50%,transparent 53%)';
                 else if (b.type === 'image' && b.image) {
                     const image = el(node, 'img');
                     image.src = 'data:image/png;base64,' + b.image;
@@ -1025,11 +1079,12 @@ var Exment;
                 };
             }
         }
+        let partSize = 50;
         function schedule() {
             const report = config.reports.find((r) => +r.id === id);
-            if (!(report === null || report === void 0 ? void 0 : report.published))
+            if (!(report === null || report === void 0 ? void 0 : report.published) || !allowed('schedule') || !allowed('print'))
                 return;
-            const panel = details(right, 'schedule', !!tasks.length);
+            const panel = details(right, 'schedule', !!tasks.length || taskPage > 1);
             select(panel, 'schedule', ['once', 'daily', 'weekly', 'monthly', 'monthEnd'], frequency, (v) => (frequency = v));
             input(panel, 'due', due, (v) => (due = v), 'datetime-local');
             input(panel, 'mail', mail, (v) => (mail = v), 'checkbox');
@@ -1037,19 +1092,57 @@ var Exment;
                 if (!mail || confirm(t.mail))
                     request('schedule');
             });
+            if (allowed('batch')) {
+                input(panel, 'part_size', partSize, (v) => (partSize = +v), 'number');
+                button(panel, 'split_job', () => {
+                    if (confirm(t.split_warn))
+                        request('schedule', id, revision, d, 0, true);
+                });
+            }
             button(panel, 'tasks', () => request('tasks'));
+            if (taskPage > 1)
+                button(panel, '← ' + (taskPage - 1), () => request('tasks', id, revision, d, 0, false, taskPage - 1));
+            if (tasks.length === 100)
+                button(panel, taskPage + 1 + ' →', () => request('tasks', id, revision, d, 0, false, taskPage + 1));
+            const batches = new Map();
             for (const task of tasks.filter((v) => +v.report_id === id)) {
-                el(panel, 'p', task.due_at + ' · ' + t[task.state] + ' · v' + task.revision);
+                let container = panel;
+                if (task.batch_id) {
+                    if (!batches.has(task.batch_id)) {
+                        const percent = Math.floor((100 * task.completed) / task.parts);
+                        const group = details(panel, task.due_at +
+                            ' · v' +
+                            task.revision +
+                            ' · ' +
+                            task.completed +
+                            ' / ' +
+                            task.parts +
+                            ' (' +
+                            percent +
+                            '%)', !batches.size || task.pending > 0);
+                        batches.set(task.batch_id, group);
+                        const progress = el(group, 'progress');
+                        progress.max = task.parts;
+                        progress.value = task.completed;
+                        if (task.pending)
+                            button(group, 'stopBatch', () => request('stopBatch', id, revision, d, +task.id));
+                    }
+                    if (['waiting', 'running'].includes(task.state))
+                        continue;
+                    container = batches.get(task.batch_id);
+                }
+                const label = task.part ? task.part + ' / ' + task.parts : task.due_at + ' · v' + task.revision;
+                el(container, 'p', label + ' · ' + t[task.state]);
                 if (task.artifact && task.state !== 'cancelled')
-                    button(panel, 'download', () => request('fetch', id, revision, d, +task.id));
+                    button(container, 'download', () => request('fetch', id, revision, d, +task.id));
                 if (task.state === 'failed')
-                    button(panel, 'retry', () => request('retry', id, revision, d, +task.id));
-                if (!['done', 'cancelled'].includes(task.state))
-                    button(panel, 'cancel', () => request('cancel', id, revision, d, +task.id));
+                    button(container, 'retry', () => request('retry', id, revision, d, +task.id));
+                if (!['done', 'empty', 'cancelled'].includes(task.state))
+                    button(container, 'cancel', () => request('cancel', id, revision, d, +task.id));
             }
         }
         function properties() {
-            var _a, _b;
+            var _a, _b, _c;
             right.replaceChildren();
             expression = null;
             schedule();
@@ -1220,6 +1313,7 @@ var Exment;
                     rotate: 0,
                     pad: 0,
                     spacing: 0,
+                    leading: 1.25,
                     opacity: 1,
                     level: 0,
                 })) {
@@ -1227,6 +1321,17 @@ var Exment;
                 }
                 for (const key of ['color', 'background'])
                     input(right, key, b[key] || (key === 'color' ? '#111111' : '#ffffff'), (v) => property(key, v), 'color');
+                if (b.type === 'line')
+                    select(right, 'direction', ['↘', '↗', '→', '↓'], b.direction || '↘', (v) => property('direction', v));
+                if (['field', 'text', 'formula', 'page', 'date'].includes(b.type)) {
+                    select(right, 'font', [
+                        ['', '—'],
+                        ['dejavusans', 'DejaVu Sans'],
+                        ['dejavuserif', 'DejaVu Serif'],
+                        ['dejavusansmono', 'DejaVu Sans Mono'],
+                    ], b.font || '', (v) => property('font', v));
+                    input(right, 'wrap', (_b = b.wrap) !== null && _b !== void 0 ? _b : true, (v) => property('wrap', v), 'checkbox');
+                }
                 select(right, 'style', [['', '—'], 'B', 'I', 'U', 'BI', 'BU', 'IU', 'BIU'], b.style || '', (v) => property('style', v));
                 select(right, 'align', [
                     ['L', t.left],
@@ -1240,13 +1345,16 @@ var Exment;
                 ], b.valign || 'M', (v) => property('valign', v));
                 select(right, 'format', ['text', 'yen', 'number', 'percent', 'date'], b.format || 'text', (v) => property('format', v));
                 for (const key of ['locked', 'border', 'vertical', 'fit'])
-                    input(right, key, (_b = b[key]) !== null && _b !== void 0 ? _b : key === 'fit', (v) => property(key, v), 'checkbox');
+                    input(right, key, (_c = b[key]) !== null && _c !== void 0 ? _c : key === 'fit', (v) => property(key, v), 'checkbox');
                 formula('condition');
                 return;
             }
             const paper = details(right, 'paper', true);
-            const size = (w, h, m = d.margin) => {
-                const delta = h - d.height - 2 * (m - d.margin);
+            const size = (w, h, m = d.margin, sides = d.margins) => {
+                var _a, _b, _c, _d;
+                const delta = h - d.height + margin('top') + margin('bottom') - ((_a = sides === null || sides === void 0 ? void 0 : sides.top) !== null && _a !== void 0 ? _a : m) - ((_b = sides === null || sides === void 0 ? void 0 : sides.bottom) !== null && _b !== void 0 ? _b : m);
+                if (((_c = sides === null || sides === void 0 ? void 0 : sides.left) !== null && _c !== void 0 ? _c : m) + ((_d = sides === null || sides === void 0 ? void 0 : sides.right) !== null && _d !== void 0 ? _d : m) >= w || Object.values(sides || {}).some((v) => v < 0))
+                    return properties();
                 if (w < 25 || h < 25 || m < 0 || m * 3 > Math.min(w, h) || d.heights.detail + delta < 1) {
                     notify(t.invalid);
                     properties();
@@ -1256,6 +1364,7 @@ var Exment;
                     d.width = w;
                     d.height = h;
                     d.margin = m;
+                    d.margins = sides;
                     d.heights.detail = round(d.heights.detail + delta);
                     d.items.forEach(clampPart);
                 });
@@ -1267,7 +1376,10 @@ var Exment;
             button(paper, 'orientation', () => size(d.height, d.width));
             input(paper, 'width', d.width, (v) => size(v, d.height), 'number');
             input(paper, 'height', d.height, (v) => size(d.width, v), 'number');
-            input(paper, 'margin', d.margin, (v) => size(d.width, d.height, v), 'number');
+            input(paper, 'margin', d.margin, (v) => size(d.width, d.height, v, {}), 'number');
+            for (const side of ['top', 'right', 'bottom', 'left']) {
+                input(paper, side, margin(side), (v) => size(d.width, d.height, d.margin, Object.assign(Object.assign({}, d.margins), { [side]: v })), 'number');
+            }
             const background = details(right, 'backdrop', !!d.backdrop);
             const file = el(background, 'input');
             file.type = 'file';
@@ -1394,6 +1506,7 @@ var Exment;
             }, true));
         }
         function render() {
+            var _a;
             schema = JSON.parse(JSON.stringify(config.schema));
             for (const [key, link] of Object.entries(d.matches || {}))
                 schema[link.from].links[key] = [link.to, link.name];
@@ -1415,22 +1528,25 @@ var Exment;
                 ['', t.open],
                 ...reports.map((r) => [r.id, r.name + ' · ' + (r.published ? t.published : t.draft)]),
             ], id || '', (v) => {
+                var _a;
                 if (!v || !discard()) {
                     render();
                     return;
                 }
-                if (editable())
+                if (((_a = schema[d.table]) === null || _a === void 0 ? void 0 : _a.edit) && allowed('edit'))
                     request('open', +v, 0);
                 else {
+                    reset(d.table);
                     id = +v;
                     render();
                 }
             });
-            if (editable()) {
+            if (((_a = schema[d.table]) === null || _a === void 0 ? void 0 : _a.edit) && allowed('create'))
                 button(files, 'new', () => {
                     if (discard())
                         reset(d.table);
                 });
+            if (editable()) {
                 const field = input(files, 'name', name, (v) => {
                     name = v;
                 });
@@ -1439,25 +1555,32 @@ var Exment;
                     name = field.value;
                     changed();
                 };
-                button(files, 'save', () => request('save'), true);
-                button(files, 'preview', () => request('preview'));
+                if (allowed(id ? 'edit' : 'create'))
+                    button(files, 'save', () => request('save'), true);
+                if (allowed('print'))
+                    button(files, 'preview', () => request('preview'));
                 if (current) {
-                    button(files, 'copy', () => {
-                        id = revision = 0;
-                        name += ' · ' + t.copy;
-                        versions = [];
-                        outputs = [];
-                        changed();
-                        render();
-                    });
-                    button(files, 'publish', () => request('publish')).disabled =
-                        dirty || +current.published === revision;
-                    if (current.published)
+                    if (allowed('copy') && allowed('create'))
+                        button(files, 'copy', async () => {
+                            if (!(await authorize('copy')))
+                                return;
+                            id = revision = 0;
+                            name += ' · ' + t.copy;
+                            versions = [];
+                            outputs = [];
+                            changed();
+                            render();
+                        });
+                    if (allowed('publish'))
+                        button(files, 'publish', () => request('publish')).disabled =
+                            dirty || +current.published === revision;
+                    if (current.published && allowed('publish'))
                         button(files, 'unpublish', () => request('unpublish'));
-                    button(files, 'delete', () => {
-                        if (confirm(t.confirm))
-                            request('delete');
-                    });
+                    if (allowed('delete'))
+                        button(files, 'delete', () => {
+                            if (confirm(t.confirm))
+                                request('delete');
+                        });
                 }
                 button(tools, 'undo', () => undo(past, future));
                 button(tools, 'redo', () => undo(future, past));
@@ -1466,15 +1589,17 @@ var Exment;
                     draw();
                 }, 'checkbox');
                 input(tools, 'snap', snap, (v) => (snap = v), 'checkbox');
-                input(tools, 'live', live, (v) => {
-                    live = v;
-                    refreshLive();
-                    if (live) {
-                        zoom = Math.max(0.378, Math.min(zoom, (stage.clientWidth - 52) / d.width));
-                        render();
-                    }
-                }, 'checkbox');
-                input(tools, 'auto', auto, (v) => (auto = v), 'checkbox');
+                if (allowed('print'))
+                    input(tools, 'live', live, (v) => {
+                        live = v;
+                        refreshLive();
+                        if (live) {
+                            zoom = Math.max(0.378, Math.min(zoom, (stage.clientWidth - 52) / d.width));
+                            render();
+                        }
+                    }, 'checkbox');
+                if (allowed(id ? 'edit' : 'create'))
+                    input(tools, 'auto', auto, (v) => (auto = v), 'checkbox');
                 input(tools, 'zoom', round((zoom * 100) / 3.78), (v) => {
                     zoom = limit(v, 10, 400) * 0.0378;
                     draw();
@@ -1484,7 +1609,12 @@ var Exment;
                     draw();
                 });
                 button(tools, 'validate', () => request('check'));
-                button(tools, 'export', () => download(new Blob([JSON.stringify(portable())], { type: 'application/json' }), (name || 'report') + '.json'));
+                if (allowed('export'))
+                    button(tools, 'export', async () => {
+                        if (!(await authorize('export')))
+                            return;
+                        download(new Blob([JSON.stringify(portable())], { type: 'application/json' }), (name || 'report') + '.json');
+                    });
                 const file = el(tools, 'input');
                 file.type = 'file';
                 file.accept = '.json';
@@ -1506,7 +1636,8 @@ var Exment;
                         notify(t.invalid);
                     }
                 };
-                button(tools, 'import', () => file.click());
+                if (allowed('create'))
+                    button(tools, 'import', () => file.click());
             }
             const views = config.views[d.table] || {};
             if (!views[view])
@@ -1519,10 +1650,12 @@ var Exment;
                     refreshLive();
             };
             input(files, 'password', password, (v) => (password = v), 'password').autocomplete = 'new-password';
-            if (current === null || current === void 0 ? void 0 : current.published) {
+            if ((current === null || current === void 0 ? void 0 : current.published) && allowed('print')) {
                 button(files, 'print', () => request('print'), true);
-                button(files, 'zip', () => request('zip'));
-                button(files, 'split', () => request('zip', id, revision, d, 0, true));
+                if (allowed('batch'))
+                    button(files, 'zip', () => request('zip'));
+                if (allowed('batch'))
+                    button(files, 'split', () => request('zip', id, revision, d, 0, true));
             }
             if (!editable()) {
                 properties();
