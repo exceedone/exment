@@ -9,6 +9,7 @@ use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Report\DataSource;
+use Exceedone\Exment\Services\Report\Formula;
 use Exceedone\Exment\Services\Report\Layout;
 use Exceedone\Exment\Services\Report\Printer;
 use Exceedone\Exment\Services\Report\Reports;
@@ -169,6 +170,71 @@ class ReportDesignerTest extends FeatureTestBase
         Features::save(['report_designer_print' => ['enabled' => false]]);
         $this->assertFalse(ReportTasks::run());
         $this->assertDatabaseHas('report_tasks', ['report_id' => $id, 'state' => 'failed']);
+    }
+
+    public function testFeatureFormControlsTheDesignerAndItsOperations(): void
+    {
+        $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $groups = Features::roleGroupIds($user);
+        $this->assertNotEmpty($groups);
+        $url = admin_url('feature');
+        $form = $this->get($url)->assertOk();
+        $keys = [Reports::FEATURE];
+        foreach (Reports::OPERATIONS as $operation) {
+            $keys[] = Reports::FEATURE.'_'.$operation;
+        }
+        foreach ($keys as $key) {
+            $form->assertSee("features[{$key}][enabled]")->assertSee("features[{$key}][role_groups][]");
+        }
+        $setting = ['present' => '1', 'enabled' => '1', 'all' => '0', 'role_groups' => [$groups[0]]];
+        $this->post($url, ['features' => array_fill_keys($keys, $setting), 'complete' => '1'])->assertRedirect();
+        foreach ($keys as $key) {
+            $this->assertSame([$groups[0]], Features::setting($key)['role_groups']);
+            $this->assertTrue(Features::allowed($key, $user));
+        }
+        $setting['role_groups'] = [];
+        $this->post($url, ['features' => [Reports::FEATURE => $setting], 'complete' => '1'])->assertRedirect();
+        foreach ($keys as $key) {
+            $this->assertFalse(Features::allowed($key, $user));
+        }
+        unset($setting['enabled']);
+        $this->post($url, ['features' => [Reports::FEATURE => $setting], 'complete' => '1'])->assertRedirect();
+        $this->assertFalse(Features::enabled(Reports::FEATURE));
+        System::clearRequestSession();
+        $this->be($user);
+        $this->get($this->url)->assertForbidden();
+    }
+
+    public function testMatchingAndCountsOnlyIncludeReadableRecords(): void
+    {
+        $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
+        $groups = Features::roleGroupIds($user);
+        $base = CustomTable::getEloquent('custom_value_view_all');
+        $target = CustomTable::getEloquent('custom_value_view');
+        foreach ([$base, $target] as $table) {
+            RoleGroupPermission::updateOrCreate([
+                'role_group_id' => $groups[0], 'role_group_permission_type' => RoleType::TABLE, 'role_group_target_id' => $table->id,
+            ], ['permissions' => [$table === $base ? 'custom_value_view_all' : 'custom_value_view', 'custom_value_export']]);
+        }
+        System::clearCache();
+        System::clearRequestSession();
+        $this->be($user);
+        $this->assertSame(100, $target->getValueQuery()->withoutGlobalScopes()->whereNull('deleted_at')->count());
+        $visible = range(21, 30);
+        $this->assertEqualsCanonicalizing($visible, $target->getValueQuery()->pluck('id')->all());
+        $source = new DataSource();
+        foreach (['all', 'first', 'latest', 'oldest'] as $mode) {
+            $matched = $source->withMatches(['m1' => [
+                'name' => 'Related', 'from' => (int)$base->id, 'to' => (int)$target->id,
+                'mode' => $mode, 'keys' => [['id', 'id']],
+            ]]);
+            $rows = $matched->rows((int)$base->id, [], ['id', 'm1.id'], 'm1');
+            $this->assertCount(100, $rows);
+            $this->assertEqualsCanonicalizing($visible, array_values(array_filter(array_column($rows, 'm1.id'), static fn ($id) => $id !== null && $id !== '')), $mode);
+            $this->assertSame(10, (new Formula('GROUPCOUNT([m1.id])'))->calculate([], ['GROUPCOUNT' => $rows]));
+            $this->assertSame(100, (new Formula('GROUPCOUNT([id])'))->calculate([], ['GROUPCOUNT' => $rows]));
+            $this->assertSame('255', (new Formula('PAGESUM([m1.id])'))->calculate([], ['PAGESUM' => $rows]));
+        }
     }
 
     public function testRoleGroupsRestrictOperationsIndependently(): void
