@@ -224,21 +224,14 @@ final class Printer
         ]);
         $backdrop = base64_decode($d['backdrop'] ?? '');
         $isPdf = str_starts_with($backdrop, '%PDF-');
-        $driver = $isPdf ? \setasign\Fpdi\Tcpdf\Fpdi::class : TCPDF::class;
-        $pdf = new $driver($d['width'] > $d['height'] ? 'L' : 'P', 'mm', [$d['width'], $d['height']], true, 'UTF-8', false);
-        $this->pdf = $pdf;
+        $orientation = $d['width'] > $d['height'] ? 'L' : 'P';
+        $size = [$d['width'], $d['height']];
         if ($isPdf) {
-            try {
-                $reader = \setasign\Fpdi\PdfParser\StreamReader::class;
-                if (!method_exists($pdf, 'setSourceFile') || !method_exists($pdf, 'importPage')) {
-                    throw new InvalidArgumentException();
-                }
-                $pdf->setSourceFile($reader::createByString($backdrop));
-                $template = $pdf->importPage(1);
-            } catch (\Exception $e) {
-                throw new InvalidArgumentException('Invalid background', 0, $e);
-            }
+            [$pdf, $paint] = $this->openBackground($orientation, $size, $backdrop);
+        } else {
+            $pdf = new TCPDF($orientation, 'mm', $size, true, 'UTF-8', false);
         }
+        $this->pdf = $pdf;
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetMargins(0, 0, 0);
@@ -256,8 +249,8 @@ final class Printer
         $this->drawn = 0;
         foreach ($this->pages as $page => $plan) {
             $pdf->AddPage();
-            if (isset($template) && method_exists($pdf, 'useTemplate')) {
-                $pdf->useTemplate($template, 0, 0, $d['width'], $d['height']);
+            if (isset($paint)) {
+                $paint();
             } elseif ($backdrop !== '') {
                 $pdf->Image('@'.$backdrop, 0, 0, $d['width'], $d['height']);
             }
@@ -365,6 +358,40 @@ final class Printer
                 $this->draw($cell, $x + ($chart && $j ? 3 : $j) * $width, $top, $text);
             }
         }
+    }
+
+    /**
+     * Keep optional FPDI types local to the integration.
+     * @param array{float,float} $size
+     * @return array{TCPDF,\Closure():void}
+     */
+    private function openBackground(string $orientation, array $size, string $backdrop): array
+    {
+        if (!class_exists(\setasign\Fpdi\Tcpdf\Fpdi::class) || !class_exists(\setasign\Fpdi\PdfParser\StreamReader::class)) {
+            throw new InvalidArgumentException('PDF backgrounds require FPDI');
+        }
+        try {
+            $pdf = $this->backgroundDriver(\setasign\Fpdi\Tcpdf\Fpdi::class, $orientation, $size);
+            if (!method_exists($pdf, 'setSourceFile') || !method_exists($pdf, 'importPage') || !method_exists($pdf, 'useTemplate')) {
+                throw new InvalidArgumentException();
+            }
+            $pdf->setSourceFile(\setasign\Fpdi\PdfParser\StreamReader::createByString($backdrop));
+            $template = $pdf->importPage(1);
+            return [$pdf, static function () use ($pdf, $template, $size): void {
+                $pdf->useTemplate($template, 0, 0, $size[0], $size[1]);
+            }];
+        } catch (\Exception $e) {
+            throw new InvalidArgumentException('Invalid background', 0, $e);
+        }
+    }
+
+    /** @param array{float,float} $size */
+    private function backgroundDriver(string $driver, string $orientation, array $size): TCPDF
+    {
+        if (!is_subclass_of($driver, TCPDF::class)) {
+            throw new InvalidArgumentException();
+        }
+        return new $driver($orientation, 'mm', $size, true, 'UTF-8', false);
     }
 
     /** @return list<int> */
