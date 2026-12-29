@@ -11,9 +11,21 @@ final class Reports
 {
     public const FEATURE = 'report_designer';
 
+    public const OPERATIONS = ['view', 'source', 'create', 'edit', 'delete', 'publish', 'copy', 'print', 'batch', 'schedule', 'history', 'export'];
+
+    public static function allows(string $operation): bool
+    {
+        return in_array($operation, self::OPERATIONS, true) && Features::allowed('report_designer_'.$operation);
+    }
+
+    public static function authorizeOutput(bool $batch, bool $scheduled = false): void
+    {
+        abort_unless(self::allows('print') && (!$batch || self::allows('batch')) && (!$scheduled || self::allows('schedule')), 403);
+    }
+
     public static function available(CustomTable $table): bool
     {
-        return Features::allowed(self::FEATURE) && !$table->system_flg && $table->hasPermission()
+        return self::allows('view') && self::allows('source') && !$table->system_flg && $table->hasPermission()
             && $table->hasPermission(Permission::CUSTOM_VALUE_EXPORT);
     }
 
@@ -27,10 +39,11 @@ final class Reports
             })->select('d.*', 'r.name as published_name', 'r.prompts')->orderBy('d.name');
         foreach ($query->get() as $report) {
             $meta = $source->schema[$report->custom_table_id] ?? null;
-            if (!$meta || (!$meta['edit'] && !$report->published)) {
+            $canEdit = !empty($meta['edit']) && self::allows('edit');
+            if (!$meta || (!$canEdit && !$report->published)) {
                 continue;
             }
-            if (!$meta['edit']) {
+            if (!$canEdit) {
                 $report->revision = $report->published;
                 $report->name = $report->published_name;
             }
@@ -83,6 +96,7 @@ final class Reports
                     'report_id' => $id, 'revision' => $revision, 'name' => $data['name'],
                     'output_event' => ($data['definition']['event'] ?? '') ?: null,
                     'prompts' => json_encode(Layout::prompts($data['definition']), JSON_THROW_ON_ERROR),
+                    'bindings' => isset($data['bindings']) ? json_encode($data['bindings'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE) : null,
                     'definition' => json_encode($data['definition'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                     'user_id' => \Exment::user()->getUserId(), 'created_at' => now(),
                 ]);

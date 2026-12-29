@@ -31,8 +31,9 @@ final class ReportTasks
         if (!in_array($frequency, self::FREQUENCIES, true) || count($ids) > DataSource::LIMIT) {
             throw new \InvalidArgumentException();
         }
+        Reports::authorizeOutput(count($ids) !== 1, true);
         $user = \Exment::user()->getUserId();
-        abort_if(DB::table('report_tasks')->where('user_id', $user)->whereIn('state', ['waiting', 'running'])->count() >= 25, 429);
+        abort_if(DB::table('report_tasks')->where('user_id', $user)->whereNull('batch_id')->whereIn('state', ['waiting', 'running'])->count() >= 25, 429);
         if ($frequency === 'monthEnd') {
             $due = $due->lastOfMonth()->setTimeFrom($due);
         }
@@ -41,6 +42,49 @@ final class ReportTasks
             'state' => 'waiting', 'frequency' => $frequency, 'due_at' => $due, 'mail' => $mail,
             'selection' => Crypt::encryptString(json_encode([$ids, $parameters], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now(),
         ]);
+    }
+
+    /**
+     * Keep each selection and artifact independent. In particular, totals restart
+     * in each part and an access change in one part blocks its download.
+     * @param list<int> $ids
+     * @param array<int,string> $parameters
+     */
+    public static function split(Layout $layout, DataSource $source, int $report, int $revision, array $ids, array $parameters, int $size): void
+    {
+        Reports::authorizeOutput(true, true);
+        abort_unless($size >= 1 && $size <= 100, 422);
+        $user = \Exment::user()->getUserId();
+        $batch = (string)Str::uuid();
+        DB::transaction(static function () use ($layout, $source, $report, $revision, $ids, $parameters, $size, $user, $batch) {
+            DB::table('report_designs')->where('id', $report)->where('published', $revision)->lockForUpdate()->firstOrFail();
+            abort_if(DB::table('report_tasks')->where('user_id', $user)->where('report_id', $report)
+                ->whereNotNull('batch_id')->whereIn('state', ['waiting', 'running'])->exists(), 409);
+            $part = 0;
+            $time = now();
+            $save = static function (array $keys) use (&$part, $batch, $user, $report, $revision, $parameters, $time) {
+                abort_if(++$part > 2000, 422);
+                DB::table('report_tasks')->insert([
+                    'user_id' => $user, 'report_id' => $report, 'revision' => $revision, 'batch_id' => $batch, 'part' => $part,
+                    'state' => 'waiting', 'frequency' => 'once', 'due_at' => $time, 'mail' => false,
+                    'selection' => Crypt::encryptString(json_encode([$keys, $parameters], JSON_THROW_ON_ERROR)),
+                    'created_at' => $time, 'updated_at' => $time,
+                ]);
+            };
+            if ($ids) {
+                foreach (array_chunk($ids, $size) as $keys) {
+                    $save($keys);
+                }
+            } else {
+                $table = $source->table($layout->definition['table']);
+                $query = $table->getValueQuery()->reorder()->select(getDBTableName($table).'.id');
+                $query->chunkById($size, static function ($rows) use ($save) {
+                    $save(array_map('intval', $rows->pluck('id')->all()));
+                }, getDBTableName($table).'.id', 'id');
+            }
+            abort_if(!$part, 422);
+            DB::table('report_tasks')->where('batch_id', $batch)->update(['parts' => $part]);
+        });
     }
 
     public static function next(string $frequency, CarbonImmutable $due): ?CarbonImmutable
@@ -54,15 +98,38 @@ final class ReportTasks
     }
 
     /** @return list<stdClass> */
-    public static function listing(): array
+    public static function listing(?int $report = null, int $page = 1): array
     {
-        return array_values(DB::table('report_tasks')->where('user_id', \Exment::user()->getUserId())
-            ->latest('id')->limit(100)->get(['id', 'report_id', 'revision', 'frequency', 'state', 'due_at', 'expires_at', 'artifact'])->all());
+        $query = DB::table('report_tasks')->where('user_id', \Exment::user()->getUserId());
+        if ($report) {
+            $query->where('report_id', $report);
+        }
+        $tasks = (clone $query)->latest('id')->forPage($page, 100)->get(['id', 'report_id', 'revision', 'frequency', 'state', 'due_at', 'expires_at', 'artifact', 'batch_id', 'part', 'parts']);
+        $batches = $tasks->pluck('batch_id')->filter()->unique()->all();
+        $totals = $query->whereIn('batch_id', $batches)->select('batch_id', 'state')
+            ->selectRaw('count(*) as amount')->groupBy('batch_id', 'state')->get()->groupBy('batch_id');
+        foreach ($tasks as $task) {
+            if ($task->batch_id) {
+                $task->part = (int)$task->part;
+                $task->parts = (int)$task->parts;
+                $counts = $totals[$task->batch_id]->pluck('amount', 'state');
+                $task->completed = (int)$counts->get('done') + (int)$counts->get('empty');
+                $task->pending = (int)$counts->get('waiting') + (int)$counts->get('running');
+            }
+            $task->artifact = $task->artifact && now()->lt($task->expires_at);
+        }
+        return array_values($tasks->all());
     }
 
     public static function update(int $id, string $action): void
     {
         $task = self::own($id);
+        if ($action === 'stopBatch') {
+            abort_unless($task->batch_id, 422);
+            DB::table('report_tasks')->where('user_id', $task->user_id)->where('batch_id', $task->batch_id)
+                ->whereIn('state', ['running', 'waiting', 'failed'])->update(['state' => 'cancelled', 'updated_at' => now()]);
+            return;
+        }
         if ($action === 'retry') {
             abort_unless($task->state === 'failed', 409);
             $values = ['state' => 'waiting', 'due_at' => now()];
@@ -95,6 +162,7 @@ final class ReportTasks
         $layout = new Layout(json_decode($version->definition, true, 32, JSON_THROW_ON_ERROR), $source);
         abort_unless($layout->definition['table'] === (int)$report->custom_table_id, 403);
         [$ids, $parameters] = json_decode(Crypt::decryptString($task->selection), true, 4, JSON_THROW_ON_ERROR);
+        Reports::authorizeOutput(!empty($task->batch_id) || count($ids) !== 1, true);
         $layout = $layout->bind($parameters, $source);
         $rows = (new ReportData($source))->load($layout, $ids, [(int)$report->id]);
         // Refuse an old file if permissions, data or a nested layout changed since it was made.
@@ -128,7 +196,7 @@ final class ReportTasks
             return true;
         }
         DB::table('report_tasks')->where('state', 'running')->where('updated_at', '<', now()->subHour())->update(['state' => 'failed']);
-        foreach (DB::table('report_tasks')->where('state', 'waiting')->where('due_at', '<=', now())->orderBy('due_at')->limit(5)->get() as $task) {
+        foreach (DB::table('report_tasks')->where('state', 'waiting')->where('due_at', '<=', now())->orderBy('due_at')->orderBy('id')->limit(10)->get() as $task) {
             if (!DB::table('report_tasks')->where('id', $task->id)->where('state', 'waiting')->update(['state' => 'running', 'updated_at' => now()])) {
                 continue;
             }
@@ -160,6 +228,10 @@ final class ReportTasks
             System::clearRequestSession();
             Features::reset();
             [$layout,$rows,$snapshot] = self::load($task);
+            if ($task->batch_id && !$layout->filter($rows)) {
+                DB::table('report_tasks')->where('id', $task->id)->where('state', 'running')->update(['state' => 'empty', 'updated_at' => now()]);
+                return;
+            }
             $pdf = (new Printer($layout))->render($rows);
             if ($pdf->size() > 16777216 || !is_dir(dirname($path)) && !@mkdir(dirname($path), 0700, true) && !is_dir(dirname($path))) {
                 throw new RuntimeException();

@@ -621,6 +621,17 @@ class Features
             'group' => static::GROUP_DATA,
             'manual' => 'report_designer',
         ]);
+        // Operation settings inherit the disabled-by-default designer and its role groups.
+        foreach (Report\Reports::OPERATIONS as $operation) {
+            $core['report_designer_'.$operation] = static::definition([
+                'label' => 'exment::report.permission_'.$operation,
+                'description' => 'exment::report.permission_help',
+                'requires' => Report\Reports::FEATURE,
+                'default' => true,
+                'group' => static::GROUP_DATA,
+                'manual' => 'report_designer',
+            ]);
+        }
         // forms without templates (Document\DocumentLayouts): the layouts of the documents (quote,
         // invoice, delivery note, receipt) made to PDF with no template file. Off until it is turned
         // on: nothing saves a layout or an issuer while it is off

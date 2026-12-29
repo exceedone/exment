@@ -4,7 +4,6 @@ namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\Model\CustomView;
-use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\ListOrder;
 use Exceedone\Exment\Services\Report\DataSource;
 use Exceedone\Exment\Services\Report\Formula;
@@ -27,7 +26,7 @@ class ReportDesignerController extends AdminControllerBase
 
     private function source(): DataSource
     {
-        abort_unless(\Exment::user() && Features::allowed(Reports::FEATURE), 403);
+        abort_unless(\Exment::user() && Reports::allows('view') && Reports::allows('source'), 403);
         return new DataSource();
     }
 
@@ -54,6 +53,7 @@ class ReportDesignerController extends AdminControllerBase
             $ids = $selected[1];
         }
         return $this->AdminContent($content)->body(view('exment::report.designer', ['config' => [
+            'permissions' => array_values(array_filter(Reports::OPERATIONS, [Reports::class, 'allows'])),
             'url' => admin_url(Reports::FEATURE), 'schema' => $source->schema, 'reports' => Reports::listing($source),
             'views' => $this->views($source), 'view' => $request->integer('view'), 'table' => $request->integer('table'), 'ids' => $ids,
             'types' => Layout::TYPES, 'bands' => Layout::BANDS, 'codes' => Layout::CODES,
@@ -66,15 +66,23 @@ class ReportDesignerController extends AdminControllerBase
         $source = $this->source();
         abort_if(strlen($request->getContent()) > 1200000, 413);
         $data = $request->validate([
-            'action' => 'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check,schedule,tasks,cancel,retry,fetch',
+            'action' => 'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check,schedule,tasks,cancel,retry,fetch,copy,export,stopBatch',
             'table' => 'required|integer|min:1', 'id' => 'nullable|integer|min:1', 'revision' => 'nullable|integer|min:1',
             'name' => 'required_if:action,save|string|max:100',
             'definition' => 'required_if:action,preview,save,check|array',
             'view' => 'nullable|integer|min:1', 'ids' => 'array|max:2000', 'ids.*' => 'integer|min:1|distinct',
             'parameters' => 'array|max:16', 'parameters.*' => 'required|string|max:255',
+            'bindings' => 'array|max:1500',
+            'bindings.*' => 'array:table,key,title,target',
+            'bindings.*.table' => 'required|integer|min:1',
+            'bindings.*.key' => 'required|string|max:128',
+            'bindings.*.title' => 'required|string|max:512',
+            'bindings.*.target' => 'integer|min:1',
             'split' => 'boolean',
             'password' => 'nullable|string|max:64',
-            'task' => 'required_if:action,cancel,retry,fetch|integer|min:1',
+            'page' => 'integer|min:1|max:100000',
+            'part_size' => 'nullable|integer|min:1|max:100',
+            'task' => 'required_if:action,cancel,retry,stopBatch,fetch|integer|min:1',
             'frequency' => 'required_if:action,schedule|string|in:once,daily,weekly,monthly,monthEnd',
             'due' => 'nullable|date_format:Y-m-d\TH:i|after_or_equal:yesterday|before:+5 years',
             'mail' => 'boolean',
@@ -83,21 +91,38 @@ class ReportDesignerController extends AdminControllerBase
         $table = (int)$data['table'];
         abort_unless(isset($source->schema[$table]), 403);
         $edit = $source->schema[$table]['edit'];
+        $permission = match ($action) {
+            'save' => empty($data['id']) ? 'create' : 'edit',
+            'open' => 'edit',
+            'unpublish' => 'publish',
+            'tasks', 'cancel', 'retry', 'stopBatch', 'fetch' => 'schedule',
+            'zip' => 'batch',
+            'preview', 'check' => empty($data['id']) ? 'create' : 'edit',
+            default => $action,
+        };
+        abort_unless(Reports::allows($permission), 403);
+        if ($action === 'copy' || $action === 'export') {
+            abort_unless($edit && ($action !== 'copy' || Reports::allows('create')), 403);
+            return response()->json(['allowed' => true]);
+        }
         try {
             if ($action === 'fetch') {
                 return response(ReportTasks::download((int)$data['task']), 200, ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store']);
             }
-            if (in_array($action, ['tasks', 'cancel', 'retry'], true)) {
+            if (in_array($action, ['tasks', 'cancel', 'retry', 'stopBatch'], true)) {
                 if ($action !== 'tasks') {
                     ReportTasks::update((int)$data['task'], $action);
                 }
-                return response()->json(['tasks' => ReportTasks::listing()]);
+                return response()->json(['tasks' => ReportTasks::listing((int)($data['id'] ?? 0), (int)($data['page'] ?? 1))]);
             }
             if (in_array($action, ['save', 'delete', 'publish', 'unpublish'], true)) {
                 if ($action === 'publish') {
                     abort_unless($edit, 403);
                     [$current] = $this->stored($source, $data, true);
                     (new ReportData($source))->load($current, [], [(int)$data['id']], true);
+                }
+                if ($action === 'save' && !empty($data['definition']['event'])) {
+                    abort_unless(Reports::allows('schedule'), 403);
                 }
                 $id = Reports::change($source, $data);
                 return response()->json(['id' => $id, 'reports' => Reports::listing($source)]);
@@ -108,14 +133,30 @@ class ReportDesignerController extends AdminControllerBase
                 abort_unless($layout->definition['table'] === $table, 422);
                 $revision = 0;
             } else {
-                [$layout,$revision] = $this->stored($source, $data, $edit && $action === 'open');
+                try {
+                    [$layout,$revision] = $this->stored($source, $data, $edit && $action === 'open');
+                } catch (\InvalidArgumentException $error) {
+                    // Only the author can repair their own invalid template. Never bypass output validation.
+                    if (!$edit || $action !== 'open') {
+                        throw $error;
+                    }
+                    $report = DB::table('report_designs')->where('id', $data['id'])->where('custom_table_id', $table)->firstOrFail();
+                    $version = Reports::revision($report, (int)($data['revision'] ?? $report->revision));
+                    if (!$version->bindings || (int)$version->user_id !== (int)\Exment::user()->getUserId()) {
+                        throw $error;
+                    }
+                    return response()->json(['repair' => [
+                        'design' => json_decode($version->definition, true, 32, JSON_THROW_ON_ERROR),
+                        'bindings' => json_decode($version->bindings, true, 8, JSON_THROW_ON_ERROR),
+                    ]]);
+                }
             }
             if ($action === 'open' || $action === 'history') {
-                abort_unless($edit, 403);
+                abort_unless($edit && Reports::allows('edit'), 403);
                 return response()->json([
                     'definition' => $layout->definition,
                     'versions' => DB::table('report_revisions')->where('report_id', $data['id'])->orderByDesc('revision')->get(['revision', 'name', 'created_at', 'user_id']),
-                    'outputs' => DB::table('report_outputs')->where('report_id', $data['id'])->latest('id')->limit(100)->get(),
+                    'outputs' => Reports::allows('history') ? DB::table('report_outputs')->where('report_id', $data['id'])->latest('id')->limit(100)->get() : [],
                 ]);
             }
             if ($action === 'check') {
@@ -135,10 +176,22 @@ class ReportDesignerController extends AdminControllerBase
                     ->pluck(getDBTableName($base).'.id')->all())));
                 abort_if(!$ids || count($ids) > DataSource::LIMIT, 422);
             }
+            Reports::authorizeOutput(count($ids) !== 1 || $action === 'zip', $action === 'schedule');
             if ($action === 'schedule') {
+                if ($ids) {
+                    $base = $source->table($table);
+                    $column = getDBTableName($base).'.id';
+                    $visible = $base->getValueQuery()->whereIn($column, $ids)->reorder()->distinct()->count($column);
+                    abort_unless($visible === count($ids), 422);
+                }
+                if (!empty($data['part_size'])) {
+                    abort_if(!empty($data['mail']) || !empty($data['password']) || $data['frequency'] !== 'once', 422);
+                    ReportTasks::split($layout, $source, (int)$data['id'], $revision, $ids, $parameters, (int)$data['part_size']);
+                    return response()->json(['tasks' => ReportTasks::listing((int)$data['id'])]);
+                }
                 $due = isset($data['due']) ? \Carbon\CarbonImmutable::parse($data['due']) : \Carbon\CarbonImmutable::now();
                 ReportTasks::create((int)$data['id'], $revision, $ids, $data['frequency'], $due, (bool)($data['mail'] ?? false), $parameters);
-                return response()->json(['tasks' => ReportTasks::listing()]);
+                return response()->json(['tasks' => ReportTasks::listing((int)($data['id'] ?? 0))]);
             }
             $rows = (new ReportData($source))->load($layout, $ids, [(int)($data['id'] ?? 0)]);
             $printer = new Printer($layout);

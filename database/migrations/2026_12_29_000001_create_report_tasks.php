@@ -19,6 +19,9 @@ return new class () extends Migration {
             $table->string('state', 16);
             $table->dateTime('due_at');
             $table->longText('selection');
+            $table->uuid('batch_id')->nullable()->index();
+            $table->unsignedInteger('part')->nullable();
+            $table->unsignedInteger('parts')->nullable();
             $table->boolean('mail')->default(false);
             $table->uuid('artifact')->nullable();
             $table->string('snapshot', 64)->nullable();
