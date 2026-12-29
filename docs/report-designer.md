@@ -16,3 +16,5 @@ ReportEvents schedules jobs on saves and workflow actions. ReportTasks rechecks 
 For a new component, update Layout types and allowed properties, Printer, TypeScript controls and migration mapping, Japanese and English resources, and positive and denied-access tests. For a function, update Formula arity, evaluation and ReportFormulaTest. Commit the generated JavaScript with the source.
 
 Limits include 12 path steps, 5 subreport levels, 250 components, a 1 MiB definition and 100 PDF pages. Before increasing limits, measure row expansion, independent child totals, long text, permission changes, retries and concurrent memory. See the [browser test instructions](../tests/Browser/report/README.md).
+
+The twelve operation settings inherit the feature and role restrictions. The bindings column on report_revisions retains labels and references for author-assisted recovery only. It never authorizes output. Split tasks use batch_id, part and parts on report_tasks. Downloads recheck the owner, published revision and underlying data.
