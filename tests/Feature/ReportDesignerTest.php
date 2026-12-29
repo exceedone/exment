@@ -96,6 +96,47 @@ class ReportDesignerTest extends FeatureTestBase
         $this->postJson($this->url, ['action' => 'print', 'ids' => [1]] + $key)->assertStatus(422);
     }
 
+    public function testDeletedFieldCanOnlyBeRepairedByItsAuthor(): void
+    {
+        $payload = ['table' => $this->table, 'name' => 'Repair', 'definition' => $this->layout(),
+            'bindings' => [['table' => $this->table, 'key' => 'id', 'title' => 'Record number']]];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $key = ['id' => $id, 'table' => $this->table, 'revision' => 1];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $broken = $payload['definition'];
+        $broken['items'][0]['field'] = 'c99999999';
+        $version = DB::table('report_revisions')->where('report_id', $id);
+        $version->update(['definition' => json_encode($broken, JSON_THROW_ON_ERROR)]);
+        $this->postJson($this->url, ['action' => 'open'] + $key)->assertOk()->assertJsonPath('repair.bindings.0.title', 'Record number');
+        foreach (['print', 'publish'] as $action) {
+            $this->postJson($this->url, ['action' => $action] + $key)->assertStatus(422);
+        }
+        $version->update(['user_id' => 99999999]);
+        $this->postJson($this->url, ['action' => 'open'] + $key)->assertStatus(422);
+        $this->postJson($this->url, ['action' => 'save'] + $key + $payload)->assertOk();
+        $this->postJson($this->url, ['action' => 'open', 'revision' => 2] + $key)->assertOk()->assertJsonPath('definition.items.0.field', 'id');
+    }
+
+    public function testSubreportSiblingsShareSpaceAndMoveFollowingFields(): void
+    {
+        $source = new DataSource();
+        $d = $this->layout();
+        $child = new Layout($d, $source);
+        $sub = ['band' => 'detail', 'type' => 'subreport', 'w' => 95, 'h' => 20, 'report' => 1, 'keys' => [['id', 'id']]];
+        $d['items'][] = ['id' => 'f3', 'x' => 0, 'y' => 15] + $sub;
+        $d['items'][] = ['id' => 'f4', 'x' => 95, 'y' => 15] + $sub;
+        $d['items'][] = ['id' => 'f5', 'x' => 0, 'y' => 40] + $sub;
+        $d['items'][] = ['id' => 'f6', 'y' => 70] + $d['items'][0];
+        $lines = [['id' => 1], ['id' => 2]];
+        $row = ['id' => 1, '_sub' => ['f3' => [$child, $lines], 'f4' => [$child, $lines], 'f5' => [$child, $lines]]];
+        $pdf = (new Printer(new Layout($d, $source)))->render([$row]);
+        $this->assertSame(2, $pdf->pages);
+        unset($row['_sub']['f5']);
+        $this->assertSame(1, (new Printer(new Layout($d, $source)))->render([$row])->pages);
+        $row['_sub']['f3'][1] = array_fill(0, 12, ['id' => 1]);
+        $this->assertGreaterThanOrEqual(3, (new Printer(new Layout($d, $source)))->render([$row])->pages);
+    }
+
     public function testFeatureCanBeTurnedOff(): void
     {
         Features::save([Reports::FEATURE => ['enabled' => false]]);
@@ -103,6 +144,124 @@ class ReportDesignerTest extends FeatureTestBase
         $this->assertContains($this->get($this->url)->getStatusCode(), [403, 404]);
         $response = $this->postJson($this->url, ['action' => 'preview', 'definition' => $this->layout(), 'table' => $this->table]);
         $this->assertContains($response->getStatusCode(), [403, 404]);
+    }
+
+    public function testOperationGatesAlsoApplyToDirectRequests(): void
+    {
+        $payload = ['table' => $this->table, 'name' => 'Restricted', 'definition' => $this->layout()];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $key = ['id' => $id, 'revision' => 1, 'table' => $this->table];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        foreach (Reports::OPERATIONS as $op) {
+            $feature = Reports::FEATURE.'_'.$op;
+            Features::save([$feature => ['enabled' => false]]);
+            $action = match ($op) {
+                'source','view' => 'open',
+                'edit','create' => 'save',
+                'batch' => 'zip',
+                default => $op,
+            };
+            $request = ['action' => $action, 'frequency' => 'once', 'ids' => [1]] + $payload;
+            $this->postJson($this->url, $op === 'create' ? $request : $request + $key)->assertForbidden();
+            Features::save([$feature => ['enabled' => true]]);
+        }
+        $this->postJson($this->url, ['action' => 'schedule', 'frequency' => 'once', 'ids' => [1]] + $key)->assertOk();
+        Features::save(['report_designer_print' => ['enabled' => false]]);
+        $this->assertFalse(ReportTasks::run());
+        $this->assertDatabaseHas('report_tasks', ['report_id' => $id, 'state' => 'failed']);
+    }
+
+    public function testRoleGroupsRestrictOperationsIndependently(): void
+    {
+        $this->switchToLimitedUser();
+        $groups = Features::roleGroupIds(\Exment::user());
+        $this->assertNotEmpty($groups);
+        Features::save(['report_designer_batch' => ['enabled' => true, 'role_groups' => []]]);
+        $this->assertFalse(Reports::allows('batch'));
+        $this->assertTrue(Reports::allows('print'));
+        Features::save(['report_designer_batch' => ['enabled' => true, 'role_groups' => $groups]]);
+        $this->assertTrue(Reports::allows('batch'));
+    }
+
+    public function testSplitOutputAndIndependentMargins(): void
+    {
+        $definition = $this->layout();
+        $definition['margins'] = ['left' => 5, 'right' => 12, 'top' => 8, 'bottom' => 15];
+        $payload = ['table' => $this->table, 'name' => 'Parts', 'definition' => $definition];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $key = ['id' => $id, 'revision' => 1, 'table' => $this->table];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $queue = ['action' => 'schedule', 'frequency' => 'once', 'part_size' => 2] + $key;
+        $this->postJson($this->url, ['ids' => [1, 99999999]] + $queue)->assertStatus(422);
+        $this->assertDatabaseMissing('report_tasks', ['report_id' => $id]);
+        $this->postJson($this->url, ['part_size' => 0] + $queue)->assertStatus(422);
+        $this->postJson($this->url, ['mail' => true] + $queue)->assertStatus(422);
+        $tasks = $this->postJson($this->url, ['ids' => [4, 3, 2, 1]] + $queue)->assertOk()->json('tasks');
+        $this->assertCount(2, $tasks);
+        $this->assertSame([2, 1], array_column($tasks, 'part'));
+        $this->postJson($this->url, $queue)->assertStatus(409);
+        try {
+            $this->assertTrue(ReportTasks::run());
+            foreach ($tasks as $task) {
+                $this->assertStringStartsWith('%PDF-', ReportTasks::download($task['id']));
+            }
+            $next = $this->postJson($this->url, $queue)->assertOk()->json('tasks.0');
+            $this->assertGreaterThan(1, $next['parts']);
+            $this->postJson($this->url, ['action' => 'stopBatch', 'task' => $next['id']] + $key)->assertOk();
+            $this->assertDatabaseMissing('report_tasks', ['batch_id' => $next['batch_id'], 'state' => 'waiting']);
+        } finally {
+            $this->travel(25)->hours();
+            ReportTasks::run();
+            $this->travelBack();
+        }
+    }
+
+    public function testScheduledMailOnlyAttachesTheOwnersPdf(): void
+    {
+        config(['mail.from.address' => 'sender@example.invalid', 'mail.default' => 'array', 'mail.mailers.array' => ['transport' => 'array']]);
+        $mailer = \Illuminate\Support\Facades\Mail::mailer('array');
+        $transport = $mailer->getSymfonyTransport();
+        $this->assertInstanceOf(\Illuminate\Mail\Transport\ArrayTransport::class, $transport);
+        $transport->flush();
+        $owner = \Exment::user()->email;
+        $payload = ['table' => $this->table, 'name' => 'Delivery', 'definition' => $this->layout()];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $key = ['id' => $id, 'revision' => 1, 'table' => $this->table];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $task = $this->postJson($this->url, ['action' => 'schedule', 'frequency' => 'once', 'ids' => [1], 'mail' => true, 'to' => 'ignored@example.invalid'] + $key)->assertOk()->json('tasks.0.id');
+        try {
+            $this->assertTrue(ReportTasks::run());
+            $this->assertCount(1, $transport->messages());
+            $message = $transport->messages()->first()->getOriginalMessage();
+            $this->assertInstanceOf(\Symfony\Component\Mime\Email::class, $message);
+            $this->assertCount(1, $message->getTo());
+            $this->assertSame($owner, $message->getTo()[0]->getAddress());
+            $this->assertCount(1, $message->getAttachments());
+            $this->assertSame(ReportTasks::download($task), $message->getAttachments()[0]->getBody());
+        } finally {
+            $transport->flush();
+            $this->travel(25)->hours();
+            ReportTasks::run();
+            $this->travelBack();
+        }
+    }
+
+    public function testRestrictedUserCanPrintOnlyVisibleRowsOfAPublishedRevision(): void
+    {
+        $payload = ['table' => $this->table, 'name' => 'Visible', 'definition' => $this->layout()];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $key = ['id' => $id, 'revision' => 1, 'table' => $this->table];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $this->postJson($this->url, ['action' => 'save', 'name' => 'Draft'] + $key + $payload)->assertOk();
+        $this->switchToLimitedUser();
+        $reports = collect(Reports::listing(new DataSource()))->pluck('name', 'id');
+        $this->assertSame('Visible', $reports->get($id));
+        $this->postJson($this->url, ['action' => 'open'] + $key)->assertForbidden();
+        $this->postJson($this->url, ['action' => 'print', 'ids' => [3]] + $key)->assertOk();
+        foreach (['print', 'zip', 'schedule'] as $action) {
+            $this->postJson($this->url, ['action' => $action, 'ids' => [1, 3], 'frequency' => 'once'] + $key)->assertStatus(422);
+        }
+        $this->assertDatabaseMissing('report_tasks', ['report_id' => $id]);
     }
 
     public function testScheduledFilesArePrivateAndExpire(): void

@@ -71,7 +71,8 @@ const assert = require('node:assert/strict');
 
         const zip = await submit('zip');
         assert.equal((await zip.body()).toString('ascii', 0, 2), 'PK');
-        await act('copy').click();
+        await submit('copy');
+        await page.waitForFunction(() => document.querySelector('#rd [data-key="name"]').value.includes(' · '));
         await field('name').fill('複製テスト');
         await submit('save');
         await submit('delete');
@@ -133,6 +134,39 @@ const assert = require('node:assert/strict');
         await field('open').selectOption(String(child));
         await page.waitForSelector('.rd-item');
         await submit('delete');
+        if (process.env.REPORT_DECODER) {
+            await page.goto('report_designer?table=' + parentTable + '&ids=1');
+            await page.waitForSelector('.rd-sheet');
+            const codes = {
+                C128: 'S-001',
+                C39: 'A01',
+                CODABAR: '12345',
+                EAN8: '1234567',
+                EAN13: '490123456789',
+                I25: '123456',
+                'ITF-14': '1490123456789',
+                'GS1-128': '0109506000134352',
+                DATAMATRIX: 'S-001',
+                PDF417: 'S-001',
+                'QRCODE,H': 'S-001',
+            };
+            const design = {
+                version: 1, table: +parentTable, width: 210, height: 297, margin: 10,
+                heights: { detail: 270 },
+                items: Object.entries(codes).map(([code, text], i) => ({
+                    id: 'f' + i, type: 'barcode', band: 'detail', code, text,
+                    x: 0, y: i * 24, w: i === 8 || i === 10 ? 21 : 110, h: 21,
+                })),
+            };
+            await loc('input[type=file]').setInputFiles({
+                name: 'codes.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(design)),
+            });
+            await page.waitForSelector('.rd-item');
+            await field('ids').fill('1');
+            const input = await (await submit('preview')).body();
+            require('node:child_process').execFileSync(process.env.REPORT_DECODER, [require('node:path').join(__dirname, 'decode.py')], { input });
+            console.log('11 symbols decoded');
+        }
         assert.deepEqual(errors, []);
         console.log('subreport', child, parent);
     } finally {
