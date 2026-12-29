@@ -38,6 +38,7 @@
 @media(max-width:940px){#rd .rd-shell{grid-template-columns:175px minmax(200px,1fr);height:auto}#rd .rd-panel,#rd .rd-stage{height:65vh}#rd .rd-shell>.rd-panel:last-child{grid-column:1/-1;height:auto;max-height:55vh}}
 </style>
 <div id="rd">
+    <div class="rd-notice">{{ $config['messages']['document_hint'] }}</div>
     <div class="rd-bar" id="rd-files"></div>
     <div class="rd-bar" id="rd-tools"></div>
     <div id="rd-status" role="status" class="rd-notice">{{ $config['messages']['help'] }}</div>

@@ -50,7 +50,7 @@ final class ReportEvents
                 })->where('d.custom_table_id', $table->id)->whereIn('r.output_event', $events)
                 ->get(['d.id', 'd.published']);
             foreach ($reports as $report) {
-                ReportTasks::create((int)$report->id, (int)$report->published, [(int)$record->id], 'once', CarbonImmutable::now(), false);
+                ReportTasks::create((int)$report->id, (int)$report->published, [(int)$record->id], 'once', CarbonImmutable::now(), false, automatic: true);
             }
         } catch (\Throwable $e) {
             \Log::warning('Report scheduling failed', ['type' => get_class($e)]);

@@ -2,16 +2,20 @@
 
 namespace Exceedone\Exment\Tests\Feature;
 
+use Carbon\CarbonImmutable;
 use Exceedone\Exment\Enums\RoleType;
 use Exceedone\Exment\Model\CustomTable;
+use Exceedone\Exment\Model\GuestProfile;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\RoleGroupPermission;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\AccountGate;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Report\DataSource;
 use Exceedone\Exment\Services\Report\Formula;
 use Exceedone\Exment\Services\Report\Layout;
 use Exceedone\Exment\Services\Report\Printer;
+use Exceedone\Exment\Services\Report\ReportData;
 use Exceedone\Exment\Services\Report\Reports;
 use Exceedone\Exment\Services\Report\ReportTasks;
 use Exceedone\Exment\Tests\DatabaseTransactions;
@@ -58,7 +62,7 @@ class ReportDesignerTest extends FeatureTestBase
 
     public function testDraftAndPublicationAreSeparate(): void
     {
-        $this->get($this->url)->assertOk()->assertSee('rd-stage');
+        $this->get($this->url)->assertOk()->assertSee('rd-stage')->assertSee(trans('exment::report.document_hint'));
         $payload = ['table' => $this->table, 'name' => 'First', 'definition' => $this->layout()];
         $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
         $key = ['id' => $id, 'table' => $this->table, 'revision' => 1];
@@ -328,6 +332,124 @@ class ReportDesignerTest extends FeatureTestBase
             $this->postJson($this->url, ['action' => $action, 'ids' => [1, 3], 'frequency' => 'once'] + $key)->assertStatus(422);
         }
         $this->assertDatabaseMissing('report_tasks', ['report_id' => $id]);
+    }
+
+    private function publishedReport(string $event = ''): int
+    {
+        $definition = $this->layout();
+        if ($event !== '') {
+            $definition['event'] = $event;
+        }
+        $payload = ['table' => $this->table, 'name' => 'Review', 'definition' => $definition];
+        $id = $this->postJson($this->url, ['action' => 'save'] + $payload)->assertOk()->json('id');
+        $this->postJson($this->url, ['action' => 'publish', 'id' => $id, 'revision' => 1, 'table' => $this->table])->assertOk();
+        return (int)$id;
+    }
+
+    public function testLargeSelectionsAndChildReportsKeepBindingsSmall(): void
+    {
+        $report = $this->publishedReport();
+        $table = getDBTableName(CustomTable::getEloquent('parent_table'));
+        $start = (int)DB::table($table)->max('id');
+        for ($i = 0; $i < 20; $i++) {
+            $batch = [];
+            for ($j = 0; $j < 100; $j++) {
+                $batch[] = ['suuid' => bin2hex(random_bytes(10)), 'value' => '{}'];
+            }
+            DB::table($table)->insert($batch);
+        }
+        $ids = array_values(DB::table($table)->where('id', '>', $start)->orderByDesc('id')->pluck('id')->map(static fn ($id) => (int)$id)->all());
+        $this->assertCount(2000, $ids);
+        $source = new DataSource();
+        $layout = $this->layout();
+        $layout['items'][0] = ['id' => 'f1', 'band' => 'detail', 'type' => 'subreport', 'x' => 0, 'y' => 0,
+            'w' => 180, 'h' => 100, 'report' => $report, 'keys' => [['id', 'id']]];
+        DB::enableQueryLog();
+        try {
+            $rows = (new ReportData($source))->load(new Layout($layout, $source), $ids);
+            $this->assertSame($ids, array_map(static fn ($row) => (int)$row['_sub']['f1'][1][0]['id'], $rows));
+            $matched = $source->withMatches(['m1' => ['name' => 'Related', 'from' => $this->table, 'to' => $this->table,
+                'mode' => 'all', 'keys' => [['id', 'id']]]]);
+            $rows = $matched->rows($this->table, $ids, ['id', 'm1.id'], 'm1');
+            $this->assertSame($ids, array_map('intval', array_column($rows, 'm1.id')));
+            $this->postJson($this->url, ['action' => 'schedule', 'frequency' => 'once', 'ids' => $ids,
+                'id' => $report, 'revision' => 1, 'table' => $this->table])->assertOk();
+            $bindings = array_map(static fn ($query) => count($query['bindings']), DB::getQueryLog());
+            $this->assertNotEmpty($bindings);
+            $this->assertSame([], array_filter($bindings, static fn ($count) => $count >= 1000));
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+    }
+
+    public function testMonthlyJobsRestoreTheRequestedDayAfterFebruary(): void
+    {
+        $report = $this->publishedReport();
+        foreach ([2027 => 28, 2028 => 29] as $year => $last) {
+            $start = CarbonImmutable::create($year, 1, 31, 9, 15);
+            $this->travelTo($start);
+            $job = ReportTasks::create($report, 1, [1], 'monthly', $start, false);
+            try {
+                foreach (["02-{$last}", '03-31', '04-30', '05-31'] as $date) {
+                    $this->assertTrue(ReportTasks::run());
+                    $next = "{$year}-{$date} 09:15:00";
+                    $this->assertDatabaseHas('report_tasks', ['id' => $job, 'state' => 'waiting', 'due_at' => $next]);
+                    $this->travelTo(CarbonImmutable::parse($next));
+                }
+            } finally {
+                ReportTasks::update($job, 'cancel');
+                ReportTasks::run();
+                $this->travelBack();
+            }
+        }
+    }
+
+    public function testSuspensionAndExpiredGuestCancelReservationsBeforeOutput(): void
+    {
+        $report = $this->publishedReport();
+        Features::save(['guest' => ['enabled' => true]]);
+        $owner = \Exment::user();
+        foreach (['suspended', 'expired'] as $reason) {
+            $job = ReportTasks::create($report, 1, [1], 'daily', CarbonImmutable::now(), true);
+            $later = ReportTasks::create($report, 1, [1], 'once', CarbonImmutable::now()->addDay(), false);
+            if ($reason === 'suspended') {
+                DB::table('login_users')->where('id', $owner->id)->update(['suspended_at' => now()]);
+            } else {
+                DB::table('login_users')->where('id', $owner->id)->update(['suspended_at' => null, 'user_type' => 'guest']);
+                $profile = GuestProfile::query()->create(['login_user_id' => $owner->id, 'base_user_id' => $owner->base_user_id,
+                    'expires_at' => now()->addDay(), 'company' => 'Example Co.']);
+                System::clearRequestSession();
+                $this->assertTrue(AccountGate::mayEnter($owner->fresh()));
+                $profile->update(['expires_at' => now()->subMinute()]);
+            }
+            $this->assertTrue(ReportTasks::run());
+            foreach ([$job, $later] as $id) {
+                $this->assertDatabaseHas('report_tasks', ['id' => $id, 'state' => 'cancelled', 'artifact' => null]);
+            }
+            $this->assertDatabaseMissing('report_outputs', ['report_id' => $report]);
+        }
+    }
+
+    public function testQueueLimitIsVisibleAndRetryRequiresCapacity(): void
+    {
+        $report = $this->publishedReport('saved');
+        $key = ['id' => $report, 'table' => $this->table, 'revision' => 1];
+        for ($i = 0; $i < 25; $i++) {
+            $job = ReportTasks::create($report, 1, [1], 'once', CarbonImmutable::now()->addDay(), false);
+        }
+        $this->postJson($this->url, ['action' => 'schedule', 'frequency' => 'once', 'ids' => [1]] + $key)->assertStatus(429);
+        $record = CustomTable::getEloquent('parent_table')->getValueQuery()->findOrFail(1);
+        $record->updated_at = now()->addMinute();
+        $record->save();
+        $notice = $this->postJson($this->url, ['action' => 'tasks'] + $key)->assertOk()
+            ->assertJsonPath('tasks.0.state', 'queue_full')->json('tasks.0.id');
+        $retry = ['action' => 'retry', 'task' => $notice] + $key;
+        $this->postJson($this->url, $retry)->assertStatus(429);
+        ReportTasks::update($job, 'cancel');
+        $this->postJson($this->url, $retry)->assertOk()->assertJsonPath('tasks.0.state', 'waiting');
+        $this->switchToLimitedUser();
+        $this->assertSame([], ReportTasks::listing($report));
     }
 
     public function testScheduledFilesArePrivateAndExpire(): void

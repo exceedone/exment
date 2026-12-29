@@ -2,6 +2,8 @@
 
 return [
     'title' => 'Diseñador de informes',
+    'document_hint' => 'Use el diseño de documentos existente si necesita numeración o una copia de cada emisión. También permite sumar importes de facturas por tipo impositivo.',
+    'queue_full' => 'Se alcanzó el límite de 25 tareas. No se programó la exportación. Vuelva a intentarlo cuando haya espacio.',
     'description' => 'Distribuya los datos en la página e imprima informes PDF.',
     'new' => 'Nuevo',
     'save' => 'Guardar borrador',

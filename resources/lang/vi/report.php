@@ -2,6 +2,8 @@
 
 return [
     'title' => 'Thiết kế báo cáo',
+    'document_hint' => 'Dùng bố cục tài liệu hiện có nếu cần đánh số hoặc lưu bản sao khi phát hành. Bố cục này cũng tính tổng hóa đơn theo từng mức thuế suất.',
+    'queue_full' => 'Đã đạt giới hạn 25 tác vụ nên không thể lên lịch xuất. Hãy thử lại khi có chỗ trống.',
     'description' => 'Bố trí dữ liệu trên trang và in báo cáo PDF.',
     'new' => 'Tạo mới',
     'save' => 'Lưu bản nháp',

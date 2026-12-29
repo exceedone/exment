@@ -34,7 +34,7 @@ class ReportDesignerController extends AdminControllerBase
     private function views(DataSource $source): array
     {
         $result = [];
-        foreach (CustomView::query()->whereIn('custom_table_id', array_keys($source->schema))
+        foreach (CustomView::query()->whereIntegerInRaw('custom_table_id', array_keys($source->schema))
             ->whereIn('view_kind_type', [ViewKindType::DEFAULT, ViewKindType::ALLDATA])->get() as $view) {
             $result[$view->custom_table_id][$view->id] = $view->view_view_name;
         }
@@ -181,7 +181,7 @@ class ReportDesignerController extends AdminControllerBase
                 if ($ids) {
                     $base = $source->table($table);
                     $column = getDBTableName($base).'.id';
-                    $visible = $base->getValueQuery()->whereIn($column, $ids)->reorder()->distinct()->count($column);
+                    $visible = $base->getValueQuery()->whereIntegerInRaw($column, $ids)->reorder()->distinct()->count($column);
                     abort_unless($visible === count($ids), 422);
                 }
                 if (!empty($data['part_size'])) {

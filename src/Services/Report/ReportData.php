@@ -71,12 +71,22 @@ final class ReportData
             // A parent key does not confer access to the referenced record. An
             // inaccessible key and a missing key both produce an empty child.
             if ($childIds) {
-                $childIds = $this->source->table($child->definition['table'])->getValueQuery()->whereIn('id', array_values($childIds))->pluck('id')->map(static fn ($id) => (int)$id)->all();
+                $query = $this->source->table($child->definition['table'])->getValueQuery();
+                $visible = [];
+                foreach (array_chunk($childIds, DataSource::LIMIT) as $chunk) {
+                    foreach ((clone $query)->whereIntegerInRaw('id', $chunk)->pluck('id') as $id) {
+                        $visible[] = (int)$id;
+                    }
+                    if (count($visible) > DataSource::LIMIT) {
+                        throw new InvalidArgumentException();
+                    }
+                }
+                $childIds = $visible;
                 if (!$childIds) {
                     continue;
                 }
             }
-            $children = $this->load($child, array_values($childIds), [...$stack, $item['report']], $validate);
+            $children = $this->load($child, $childIds, [...$stack, $item['report']], $validate);
             $index = [];
             foreach ($child->filter($children) as $line) {
                 foreach ($this->keys($line, $right) as $key) {

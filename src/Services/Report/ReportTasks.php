@@ -8,6 +8,7 @@ use Exceedone\Exment\Model\CustomValueModelScope;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\AccountGate;
 use Exceedone\Exment\Services\Features;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -26,22 +27,34 @@ final class ReportTasks
      * @param list<int> $ids
      * @param array<int,string> $parameters
      */
-    public static function create(int $report, int $revision, array $ids, string $frequency, CarbonImmutable $due, bool $mail, array $parameters = []): int
+    public static function create(int $report, int $revision, array $ids, string $frequency, CarbonImmutable $due, bool $mail, array $parameters = [], bool $automatic = false): int
     {
         if (!in_array($frequency, self::FREQUENCIES, true) || count($ids) > DataSource::LIMIT) {
             throw new \InvalidArgumentException();
         }
         Reports::authorizeOutput(count($ids) !== 1, true);
         $user = \Exment::user()->getUserId();
-        abort_if(DB::table('report_tasks')->where('user_id', $user)->whereNull('batch_id')->whereIn('state', ['waiting', 'running'])->count() >= 25, 429);
         if ($frequency === 'monthEnd') {
             $due = $due->lastOfMonth()->setTimeFrom($due);
         }
-        return DB::table('report_tasks')->insertGetId([
-            'user_id' => $user, 'report_id' => $report, 'revision' => $revision,
-            'state' => 'waiting', 'frequency' => $frequency, 'due_at' => $due, 'mail' => $mail,
-            'selection' => Crypt::encryptString(json_encode([$ids, $parameters], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now(),
-        ]);
+        return DB::transaction(static function () use ($user, $report, $revision, $ids, $frequency, $due, $mail, $parameters, $automatic) {
+            $full = self::queueFull($user);
+            abort_if($full && !$automatic, 429);
+            return DB::table('report_tasks')->insertGetId([
+                'user_id' => $user, 'report_id' => $report, 'revision' => $revision,
+                'state' => $full ? 'queue_full' : 'waiting', 'frequency' => $frequency, 'due_at' => $due, 'mail' => $mail,
+                'selection' => Crypt::encryptString(json_encode([$ids, $parameters, $due->day], JSON_THROW_ON_ERROR)),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+    }
+
+    private static function queueFull(int $user): bool
+    {
+        // Serialize new reservations and retries for the same owner.
+        LoginUser::query()->where('base_user_id', $user)->orderBy('id')->lockForUpdate()->firstOrFail();
+        return DB::table('report_tasks')->where('user_id', $user)->whereNull('batch_id')
+            ->whereIn('state', ['waiting', 'running'])->count() >= 25;
     }
 
     /**
@@ -87,11 +100,14 @@ final class ReportTasks
         });
     }
 
-    public static function next(string $frequency, CarbonImmutable $due): ?CarbonImmutable
+    public static function next(string $frequency, CarbonImmutable $due, ?int $day = null): ?CarbonImmutable
     {
+        if ($frequency === 'monthly') {
+            $next = $due->addMonthNoOverflow();
+            return $next->day(min($day ?? $due->day, $next->daysInMonth));
+        }
         return match ($frequency) {
             'once' => null, 'daily' => $due->addDay(),'weekly' => $due->addWeek(),
-            'monthly' => $due->addMonthNoOverflow(),
             'monthEnd' => $due->addMonthNoOverflow()->lastOfMonth()->setTimeFrom($due),
             default => throw new \InvalidArgumentException(),
         };
@@ -131,8 +147,13 @@ final class ReportTasks
             return;
         }
         if ($action === 'retry') {
-            abort_unless($task->state === 'failed', 409);
-            $values = ['state' => 'waiting', 'due_at' => now()];
+            abort_unless(in_array($task->state, ['failed', 'queue_full'], true), 409);
+            DB::transaction(static function () use ($task) {
+                abort_if(!$task->batch_id && self::queueFull((int)$task->user_id), 429);
+                abort_unless(DB::table('report_tasks')->where('id', $task->id)->where('state', $task->state)
+                    ->update(['state' => 'waiting', 'updated_at' => now()]) === 1, 409);
+            });
+            return;
         } else {
             $values = ['state' => 'cancelled', 'expires_at' => now()];
         }
@@ -152,7 +173,7 @@ final class ReportTasks
         return storage_path('app/private/report_tasks/'.$id);
     }
 
-    /** @return array{Layout,list<array<string,mixed>>,string} */
+    /** @return array{Layout,list<array<string,mixed>>,string,?int} */
     private static function load(stdClass $task): array
     {
         $report = DB::table('report_designs')->where('id', $task->report_id)->where('published', $task->revision)->firstOrFail();
@@ -161,12 +182,14 @@ final class ReportTasks
         $version = Reports::revision($report, (int)$task->revision);
         $layout = new Layout(json_decode($version->definition, true, 32, JSON_THROW_ON_ERROR), $source);
         abort_unless($layout->definition['table'] === (int)$report->custom_table_id, 403);
-        [$ids, $parameters] = json_decode(Crypt::decryptString($task->selection), true, 4, JSON_THROW_ON_ERROR);
+        // Older selections and split jobs only store IDs and parameters.
+        $selection = json_decode(Crypt::decryptString($task->selection), true, 4, JSON_THROW_ON_ERROR);
+        [$ids, $parameters] = $selection;
         Reports::authorizeOutput(!empty($task->batch_id) || count($ids) !== 1, true);
         $layout = $layout->bind($parameters, $source);
         $rows = (new ReportData($source))->load($layout, $ids, [(int)$report->id]);
         // Refuse an old file if permissions, data or a nested layout changed since it was made.
-        return [$layout, $rows, hash('sha256', json_encode([$layout->definition, $layout->bands, $rows], JSON_THROW_ON_ERROR))];
+        return [$layout, $rows, hash('sha256', json_encode([$layout->definition, $layout->bands, $rows], JSON_THROW_ON_ERROR)), $selection[2] ?? null];
     }
 
     public static function download(int $id): string
@@ -211,9 +234,20 @@ final class ReportTasks
         return $ok;
     }
 
+    private static function cancelReservations(stdClass $task): void
+    {
+        DB::table('report_tasks')->where('user_id', $task->user_id)->whereIn('state', ['waiting', 'running'])
+            ->update(['state' => 'cancelled', 'expires_at' => now(), 'updated_at' => now()]);
+    }
+
     private static function execute(stdClass $task): void
     {
-        $login = LoginUser::query()->where('base_user_id', $task->user_id)->firstOrFail();
+        System::clearRequestSession();
+        $login = LoginUser::query()->where('base_user_id', $task->user_id)->first();
+        if (!$login) {
+            self::cancelReservations($task);
+            return;
+        }
         abort_unless(getModelName(SystemTableName::USER)::withoutGlobalScope(CustomValueModelScope::class)->whereKey($task->user_id)->exists(), 403);
         $key = Define::AUTHENTICATE_KEY_WEB;
         $guard = \Auth::guard($key);
@@ -227,7 +261,11 @@ final class ReportTasks
             $guard->setUser($login);
             System::clearRequestSession();
             Features::reset();
-            [$layout,$rows,$snapshot] = self::load($task);
+            if (!AccountGate::mayEnter($login)) {
+                self::cancelReservations($task);
+                return;
+            }
+            [$layout,$rows,$snapshot,$day] = self::load($task);
             if ($task->batch_id && !$layout->filter($rows)) {
                 DB::table('report_tasks')->where('id', $task->id)->where('state', 'running')->update(['state' => 'empty', 'updated_at' => now()]);
                 return;
@@ -240,12 +278,15 @@ final class ReportTasks
             if (file_put_contents($path, $encrypted, LOCK_EX) !== strlen($encrypted)) {
                 throw new RuntimeException();
             }
-            DB::transaction(static function () use ($task, $file, $snapshot, $pdf, $login) {
+            DB::transaction(static function () use ($task, $file, $snapshot, $pdf, $login, $day) {
                 $current = DB::table('report_tasks')->where('id', $task->id)->lockForUpdate()->firstOrFail();
                 abort_unless($current->state === 'running', 409);
-                $next = self::next($task->frequency, CarbonImmutable::parse($task->due_at));
+                abort_unless(AccountGate::mayEnter($login->fresh() ?? throw new RuntimeException()), 403);
+                $due = CarbonImmutable::parse($task->due_at);
+                $day ??= $due->day;
+                $next = self::next($task->frequency, $due, $day);
                 while ($next && $next->isPast()) {
-                    $next = self::next($task->frequency, $next);
+                    $next = self::next($task->frequency, $next, $day);
                 }
                 DB::table('report_tasks')->where('id', $task->id)->update([
                     'state' => $next ? 'waiting' : 'done', 'due_at' => $next ?? $task->due_at, 'snapshot' => $snapshot,

@@ -2,6 +2,8 @@
 
 return [
     'title' => 'Berichtsdesigner',
+    'document_hint' => 'Verwenden Sie das bisherige Dokumentlayout für nummerierte Dokumente oder Ausgabekopien. Es summiert Rechnungsbeträge auch nach Steuersatz.',
+    'queue_full' => 'Das Limit von 25 Aufträgen ist erreicht. Die Ausgabe wurde nicht eingeplant. Versuchen Sie es später erneut.',
     'description' => 'Daten auf Papier anordnen und als PDF drucken.',
     'new' => 'Neu',
     'save' => 'Entwurf speichern',

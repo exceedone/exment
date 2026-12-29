@@ -35,7 +35,7 @@ final class RecordFields
         if ($type === ColumnType::FILE || $type === ColumnType::IMAGE) {
             $files = File::query()->where('file_type', FileType::CUSTOM_VALUE_COLUMN)
                 ->where('parent_type', $table->table_name)->where('custom_column_id', $column->id)
-                ->whereIn('parent_id', array_keys($rows))->orderBy('uuid')->limit(DataSource::LIMIT + 1)->get();
+                ->whereIntegerInRaw('parent_id', array_keys($rows))->orderBy('uuid')->limit(DataSource::LIMIT + 1)->get();
             if ($files->count() > DataSource::LIMIT) {
                 throw new InvalidArgumentException();
             }
@@ -55,7 +55,7 @@ final class RecordFields
         }
         if (in_array($key, ['workflow_status', 'approver', 'approved_at'], true)) {
             $history = WorkflowValue::query()->where('morph_type', $table->table_name)
-                ->where('latest_flg', true)->whereIn('morph_id', array_keys($rows))->get();
+                ->where('latest_flg', true)->whereIntegerInRaw('morph_id', array_keys($rows))->get();
             foreach ($history as $entry) {
                 $id = (int)$entry->morph_id;
                 if ($key === 'workflow_status') {
@@ -85,7 +85,7 @@ final class RecordFields
             throw new InvalidArgumentException();
         }
         $labels = [];
-        foreach ($target->getValueQuery()->whereIn('id', $keys)->get() as $record) {
+        foreach ($target->getValueQuery()->whereIntegerInRaw('id', $keys)->get() as $record) {
             if ($record instanceof \Exceedone\Exment\Model\CustomValue && $record->enableAccess() === true) {
                 $labels[$record->id] = $record->getLabel();
             }

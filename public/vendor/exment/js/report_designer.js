@@ -578,6 +578,8 @@ var Exment;
                     body: JSON.stringify(payload),
                 });
                 if (!response.ok) {
+                    if (response.status === 429 && ['schedule', 'retry'].includes(action))
+                        throw new Error(t.queue_full);
                     const error = await response.json().catch(() => ({}));
                     throw new Error(response.status === 409
                         ? t.conflict
@@ -1135,7 +1137,7 @@ var Exment;
                 el(container, 'p', label + ' · ' + t[task.state]);
                 if (task.artifact && task.state !== 'cancelled')
                     button(container, 'download', () => request('fetch', id, revision, d, +task.id));
-                if (task.state === 'failed')
+                if (['failed', 'queue_full'].includes(task.state))
                     button(container, 'retry', () => request('retry', id, revision, d, +task.id));
                 if (!['done', 'empty', 'cancelled'].includes(task.state))
                     button(container, 'cancel', () => request('cancel', id, revision, d, +task.id));

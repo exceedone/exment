@@ -159,7 +159,7 @@ final class DataSource
         $this->target($root, $detail);
         $query = $this->table($root)->getValueQuery();
         if ($ids) {
-            $query->whereIn('id', $ids);
+            $query->whereIntegerInRaw('id', $ids);
         }
         $records = $query->orderBy('id')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
         if (count($records) > self::LIMIT || ($ids && count($records) !== count($ids))) {
@@ -313,13 +313,18 @@ final class DataSource
                 }
             }
             $column = isset($this->columns[$to][$right]) ? $this->columns[$to][$right]->getQueryKey() : $right;
-            $query->whereIn($column, array_values(array_unique($keys)));
             if (in_array($link['mode'], ['latest', 'oldest'], true)) {
                 $query->orderBy('created_at', $link['mode'] === 'latest' ? 'desc' : 'asc');
             }
-            $rows = $query->orderBy('id', $link['mode'] === 'latest' ? 'desc' : 'asc')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
-            if (count($rows) > self::LIMIT) {
-                throw new InvalidArgumentException();
+            // Values can be text. Keep each statement small even with permission
+            // bindings. Identical keys share a chunk, so each tuple keeps its order.
+            $query->orderBy('id', $link['mode'] === 'latest' ? 'desc' : 'asc')->limit(self::LIMIT + 1);
+            $rows = [];
+            foreach (array_chunk(array_unique($keys), 500) as $chunk) {
+                $rows += (clone $query)->whereIn($column, $chunk)->get()->keyBy('id')->all();
+                if (count($rows) > self::LIMIT) {
+                    throw new InvalidArgumentException();
+                }
             }
             $index = [];
             foreach ($rows as $id => $item) {
@@ -343,7 +348,7 @@ final class DataSource
             }
         } elseif ($rel && (int)$rel->relation_type === RelationType::ONE_TO_MANY) {
             if ($down) {
-                $query->where('parent_type', $this->table($from)->table_name)->whereIn('parent_id', array_keys($parents));
+                $query->where('parent_type', $this->table($from)->table_name)->whereIntegerInRaw('parent_id', array_keys($parents));
                 $byParent = true;
             } else {
                 foreach ($parents as $id => $row) {
@@ -354,7 +359,7 @@ final class DataSource
             }
         } elseif ($rel) {
             [$left,$right] = $down ? ['parent_id', 'child_id'] : ['child_id', 'parent_id'];
-            $pairs = DB::table($rel->getRelationName())->whereIn($left, array_keys($parents))->orderBy('id')->limit(self::LIMIT + 1)->get();
+            $pairs = DB::table($rel->getRelationName())->whereIntegerInRaw($left, array_keys($parents))->orderBy('id')->limit(self::LIMIT + 1)->get();
             if ($pairs->count() > self::LIMIT) {
                 throw new InvalidArgumentException();
             }
@@ -367,7 +372,7 @@ final class DataSource
             if (count($keys) > self::LIMIT) {
                 throw new InvalidArgumentException();
             }
-            $query->whereIn('id', $keys);
+            $query->whereIntegerInRaw('id', $keys);
         }
         $rows = $query->orderBy('id')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
         if (count($rows) > self::LIMIT) {

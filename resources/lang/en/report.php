@@ -2,6 +2,8 @@
 
 return [
     'title' => 'Report designer',
+    'document_hint' => 'Use the existing document layout for numbered documents or when you need a copy of each issue. It also totals invoice amounts by tax rate.',
+    'queue_full' => 'The limit of 25 jobs has been reached. This export was not scheduled. Try again when a slot is available.',
     'description' => 'Arrange data on paper and print PDF reports.',
     'new' => 'New',
     'save' => 'Save draft',
