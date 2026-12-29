@@ -2183,7 +2183,7 @@ return [
          * which therefore must not go into "mask_columns".
          */
         'mask_columns_by_uri' => [
-            'report_designer' => ['definition', 'password', 'ids', 'name'],
+            'report_designer' => ['definition', 'password', 'ids', 'name', 'parameters'],
             // the answer of Google when the mailbox is connected (ISS02913): the code is a credential
             'mail_oauth_setting/*' => ['code', 'state'],
             // API client setting screens (admin/api_setting*). "id" IS the oauth

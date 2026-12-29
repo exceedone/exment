@@ -317,6 +317,23 @@ class CustomValueController extends AdminControllerTableBase
                     TableService::appendCreateAndDownloadButtonQRCode($tools, $this->custom_table);
                 });
             }
+            if ($request->boolean('_report_selection') && $grid instanceof Grid && !$modal && !$modalframe) {
+                abort_unless(\Exceedone\Exment\Services\Report\Reports::available($this->custom_table), 403);
+                abort_unless(in_array($this->custom_view->view_kind_type, [ViewKindType::DEFAULT, ViewKindType::ALLDATA]), 422);
+                abort_if($request->get('_scope_') === 'trashed', 422);
+                // Use the list's own search, filters and header sort, across all pages.
+                $grid->applyQuery();
+                $query = $grid->getFilter()->getModel()->getQueryBuilder();
+                $limit = \Exceedone\Exment\Services\Report\DataSource::LIMIT;
+                $ids = $query->limit($limit + 1)->pluck(getDBTableName($this->custom_table).'.id')->unique()->values()->all();
+                if (!$ids || count($ids) > $limit) {
+                    admin_error(trans('exment::report.title'), trans('exment::report.narrow'));
+                    return redirect()->to($request->fullUrlWithoutQuery(['_report_selection']));
+                }
+                $key = (string)\Illuminate\Support\Str::uuid();
+                $request->session()->flash('report_selection.'.$key, [$this->custom_table->id, implode(',', $ids)]);
+                return redirect()->to(admin_url('report_designer').'?table='.$this->custom_table->id.'&selection='.$key);
+            }
             if ($request->boolean('lazy_grid_rows') && $grid instanceof Grid) {
                 return response($grid->render());
             }

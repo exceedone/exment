@@ -25,6 +25,8 @@ return new class () extends Migration {
                 $table->unsignedInteger('user_id');
                 $table->string('name', 100);
                 $table->longText('definition');
+                $table->text('prompts')->nullable();
+                $table->string('output_event', 40)->nullable();
                 $table->timestamp('created_at');
                 $table->unique(['report_id', 'revision']);
             });

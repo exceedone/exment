@@ -525,6 +525,9 @@ class WorkflowAction extends ModelBase
             'workflow_action' => $this,
         ]);
 
+        if ($workflow_value instanceof WorkflowValue) {
+            \Exceedone\Exment\Services\Report\ReportEvents::enqueue($custom_value, $workflow_value);
+        }
         return $workflow_value;
     }
 

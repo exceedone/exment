@@ -115,6 +115,9 @@ final class Formula
 
     private static function compare(mixed $a, mixed $b): int
     {
+        if (is_array($a) || is_array($b)) {
+            throw new InvalidArgumentException();
+        }
         return is_numeric($a) && is_numeric($b) ? self::number($a)->compareTo(self::number($b)) : strcmp((string)$a, (string)$b);
     }
 
@@ -208,9 +211,11 @@ final class Formula
         }
         if ($op === 'COUNTIF' || $op === 'SUMIF') {
             $values = [];
+            $amounts = (array)$c;
+            $this->check($op !== 'SUMIF' || count((array)$a) === count($amounts));
             foreach ((array)$a as $i => $v) {
                 if (self::compare($v, $b) === 0) {
-                    $values[] = $op === 'COUNTIF' ? 1 : ($c[$i] ?? null);
+                    $values[] = $op === 'COUNTIF' ? 1 : ($amounts[$i] ?? null);
                 }
             }
             return self::aggregate('SUM', $values);
@@ -220,7 +225,12 @@ final class Formula
             if (!preg_match('/^\d{4}-\d{2}-\d{2}(?: \d\d:\d\d(?::\d\d)?)?$/D', (string)$s)) {
                 throw new InvalidArgumentException();
             }
-            return new DateTimeImmutable($s);
+            $date = new DateTimeImmutable($s);
+            $errors = DateTimeImmutable::getLastErrors();
+            if ($errors && ($errors['warning_count'] || $errors['error_count'])) {
+                throw new InvalidArgumentException();
+            }
+            return $date;
         };
         $text = (string)$a;
         if (in_array($op, ['POWER', 'ROUND', 'ROUNDUP', 'ROUNDDOWN'], true)) {
@@ -289,7 +299,7 @@ final class Formula
             if (!$values) {
                 return null;
             }
-            $total = $total->dividedBy(count($values),12,RoundingMode::HalfUp);
+            $total = $total->dividedBy(count($values), 12, RoundingMode::HalfUp);
         }
         return (string)$total->strippedOfTrailingZeros();
     }

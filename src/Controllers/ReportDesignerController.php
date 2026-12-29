@@ -45,9 +45,17 @@ class ReportDesignerController extends AdminControllerBase
     public function index(Request $request, Content $content): Content
     {
         $source = $this->source();
+        $ids = (string)$request->string('ids');
+        if ($request->has('selection')) {
+            $selection = (string)$request->string('selection');
+            abort_unless(\Illuminate\Support\Str::isUuid($selection), 422);
+            $selected = $request->session()->get('report_selection.'.$selection);
+            abort_unless($selected && (int)$selected[0] === $request->integer('table'), 410);
+            $ids = $selected[1];
+        }
         return $this->AdminContent($content)->body(view('exment::report.designer', ['config' => [
             'url' => admin_url(Reports::FEATURE), 'schema' => $source->schema, 'reports' => Reports::listing($source),
-            'views' => $this->views($source), 'view' => $request->integer('view'), 'table' => $request->integer('table'), 'ids' => (string)$request->string('ids'),
+            'views' => $this->views($source), 'view' => $request->integer('view'), 'table' => $request->integer('table'), 'ids' => $ids,
             'types' => Layout::TYPES, 'bands' => Layout::BANDS, 'codes' => Layout::CODES,
             'functions' => Formula::FUNCTIONS, 'messages' => trans('exment::report'),
         ]]));
@@ -63,6 +71,8 @@ class ReportDesignerController extends AdminControllerBase
             'name' => 'required_if:action,save|string|max:100',
             'definition' => 'required_if:action,preview,save,check|array',
             'view' => 'nullable|integer|min:1', 'ids' => 'array|max:2000', 'ids.*' => 'integer|min:1|distinct',
+            'parameters' => 'array|max:16', 'parameters.*' => 'required|string|max:255',
+            'split' => 'boolean',
             'password' => 'nullable|string|max:64',
             'task' => 'required_if:action,cancel,retry,fetch|integer|min:1',
             'frequency' => 'required_if:action,schedule|string|in:once,daily,weekly,monthly,monthEnd',
@@ -112,6 +122,8 @@ class ReportDesignerController extends AdminControllerBase
                 (new ReportData($source))->load($layout, [], [], true);
                 return response()->json(['valid' => true]);
             }
+            $parameters = $data['parameters'] ?? [];
+            $layout = $layout->bind($parameters, $source);
             $ids = array_values(array_map('intval', $data['ids'] ?? []));
             if (!$ids && !empty($data['view'])) {
                 $view = CustomView::query()->where('custom_table_id', $table)
@@ -125,17 +137,24 @@ class ReportDesignerController extends AdminControllerBase
             }
             if ($action === 'schedule') {
                 $due = isset($data['due']) ? \Carbon\CarbonImmutable::parse($data['due']) : \Carbon\CarbonImmutable::now();
-                ReportTasks::create((int)$data['id'], $revision, $ids, $data['frequency'], $due, (bool)($data['mail'] ?? false));
+                ReportTasks::create((int)$data['id'], $revision, $ids, $data['frequency'], $due, (bool)($data['mail'] ?? false), $parameters);
                 return response()->json(['tasks' => ReportTasks::listing()]);
             }
             $rows = (new ReportData($source))->load($layout, $ids, [(int)($data['id'] ?? 0)]);
             $printer = new Printer($layout);
             $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
             if ($action === 'zip') {
-                $groups = array_reduce($rows, static function ($map, $row) {
-                    $map[$row['_root']][] = $row;
-                    return $map;
-                }, []);
+                $split = !empty($data['split']);
+                $fields = $layout->definition['groups'] ?? [];
+                abort_if($split && !$fields, 422);
+                $groups = [];
+                foreach ($layout->filter($rows) as $row) {
+                    $key = $split ? json_encode(array_map(static fn ($field) => $row[$field], $fields), JSON_THROW_ON_ERROR) : $row['_root'];
+                    $groups[$key][] = $row;
+                }
+                if ($split) {
+                    $groups = array_values($groups);
+                }
                 abort_if(!$groups || count($groups) > 50, 422);
                 $path = tempnam(sys_get_temp_dir(), 'exm-report-');
                 abort_unless($path, 500);
@@ -145,7 +164,7 @@ class ReportDesignerController extends AdminControllerBase
                     $pages = 0;
                     $size = 0;
                     foreach ($groups as $key => $group) {
-                        $file = $printer->render(array_values($group), $data['password'] ?? '');
+                        $file = $printer->render($group, $data['password'] ?? '');
                         $size += $file->size();
                         $pages += $file->pages;
                         abort_if($size > 33554432 || $pages > 200, 422);
@@ -186,9 +205,9 @@ class ReportDesignerController extends AdminControllerBase
         $report = DB::table('report_designs')->where('id', $data['id'] ?? 0)->where('custom_table_id', $data['table'])->first();
         abort_unless($report && ($draft || $report->published), 404);
         $revision = (int)($draft ? ($data['revision'] ?? $report->revision) : $report->published);
-        $stored = Reports::revision($report,$revision);
-        $definition = json_decode($stored->definition,true,32,JSON_THROW_ON_ERROR);
-        abort_unless(($definition['table'] ?? null) === (int)$data['table'],422);
-        return [new Layout($definition,$source), $revision];
+        $stored = Reports::revision($report, $revision);
+        $definition = json_decode($stored->definition, true, 32, JSON_THROW_ON_ERROR);
+        abort_unless(($definition['table'] ?? null) === (int)$data['table'], 422);
+        return [new Layout($definition, $source), $revision];
     }
 }

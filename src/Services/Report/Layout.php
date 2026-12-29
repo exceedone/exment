@@ -7,7 +7,7 @@ use InvalidArgumentException;
 /** The same validation is used for drafts, imports, previews and published definitions. */
 final class Layout
 {
-    public const TYPES = ['text', 'field', 'formula', 'line', 'rectangle', 'ellipse', 'check', 'barcode', 'page', 'date', 'break', 'image', 'subreport', 'chart', 'pivot'];
+    public const TYPES = ['text', 'field', 'formula', 'line', 'rectangle', 'ellipse', 'check', 'barcode', 'page', 'date', 'break', 'image', 'seal', 'logo', 'subreport', 'chart', 'pivot'];
     public const BANDS = ['first', 'header', 'group', 'detail', 'subtotal', 'footer', 'last'];
     public const CODES = ['QRCODE,H', 'QRCODE,M', 'QRCODE,L', 'DATAMATRIX', 'PDF417', 'C128', 'C39', 'EAN8', 'EAN13', 'I25', 'CODABAR', 'GS1-128', 'ITF-14'];
     /** @var array<string,Formula> */
@@ -26,7 +26,7 @@ final class Layout
     {
         $d = $definition;
         $this->check(strlen(json_encode($d, JSON_THROW_ON_ERROR)) <= 1048576);
-        $this->check(!array_diff(array_keys($d), ['version', 'table', 'detail', 'width', 'height', 'margin', 'items', 'groups', 'heights', 'filters', 'filename', 'matches', 'backdrop']));
+        $this->check(!array_diff(array_keys($d), ['version', 'table', 'detail', 'width', 'height', 'margin', 'items', 'groups', 'heights', 'filters', 'filename', 'matches', 'backdrop', 'event', 'keep', 'newpage']));
         $this->check(($d['version'] ?? null) === 1 && is_int($d['table'] ?? null) && is_string($d['detail'] ?? ''));
         $this->check(is_array($d['matches'] ?? []));
         if (isset($d['backdrop'])) {
@@ -63,8 +63,17 @@ final class Layout
         }
         $this->check(is_array($d['filters'] ?? []) && array_is_list($d['filters'] ?? []) && count($d['filters'] ?? []) <= 16);
         foreach ($d['filters'] ?? [] as $f) {
-            $this->check(is_array($f) && !array_diff(array_keys($f), ['field', 'op', 'value']) && is_string($f['field'] ?? null) && in_array($f['op'] ?? null, ['=', '<>', '>', '<', '>=', '<=', 'exists', 'missing'], true) && is_string($f['value'] ?? ''));
+            $this->check(is_array($f) && !array_diff(array_keys($f), ['field', 'op', 'value', 'prompt']) && is_string($f['field'] ?? null) && in_array($f['op'] ?? null, ['=', '<>', '>', '<', '>=', '<=', 'exists', 'missing'], true) && is_string($f['value'] ?? ''));
+            $this->check(is_string($f['prompt'] ?? '') && mb_strlen($f['prompt'] ?? '') <= 80);
+            if (trim($f['prompt'] ?? '') !== '') {
+                $this->check(!in_array($f['op'], ['exists', 'missing'], true));
+            }
             $this->fields[] = $f['field'];
+        }
+        $this->check(is_bool($d['keep'] ?? false) && is_bool($d['newpage'] ?? false));
+        if (!empty($d['event'])) {
+            $this->check(is_string($d['event']) && !self::prompts($d));
+            $this->check(isset(ReportEvents::choices($source->table($d['table']))[$d['event']]));
         }
         if (isset($d['filename'])) {
             $this->check(is_string($d['filename']));
@@ -72,7 +81,7 @@ final class Layout
         }
         $seen = [];
         foreach ($d['items'] as $item) {
-            $this->check(is_array($item) && !array_diff(array_keys($item), ['id', 'type', 'band', 'x', 'y', 'w', 'h', 'field', 'text', 'condition', 'size', 'color', 'background', 'style', 'align', 'valign', 'border', 'rotate', 'opacity', 'pad', 'spacing', 'vertical', 'fit', 'code', 'locked', 'group', 'image', 'format', 'level', 'report', 'keys', 'category', 'column']));
+            $this->check(is_array($item) && !array_diff(array_keys($item), ['id', 'type', 'band', 'x', 'y', 'w', 'h', 'field', 'text', 'condition', 'size', 'color', 'background', 'style', 'align', 'valign', 'border', 'rotate', 'opacity', 'pad', 'spacing', 'vertical', 'fit', 'code', 'locked', 'group', 'image', 'format', 'level', 'report', 'keys', 'category', 'column', 'grow', 'readable', 'expression']));
             $id = $item['id'] ?? null;
             $this->check(is_string($id) && preg_match('/^f[0-9]{1,12}$/D', $id) && !isset($seen[$id]));
             $seen[$id] = true;
@@ -89,7 +98,7 @@ final class Layout
             foreach (['text', 'field', 'condition', 'group', 'image', 'style', 'color', 'background'] as $key) {
                 $this->check(is_string($item[$key] ?? '') && strlen($item[$key] ?? '') <= ($key === 'image' ? 750000 : 4096));
             }
-            foreach (['border', 'fit', 'locked', 'vertical'] as $key) {
+            foreach (['border', 'fit', 'locked', 'vertical', 'grow', 'readable', 'expression'] as $key) {
                 $this->check(is_bool($item[$key] ?? false));
             }
             foreach (['color', 'background'] as $key) {
@@ -113,11 +122,28 @@ final class Layout
                     $this->fields[] = $item[$axis];
                 }
             }
+            if (in_array($type, ['seal', 'logo'], true)) {
+                // Only the issuer code belongs in the revision or the exported template.
+                abort_unless(\Exceedone\Exment\Services\Features::allowed('document_layout'), 403);
+                $this->check(!isset($item['image']));
+                $model = $source->table($d['table'])->getValueModel() ?? throw new InvalidArgumentException();
+                $context = new \Exceedone\Exment\Services\Document\ExmentDocumentContext($model, \Exment::user());
+                $issuer = $context->issuer(trim($item['text'] ?? '') ?: null) ?? throw new InvalidArgumentException();
+                abort_if($type === 'seal' && !$context->maySeal($issuer), 403);
+                $uuid = $type === 'seal' ? $issuer->seal_file_uuid : $issuer->logo_file_uuid;
+                $image = $context->image($uuid) ?? throw new InvalidArgumentException();
+                $this->check(strlen($image) <= 1048576);
+                $this->checkImage($image);
+                $item['image'] = base64_encode($image);
+            }
             if ($type === 'image') {
                 $image = base64_decode($item['image'] ?? '', true);
                 $this->checkImage($image ?: '');
             }
-            if ($type === 'formula') {
+            if (!empty($item['grow'])) {
+                $this->check($type === 'field' && $band === 'detail');
+            }
+            if ($type === 'formula' || ($type === 'barcode' && !empty($item['expression']))) {
                 $this->addFormula($id, $item['text'] ?? '');
             }
             if (($item['condition'] ?? '') !== '') {
@@ -151,6 +177,35 @@ final class Layout
         foreach ($this->fields as $field) {
             $source->resolve($d['table'], $field);
         }
+    }
+
+    /**
+     * @param array<string,mixed> $definition
+     * @return array<int,string>
+     */
+    public static function prompts(array $definition): array
+    {
+        $prompts = [];
+        foreach ($definition['filters'] ?? [] as $index => $filter) {
+            $label = trim($filter['prompt'] ?? '');
+            if ($label !== '') {
+                $prompts[$index] = $label;
+            }
+        }
+        return $prompts;
+    }
+
+    /** @param array<int,mixed> $parameters */
+    public function bind(array $parameters, DataSource $source): self
+    {
+        $definition = $this->definition;
+        $prompts = self::prompts($definition);
+        $this->check(!array_diff_key($parameters, $prompts) && !array_diff_key($prompts, $parameters));
+        foreach ($parameters as $index => $value) {
+            $this->check(is_string($value) && trim($value) !== '' && mb_strlen($value) <= 255);
+            $definition['filters'][$index]['value'] = $value;
+        }
+        return $parameters ? new self($definition, $source) : $this;
     }
 
     private function checkImage(string $image): void
@@ -218,6 +273,9 @@ final class Layout
             $rows = array_filter($rows, static function ($row) use ($filter) {
                 $v = $row[$filter['field']];
                 $value = $filter['value'] ?? '';
+                if (is_array($v) && in_array($filter['op'], ['exists', 'missing'], true)) {
+                    return ($filter['op'] === 'exists') === (count($v) > 0);
+                }
                 if (is_array($v)) {
                     throw new InvalidArgumentException();
                 }

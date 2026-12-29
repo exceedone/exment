@@ -181,6 +181,175 @@ var Exment;
             changed();
             render();
         }
+        function mapDesign(original, lookup) {
+            const copy = JSON.parse(JSON.stringify(original));
+            normalise(copy);
+            function path(token, root = original.table) {
+                if (!token || /^f\d+$/.test(token))
+                    return token;
+                let current = root;
+                return token
+                    .split('.')
+                    .map((key) => {
+                    const [out, next] = lookup(current, key);
+                    if (next)
+                        current = next;
+                    return out;
+                })
+                    .join('.');
+            }
+            const expression = (source) => source.replace(/"(?:[^"]|"")*"|\[([a-z0-9._]+)\]/g, (all, field) => field ? '[' + path(field) + ']' : all);
+            copy.table = +lookup(original.table, '@table')[0];
+            if (copy.event)
+                copy.event = lookup(original.table, '@event' + copy.event)[0];
+            copy.detail = path(copy.detail);
+            copy.groups = copy.groups.map((k) => path(k));
+            for (const filter of copy.filters)
+                filter.field = path(filter.field);
+            if (copy.filename)
+                copy.filename = expression(copy.filename);
+            for (const link of Object.values(copy.matches || {})) {
+                link.keys = link.keys.map(([a, b]) => [path(a, link.from), path(b, link.to)]);
+                link.from = +lookup(link.from, '@table')[0];
+                link.to = +lookup(link.to, '@table')[0];
+            }
+            for (const part of copy.items) {
+                for (const key of ['field', 'category', 'column'])
+                    if (part[key])
+                        part[key] = path(part[key]);
+                if (part.type === 'formula' || part.expression)
+                    part.text = expression(part.text);
+                if (part.condition)
+                    part.condition = expression(part.condition);
+                if (part.type === 'subreport') {
+                    const [report, table] = lookup(original.table, '@report' + part.report);
+                    part.report = +report;
+                    part.keys = part.keys.map(([a, b]) => [path(a), path(b, table)]);
+                }
+            }
+            return copy;
+        }
+        function portable() {
+            const bindings = new Map();
+            const remember = (table, key, title, target) => {
+                if (!title)
+                    throw Error(t.invalid);
+                bindings.set(table + ':' + key, { table, key, title, target });
+            };
+            mapDesign(d, (table, key) => {
+                var _a, _b;
+                const meta = schema[table];
+                remember(table, '@table', meta.name);
+                if (key === '@table')
+                    return [String(table)];
+                const report = key.startsWith('@report') && config.reports.find((r) => +r.id === +key.slice(7));
+                const target = report ? +report.custom_table_id : (_a = meta.links[key]) === null || _a === void 0 ? void 0 : _a[0];
+                if (target)
+                    remember(target, '@table', schema[target].name);
+                const title = report
+                    ? report.name
+                    : key.startsWith('@event')
+                        ? meta.events[key.slice(6)]
+                        : ((_b = meta.links[key]) === null || _b === void 0 ? void 0 : _b[1]) || meta.fields[key];
+                remember(table, key, title, target);
+                return [key, target];
+            });
+            return { design: d, bindings: Array.from(bindings.values()) };
+        }
+        function remap(pkg) {
+            if (!Array.isArray(pkg.bindings) || pkg.bindings.length > 1500)
+                throw Error(t.invalid);
+            return new Promise((resolve, reject) => {
+                dialog.replaceChildren();
+                el(dialog, 'h3', t.mapping);
+                const tablesBox = el(dialog, 'div'), fieldsBox = el(dialog, 'div');
+                const mapped = new Map();
+                const refs = new Map();
+                const target = (items, title) => {
+                    const matches = items.filter(([key, name]) => name === title);
+                    return matches.length === 1 ? matches[0][0] : '';
+                };
+                const apply = button(dialog, 'apply', () => {
+                    try {
+                        const design = mapDesign(pkg.design, (table, key) => {
+                            const match = refs.get(table + ':' + key);
+                            if (!(match === null || match === void 0 ? void 0 : match[0]))
+                                throw Error(t.invalid);
+                            return match;
+                        });
+                        dialog.onclose = null;
+                        dialog.close();
+                        resolve(design);
+                    }
+                    catch (e) {
+                        dialog.close();
+                        reject(e);
+                    }
+                }, true);
+                button(dialog, 'close', () => dialog.close());
+                function update() {
+                    apply.disabled = Array.from(refs.values()).some(([v]) => !v);
+                }
+                function fields() {
+                    fieldsBox.replaceChildren();
+                    refs.clear();
+                    for (const { table, key, title, target: to } of pkg.bindings) {
+                        const id = mapped.get(table), meta = config.schema[id];
+                        const k = table + ':' + key;
+                        if (key === '@table') {
+                            refs.set(k, [id ? String(id) : '']);
+                            continue;
+                        }
+                        if (/^m\d+$/.test(key)) {
+                            refs.set(k, [key, to]);
+                            continue;
+                        }
+                        let options = [];
+                        if (meta) {
+                            if (key.startsWith('@event'))
+                                options = Object.entries(meta.events);
+                            else if (key.startsWith('@report'))
+                                options = config.reports
+                                    .filter((r) => r.published && +r.custom_table_id === mapped.get(to))
+                                    .map((r) => [String(r.id), r.name]);
+                            else if (to)
+                                options = Object.entries(meta.links)
+                                    .filter(([, v]) => v[0] === mapped.get(to))
+                                    .map(([k, v]) => [k, v[1]]);
+                            else
+                                options = Object.entries(meta.fields);
+                        }
+                        const initial = target(options, title);
+                        refs.set(k, [initial, to]);
+                        const row = el(fieldsBox, 'div');
+                        el(row, 'span', ((meta === null || meta === void 0 ? void 0 : meta.name) || '?') + ' / ' + title + ' → ');
+                        select(row, 'field', [['', t.unresolved], ...options], initial, (v) => {
+                            refs.set(k, [v, to]);
+                            update();
+                        });
+                    }
+                    update();
+                }
+                for (const { table, key, title } of pkg.bindings) {
+                    if (key !== '@table')
+                        continue;
+                    const options = tables
+                        .filter((id) => table !== pkg.design.table || schema[id].edit)
+                        .map((id) => [String(id), schema[id].name]);
+                    const initial = target(options, title);
+                    mapped.set(table, +initial);
+                    const row = el(tablesBox, 'div');
+                    el(row, 'strong', title + ' → ');
+                    select(row, 'root', [['', t.unresolved], ...options], initial, (v) => {
+                        mapped.set(table, +v);
+                        fields();
+                    });
+                }
+                fields();
+                dialog.onclose = () => resolve(null);
+                dialog.showModal();
+            });
+        }
         function normalise(layout) {
             var _a;
             layout.groups || (layout.groups = []);
@@ -213,8 +382,39 @@ var Exment;
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         }
-        async function request(action, reportId = id, version = revision, candidate = d, task = 0) {
-            var _a;
+        function askParameters(prompts) {
+            return new Promise((resolve) => {
+                dialog.replaceChildren();
+                const form = el(dialog, 'form');
+                form.method = 'dialog';
+                const fields = {};
+                for (const [key, title] of Object.entries(prompts)) {
+                    const label = el(form, 'label', title);
+                    const field = el(label, 'input');
+                    field.required = true;
+                    field.maxLength = 255;
+                    field.className = 'form-control';
+                    fields[key] = field;
+                }
+                const submit = el(form, 'button', t.apply);
+                submit.type = 'submit';
+                submit.className = 'btn btn-primary';
+                button(dialog, 'close', () => dialog.close());
+                form.onsubmit = (e) => {
+                    e.preventDefault();
+                    const result = {};
+                    for (const [k, v] of Object.entries(fields))
+                        result[k] = v.value;
+                    dialog.onclose = null;
+                    dialog.close();
+                    resolve(result);
+                };
+                dialog.onclose = () => resolve(null);
+                dialog.showModal();
+            });
+        }
+        async function request(action, reportId = id, version = revision, candidate = d, task = 0, split = false) {
+            var _a, _b;
             if (busy)
                 return;
             if (action === 'save' && !name.trim()) {
@@ -245,6 +445,28 @@ var Exment;
                     if (password)
                         throw new Error(t.no_password);
                     Object.assign(payload, { frequency, due: due || null, mail });
+                }
+                if (split)
+                    payload.split = true;
+                if (['preview', 'print', 'schedule', 'zip'].includes(action)) {
+                    const prompts = {};
+                    if (action === 'preview') {
+                        candidate.filters.forEach((filter, i) => {
+                            var _a;
+                            if ((_a = filter.prompt) === null || _a === void 0 ? void 0 : _a.trim())
+                                prompts[i] = filter.prompt;
+                        });
+                    }
+                    else
+                        Object.assign(prompts, ((_a = config.reports.find((r) => +r.id === reportId)) === null || _a === void 0 ? void 0 : _a.prompts) || {});
+                    if (Object.keys(prompts).length) {
+                        const parameters = await askParameters(prompts);
+                        if (!parameters) {
+                            notify(t.help);
+                            return;
+                        }
+                        payload.parameters = parameters;
+                    }
                 }
                 if (binary || action === 'schedule') {
                     if (ids.trim() && !/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids))
@@ -282,7 +504,7 @@ var Exment;
                 if (binary) {
                     if (action === 'zip')
                         return download(data, 'reports.zip');
-                    const filename = decodeURIComponent(((_a = response.headers.get('Content-Disposition')) === null || _a === void 0 ? void 0 : _a.split("UTF-8''")[1]) || 'report.pdf');
+                    const filename = decodeURIComponent(((_b = response.headers.get('Content-Disposition')) === null || _b === void 0 ? void 0 : _b.split("UTF-8''")[1]) || 'report.pdf');
                     const url = URL.createObjectURL(data);
                     dialog.replaceChildren();
                     button(dialog, 'close', () => dialog.close());
@@ -813,14 +1035,16 @@ var Exment;
                 function formula(key) {
                     el(right, 'label', key === 'text' && b.type === 'formula' ? t.formula : t[key]);
                     const box = el(right, 'textarea');
-                    box.value = key === 'text' && b.type !== 'formula' ? b[key] || '' : display(b[key]);
+                    box.value =
+                        key === 'text' && b.type !== 'formula' && !b.expression ? b[key] || '' : display(b[key]);
                     box.dataset.key = key;
                     box.onfocus = () => {
                         expression = box;
                     };
                     box.oninput = () => {
                         remember();
-                        b[key] = key === 'text' && b.type !== 'formula' ? box.value : serialise(box.value);
+                        b[key] =
+                            key === 'text' && b.type !== 'formula' && !b.expression ? box.value : serialise(box.value);
                         changed();
                         draw();
                     };
@@ -842,6 +1066,11 @@ var Exment;
                     for (const key of axes)
                         select(right, key, fieldOptions(), b[key], (v) => property(key, v));
                 }
+                if (b.type === 'field' && b.band === 'detail')
+                    input(right, 'grow', b.grow || false, (v) => property('grow', v), 'checkbox');
+                if (b.type === 'barcode')
+                    for (const flag of ['expression', 'readable'])
+                        input(right, flag, b[flag] || false, (v) => property(flag, v), 'checkbox');
                 if (b.type === 'barcode')
                     select(right, 'code', config.codes, b.code, (v) => property('code', v));
                 if (['barcode', 'field', 'check'].includes(b.type)) {
@@ -874,6 +1103,8 @@ var Exment;
                             b.keys.length >= 8;
                     }
                 }
+                if (['seal', 'logo'].includes(b.type))
+                    input(right, 'issuer', b.text || '', (v) => property('text', v));
                 if (b.type === 'image') {
                     const file = el(right, 'input');
                     file.type = 'file';
@@ -981,16 +1212,26 @@ var Exment;
                 }, 'number');
             const opts = fieldOptions();
             const g = details(right, 'groups', true);
+            input(g, 'keep', d.keep || false, (v) => mutate(() => (d.keep = v)), 'checkbox');
+            input(g, 'newpage', d.newpage || false, (v) => mutate(() => (d.newpage = v)), 'checkbox');
             d.groups.forEach((key, i) => button(g, label(key) + ' ×', () => mutate(() => d.groups.splice(i, 1))));
             select(g, 'groups', [['', '+'], ...opts], '', (v) => {
                 if (v)
                     mutate(() => d.groups.push(v));
             });
+            select(right, 'event', [['', '—'], ...Object.entries(schema[d.table].events)], d.event || '', (v) => mutate(() => (d.event = v)));
             const filters = details(right, 'filter', true);
             d.filters.forEach((f, i) => {
                 select(filters, 'field', opts, f.field, (v) => mutate(() => (f.field = v)));
-                select(filters, 'filter', ['=', '<>', '>', '<', '>=', '<=', 'exists', 'missing'], f.op, (v) => mutate(() => (f.op = v)));
+                select(filters, 'filter', ['=', '<>', '>', '<', '>=', '<=', 'exists', 'missing'], f.op, (v) => mutate(() => {
+                    f.op = v;
+                    if (['exists', 'missing'].includes(v))
+                        delete f.prompt;
+                }));
                 input(filters, 'filter', f.value, (v) => mutate(() => (f.value = v)));
+                if (!['exists', 'missing'].includes(f.op)) {
+                    input(filters, 'prompt', f.prompt || '', (v) => mutate(() => (f.prompt = v)));
+                }
                 button(filters, 'remove', () => mutate(() => d.filters.splice(i, 1)));
             });
             button(filters, '+ ' + t.filter, () => mutate(() => d.filters.push({ field: 'id', op: '=', value: '' })));
@@ -1145,18 +1386,21 @@ var Exment;
                     draw();
                 });
                 button(tools, 'validate', () => request('check'));
-                button(tools, 'export', () => download(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }), (name || 'report') + '.json'));
+                button(tools, 'export', () => download(new Blob([JSON.stringify(portable())], { type: 'application/json' }), (name || 'report') + '.json'));
                 const file = el(tools, 'input');
                 file.type = 'file';
                 file.accept = '.json';
                 file.hidden = true;
                 file.onchange = async () => {
                     const source = file.files[0];
-                    if (!source || source.size > 1048576 || !discard())
+                    if (!source || source.size > 1500000 || !discard())
                         return;
                     const ticket = seq;
                     try {
-                        const candidate = JSON.parse(await source.text());
+                        const parsed = JSON.parse(await source.text());
+                        const candidate = parsed.design ? await remap(parsed) : parsed;
+                        if (!candidate)
+                            return;
                         if (ticket === seq && file.isConnected)
                             await request('check', 0, 0, candidate);
                     }
@@ -1176,6 +1420,7 @@ var Exment;
             if (current === null || current === void 0 ? void 0 : current.published) {
                 button(files, 'print', () => request('print'), true);
                 button(files, 'zip', () => request('zip'));
+                button(files, 'split', () => request('zip', id, revision, d, 0, true));
             }
             if (!editable()) {
                 properties();

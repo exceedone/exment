@@ -151,6 +151,92 @@ class ReportDesignerTest extends FeatureTestBase
         $this->assertSame('11', $total->calculate([], ['GROUPSUM' => $lines]));
     }
 
+    public function testWorkflowActionsScheduleTheMatchingReports(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $table = CustomTable::getEloquent('workflow1');
+        $this->table = (int)$table->id;
+        $reports = [];
+        foreach (['action9', 'action10', 'action11', 'completed'] as $event) {
+            $draft = ['action' => 'save', 'name' => $event, 'table' => $this->table, 'definition' => ['event' => $event] + $this->layout()];
+            $id = $this->postJson($this->url, $draft)->assertOk()->json('id');
+            $reports[] = $id;
+            $this->postJson($this->url, ['action' => 'publish', 'id' => $id, 'revision' => 1, 'table' => $this->table])->assertOk();
+        }
+        foreach ([9, 10, 11] as $index => $action) {
+            $record = $table->getValueModel(61);
+            $this->assertInstanceOf(\Exceedone\Exment\Model\CustomValue::class, $record);
+            \Exceedone\Exment\Model\WorkflowAction::findOrFail($action)->executeAction($record);
+            $this->assertDatabaseHas('report_tasks', ['report_id' => $reports[$index], 'state' => 'waiting']);
+            $this->assertSame($index === 2 ? 4 : $index + 1, DB::table('report_tasks')->whereIn('report_id', $reports)->count());
+        }
+    }
+
+    public function testSavingARecordSchedulesOnlyThePublishedVersion(): void
+    {
+        $draft = ['action' => 'save', 'name' => 'Saved', 'table' => $this->table, 'definition' => ['event' => 'saved'] + $this->layout()];
+        $id = $this->postJson($this->url, $draft)->assertOk()->json('id');
+        $key = ['id' => $id, 'table' => $this->table, 'revision' => 1];
+        $record = CustomTable::getEloquent('parent_table')->getValueQuery()->findOrFail(1);
+        $record->save();
+        $this->assertDatabaseMissing('report_tasks', ['report_id' => $id]);
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $record->refresh();
+        $record->updated_at = now()->addMinute();
+        $record->save();
+        $this->assertDatabaseHas('report_tasks', ['report_id' => $id, 'revision' => 1, 'mail' => false, 'state' => 'waiting']);
+        $this->assertTrue(ReportTasks::run());
+        $this->assertDatabaseHas('report_tasks', ['report_id' => $id, 'state' => 'done']);
+        $this->travel(2)->days();
+        ReportTasks::run();
+        $this->travelBack();
+    }
+
+    public function testOutputPromptsOnlyOverrideTheNamedFilters(): void
+    {
+        $design = $this->layout();
+        $design['filters'] = [
+            ['field' => 'id', 'op' => '>=', 'value' => '2'],
+            ['field' => 'id', 'op' => '<=', 'prompt' => 'Last order'],
+        ];
+        $design['groups'] = ['id'];
+        $draft = ['action' => 'save', 'name' => 'Orders', 'table' => $this->table, 'definition' => $design];
+        $id = $this->postJson($this->url, $draft)->assertOk()->json('id');
+        $key = ['id' => $id, 'table' => $this->table, 'revision' => 1];
+        $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+        $this->postJson($this->url, ['action' => 'print'] + $key)->assertStatus(422);
+        $this->postJson($this->url, ['action' => 'print', 'parameters' => ['1', '3']] + $key)->assertStatus(422);
+        $request = ['action' => 'zip', 'parameters' => [1 => '3'], 'split' => true, 'ids' => [1, 2, 3, 4]] + $key;
+        $zip = $this->postJson($this->url, $request)->assertOk()->getContent();
+        $this->assertIsString($zip);
+        $path = tempnam(sys_get_temp_dir(), 'report-test');
+        $this->assertIsString($path);
+        try {
+            file_put_contents($path, $zip);
+            $archive = new \ZipArchive();
+            $this->assertTrue($archive->open($path));
+            $this->assertSame(2, $archive->numFiles);
+            $archive->close();
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testGrowingDetailAndGroupBreaks(): void
+    {
+        $source = new DataSource();
+        $design = $this->layout();
+        $design['heights']['detail'] = 10;
+        $design['items'][0]['grow'] = true;
+        $design['items'][0]['w'] = 90;
+        $pdf = (new Printer(new Layout($design, $source)))->render(array_fill(0, 4, ['id' => str_repeat("Line\n", 20)]));
+        $this->assertGreaterThan(1, $pdf->pages);
+        $design['groups'] = ['id'];
+        $design['newpage'] = true;
+        $pdf = (new Printer(new Layout($design, $source)))->render([['id' => 'A'], ['id' => 'A'], ['id' => 'B']]);
+        $this->assertSame(2, $pdf->pages);
+    }
+
     public function testSummaryDoesNotMultiplyParentAmounts(): void
     {
         $lines = [
@@ -195,7 +281,31 @@ class ReportDesignerTest extends FeatureTestBase
         $this->assertSame(50, $pdf->pages);
     }
 
-    public function testUserCannotPrintHiddenParentsOrChildren(): void
+    public function testIssuerSealIsResolvedAgainForEachViewer(): void
+    {
+        Features::save(['document_layout' => ['enabled' => true]]);
+        System::clearCache();
+        Features::reset();
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $file = \Exceedone\Exment\Model\File::storeAs(\Exceedone\Exment\Enums\FileType::SYSTEM, $png, 'document_issuer', 'seal.png');
+        try {
+            $issuer = \Exceedone\Exment\Services\Document\DocumentLayouts::saveIssuer(['name' => 'Test', 'seal_file_uuid' => $file->uuid]);
+            $design = $this->layout();
+            $design['items'][0] = ['id' => 'f1', 'type' => 'seal', 'band' => 'detail', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10, 'text' => $issuer->code ?? ''];
+            $id = $this->postJson($this->url, ['action' => 'save', 'name' => 'Seal', 'table' => $this->table, 'definition' => $design])->assertOk()->json('id');
+            $key = ['table' => $this->table, 'id' => $id, 'revision' => 1];
+            $this->postJson($this->url, ['action' => 'publish'] + $key)->assertOk();
+            $this->postJson($this->url, ['action' => 'print', 'ids' => [3]] + $key)->assertOk();
+            $this->assertStringNotContainsString(base64_encode($png), DB::table('report_revisions')->where('report_id', $id)->value('definition'));
+            $this->switchToLimitedUser();
+            $this->assertArrayHasKey($this->table, (new DataSource())->schema);
+            $this->postJson($this->url, ['action' => 'print', 'ids' => [3]] + $key)->assertForbidden();
+        } finally {
+            \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'))->delete($file->path);
+        }
+    }
+
+    private function switchToLimitedUser(): void
     {
         $user = LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_USER2);
         $groups = Features::roleGroupIds($user);
@@ -207,15 +317,20 @@ class ReportDesignerTest extends FeatureTestBase
         System::clearCache();
         System::clearRequestSession();
         $this->be($user);
+    }
+
+    public function testUserCannotPrintHiddenParentsOrChildren(): void
+    {
+        $this->switchToLimitedUser();
         $source = new DataSource();
         $links = $source->schema[$this->table]['links'];
         $child = array_search((int)CustomTable::getEloquent('child_table')->id, array_map(static fn ($link) => $link[0], $links), true);
         $this->assertIsString($child);
         $rows = $source->rows($this->table, [], ['id', $child.'.id'], $child);
         $this->assertSame(['23'], array_column($rows, $child.'.id'));
-        $this->assertSame(['3'], array_column($rows,'id'));
-        $this->postJson($this->url,['table' => $this->table, 'action' => 'preview', 'definition' => $this->layout()])->assertForbidden();
+        $this->assertSame(['3'], array_column($rows, 'id'));
+        $this->postJson($this->url, ['table' => $this->table, 'action' => 'preview', 'definition' => $this->layout()])->assertForbidden();
         $this->expectException(\InvalidArgumentException::class);
-        $source->rows($this->table,[1],['id']);
+        $source->rows($this->table, [1], ['id']);
     }
 }

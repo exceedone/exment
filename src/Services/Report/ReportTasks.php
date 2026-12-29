@@ -22,8 +22,11 @@ final class ReportTasks
 {
     public const FREQUENCIES = ['once', 'daily', 'weekly', 'monthly', 'monthEnd'];
 
-    /** @param list<int> $ids */
-    public static function create(int $report, int $revision, array $ids, string $frequency, CarbonImmutable $due, bool $mail): int
+    /**
+     * @param list<int> $ids
+     * @param array<int,string> $parameters
+     */
+    public static function create(int $report, int $revision, array $ids, string $frequency, CarbonImmutable $due, bool $mail, array $parameters = []): int
     {
         if (!in_array($frequency, self::FREQUENCIES, true) || count($ids) > DataSource::LIMIT) {
             throw new \InvalidArgumentException();
@@ -36,7 +39,7 @@ final class ReportTasks
         return DB::table('report_tasks')->insertGetId([
             'user_id' => $user, 'report_id' => $report, 'revision' => $revision,
             'state' => 'waiting', 'frequency' => $frequency, 'due_at' => $due, 'mail' => $mail,
-            'selection' => json_encode($ids, JSON_THROW_ON_ERROR), 'created_at' => now(), 'updated_at' => now(),
+            'selection' => Crypt::encryptString(json_encode([$ids, $parameters], JSON_THROW_ON_ERROR)), 'created_at' => now(), 'updated_at' => now(),
         ]);
     }
 
@@ -91,9 +94,11 @@ final class ReportTasks
         $version = Reports::revision($report, (int)$task->revision);
         $layout = new Layout(json_decode($version->definition, true, 32, JSON_THROW_ON_ERROR), $source);
         abort_unless($layout->definition['table'] === (int)$report->custom_table_id, 403);
-        $rows = (new ReportData($source))->load($layout, json_decode($task->selection, true, 4, JSON_THROW_ON_ERROR), [(int)$report->id]);
+        [$ids, $parameters] = json_decode(Crypt::decryptString($task->selection), true, 4, JSON_THROW_ON_ERROR);
+        $layout = $layout->bind($parameters, $source);
+        $rows = (new ReportData($source))->load($layout, $ids, [(int)$report->id]);
         // Refuse an old file if permissions, data or a nested layout changed since it was made.
-        return [$layout, $rows, hash('sha256', json_encode([$layout->definition, $rows], JSON_THROW_ON_ERROR))];
+        return [$layout, $rows, hash('sha256', json_encode([$layout->definition, $layout->bands, $rows], JSON_THROW_ON_ERROR))];
     }
 
     public static function download(int $id): string
@@ -196,7 +201,7 @@ final class ReportTasks
             }
             if ($before) {
                 $guard->setUser($before);
-            } elseif (method_exists($guard,'forgetUser')) {
+            } elseif (method_exists($guard, 'forgetUser')) {
                 $guard->forgetUser();
             }
             if ($original) {

@@ -47,6 +47,34 @@ final class Printer
         $this->y += $h;
     }
 
+    /**
+     * @param list<array<string,mixed>> $rows
+     * @return list<float>
+     */
+    private function detailHeights(array $rows): array
+    {
+        $heights = array_fill(0, count($rows), $this->layout->heights['detail']);
+        foreach ($this->layout->bands['detail'] as $item) {
+            if (empty($item['grow'])) {
+                continue;
+            }
+            $pdf = $this->pdf;
+            $pdf->SetFont($this->font, $item['style'] ?? '', $item['size'] ?? 10);
+            $pdf->setFontSpacing($item['spacing'] ?? 0);
+            $pad = $item['pad'] ?? 0;
+            $pdf->setCellPaddings($pad, $pad, $pad, $pad);
+            foreach ($rows as $i => $row) {
+                $value = $row[$item['field']];
+                $text = is_array($value) ? implode(', ', $value) : (string)$value;
+                if (!empty($item['vertical'])) {
+                    $text = implode("\n", mb_str_split($text));
+                }
+                $heights[$i] = max($heights[$i], $item['y'] + $pdf->getStringHeight($item['w'], $text));
+            }
+        }
+        return array_values($heights);
+    }
+
     /** @param list<array<string,mixed>> $rows */
     private function plan(array $rows): void
     {
@@ -55,6 +83,7 @@ final class Printer
         $this->place('first', 0);
         $groups = $this->layout->definition['groups'] ?? [];
         $h = $this->layout->heights;
+        $heights = $this->detailHeights($rows);
         $ranges = [];
         $previous = [];
         foreach ($rows as $index => $row) {
@@ -66,8 +95,27 @@ final class Printer
             for ($level = count($previous) - 1;$level >= $common;$level--) {
                 $this->place('subtotal', $index - 1, $ranges[$level], $index - 1, $level);
             }
-            $required = $h['detail'] + (count($groups) - $common) * $h['group'] + count($groups) * $h['subtotal'];
-            $break = false;
+            $required = $heights[$index] + (count($groups) - $common) * $h['group'] + count($groups) * $h['subtotal'];
+            $break = !$common && $groups && !empty($this->layout->definition['newpage']);
+            if (!$common && $groups && !empty($this->layout->definition['keep'])) {
+                $needed = $required;
+                $previousKeys = $current;
+                for ($next = $index + 1; isset($rows[$next]) && $rows[$next][$groups[0]] === $current[0]; $next++) {
+                    $needed += $heights[$next];
+                    $keys = array_map(static fn ($key) => $rows[$next][$key], $groups);
+                    if ($keys !== $previousKeys) {
+                        foreach ($keys as $level => $value) {
+                            if ($previousKeys[$level] !== $value) {
+                                $needed += (count($keys) - $level) * ($h['group'] + $h['subtotal']);
+                                break;
+                            }
+                        }
+                    }
+                    $previousKeys = $keys;
+                }
+                $capacity = $this->bottom - $this->layout->definition['margin'] - $h['header'];
+                $break = $break || ($needed <= $capacity && $this->y + $needed > $this->bottom);
+            }
             foreach ($this->layout->bands['detail'] as $item) {
                 if ($item['type'] === 'break' && (!isset($this->layout->conditions[$item['id']]) || $this->layout->conditions[$item['id']]->calculate($row))) {
                     $break = true;
@@ -87,6 +135,10 @@ final class Printer
                 $this->place('group', $index, $index, $index, $level);
             }
             $this->place('detail', $index, $ranges[count($groups) - 1] ?? 0, $index);
+            $page = count($this->pages) - 1;
+            $lastBlock = count($this->pages[$page]['blocks']) - 1;
+            $this->pages[$page]['blocks'][$lastBlock][10] = $heights[$index];
+            $this->y += $heights[$index] - $h['detail'];
             $this->insertChildren($row, $index, count($groups) * $h['subtotal']);
             $previous = $current;
         }
@@ -114,6 +166,8 @@ final class Printer
             }
             [$child,$lines] = $sub;
             $nested = new self($child);
+            $nested->pdf = $this->pdf;
+            $nested->font = $this->font;
             $nested->plan($lines);
             $scale = min(1.0, $item['w'] / ($child->definition['width'] - 2 * $child->definition['margin']));
             $left = $item['x'];
@@ -125,7 +179,7 @@ final class Printer
                     [$kind,$line,,$start,$end,$level] = $block;
                     $owner = $block[6] ?? $child;
                     $factor = $scale * ($block[8] ?? 1.0);
-                    $height = $owner->heights[$kind] * $factor;
+                    $height = ($block[10] ?? $owner->heights[$kind]) * $factor;
                     if ($height <= 0) {
                         continue;
                     }
@@ -137,7 +191,7 @@ final class Printer
                     }
                     $page = count($this->pages) - 1;
                     $this->pages[$page]['blocks'][] = [$kind, $line, $this->y, $start, $end, $level, $owner, $block[7] ?? $lines,
-                        $factor, $left + ($block[9] ?? 0) * $scale];
+                        $factor, $left + ($block[9] ?? 0) * $scale, $block[10] ?? null];
                     $this->y += $height;
                 }
             }
@@ -164,7 +218,6 @@ final class Printer
                 return 0;
             });
         }
-        $this->plan($rows);
         [$this->font,$file,$fallback] = DocumentRenderer::font('embedded', [
             'font_file' => DocumentPrinter::fontFile(app()->getLocale()),
             'font_dir' => storage_path('app/document_fonts'),
@@ -198,6 +251,7 @@ final class Printer
                 $pdf->AddFont($this->font, $style, $file);
             }
         }
+        $this->plan($rows);
         $name = 'report';
         $this->drawn = 0;
         foreach ($this->pages as $page => $plan) {
@@ -237,10 +291,14 @@ final class Printer
                     }
                     $value = match ($item['type']) {
                         'formula' => $row[$item['id']],
+                        'barcode' => !empty($item['expression']) ? $row[$item['id']] : (!empty($item['field']) ? $row[$item['field']] : ($item['text'] ?? '')),
                         'page' => ($page + 1).' / '.count($this->pages),
                         'date' => date('Y-m-d'),
                         default => !empty($item['field']) ? $row[$item['field']] : ($item['text'] ?? ''),
                     };
+                    if (!empty($item['grow']) && isset($block[10])) {
+                        $item['h'] = $block[10] - $item['y'];
+                    }
                     if (isset($block[6])) {
                         $item['size'] = ($item['size'] ?? 10) * $block[8];
                         foreach (['x', 'y', 'w', 'h'] as $key) {
@@ -332,6 +390,8 @@ final class Printer
             case 'rectangle':
                 $p->Rect($x, $y, $w, $h, $fill ? 'DF' : 'D');
                 break;
+            case 'seal':
+            case 'logo':
             case 'image':
                 $p->Image('@'.base64_decode($item['image']), $x, $y, $w, $h);
                 break;
@@ -340,11 +400,20 @@ final class Printer
                 if ($text === '' || strlen($text) > 512) {
                     throw new InvalidArgumentException();
                 }
+                if (!empty($item['readable'])) {
+                    $h -= 5;
+                    if ($h < 3) {
+                        throw new InvalidArgumentException();
+                    }
+                    $p->SetFont($this->font, '', 8);
+                    $p->SetXY($x, $y + $h);
+                    $p->Cell($w, 5, $text, 0, 0, 'C', false, '', 1);
+                }
                 if (in_array($code, ['DATAMATRIX', 'PDF417'], true) || str_starts_with($code, 'QRCODE')) {
-                    $p->write2DBarcode($text, $code, $x, $y, $w, $h, ['padding' => 1, 'bgcolor' => [255, 255, 255]]);
+                    $p->write2DBarcode($text, $code, $x, $y, $w, $h, ['padding' => $item['pad'] ?? 1, 'bgcolor' => [255, 255, 255]]);
                 } else {
                     [$code,$text] = Barcode::encode($code, $text);
-                    $p->write1DBarcode($text, $code, $x, $y, $w, $h, 0.35, ['fitwidth' => true, 'stretch' => true, 'hpadding' => 2, 'text' => false]);
+                    $p->write1DBarcode($text, $code, $x, $y, $w, $h, 0.35, ['fitwidth' => true, 'stretch' => true, 'hpadding' => $item['pad'] ?? 2, 'text' => false]);
                 }
                 break;
             default:
@@ -367,10 +436,10 @@ final class Printer
                     $text = implode("\n", mb_str_split($text));
                 }
                 $pad = $item['pad'] ?? 0;
-                $p->setCellPaddings($pad,$pad,$pad,$pad);
+                $p->setCellPaddings($pad, $pad, $pad, $pad);
                 $p->setFontSpacing($item['spacing'] ?? 0);
-                $p->SetFont($this->font,$item['style'] ?? '',$item['size'] ?? 10);
-                $p->MultiCell($w,$h,$text,(int)($item['border'] ?? false),$item['align'] ?? 'L',$fill,1,$x,$y,true,0,false,true,$h,$item['valign'] ?? 'M',$item['fit'] ?? true);
+                $p->SetFont($this->font, $item['style'] ?? '', $item['size'] ?? 10);
+                $p->MultiCell($w, $h, $text, (int)($item['border'] ?? false), $item['align'] ?? 'L', $fill, 1, $x, $y, true, 0, false, true, $h, $item['valign'] ?? 'M', $item['fit'] ?? true);
         }
         $p->StopTransform();
     }

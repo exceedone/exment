@@ -122,6 +122,6 @@ final class ReportData
             }
             $values[] = (string)$row[$field];
         }
-        return [json_encode($values,JSON_THROW_ON_ERROR)];
+        return [json_encode($values, JSON_THROW_ON_ERROR)];
     }
 }

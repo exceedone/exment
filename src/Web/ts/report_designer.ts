@@ -24,21 +24,31 @@ namespace Exment {
         heights: Record<string, number>;
         groups: string[];
         detail: string;
-        filters: { field: string; op: string; value: string }[];
+        filters: { field: string; op: string; value: string; prompt?: string }[];
         filename?: string;
         backdrop?: string;
+        event?: string;
+        keep?: boolean;
+        newpage?: boolean;
     }
     interface ReportInfo {
         id: number;
         name: string;
         revision: number;
         published: number;
+        prompts?: Record<string, string>;
         custom_table_id: number;
     }
     interface ReportConfig {
         schema: Record<
             number,
-            { name: string; edit: boolean; fields: Record<string, string>; links: Record<string, [number, string]> }
+            {
+                name: string;
+                events: Record<string, string>;
+                edit: boolean;
+                fields: Record<string, string>;
+                links: Record<string, [number, string]>;
+            }
         >;
         views: Record<number, Record<number, string>>;
         view: number;
@@ -265,6 +275,170 @@ namespace Exment {
             changed();
             render();
         }
+        // Keep only the labels needed by this report. Never export record data or the whole schema.
+        type Binding = { table: number; key: string; title: string; target?: number };
+        type Package = { design: ReportDesign; bindings: Binding[] };
+        function mapDesign(original: ReportDesign, lookup: (table: number, key: string) => [string, number?]) {
+            const copy: ReportDesign = JSON.parse(JSON.stringify(original));
+            normalise(copy);
+            function path(token: string, root = original.table) {
+                if (!token || /^f\d+$/.test(token)) return token;
+                let current = root;
+                return token
+                    .split('.')
+                    .map((key) => {
+                        const [out, next] = lookup(current, key);
+                        if (next) current = next;
+                        return out;
+                    })
+                    .join('.');
+            }
+            const expression = (source: string) =>
+                source.replace(/"(?:[^"]|"")*"|\[([a-z0-9._]+)\]/g, (all, field) =>
+                    field ? '[' + path(field) + ']' : all,
+                );
+            copy.table = +lookup(original.table, '@table')[0];
+            if (copy.event) copy.event = lookup(original.table, '@event' + copy.event)[0];
+            copy.detail = path(copy.detail);
+            copy.groups = copy.groups.map((k) => path(k));
+            for (const filter of copy.filters) filter.field = path(filter.field);
+            if (copy.filename) copy.filename = expression(copy.filename);
+            for (const link of Object.values(copy.matches || {})) {
+                link.keys = link.keys.map(([a, b]) => [path(a, link.from), path(b, link.to)]);
+                link.from = +lookup(link.from, '@table')[0];
+                link.to = +lookup(link.to, '@table')[0];
+            }
+            for (const part of copy.items) {
+                for (const key of ['field', 'category', 'column']) if (part[key]) part[key] = path(part[key]);
+                if (part.type === 'formula' || part.expression) part.text = expression(part.text);
+                if (part.condition) part.condition = expression(part.condition);
+                if (part.type === 'subreport') {
+                    const [report, table] = lookup(original.table, '@report' + part.report);
+                    part.report = +report;
+                    part.keys = part.keys.map(([a, b]) => [path(a), path(b, table)]);
+                }
+            }
+            return copy;
+        }
+        function portable(): Package {
+            const bindings = new Map<string, Binding>();
+            const remember = (table: number, key: string, title: string, target?: number) => {
+                if (!title) throw Error(t.invalid);
+                bindings.set(table + ':' + key, { table, key, title, target });
+            };
+            mapDesign(d, (table, key) => {
+                const meta = schema[table];
+                remember(table, '@table', meta.name);
+                if (key === '@table') return [String(table)];
+                const report = key.startsWith('@report') && config.reports.find((r) => +r.id === +key.slice(7));
+                const target = report ? +report.custom_table_id : meta.links[key]?.[0];
+                if (target) remember(target, '@table', schema[target].name);
+                const title = report
+                    ? report.name
+                    : key.startsWith('@event')
+                      ? meta.events[key.slice(6)]
+                      : meta.links[key]?.[1] || meta.fields[key];
+                remember(table, key, title, target);
+                return [key, target];
+            });
+            return { design: d, bindings: Array.from(bindings.values()) };
+        }
+        function remap(pkg: Package): Promise<ReportDesign | null> {
+            if (!Array.isArray(pkg.bindings) || pkg.bindings.length > 1500) throw Error(t.invalid);
+            return new Promise((resolve, reject) => {
+                dialog.replaceChildren();
+                el(dialog, 'h3', t.mapping);
+                const tablesBox = el(dialog, 'div'),
+                    fieldsBox = el(dialog, 'div');
+                const mapped = new Map<number, number>();
+                const refs = new Map<string, [string, number?]>();
+                const target = (items: [string, string][], title: string) => {
+                    const matches = items.filter(([key, name]) => name === title);
+                    return matches.length === 1 ? matches[0][0] : '';
+                };
+                const apply = button(
+                    dialog,
+                    'apply',
+                    () => {
+                        try {
+                            const design = mapDesign(pkg.design, (table, key) => {
+                                const match = refs.get(table + ':' + key);
+                                if (!match?.[0]) throw Error(t.invalid);
+                                return match;
+                            });
+                            dialog.onclose = null;
+                            dialog.close();
+                            resolve(design);
+                        } catch (e) {
+                            dialog.close();
+                            reject(e);
+                        }
+                    },
+                    true,
+                );
+                button(dialog, 'close', () => dialog.close());
+                function update() {
+                    apply.disabled = Array.from(refs.values()).some(([v]) => !v);
+                }
+                function fields() {
+                    fieldsBox.replaceChildren();
+                    refs.clear();
+                    for (const { table, key, title, target: to } of pkg.bindings) {
+                        const id = mapped.get(table),
+                            meta = config.schema[id];
+                        const k = table + ':' + key;
+                        if (key === '@table') {
+                            refs.set(k, [id ? String(id) : '']);
+                            continue;
+                        }
+                        if (/^m\d+$/.test(key)) {
+                            refs.set(k, [key, to]);
+                            continue;
+                        }
+                        let options: [string, string][] = [];
+                        if (meta) {
+                            if (key.startsWith('@event')) options = Object.entries(meta.events);
+                            else if (key.startsWith('@report'))
+                                options = config.reports
+                                    .filter((r) => r.published && +r.custom_table_id === mapped.get(to))
+                                    .map((r) => [String(r.id), r.name]);
+                            else if (to)
+                                options = Object.entries(meta.links)
+                                    .filter(([, v]) => v[0] === mapped.get(to))
+                                    .map(([k, v]) => [k, v[1]]);
+                            else options = Object.entries(meta.fields);
+                        }
+                        const initial = target(options, title);
+                        refs.set(k, [initial, to]);
+                        const row = el(fieldsBox, 'div');
+                        el(row, 'span', (meta?.name || '?') + ' / ' + title + ' → ');
+                        select(row, 'field', [['', t.unresolved], ...options], initial, (v) => {
+                            refs.set(k, [v, to]);
+                            update();
+                        });
+                    }
+                    update();
+                }
+                for (const { table, key, title } of pkg.bindings) {
+                    if (key !== '@table') continue;
+                    const options: [string, string][] = tables
+                        .filter((id) => table !== pkg.design.table || schema[id].edit)
+                        .map((id) => [String(id), schema[id].name]);
+                    const initial = target(options, title);
+                    mapped.set(table, +initial);
+                    const row = el(tablesBox, 'div');
+                    el(row, 'strong', title + ' → ');
+                    select(row, 'root', [['', t.unresolved], ...options], initial, (v) => {
+                        mapped.set(table, +v);
+                        fields();
+                    });
+                }
+                fields();
+                dialog.onclose = () => resolve(null);
+                dialog.showModal();
+            });
+        }
+
         function normalise(layout: ReportDesign) {
             layout.groups ||= [];
             layout.filters ||= [];
@@ -295,7 +469,45 @@ namespace Exment {
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         }
-        async function request(action: string, reportId = id, version = revision, candidate = d, task = 0) {
+        function askParameters(prompts: Record<string, string>): Promise<Record<string, string> | null> {
+            return new Promise((resolve) => {
+                dialog.replaceChildren();
+                const form = el(dialog, 'form');
+                form.method = 'dialog';
+                const fields: Record<string, HTMLInputElement> = {};
+                for (const [key, title] of Object.entries(prompts)) {
+                    const label = el(form, 'label', title);
+                    const field = el(label, 'input');
+                    field.required = true;
+                    field.maxLength = 255;
+                    field.className = 'form-control';
+                    fields[key] = field;
+                }
+                const submit = el(form, 'button', t.apply);
+                submit.type = 'submit';
+                submit.className = 'btn btn-primary';
+                button(dialog, 'close', () => dialog.close());
+                form.onsubmit = (e) => {
+                    e.preventDefault();
+                    const result: Record<string, string> = {};
+                    for (const [k, v] of Object.entries(fields)) result[k] = v.value;
+                    dialog.onclose = null;
+                    dialog.close();
+                    resolve(result);
+                };
+                dialog.onclose = () => resolve(null);
+                dialog.showModal();
+            });
+        }
+
+        async function request(
+            action: string,
+            reportId = id,
+            version = revision,
+            candidate = d,
+            task = 0,
+            split = false,
+        ) {
             if (busy) return;
             if (action === 'save' && !name.trim()) {
                 notify(t.name);
@@ -321,6 +533,23 @@ namespace Exment {
                 if (action === 'schedule') {
                     if (password) throw new Error(t.no_password);
                     Object.assign(payload, { frequency, due: due || null, mail });
+                }
+                if (split) payload.split = true;
+                if (['preview', 'print', 'schedule', 'zip'].includes(action)) {
+                    const prompts: Record<string, string> = {};
+                    if (action === 'preview') {
+                        candidate.filters.forEach((filter, i) => {
+                            if (filter.prompt?.trim()) prompts[i] = filter.prompt;
+                        });
+                    } else Object.assign(prompts, config.reports.find((r) => +r.id === reportId)?.prompts || {});
+                    if (Object.keys(prompts).length) {
+                        const parameters = await askParameters(prompts);
+                        if (!parameters) {
+                            notify(t.help);
+                            return;
+                        }
+                        payload.parameters = parameters;
+                    }
                 }
                 if (binary || action === 'schedule') {
                     if (ids.trim() && !/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids)) throw new Error(t.invalid);
@@ -881,14 +1110,16 @@ namespace Exment {
                 function formula(key: string) {
                     el(right, 'label', key === 'text' && b.type === 'formula' ? t.formula : t[key]);
                     const box = el(right, 'textarea');
-                    box.value = key === 'text' && b.type !== 'formula' ? b[key] || '' : display(b[key]);
+                    box.value =
+                        key === 'text' && b.type !== 'formula' && !b.expression ? b[key] || '' : display(b[key]);
                     box.dataset.key = key;
                     box.onfocus = () => {
                         expression = box;
                     };
                     box.oninput = () => {
                         remember();
-                        b[key] = key === 'text' && b.type !== 'formula' ? box.value : serialise(box.value);
+                        b[key] =
+                            key === 'text' && b.type !== 'formula' && !b.expression ? box.value : serialise(box.value);
                         changed();
                         draw();
                     };
@@ -907,6 +1138,11 @@ namespace Exment {
                     const axes = b.type === 'pivot' ? ['category', 'column', 'field'] : ['category', 'field'];
                     for (const key of axes) select(right, key, fieldOptions(), b[key], (v) => property(key, v));
                 }
+                if (b.type === 'field' && b.band === 'detail')
+                    input(right, 'grow', b.grow || false, (v) => property('grow', v), 'checkbox');
+                if (b.type === 'barcode')
+                    for (const flag of ['expression', 'readable'])
+                        input(right, flag, b[flag] || false, (v) => property(flag, v), 'checkbox');
                 if (b.type === 'barcode') select(right, 'code', config.codes, b.code, (v) => property('code', v));
                 if (['barcode', 'field', 'check'].includes(b.type)) {
                     const fields = fieldOptions();
@@ -942,6 +1178,7 @@ namespace Exment {
                             b.keys.length >= 8;
                     }
                 }
+                if (['seal', 'logo'].includes(b.type)) input(right, 'issuer', b.text || '', (v) => property('text', v));
                 if (b.type === 'image') {
                     const file = el(right, 'input');
                     file.type = 'file';
@@ -1075,17 +1312,28 @@ namespace Exment {
                 );
             const opts = fieldOptions();
             const g = details(right, 'groups', true);
+            input(g, 'keep', d.keep || false, (v) => mutate(() => (d.keep = v)), 'checkbox');
+            input(g, 'newpage', d.newpage || false, (v) => mutate(() => (d.newpage = v)), 'checkbox');
             d.groups.forEach((key, i) => button(g, label(key) + ' ×', () => mutate(() => d.groups.splice(i, 1))));
             select(g, 'groups', [['', '+'], ...opts], '', (v) => {
                 if (v) mutate(() => d.groups.push(v));
             });
+            select(right, 'event', [['', '—'], ...Object.entries(schema[d.table].events)], d.event || '', (v) =>
+                mutate(() => (d.event = v)),
+            );
             const filters = details(right, 'filter', true);
             d.filters.forEach((f, i) => {
                 select(filters, 'field', opts, f.field, (v) => mutate(() => (f.field = v)));
                 select(filters, 'filter', ['=', '<>', '>', '<', '>=', '<=', 'exists', 'missing'], f.op, (v) =>
-                    mutate(() => (f.op = v)),
+                    mutate(() => {
+                        f.op = v;
+                        if (['exists', 'missing'].includes(v)) delete f.prompt;
+                    }),
                 );
                 input(filters, 'filter', f.value, (v) => mutate(() => (f.value = v)));
+                if (!['exists', 'missing'].includes(f.op)) {
+                    input(filters, 'prompt', f.prompt || '', (v) => mutate(() => (f.prompt = v)));
+                }
                 button(filters, 'remove', () => mutate(() => d.filters.splice(i, 1)));
             });
             button(filters, '+ ' + t.filter, () => mutate(() => d.filters.push({ field: 'id', op: '=', value: '' })));
@@ -1278,7 +1526,7 @@ namespace Exment {
                 button(tools, 'validate', () => request('check'));
                 button(tools, 'export', () =>
                     download(
-                        new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' }),
+                        new Blob([JSON.stringify(portable())], { type: 'application/json' }),
                         (name || 'report') + '.json',
                     ),
                 );
@@ -1288,10 +1536,12 @@ namespace Exment {
                 file.hidden = true;
                 file.onchange = async () => {
                     const source = file.files[0];
-                    if (!source || source.size > 1048576 || !discard()) return;
+                    if (!source || source.size > 1500000 || !discard()) return;
                     const ticket = seq;
                     try {
-                        const candidate = JSON.parse(await source.text());
+                        const parsed = JSON.parse(await source.text());
+                        const candidate = parsed.design ? await remap(parsed) : parsed;
+                        if (!candidate) return;
                         if (ticket === seq && file.isConnected) await request('check', 0, 0, candidate);
                     } catch {
                         notify(t.invalid);
@@ -1308,6 +1558,7 @@ namespace Exment {
             if (current?.published) {
                 button(files, 'print', () => request('print'), true);
                 button(files, 'zip', () => request('zip'));
+                button(files, 'split', () => request('zip', id, revision, d, 0, true));
             }
             if (!editable()) {
                 properties();

@@ -70,6 +70,7 @@ final class DataSource
             $this->schema[$id] = [
                 'name' => $table->table_view_name, 'edit' => (bool)$table->hasSystemViewPermission(),
                 'fields' => ['id' => 'ID', 'created_at' => trans('admin.created_at'), 'updated_at' => trans('admin.updated_at')],
+                'events' => $table->hasSystemViewPermission() ? ReportEvents::choices($table) : [],
                 'links' => [],
             ];
         }
@@ -351,7 +352,7 @@ final class DataSource
             }
         } else {
             foreach ($map as $id => $keys) {
-                $map[$id] = array_values(array_filter($keys,static fn ($v) => isset($rows[$v])));
+                $map[$id] = array_values(array_filter($keys, static fn ($v) => isset($rows[$v])));
             }
         }
         return [$rows, $map];

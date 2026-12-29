@@ -18,6 +18,7 @@ class ReportFormulaTest extends UnitTestBase
     {
         $row = ['数量' => '3', '単価' => '0.1', '明細.金額' => [1, 2, 3, null], '区分' => ['A', 'B', 'A', 'C']];
         $cases = [
+            'SUMIF("A","A",12345)' => '12345',
             '[数量] * [単価]' => '0.3', 'ROUND([数量] * [単価] * 1.1, 2)' => '0.33',
             'IF(0=0,0,1/0)' => '0', '(1+2)*3-2/4' => '8.5',
             'SUM([明細].[金額])' => '6', 'AVG([明細.金額])' => '2', 'COUNT([明細.金額])' => 3,
@@ -51,7 +52,7 @@ class ReportFormulaTest extends UnitTestBase
 
     public function testOnlyKnownFunctionsAndCompleteExpressions(): void
     {
-        foreach (['', 'F(1)', '1+', '(1', '1 2', 'ROUND(1)', '1;', '["x"]()', 'POWER(1,99)', str_repeat('(', 26).'1'.str_repeat(')', 26)] as $expr) {
+        foreach (['', 'F(1)', '1+', '(1', '1 2', 'ROUND(1)', '1;', '["x"]()', 'POWER(1,99)', 'DATE(2026,2,29)', str_repeat('(', 26).'1'.str_repeat(')', 26)] as $expr) {
             try {
                 (new Formula($expr))->calculate([]);
                 $this->fail($expr);

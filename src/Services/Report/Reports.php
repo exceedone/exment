@@ -24,7 +24,7 @@ final class Reports
         $query = DB::table('report_designs as d')
             ->leftJoin('report_revisions as r', static function ($join) {
                 $join->on('r.report_id', '=', 'd.id')->on('r.revision', '=', 'd.published');
-            })->select('d.*', 'r.name as published_name')->orderBy('d.name');
+            })->select('d.*', 'r.name as published_name', 'r.prompts')->orderBy('d.name');
         foreach ($query->get() as $report) {
             $meta = $source->schema[$report->custom_table_id] ?? null;
             if (!$meta || (!$meta['edit'] && !$report->published)) {
@@ -34,6 +34,7 @@ final class Reports
                 $report->revision = $report->published;
                 $report->name = $report->published_name;
             }
+            $report->prompts = json_decode($report->prompts ?? '[]', true, 4, JSON_THROW_ON_ERROR);
             $reports[] = $report;
         }
         return $reports;
@@ -80,6 +81,8 @@ final class Reports
                 }
                 DB::table('report_revisions')->insert([
                     'report_id' => $id, 'revision' => $revision, 'name' => $data['name'],
+                    'output_event' => ($data['definition']['event'] ?? '') ?: null,
+                    'prompts' => json_encode(Layout::prompts($data['definition']), JSON_THROW_ON_ERROR),
                     'definition' => json_encode($data['definition'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
                     'user_id' => \Exment::user()->getUserId(), 'created_at' => now(),
                 ]);
