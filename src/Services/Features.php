@@ -613,6 +613,14 @@ class Features
             'manual' => 'lookup',
             'who' => false,
         ]);
+        $core[Report\Reports::FEATURE] = static::definition([
+            'label' => 'exment::report.title',
+            'description' => 'exment::report.description',
+            'endpoints' => ['report_designer'],
+            'menu' => 'report_designer',
+            'group' => static::GROUP_DATA,
+            'manual' => 'report_designer',
+        ]);
         // forms without templates (Document\DocumentLayouts): the layouts of the documents (quote,
         // invoice, delivery note, receipt) made to PDF with no template file. Off until it is turned
         // on: nothing saves a layout or an issuer while it is off

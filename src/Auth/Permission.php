@@ -438,6 +438,8 @@ class Permission
                     return array_keys_exists(PermissionEnum::AVAILABLE_ACCESS_ROLE_GROUP, $this->permission_details);
                 }
                 return false;
+            case "report_designer":
+                return \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Report\Reports::FEATURE);
             case "app":
                 // the phone app: every user; each screen and data checks its own permission
                 return true;

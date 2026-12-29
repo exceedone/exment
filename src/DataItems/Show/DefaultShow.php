@@ -251,6 +251,9 @@ class DefaultShow extends ShowBase
                             ));
                         }
 
+                        if (\Exceedone\Exment\Services\Report\Reports::available($this->custom_value->custom_table)) {
+                            $tools->append(view('exment::report.button', ['table' => $this->custom_value->custom_table, 'record' => $this->custom_value->id])->render());
+                        }
                         // the documents of the active layouts of the table (forms without templates)
                         $tools->append(new Tools\DocumentLayoutButton($this->custom_value, \Exceedone\Exment\Services\Document\DocumentIssues::buttonsOf($this->custom_value)));
                         // the export of the data sync: "Send to ..." (system administrators, while it is on)

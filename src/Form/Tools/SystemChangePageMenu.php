@@ -126,6 +126,13 @@ class SystemChangePageMenu extends ModalTileMenuButton
                 'description' => exmtrans('lookup.setting.description'),
                 'permission' => \Exceedone\Exment\Services\Lookup\Lookup::anyEnabled() && \Exment::user()->hasPermission(Permission::SYSTEM),
             ],
+            [
+                'href' => admin_url('report_designer'),
+                'icon' => 'fa-file-pdf-o',
+                'header' => trans('exment::report.title'),
+                'description' => trans('exment::report.description'),
+                'permission' => \Exceedone\Exment\Services\Features::allowed(\Exceedone\Exment\Services\Report\Reports::FEATURE),
+            ],
             // the layouts of the documents, while they are used
             [
                 'href' => admin_url('document_layout'),
