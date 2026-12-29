@@ -110,6 +110,7 @@ class ExmentServiceProvider extends ServiceProvider
         \Exceedone\Exment\Console\CheckConnectionCommand::class,
         \Exceedone\Exment\Console\TotalUpdateCommand::class,
         \Exceedone\Exment\Console\FileServerPurgeCommand::class,
+        \Exceedone\Exment\Console\ReportTasksCommand::class,
         \Exceedone\Exment\Console\InvoiceScheduleCommand::class,
         \Exceedone\Exment\Console\GuestDailyCommand::class,
         \Exceedone\Exment\Console\AccountInactivityCommand::class,
@@ -863,6 +864,7 @@ class ExmentServiceProvider extends ServiceProvider
         // file server: empty the trash past the days of each workspace (ISS00293)
         $schedule->command('exment:file-server-purge')->dailyAt('03:30')->withoutOverlapping(60);
         // the sales pack: the invoices made every month (ISS02990, S6)
+        $schedule->command('exment:report-tasks')->everyMinute()->withoutOverlapping(60);
         $schedule->command('exment:invoice-schedule')->dailyAt('05:00')->withoutOverlapping(60);
         // the guests: tell before a guest ends, end the guests who do not sign in (ISS02980)
         $schedule->command('exment:guest-daily')->dailyAt('04:25')->withoutOverlapping(30);

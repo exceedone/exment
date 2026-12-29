@@ -11,6 +11,7 @@ use Exceedone\Exment\Services\Report\Formula;
 use Exceedone\Exment\Services\Report\Layout;
 use Exceedone\Exment\Services\Report\Printer;
 use Exceedone\Exment\Services\Report\Reports;
+use Exceedone\Exment\Services\Report\ReportTasks;
 use Exceedone\Exment\Services\Report\ReportData;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
@@ -57,18 +58,31 @@ class ReportDesignerController extends AdminControllerBase
         $source = $this->source();
         abort_if(strlen($request->getContent())>1200000,413);
         $data = $request->validate([
-            'action'=>'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check',
+            'action'=>'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check,schedule,tasks,cancel,retry,fetch',
             'table'=>'required|integer|min:1','id'=>'nullable|integer|min:1','revision'=>'nullable|integer|min:1',
             'name'=>'required_if:action,save|string|max:100',
             'definition'=>'required_if:action,preview,save,check|array',
             'view'=>'nullable|integer|min:1','ids'=>'array|max:2000','ids.*'=>'integer|min:1|distinct',
             'password'=>'nullable|string|max:64',
+            'task'=>'required_if:action,cancel,retry,fetch|integer|min:1',
+            'frequency'=>'required_if:action,schedule|string|in:once,daily,weekly,monthly,monthEnd',
+            'due'=>'nullable|date_format:Y-m-d\TH:i|after_or_equal:yesterday|before:+5 years',
+            'mail'=>'boolean',
         ]);
         $action = $data['action'];
         $table = (int)$data['table'];
         abort_unless(isset($source->schema[$table]),403);
         $edit = $source->schema[$table]['edit'];
         try {
+            if ($action==='fetch') {
+                return response(ReportTasks::download((int)$data['task']),200,['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store']);
+            }
+            if (in_array($action,['tasks','cancel','retry'],true)) {
+                if ($action!=='tasks') {
+                    ReportTasks::update((int)$data['task'],$action);
+                }
+                return response()->json(['tasks'=>ReportTasks::listing()]);
+            }
             if (in_array($action,['save','delete','publish','unpublish'],true)) {
                 if ($action==='publish') {
                     abort_unless($edit,403);
@@ -108,6 +122,11 @@ class ReportDesignerController extends AdminControllerBase
                 $ids = array_values(array_unique(array_map('intval',$query->limit(DataSource::LIMIT+1)
                     ->pluck(getDBTableName($base).'.id')->all())));
                 abort_if(!$ids || count($ids)>DataSource::LIMIT,422);
+            }
+            if ($action==='schedule') {
+                $due = isset($data['due']) ? \Carbon\CarbonImmutable::parse($data['due']) : \Carbon\CarbonImmutable::now();
+                ReportTasks::create((int)$data['id'],$revision,$ids,$data['frequency'],$due,(bool)($data['mail'] ?? false));
+                return response()->json(['tasks'=>ReportTasks::listing()]);
             }
             $rows = (new ReportData($source))->load($layout,$ids,[(int)($data['id'] ?? 0)]);
             $printer = new Printer($layout);

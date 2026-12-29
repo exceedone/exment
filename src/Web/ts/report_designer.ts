@@ -37,7 +37,7 @@ namespace Exment {
         let zoom=2.6, grid=true, snap=true, auto=false, busy=false, dirty=false, active='detail';
         let serial=0, seq=0, timer=0, sheet:HTMLElement, selected:string[]=[], clipboard:ReportPart[]=[];
         let expression:HTMLTextAreaElement=null;
-        let versions=[], outputs=[];
+        let versions=[], outputs=[], tasks=[], frequency='once',due='',mail=false;
         const past:string[]=[], future:string[]=[];
         const editable=()=>!!schema[d.table]?.edit;
         const selectedParts=()=>d.items.filter(b=>selected.includes(b.id));
@@ -138,11 +138,11 @@ namespace Exment {
             const link=document.createElement('a'); link.href=URL.createObjectURL(blob);
             link.download=title;link.click();window.setTimeout(()=>URL.revokeObjectURL(link.href),30000);
         }
-        async function request(action:string,reportId=id,version=revision,candidate=d){
+        async function request(action:string,reportId=id,version=revision,candidate=d,task=0){
             if(busy)return;
             if(action==='save'&&!name.trim()){notify(t.name);return;}
             const stamp=++seq;
-            const binary=['print','preview','zip'].includes(action);
+            const binary=['print','preview','zip','fetch'].includes(action);
             busy=true;notify(t.working);host.setAttribute('aria-busy','true');
             const shell=host.querySelector<HTMLElement>('.rd-shell');
             files.inert=tools.inert=shell.inert=true;
@@ -150,7 +150,12 @@ namespace Exment {
                 const payload:any={action,table:candidate.table,id:reportId||null,revision:version||null};
                 if(['preview','save','check'].includes(action))payload.definition=candidate;
                 if(action==='save')payload.name=name.trim();
-                if(binary){
+                if(task)payload.task=task;
+                if(action==='schedule'){
+                    if(password)throw new Error(t.no_password);
+                    Object.assign(payload,{frequency,due:due||null,mail});
+                }
+                if(binary||action==='schedule'){
                     if(ids.trim()&&!/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids))throw new Error(t.invalid);
                     payload.ids=ids.split(',').map(x=>x.trim()).filter(Boolean).map(Number);
                     payload.password=password;
@@ -176,6 +181,9 @@ namespace Exment {
                     const frame=el(dialog,'iframe');frame.src=url;frame.title=t.preview;
                     dialog.onclose=()=>{frame.remove();URL.revokeObjectURL(url);};
                     dialog.showModal();return;
+                }
+                if(data.tasks){
+                    tasks=data.tasks;properties();return;
                 }
                 if(action==='check'){
                     if(candidate!==d){
@@ -413,8 +421,24 @@ namespace Exment {
                 };
             }
         }
+        function schedule(){
+            const report=config.reports.find(r=>+r.id===id);
+            if(!report?.published)return;
+            const panel=details(right,'schedule',!!tasks.length);
+            select(panel,'schedule',['once','daily','weekly','monthly','monthEnd'],frequency,v=>frequency=v);
+            input(panel,'due',due,v=>due=v,'datetime-local');
+            input(panel,'mail',mail,v=>mail=v,'checkbox');
+            button(panel,'schedule',()=>{if(!mail||confirm(t.mail))request('schedule');});
+            button(panel,'tasks',()=>request('tasks'));
+            for(const task of tasks.filter(v=>+v.report_id===id)){
+                el(panel,'p',task.due_at+' · '+t[task.state]+' · v'+task.revision);
+                if(task.artifact&&task.state!=='cancelled')button(panel,'download',()=>request('fetch',id,revision,d,+task.id));
+                if(task.state==='failed')button(panel,'retry',()=>request('retry',id,revision,d,+task.id));
+                if(!['done','cancelled'].includes(task.state))button(panel,'cancel',()=>request('cancel',id,revision,d,+task.id));
+            }
+        }
         function properties(){
-            right.replaceChildren();expression=null;
+            right.replaceChildren();expression=null;schedule();
             if(!editable())return;
             const parts=selectedParts(),b=parts[0];
             if(parts.length){
@@ -611,7 +635,7 @@ namespace Exment {
                 button(files,'print',()=>request('print'),true);button(files,'zip',()=>request('zip'));
             }
             if(!editable()){
-                right.replaceChildren();stage.replaceChildren();el(stage,'h4',current?.name||t.open);return;
+                properties();stage.replaceChildren();el(stage,'h4',current?.name||t.open);return;
             }
             el(left,'h4',t.items);
             select(left,'band',bands.filter(k=>d.heights[k]),active,v=>active=v);

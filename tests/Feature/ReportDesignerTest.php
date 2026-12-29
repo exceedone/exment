@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Report\DataSource;
 use Exceedone\Exment\Services\Report\Layout;
 use Exceedone\Exment\Services\Report\Printer;
 use Exceedone\Exment\Services\Report\Reports;
+use Exceedone\Exment\Services\Report\ReportTasks;
 use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
@@ -102,6 +103,52 @@ class ReportDesignerTest extends FeatureTestBase
         $this->assertContains($this->get($this->url)->getStatusCode(),[403,404]);
         $response = $this->postJson($this->url,['action'=>'preview','definition'=>$this->layout(),'table'=>$this->table]);
         $this->assertContains($response->getStatusCode(),[403,404]);
+    }
+
+    public function testScheduledFilesArePrivateAndExpire(): void
+    {
+        $payload = ['table'=>$this->table,'name'=>'Scheduled','definition'=>$this->layout()];
+        $id = $this->postJson($this->url,['action'=>'save']+$payload)->assertOk()->json('id');
+        $key = ['id'=>$id,'table'=>$this->table,'revision'=>1];
+        $this->postJson($this->url,['action'=>'publish']+$key)->assertOk();
+        $task = $this->postJson($this->url,['action'=>'schedule','frequency'=>'once','ids'=>[1]]+$key)->assertOk()->json('tasks.0.id');
+        $this->postJson($this->url,['action'=>'unpublish']+$key)->assertOk();
+        $this->assertFalse(ReportTasks::run());
+        $this->assertDatabaseHas('report_tasks',['id'=>$task,'state'=>'failed']);
+        $this->postJson($this->url,['action'=>'publish']+$key)->assertOk();
+        $this->postJson($this->url,['action'=>'retry','task'=>$task]+$key)->assertOk();
+        $this->assertTrue(ReportTasks::run());
+        $this->assertDatabaseHas('report_tasks',['id'=>$task,'state'=>'done']);
+        $file = storage_path('app/private/report_tasks/'.DB::table('report_tasks')->where('id',$task)->value('artifact'));
+        try {
+            $this->assertFileExists($file);
+            $this->assertStringNotContainsString('%PDF-',(string)file_get_contents($file));
+            $this->assertStringStartsWith('%PDF-',ReportTasks::download($task));
+            $this->postJson($this->url,['action'=>'unpublish']+$key)->assertOk();
+            $this->postJson($this->url,['action'=>'fetch','task'=>$task]+$key)->assertNotFound();
+            $this->travel(25)->hours();
+            $this->assertTrue(ReportTasks::run());
+            $this->assertFileDoesNotExist($file);
+        } finally {
+            $this->travelBack();
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+    }
+
+    public function testCompoundMatchAndIndependentTotals(): void
+    {
+        $source = (new DataSource())->withMatches(['m1'=>['name'=>'two keys','from'=>$this->table,'to'=>$this->table,
+            'mode'=>'all','keys'=>[['id','id'],['created_at','created_at']]]]);
+        $rows = $source->rows($this->table,[2,1],['id','m1.id'],'m1');
+        $this->assertSame(['2','1'],array_column($rows,'m1.id'));
+        $lines = [
+            ['_path'=>[''=>1,'d1'=>1],'d2.amount'=>[2,3,4],'d1.qty'=>10],
+            ['_path'=>[''=>1,'d1'=>2],'d2.amount'=>[2,3,4],'d1.qty'=>10],
+        ];
+        $total = new \Exceedone\Exment\Services\Report\Formula('GROUPSUM([d1.qty])-GROUPSUM([d2.amount])');
+        $this->assertSame('11',$total->calculate([],['GROUPSUM'=>$lines]));
     }
 
     public function testInvalidDefinitionsAreRejected(): void

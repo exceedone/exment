@@ -24,7 +24,7 @@ var Exment;
         let zoom = 2.6, grid = true, snap = true, auto = false, busy = false, dirty = false, active = 'detail';
         let serial = 0, seq = 0, timer = 0, sheet, selected = [], clipboard = [];
         let expression = null;
-        let versions = [], outputs = [];
+        let versions = [], outputs = [], tasks = [], frequency = 'once', due = '', mail = false;
         const past = [], future = [];
         const editable = () => { var _a; return !!((_a = schema[d.table]) === null || _a === void 0 ? void 0 : _a.edit); };
         const selectedParts = () => d.items.filter(b => selected.includes(b.id));
@@ -183,7 +183,7 @@ var Exment;
             link.click();
             window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
         }
-        async function request(action, reportId = id, version = revision, candidate = d) {
+        async function request(action, reportId = id, version = revision, candidate = d, task = 0) {
             var _a;
             if (busy)
                 return;
@@ -192,7 +192,7 @@ var Exment;
                 return;
             }
             const stamp = ++seq;
-            const binary = ['print', 'preview', 'zip'].includes(action);
+            const binary = ['print', 'preview', 'zip', 'fetch'].includes(action);
             busy = true;
             notify(t.working);
             host.setAttribute('aria-busy', 'true');
@@ -204,7 +204,14 @@ var Exment;
                     payload.definition = candidate;
                 if (action === 'save')
                     payload.name = name.trim();
-                if (binary) {
+                if (task)
+                    payload.task = task;
+                if (action === 'schedule') {
+                    if (password)
+                        throw new Error(t.no_password);
+                    Object.assign(payload, { frequency, due: due || null, mail });
+                }
+                if (binary || action === 'schedule') {
                     if (ids.trim() && !/^\s*\d+(\s*,\s*\d+)*\s*$/.test(ids))
                         throw new Error(t.invalid);
                     payload.ids = ids.split(',').map(x => x.trim()).filter(Boolean).map(Number);
@@ -237,6 +244,11 @@ var Exment;
                     frame.title = t.preview;
                     dialog.onclose = () => { frame.remove(); URL.revokeObjectURL(url); };
                     dialog.showModal();
+                    return;
+                }
+                if (data.tasks) {
+                    tasks = data.tasks;
+                    properties();
                     return;
                 }
                 if (action === 'check') {
@@ -601,10 +613,32 @@ var Exment;
                 };
             }
         }
+        function schedule() {
+            const report = config.reports.find(r => +r.id === id);
+            if (!(report === null || report === void 0 ? void 0 : report.published))
+                return;
+            const panel = details(right, 'schedule', !!tasks.length);
+            select(panel, 'schedule', ['once', 'daily', 'weekly', 'monthly', 'monthEnd'], frequency, v => frequency = v);
+            input(panel, 'due', due, v => due = v, 'datetime-local');
+            input(panel, 'mail', mail, v => mail = v, 'checkbox');
+            button(panel, 'schedule', () => { if (!mail || confirm(t.mail))
+                request('schedule'); });
+            button(panel, 'tasks', () => request('tasks'));
+            for (const task of tasks.filter(v => +v.report_id === id)) {
+                el(panel, 'p', task.due_at + ' · ' + t[task.state] + ' · v' + task.revision);
+                if (task.artifact && task.state !== 'cancelled')
+                    button(panel, 'download', () => request('fetch', id, revision, d, +task.id));
+                if (task.state === 'failed')
+                    button(panel, 'retry', () => request('retry', id, revision, d, +task.id));
+                if (!['done', 'cancelled'].includes(task.state))
+                    button(panel, 'cancel', () => request('cancel', id, revision, d, +task.id));
+            }
+        }
         function properties() {
             var _a, _b;
             right.replaceChildren();
             expression = null;
+            schedule();
             if (!editable())
                 return;
             const parts = selectedParts(), b = parts[0];
@@ -875,7 +909,7 @@ var Exment;
                 button(files, 'zip', () => request('zip'));
             }
             if (!editable()) {
-                right.replaceChildren();
+                properties();
                 stage.replaceChildren();
                 el(stage, 'h4', (current === null || current === void 0 ? void 0 : current.name) || t.open);
                 return;
