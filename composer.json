@@ -24,6 +24,7 @@
     ],
     "require": {
         "php": "^8.3",
+        "brick/math": "^1.0",
         "laravel/framework": "^13.46.0",
         "laravel/helpers": "^1.7",
         "laravel/ui": "^4.2",
