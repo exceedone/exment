@@ -20,9 +20,9 @@ final class ReportData
      * @param list<int> $stack
      * @return list<array<string,mixed>>
      */
-    public function load(Layout $layout,array $ids,array $stack=[],bool $validate=false): array
+    public function load(Layout $layout, array $ids, array $stack = [], bool $validate = false): array
     {
-        if (count($stack)>5 || --$this->remaining<0) {
+        if (count($stack) > 5 || --$this->remaining < 0) {
             throw new InvalidArgumentException();
         }
         $d = $layout->definition;
@@ -30,36 +30,36 @@ final class ReportData
         $links = [];
         $fields = $layout->fields;
         foreach ($layout->bands['detail'] as $item) {
-            if ($item['type']!=='subreport') {
+            if ($item['type'] !== 'subreport') {
                 continue;
             }
             $id = $item['report'];
-            if (in_array($id,$stack,true)) {
+            if (in_array($id, $stack, true)) {
                 throw new InvalidArgumentException();
             }
-            $report = DB::table('report_designs')->where('id',$id)->whereNotNull('published')->first();
+            $report = DB::table('report_designs')->where('id', $id)->whereNotNull('published')->first();
             if (!$report || !isset($this->source->schema[$report->custom_table_id])) {
                 throw new InvalidArgumentException();
             }
-            $version = Reports::revision($report,(int)$report->published);
-            $child = new Layout(json_decode($version->definition,true,32,JSON_THROW_ON_ERROR),$this->source);
-            if ($child->definition['table']!==(int)$report->custom_table_id) {
+            $version = Reports::revision($report, (int)$report->published);
+            $child = new Layout(json_decode($version->definition, true, 32, JSON_THROW_ON_ERROR), $this->source);
+            if ($child->definition['table'] !== (int)$report->custom_table_id) {
                 throw new InvalidArgumentException();
             }
             foreach ($item['keys'] as $pair) {
-                $source->resolve($d['table'],$pair[0]);
-                $this->source->resolve($child->definition['table'],$pair[1]);
+                $source->resolve($d['table'], $pair[0]);
+                $this->source->resolve($child->definition['table'], $pair[1]);
                 $fields[] = $pair[0];
                 $child->fields[] = $pair[1];
             }
-            $links[] = [$item,$child];
+            $links[] = [$item, $child];
         }
-        $rows = $validate ? [] : $source->rows($d['table'],$ids,$fields,$d['detail'] ?? '');
+        $rows = $validate ? [] : $source->rows($d['table'], $ids, $fields, $d['detail'] ?? '');
         foreach ($links as [$item,$child]) {
-            $left = array_column($item['keys'],0);
-            $right = array_column($item['keys'],1);
+            $left = array_column($item['keys'], 0);
+            $right = array_column($item['keys'], 1);
             $childIds = [];
-            if ($right===['id']) {
+            if ($right === ['id']) {
                 foreach ($rows as $row) {
                     foreach ((array)$row[$left[0]] as $id) {
                         if (ctype_digit((string)$id)) {
@@ -71,30 +71,30 @@ final class ReportData
             // A parent key does not confer access to the referenced record. An
             // inaccessible key and a missing key both produce an empty child.
             if ($childIds) {
-                $childIds = $this->source->table($child->definition['table'])->getValueQuery()->whereIn('id',array_values($childIds))->pluck('id')->map(static fn ($id)=>(int)$id)->all();
+                $childIds = $this->source->table($child->definition['table'])->getValueQuery()->whereIn('id', array_values($childIds))->pluck('id')->map(static fn ($id) => (int)$id)->all();
                 if (!$childIds) {
                     continue;
                 }
             }
-            $children = $this->load($child,array_values($childIds),[...$stack,$item['report']],$validate);
+            $children = $this->load($child, array_values($childIds), [...$stack, $item['report']], $validate);
             $index = [];
             foreach ($child->filter($children) as $line) {
-                foreach ($this->keys($line,$right) as $key) {
+                foreach ($this->keys($line, $right) as $key) {
                     $index[$key][] = $line;
                 }
             }
             foreach ($rows as &$row) {
                 $matching = [];
-                foreach ($this->keys($row,$left) as $key) {
+                foreach ($this->keys($row, $left) as $key) {
                     $found = $index[$key] ?? [];
                     $this->lines -= count($found);
-                    if ($this->lines<0) {
+                    if ($this->lines < 0) {
                         throw new InvalidArgumentException();
                     }
-                    array_push($matching,...$found);
+                    array_push($matching, ...$found);
                 }
                 if ($matching) {
-                    $row['_sub'][$item['id']] = [$child,$matching];
+                    $row['_sub'][$item['id']] = [$child, $matching];
                 }
             }
             unset($row);
@@ -107,7 +107,7 @@ final class ReportData
      * @param list<string> $fields
      * @return list<string>
      */
-    private function keys(array $row,array $fields): array
+    private function keys(array $row, array $fields): array
     {
         $values = [];
         foreach ($fields as $field) {
@@ -115,10 +115,10 @@ final class ReportData
                 return [];
             }
             if (is_array($row[$field])) {
-                if (count($fields)!==1) {
+                if (count($fields) !== 1) {
                     throw new InvalidArgumentException();
                 }
-                return array_values(array_unique(array_map(static fn ($v)=>json_encode([(string)$v],JSON_THROW_ON_ERROR),array_filter($row[$field],static fn ($v)=>$v!==null))));
+                return array_values(array_unique(array_map(static fn ($v) => json_encode([(string)$v], JSON_THROW_ON_ERROR), array_filter($row[$field], static fn ($v) => $v !== null))));
             }
             $values[] = (string)$row[$field];
         }

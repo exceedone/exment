@@ -33,27 +33,27 @@ final class DataSource
     /** @param array<mixed> $links */
     public function withMatches(array $links): self
     {
-        if (count($links)>12) {
+        if (count($links) > 12) {
             throw new InvalidArgumentException();
         }
         $source = clone $this;
-        foreach ($links as $key=>$link) {
-            if (!is_string($key) || !preg_match('/^m\d{1,8}$/D',$key) || !is_array($link)
-                || array_diff(array_keys($link),['from','to','name','keys','mode'])
+        foreach ($links as $key => $link) {
+            if (!is_string($key) || !preg_match('/^m\d{1,8}$/D', $key) || !is_array($link)
+                || array_diff(array_keys($link), ['from', 'to', 'name', 'keys', 'mode'])
                 || !is_int($link['from'] ?? null) || !is_int($link['to'] ?? null)
                 || !isset($this->tables[$link['from']],$this->tables[$link['to']])
-                || !is_string($link['name'] ?? null) || mb_strlen($link['name'])>100
-                || !in_array($link['mode'] ?? null,['all','first','latest','oldest'],true)
-                || !is_array($link['keys'] ?? null) || !array_is_list($link['keys']) || !$link['keys'] || count($link['keys'])>8) {
+                || !is_string($link['name'] ?? null) || mb_strlen($link['name']) > 100
+                || !in_array($link['mode'] ?? null, ['all', 'first', 'latest', 'oldest'], true)
+                || !is_array($link['keys'] ?? null) || !array_is_list($link['keys']) || !$link['keys'] || count($link['keys']) > 8) {
                 throw new InvalidArgumentException();
             }
             foreach ($link['keys'] as $pair) {
-                if (!is_array($pair) || !array_is_list($pair) || count($pair)!==2 || !is_string($pair[0]) || !is_string($pair[1])
+                if (!is_array($pair) || !array_is_list($pair) || count($pair) !== 2 || !is_string($pair[0]) || !is_string($pair[1])
                     || !isset($this->schema[$link['from']]['fields'][$pair[0]],$this->schema[$link['to']]['fields'][$pair[1]])) {
                     throw new InvalidArgumentException();
                 }
             }
-            $source->schema[$link['from']]['links'][$key] = [$link['to'],$link['name']];
+            $source->schema[$link['from']]['links'][$key] = [$link['to'], $link['name']];
             $source->matches[$key] = $link;
         }
         return $source;
@@ -68,9 +68,9 @@ final class DataSource
             $id = (int)$table->id;
             $this->tables[$id] = $table;
             $this->schema[$id] = [
-                'name'=>$table->table_view_name, 'edit'=>(bool)$table->hasSystemViewPermission(),
-                'fields'=>['id'=>'ID','created_at'=>trans('admin.created_at'),'updated_at'=>trans('admin.updated_at')],
-                'links'=>[],
+                'name' => $table->table_view_name, 'edit' => (bool)$table->hasSystemViewPermission(),
+                'fields' => ['id' => 'ID', 'created_at' => trans('admin.created_at'), 'updated_at' => trans('admin.updated_at')],
+                'links' => [],
             ];
         }
         foreach ($this->tables as $id => $table) {
@@ -83,12 +83,12 @@ final class DataSource
                 if ($column->column_type === ColumnType::SELECT_TABLE) {
                     $target = (int)$column->getOption('select_target_table');
                     if (isset($this->tables[$target])) {
-                        $this->schema[$id]['links'][$key] = [$target,$column->column_view_name];
+                        $this->schema[$id]['links'][$key] = [$target, $column->column_view_name];
                         $this->columns[$id][$key] = $column;
                     }
                     continue;
                 }
-                if (in_array($column->column_type,[ColumnType::IMAGE,ColumnType::FILE,ColumnType::USER,ColumnType::ORGANIZATION],true)) {
+                if (in_array($column->column_type, [ColumnType::IMAGE, ColumnType::FILE, ColumnType::USER, ColumnType::ORGANIZATION], true)) {
                     continue;
                 }
                 $this->schema[$id]['fields'][$key] = $column->column_view_name;
@@ -100,8 +100,8 @@ final class DataSource
             $child = (int)$rel->child_custom_table_id;
             if (isset($this->tables[$parent],$this->tables[$child])) {
                 $this->relations[$rel->id] = $rel;
-                $this->schema[$parent]['links']['d'.$rel->id] = [$child,'↓ '.$this->schema[$child]['name']];
-                $this->schema[$child]['links']['u'.$rel->id] = [$parent,'↑ '.$this->schema[$parent]['name']];
+                $this->schema[$parent]['links']['d'.$rel->id] = [$child, '↓ '.$this->schema[$child]['name']];
+                $this->schema[$child]['links']['u'.$rel->id] = [$parent, '↑ '.$this->schema[$parent]['name']];
             }
         }
     }
@@ -118,7 +118,7 @@ final class DataSource
             return $root;
         }
         $steps = explode('.', $path);
-        if (count($steps)>12) {
+        if (count($steps) > 12) {
             throw new InvalidArgumentException();
         }
         foreach ($steps as $key) {
@@ -133,11 +133,11 @@ final class DataSource
         $keys = explode('.', $field);
         $key = array_pop($keys);
         $path = implode('.', $keys);
-        $id = $this->target($root,$path);
+        $id = $this->target($root, $path);
         if (!isset($this->schema[$id]['fields'][$key])) {
             throw new InvalidArgumentException();
         }
-        return [$path,$key];
+        return [$path, $key];
     }
 
     /**
@@ -147,21 +147,21 @@ final class DataSource
      */
     public function rows(int $root, array $ids, array $fields, string $detail = ''): array
     {
-        $this->target($root,$detail);
+        $this->target($root, $detail);
         $query = $this->table($root)->getValueQuery();
         if ($ids) {
-            $query->whereIn('id',$ids);
+            $query->whereIn('id', $ids);
         }
-        $records = $query->orderBy('id')->limit(self::LIMIT+1)->get()->keyBy('id')->all();
-        if (count($records)>self::LIMIT || ($ids && count($records)!==count($ids))) {
+        $records = $query->orderBy('id')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
+        if (count($records) > self::LIMIT || ($ids && count($records) !== count($ids))) {
             throw new InvalidArgumentException();
         }
-        $paths = [''=>[$root,$records]];
+        $paths = ['' => [$root, $records]];
         $wanted = [$detail];
         $refs = [];
         foreach (array_unique($fields) as $field) {
-            [$path,$key] = $this->resolve($root,$field);
-            $refs[$field] = [$path,$key];
+            [$path,$key] = $this->resolve($root, $field);
+            $refs[$field] = [$path, $key];
             $wanted[] = $path;
         }
         $children = [];
@@ -171,13 +171,13 @@ final class DataSource
                 continue;
             }
             $prev = '';
-            foreach (explode('.',$path) as $edge) {
-                $next = ltrim($prev.'.'.$edge,'.');
+            foreach (explode('.', $path) as $edge) {
+                $next = ltrim($prev.'.'.$edge, '.');
                 if (!isset($paths[$next])) {
                     [$from,$parents] = $paths[$prev];
-                    $to = $this->target($from,$edge);
-                    [$items,$map] = $this->fetch($from,$to,$edge,$parents);
-                    $paths[$next] = [$to,$items];
+                    $to = $this->target($from, $edge);
+                    [$items,$map] = $this->fetch($from, $to, $edge, $parents);
+                    $paths[$next] = [$to, $items];
                     $children[$next] = $map;
                 }
                 $prev = $next;
@@ -187,31 +187,31 @@ final class DataSource
         foreach ($ids ?: array_keys($records) as $id) {
             // Each detail row retains its ancestors. Two lines can point to
             // the same product and still belong to different orders.
-            $lines = [[''=>$id]];
+            $lines = [['' => $id]];
             $prev = '';
-            foreach (array_filter(explode('.',$detail)) as $edge) {
-                $next = ltrim($prev.'.'.$edge,'.');
+            foreach (array_filter(explode('.', $detail)) as $edge) {
+                $next = ltrim($prev.'.'.$edge, '.');
                 $expanded = [];
                 foreach ($lines as $line) {
                     foreach (($children[$next][$line[$prev]] ?? []) ?: [null] as $child) {
-                        if (--$budget<0) {
+                        if (--$budget < 0) {
                             throw new InvalidArgumentException();
                         }
-                        $expanded[] = $line + [$next=>$child];
+                        $expanded[] = $line + [$next => $child];
                     }
                 }
                 $lines = $expanded;
                 $prev = $next;
             }
             foreach ($lines as $line) {
-                $row = ['_root'=>$id,'_line'=>$line[$detail],'_path'=>$line];
-                foreach ($refs as $field=>[$path,$key]) {
+                $row = ['_root' => $id, '_line' => $line[$detail], '_path' => $line];
+                foreach ($refs as $field => [$path,$key]) {
                     [$table,$items] = $paths[$path];
                     $indexes = [$id];
                     $cursor = '';
-                    foreach (array_filter(explode('.',$path)) as $edge) {
-                        $cursor = ltrim($cursor.'.'.$edge,'.');
-                        if (array_key_exists($cursor,$line)) {
+                    foreach (array_filter(explode('.', $path)) as $edge) {
+                        $cursor = ltrim($cursor.'.'.$edge, '.');
+                        if (array_key_exists($cursor, $line)) {
                             $indexes = isset($line[$cursor]) ? [$line[$cursor]] : [];
                             continue;
                         }
@@ -219,10 +219,10 @@ final class DataSource
                         foreach ($indexes as $index) {
                             $batch = $children[$cursor][$index] ?? [];
                             $budget -= count($batch);
-                            if ($budget<0) {
+                            if ($budget < 0) {
                                 throw new InvalidArgumentException();
                             }
-                            array_push($descendants,...$batch);
+                            array_push($descendants, ...$batch);
                         }
                         $indexes = $descendants;
                     }
@@ -240,7 +240,7 @@ final class DataSource
                             $values[] = $item->{$key} === null ? null : (string)$item->{$key};
                         }
                     }
-                    $row[$field] = count($values)>1 ? $values : ($values[0] ?? null);
+                    $row[$field] = count($values) > 1 ? $values : ($values[0] ?? null);
                 }
                 $result[] = $row;
             }
@@ -255,7 +255,7 @@ final class DataSource
     private function fetch(int $from, int $to, string $edge, array $parents): array
     {
         if (!$parents) {
-            return [[],[]];
+            return [[], []];
         }
         $query = $this->table($to)->getValueQuery();
         $map = [];
@@ -263,71 +263,71 @@ final class DataSource
             // Restrict the visible candidates with one indexed or JSON key,
             // then compare complete tuples. Null never matches null.
             $link = $this->matches[$edge];
-            $value = function ($row,$table,$key) {
+            $value = function ($row, $table, $key) {
                 return isset($this->columns[$table][$key]) ? $row->getValue($this->columns[$table][$key]) : $row->{$key};
             };
-            $tuple = static function ($row,$table,$side) use ($link,$value) {
+            $tuple = static function ($row, $table, $side) use ($link, $value) {
                 $values = [];
                 foreach ($link['keys'] as $pair) {
-                    $v = $value($row,$table,$pair[$side]);
-                    if ($v===null || is_array($v) || is_object($v) && !$v instanceof \Stringable) {
+                    $v = $value($row, $table, $pair[$side]);
+                    if ($v === null || is_array($v) || is_object($v) && !$v instanceof \Stringable) {
                         return null;
                     }
                     $values[] = (string)$v;
                 }
-                return json_encode($values,JSON_THROW_ON_ERROR);
+                return json_encode($values, JSON_THROW_ON_ERROR);
             };
             [$left,$right] = $link['keys'][0];
             $keys = [];
             foreach ($parents as $item) {
-                if ($tuple($item,$from,0)!==null) {
-                    $keys[] = (string)$value($item,$from,$left);
+                if ($tuple($item, $from, 0) !== null) {
+                    $keys[] = (string)$value($item, $from, $left);
                 }
             }
             $column = isset($this->columns[$to][$right]) ? $this->columns[$to][$right]->getQueryKey() : $right;
-            $query->whereIn($column,array_values(array_unique($keys)));
-            if (in_array($link['mode'],['latest','oldest'],true)) {
-                $query->orderBy('created_at',$link['mode']==='latest'?'desc':'asc');
+            $query->whereIn($column, array_values(array_unique($keys)));
+            if (in_array($link['mode'], ['latest', 'oldest'], true)) {
+                $query->orderBy('created_at', $link['mode'] === 'latest' ? 'desc' : 'asc');
             }
-            $rows = $query->orderBy('id',$link['mode']==='latest'?'desc':'asc')->limit(self::LIMIT+1)->get()->keyBy('id')->all();
-            if (count($rows)>self::LIMIT) {
+            $rows = $query->orderBy('id', $link['mode'] === 'latest' ? 'desc' : 'asc')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
+            if (count($rows) > self::LIMIT) {
                 throw new InvalidArgumentException();
             }
             $index = [];
-            foreach ($rows as $id=>$item) {
-                $key = $tuple($item,$to,1);
-                if ($key!==null && (!isset($index[$key]) || $link['mode']==='all')) {
+            foreach ($rows as $id => $item) {
+                $key = $tuple($item, $to, 1);
+                if ($key !== null && (!isset($index[$key]) || $link['mode'] === 'all')) {
                     $index[$key][] = (int)$id;
                 }
             }
-            foreach ($parents as $id=>$item) {
-                $map[$id] = $index[$tuple($item,$from,0)] ?? [];
+            foreach ($parents as $id => $item) {
+                $map[$id] = $index[$tuple($item, $from, 0)] ?? [];
             }
-            return [$rows,$map];
+            return [$rows, $map];
         }
         $down = $edge[0] === 'd';
-        $rel = $this->relations[(int)substr($edge,1)] ?? null;
+        $rel = $this->relations[(int)substr($edge, 1)] ?? null;
         $byParent = false;
         if ($edge[0] === 'c') {
             $name = $this->columns[$from][$edge]->column_name;
-            foreach ($parents as $id=>$row) {
+            foreach ($parents as $id => $row) {
                 $map[$id] = array_map('intval', (array)($row->value[$name] ?? []));
             }
         } elseif ($rel && (int)$rel->relation_type === RelationType::ONE_TO_MANY) {
             if ($down) {
-                $query->where('parent_type',$this->table($from)->table_name)->whereIn('parent_id',array_keys($parents));
+                $query->where('parent_type', $this->table($from)->table_name)->whereIn('parent_id', array_keys($parents));
                 $byParent = true;
             } else {
-                foreach ($parents as $id=>$row) {
+                foreach ($parents as $id => $row) {
                     if ($row->parent_type === $this->table($to)->table_name) {
                         $map[$id] = [(int)$row->parent_id];
                     }
                 }
             }
         } elseif ($rel) {
-            [$left,$right] = $down ? ['parent_id','child_id'] : ['child_id','parent_id'];
-            $pairs = DB::table($rel->getRelationName())->whereIn($left,array_keys($parents))->orderBy('id')->limit(self::LIMIT+1)->get();
-            if ($pairs->count()>self::LIMIT) {
+            [$left,$right] = $down ? ['parent_id', 'child_id'] : ['child_id', 'parent_id'];
+            $pairs = DB::table($rel->getRelationName())->whereIn($left, array_keys($parents))->orderBy('id')->limit(self::LIMIT + 1)->get();
+            if ($pairs->count() > self::LIMIT) {
                 throw new InvalidArgumentException();
             }
             foreach ($pairs as $pair) {
@@ -336,13 +336,13 @@ final class DataSource
         }
         if (!$byParent) {
             $keys = array_unique(array_merge(...array_values($map)));
-            if (count($keys)>self::LIMIT) {
+            if (count($keys) > self::LIMIT) {
                 throw new InvalidArgumentException();
             }
-            $query->whereIn('id',$keys);
+            $query->whereIn('id', $keys);
         }
-        $rows = $query->orderBy('id')->limit(self::LIMIT+1)->get()->keyBy('id')->all();
-        if (count($rows)>self::LIMIT) {
+        $rows = $query->orderBy('id')->limit(self::LIMIT + 1)->get()->keyBy('id')->all();
+        if (count($rows) > self::LIMIT) {
             throw new InvalidArgumentException();
         }
         if ($byParent) {
@@ -350,10 +350,10 @@ final class DataSource
                 $map[$row->parent_id][] = (int)$row->id;
             }
         } else {
-            foreach ($map as $id=>$keys) {
-                $map[$id] = array_values(array_filter($keys,static fn ($v)=>isset($rows[$v])));
+            foreach ($map as $id => $keys) {
+                $map[$id] = array_values(array_filter($keys,static fn ($v) => isset($rows[$v])));
             }
         }
-        return [$rows,$map];
+        return [$rows, $map];
     }
 }

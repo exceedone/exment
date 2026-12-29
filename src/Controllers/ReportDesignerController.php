@@ -22,12 +22,12 @@ class ReportDesignerController extends AdminControllerBase
 {
     public function __construct()
     {
-        $this->setPageInfo(trans('exment::report.title'),trans('exment::report.title'),trans('exment::report.description'),'fa-file-pdf-o');
+        $this->setPageInfo(trans('exment::report.title'), trans('exment::report.title'), trans('exment::report.description'), 'fa-file-pdf-o');
     }
 
     private function source(): DataSource
     {
-        abort_unless(\Exment::user() && Features::allowed(Reports::FEATURE),403);
+        abort_unless(\Exment::user() && Features::allowed(Reports::FEATURE), 403);
         return new DataSource();
     }
 
@@ -35,8 +35,8 @@ class ReportDesignerController extends AdminControllerBase
     private function views(DataSource $source): array
     {
         $result = [];
-        foreach (CustomView::query()->whereIn('custom_table_id',array_keys($source->schema))
-            ->whereIn('view_kind_type',[ViewKindType::DEFAULT,ViewKindType::ALLDATA])->get() as $view) {
+        foreach (CustomView::query()->whereIn('custom_table_id', array_keys($source->schema))
+            ->whereIn('view_kind_type', [ViewKindType::DEFAULT, ViewKindType::ALLDATA])->get() as $view) {
             $result[$view->custom_table_id][$view->id] = $view->view_view_name;
         }
         return $result;
@@ -45,135 +45,135 @@ class ReportDesignerController extends AdminControllerBase
     public function index(Request $request, Content $content): Content
     {
         $source = $this->source();
-        return $this->AdminContent($content)->body(view('exment::report.designer',['config'=>[
-            'url'=>admin_url(Reports::FEATURE),'schema'=>$source->schema,'reports'=>Reports::listing($source),
-            'views'=>$this->views($source),'view'=>$request->integer('view'),'table'=>$request->integer('table'),'ids'=>(string)$request->string('ids'),
-            'types'=>Layout::TYPES,'bands'=>Layout::BANDS,'codes'=>Layout::CODES,
-            'functions'=>Formula::FUNCTIONS,'messages'=>trans('exment::report'),
+        return $this->AdminContent($content)->body(view('exment::report.designer', ['config' => [
+            'url' => admin_url(Reports::FEATURE), 'schema' => $source->schema, 'reports' => Reports::listing($source),
+            'views' => $this->views($source), 'view' => $request->integer('view'), 'table' => $request->integer('table'), 'ids' => (string)$request->string('ids'),
+            'types' => Layout::TYPES, 'bands' => Layout::BANDS, 'codes' => Layout::CODES,
+            'functions' => Formula::FUNCTIONS, 'messages' => trans('exment::report'),
         ]]));
     }
 
     public function handle(Request $request): Response
     {
         $source = $this->source();
-        abort_if(strlen($request->getContent())>1200000,413);
+        abort_if(strlen($request->getContent()) > 1200000, 413);
         $data = $request->validate([
-            'action'=>'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check,schedule,tasks,cancel,retry,fetch',
-            'table'=>'required|integer|min:1','id'=>'nullable|integer|min:1','revision'=>'nullable|integer|min:1',
-            'name'=>'required_if:action,save|string|max:100',
-            'definition'=>'required_if:action,preview,save,check|array',
-            'view'=>'nullable|integer|min:1','ids'=>'array|max:2000','ids.*'=>'integer|min:1|distinct',
-            'password'=>'nullable|string|max:64',
-            'task'=>'required_if:action,cancel,retry,fetch|integer|min:1',
-            'frequency'=>'required_if:action,schedule|string|in:once,daily,weekly,monthly,monthEnd',
-            'due'=>'nullable|date_format:Y-m-d\TH:i|after_or_equal:yesterday|before:+5 years',
-            'mail'=>'boolean',
+            'action' => 'required|in:save,delete,open,publish,unpublish,preview,print,zip,history,check,schedule,tasks,cancel,retry,fetch',
+            'table' => 'required|integer|min:1', 'id' => 'nullable|integer|min:1', 'revision' => 'nullable|integer|min:1',
+            'name' => 'required_if:action,save|string|max:100',
+            'definition' => 'required_if:action,preview,save,check|array',
+            'view' => 'nullable|integer|min:1', 'ids' => 'array|max:2000', 'ids.*' => 'integer|min:1|distinct',
+            'password' => 'nullable|string|max:64',
+            'task' => 'required_if:action,cancel,retry,fetch|integer|min:1',
+            'frequency' => 'required_if:action,schedule|string|in:once,daily,weekly,monthly,monthEnd',
+            'due' => 'nullable|date_format:Y-m-d\TH:i|after_or_equal:yesterday|before:+5 years',
+            'mail' => 'boolean',
         ]);
         $action = $data['action'];
         $table = (int)$data['table'];
-        abort_unless(isset($source->schema[$table]),403);
+        abort_unless(isset($source->schema[$table]), 403);
         $edit = $source->schema[$table]['edit'];
         try {
-            if ($action==='fetch') {
-                return response(ReportTasks::download((int)$data['task']),200,['Content-Type'=>'application/pdf','Cache-Control'=>'private, no-store']);
+            if ($action === 'fetch') {
+                return response(ReportTasks::download((int)$data['task']), 200, ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store']);
             }
-            if (in_array($action,['tasks','cancel','retry'],true)) {
-                if ($action!=='tasks') {
-                    ReportTasks::update((int)$data['task'],$action);
+            if (in_array($action, ['tasks', 'cancel', 'retry'], true)) {
+                if ($action !== 'tasks') {
+                    ReportTasks::update((int)$data['task'], $action);
                 }
-                return response()->json(['tasks'=>ReportTasks::listing()]);
+                return response()->json(['tasks' => ReportTasks::listing()]);
             }
-            if (in_array($action,['save','delete','publish','unpublish'],true)) {
-                if ($action==='publish') {
-                    abort_unless($edit,403);
-                    [$current] = $this->stored($source,$data,true);
-                    (new ReportData($source))->load($current,[],[(int)$data['id']],true);
+            if (in_array($action, ['save', 'delete', 'publish', 'unpublish'], true)) {
+                if ($action === 'publish') {
+                    abort_unless($edit, 403);
+                    [$current] = $this->stored($source, $data, true);
+                    (new ReportData($source))->load($current, [], [(int)$data['id']], true);
                 }
-                $id = Reports::change($source,$data);
-                return response()->json(['id'=>$id,'reports'=>Reports::listing($source)]);
+                $id = Reports::change($source, $data);
+                return response()->json(['id' => $id, 'reports' => Reports::listing($source)]);
             }
-            if (in_array($action,['preview','check'],true)) {
-                abort_unless($edit,403);
-                $layout = new Layout($data['definition'],$source);
-                abort_unless($layout->definition['table']===$table,422);
+            if (in_array($action, ['preview', 'check'], true)) {
+                abort_unless($edit, 403);
+                $layout = new Layout($data['definition'], $source);
+                abort_unless($layout->definition['table'] === $table, 422);
                 $revision = 0;
             } else {
-                [$layout,$revision] = $this->stored($source,$data,$edit && $action==='open');
+                [$layout,$revision] = $this->stored($source, $data, $edit && $action === 'open');
             }
-            if ($action==='open' || $action==='history') {
-                abort_unless($edit,403);
+            if ($action === 'open' || $action === 'history') {
+                abort_unless($edit, 403);
                 return response()->json([
-                    'definition'=>$layout->definition,
-                    'versions'=>DB::table('report_revisions')->where('report_id',$data['id'])->orderByDesc('revision')->get(['revision','name','created_at','user_id']),
-                    'outputs'=>DB::table('report_outputs')->where('report_id',$data['id'])->latest('id')->limit(100)->get(),
+                    'definition' => $layout->definition,
+                    'versions' => DB::table('report_revisions')->where('report_id', $data['id'])->orderByDesc('revision')->get(['revision', 'name', 'created_at', 'user_id']),
+                    'outputs' => DB::table('report_outputs')->where('report_id', $data['id'])->latest('id')->limit(100)->get(),
                 ]);
             }
-            if ($action==='check') {
-                (new ReportData($source))->load($layout,[],[],true);
-                return response()->json(['valid'=>true]);
+            if ($action === 'check') {
+                (new ReportData($source))->load($layout, [], [], true);
+                return response()->json(['valid' => true]);
             }
-            $ids = array_values(array_map('intval',$data['ids'] ?? []));
+            $ids = array_values(array_map('intval', $data['ids'] ?? []));
             if (!$ids && !empty($data['view'])) {
-                $view = CustomView::query()->where('custom_table_id',$table)
-                    ->whereIn('view_kind_type',[ViewKindType::DEFAULT,ViewKindType::ALLDATA])->where('id',$data['view'])->firstOrFail();
+                $view = CustomView::query()->where('custom_table_id', $table)
+                    ->whereIn('view_kind_type', [ViewKindType::DEFAULT, ViewKindType::ALLDATA])->where('id', $data['view'])->firstOrFail();
                 $base = $source->table($table);
                 $query = $view->getQuery($base->getValueQuery());
-                ListOrder::applyDefault($query,$base,$view);
-                $ids = array_values(array_unique(array_map('intval',$query->limit(DataSource::LIMIT+1)
+                ListOrder::applyDefault($query, $base, $view);
+                $ids = array_values(array_unique(array_map('intval', $query->limit(DataSource::LIMIT + 1)
                     ->pluck(getDBTableName($base).'.id')->all())));
-                abort_if(!$ids || count($ids)>DataSource::LIMIT,422);
+                abort_if(!$ids || count($ids) > DataSource::LIMIT, 422);
             }
-            if ($action==='schedule') {
+            if ($action === 'schedule') {
                 $due = isset($data['due']) ? \Carbon\CarbonImmutable::parse($data['due']) : \Carbon\CarbonImmutable::now();
-                ReportTasks::create((int)$data['id'],$revision,$ids,$data['frequency'],$due,(bool)($data['mail'] ?? false));
-                return response()->json(['tasks'=>ReportTasks::listing()]);
+                ReportTasks::create((int)$data['id'], $revision, $ids, $data['frequency'], $due, (bool)($data['mail'] ?? false));
+                return response()->json(['tasks' => ReportTasks::listing()]);
             }
-            $rows = (new ReportData($source))->load($layout,$ids,[(int)($data['id'] ?? 0)]);
+            $rows = (new ReportData($source))->load($layout, $ids, [(int)($data['id'] ?? 0)]);
             $printer = new Printer($layout);
-            $headers = ['Cache-Control'=>'private, no-store','X-Content-Type-Options'=>'nosniff'];
-            if ($action==='zip') {
-                $groups = array_reduce($rows,static function ($map,$row) {
+            $headers = ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
+            if ($action === 'zip') {
+                $groups = array_reduce($rows, static function ($map, $row) {
                     $map[$row['_root']][] = $row;
                     return $map;
-                },[]);
-                abort_if(!$groups || count($groups)>50,422);
-                $path = tempnam(sys_get_temp_dir(),'exm-report-');
-                abort_unless($path,500);
+                }, []);
+                abort_if(!$groups || count($groups) > 50, 422);
+                $path = tempnam(sys_get_temp_dir(), 'exm-report-');
+                abort_unless($path, 500);
                 try {
                     $zip = new \ZipArchive();
-                    abort_unless($zip->open($path,\ZipArchive::OVERWRITE)===true,500);
+                    abort_unless($zip->open($path, \ZipArchive::OVERWRITE) === true, 500);
                     $pages = 0;
                     $size = 0;
-                    foreach ($groups as $key=>$group) {
-                        $file = $printer->render(array_values($group),$data['password'] ?? '');
+                    foreach ($groups as $key => $group) {
+                        $file = $printer->render(array_values($group), $data['password'] ?? '');
                         $size += $file->size();
                         $pages += $file->pages;
-                        abort_if($size>33554432 || $pages>200,422);
-                        abort_unless($zip->addFromString($key.'-'.$file->fileName,$file->content),500);
+                        abort_if($size > 33554432 || $pages > 200, 422);
+                        abort_unless($zip->addFromString($key.'-'.$file->fileName, $file->content), 500);
                     }
-                    abort_unless($zip->close(),500);
+                    abort_unless($zip->close(), 500);
                     $bytes = file_get_contents($path);
-                    abort_unless(is_string($bytes),500);
-                    $headers += ['Content-Type'=>'application/zip','Content-Disposition'=>'attachment; filename="reports.zip"'];
+                    abort_unless(is_string($bytes), 500);
+                    $headers += ['Content-Type' => 'application/zip', 'Content-Disposition' => 'attachment; filename="reports.zip"'];
                 } finally {
                     @unlink($path);
                 }
             } else {
-                $file = $printer->render($rows,$data['password'] ?? '');
+                $file = $printer->render($rows, $data['password'] ?? '');
                 $bytes = $file->content;
                 $pages = $file->pages;
-                $headers += ['Content-Type'=>'application/pdf','Content-Disposition'=>"inline; filename=report.pdf; filename*=UTF-8''".rawurlencode($file->fileName)];
+                $headers += ['Content-Type' => 'application/pdf', 'Content-Disposition' => "inline; filename=report.pdf; filename*=UTF-8''".rawurlencode($file->fileName)];
             }
-            if ($revision>0) {
+            if ($revision > 0) {
                 DB::table('report_outputs')->insert([
-                    'report_id'=>$data['id'],'revision'=>$revision,'user_id'=>\Exment::user()->getUserId(),
-                    'pages'=>$pages,'sha256'=>hash('sha256',$bytes),'created_at'=>now(),
+                    'report_id' => $data['id'], 'revision' => $revision, 'user_id' => \Exment::user()->getUserId(),
+                    'pages' => $pages, 'sha256' => hash('sha256', $bytes), 'created_at' => now(),
                 ]);
             }
-            return response($bytes,200,$headers);
+            return response($bytes, 200, $headers);
         } catch (\InvalidArgumentException|\Brick\Math\Exception\MathException|\DateError $error) {
             $position = $error->getMessage();
-            return response()->json(['message'=>trans('exment::report.invalid'),'position'=>ctype_digit($position)?$position:null],422);
+            return response()->json(['message' => trans('exment::report.invalid'), 'position' => ctype_digit($position) ? $position : null], 422);
         }
     }
 
@@ -181,14 +181,14 @@ class ReportDesignerController extends AdminControllerBase
      * @param array<string,mixed> $data
      * @return array{Layout,int}
      */
-    private function stored(DataSource $source,array $data,bool $draft): array
+    private function stored(DataSource $source, array $data, bool $draft): array
     {
-        $report = DB::table('report_designs')->where('id',$data['id'] ?? 0)->where('custom_table_id',$data['table'])->first();
-        abort_unless($report && ($draft || $report->published),404);
+        $report = DB::table('report_designs')->where('id', $data['id'] ?? 0)->where('custom_table_id', $data['table'])->first();
+        abort_unless($report && ($draft || $report->published), 404);
         $revision = (int)($draft ? ($data['revision'] ?? $report->revision) : $report->published);
         $stored = Reports::revision($report,$revision);
         $definition = json_decode($stored->definition,true,32,JSON_THROW_ON_ERROR);
-        abort_unless(($definition['table'] ?? null)===(int)$data['table'],422);
-        return [new Layout($definition,$source),$revision];
+        abort_unless(($definition['table'] ?? null) === (int)$data['table'],422);
+        return [new Layout($definition,$source), $revision];
     }
 }

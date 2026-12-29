@@ -43,6 +43,7 @@
         "sabre/dav": "^4.7"
     },
     "suggest": {
+        "setasign/fpdi": "Use ^2.6.12 to import the first page of a PDF as a report background",
         "anthropic-ai/sdk": "Required to use the AI agents with the models of Anthropic (config('exment.ai_agent.provider') = anthropic). Install with: composer require anthropic-ai/sdk",
         "aws/aws-sdk-php": "Keep the keys of the encrypted columns in AWS KMS or Secrets Manager (EXMENT_DATA_KEY_PROVIDER=aws_kms / aws_secrets_manager). Install with: composer require aws/aws-sdk-php",
         "directorytree/ldaprecord": "Required to use the LDAP login. Install with: composer require directorytree/ldaprecord",

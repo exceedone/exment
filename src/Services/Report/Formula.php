@@ -11,17 +11,17 @@ use InvalidArgumentException;
 final class Formula
 {
     public const FUNCTIONS = [
-        'SUM'=>1,'AVG'=>1,'COUNT'=>1,'COUNTDISTINCT'=>1,'MIN'=>1,'MAX'=>1,
-        'ROUND'=>2,'ROUNDUP'=>2,'ROUNDDOWN'=>2,'FLOOR'=>1,'CEILING'=>1,'ABS'=>1,'MOD'=>2,'POWER'=>2,
-        'IF'=>3,'IFS'=>-2,'AND'=>-1,'OR'=>-1,'NOT'=>1,'ISNULL'=>1,'COALESCE'=>-1,'SWITCH'=>-3,
-        'SUMIF'=>3,'COUNTIF'=>2,'CONCAT'=>-1,'LEFT'=>2,'RIGHT'=>2,'MID'=>3,'LEN'=>1,
-        'REPLACE'=>4,'TRIM'=>1,'UPPER'=>1,'LOWER'=>1,'SUBSTITUTE'=>3,
-        'TODAY'=>0,'NOW'=>0,'YEAR'=>1,'MONTH'=>1,'DAY'=>1,'DATE'=>3,'DATEDIFF'=>2,'DATEADD'=>2,
-        'EOMONTH'=>2,'WEEKDAY'=>1,'PAGE'=>0,'TOTALPAGES'=>0,'ROWNUMBER'=>0,
-        'GROUPSUM'=>1,'GROUPCOUNT'=>1,'PAGESUM'=>1,'RUNNINGSUM'=>1,'PREVIOUS'=>1,'NEXT'=>1,
+        'SUM' => 1, 'AVG' => 1, 'COUNT' => 1, 'COUNTDISTINCT' => 1, 'MIN' => 1, 'MAX' => 1,
+        'ROUND' => 2, 'ROUNDUP' => 2, 'ROUNDDOWN' => 2, 'FLOOR' => 1, 'CEILING' => 1, 'ABS' => 1, 'MOD' => 2, 'POWER' => 2,
+        'IF' => 3, 'IFS' => -2, 'AND' => -1, 'OR' => -1, 'NOT' => 1, 'ISNULL' => 1, 'COALESCE' => -1, 'SWITCH' => -3,
+        'SUMIF' => 3, 'COUNTIF' => 2, 'CONCAT' => -1, 'LEFT' => 2, 'RIGHT' => 2, 'MID' => 3, 'LEN' => 1,
+        'REPLACE' => 4, 'TRIM' => 1, 'UPPER' => 1, 'LOWER' => 1, 'SUBSTITUTE' => 3,
+        'TODAY' => 0, 'NOW' => 0, 'YEAR' => 1, 'MONTH' => 1, 'DAY' => 1, 'DATE' => 3, 'DATEDIFF' => 2, 'DATEADD' => 2,
+        'EOMONTH' => 2, 'WEEKDAY' => 1, 'PAGE' => 0, 'TOTALPAGES' => 0, 'ROWNUMBER' => 0,
+        'GROUPSUM' => 1, 'GROUPCOUNT' => 1, 'PAGESUM' => 1, 'RUNNINGSUM' => 1, 'PREVIOUS' => 1, 'NEXT' => 1,
     ];
 
-    private const PRIORITY = ['='=>1,'<>'=>1,'<'=>1,'>'=>1,'>='=>1,'<='=>1,'+'=>2,'-'=>2,'*'=>3,'/'=>3];
+    private const PRIORITY = ['=' => 1, '<>' => 1, '<' => 1, '>' => 1, '>=' => 1, '<=' => 1, '+' => 2, '-' => 2, '*' => 3, '/' => 3];
 
     private int $index = 0;
     private int $steps = 0;
@@ -73,7 +73,7 @@ final class Formula
         } elseif (is_numeric($token)) {
             $node = ['value', (string)self::number($token)];
         } elseif ($token === '-') {
-            $node = ['-', ['value','0'], $this->parse(4, $depth + 1)];
+            $node = ['-', ['value', '0'], $this->parse(4, $depth + 1)];
         } elseif ($token === '(') {
             $node = $this->parse(0, $depth + 1);
             $this->check($this->peek() === ')');
@@ -151,16 +151,16 @@ final class Formula
             $switch = $op === 'SWITCH';
             $value = $switch ? $get(0) : null;
             for ($i = (int)$switch; $i < count($node); $i += 2) {
-                if (!isset($node[$i+1])) {
+                if (!isset($node[$i + 1])) {
                     return $get($i);
                 }
                 if ($switch ? self::compare($value, $get($i)) === 0 : $get($i)) {
-                    return $get($i+1);
+                    return $get($i + 1);
                 }
             }
             return null;
         }
-        if (in_array($op, ['GROUPSUM','GROUPCOUNT','PAGESUM','RUNNINGSUM','PREVIOUS','NEXT'], true)) {
+        if (in_array($op, ['GROUPSUM', 'GROUPCOUNT', 'PAGESUM', 'RUNNINGSUM', 'PREVIOUS', 'NEXT'], true)) {
             $rows = $context[$op] ?? [];
             if ($op === 'NEXT' || $op === 'PREVIOUS') {
                 return $rows ? $this->evaluate($node[0], $rows, $context) : null;
@@ -170,14 +170,14 @@ final class Formula
             foreach ($rows as $item) {
                 // Summing a parent or a sibling dataset in a detail band must
                 // count each owning record once, even when its values repeat.
-                if ($node[0][0]==='field' && isset($item['_path'])) {
+                if ($node[0][0] === 'field' && isset($item['_path'])) {
                     $lineage = [];
-                    foreach ($item['_path'] as $path=>$id) {
-                        if ($path==='' || str_starts_with($node[0][1],$path.'.')) {
+                    foreach ($item['_path'] as $path => $id) {
+                        if ($path === '' || str_starts_with($node[0][1], $path.'.')) {
                             $lineage[] = $id;
                         }
                     }
-                    $key = implode('/',$lineage);
+                    $key = implode('/', $lineage);
                     if (isset($seen[$key])) {
                         continue;
                     }
@@ -185,7 +185,7 @@ final class Formula
                 }
                 $value = $this->evaluate($node[0], $item, $context);
                 if (is_array($value)) {
-                    array_push($values,...$value);
+                    array_push($values, ...$value);
                 } else {
                     $values[] = $value;
                 }
@@ -203,7 +203,7 @@ final class Formula
         $a = $args[0] ?? null;
         $b = $args[1] ?? null;
         $c = $args[2] ?? null;
-        if (in_array($op, ['SUM','COUNT','AVG','MAX','MIN','COUNTDISTINCT'], true)) {
+        if (in_array($op, ['SUM', 'COUNT', 'AVG', 'MAX', 'MIN', 'COUNTDISTINCT'], true)) {
             return self::aggregate($op, (array)$a);
         }
         if ($op === 'COUNTIF' || $op === 'SUMIF') {
@@ -223,11 +223,11 @@ final class Formula
             return new DateTimeImmutable($s);
         };
         $text = (string)$a;
-        if (in_array($op, ['POWER','ROUND','ROUNDUP','ROUNDDOWN'], true)) {
+        if (in_array($op, ['POWER', 'ROUND', 'ROUNDUP', 'ROUNDDOWN'], true)) {
             $this->check(is_numeric($b) && (int)$b >= 0 && (int)$b <= 16 && (float)$b === (float)(int)$b);
         }
         if ($op === 'SUBSTITUTE') {
-            $this->check(strlen($text) * max(1,strlen((string)$c)) <= 65536);
+            $this->check(strlen($text) * max(1, strlen((string)$c)) <= 65536);
         }
         $result = match ($op) {
             'PAGE','TOTALPAGES','ROWNUMBER' => $context[$op] ?? 1,
@@ -235,27 +235,27 @@ final class Formula
             '+' => self::number($a)->plus(self::number($b)), '-' => self::number($a)->minus(self::number($b)),
             '*' => self::number($a)->multipliedBy(self::number($b)),
             '/' => self::number($a)->dividedBy(self::number($b), 12, RoundingMode::HalfUp),
-            '=' => self::compare($a,$b) === 0, '<>' => self::compare($a,$b) !== 0,
-            '<' => self::compare($a,$b) < 0, '<=' => self::compare($a,$b) <= 0,
-            '>' => self::compare($a,$b) > 0, '>=' => self::compare($a,$b) >= 0,
-            'MOD' => self::number($a)->remainder(self::number($b)), 'POWER' => self::number($a)->power(max(0,(int)$b)),
+            '=' => self::compare($a, $b) === 0, '<>' => self::compare($a, $b) !== 0,
+            '<' => self::compare($a, $b) < 0, '<=' => self::compare($a, $b) <= 0,
+            '>' => self::compare($a, $b) > 0, '>=' => self::compare($a, $b) >= 0,
+            'MOD' => self::number($a)->remainder(self::number($b)), 'POWER' => self::number($a)->power(max(0, (int)$b)),
             'ABS' => self::number(ltrim($text, '-')),
-            'ROUND','ROUNDUP','ROUNDDOWN','FLOOR','CEILING' => self::number($a)->toScale(in_array($op,['FLOOR','CEILING'],true) ? 0 : max(0,(int)$b), match ($op) {
-                'FLOOR'=>RoundingMode::Floor, 'CEILING'=>RoundingMode::Ceiling, 'ROUNDUP'=>RoundingMode::Up,
-                'ROUNDDOWN'=>RoundingMode::Down, default=>RoundingMode::HalfUp,
+            'ROUND','ROUNDUP','ROUNDDOWN','FLOOR','CEILING' => self::number($a)->toScale(in_array($op, ['FLOOR', 'CEILING'], true) ? 0 : max(0, (int)$b), match ($op) {
+                'FLOOR' => RoundingMode::Floor, 'CEILING' => RoundingMode::Ceiling, 'ROUNDUP' => RoundingMode::Up,
+                'ROUNDDOWN' => RoundingMode::Down, default => RoundingMode::HalfUp,
             }),
             'CONCAT' => implode('', $args), 'LEN' => mb_strlen($text), 'TRIM' => trim($text),
-            'LEFT' => mb_substr($text,0,max(0,(int)$b)), 'RIGHT' => (int)$b <= 0 ? '' : mb_substr($text,-(int)$b),
-            'MID' => mb_substr($text,max(0,(int)$b-1),max(0,(int)$c)),
-            'REPLACE' => mb_substr($text,0,(int)$b-1).$args[3].mb_substr($text,(int)$b-1+(int)$c),
-            'UPPER'=>mb_strtoupper($text),'LOWER'=>mb_strtolower($text),'SUBSTITUTE'=>str_replace((string)$b,(string)$c,$text),
-            'TODAY'=>date('Y-m-d'),'NOW'=>date('Y-m-d H:i:s'),
-            'YEAR','MONTH','DAY','WEEKDAY'=>(int)$date($a)->format(['YEAR'=>'Y','MONTH'=>'n','DAY'=>'j','WEEKDAY'=>'w'][$op]) + (int)($op==='WEEKDAY'),
-            'DATE'=>$date(sprintf('%04d-%02d-%02d',$a,$b,$c))->format('Y-m-d'),
-            'DATEDIFF'=>(int)$date($a)->diff($date($b))->format('%r%a'),
-            'DATEADD'=>$date($a)->modify((int)$b.' days')->format('Y-m-d'),
-            'EOMONTH'=>$date($a)->modify('first day of this month')->modify((int)$b.' months')->format('Y-m-t'),
-            default=>throw new InvalidArgumentException(),
+            'LEFT' => mb_substr($text, 0, max(0, (int)$b)), 'RIGHT' => (int)$b <= 0 ? '' : mb_substr($text, -(int)$b),
+            'MID' => mb_substr($text, max(0, (int)$b - 1), max(0, (int)$c)),
+            'REPLACE' => mb_substr($text, 0, (int)$b - 1).$args[3].mb_substr($text, (int)$b - 1 + (int)$c),
+            'UPPER' => mb_strtoupper($text),'LOWER' => mb_strtolower($text),'SUBSTITUTE' => str_replace((string)$b, (string)$c, $text),
+            'TODAY' => date('Y-m-d'),'NOW' => date('Y-m-d H:i:s'),
+            'YEAR','MONTH','DAY','WEEKDAY' => (int)$date($a)->format(['YEAR' => 'Y', 'MONTH' => 'n', 'DAY' => 'j', 'WEEKDAY' => 'w'][$op]) + (int)($op === 'WEEKDAY'),
+            'DATE' => $date(sprintf('%04d-%02d-%02d', $a, $b, $c))->format('Y-m-d'),
+            'DATEDIFF' => (int)$date($a)->diff($date($b))->format('%r%a'),
+            'DATEADD' => $date($a)->modify((int)$b.' days')->format('Y-m-d'),
+            'EOMONTH' => $date($a)->modify('first day of this month')->modify((int)$b.' months')->format('Y-m-t'),
+            default => throw new InvalidArgumentException(),
         };
         if ($result instanceof BigDecimal) {
             return (string)$result->strippedOfTrailingZeros();
@@ -275,7 +275,7 @@ final class Formula
         $best = $values[0] ?? null;
         foreach ($values as $value) {
             if ($op === 'MIN' || $op === 'MAX') {
-                if (self::compare($value,$best) * ($op === 'MIN' ? -1 : 1) > 0) {
+                if (self::compare($value, $best) * ($op === 'MIN' ? -1 : 1) > 0) {
                     $best = $value;
                 }
             } else {
