@@ -247,7 +247,58 @@ namespace Exment {
             if (past.length > 50) past.shift();
             future.length = 0;
         }
+        let live = false,
+            liveTimer = 0,
+            liveUrl = '',
+            liveRequest: AbortController;
+        const livePanel = el(host, 'section', '', 'rd-live');
+        livePanel.hidden = true;
+        const liveTitle = el(livePanel, 'strong', t.live);
+        const livePdf = el(livePanel, 'iframe');
+        livePdf.title = t.live;
+        function refreshLive() {
+            clearTimeout(liveTimer);
+            liveRequest?.abort();
+            if (liveUrl) URL.revokeObjectURL(liveUrl);
+            liveUrl = '';
+            livePdf.removeAttribute('src');
+            livePanel.hidden = !live;
+            host.classList.toggle('rd-with-live', live);
+            if (!live) return;
+            const first = ids.split(',')[0].trim();
+            if (!/^\d+$/.test(first) || d.filters.some((f) => f.prompt) || !d.items.length) {
+                liveTitle.textContent = t.live_help;
+                return;
+            }
+            liveTitle.textContent = t.working;
+            const controller = (liveRequest = new AbortController());
+            liveTimer = window.setTimeout(async () => {
+                try {
+                    const response = await fetch(config.url, {
+                        method: 'POST',
+                        signal: controller.signal,
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({ action: 'preview', table: d.table, ids: [+first], definition: d }),
+                    });
+                    if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/pdf'))
+                        throw Error();
+                    const pdf = await response.blob();
+                    if (controller.signal.aborted) return;
+                    liveUrl = URL.createObjectURL(pdf);
+                    livePdf.src = liveUrl + '#toolbar=0&view=FitH';
+                    liveTitle.textContent = t.live + ' · ID ' + first;
+                } catch {
+                    if (!controller.signal.aborted) liveTitle.textContent = t.invalid;
+                }
+            }, 800);
+        }
+
         function changed() {
+            if (live) refreshLive();
             dirty = true;
             seq++;
             clearTimeout(timer);
@@ -449,6 +500,8 @@ namespace Exment {
             return !busy && (!dirty || confirm(t.dirty));
         }
         function reset(table: number) {
+            live = false;
+            refreshLive();
             d = blank(table);
             name = '';
             id = revision = 0;
@@ -1180,6 +1233,12 @@ namespace Exment {
                 }
                 if (['seal', 'logo'].includes(b.type)) input(right, 'issuer', b.text || '', (v) => property('text', v));
                 if (b.type === 'image') {
+                    select(right, 'field', [['', '—'], ...fieldOptions()], b.field || '', (v) =>
+                        mutate(() => {
+                            b.field = v;
+                            delete b.image;
+                        }),
+                    );
                     const file = el(right, 'input');
                     file.type = 'file';
                     file.accept = 'image/png,image/jpeg';
@@ -1188,7 +1247,11 @@ namespace Exment {
                         if (!chosen || chosen.size > 550000) return notify(t.invalid);
                         const reader = new FileReader();
                         reader.onload = () => {
-                            if (file.isConnected) property('image', String(reader.result).split(',')[1]);
+                            if (file.isConnected)
+                                mutate(() => {
+                                    delete b.field;
+                                    b.image = String(reader.result).split(',')[1];
+                                });
                         };
                         reader.readAsDataURL(chosen);
                     };
@@ -1508,6 +1571,20 @@ namespace Exment {
                     'checkbox',
                 );
                 input(tools, 'snap', snap, (v) => (snap = v), 'checkbox');
+                input(
+                    tools,
+                    'live',
+                    live,
+                    (v) => {
+                        live = v;
+                        refreshLive();
+                        if (live) {
+                            zoom = Math.max(0.378, Math.min(zoom, (stage.clientWidth - 52) / d.width));
+                            render();
+                        }
+                    },
+                    'checkbox',
+                );
                 input(tools, 'auto', auto, (v) => (auto = v), 'checkbox');
                 input(
                     tools,
@@ -1553,7 +1630,10 @@ namespace Exment {
             if (!views[view]) view = 0;
             select(files, 'view', [['', t.every], ...Object.entries(views)], view || '', (v) => (view = +v));
             const idsField = input(files, 'ids', ids, (v) => (ids = v));
-            idsField.oninput = () => (ids = idsField.value);
+            idsField.oninput = () => {
+                ids = idsField.value;
+                if (live) refreshLive();
+            };
             input(files, 'password', password, (v) => (password = v), 'password').autocomplete = 'new-password';
             if (current?.published) {
                 button(files, 'print', () => request('print'), true);
@@ -1631,6 +1711,8 @@ namespace Exment {
             if (!host.isConnected) {
                 clearTimeout(timer);
                 seq++;
+                live = false;
+                refreshLive();
                 observer.disconnect();
                 window.removeEventListener('beforeunload', leave);
             }

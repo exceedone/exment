@@ -18,6 +18,7 @@ use InvalidArgumentException;
 final class DataSource
 {
     public const LIMIT = 2000;
+    private RecordFields $recordFields;
     /** @var array<int,CustomTable> */
     private array $tables = [];
     /** @var array<int,array<string,mixed>> */
@@ -52,6 +53,11 @@ final class DataSource
                     || !isset($this->schema[$link['from']]['fields'][$pair[0]],$this->schema[$link['to']]['fields'][$pair[1]])) {
                     throw new InvalidArgumentException();
                 }
+                foreach ([$link['from'], $link['to']] as $i => $table) {
+                    if (in_array($pair[$i], RecordFields::SYSTEM, true) || in_array($this->columns[$table][$pair[$i]]->column_type ?? null, RecordFields::SPECIAL, true)) {
+                        throw new InvalidArgumentException();
+                    }
+                }
             }
             $source->schema[$link['from']]['links'][$key] = [$link['to'], $link['name']];
             $source->matches[$key] = $link;
@@ -61,6 +67,7 @@ final class DataSource
 
     public function __construct()
     {
+        $this->recordFields = new RecordFields();
         foreach (CustomTable::allRecords() as $table) {
             if (!Reports::available($table) || $table->enableAccess() !== true) {
                 continue;
@@ -75,6 +82,9 @@ final class DataSource
             ];
         }
         foreach ($this->tables as $id => $table) {
+            foreach (RecordFields::SYSTEM as $key) {
+                $this->schema[$id]['fields'][$key] = trans('exment::report.'.$key);
+            }
             foreach ($table->custom_columns_cache as $column) {
                 if (EncryptedColumns::isEncrypted($column) || $column->getOption('hidden') || $column->getOption('password')
                     || preg_match('/password|secret|token|api_key/i', $column->column_name)) {
@@ -87,9 +97,6 @@ final class DataSource
                         $this->schema[$id]['links'][$key] = [$target, $column->column_view_name];
                         $this->columns[$id][$key] = $column;
                     }
-                    continue;
-                }
-                if (in_array($column->column_type, [ColumnType::IMAGE, ColumnType::FILE, ColumnType::USER, ColumnType::ORGANIZATION], true)) {
                     continue;
                 }
                 $this->schema[$id]['fields'][$key] = $column->column_view_name;
@@ -142,11 +149,12 @@ final class DataSource
     }
 
     /**
+     * @param list<string> $images
      * @param list<int> $ids
      * @param list<string> $fields
      * @return list<array<string,mixed>>
      */
-    public function rows(int $root, array $ids, array $fields, string $detail = ''): array
+    public function rows(int $root, array $ids, array $fields, string $detail = '', array $images = []): array
     {
         $this->target($root, $detail);
         $query = $this->table($root)->getValueQuery();
@@ -182,6 +190,20 @@ final class DataSource
                     $children[$next] = $map;
                 }
                 $prev = $next;
+            }
+        }
+        $resolved = $pictures = [];
+        foreach ($refs as $field => [$path,$key]) {
+            [$table,$items] = $paths[$path];
+            $column = $this->columns[$table][$key] ?? null;
+            if (in_array($key, RecordFields::SYSTEM, true) || in_array($column?->column_type, RecordFields::SPECIAL, true)) {
+                $resolved[$field] = $this->recordFields->values($this->table($table), $items, $key, $column, false);
+            }
+            if (in_array($field, $images, true)) {
+                if ($column?->column_type !== ColumnType::IMAGE) {
+                    throw new InvalidArgumentException();
+                }
+                $pictures[$field] = $this->recordFields->values($this->table($table), $items, $key, $column, true);
             }
         }
         $result = [];
@@ -233,7 +255,12 @@ final class DataSource
                             throw new InvalidArgumentException();
                         }
                         $item = $items[$index];
-                        if (isset($this->columns[$table][$key])) {
+                        if (isset($resolved[$field])) {
+                            $values[] = $resolved[$field][$index] ?? null;
+                            if (isset($pictures[$field][$index])) {
+                                $row['_pictures'][$field] ??= $pictures[$field][$index];
+                            }
+                        } elseif (isset($this->columns[$table][$key])) {
                             $column = $this->columns[$table][$key];
                             $value = (new ExmentDocumentRecord($item))->field([$column->column_name]);
                             $values[] = ColumnType::isCalc($column->column_type) ? ($value['raw'] ?? null) : ($value['text'] ?? null);

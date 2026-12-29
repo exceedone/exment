@@ -289,6 +289,12 @@ final class Printer
                     if (++$this->drawn > 10000) {
                         throw new InvalidArgumentException();
                     }
+                    if ($item['type'] === 'image' && !empty($item['field'])) {
+                        $item['image'] = $row['_pictures'][$item['field']] ?? null;
+                        if (!$item['image']) {
+                            continue;
+                        }
+                    }
                     $value = match ($item['type']) {
                         'formula' => $row[$item['id']],
                         'barcode' => !empty($item['expression']) ? $row[$item['id']] : (!empty($item['field']) ? $row[$item['field']] : ($item['text'] ?? '')),

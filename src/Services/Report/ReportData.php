@@ -54,7 +54,7 @@ final class ReportData
             }
             $links[] = [$item, $child];
         }
-        $rows = $validate ? [] : $source->rows($d['table'], $ids, $fields, $d['detail'] ?? '');
+        $rows = $validate ? [] : $source->rows($d['table'], $ids, $fields, $d['detail'] ?? '', $layout->images);
         foreach ($links as [$item,$child]) {
             $left = array_column($item['keys'], 0);
             $right = array_column($item['keys'], 1);

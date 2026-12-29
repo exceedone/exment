@@ -32,6 +32,9 @@
 #rd dialog {width:min(950px,94vw);border:0;border-radius:6px;color:inherit;padding:10px}
 #rd dialog::backdrop {background:#14294288}
 #rd iframe {width:100%;height:74vh;border:0}
+#rd .rd-live {padding:8px;border:1px solid var(--rule)}
+#rd .rd-live iframe {display:block;margin-top:8px;height:62vh}
+@media(min-width:1300px){#rd.rd-with-live {display:grid;grid-template-columns:minmax(0,2fr) minmax(320px,1fr)}#rd.rd-with-live>.rd-bar,#rd.rd-with-live>.rd-notice{grid-column:1/-1}}
 @media(max-width:940px){#rd .rd-shell{grid-template-columns:175px minmax(200px,1fr);height:auto}#rd .rd-panel,#rd .rd-stage{height:65vh}#rd .rd-shell>.rd-panel:last-child{grid-column:1/-1;height:auto;max-height:55vh}}
 </style>
 <div id="rd">

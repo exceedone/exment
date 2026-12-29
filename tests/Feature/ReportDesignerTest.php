@@ -281,6 +281,31 @@ class ReportDesignerTest extends FeatureTestBase
         $this->assertSame(50, $pdf->pages);
     }
 
+    public function testManagedFieldsAndAttachmentsStayWithTheirRecord(): void
+    {
+        $table = CustomTable::getEloquent('parent_table');
+        $column = \Exceedone\Exment\Model\CustomColumn::getEloquent('file', $table);
+        $file = \Exceedone\Exment\Model\File::storeAs(\Exceedone\Exment\Enums\FileType::CUSTOM_VALUE_COLUMN, 'Example', $table->table_name, 'example.txt');
+        try {
+            $file->saveCustomValueAndColumn(1, $column, $table, false);
+            $key = 'c'.$column->id;
+            $source = new DataSource();
+            foreach ([1, 2] as $id) {
+                $row = $table->getValueModel($id);
+                $value = $row->value;
+                $value['file'] = $file->path;
+                $row->value = $value;
+                $row->saveQuietly();
+            }
+            $rows = $source->rows($this->table, [1, 2], [$key, 'created_user']);
+            $this->assertSame('admin', $rows[0]['created_user']);
+            $this->assertSame('example.txt', $rows[0][$key]);
+            $this->assertNull($rows[1][$key]);
+        } finally {
+            \Illuminate\Support\Facades\Storage::disk(config('admin.upload.disk'))->delete($file->path);
+        }
+    }
+
     public function testIssuerSealIsResolvedAgainForEachViewer(): void
     {
         Features::save(['document_layout' => ['enabled' => true]]);

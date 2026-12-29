@@ -16,6 +16,8 @@ final class Layout
     public array $conditions = [];
     /** @var list<string> */
     public array $fields = [];
+    /** @var list<string> */
+    public array $images = [];
     /** @var array<string,list<array<string,mixed>>> */
     public array $bands = [];
     /** @var array<string,float> */
@@ -136,7 +138,10 @@ final class Layout
                 $this->checkImage($image);
                 $item['image'] = base64_encode($image);
             }
-            if ($type === 'image') {
+            if ($type === 'image' && !empty($item['field'])) {
+                $this->check(!isset($item['image']));
+                $this->images[] = $item['field'];
+            } elseif ($type === 'image') {
                 $image = base64_decode($item['image'] ?? '', true);
                 $this->checkImage($image ?: '');
             }
