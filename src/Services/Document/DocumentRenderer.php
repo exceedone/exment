@@ -345,7 +345,7 @@ class DocumentRenderer
      * @param array<string, mixed> $options
      * @return array{0: string, 1: string|null, 2: bool} the font, its file for TCPDF, whether it fell back to the CID font
      */
-    protected static function font(string $font, array $options): array
+    public static function font(string $font, array $options): array
     {
         if ($font !== 'embedded') {
             return [self::CID_FONT, null, false];

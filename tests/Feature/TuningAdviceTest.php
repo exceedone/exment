@@ -33,6 +33,8 @@ class TuningAdviceTest extends FeatureTestBase
         $this->initAllTest();
         $this->features = (array) System::features();
         UsageMeter::$now = Carbon::create(2026, 12, 7, 10);
+        // Keep the cache clock in sync with the fixture so its absolute expiry stays in the future.
+        $this->travelTo(UsageMeter::$now);
         UsageMeter::clear();
     }
 
@@ -40,6 +42,7 @@ class TuningAdviceTest extends FeatureTestBase
     {
         UsageMeter::clear();
         UsageMeter::$now = null;
+        $this->travelBack();
         System::features($this->features);
         System::clearCache();
         System::clearRequestSession();

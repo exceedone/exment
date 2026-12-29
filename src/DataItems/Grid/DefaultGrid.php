@@ -630,6 +630,9 @@ class DefaultGrid extends GridBase
         $grid->exporter($service);
 
         $grid->tools(function (Grid\Tools $tools) use ($grid) {
+            if (\Exceedone\Exment\Services\Report\Reports::available($this->custom_table)) {
+                $tools->append(view('exment::report.button', ['table' => $this->custom_table, 'reportView' => $this->custom_view->id])->render());
+            }
             $listButtons = Plugin::pluginPreparingButton(PluginEventTrigger::GRID_MENUBUTTON, $this->custom_table);
 
             // Display helpers. They only change how the current page looks,

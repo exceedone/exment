@@ -928,6 +928,7 @@ abstract class CustomValue extends ModelBase
         // flows turned on; an error of a flow is logged and does not stop the save
         if (!$draft && ($isCreate || !$this->already_updated)) {
             \Exceedone\Exment\Services\Automation\Triggers::recordSaved($this, $isCreate || $proceeded);
+            \Exceedone\Exment\Services\Report\ReportEvents::enqueue($this);
         }
     }
 

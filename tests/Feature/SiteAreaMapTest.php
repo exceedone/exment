@@ -44,6 +44,7 @@ class SiteAreaMapTest extends FeatureTestBase
         $this->assertSame(AreaMap::ADMIN, AreaMap::areaOfPath($p('table/customer/edit')));
         $this->assertSame(AreaMap::ADMIN, AreaMap::areaOfPath($p('system')));
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($p('data/customer')));
+        $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($p('report_designer')));
         $this->assertSame(AreaMap::SITE, AreaMap::areaOfPath($prefix));
         $this->assertSame(AreaMap::NONE, AreaMap::areaOfPath($p('api/data/customer')));
         $this->assertNull(AreaMap::areaOfPath($p('not-a-screen-of-exment')));

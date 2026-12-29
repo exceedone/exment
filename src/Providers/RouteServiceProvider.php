@@ -315,6 +315,8 @@ class RouteServiceProvider extends ServiceProvider
             // the issuer printed on the documents (forms without templates)
             $router->get('document_issuer', 'DocumentIssuerController@index');
             $router->post('document_issuer', 'DocumentIssuerController@post');
+            $router->get('report_designer', 'ReportDesignerController@index');
+            $router->post('report_designer', 'ReportDesignerController@handle');
             // the layouts of the documents: the list, from a preset, the JSON, active or a draft
             $router->get('document_layout', 'DocumentLayoutController@index');
             $router->get('document_layout/create', 'DocumentLayoutController@create');
