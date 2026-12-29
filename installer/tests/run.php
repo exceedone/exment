@@ -90,10 +90,69 @@ $yes = function ($path) {
 $no = function ($path) {
     return false;
 };
-ok(exi_app_dir('/home/u/example.com/public_html', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment', false), 'next to public_html');
-ok(exi_app_dir('/home/u/example.com/public_html/t721', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment_t721', false), 'a folder of public_html');
-ok(exi_app_dir('/home/u/example.com/public_html/a b', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment_a_b', false), 'a name of a folder made safe');
-ok(exi_app_dir('/home/u/www', '/home/u/www', $no) === array('/home/u/www/exment-app', true), 'inside, closed, when outside cannot be written');
+ok(exi_app_dir('/home/u/example.com/public_html', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment', true), 'next to public_html');
+ok(exi_app_dir('/home/u/example.com/public_html/t721', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment_t721', true), 'a folder of public_html');
+ok(exi_app_dir('/home/u/example.com/public_html/a b', '/home/u/example.com/public_html', $yes) === array('/home/u/example.com/exment_a_b', true), 'a name of a folder made safe');
+ok(exi_app_dir('/home/u/www/site', '/home/u/www/site', $yes) === array('/home/u/exment_site', true), 'a domain on a folder of www: outside www');
+ok(exi_app_dir('/home/u/www/exment', '/home/u/www/exment', $yes) === array('/home/u/exment_exment', true), 'also when that folder is named exment');
+ok(exi_app_dir('/home/u/www/site/a', '/home/u/www/site', $yes) === array('/home/u/exment_site_a', true), 'a folder of such a domain');
+ok(exi_app_dir('/home/u/example.com/public_html/sub', '/home/u/example.com/public_html/sub', $yes) === array('/home/u/example.com/exment_sub', true), 'a subdomain on a folder of public_html: outside public_html');
+ok(exi_app_dir('/var/www/html', '/var/www/html', $yes) === array('/var/www/exment', true), 'other servers: next to the folder of the site, as before');
+ok(exi_app_dir('/usr/home/u/www/site', '/usr/home/u/www/site', $yes) === array('/usr/home/u/exment_site', true), 'the same when the home is under /usr');
+ok(exi_app_dir('/virtual/u/public_html/example.com', '/virtual/u/public_html/example.com', $yes) === array('/virtual/u/exment_example_com', true), 'the folders of the domains in one public_html');
+ok(exi_app_dir('/home/users/2/u/web/site', '/home/users/2/u/web/site', $yes) === array('/home/users/2/u/exment_site', true), 'a deeper home, with a folder "web"');
+ok(exi_app_dir('/home/u/www', '/home/u/www', $no) === array('/home/u/exment', false), 'outside cannot be written: not put anywhere');
+ok(exi_app_dir('/home/u/www', '', $yes) === array('', false), 'no public folder known: not put anywhere');
+ok(exi_app_dir('/var/www/html/site', '/var/www/html/site', $yes) === array('/var/www/exment_site', true), 'a domain on a folder of /var/www/html: outside it');
+ok(exi_app_dir('/var/www/vhosts/example.com/httpdocs/site', '/var/www/vhosts/example.com/httpdocs/site', $yes) === array('/var/www/vhosts/example.com/exment_site', true), 'Plesk: outside httpdocs');
+ok(exi_app_dir('/var/www/vhosts/example.com/httpdocs', '/var/www/vhosts/example.com/httpdocs', $yes) === array('/var/www/vhosts/example.com/exment', true), 'Plesk: next to httpdocs, as before');
+ok(exi_place_problem(null, '/home/u/exment', true) === null, 'a new install goes on');
+ok(exi_place_problem('/home/u/exment', '/home/u/exment', true) === null, 'an install begun goes on');
+ok(exi_place_problem(null, '/home/u/exment', false) === array('place_public', '/home/u'), 'only the public folder: it stops');
+ok(exi_place_problem('/home/u/www/exment', '/home/u/exment_site', true) === array('place_moved', '/home/u/www/exment'), 'begun by an earlier installer in a folder open to the web: it stops');
+ok(exi_place_problem('/home/u/www/exment-app', '/home/u/exment', false) === array('place_moved', '/home/u/www/exment-app'), 'the same for the folder inside');
+
+// --- the PHP of 8.0
+ok(exi_php_range('v8.0.0', array('php_min' => '8.3')) === array('8.3', '8.6'), '8.0 takes PHP 8.5 too');
+ok(exi_php_range('v8.0.0', null) === array('8.3', '8.6'), '8.0 needs PHP 8.3 to 8.5');
+ok(exi_php_range('v7.3.24', array('php_min' => '8.2')) === array('8.2', '8.5'), '7.3 does not take PHP 8.5');
+
+// --- start again: the app of an earlier installer in a folder open to the web
+$base = str_replace('\\', '/', sys_get_temp_dir()) . '/exi' . uniqid();
+$site = $base . '/home/u/public_html/site';
+$old = $base . '/home/u/public_html/exment';
+$begin = function ($step) use ($site, $old) {
+    exi_remove($old);
+    foreach (array($old . '/storage/app', $site . '/.exment-installer') as $folder) {
+        is_dir($folder) || mkdir($folder, 0755, true);
+    }
+    file_put_contents($old . '/.env', "APP_KEY=\nDB_DATABASE=laravel\n");
+    exi_save($site, array('step' => $step, 'app_dir' => $old));
+};
+$_SERVER['DOCUMENT_ROOT'] = $site;
+foreach (array('extract', 'place', 'db') as $step) {
+    $begin($step);
+    ok(exi_place_moved(exi_state($site)) === 'place_moved', $step . ': start again');
+    exi_restart($site);
+    ok(!is_dir($old) && exi_state($site)['app_dir'] === null, $step . ': the app is deleted, nothing is left to say');
+}
+foreach (array("EXMENT_INITIALIZE=1\n", "EXMENT_INITIALIZE=\"true\"\n", null) as $done) {
+    $begin('db');
+    $done === null ? touch($old . '/storage/app/.exment_installed') : file_put_contents($old . '/.env', $done, FILE_APPEND);
+    ok(exi_place_moved(exi_state($site)) === 'place_in_use', 'set up already: it is moved, not deleted');
+    exi_restart($site);
+    ok(is_file($old . '/.env') && exi_state($site)['app_dir'] === $old && exi_state($site)['step'] === 'db', 'set up already: start again deletes nothing');
+}
+$begin('db');
+file_put_contents($old . '/.env', "EXMENT_INITIALIZE=0\n");
+ok(!exi_in_use($old), 'not set up yet');
+// what could not be deleted is named until it is gone
+exi_save($site, array('step' => 'check', 'app_dir' => $old));
+ok(exi_place_moved(exi_state($site)) === 'place_left' && exi_state($site)['app_dir'] === $old, 'what is left is named');
+exi_remove($old);
+ok(exi_state($site)['app_dir'] === null, 'deleted by hand: the install can begin');
+unset($_SERVER['DOCUMENT_ROOT']);
+exi_remove($base);
 
 // --- index.php
 $original = "<?php\n\nuse Illuminate\\Http\\Request;\n\nif (file_exists(\$maintenance = __DIR__.'/../storage/framework/maintenance.php')) {\n    require \$maintenance;\n}\n\nrequire __DIR__.'/../vendor/autoload.php';\n\n\$app = require_once __DIR__.'/../bootstrap/app.php';\n\n\$app->handleRequest(Request::capture());\n";
