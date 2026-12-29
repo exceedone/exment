@@ -22,7 +22,7 @@ final class Printer
     public function __construct(private Layout $layout)
     {
         $d = $layout->definition;
-        $this->bottom = $d['height'] - $d['margin'] - $layout->heights['footer'];
+        $this->bottom = $d['height'] - $layout->margins['bottom'] - $layout->heights['footer'];
     }
 
     private function start(int $index): void
@@ -31,7 +31,7 @@ final class Printer
             throw new InvalidArgumentException();
         }
         $this->pages[] = ['start' => $index, 'end' => $index, 'blocks' => []];
-        $this->y = $this->layout->definition['margin'];
+        $this->y = $this->layout->margins['top'];
         $this->place('header', $index);
     }
 
@@ -55,11 +55,11 @@ final class Printer
     {
         $heights = array_fill(0, count($rows), $this->layout->heights['detail']);
         foreach ($this->layout->bands['detail'] as $item) {
-            if (empty($item['grow'])) {
+            if (empty($item['grow']) || !($item['wrap'] ?? true)) {
                 continue;
             }
             $pdf = $this->pdf;
-            $pdf->SetFont($this->font, $item['style'] ?? '', $item['size'] ?? 10);
+            $pdf->setCellHeightRatio($item['leading'] ?? 1.25);
             $pdf->setFontSpacing($item['spacing'] ?? 0);
             $pad = $item['pad'] ?? 0;
             $pdf->setCellPaddings($pad, $pad, $pad, $pad);
@@ -69,6 +69,7 @@ final class Printer
                 if (!empty($item['vertical'])) {
                     $text = implode("\n", mb_str_split($text));
                 }
+                $pdf->SetFont($this->textFont($item, $text), $item['style'] ?? '', $item['size'] ?? 10);
                 $heights[$i] = max($heights[$i], $item['y'] + $pdf->getStringHeight($item['w'], $text));
             }
         }
@@ -113,7 +114,7 @@ final class Printer
                     }
                     $previousKeys = $keys;
                 }
-                $capacity = $this->bottom - $this->layout->definition['margin'] - $h['header'];
+                $capacity = $this->bottom - $this->layout->margins['top'] - $h['header'];
                 $break = $break || ($needed <= $capacity && $this->y + $needed > $this->bottom);
             }
             foreach ($this->layout->bands['detail'] as $item) {
@@ -139,7 +140,9 @@ final class Printer
             $lastBlock = count($this->pages[$page]['blocks']) - 1;
             $this->pages[$page]['blocks'][$lastBlock][10] = $heights[$index];
             $this->y += $heights[$index] - $h['detail'];
-            $this->insertChildren($row, $index, count($groups) * $h['subtotal']);
+            if (!empty($row['_sub'])) {
+                $this->insertChildren($row, $index, count($groups) * $h['subtotal']);
+            }
             $previous = $current;
         }
         $last = count($rows) - 1;
@@ -155,59 +158,102 @@ final class Printer
     /** @param array<string,mixed> $row */
     private function insertChildren(array $row, int $index, float $reserve): void
     {
+        $page = count($this->pages) - 1;
+        $parent = array_pop($this->pages[$page]['blocks']);
+        $height = $parent[10];
+        $this->y -= $height;
+        $children = [];
         foreach ($this->layout->bands['detail'] as $item) {
-            $sub = $row['_sub'][$item['id']] ?? null;
-            if (!$sub) {
+            if (!isset($row['_sub'][$item['id']])) {
                 continue;
             }
             $condition = $this->layout->conditions[$item['id']] ?? null;
-            if ($condition && !$condition->calculate($row)) {
-                continue;
+            if (!$condition || $condition->calculate($row)) {
+                $children[(string)$item['y']][] = $item;
             }
-            [$child,$lines] = $sub;
-            $nested = new self($child);
-            $nested->pdf = $this->pdf;
-            $nested->font = $this->font;
-            $nested->plan($lines);
-            $scale = min(1.0, $item['w'] / ($child->definition['width'] - 2 * $child->definition['margin']));
-            $left = $item['x'];
-            $this->y += $item['y'] - $this->layout->heights['detail'];
-            foreach ($nested->pages as $plan) {
-                $blocks = $plan['blocks'];
-                $blocks[] = ['footer', $plan['end'], 0, $plan['start'], $plan['end'], 0];
-                foreach ($blocks as $block) {
-                    [$kind,$line,,$start,$end,$level] = $block;
-                    $owner = $block[6] ?? $child;
-                    $factor = $scale * ($block[8] ?? 1.0);
-                    $height = ($block[10] ?? $owner->heights[$kind]) * $factor;
-                    if ($height <= 0) {
-                        continue;
+        }
+        ksort($children, SORT_NUMERIC);
+        $offset = 0.0;
+        foreach ($children as $top => $siblings) {
+            $edge = min($height, (float)$top + max([0, ...array_column($siblings, 'h')]));
+            if ($edge <= $offset) {
+                throw new InvalidArgumentException();
+            }
+            // Fields beside a subreport stay anchored. Fields below it follow its actual height.
+            $parent[2] = $this->y - $offset;
+            $parent['slice'] = [$offset, $edge];
+            $parent['height'] = max(0.0, (float)$top - $offset);
+            $this->pages[$page]['blocks'][] = $parent;
+            $this->y += $parent['height'];
+            $origin = [$page, $this->y];
+            $furthest = $origin;
+            foreach ($siblings as $item) {
+                [$page, $this->y] = $origin;
+                [$child, $lines] = $row['_sub'][$item['id']];
+                $nested = new self($child);
+                $nested->pdf = $this->pdf;
+                $nested->font = $this->font;
+                $lines = $nested->ordered($lines);
+                $nested->plan($lines);
+                $scale = min(1.0, $item['w'] / ($child->definition['width'] - $child->margins['left'] - $child->margins['right']));
+                $instance = $index.'.'.$item['id'];
+                foreach ($nested->pages as $plan) {
+                    $blocks = $plan['blocks'];
+                    $blocks[] = ['footer', $plan['end'], 0, $plan['start'], $plan['end'], 0];
+                    foreach ($blocks as $block) {
+                        [$kind,$line,,$start,$end,$level] = $block;
+                        $owner = $block[6] ?? $child;
+                        $factor = $scale * ($block[8] ?? 1.0);
+                        $size = ($block['height'] ?? $block[10] ?? $owner->heights[$kind]) * $factor;
+                        if (!$size && !isset($block['slice'])) {
+                            continue;
+                        }
+                        if ($this->y + $size + $reserve > $this->bottom + 0.001) {
+                            if (!isset($this->pages[++$page])) {
+                                $this->start($index);
+                            } else {
+                                $this->y = $this->layout->margins['top'] + $this->layout->heights['header'];
+                            }
+                        }
+                        if ($this->y + $size + $reserve > $this->bottom + 0.001) {
+                            throw new InvalidArgumentException();
+                        }
+                        $block[2] = $this->y - ($block['slice'][0] ?? 0) * $factor;
+                        $block[6] = $owner;
+                        $block[7] ??= $lines;
+                        $block[8] = $factor;
+                        $block[9] = $item['x'] + ($block[9] ?? 0) * $scale;
+                        $block['instance'] = $instance.'/'.($block['instance'] ?? '');
+                        $this->pages[$page]['blocks'][] = $block;
+                        $this->y += $size;
                     }
-                    if ($this->y + $height + $reserve > $this->bottom) {
-                        $this->start($index);
-                    }
-                    if ($this->y + $height + $reserve > $this->bottom) {
-                        throw new InvalidArgumentException();
-                    }
-                    $page = count($this->pages) - 1;
-                    $this->pages[$page]['blocks'][] = [$kind, $line, $this->y, $start, $end, $level, $owner, $block[7] ?? $lines,
-                        $factor, $left + ($block[9] ?? 0) * $scale, $block[10] ?? null];
-                    $this->y += $height;
                 }
+                $furthest = max($furthest, [$page, $this->y]);
             }
-            $this->y += $this->layout->heights['detail'] - $item['y'] - $item['h'];
+            [$page, $this->y] = $furthest;
+            $offset = $edge;
+        }
+        $tail = $height - $offset;
+        if ($tail > 0) {
+            if ($this->y + $tail + $reserve > $this->bottom + 0.001) {
+                $this->start($index);
+                $page++;
+            }
+            $parent[2] = $this->y - $offset;
+            $parent['slice'] = [$offset, $height];
+            $parent['height'] = $tail;
+            $this->pages[$page]['blocks'][] = $parent;
+            $this->y += $tail;
         }
     }
 
-    /** @param list<array<string,mixed>> $rows */
-    public function render(array $rows, string $password = ''): DocumentPdf
+    /**
+     * @param list<array<string,mixed>> $rows
+     * @return list<array<string,mixed>>
+     */
+    private function ordered(array $rows): array
     {
-        $rows = $this->layout->filter($rows);
-        if (!$rows) {
-            throw new InvalidArgumentException();
-        }
-        $d = $this->layout->definition;
-        $groups = $d['groups'] ?? [];
+        $groups = $this->layout->definition['groups'] ?? [];
         if ($groups) {
             usort($rows, static function ($a, $b) use ($groups) {
                 foreach ($groups as $key) {
@@ -218,6 +264,18 @@ final class Printer
                 return 0;
             });
         }
+        return $rows;
+    }
+
+    /** @param list<array<string,mixed>> $rows */
+    public function render(array $rows, string $password = ''): DocumentPdf
+    {
+        $rows = $this->layout->filter($rows);
+        if (!$rows) {
+            throw new InvalidArgumentException();
+        }
+        $d = $this->layout->definition;
+        $rows = $this->ordered($rows);
         [$this->font,$file,$fallback] = DocumentRenderer::font('embedded', [
             'font_file' => DocumentPrinter::fontFile(app()->getLocale()),
             'font_dir' => storage_path('app/document_fonts'),
@@ -256,7 +314,12 @@ final class Printer
             }
             $last = $plan['end'];
             $plan['blocks'][] = ['footer', $last, $this->bottom, $plan['start'], $last, 0];
-            $pageRows = array_slice($rows, $plan['start'], $last - $plan['start'] + 1);
+            $pageRows = [];
+            foreach ($plan['blocks'] as $block) {
+                if ($block[0] === 'detail' && empty($block['slice'][0])) {
+                    $pageRows[$block['instance'] ?? ''][] = ($block[7] ?? $rows)[$block[1]];
+                }
+            }
             foreach ($plan['blocks'] as $block) {
                 [$band,$index,$y,$start,$end,$level] = $block;
                 $owner = $block[6] ?? $this->layout;
@@ -264,7 +327,7 @@ final class Printer
                 $scope = array_slice($records, $start, $end - $start + 1);
                 $context = [
                     'PAGE' => $page + 1, 'TOTALPAGES' => count($this->pages), 'ROWNUMBER' => $index + 1,
-                    'GROUPCOUNT' => $scope, 'GROUPSUM' => $scope, 'PAGESUM' => isset($block[7]) ? $records : $pageRows,
+                    'GROUPCOUNT' => $scope, 'GROUPSUM' => $scope, 'PAGESUM' => $pageRows[$block['instance'] ?? ''] ?? [],
                     'RUNNINGSUM' => array_slice($records, 0, $index + 1), 'PREVIOUS' => $records[$index - 1] ?? [], 'NEXT' => $records[$index + 1] ?? [],
                 ];
                 $row = $owner->calculate($records[$index], $context, $band);
@@ -273,6 +336,9 @@ final class Printer
                 }
                 foreach ($owner->bands[$band] as $item) {
                     if (($item['level'] ?? 0) != $level || in_array($item['type'], ['break', 'subreport'], true)) {
+                        continue;
+                    }
+                    if (isset($block['slice']) && ($item['y'] < $block['slice'][0] || $item['y'] >= $block['slice'][1])) {
                         continue;
                     }
                     $condition = $owner->conditions[$item['id']] ?? null;
@@ -312,10 +378,10 @@ final class Printer
                             default => $records,
                         };
                         $grid = SummaryGrid::make($data, $item['category'], $item['field'], $item['type'] === 'pivot' ? $item['column'] : null);
-                        $this->drawSummary($item, $d['margin'] + $item['x'], $y + $item['y'], $grid);
+                        $this->drawSummary($item, $this->layout->margins['left'] + $item['x'], $y + $item['y'], $grid);
                         continue;
                     }
-                    $this->draw($item, $d['margin'] + $item['x'], $y + $item['y'], is_array($value) ? implode(', ', $value) : (string)$value);
+                    $this->draw($item, $this->layout->margins['left'] + $item['x'], $y + $item['y'], is_array($value) ? implode(', ', $value) : (string)$value);
                 }
             }
         }
@@ -401,6 +467,13 @@ final class Printer
     }
 
     /** @param array<string,mixed> $item */
+    private function textFont(array $item, string $text): string
+    {
+        // The optional Latin fonts lack CJK glyphs. Keep mixed text in the site's embedded font.
+        return !empty($item['font']) && !preg_match('/[^\x20-\x7e\x{00a0}-\x{00ff}\r\n\t]/u', $text) ? $item['font'] : $this->font;
+    }
+
+    /** @param array<string,mixed> $item */
     private function draw(array $item, float $x, float $y, string $text): void
     {
         $p = $this->pdf;
@@ -415,7 +488,8 @@ final class Printer
         $p->SetFillColor(...$this->rgb($item['background'] ?? '#ffffff'));
         switch ($item['type']) {
             case 'line':
-                $p->Line($x, $y, $x + $w, $y + $h);
+                $direction = $item['direction'] ?? '↘';
+                $p->Line($x, $direction === '↗' ? $y + $h : $y, $direction === '↓' ? $x : $x + $w, in_array($direction, ['→', '↗'], true) ? $y : $y + $h);
                 break;
             case 'ellipse':
                 $p->Ellipse($x + $w / 2, $y + $h / 2, $w / 2, $h / 2, 0, 0, 360, $fill ? 'DF' : 'D');
@@ -471,7 +545,13 @@ final class Printer
                 $pad = $item['pad'] ?? 0;
                 $p->setCellPaddings($pad, $pad, $pad, $pad);
                 $p->setFontSpacing($item['spacing'] ?? 0);
-                $p->SetFont($this->font, $item['style'] ?? '', $item['size'] ?? 10);
+                $p->setCellHeightRatio($item['leading'] ?? 1.25);
+                $p->SetFont($this->textFont($item, $text), $item['style'] ?? '', $item['size'] ?? 10);
+                if (!($item['wrap'] ?? true) && empty($item['vertical'])) {
+                    $p->SetXY($x, $y);
+                    $p->Cell($w, $h, str_replace(["\r", "\n"], ' ', $text), (int)($item['border'] ?? false), 0, $item['align'] ?? 'L', $fill, '', ($item['fit'] ?? true) ? 1 : 0, false, 'T', $item['valign'] ?? 'M');
+                    break;
+                }
                 $p->MultiCell($w, $h, $text, (int)($item['border'] ?? false), $item['align'] ?? 'L', $fill, 1, $x, $y, true, 0, false, true, $h, $item['valign'] ?? 'M', $item['fit'] ?? true);
         }
         $p->StopTransform();

@@ -113,7 +113,7 @@ final class Formula
         return BigDecimal::of($s);
     }
 
-    private static function compare(mixed $a, mixed $b): int
+    public static function compare(mixed $a, mixed $b): int
     {
         if (is_array($a) || is_array($b)) {
             throw new InvalidArgumentException();

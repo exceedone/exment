@@ -9,7 +9,7 @@ final class Layout
 {
     public const TYPES = ['text', 'field', 'formula', 'line', 'rectangle', 'ellipse', 'check', 'barcode', 'page', 'date', 'break', 'image', 'seal', 'logo', 'subreport', 'chart', 'pivot'];
     public const BANDS = ['first', 'header', 'group', 'detail', 'subtotal', 'footer', 'last'];
-    public const CODES = ['QRCODE,H', 'QRCODE,M', 'QRCODE,L', 'DATAMATRIX', 'PDF417', 'C128', 'C39', 'EAN8', 'EAN13', 'I25', 'CODABAR', 'GS1-128', 'ITF-14'];
+    public const CODES = ['QRCODE,H', 'QRCODE,Q', 'QRCODE,M', 'QRCODE,L', 'DATAMATRIX', 'PDF417', 'C128', 'C39', 'EAN8', 'EAN13', 'I25', 'CODABAR', 'GS1-128', 'ITF-14'];
     /** @var array<string,Formula> */
     private array $formulas = [];
     /** @var array<string,Formula> */
@@ -23,12 +23,15 @@ final class Layout
     /** @var array<string,float> */
     public array $heights = [];
 
+    /** @var array<string,float> */
+    public readonly array $margins;
+
     /** @param array<string,mixed> $definition */
     public function __construct(public readonly array $definition, DataSource $source)
     {
         $d = $definition;
         $this->check(strlen(json_encode($d, JSON_THROW_ON_ERROR)) <= 1048576);
-        $this->check(!array_diff(array_keys($d), ['version', 'table', 'detail', 'width', 'height', 'margin', 'items', 'groups', 'heights', 'filters', 'filename', 'matches', 'backdrop', 'event', 'keep', 'newpage']));
+        $this->check(!array_diff(array_keys($d), ['version', 'table', 'detail', 'width', 'height', 'margin', 'items', 'groups', 'heights', 'filters', 'filename', 'matches', 'backdrop', 'event', 'keep', 'newpage', 'margins']));
         $this->check(($d['version'] ?? null) === 1 && is_int($d['table'] ?? null) && is_string($d['detail'] ?? ''));
         $this->check(is_array($d['matches'] ?? []));
         if (isset($d['backdrop'])) {
@@ -49,6 +52,14 @@ final class Layout
             $this->range($d[$key] ?? null, 25, 1000);
         }
         $this->range($d['margin'] ?? null, 0, min($d['width'], $d['height']) / 3);
+        $sides = array_fill_keys(['top', 'right', 'bottom', 'left'], $d['margin']);
+        $this->check(is_array($d['margins'] ?? []) && !array_diff_key($d['margins'] ?? [], $sides));
+        $sides = ($d['margins'] ?? []) + $sides;
+        foreach ($sides as $side => $value) {
+            $this->range($value, 0, $d[in_array($side, ['left', 'right'], true) ? 'width' : 'height']);
+        }
+        $this->check($sides['left'] + $sides['right'] < $d['width']);
+        $this->margins = array_map('floatval', $sides);
         $this->check(is_array($d['items'] ?? null) && array_is_list($d['items']) && count($d['items']) <= 250);
         $this->check(is_array($d['heights'] ?? null) && !array_diff(array_keys($d['heights']), self::BANDS));
         foreach (self::BANDS as $band) {
@@ -57,7 +68,7 @@ final class Layout
             $this->heights[$band] = (float)$height;
             $this->bands[$band] = [];
         }
-        $this->check($this->heights['detail'] >= 1 && array_sum($this->heights) + 2 * $d['margin'] <= $d['height'] + 0.001);
+        $this->check($this->heights['detail'] >= 1 && array_sum($this->heights) + $sides['top'] + $sides['bottom'] <= $d['height'] + 0.001);
         $this->check(is_array($d['groups'] ?? []) && array_is_list($d['groups'] ?? []) && count($d['groups'] ?? []) <= 8);
         foreach ($d['groups'] ?? [] as $field) {
             $this->check(is_string($field));
@@ -83,7 +94,7 @@ final class Layout
         }
         $seen = [];
         foreach ($d['items'] as $item) {
-            $this->check(is_array($item) && !array_diff(array_keys($item), ['id', 'type', 'band', 'x', 'y', 'w', 'h', 'field', 'text', 'condition', 'size', 'color', 'background', 'style', 'align', 'valign', 'border', 'rotate', 'opacity', 'pad', 'spacing', 'vertical', 'fit', 'code', 'locked', 'group', 'image', 'format', 'level', 'report', 'keys', 'category', 'column', 'grow', 'readable', 'expression']));
+            $this->check(is_array($item) && !array_diff(array_keys($item), ['id', 'type', 'band', 'x', 'y', 'w', 'h', 'field', 'text', 'condition', 'size', 'color', 'background', 'style', 'align', 'valign', 'border', 'rotate', 'opacity', 'pad', 'spacing', 'font', 'leading', 'wrap', 'direction', 'vertical', 'fit', 'code', 'locked', 'group', 'image', 'format', 'level', 'report', 'keys', 'category', 'column', 'grow', 'readable', 'expression']));
             $id = $item['id'] ?? null;
             $this->check(is_string($id) && preg_match('/^f[0-9]{1,12}$/D', $id) && !isset($seen[$id]));
             $seen[$id] = true;
@@ -93,14 +104,16 @@ final class Layout
             foreach (['x', 'y', 'w', 'h'] as $key) {
                 $this->range($item[$key] ?? null, in_array($key, ['w', 'h'], true) ? 0.1 : 0, 1000);
             }
-            $this->check($item['x'] + $item['w'] <= $d['width'] - 2 * $d['margin'] + 0.001 && $item['y'] + $item['h'] <= $this->heights[$band] + 0.001);
-            foreach (['size' => [3, 120], 'rotate' => [-360, 360], 'opacity' => [0, 1], 'pad' => [0, min($item['w'], $item['h']) / 2], 'spacing' => [0, 20], 'level' => [0, 7]] as $key => $limit) {
+            $this->check($item['x'] + $item['w'] <= $d['width'] - $sides['left'] - $sides['right'] + 0.001 && $item['y'] + $item['h'] <= $this->heights[$band] + 0.001);
+            foreach (['size' => [3, 120], 'rotate' => [-360, 360], 'opacity' => [0, 1], 'pad' => [0, min($item['w'], $item['h']) / 2], 'spacing' => [0, 20], 'leading' => [1, 3], 'level' => [0, 7]] as $key => $limit) {
                 $this->range($item[$key] ?? $limit[0], ...$limit);
             }
             foreach (['text', 'field', 'condition', 'group', 'image', 'style', 'color', 'background'] as $key) {
                 $this->check(is_string($item[$key] ?? '') && strlen($item[$key] ?? '') <= ($key === 'image' ? 750000 : 4096));
             }
-            foreach (['border', 'fit', 'locked', 'vertical', 'grow', 'readable', 'expression'] as $key) {
+            $this->check(in_array($item['font'] ?? '', ['', 'dejavusans', 'dejavuserif', 'dejavusansmono'], true));
+            $this->check(in_array($item['direction'] ?? '↘', ['↘', '↗', '→', '↓'], true));
+            foreach (['border', 'wrap', 'fit', 'locked', 'vertical', 'grow', 'readable', 'expression'] as $key) {
                 $this->check(is_bool($item[$key] ?? false));
             }
             foreach (['color', 'background'] as $key) {
@@ -290,7 +303,7 @@ final class Layout
                 return match ($filter['op']) {
                     'exists' => true, 'missing' => false,
                     '=' => (string)$v === $value, '<>' => (string)$v !== $value,
-                    '>' => $v > $value,'<' => $v < $value,'>=' => $v >= $value,'<=' => $v <= $value,default => throw new InvalidArgumentException(),
+                    '>' => Formula::compare($v, $value) > 0,'<' => Formula::compare($v, $value) < 0,'>=' => Formula::compare($v, $value) >= 0,'<=' => Formula::compare($v, $value) <= 0,default => throw new InvalidArgumentException(),
                 };
             });
         }
