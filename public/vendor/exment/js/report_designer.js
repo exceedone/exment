@@ -1193,6 +1193,7 @@ var Exment;
                     const suggestions = el(right, 'div', '', 'rd-tools');
                     const hint = el(right, 'small');
                     const functions = Object.keys(config.functions);
+                    const functionLabel = (name) => t['fn_' + name].split(' · ')[0];
                     const insert = (v, replace = 0) => {
                         if (!v)
                             return;
@@ -1219,7 +1220,7 @@ var Exment;
                             const matches = functions.filter((name) => name.startsWith(prefix));
                             hint.textContent = matches.length ? t['fn_' + matches[0]] : '';
                             for (const name of matches.slice(0, 6)) {
-                                const option = button(suggestions, name, () => insert(name, prefix.length));
+                                const option = button(suggestions, functionLabel(name), () => insert(name, prefix.length));
                                 option.title = t['fn_' + name];
                             }
                         }
@@ -1227,7 +1228,7 @@ var Exment;
                     if (key === 'condition' || b.type === 'formula' || b.expression) {
                         const list = select(right, 'functions', [
                             ['', t.functions],
-                            ...functions.map((name) => [name, t['fn_' + name]]),
+                            ...functions.map((name) => [name, functionLabel(name)]),
                         ], '', (v) => insert(v));
                         list.onchange = () => {
                             insert(list.value);

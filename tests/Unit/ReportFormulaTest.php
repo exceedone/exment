@@ -14,6 +14,23 @@ class ReportFormulaTest extends UnitTestBase
         \Exceedone\Exment\Services\Report\Barcode::encode('EAN13', '4901234567895');
     }
 
+    public function testMatchingAndCalculationLabelsUsePlainLanguage(): void
+    {
+        foreach (['ja', 'en', 'de', 'es', 'ko', 'vi', 'zh_CN'] as $locale) {
+            $labels = require __DIR__."/../../resources/lang/{$locale}/report.php";
+            foreach (['groups', 'matches', 'all_matches', 'first_match', 'oldest', 'latest', 'exists', 'missing',
+                'fn_ISNULL', 'fn_COALESCE', 'fn_COUNTDISTINCT', 'fn_CONCAT'] as $key) {
+                $label = explode(' · ', $labels[$key])[0];
+                $this->assertNotEmpty(trim($label), "{$locale}.{$key}");
+                $this->assertDoesNotMatchRegularExpression(
+                    '/\b(sql|join|group by|order by|having|union|null|distinct|coalesce|isnull|nullwert|nulo)\b|널 값|結合|조인|联接/iu',
+                    $label,
+                    "{$locale}.{$key}"
+                );
+            }
+        }
+    }
+
     public function testCalculations(): void
     {
         $row = ['数量' => '3', '単価' => '0.1', '明細.金額' => [1, 2, 3, null], '区分' => ['A', 'B', 'A', 'C']];

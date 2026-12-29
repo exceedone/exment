@@ -1270,6 +1270,7 @@ namespace Exment {
                     const suggestions = el(right, 'div', '', 'rd-tools');
                     const hint = el(right, 'small');
                     const functions = Object.keys(config.functions);
+                    const functionLabel = (name: string) => t['fn_' + name].split(' · ')[0];
                     const insert = (v: string, replace = 0) => {
                         if (!v) return;
                         const example = v + '(' + Array(Math.abs(config.functions[v])).fill('').join(',') + ')';
@@ -1295,7 +1296,7 @@ namespace Exment {
                             const matches = functions.filter((name) => name.startsWith(prefix));
                             hint.textContent = matches.length ? t['fn_' + matches[0]] : '';
                             for (const name of matches.slice(0, 6)) {
-                                const option = button(suggestions, name, () => insert(name, prefix.length));
+                                const option = button(suggestions, functionLabel(name), () => insert(name, prefix.length));
                                 option.title = t['fn_' + name];
                             }
                         }
@@ -1306,7 +1307,7 @@ namespace Exment {
                             'functions',
                             [
                                 ['', t.functions],
-                                ...functions.map((name) => [name, t['fn_' + name]] as [string, string]),
+                                ...functions.map((name) => [name, functionLabel(name)] as [string, string]),
                             ],
                             '',
                             (v) => insert(v),
