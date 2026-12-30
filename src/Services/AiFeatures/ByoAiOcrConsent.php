@@ -5,12 +5,15 @@ namespace Exceedone\Exment\Services\AiFeatures;
 use Carbon\Carbon;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\UserSetting;
+use Exceedone\Exment\Services\Ai\AiProviders;
 
 /**
  * The consent of a person to AI-OCR (ISS03119): an image (or a PDF) cannot be masked, so it goes to
  * the AI as it is. The first time a person uses AI-OCR, the page says so ("The image is sent to the
- * AI as it is") and asks; the answer is kept for the person (the user settings: when, and the
- * provider of then). Nothing is sent before it.
+ * AI as it is") and asks; the answer is kept for the person (the user settings: when, and where
+ * the AI was then: the provider and the host of its address). Nothing is sent before it. The
+ * consent is for that AI: when the provider or the host is another one now (as an AI inside the
+ * company changed for a service outside), the person is asked again.
  */
 class ByoAiOcrConsent
 {
@@ -27,7 +30,25 @@ class ByoAiOcrConsent
             return false;
         }
         $value = static::saved($user);
-        return is_array($value) && !is_nullorempty($value['at'] ?? null);
+        if (!is_array($value) || is_nullorempty($value['at'] ?? null)) {
+            return false;
+        }
+        // agreed for the AI of then: another provider or another host now is asked again
+        $now = static::destination();
+        return strval($value['provider'] ?? '') === $now['provider'] && strval($value['host'] ?? '') === $now['host'];
+    }
+
+    /**
+     * Where the image goes now: the provider of the settings and the host of its address (empty: not known).
+     *
+     * @return array{provider: string, host: string}
+     */
+    public static function destination(): array
+    {
+        $provider = AiFeatureCall::provider();
+        $name = isset($provider) ? $provider->name() : '';
+        $host = $name === '' ? '' : strtolower(strval(parse_url(AiProviders::baseUrl($name), PHP_URL_HOST)));
+        return ['provider' => $name, 'host' => $host];
     }
 
     /**
@@ -51,7 +72,7 @@ class ByoAiOcrConsent
     }
 
     /**
-     * Keep that the person agreed (when, and the provider of then).
+     * Keep that the person agreed (when, and the provider and the host of then).
      */
     public static function give(?LoginUser $user = null): void
     {
@@ -59,10 +80,11 @@ class ByoAiOcrConsent
         if (!isset($user)) {
             return;
         }
-        $provider = AiFeatureCall::provider();
+        $now = static::destination();
         $user->setSettingValue(static::SETTING_KEY, [
             'at' => Carbon::now()->format('Y-m-d H:i:s'),
-            'provider' => isset($provider) ? $provider->name() : null,
+            'provider' => $now['provider'],
+            'host' => $now['host'],
         ]);
     }
 
