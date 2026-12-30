@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  *
  * Without more set up, the search runs in the database (LIKE). With
  * exment.file_server_meili = true, the folders and files are kept in an index
- * of Meilisearch (exment.file_server_meili_index; the host of
+ * of Meilisearch (its name: FileSearchIndex; the host of
  * config/meilisearch.php) and searched there; the database is used when it
  * cannot be reached. Either way, only the folders and files the user may see
  * are shown: the workspaces of the user narrow the search, and each hit is
@@ -103,9 +103,10 @@ class FileSearch
         return boolval(config('exment.file_server_meili', false));
     }
 
+    /** The name of the index of this site (the config, the name kept, or decided now: FileSearchIndex). */
     public static function indexName(): string
     {
-        return strval(config('exment.file_server_meili_index', 'exment_files')) ?: 'exment_files';
+        return FileSearchIndex::name();
     }
 
     /**
