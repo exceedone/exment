@@ -65,6 +65,12 @@ class InstallCommand extends AdminInstallCommand
             return 1;
         }
 
+        // a prefix for the names of the tables: a new site is not made with one (an installed one is left as it is)
+        if (($refused = \Exceedone\Exment\Services\Installer\DatabaseRequirement::prefixRefused()) !== null && $this->siteState() !== static::SITE_INSTALLED) {
+            $this->error($refused);
+            return 1;
+        }
+
         // stopped when the database cannot say whether this site is new (nothing changed yet)
         if (!$this->renewAppKey()) {
             return 1;

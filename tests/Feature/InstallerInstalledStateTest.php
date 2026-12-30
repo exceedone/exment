@@ -53,6 +53,21 @@ class InstallerInstalledStateTest extends FeatureTestBase
     }
 
     /**
+     * A prefix for the names of the tables (config database.connections.*.prefix): the screen of the database refuses it on
+     * a new site, before the database is asked and before anything is kept for the next step.
+     */
+    public function testAPrefixOfTheTablesIsRefusedByTheScreenOfTheDatabase(): void
+    {
+        $this->useInstalledState(false);
+        $connection = strval(config('database.default'));
+        config(["database.connections.{$connection}.prefix" => 'ex_']);
+        request()->merge(['connection' => $connection, 'host' => 'db.invalid', 'port' => '3306', 'database' => 'd', 'username' => 'u', 'password' => 'p']);
+        $response = (new DatabaseForm())->post();
+        $this->assertSame(exmtrans('install.error.database_prefix', ['prefix' => 'ex_']), $response->getSession()->get('errors')->first('database_canconnection'));
+        $this->assertNull(session(Define::SYSTEM_KEY_SESSION_INITIALIZE_INPUTS));
+    }
+
+    /**
      * With "php artisan config:cache", env() does not read .env: EXMENT_INITIALIZE
      * is read from the file itself.
      */

@@ -13,6 +13,18 @@ use Exceedone\Exment\Services\SystemRequire\Security\SupportedVersionSecurity;
 class DatabaseRequirement
 {
     /**
+     * The message when the connection has a prefix for the names of the tables (config database.connections.*.prefix, often
+     * DB_PREFIX of .env); null without one. Exment writes the names of its tables itself in many places: with a prefix no
+     * custom table can be made. For a new site only: one that is installed is left as it is.
+     */
+    public static function prefixRefused(?string $connection = null): ?string
+    {
+        $connection = $connection ?? strval(config('database.default'));
+        $prefix = strval(config("database.connections.{$connection}.prefix"));
+        return $prefix === '' ? null : strval(exmtrans('install.error.database_prefix', ['prefix' => $prefix]));
+    }
+
+    /**
      * The message when the database is older than the minimum; null when it is new enough, or
      * when it is not known (no connection: the command fails on its own then).
      */
