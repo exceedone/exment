@@ -18,7 +18,7 @@
 
 // ============================================================== settings
 
-define('EXI_VERSION', '1.0.0');
+define('EXI_VERSION', '1.0.1');
 define('EXI_MANIFEST', 'https://exment.net/downloads/%s/exment.json');
 // the host the release comes from: the manifest and the zip
 define('EXI_RELEASE_HOST', 'exment.net');
@@ -67,20 +67,20 @@ function exi_php_range($version, $manifest)
     if (is_array($manifest) && isset($manifest['php']) && is_array($manifest['php']) && isset($manifest['php'][0], $manifest['php'][1])) {
         return array((string)$manifest['php'][0], (string)$manifest['php'][1]);
     }
+    // Exment 8.0 takes PHP 8.5 too
+    $minor = preg_match('/^v?(\d+)\.(\d+)/', (string)$version, $m) ? intval($m[1]) * 100 + intval($m[2]) : 0;
+    $max = $minor >= 800 ? '8.6' : '8.5';
     // the lowest PHP the libraries of the zip were built for (exment.json "php_min", from platform_check.php)
     if (is_array($manifest) && isset($manifest['php_min']) && preg_match('/^\d+\.\d+(\.\d+)?$/', (string)$manifest['php_min'])) {
-        return array((string)$manifest['php_min'], '8.5');
+        return array((string)$manifest['php_min'], $max);
     }
-    if (preg_match('/^v?(\d+)\.(\d+)/', (string)$version, $m)) {
-        $minor = intval($m[1]) * 100 + intval($m[2]);
-        if ($minor >= 703) {
-            return array('8.2', '8.5');
-        }
-        if ($minor >= 700) {
-            return array('8.1', '8.5');
-        }
+    if ($minor >= 800) {
+        return array('8.3', $max);
     }
-    return array('8.2', '8.5');
+    if ($minor >= 700 && $minor < 703) {
+        return array('8.1', $max);
+    }
+    return array('8.2', $max);
 }
 
 /**
@@ -217,25 +217,84 @@ function exi_in_the_way(array $names)
 }
 
 /**
- * Where the app goes: next to the public folder (outside it) when that folder can be written,
- * else a folder inside, closed to the web.
+ * The public folder of the account, when the folder of the site is inside it: a domain can be set to a
+ * folder in www or public_html, and the folders next to it are then open to the web too, by another domain.
+ */
+function exi_public_top($docroot)
+{
+    $docroot = rtrim((string)$docroot, '/');
+    $tops = array(
+        '#^(/.*?/public_html)/#',
+        '#^((?:/usr)?/home/(?:[^/]+/)+?(?:www|htdocs|web))/#',
+        // Plesk
+        '#^(/var/www/vhosts/[^/]+/httpdocs)/#',
+        // a server of one's own
+        '#^(/var/www/html)/#',
+    );
+    foreach ($tops as $top) {
+        if (preg_match($top, $docroot . '/', $m)) {
+            return $m[1];
+        }
+    }
+    return $docroot;
+}
+
+/**
+ * Where the app goes: next to the public folder, outside it. When that folder cannot be written the
+ * install stops: the app is never put where the web may show it.
  *
- * @return array [path, inside]
+ * @return array [path, whether it can be put there]
  */
 function exi_app_dir($dir, $docroot, $writable)
 {
-    $docroot = rtrim((string)$docroot, '/');
+    $docroot = exi_public_top($docroot);
     $dir = rtrim((string)$dir, '/');
     $sub = '';
     if ($docroot !== '' && strpos($dir . '/', $docroot . '/') === 0) {
         $sub = trim(substr($dir, strlen($docroot)), '/');
     }
     $outside = $docroot !== '' ? dirname($docroot) : '';
-    if ($outside !== '' && $outside !== '/' && $outside !== '.' && call_user_func($writable, $outside)) {
-        $name = 'exment' . ($sub === '' ? '' : '_' . preg_replace('#[^A-Za-z0-9_-]+#', '_', $sub));
-        return array($outside . '/' . $name, false);
+    if ($outside === '' || $outside === '/' || $outside === '.') {
+        return array($outside, false);
     }
-    return array($dir . '/exment-app', true);
+    $name = 'exment' . ($sub === '' ? '' : '_' . preg_replace('#[^A-Za-z0-9_-]+#', '_', $sub));
+    return array($outside . '/' . $name, (bool)call_user_func($writable, $outside));
+}
+
+/**
+ * Why the app cannot stay or go where it is: [key of the text, folder], null when it is all right.
+ * An earlier version of the installer could put it in a folder open to the web.
+ */
+function exi_place_problem($stateDir, $appDir, $canPut, $moved = 'place_moved')
+{
+    if ($stateDir !== null && $stateDir !== $appDir) {
+        return array($moved, $stateDir);
+    }
+    if ($stateDir === null && !$canPut) {
+        return array('place_public', $appDir === '' ? '?' : dirname($appDir));
+    }
+    return null;
+}
+
+/**
+ * What to do with an app in a folder open to the web: in use, it is moved by hand and never deleted; what
+ * "Start again" could not delete is deleted by hand; else "Start again" deletes it.
+ */
+function exi_place_moved(array $state)
+{
+    if ($state['app_dir'] !== null && exi_in_use($state['app_dir'])) {
+        return 'place_in_use';
+    }
+    return $state['step'] === 'check' ? 'place_left' : 'place_moved';
+}
+
+/**
+ * Whether the first setup of the app is done (as Exment's InstalledState): there may be data of its users.
+ */
+function exi_in_use($appDir)
+{
+    return is_file($appDir . '/storage/app/.exment_installed')
+        || preg_match('/^\s*EXMENT_INITIALIZE\s*=\s*["\']?(?:1|true|on|yes)\b/mi', (string)@file_get_contents($appDir . '/.env')) === 1;
 }
 
 /**
@@ -286,7 +345,11 @@ function exi_texts()
             'download_bad_hash' => 'ダウンロードしたファイルの内容が違います（sha256）。消しました。もう一度試してください。',
             'download_failed' => 'ダウンロードできませんでした：%s',
             'extract_lead' => '展開しています（%s / %s）。', 'extract_bad_entry' => 'zip の中に、書いてはいけない場所のファイルがありました：%s',
-            'place_lead' => 'Exment を %s に置き、公開するファイルをこのフォルダーに置きました。', 'place_inside' => '（サーバーの都合で、このフォルダーの中に置き、Web からは見えないようにしました）',
+            'place_lead' => 'Exment を %s に置き、公開するファイルをこのフォルダーに置きました。', 'check_place' => '置き場所',
+            'place_public' => 'Exment の本体を、Web から見えない所に置けません（%s に書き込めません）。安全のため、ここで止めました。このサーバーでは、SSH を使う手順で入れるか、サーバーの会社にお問い合わせください。',
+            'place_moved' => 'Exment の本体が、Web から見えるかもしれない所（%s）にあります。「はじめからやり直す」を押し、このフォルダーが残っていれば FTP で消してから、もう一度入れてください。',
+            'place_left' => 'Exment の本体が、Web から見えるかもしれない所（%s）に残っています。このフォルダーを FTP で消してから、このページを開きなおしてください。',
+            'place_in_use' => '設定の済んだ Exment が、Web から見えるかもしれない所（%s）にあります。このフォルダーは消さずに、マニュアルの「かんたんインストール」のページの手順で、公開フォルダーの外へ移してください。移したあと、exment-installer.php を FTP で消してください。',
             'place_link' => 'アプリの public フォルダーは、このフォルダーへのリンクにしました。', 'place_nolink' => 'リンクを作れなかったので、index.php からアプリを読むようにしました。',
             'db_lead' => 'データベースを作ってください。作ったら、下で接続を確かめてから次へ進みます。',
             'db_xserver' => array('サーバーパネルの「MySQL設定」を開きます。', '「MySQL追加」でデータベースを作ります（名前は「サーバーID_」で始まります）。', '「MySQLユーザ追加」でユーザーを作り、パスワードを決めます。', '「MySQL一覧」で、そのデータベースにユーザーを「追加」します（アクセス権）。', 'ホスト名は「MySQL設定」に出ている名前（localhost か mysqlNNNN.xserver.jp）です。', 'Exment のインストール画面では、データベースの種類に「MariaDB」を選んでください（Xserver のデータベースは MariaDB です。「MySQL」を選ぶと止まります）。'),
@@ -333,7 +396,11 @@ function exi_texts()
             'download_bad_hash' => 'The downloaded file is not the release (sha256). It was deleted. Try again.',
             'download_failed' => 'Could not download: %s',
             'extract_lead' => 'Unpacking (%s / %s).', 'extract_bad_entry' => 'The zip has a file for a place it may not write: %s',
-            'place_lead' => 'Exment is in %s, and its public files in this folder.', 'place_inside' => '(The server allowed only this folder: the app is inside it, closed to the web.)',
+            'place_lead' => 'Exment is in %s, and its public files in this folder.', 'check_place' => 'Place of Exment',
+            'place_public' => 'Exment cannot be put outside the public folder (cannot write to %s). The install stopped here, to be safe. On this server use the steps with SSH, or ask the company of the server.',
+            'place_moved' => 'Exment is in a folder that the web may show (%s). Press "Start again", delete this folder by FTP if it is still there, and install again.',
+            'place_left' => 'A folder of Exment is still where the web may show it (%s). Delete this folder by FTP, then open this page again.',
+            'place_in_use' => 'An Exment that is already set up is in a folder that the web may show (%s). Do not delete this folder: move it outside the public folder with the steps in the manual (the page of the easy installation). Then delete exment-installer.php by FTP.',
             'place_link' => 'The public folder of the app is a link to this folder.', 'place_nolink' => 'No link could be made: index.php loads the app from its folder.',
             'db_lead' => 'Make the database. Then test the connection below and go on.',
             'db_xserver' => array('Open "MySQL設定" in the server panel.', 'Add a database with "MySQL追加" (its name starts with your server ID and "_").', 'Add a user with "MySQLユーザ追加" and choose its password.', 'In "MySQL一覧", add the user to the database (access rights).', 'The host is the name shown in "MySQL設定" (localhost or mysqlNNNN.xserver.jp).', 'On the installer of Exment, choose "MariaDB" as the database (the databases of Xserver are MariaDB; with "MySQL" it stops).'),
@@ -403,7 +470,11 @@ function exi_texts()
             'extract_lead' => 'Wird entpackt (%s / %s).',
             'extract_bad_entry' => 'Das Zip enthält eine Datei für einen Ort, an den nicht geschrieben werden darf: %s',
             'place_lead' => 'Exment liegt in %s, seine öffentlichen Dateien in diesem Ordner.',
-            'place_inside' => '(Der Server erlaubt nur diesen Ordner: die Anwendung liegt darin, für das Web gesperrt.)',
+            'check_place' => 'Ort von Exment',
+            'place_public' => 'Exment lässt sich nicht außerhalb des öffentlichen Ordners ablegen (kein Schreibzugriff auf %s). Zur Sicherheit wurde hier angehalten. Nutzen Sie auf diesem Server die Schritte mit SSH oder fragen Sie den Anbieter des Servers.',
+            'place_moved' => 'Exment liegt in einem Ordner, der im Web sichtbar sein kann (%s). Klicken Sie auf „Neu beginnen“, löschen Sie diesen Ordner per FTP, falls er noch da ist, und installieren Sie erneut.',
+            'place_left' => 'Ein Ordner von Exment liegt noch dort, wo er im Web sichtbar sein kann (%s). Löschen Sie diesen Ordner per FTP und öffnen Sie diese Seite erneut.',
+            'place_in_use' => 'Ein bereits eingerichtetes Exment liegt in einem Ordner, der im Web sichtbar sein kann (%s). Löschen Sie diesen Ordner nicht: Verschieben Sie ihn mit den Schritten im Handbuch (Seite der einfachen Installation) aus dem öffentlichen Ordner heraus. Löschen Sie danach exment-installer.php per FTP.',
             'place_link' => 'Der öffentliche Ordner der Anwendung ist ein Link auf diesen Ordner.',
             'place_nolink' => 'Kein Link möglich: index.php lädt die Anwendung aus ihrem Ordner.',
             'db_lead' => 'Legen Sie die Datenbank an. Prüfen Sie dann unten die Verbindung und fahren Sie fort.',
@@ -485,7 +556,11 @@ function exi_texts()
             'extract_lead' => 'Descomprimiendo (%s / %s).',
             'extract_bad_entry' => 'El zip tiene un archivo para un lugar donde no puede escribir: %s',
             'place_lead' => 'Exment está en %s y sus archivos públicos en esta carpeta.',
-            'place_inside' => '(El servidor solo permite esta carpeta: la aplicación está dentro, cerrada a la web.)',
+            'check_place' => 'Lugar de Exment',
+            'place_public' => 'No se puede colocar Exment fuera de la carpeta pública (no se puede escribir en %s). Por seguridad, la instalación se ha detenido aquí. En este servidor use los pasos con SSH o consulte a la empresa del servidor.',
+            'place_moved' => 'Exment está en una carpeta que la web puede mostrar (%s). Pulse «Empezar de nuevo», borre esta carpeta por FTP si sigue ahí e instale otra vez.',
+            'place_left' => 'Una carpeta de Exment sigue donde la web puede mostrarla (%s). Borre esta carpeta por FTP y vuelva a abrir esta página.',
+            'place_in_use' => 'Un Exment ya configurado está en una carpeta que la web puede mostrar (%s). No borre esta carpeta: muévala fuera de la carpeta pública con los pasos del manual (la página de la instalación fácil). Después borre exment-installer.php por FTP.',
             'place_link' => 'La carpeta pública de la aplicación es un enlace a esta carpeta.',
             'place_nolink' => 'No se pudo crear un enlace: index.php carga la aplicación desde su carpeta.',
             'db_lead' => 'Cree la base de datos. Después compruebe la conexión abajo y continúe.',
@@ -567,7 +642,11 @@ function exi_texts()
             'extract_lead' => '압축을 풀고 있습니다(%s / %s).',
             'extract_bad_entry' => 'zip 안에 쓸 수 없는 위치의 파일이 있었습니다: %s',
             'place_lead' => 'Exment를 %s에 두고, 공개 파일을 이 폴더에 두었습니다.',
-            'place_inside' => '(서버 사정으로 이 폴더 안에 두고 웹에서 보이지 않게 했습니다)',
+            'check_place' => 'Exment를 두는 곳',
+            'place_public' => 'Exment 본체를 웹에서 보이지 않는 곳에 둘 수 없습니다(%s에 쓸 수 없습니다). 안전을 위해 여기서 멈췄습니다. 이 서버에서는 SSH를 사용하는 절차로 설치하거나 서버 회사에 문의하십시오.',
+            'place_moved' => 'Exment 본체가 웹에서 보일 수 있는 곳(%s)에 있습니다. "처음부터 다시"를 누르고, 이 폴더가 남아 있으면 FTP로 삭제한 뒤 다시 설치하십시오.',
+            'place_left' => 'Exment 폴더가 웹에서 보일 수 있는 곳(%s)에 남아 있습니다. 이 폴더를 FTP로 삭제한 뒤 이 페이지를 다시 여십시오.',
+            'place_in_use' => '설정이 끝난 Exment가 웹에서 보일 수 있는 곳(%s)에 있습니다. 이 폴더는 삭제하지 말고, 매뉴얼의 간편 설치 페이지에 있는 순서대로 공개 폴더 밖으로 옮기십시오. 옮긴 뒤 exment-installer.php를 FTP로 삭제하십시오.',
             'place_link' => '앱의 public 폴더는 이 폴더로의 링크로 했습니다.',
             'place_nolink' => '링크를 만들 수 없어서 index.php에서 앱을 읽도록 했습니다.',
             'db_lead' => '데이터베이스를 만드십시오. 만든 후 아래에서 연결을 확인하고 다음으로 진행합니다.',
@@ -649,7 +728,11 @@ function exi_texts()
             'extract_lead' => 'Đang giải nén (%s / %s).',
             'extract_bad_entry' => 'Tệp zip có tệp ghi vào chỗ không được phép: %s',
             'place_lead' => 'Exment nằm ở %s, các tệp công khai nằm trong thư mục này.',
-            'place_inside' => '(Máy chủ chỉ cho phép thư mục này: ứng dụng nằm bên trong, bị chặn truy cập từ web.)',
+            'check_place' => 'Nơi đặt Exment',
+            'place_public' => 'Không thể đặt Exment bên ngoài thư mục công khai (không ghi được vào %s). Để an toàn, việc cài đặt dừng tại đây. Trên máy chủ này, hãy dùng các bước với SSH hoặc hỏi công ty cung cấp máy chủ.',
+            'place_moved' => 'Exment đang nằm trong thư mục mà web có thể hiển thị (%s). Hãy nhấn "Làm lại từ đầu", xóa thư mục này bằng FTP nếu vẫn còn, rồi cài đặt lại.',
+            'place_left' => 'Thư mục của Exment vẫn còn ở nơi mà web có thể hiển thị (%s). Hãy xóa thư mục này bằng FTP rồi mở lại trang này.',
+            'place_in_use' => 'Exment đã thiết lập xong đang nằm trong thư mục mà web có thể hiển thị (%s). Đừng xóa thư mục này: hãy chuyển nó ra ngoài thư mục công khai theo các bước trong hướng dẫn (trang cài đặt dễ dàng). Sau đó xóa exment-installer.php bằng FTP.',
             'place_link' => 'Thư mục public của ứng dụng là liên kết đến thư mục này.',
             'place_nolink' => 'Không tạo được liên kết: index.php tải ứng dụng từ thư mục của nó.',
             'db_lead' => 'Hãy tạo cơ sở dữ liệu. Sau đó kiểm tra kết nối ở dưới rồi tiếp tục.',
@@ -731,7 +814,11 @@ function exi_texts()
             'extract_lead' => '正在解压（%s / %s）。',
             'extract_bad_entry' => 'zip 中有写入不允许位置的文件：%s',
             'place_lead' => 'Exment 已放在 %s，公开文件放在此文件夹中。',
-            'place_inside' => '（由于服务器限制，已放在此文件夹内，并禁止从 Web 访问）',
+            'check_place' => 'Exment 的存放位置',
+            'place_public' => '无法将 Exment 放在公开文件夹之外（无法写入 %s）。为了安全，已在此停止。在此服务器上，请使用 SSH 的步骤安装，或咨询服务器公司。',
+            'place_moved' => 'Exment 位于可能从 Web 看到的文件夹（%s）。请点击“从头开始”，如果该文件夹仍然存在，请用 FTP 删除，然后重新安装。',
+            'place_left' => 'Exment 的文件夹仍在可能从 Web 看到的位置（%s）。请用 FTP 删除该文件夹，然后重新打开此页面。',
+            'place_in_use' => '已完成设置的 Exment 位于可能从 Web 看到的文件夹（%s）。请不要删除该文件夹，请按照手册中简易安装页面的步骤将其移到公开文件夹之外。移动后，请用 FTP 删除 exment-installer.php。',
             'place_link' => '应用的 public 文件夹已设为指向此文件夹的链接。',
             'place_nolink' => '无法创建链接，已改为由 index.php 从应用文件夹读取。',
             'db_lead' => '请创建数据库。创建后，在下方确认连接再继续。',
@@ -842,7 +929,9 @@ function exi_main()
         return;
     }
     $state = exi_state($dir);
-    exi_page('main', array('state' => $state, 'checks' => exi_checks($dir, $state)));
+    // first: it writes the release into the state, which the button names
+    $checks = exi_checks($dir, $state);
+    exi_page('main', array('state' => $state, 'checks' => $checks));
 }
 
 function exi_langs()
@@ -1019,7 +1108,11 @@ function exi_state($dir)
             $state = $read;
         }
     }
-    return $state + array('step' => 'check', 'manifest' => null, 'downloaded' => 0, 'verified' => false, 'extracted' => 0, 'entries' => 0, 'app_dir' => null, 'inside' => false, 'linked' => null);
+    // what "Start again" left has been deleted by hand
+    if (isset($state['step'], $state['app_dir']) && $state['step'] === 'check' && !is_dir($state['app_dir'])) {
+        $state['app_dir'] = null;
+    }
+    return $state + array('step' => 'check', 'manifest' => null, 'downloaded' => 0, 'verified' => false, 'extracted' => 0, 'entries' => 0, 'app_dir' => null, 'linked' => null);
 }
 
 function exi_save($dir, array $state)
@@ -1144,9 +1237,11 @@ function exi_checks($dir, &$state)
     $netOk = function_exists('curl_init') || (bool)ini_get('allow_url_fopen');
     $checks[] = array(exi_t('check_net'), $netOk, $netOk ? 'OK' : exi_t('check_net_need'), '');
 
-    list($appDir) = exi_app_dir($dir, isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '', 'is_writable');
-    $writeOk = is_writable($dir) && is_writable(dirname($appDir));
-    $checks[] = array(exi_t('check_write'), $writeOk, $writeOk ? 'OK' : exi_t('check_write_need', is_writable($dir) ? dirname($appDir) : $dir), '');
+    list($appDir, $canPut) = exi_app_dir($dir, isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '', 'is_writable');
+    $writeOk = is_writable($dir);
+    $checks[] = array(exi_t('check_write'), $writeOk, $writeOk ? 'OK' : exi_t('check_write_need', $dir), '');
+    $problem = exi_place_problem($state['app_dir'], $appDir, $canPut, exi_place_moved($state));
+    $checks[] = array(exi_t('check_place'), $problem === null, $problem === null ? $appDir : exi_t($problem[0], $problem[1]), '');
     $free = @disk_free_space($dir);
     $need = 400 * 1024 * 1024;
     $diskOk = $free === false || $free >= $need;
@@ -1158,7 +1253,7 @@ function exi_checks($dir, &$state)
             $exists ? exi_t('check_exists', $appDir) : (count($way) === 0 ? 'OK' : exi_t('check_way_need', implode(', ', array_slice($way, 0, 8)))), '');
     }
     // a warning does not stop the install
-    return array('host' => $host, 'items' => $checks, 'ok' => count(array_filter($checks, function ($c) {
+    return array('host' => $host, 'items' => $checks, 'placed' => $problem === null, 'ok' => count(array_filter($checks, function ($c) {
         return !$c[1] && !isset($c[4]);
     })) === 0);
 }
@@ -1239,6 +1334,19 @@ function exi_download($dir)
 }
 
 /**
+ * The folder of the app, or the reason it cannot be used.
+ */
+function exi_place_or_stop($dir, array $state)
+{
+    list($appDir, $canPut) = exi_app_dir($dir, isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '', 'is_writable');
+    $problem = exi_place_problem($state['app_dir'], $appDir, $canPut, exi_place_moved($state));
+    if ($problem !== null) {
+        throw new Exception(exi_t($problem[0], $problem[1]));
+    }
+    return $appDir;
+}
+
+/**
  * Unpack the release into the folder of the app, a part a request.
  */
 function exi_extract($dir)
@@ -1251,19 +1359,16 @@ function exi_extract($dir)
         throw new Exception(exi_t('check_ext_missing', 'zip'));
     }
     if ($state['app_dir'] === null) {
-        list($appDir, $inside) = exi_app_dir($dir, isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '', 'is_writable');
+        $appDir = exi_place_or_stop($dir, $state);
         if (is_dir($appDir) && count(array_diff(scandir($appDir) ?: array(), array('.', '..'))) > 0) {
             throw new Exception(exi_t('check_exists', $appDir));
         }
         $state['app_dir'] = $appDir;
-        $state['inside'] = $inside;
     }
+    exi_place_or_stop($dir, $state);
     $appDir = $state['app_dir'];
     if (!is_dir($appDir) && !@mkdir($appDir, 0755, true)) {
         throw new Exception(exi_t('check_write_need', $appDir));
-    }
-    if ($state['inside']) {
-        @file_put_contents($appDir . '/.htaccess', "Require all denied\nDeny from all\n");
     }
     $zip = new ZipArchive();
     if ($zip->open(exi_work_dir($dir) . '/release.zip') !== true) {
@@ -1327,6 +1432,7 @@ function exi_place($dir)
     if ($state['step'] !== 'place' && $state['step'] !== 'db') {
         throw new Exception('extract');
     }
+    exi_place_or_stop($dir, $state);
     $appDir = $state['app_dir'];
     $public = $appDir . '/public';
     if (is_dir($public) && !is_link($public)) {
@@ -1369,7 +1475,7 @@ function exi_place($dir)
     }
     $state['step'] = 'db';
     exi_save($dir, $state);
-    return array('done' => true, 'app_dir' => $appDir, 'inside' => $state['inside'], 'linked' => $state['linked']);
+    return array('done' => true, 'app_dir' => $appDir, 'linked' => $state['linked']);
 }
 
 function exi_copy($from, $to)
@@ -1446,6 +1552,7 @@ function exi_finish($dir)
         exi_json(array('error' => 'place'), 400);
         return;
     }
+    exi_place_or_stop($dir, $state);
     exi_remove(exi_work_dir($dir));
     @unlink(exi_key_path($dir));
     @unlink($dir . '/exment-installer.local.php');
@@ -1460,14 +1567,27 @@ function exi_finish($dir)
     header('Location: ' . $next);
 }
 
+/**
+ * Start again: the app placed is deleted, unless its first setup is done. What cannot be deleted from a
+ * folder open to the web stays in the state, so the page goes on naming it.
+ */
 function exi_restart($dir)
 {
     $state = exi_state($dir);
-    if ($state['app_dir'] !== null && $state['step'] !== 'db' && is_dir($state['app_dir'])) {
-        exi_remove($state['app_dir']);
+    $app = $state['app_dir'];
+    if ($app !== null && exi_in_use($app)) {
+        return;
+    }
+    if ($app !== null && is_dir($app)) {
+        exi_remove($app);
+        clearstatcache();
     }
     @unlink(exi_work_dir($dir) . '/release.zip');
     @unlink(exi_work_dir($dir) . '/state.php');
+    list($appDir) = exi_app_dir($dir, isset($_SERVER['DOCUMENT_ROOT']) ? $_SERVER['DOCUMENT_ROOT'] : '', 'is_writable');
+    if ($app !== null && $app !== $appDir && is_dir($app)) {
+        exi_save($dir, array('step' => 'check', 'app_dir' => $app));
+    }
 }
 
 function exi_json(array $data, $status = 200)
@@ -1543,8 +1663,8 @@ function exi_main_view(array $state, array $checks, $csrf, $self)
         . '<p id="work-text"></p><div class="bar"><div id="bar"></div></div><p id="work-error" class="ng"></p></section>';
 
     // the database
-    if ($state['step'] === 'db') {
-        $place = exi_t('place_lead', $state['app_dir']) . ($state['inside'] ? ' ' . exi_t('place_inside') : '') . ' ' . ($state['linked'] ? exi_t('place_link') : exi_t('place_nolink'));
+    if ($state['step'] === 'db' && $checks['placed']) {
+        $place = exi_t('place_lead', $state['app_dir']) . ' ' . ($state['linked'] ? exi_t('place_link') : exi_t('place_nolink'));
         echo '<section><h2>' . exi_h(exi_t('step_place')) . '</h2><p class="ok">✓ ' . exi_h($place) . '</p></section>';
         echo '<section><h2>' . exi_h(exi_t('step_db')) . '</h2><p>' . exi_h(exi_t('db_lead')) . '</p><ol>';
         foreach (exi_t('db_' . $checks['host']) as $line) {
@@ -1558,7 +1678,7 @@ function exi_main_view(array $state, array $checks, $csrf, $self)
         echo '<form method="post" action="' . $self . '"><input type="hidden" name="action" value="finish"><input type="hidden" name="csrf" value="' . exi_h($csrf) . '">'
             . '<p>' . exi_h(exi_t('finish_lead')) . '</p><button class="primary">' . exi_h(exi_t('finish_button')) . '</button></form></section>';
     }
-    if ($state['step'] !== 'check') {
+    if ($state['step'] !== 'check' && !($state['app_dir'] !== null && exi_in_use($state['app_dir']))) {
         echo '<form method="post" action="' . $self . '" class="restart" onsubmit="return confirm(' . exi_h(json_encode(exi_t('restart_confirm'))) . ')">'
             . '<input type="hidden" name="action" value="restart"><input type="hidden" name="csrf" value="' . exi_h($csrf) . '"><button class="link">' . exi_h(exi_t('restart')) . '</button></form>';
     }
