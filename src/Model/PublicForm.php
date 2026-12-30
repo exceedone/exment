@@ -63,7 +63,7 @@ class PublicForm extends ModelBase
 
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<Notify, $this>
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneOrMany<Notify, $this, Notify|null>
      */
     public function notify_complete_admin()
     {
@@ -73,7 +73,7 @@ class PublicForm extends ModelBase
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<Notify, $this>
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneOrMany<Notify, $this, Notify|null>
      */
     public function notify_complete_user()
     {
@@ -83,7 +83,7 @@ class PublicForm extends ModelBase
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<Notify, $this>
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneOrMany<Notify, $this, Notify|null>
      */
     public function notify_error()
     {

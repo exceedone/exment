@@ -38,7 +38,7 @@ class ApiClient extends Client
 
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<ApiKey, $this>
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneOrMany<ApiKey, $this, ApiKey|null>
      */
     public function client_api_key()
     {
