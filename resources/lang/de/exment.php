@@ -10282,6 +10282,7 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
         'header' => 'BYO AI: an KI gegebene Daten',
         'description' => 'Wie viele Daten an KI gegeben wurden, nach Tag, KI-Agenten, Person, KI-App und Tabelle. Nie die Daten selbst.',
         'help' => 'Zeilen und Werte sind die der Tabellen, die an KI gegeben wurden (nach dem Maskieren); KB ist die Größe der MCP-Antworten und dessen, was der Server sendete. Tokens nur die des Servers. 400 Tage aufbewahrt.',
+        'guard_help' => 'Hier stoppen Sie sofort, was an KI gegeben wird. Das gilt auch für KI-Apps, die über MCP (API-Schlüssel) verbunden sind, ob KI-Agenten verwendet werden oder nicht.',
         'today' => 'Heute',
         'of_limit' => ':percent% des Tageslimits der Site (:mb MB)',
         'by_day' => 'Nach Tag',
@@ -10441,6 +10442,19 @@ Dieser Link ist bis ${document_expires} gültig. Wenn Sie nicht wissen, warum Si
             'notify_site_body' => ':user hat BYO AI komplett gestoppt. Grund: :reason / An Personen zurückgegebene KI-Arbeiten: :count',
             'notify_agent_subject' => 'BYO AI: Der KI-Agent ":name" wurde gestoppt',
             'notify_agent_body' => ':user hat den KI-Agenten ":name" gestoppt. Grund: :reason / An Personen zurückgegebene KI-Arbeiten: :count',
+        ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Alle Daten an KI stoppen',
+            'stop_all_help' => 'Solange gestoppt, können die über MCP (API-Schlüssel) verbundenen KI-Apps die Daten dieser Website weder lesen noch schreiben.',
+            'stop_all_confirm' => 'Jetzt alle Daten an KI stoppen?',
+            'site_stopped' => 'Die Daten dieser Website an KI sind gestoppt.',
+            'resume_all' => 'Daten an KI fortsetzen',
+            'resume_all_confirm' => 'Daten an KI fortsetzen?',
+            'stopped_all' => 'Die Daten an KI wurden gestoppt.',
+            'resumed_all' => 'Die Daten an KI wurden fortgesetzt.',
+            'notify_site_subject' => 'Die Daten an KI wurden gestoppt',
+            'notify_site_body' => ':user hat alle Daten dieser Website an KI gestoppt. Grund: :reason',
         ],
     ],
     'storage_usage' => [

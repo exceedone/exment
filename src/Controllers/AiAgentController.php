@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiGuard;
 use Exceedone\Exment\Services\Ai\AiProviders;
 use Exceedone\Exment\Services\AiAgent\AiAgentPlans;
+use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\Encryption\EncryptedColumns;
 use Exceedone\Exment\Services\UserTimezone;
 use ExmentAdminCore\Admin\Auth\Permission as Checker;
@@ -84,15 +85,19 @@ class AiAgentController extends AdminControllerBase
     }
 
     /**
-     * The stop of all of BYO AI, or the band and the button to resume it.
+     * The stop of all of BYO AI, or the band and the button to resume it (its own buttons by default,
+     * or those of the page of the usage: AiUsageController).
      */
-    public static function stopBox(): string
+    public static function stopBox(?string $stopUrl = null, ?string $resumeUrl = null): string
     {
         return view('exment::ai_agent.stop', [
             'stopped' => AiGuard::describe(AiGuard::siteStopped()),
-            'stop_url' => admin_urls('ai_agents', 'stop_all'),
-            'resume_url' => admin_urls('ai_agents', 'resume_all'),
+            'stop_url' => $stopUrl ?? admin_urls('ai_agents', 'stop_all'),
+            'resume_url' => $resumeUrl ?? admin_urls('ai_agents', 'resume_all'),
             'max' => AiGuard::REASON_LENGTH,
+            'texts' => array_map(fn ($key) => AiGuard::siteText($key), array_combine($keys = ['stop_all', 'stop_all_help', 'stop_all_confirm', 'site_stopped', 'resume_all', 'resume_all_confirm'], $keys)),
+            // what is stopped, told in the red band too while only MCP is (BYO AI has its own page)
+            'data_only' => !AiAgents::enabled(),
         ])->render();
     }
 

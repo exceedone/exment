@@ -10308,6 +10308,7 @@ ${document_summary}
         'header' => 'BYO AI：AI に渡したデータ',
         'description' => 'AI に渡したデータの量です。日・AI エージェント・人・AI アプリ・テーブルごと。データそのものは残しません。',
         'help' => '行と値は、AI に渡したテーブルの行と値（伏せたあと）です。KB は MCP の答えとサーバーが送った文の大きさです。トークンはサーバーの分だけです。400 日残します。',
+        'guard_help' => 'AI に渡すデータを、ここですぐに止められます。MCP でつないだ AI（API キー）にも効きます。AI エージェントを使っていなくても同じです。',
         'today' => '今日',
         'of_limit' => 'サイトの 1 日の上限（:mb MB）の :percent%',
         'by_day' => '日ごと',
@@ -10467,6 +10468,19 @@ ${document_summary}
             'notify_site_body' => ':user さんが BYO AI をすべて止めました。理由：:reason ／ 人に戻した AI の作業：:count 件',
             'notify_agent_subject' => 'BYO AI：AI エージェント「:name」が止められました',
             'notify_agent_body' => ':user さんが AI エージェント「:name」を止めました。理由：:reason ／ 人に戻した AI の作業：:count 件',
+        ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'AI へのデータをすべて止める',
+            'stop_all_help' => '止めている間、MCP でつないだ AI アプリ（API キー）は、このサイトのデータを読むことも書き込むこともできません。',
+            'stop_all_confirm' => 'AI へのデータをすべて止めますか？',
+            'site_stopped' => 'このサイトから AI へのデータは止まっています。',
+            'resume_all' => 'AI へのデータを再開する',
+            'resume_all_confirm' => 'AI へのデータを再開しますか？',
+            'stopped_all' => 'AI へのデータを止めました。',
+            'resumed_all' => 'AI へのデータを再開しました。',
+            'notify_site_subject' => 'AI へのデータが止められました',
+            'notify_site_body' => ':user さんが、このサイトから AI へのデータをすべて止めました。理由：:reason',
         ],
     ],
     'storage_usage' => [

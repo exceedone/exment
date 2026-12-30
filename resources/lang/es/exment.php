@@ -10282,6 +10282,7 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
         'header' => 'BYO AI: datos dados a la IA',
         'description' => 'Cuántos datos se dieron a la IA, por día, agente de IA, persona, app de IA y tabla. Nunca los datos mismos.',
         'help' => 'Filas y valores son los de las tablas dadas a la IA (tras enmascarar); KB es el tamaño de las respuestas de MCP y de lo que envió el servidor. Tokens solo del servidor. Se guardan 400 días.',
+        'guard_help' => 'Detenga aquí de inmediato lo que se da a la IA. También se aplica a las apps de IA conectadas por MCP (claves API), se usen o no los agentes de IA.',
         'today' => 'Hoy',
         'of_limit' => ':percent% del límite diario del sitio (:mb MB)',
         'by_day' => 'Por día',
@@ -10441,6 +10442,19 @@ Este enlace se puede usar hasta el ${document_expires}. Si no sabe por qué reci
             'notify_site_body' => ':user detuvo todo BYO AI. Motivo: :reason / Trabajos de IA devueltos a las personas: :count',
             'notify_agent_subject' => 'BYO AI: se detuvo el agente de IA ":name"',
             'notify_agent_body' => ':user detuvo el agente de IA ":name". Motivo: :reason / Trabajos de IA devueltos a las personas: :count',
+        ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Detener todos los datos a la IA',
+            'stop_all_help' => 'Mientras están detenidos, las apps de IA conectadas por MCP (claves API) no pueden leer ni escribir los datos de este sitio.',
+            'stop_all_confirm' => '¿Detener ahora todos los datos a la IA?',
+            'site_stopped' => 'Los datos de este sitio a la IA están detenidos.',
+            'resume_all' => 'Reanudar los datos a la IA',
+            'resume_all_confirm' => '¿Reanudar los datos a la IA?',
+            'stopped_all' => 'Los datos a la IA se detuvieron.',
+            'resumed_all' => 'Los datos a la IA se reanudaron.',
+            'notify_site_subject' => 'Los datos a la IA se detuvieron',
+            'notify_site_body' => ':user detuvo todos los datos de este sitio a la IA. Motivo: :reason',
         ],
     ],
     'storage_usage' => [

@@ -153,10 +153,10 @@ class AiSentTest extends ApiTestBase
         $this->tool($key, 'list_tables');
         $this->assertSame(3, AiSent::totalOf(null, null, $user1)['calls']);
 
-        // nothing while BYO AI is off
+        // counted without the AI workers too: the daily limits work for MCP alone (AiGuard::dataGuardActive)
         $this->features(true, false);
         $this->tool($key, 'get_data', ['table' => static::TABLE, 'id' => $row->id]);
-        $this->assertSame(3, AiSent::totalOf(null, null, $user1)['calls']);
+        $this->assertSame(4, AiSent::totalOf(null, null, $user1)['calls']);
     }
 
     public function testTheWorkOfAnAiWorker(): void

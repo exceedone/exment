@@ -10309,6 +10309,7 @@ This link can be used until ${document_expires}. If you do not know why you rece
         'header' => 'BYO AI: data given to AI',
         'description' => 'How much data was given to AI, by day, AI agent, person, AI app and table. Never the data itself.',
         'help' => 'Rows and values are those of the tables given to AI (after masking); KB is the size of the answers of MCP and of what the server sent. Tokens are those of the server only. Kept 400 days.',
+        'guard_help' => 'Stop what is given to AI here at once. It also stops the AI apps connected through MCP (API keys), whether AI agents are used or not.',
         'today' => 'Today',
         'of_limit' => ':percent% of the daily limit of the site (:mb MB)',
         'by_day' => 'By day',
@@ -10468,6 +10469,19 @@ This link can be used until ${document_expires}. If you do not know why you rece
             'notify_site_body' => ':user stopped all of BYO AI. Reason: :reason / AI works given back to people: :count',
             'notify_agent_subject' => 'BYO AI: the AI agent ":name" was stopped',
             'notify_agent_body' => ':user stopped the AI agent ":name". Reason: :reason / AI works given back to people: :count',
+        ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Stop all data to AI',
+            'stop_all_help' => 'While stopped, the AI apps connected through MCP (API keys) cannot read or write the data of this site.',
+            'stop_all_confirm' => 'Stop all data to AI now?',
+            'site_stopped' => 'Data from this site to AI is stopped.',
+            'resume_all' => 'Resume data to AI',
+            'resume_all_confirm' => 'Resume data to AI?',
+            'stopped_all' => 'Data to AI was stopped.',
+            'resumed_all' => 'Data to AI was resumed.',
+            'notify_site_subject' => 'Data to AI was stopped',
+            'notify_site_body' => ':user stopped all data from this site to AI. Reason: :reason',
         ],
     ],
     'storage_usage' => [

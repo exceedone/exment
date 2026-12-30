@@ -10282,6 +10282,7 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
         'header' => 'BYO AI: dữ liệu đã đưa cho AI',
         'description' => 'Lượng dữ liệu đã đưa cho AI, theo ngày, tác tử AI, người, ứng dụng AI và bảng. Không bao giờ lưu chính dữ liệu.',
         'help' => 'Dòng và giá trị là của các bảng đã đưa cho AI (sau khi che); KB là kích thước câu trả lời MCP và nội dung máy chủ đã gửi. Token chỉ của máy chủ. Lưu 400 ngày.',
+        'guard_help' => 'Dừng ngay việc đưa dữ liệu cho AI tại đây. Việc dừng cũng áp dụng cho các ứng dụng AI kết nối qua MCP (khóa API), dù có dùng tác tử AI hay không.',
         'today' => 'Hôm nay',
         'of_limit' => ':percent% giới hạn hằng ngày của trang (:mb MB)',
         'by_day' => 'Theo ngày',
@@ -10441,6 +10442,19 @@ Liên kết này dùng được đến ${document_expires}. Nếu bạn không b
             'notify_site_body' => ':user đã dừng toàn bộ BYO AI. Lý do: :reason / Công việc AI trả lại cho người: :count',
             'notify_agent_subject' => 'BYO AI: tác tử AI ":name" đã bị dừng',
             'notify_agent_body' => ':user đã dừng tác tử AI ":name". Lý do: :reason / Công việc AI trả lại cho người: :count',
+        ],
+        // the same stop while the AI agents are off: MCP only
+        'stop_data' => [
+            'stop_all' => 'Dừng toàn bộ dữ liệu gửi cho AI',
+            'stop_all_help' => 'Trong khi dừng, các ứng dụng AI kết nối qua MCP (khóa API) không thể đọc hay ghi dữ liệu của trang này.',
+            'stop_all_confirm' => 'Dừng toàn bộ dữ liệu gửi cho AI ngay bây giờ?',
+            'site_stopped' => 'Dữ liệu từ trang này gửi cho AI đang bị dừng.',
+            'resume_all' => 'Tiếp tục gửi dữ liệu cho AI',
+            'resume_all_confirm' => 'Tiếp tục gửi dữ liệu cho AI?',
+            'stopped_all' => 'Đã dừng dữ liệu gửi cho AI.',
+            'resumed_all' => 'Đã tiếp tục gửi dữ liệu cho AI.',
+            'notify_site_subject' => 'Dữ liệu gửi cho AI đã bị dừng',
+            'notify_site_body' => ':user đã dừng toàn bộ dữ liệu từ trang này gửi cho AI. Lý do: :reason',
         ],
     ],
     'storage_usage' => [

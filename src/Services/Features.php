@@ -273,7 +273,9 @@ class Features
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.ai_agent_help',
             'manual' => 'byo_ai',
-            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage'],
+            // the page of the usage (ai_usage) is of the guard of the data given to AI, with MCP too
+            // (AiUsageController::allow, AiGuard::dataGuardActive); the records of BYO AI stay here
+            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage/records'],
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
