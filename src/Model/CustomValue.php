@@ -1177,7 +1177,7 @@ abstract class CustomValue extends ModelBase
 
 
     /**
-     * @return \Illuminate\Database\Eloquent\Relations\HasOne<WorkflowValue, $this>
+     * @return \Illuminate\Database\Eloquent\Relations\HasOneOrMany<WorkflowValue, $this, WorkflowValue|null>
      */
     public function workflow_value()
     {
