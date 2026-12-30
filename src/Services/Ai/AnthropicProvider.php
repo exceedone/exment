@@ -62,7 +62,12 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
         $current = 0;
 
         while (true) {
-            $message = $this->sendWithFallbacks($client, $request, $messages, $models, $current);
+            try {
+                $message = $this->sendWithFallbacks($client, $request, $messages, $models, $current);
+            } catch (AiProviderException $e) {
+                // after some turns: what they used goes with the error (the record of the run, the month)
+                throw $e->withUsage($usage, $toolCalls, $model, $requestIds);
+            }
             $content = $message->content ?? [];
             $usage = $usage->plus(static::usageOf($message->usage ?? null));
             $model = strval($message->model ?? $model);
@@ -241,12 +246,15 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
      */
     protected function sendWithFallbacks(mixed $client, AiRequest $request, array $messages, array $models, int &$current): mixed
     {
+        $sent = false;
         while (true) {
             try {
                 return $this->send($client, $this->params($request, $messages, $models[$current]));
             } catch (AiProviderException $e) {
+                // sent once (to a model before): sent
+                $sent = $sent || $e->sent;
                 if (!in_array($e->reason, AiProviderException::AVAILABILITY, true) || $current + 1 >= count($models)) {
-                    throw $e;
+                    throw $e->asSent($sent);
                 }
                 \Log::warning('[AnthropicProvider] ' . $models[$current] . ' not available (' . $e->reason . '): ' . $models[$current + 1] . ' is used');
                 $current++;
@@ -343,7 +351,8 @@ class AnthropicProvider implements AiProvider, AiReadsDocuments
             default => AiProviderException::API,
         };
         $message = mb_substr(AiProviders::withoutKeys($e->getMessage()), 0, static::MESSAGE_LENGTH);
-        return new AiProviderException($reason, $name . ': ' . $message, $e);
+        // an error of the package: the request had left, unless the service was not reached
+        return (new AiProviderException($reason, $name . ': ' . $message, $e))->asSent($reason !== AiProviderException::CONNECTION);
     }
 
     /**

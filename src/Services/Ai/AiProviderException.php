@@ -36,8 +36,57 @@ class AiProviderException extends \RuntimeException
     /** Another error of the service (as a request it refused). */
     public const API = 'api';
 
+    /**
+     * Whether the request had left for the service when it failed (no answer in time, an error the
+     * service answered): the service may count it, so the limits of the month count it too. False
+     * when nothing was sent (no key, an address refused, not reached).
+     */
+    public bool $sent = false;
+
+    /**
+     * What the run had used when it failed: the tokens of the turns the service answered before
+     * (a run with tools fails after some turns), its tool calls, the model and the ids of the
+     * requests answered. Null: nothing answered before.
+     */
+    public ?AiUsage $usage = null;
+    public int $toolCalls = 0;
+    public string $model = '';
+    /** @var string[] */
+    public array $requestIds = [];
+
     public function __construct(public string $reason, string $message = '', ?\Throwable $previous = null)
     {
         parent::__construct($message === '' ? $reason : $message, 0, $previous);
+    }
+
+    /**
+     * The same error, said as one of a request that had left for the service (or not).
+     *
+     * @return $this
+     */
+    public function asSent(bool $sent = true): self
+    {
+        $this->sent = $sent;
+        return $this;
+    }
+
+    /**
+     * The same error, with what the run had used before it (turns already answered: the request
+     * had left).
+     *
+     * @param string[] $requestIds
+     * @return $this
+     */
+    public function withUsage(AiUsage $usage, int $toolCalls = 0, string $model = '', array $requestIds = []): self
+    {
+        if ($usage->totalInputTokens() + $usage->outputTokens <= 0 && $toolCalls <= 0 && count($requestIds) === 0) {
+            return $this;
+        }
+        $this->usage = $usage;
+        $this->toolCalls = $toolCalls;
+        $this->model = $model;
+        $this->requestIds = array_values($requestIds);
+        $this->sent = true;
+        return $this;
     }
 }

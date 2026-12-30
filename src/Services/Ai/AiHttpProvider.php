@@ -116,7 +116,12 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         $current = 0;
 
         while (true) {
-            $json = $this->sendWithFallbacks($request, $messages, $models, $current);
+            try {
+                $json = $this->sendWithFallbacks($request, $messages, $models, $current);
+            } catch (AiProviderException $e) {
+                // after some turns: what they used goes with the error (the record of the run, the month)
+                throw $e->withUsage($usage, $toolCalls, $model, $requestIds);
+            }
             $turn = $this->parse($json);
             $usage = $usage->plus($turn['usage']);
             $model = $turn['model'] !== '' ? $turn['model'] : $models[$current];
@@ -244,12 +249,15 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
      */
     protected function sendWithFallbacks(AiRequest $request, array $messages, array $models, int &$current): array
     {
+        $sent = false;
         while (true) {
             try {
                 return $this->send($this->url($models[$current]), $this->payload($request, $messages, $models[$current]), $request->timeout);
             } catch (AiProviderException $e) {
+                // sent once (to a model before): sent
+                $sent = $sent || $e->sent;
                 if (!in_array($e->reason, AiProviderException::AVAILABILITY, true) || $current + 1 >= count($models)) {
-                    throw $e;
+                    throw $e->asSent($sent);
                 }
                 \Log::warning('[' . static::class . '] ' . $models[$current] . ' not available (' . $e->reason . '): ' . $models[$current + 1] . ' is used');
                 $current++;
@@ -266,12 +274,15 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
     protected function send(string $url, array $payload, int $timeout): array
     {
         $tries = max(0, intval(config('exment.ai_agent.max_retries', 2))) + 1;
+        $sent = false;
         for ($try = 1; ; $try++) {
             try {
                 return $this->sendOnce($url, $payload, $timeout);
             } catch (AiProviderException $e) {
+                // sent once (a try before): sent
+                $sent = $sent || $e->sent;
                 if ($try >= $tries || !in_array($e->reason, [AiProviderException::RATE_LIMIT, AiProviderException::UNAVAILABLE, AiProviderException::CONNECTION], true)) {
-                    throw $e;
+                    throw $e->asSent($sent);
                 }
                 usleep(max(0, intval(config('exment.ai_agent.retry_wait_ms', 1000))) * 1000 * $try);
             }
@@ -305,12 +316,15 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
         } catch (\Throwable $e) {
             $message = $e->getMessage();
             $timedOut = stripos($message, 'timed out') !== false || str_contains($message, 'cURL error 28');
-            throw new AiProviderException($timedOut ? AiProviderException::TIMEOUT : AiProviderException::CONNECTION, $this->masked(class_basename($e) . ': ' . $message));
+            // no answer in time: the request had left, unless the time ran out while connecting
+            $connecting = preg_match('/(Connection|Resolving) timed out|Failed to connect|Could not resolve/i', $message) === 1;
+            throw (new AiProviderException($timedOut ? AiProviderException::TIMEOUT : AiProviderException::CONNECTION, $this->masked(class_basename($e) . ': ' . $message)))
+                ->asSent($timedOut && !$connecting);
         }
         $status = $response->status();
         if ($status >= 300 && $status < 400) {
             // a redirect is never followed (it could lead to another host)
-            throw new AiProviderException(AiProviderException::REDIRECT, 'HTTP ' . $status . ': the service answered with a redirect, not followed.');
+            throw (new AiProviderException(AiProviderException::REDIRECT, 'HTTP ' . $status . ': the service answered with a redirect, not followed.'))->asSent();
         }
         if ($status >= 400) {
             $json = $response->json();
@@ -318,11 +332,11 @@ abstract class AiHttpProvider implements AiProvider, AiReadsDocuments, AiReadsPd
             if ($message === '') {
                 $message = mb_substr(strval($response->body()), 0, static::MESSAGE_LENGTH);
             }
-            throw new AiProviderException(static::reasonOfStatus($status), $this->masked('HTTP ' . $status . ': ' . $message));
+            throw (new AiProviderException(static::reasonOfStatus($status), $this->masked('HTTP ' . $status . ': ' . $message)))->asSent();
         }
         $json = $response->json();
         if (!is_array($json)) {
-            throw new AiProviderException(AiProviderException::API, 'The answer of the service is not JSON (HTTP ' . $status . ').');
+            throw (new AiProviderException(AiProviderException::API, 'The answer of the service is not JSON (HTTP ' . $status . ').'))->asSent();
         }
         return $json;
     }

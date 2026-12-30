@@ -154,7 +154,29 @@ class AiAgentRunner
         $request = AiProviders::request($system, $user, [], static::outputSchema(count($run->writeRules()['children']) > 0), ['fallbacks' => $fallbacks]);
         $provider = AiProviders::make();
         // the caps of one request of the screen (the cost, the output tokens)
-        $response = $provider->run(\Exceedone\Exment\Services\Ai\AiCostLimits::cap($request));
+        try {
+            $response = $provider->run(\Exceedone\Exment\Services\Ai\AiCostLimits::cap($request));
+        } catch (AiProviderException $e) {
+            if (!$e->sent) {
+                throw $e;
+            }
+            // the request had left for the AI (no answer in time, an error it answered): the service
+            // may count it, so the month counts the run: its provider and model, and what the turns
+            // answered before the failure used (none: no tokens known)
+            $spent = $e->usage ?? new \Exceedone\Exment\Services\Ai\AiUsage();
+            $failedModel = $e->model !== '' ? $e->model : $model;
+            $used = $spent->toArray() + [
+                'tool_calls' => $e->toolCalls,
+                'provider' => $provider->name(),
+                'model' => $failedModel,
+                'cost' => \Exceedone\Exment\Services\Ai\AiCostLimits::costOf(AiProviders::cost($failedModel, $spent), $failedModel, $spent),
+                'request_ids' => $e->requestIds,
+                'masked' => $masked,
+            ];
+            static::finish($run, fn (AiAgentRun $fresh) => $fresh->markFailed($e->reason, $e->getMessage(), $used));
+            \Exceedone\Exment\Services\Ai\AiCostLimits::afterUse();
+            return;
+        }
         \Exceedone\Exment\Services\Ai\AiSent::forRun($run);
         \Exceedone\Exment\Services\Ai\AiSent::flush(
             \Exceedone\Exment\Services\Ai\AiSent::CHANNEL_SERVER,
