@@ -540,10 +540,18 @@ class RouteServiceProvider extends ServiceProvider
             $router->get('ai_guard', 'AiGuardController@index');
             $router->get('ai_usage/export.csv', 'AiUsageController@export');
             $router->get('ai_usage', 'AiUsageController@index');
+            // the stop and the daily limits, for a site with MCP and no AI workers too (AiGuard)
+            $router->post('ai_usage/stop', 'AiUsageController@stop');
+            $router->post('ai_usage/resume', 'AiUsageController@resume');
+            $router->post('ai_usage/limits', 'AiUsageController@limits');
             // the records of the calls of BYO AI (who, when, which feature, the model, the tokens, the cost; never the data)
             $router->get('ai_usage/records.csv', 'ByoAiRecordController@export');
             $router->get('ai_usage/records', 'ByoAiRecordController@index');
             $router->post('ai_guard', 'AiGuardController@post');
+            // the tables AI can see: of every feature that gives rows to an AI
+            $router->get('ai_tables', 'AiTablesController@index');
+            $router->post('ai_tables', 'AiTablesController@post');
+            $router->get('ai_tables/columns/{tableId}', 'AiTablesController@columns')->where('tableId', '[0-9]+');
             // the masking of the texts given to an AI (BYO AI)
             $router->get('ai_masking', 'AiMaskingController@index');
             $router->post('ai_masking', 'AiMaskingController@post');

@@ -133,7 +133,7 @@ class McpGuide
                 'name' => $name,
                 // the words of the page; the English the AI reads when there are none
                 'description' => \app('translator')->has('exment::exment.api.mcp.tool_help.' . $name) ? strval(exmtrans('api.mcp.tool_help.' . $name)) : strval($tool['description']),
-                'scope' => strval(static::TOOL_SCOPES[$name] ?? (in_array($name, AiTaskTools::NAMES, true) ? ApiScope::AI_WORK : '')),
+                'scope' => strval(static::TOOL_SCOPES[$name] ?? (in_array($name, AiTaskTools::NAMES, true) ? ApiScope::AI_WORK : (in_array($name, McpWriting::TOOLS, true) ? ApiScope::VALUE_WRITE : ''))),
             ];
         }
         return $out;

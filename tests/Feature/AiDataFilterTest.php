@@ -19,15 +19,17 @@ use Exceedone\Exment\Services\Mcp\ToolError;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Queue;
 
 /**
- * BYO AI (ISS03067): the columns "Not given to AI" and the tables "Hidden from AI", through the
+ * BYO AI (ISS03067): the columns "Not given to AI" and the tables closed to AI, through the
  * one filter (AiDataFilter) of the tools of MCP and of the AI agents.
  */
 class AiDataFilterTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = 'custom_value_access_all';
@@ -39,6 +41,7 @@ class AiDataFilterTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'),
             'exment.mcp_max_rows' => config('exment.mcp_max_rows'), 'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true, 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 600]);
@@ -89,7 +92,7 @@ class AiDataFilterTest extends ApiTestBase
     protected function hide(string $table): void
     {
         $model = CustomTable::getEloquent($table);
-        $model->setOption(AiDataFilter::TABLE_OPTION, '1');
+        $model->setOption(AiDataFilter::TABLE_OPTION, AiDataFilter::ACCESS_NONE);
         $model->save();
         System::clearCache();
         System::clearRequestSession();
@@ -221,7 +224,7 @@ class AiDataFilterTest extends ApiTestBase
         $data = AiAgentRunner::data($fresh);
         $this->assertStringNotContainsString('"' . static::COLUMN . '"', $data);
 
-        // a table hidden from AI: an AI agent is not asked
+        // a table closed to AI: an AI agent is not asked
         $agent = AiAgentUsers::create('AI agent (filter test)');
         $this->hide(static::TABLE);
         try {
@@ -266,15 +269,14 @@ class AiDataFilterTest extends ApiTestBase
     {
         $this->setFeatures([Features::MCP => ['enabled' => false], AiAgents::FEATURE => ['enabled' => false]]);
         $this->exclude(static::TABLE, static::COLUMN);
-        $this->hide(static::TABLE);
         $this->be($this->admin());
         $column = CustomColumn::getEloquent(static::COLUMN, static::TABLE);
         $table = CustomTable::getEloquent(static::TABLE);
         $this->assertFalse(AiDataFilter::settingShown());
         $this->assertTrue(AiDataFilter::columnExcluded(CustomColumn::query()->where('id', $column->id)->first()), 'the option is saved');
-        $this->assertTrue(AiDataFilter::tableHidden(CustomTable::query()->where('id', $table->id)->first()), 'the option is saved');
+        $this->assertFalse(AiDataFilter::tableHidden(CustomTable::query()->where('id', $table->id)->first()), 'the option is saved');
 
-        // set already: shown, so it can be turned off
+        // set already (the table is open): shown, so it can be turned off
         $this->assertStringContainsString(AiDataFilter::TABLE_OPTION, (string)$this->get(admin_urls('table', $table->id, 'edit'))->assertOk()->getContent());
         System::clearRequestSession();
         $this->assertStringContainsString(AiDataFilter::COLUMN_OPTION, (string)$this->get(admin_urls('column', static::TABLE, $column->id, 'edit'))->assertOk()->getContent());

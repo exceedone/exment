@@ -224,7 +224,7 @@ class AiAgent extends Model
     }
 
     /**
-     * Whether it may read a table (not one hidden from AI).
+     * Whether it may read a table (only one opened to AI).
      */
     public function readsTable(string $tableName): bool
     {
@@ -237,7 +237,7 @@ class AiAgent extends Model
     /**
      * What it may write on a row of a table: the columns of that table chosen here, whether one
      * comment, and the child tables it may add rows to under that row: the tables of the columns
-     * chosen here that are children of the table (a relation one to many), not hidden from AI.
+     * chosen here that are children of the table (a relation one to many) and opened to AI.
      *
      * @return array{columns: array<int, string>, comment: bool, children: array<string, array<int, string>>}
      */

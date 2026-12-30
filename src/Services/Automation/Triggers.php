@@ -7,6 +7,7 @@ use Exceedone\Exment\Model\AutomationFlow;
 use Exceedone\Exment\Model\CustomValue;
 use Exceedone\Exment\Model\Define;
 use Exceedone\Exment\Services\Features;
+use Exceedone\Exment\Services\SavedEffects;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -34,11 +35,31 @@ class Triggers
         if ($table === '') {
             return;
         }
-        static::start($record, $event, function (array $trigger) use ($table, $event) {
-            return ($trigger['type'] ?? null) === 'record_saved'
-                && ($trigger['table'] ?? null) === $table
-                && in_array($event, (array) ($trigger['events'] ?? []), true);
-        }, fn () => new RunContext($record, $event));
+        // a save that may still be taken back: started once it is kept
+        if (SavedEffects::hold(fn () => static::recordSaved($record, $isCreate))) {
+            return;
+        }
+        static::start($record, $event, static::onSaved($table, $event), fn () => new RunContext($record, $event));
+    }
+
+    /**
+     * The flows a save of a table starts ("created" or "updated").
+     *
+     * @return \Illuminate\Support\Collection<int, AutomationFlow>
+     */
+    public static function savedFlows(string $table, string $event)
+    {
+        return static::matching(static::onSaved($table, $event));
+    }
+
+    /**
+     * @return \Closure(array<string, mixed>): bool
+     */
+    protected static function onSaved(string $table, string $event): \Closure
+    {
+        return fn (array $trigger) => ($trigger['type'] ?? null) === 'record_saved'
+            && ($trigger['table'] ?? null) === $table
+            && in_array($event, (array) ($trigger['events'] ?? []), true);
     }
 
     /**

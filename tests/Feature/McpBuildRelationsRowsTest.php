@@ -17,6 +17,7 @@ use Exceedone\Exment\Services\SchemaUpdates;
 use Exceedone\Exment\Services\Storage\PublicValueResolver;
 use Exceedone\Exment\Services\Storage\ShadowlessQuery;
 use Exceedone\Exment\Services\UserApiKeys;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpBuildRelationsRowsTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     protected const SITE = 'mcp_rr_site';
     protected const CHECK = 'mcp_rr_check';
     protected const TAG = 'mcp_rr_tag';
@@ -37,6 +39,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         Features::reset();
         config(['exment.features_locked' => '', 'exment.mcp_calls_per_minute' => 120]);
@@ -84,6 +87,8 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
             Features::MCP => ['enabled' => true, 'role_groups' => null],
             Features::API_KEYS => ['enabled' => true, 'role_groups' => null],
             Features::MCP_BUILD => ['enabled' => $build, 'role_groups' => null],
+            // the rows are of this switch, whoever makes the tables
+            Features::MCP_WRITE => ['enabled' => $build, 'role_groups' => null],
         ]);
         System::clearRequestSession();
         Features::reset();
@@ -397,7 +402,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $this->error($this->tool($key, 'plan_rows', ['table' => static::SITE, 'rows' => []]));
         $this->assertSame(2, \DB::table(getDBTableName($site))->count());
         // not to the tables of the system
-        $this->assertStringContainsString('tables of the system', $this->error($this->tool($key, 'plan_rows', ['table' => 'user', 'rows' => [['values' => ['user_name' => 'x']]]])));
+        $this->assertStringContainsString('Not allowed', $this->error($this->tool($key, 'plan_rows', ['table' => 'user', 'rows' => [['values' => ['user_name' => 'x']]]])));
     }
 
     public function testRowsOfAChildWithTheirParent(): void
@@ -432,7 +437,7 @@ class McpBuildRelationsRowsTest extends FeatureTestBase
         $user = $this->key(TestDefine::TESTDATA_USER_LOGINID_USER2, [ApiScope::VALUE_READ, ApiScope::VALUE_WRITE]);
         $this->error($this->tool($user, 'plan_rows', $request));
         $this->error($this->tool($user, 'add_rows', $request + ['confirmation' => 'x']));
-        // the feature off: not listed, and refused
+        // the features off: not listed, and refused
         $key = $this->adminKey();
         $this->setFeatures(false);
         foreach (['plan_rows', 'add_rows'] as $name) {

@@ -4,7 +4,6 @@ namespace Exceedone\Exment\Controllers;
 
 use Exceedone\Exment\Model\AiFeatureRequest;
 use Exceedone\Exment\Model\CustomTable;
-use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Ai\AiVision;
 use Exceedone\Exment\Services\AiFeatures\AiFeatureCall;
 use Exceedone\Exment\Services\AiFeatures\ByoAiOcr;
@@ -19,8 +18,7 @@ use Illuminate\Routing\Controller;
  * form takes the result (status): at once with a provider that answers at once, else when the AI
  * answered; the values fill the fields of the form.
  *
- * Not found while AI-OCR is off (ByoAiOcr::enabled), and for a table "Hidden from AI". Only for the
- * people who may add rows to the table; a result only for the person who asked. The first time, the
+ * Not found while AI-OCR is off (ByoAiOcr::enabled). Only for the people who may add rows to the table; a result only for the person who asked. The first time, the
  * person agrees that the image or PDF goes to the AI as it is (ByoAiOcrConsent; 428 until then).
  */
 class ByoAiOcrController extends Controller
@@ -122,7 +120,7 @@ class ByoAiOcrController extends Controller
             return Features::deny(ByoAiOcr::FEATURE, request());
         }
         $table = CustomTable::getEloquent($tableKey);
-        if (!isset($table) || !ByoAiOcr::enabled() || AiDataFilter::tableHidden($table)) {
+        if (!isset($table) || !ByoAiOcr::enabled()) {
             return response()->json(['result' => false, 'message' => 'not found'], 404);
         }
         if ($table->enableCreate() !== true) {

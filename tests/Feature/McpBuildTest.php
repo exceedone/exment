@@ -11,6 +11,7 @@ use Exceedone\Exment\Model\System;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\UserApiKeys;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpBuildTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
+
     protected const TABLE = 'mcp_build_test';
 
     /** @var mixed the features of the site before the test (put back: no transaction) */
@@ -30,6 +33,7 @@ class McpBuildTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         Features::reset();
         config(['exment.features_locked' => '', 'exment.mcp_calls_per_minute' => 60]);
@@ -166,6 +170,7 @@ class McpBuildTest extends FeatureTestBase
         $table = CustomTable::getEloquent(static::TABLE);
         $this->assertInstanceOf(CustomTable::class, $table);
         $this->assertSame('Equipment loans', $table->table_view_name);
+        $this->assertFalse(\Exceedone\Exment\Services\Ai\AiDataFilter::tableHidden($table), 'open to AI: its columns and rows are made next');
         $state = CustomColumn::getEloquent('state', $table);
         $this->assertInstanceOf(CustomColumn::class, $state);
         $this->assertSame('select', $state->column_type);

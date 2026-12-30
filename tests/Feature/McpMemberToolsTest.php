@@ -5,11 +5,13 @@ namespace Exceedone\Exment\Tests\Feature;
 use Exceedone\Exment\Controllers\McpController;
 use Exceedone\Exment\Enums\ApiScope;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Ai\AiMasking;
 use Exceedone\Exment\Services\MemberDirectory;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -20,6 +22,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpMemberToolsTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     public const TOOLS = ['list_organization_users', 'list_user_organizations', 'list_role_groups', 'get_role_group'];
@@ -29,6 +32,9 @@ class McpMemberToolsTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
+        // read only: the tools that write are not of these tests
+        $this->setAiAccess(AiDataFilter::ACCESS_READ);
         config(['exment.features_locked' => '', 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 1000]);
         $this->setFeatures(true);
         foreach ([TestDefine::TESTDATA_USER_LOGINID_ADMIN, TestDefine::TESTDATA_USER_LOGINID_USER2] as $id) {
@@ -141,6 +147,36 @@ class McpMemberToolsTest extends ApiTestBase
         // not there
         $this->assertToolError($this->tool($token, 'get_role_group', ['role_group_id' => 999999]), 'No such role group');
         $this->assertToolError($this->tool($token, 'list_organization_users', ['organization_id' => 'x']), 'must be an id');
+    }
+
+    /** A column not given to AI is left out of the users too, of the list and of the label. */
+    public function testAColumnNotGivenToAiIsLeftOut(): void
+    {
+        $token = $this->getAdminAccessToken(static::SCOPES);
+        $ask = fn () => $this->data($this->tool($token, 'list_organization_users', ['organization_id' => intval(TestDefine::TESTDATA_ORGANIZATION_DEV), 'limit' => 50]))['users'];
+        $before = $ask();
+        $this->assertNotEmpty($before);
+        $this->assertArrayHasKey('user_name', $before[0]);
+        $column = \Exceedone\Exment\Model\CustomColumn::query()->where('column_name', 'user_name')
+            ->where('custom_table_id', \Exceedone\Exment\Model\CustomTable::getEloquent('user')->id)->firstOrFail();
+        $kept = $column->options;
+        AiDataFilter::setColumnLevel($column, AiDataFilter::COLUMN_NONE);
+        $column->save();
+        System::clearCache();
+        try {
+            $after = $ask();
+        } finally {
+            $column->options = $kept;
+            $column->save();
+            System::clearCache();
+        }
+        $this->assertSame(array_column($before, 'id'), array_column($after, 'id'));
+        foreach ($after as $i => $user) {
+            $this->assertArrayNotHasKey('user_name', $user);
+            // the label is the name on this site
+            $this->assertNotSame($before[$i]['label'], $user['label']);
+            $this->assertStringNotContainsString(strval($before[$i]['user_name']), strval($user['label']));
+        }
     }
 
     public function testPaging(): void

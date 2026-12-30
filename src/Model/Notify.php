@@ -339,6 +339,21 @@ class Notify extends ModelBase
         ];
         $options['prms'] = $prms;
 
+        // a save that may still be taken back: told once it is kept
+        if (\Exceedone\Exment\Services\SavedEffects::hold(fn () => $this->tellSaved($custom_value, $notifySavedType, $options))) {
+            return;
+        }
+        return $this->tellSaved($custom_value, $notifySavedType, $options);
+    }
+
+    /**
+     * @param CustomValue $custom_value
+     * @param mixed $notifySavedType
+     * @param array<string, mixed> $options
+     * @return mixed
+     */
+    protected function tellSaved($custom_value, $notifySavedType, array $options)
+    {
         // the recipients are found and told after the response or by the queue, not while the
         // save waits (ISS02906, NotifyRunner)
         if (NotifyRunner::defers($notifySavedType, $options)) {

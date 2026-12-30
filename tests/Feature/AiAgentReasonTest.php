@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\AiTaskTools;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -21,6 +22,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiAgentReasonTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** @var array<string, mixed> */
@@ -29,6 +31,7 @@ class AiAgentReasonTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);

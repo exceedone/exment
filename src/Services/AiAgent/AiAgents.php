@@ -66,7 +66,7 @@ class AiAgents
             throw new AiAgentException(AiAgentException::NO_RECORD, 'The row is not saved.');
         }
         if (\Exceedone\Exment\Services\Ai\AiDataFilter::tableHidden($record->custom_table)) {
-            throw new AiAgentException(AiAgentException::TABLE_HIDDEN, 'The table is hidden from AI.');
+            throw new AiAgentException(AiAgentException::TABLE_HIDDEN, 'The table is not open to AI.');
         }
         if (!AiAgentUsers::isUser($agentUserId)) {
             throw new AiAgentException(AiAgentException::NOT_AGENT_USER, 'The user is not of an AI agent.');
@@ -106,6 +106,10 @@ class AiAgents
         }
         if (array_key_exists('comment', $options)) {
             $rules['comment'] = boolval($options['comment']);
+        }
+        // opened to AI to be read only: nothing of the work could be written
+        if (AiAgentRun::readOnlyRules($tableName, $rules)) {
+            throw new AiAgentException(AiAgentException::TABLE_READ_ONLY, 'The table is opened to AI to be read only.');
         }
         $base = isset($setting) ? trim(strval($setting->instruction)) : '';
         $instruction = trim($base . ($base !== '' && $instruction !== '' ? "\n\n" : '') . $instruction);

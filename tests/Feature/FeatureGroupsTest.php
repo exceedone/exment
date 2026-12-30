@@ -42,8 +42,8 @@ class FeatureGroupsTest extends FeatureTestBase
                 continue;
             }
             $this->assertContains($group, Features::GROUPS, $key);
-            // a feature of Exment in the long tabs is not left in "other" (give it a group in Features::GROUP_OF)
-            if (Features::category($key) !== Features::CATEGORY_AI && empty($definition['hidden'])) {
+            // a feature of Exment is not left in "other" (give it a group in Features::GROUP_OF)
+            if (empty($definition['hidden'])) {
                 $this->assertNotSame(Features::GROUP_OTHER, $group, $key . ': give it a group in Features::GROUP_OF');
             }
         }
@@ -92,8 +92,14 @@ class FeatureGroupsTest extends FeatureTestBase
         $this->assertSame($order, $heads, 'the groups in the order of Features::GROUPS');
         $this->assertStringContainsString(e(exmtrans('feature.groups.apps')), $html);
         $this->assertStringContainsString('data-feature-group="integration.notify"', $html);
-        // the tab of the AI is short: no headings
-        $this->assertCount(0, $this->elements($xpath, '//*[@data-feature-pane="ai"]//tbody[@data-feature-group]'));
+        // the tab of the AI: whose AI it is
+        $groups = fn (\DOMXPath $page) => array_map(fn (\DOMElement $body) => $body->getAttribute('data-feature-group'), $this->elements($page, '//*[@data-feature-pane="ai"]//tbody[@data-feature-group]'));
+        $this->assertSame(['ai.mcp', 'ai.byo_ai'], $groups($xpath));
+        foreach (['mcp' => 4, 'byo_ai' => 3] as $group => $count) {
+            $body = $this->elements($xpath, '//tbody[@data-feature-group="ai.' . $group . '"]')[0];
+            $this->assertCount($count, $this->elements($xpath, './tr[@data-feature-row]', $body), $group);
+            $this->assertSame(strval($count), $this->elements($xpath, './/*[@data-feature-group-count]', $body)[0]->getAttribute('data-feature-group-count'), $group);
+        }
 
         // Studio under its heading, on and not dimmed; a feature not used is dimmed
         $studio = $this->row($xpath, Features::STUDIO);

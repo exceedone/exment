@@ -14,6 +14,7 @@ use Exceedone\Exment\Services\NameLocales;
 use Exceedone\Exment\Services\TemplateImportExport\TemplateImporter;
 use Exceedone\Exment\Services\UserLocale;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Http\Request;
 
@@ -24,6 +25,7 @@ use Illuminate\Http\Request;
  */
 class NameLocalesTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const EN_TABLE = 'Edit table (en)';
@@ -33,6 +35,7 @@ class NameLocalesTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         NameLocales::reset();
     }

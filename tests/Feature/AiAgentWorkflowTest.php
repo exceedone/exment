@@ -23,6 +23,7 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\TableBuilder;
 use Exceedone\Exment\Services\Mcp\WorkflowBuilder;
 use Exceedone\Exment\Services\NotifyService;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -34,6 +35,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiAgentWorkflowTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     protected const TABLE = 'ai_wf_request';
     protected const WORKFLOW = 'AI worker flow';
     protected const AGENT = 'AI worker of the flow (test)';
@@ -44,6 +46,7 @@ class AiAgentWorkflowTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);
         $this->features = System::features();

@@ -69,7 +69,7 @@ class AiGuard
     ];
 
     /** The tools of MCP that give the values of rows: the daily limits stop them (the others go on, and are counted). */
-    public const DATA_TOOLS = ['get_data', 'search_data', 'get_ai_task', 'read_ai_task_attachments'];
+    public const DATA_TOOLS = ['get_data', 'search_data', 'list_choices', 'get_ai_task', 'read_ai_task_attachments'];
 
     /** The reasons of a work of the server given back. */
     public const PROVIDER_NOT_ALLOWED = 'provider_not_allowed';
@@ -360,9 +360,33 @@ class AiGuard
     // ---------------------------------------------------------------- the stop
 
     /**
+     * Whether the guard of the data given to AI is used on the site: a way that gives the data of
+     * Exment to an AI is on (MCP, or the AI workers of BYO AI). The one rule for the counts (AiSent),
+     * the stop, the daily limits and the page of the usage.
+     */
+    public static function dataGuardActive(): bool
+    {
+        return \Exceedone\Exment\Services\Features::enabled(\Exceedone\Exment\Services\Features::MCP)
+            || \Exceedone\Exment\Services\AiAgent\AiAgents::enabled();
+    }
+
+    /**
+     * The words of the stop of the site: of BYO AI, or of the data given to AI while the AI workers
+     * are off (then MCP is what it stops).
+     *
+     * @param array<string, mixed> $replace
+     */
+    public static function siteText(string $key, array $replace = []): string
+    {
+        return strval(exmtrans((\Exceedone\Exment\Services\AiAgent\AiAgents::enabled() ? 'ai_guard.stop.' : 'ai_guard.stop_data.') . $key, $replace));
+    }
+
+    /**
      * Who stopped the site, when and why (null: not stopped).
      *
      * @return array{at: string, by: int, reason: string}|null
+     *
+     * @phpstan-impure
      */
     public static function siteStopped(): ?array
     {
@@ -398,11 +422,11 @@ class AiGuard
             'reason' => static::reasonOf($reason),
         ]);
         $count = static::giveBack(null);
-        static::tell($by, strval(exmtrans('ai_guard.stop.notify_site_subject')), strval(exmtrans('ai_guard.stop.notify_site_body', [
+        static::tell($by, static::siteText('notify_site_subject'), static::siteText('notify_site_body', [
             'user' => static::userName(intval($by->base_user_id)),
             'reason' => static::reasonOf($reason),
             'count' => $count,
-        ])));
+        ]));
         return $count;
     }
 

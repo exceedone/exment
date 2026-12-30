@@ -53,6 +53,8 @@ class Features
     public const MCP = 'mcp';
     /** Making tables from MCP (ISS02962): plan_table, create_table. */
     public const MCP_BUILD = 'mcp_build';
+    /** Adding and changing rows from MCP, for the tables and role groups chosen: Services\Mcp\McpWriting. */
+    public const MCP_WRITE = 'mcp_write';
     /** The AI agents (ISS03067): an AI does a part of the work of a workflow step or of a plugin. */
     public const AI_AGENT = 'ai_agent';
     /** AI-OCR (ISS03119): an AI reads a document into the form of a new row, with BYO AI */
@@ -254,6 +256,19 @@ class Features
             // what of the data an AI is given (BYO AI): the masking of the texts
             'action' => ['label' => 'exment::exment.ai_masking.open', 'url' => admin_url('ai_masking')],
         ]);
+        // adding and changing rows from MCP, apart from making tables:
+        // on at first (it needs MCP, whose AI data policy was agreed to): it writes only in the tables opened
+        // to AI as "Read and change" (AiDataFilter::tableWritable()); off, in none at all
+        $core[static::MCP_WRITE] = static::definition([
+            'label' => 'exment::exment.feature.features.mcp_write',
+            'category' => static::CATEGORY_AI,
+            'description' => 'exment::exment.feature.features.mcp_write_help',
+            'requires' => static::MCP,
+            'manual' => 'mcp',
+            'ai' => true,
+            'action' => ['label' => 'exment::exment.ai_tables.open', 'url' => admin_url('ai_tables')],
+            'default' => true,
+        ]);
         // making tables from MCP (ISS02962): the plan first, then the table as planned; for the
         // system administrators with a key of the scope table_write; off until it is turned on
         $core[static::MCP_BUILD] = static::definition([
@@ -273,7 +288,9 @@ class Features
             'category' => static::CATEGORY_AI,
             'description' => 'exment::exment.feature.features.ai_agent_help',
             'manual' => 'byo_ai',
-            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage'],
+            // the page of the usage (ai_usage) is of the guard of the data given to AI, with MCP too
+            // (AiUsageController::allow, AiGuard::dataGuardActive); the records of BYO AI stay here
+            'endpoints' => ['ai_agents', 'ai_agent_runs', 'ai_guard', 'ai_usage/records'],
             'who' => false,
             // the data of the tables chosen goes to the service of the AI
             'ai' => true,
@@ -994,10 +1011,15 @@ class Features
     public const GROUP_OPERATION = 'operation';
     public const GROUP_NOTIFY = 'notify';
     public const GROUP_API = 'api';
+    public const GROUP_MCP = 'mcp';
+    public const GROUP_BYO_AI = 'byo_ai';
     public const GROUP_OTHER = 'other';
     public const GROUPS = [
         self::GROUP_APPS, self::GROUP_PACKS, self::GROUP_DATA, self::GROUP_SCREENS, self::GROUP_SECURITY,
-        self::GROUP_OPERATION, self::GROUP_NOTIFY, self::GROUP_API, self::GROUP_OTHER,
+        self::GROUP_OPERATION, self::GROUP_NOTIFY, self::GROUP_API,
+        // the tab of the AI: whose AI it is
+        self::GROUP_MCP, self::GROUP_BYO_AI,
+        self::GROUP_OTHER,
     ];
 
     /**
@@ -1037,6 +1059,10 @@ class Features
         'chatwork_notify' => self::GROUP_NOTIFY,
         'api_keys' => self::GROUP_API, 'api_members' => self::GROUP_API, 'api_rate_raise' => self::GROUP_API,
         'data_sync' => self::GROUP_API, 'mail_oauth' => self::GROUP_API,
+        // the tab of the AI
+        self::MCP => self::GROUP_MCP, self::MCP_WRITE => self::GROUP_MCP,
+        self::MCP_BUILD => self::GROUP_MCP, 'mcp_log' => self::GROUP_MCP,
+        self::AI_AGENT => self::GROUP_BYO_AI, self::BYO_AI_OCR => self::GROUP_BYO_AI, self::BYO_AI_CHAT => self::GROUP_BYO_AI,
     ];
 
     /**

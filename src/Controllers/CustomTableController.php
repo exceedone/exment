@@ -2,6 +2,8 @@
 
 namespace Exceedone\Exment\Controllers;
 
+use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Ai\AiTableAccess;
 use Exceedone\Exment\Services\Storage\ValueKey;
 use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
@@ -352,12 +354,25 @@ class CustomTableController extends AdminControllerBase
                 ->default("0")
                 ->rules('boolean');
 
-            // an AI does not see the table (BYO AI): shown while a feature that gives data to an AI
-            // is on, or when it is set (so it can be turned off); kept either way
-            if (\Exceedone\Exment\Services\Ai\AiDataFilter::settingShown() || (isset($id) && \Exceedone\Exment\Services\Ai\AiDataFilter::tableHidden(CustomTable::getEloquent($id)))) {
-                $form->switchbool(\Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION, exmtrans("custom_table.ai_hidden"))
-                    ->help(exmtrans("custom_table.help.ai_hidden"))
-                    ->default("0");
+            // what of the table an AI is given: shown while a feature that gives data to an AI
+            // is on, or when it is opened (so it can be closed); kept either way. Only a system
+            // administrator opens a table: the others see how it is
+            $aiTable = isset($id) ? CustomTable::getEloquent($id) : null;
+            $aiAccess = AiDataFilter::tableAccess($aiTable);
+            if ((!isset($aiTable) || AiDataFilter::tableChoosable($aiTable)) && (AiDataFilter::settingShown() || $aiAccess !== AiDataFilter::ACCESS_NONE)) {
+                $levels = AiTableAccess::labelsOf($aiTable);
+                if (\Exment::user()->isAdministrator()) {
+                    // not chosen: closed, or what a feature opens by itself (then "none" is a choice)
+                    $aiDefault = AiDataFilter::defaultAccess($aiTable);
+                    $aiAuto = $aiDefault !== AiDataFilter::ACCESS_NONE;
+                    $form->select(AiDataFilter::TABLE_OPTION, exmtrans("custom_table.ai_access"))
+                        ->options($aiAuto ? $levels : array_diff_key($levels, [AiDataFilter::ACCESS_NONE => null]))
+                        ->placeholder($aiAuto ? strval(exmtrans('ai_tables.auto', ['level' => $levels[$aiDefault]])) : $levels[AiDataFilter::ACCESS_NONE])
+                        ->rules('nullable|in:' . implode(',', array_keys($levels)))
+                        ->help(exmtrans("custom_table.help.ai_access"));
+                } else {
+                    $form->descriptionHtml(esc_html(exmtrans("custom_table.ai_access") . ': ' . $levels[$aiAccess]));
+                }
             }
 
             $form->exmheader(exmtrans('role_group.permission_setting'))->hr();

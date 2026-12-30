@@ -6,6 +6,7 @@ use ExmentAdminCore\Admin\Form;
 use ExmentAdminCore\Admin\Grid;
 use ExmentAdminCore\Admin\Layout\Content;
 use Illuminate\Http\Request;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Calc\CalcService;
 use Exceedone\Exment\Services\Storage\AlterWaitNotice;
 use Symfony\Component\HttpFoundation\Response;
@@ -393,11 +394,24 @@ class CustomColumnController extends AdminControllerTableBase
                     ->help(exmtrans("custom_column.help.encrypted_mask_visible"));
             }
 
-            // never given to an AI (BYO AI): shown while a feature that gives data to an AI is on,
-            // or when it is set (so it can be turned off); kept either way
-            if (\Exceedone\Exment\Services\Ai\AiDataFilter::settingShown() || \Exceedone\Exment\Services\Ai\AiDataFilter::columnExcluded($custom_column)) {
-                $form->switchbool(\Exceedone\Exment\Services\Ai\AiDataFilter::COLUMN_OPTION, exmtrans("custom_column.options.ai_excluded"))
-                    ->help(exmtrans("custom_column.help.ai_excluded"));
+            // what an AI does with the column ("Not given to AI", "Read only for AI"): shown while a
+            // feature that uses them is on, or when one is set (so it can be turned off); kept either way
+            $aiSettings = [AiDataFilter::COLUMN_OPTION, AiDataFilter::READONLY_OPTION];
+            $aiShown = AiDataFilter::settingShown();
+            if ($aiShown && !AiDataFilter::tableHidden($this->custom_table)) {
+                // the one who adds a column to it may not know that an AI reads the table
+                $form->descriptionHtml('<div class="alert alert-info" style="margin-bottom:0">' . esc_html(exmtrans('custom_column.ai_table_open')) . '</div>');
+            }
+            foreach ($aiSettings as $aiSetting) {
+                $aiSet = isset($custom_column) && boolval($custom_column->getOption($aiSetting));
+                if ($aiSet && !\Exment::user()->isAdministrator()) {
+                    // turned off by a system administrator only (AiDataFilter::keepColumnLevel())
+                    $form->hidden($aiSetting)->default('1');
+                    $form->descriptionHtml(esc_html(exmtrans("custom_column.options.$aiSetting") . ': YES ' . exmtrans('custom_column.ai_admin_only')));
+                } elseif ($aiShown || $aiSet) {
+                    $form->switchbool($aiSetting, exmtrans("custom_column.options.$aiSetting"))
+                        ->help(exmtrans("custom_column.help.$aiSetting") . ' ' . exmtrans('custom_column.ai_admin_only'));
+                }
             }
 
             $form->switchbool('init_only', exmtrans("custom_column.options.init_only"))

@@ -19,6 +19,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -29,6 +30,7 @@ use Illuminate\Support\Facades\Queue;
  */
 class AiSentTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
@@ -39,6 +41,7 @@ class AiSentTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true, 'exment.mcp_calls_per_minute' => 600]);
@@ -153,10 +156,10 @@ class AiSentTest extends ApiTestBase
         $this->tool($key, 'list_tables');
         $this->assertSame(3, AiSent::totalOf(null, null, $user1)['calls']);
 
-        // nothing while BYO AI is off
+        // counted without the AI workers too: the daily limits work for MCP alone (AiGuard::dataGuardActive)
         $this->features(true, false);
         $this->tool($key, 'get_data', ['table' => static::TABLE, 'id' => $row->id]);
-        $this->assertSame(3, AiSent::totalOf(null, null, $user1)['calls']);
+        $this->assertSame(4, AiSent::totalOf(null, null, $user1)['calls']);
     }
 
     public function testTheWorkOfAnAiWorker(): void

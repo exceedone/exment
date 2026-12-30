@@ -369,6 +369,10 @@ class TableBuilder
         if (!$table instanceof CustomTable) {
             throw new ToolError('The table could not be made.');
         }
+        // a table is closed to AI at first: this one is opened (its columns, views and rows are made
+        // through MCP next), as the plan the administrator agreed to says
+        $table->setOption(\Exceedone\Exment\Services\Ai\AiDataFilter::TABLE_OPTION, \Exceedone\Exment\Services\Ai\AiDataFilter::ACCESS_WRITE);
+        $table->save();
         static::allDataView($table);
         \Exceedone\Exment\Model\System::clearCache();
         static::log('mcp/create_table', ['table' => $plan['table'], 'columns' => array_column($plan['columns'], 'name')], $user);

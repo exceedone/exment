@@ -12,6 +12,7 @@ use Exceedone\Exment\Services\LogManagement\LogWriter;
 use Exceedone\Exment\Services\LogManagement\McpLogs;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,11 +25,13 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpLogTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         McpLog::resetTableExists();
         LogCatalog::reset();
         config(['exment.features_locked' => '', 'exment.mcp_max_rows' => 50, 'exment.mcp_calls_per_minute' => 60]);

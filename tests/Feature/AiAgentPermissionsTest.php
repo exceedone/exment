@@ -21,6 +21,7 @@ use Exceedone\Exment\Services\AiAgent\AiAgents;
 use Exceedone\Exment\Services\AiAgent\AiAgentUsers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -35,6 +36,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiAgentPermissionsTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** a table every user may read and edit */
@@ -47,6 +49,7 @@ class AiAgentPermissionsTest extends FeatureTestBase
     {
         parent::setUp();
         $this->initAllTest();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true]);
         Features::save([AiAgents::FEATURE => ['enabled' => true, 'role_groups' => null]]);

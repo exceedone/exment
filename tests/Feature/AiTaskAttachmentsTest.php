@@ -22,6 +22,7 @@ use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Meili\FileTextReader;
 use Exceedone\Exment\Services\UserApiKeys;
 use Exceedone\Exment\Tests\DatabaseTransactions;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 
 /**
@@ -33,6 +34,7 @@ use Exceedone\Exment\Tests\TestDefine;
  */
 class AiTaskAttachmentsTest extends ApiTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     protected const TABLE = TestDefine::TESTDATA_TABLE_NAME_VIEW_ALL;
@@ -46,6 +48,7 @@ class AiTaskAttachmentsTest extends ApiTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->kept = ['exment.features_locked' => config('exment.features_locked'), 'exment.ai_enable' => config('exment.ai_enable'),
             'exment.mcp_calls_per_minute' => config('exment.mcp_calls_per_minute')];
         config(['exment.features_locked' => '', 'exment.ai_enable' => true, 'exment.mcp_calls_per_minute' => 600]);

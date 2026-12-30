@@ -20,6 +20,7 @@ use Exceedone\Exment\Model\CustomViewFilter;
 use Exceedone\Exment\Model\LoginUser;
 use Exceedone\Exment\Model\Notify;
 use Exceedone\Exment\Model\System;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
 use Exceedone\Exment\Services\Storage\ValueKey;
 
 /**
@@ -150,7 +151,7 @@ class NotifyBuilder
         }
         $columnName = strval($condition['column'] ?? '');
         $column = $columnName === '' ? null : CustomColumn::getEloquent($columnName, $table);
-        if (!$column instanceof CustomColumn || !in_array($column->column_type, static::CONDITION_TYPES, true)) {
+        if (!$column instanceof CustomColumn || AiDataFilter::columnExcluded($column) || !in_array($column->column_type, static::CONDITION_TYPES, true)) {
             throw new ToolError('condition.column: a column of the table of type ' . implode(', ', static::CONDITION_TYPES) . '.');
         }
         $value = $condition['value'] ?? null;

@@ -43,8 +43,10 @@ class AiAgentRunner
     public const AGENT_USER = 'agent_user';
     public const REQUESTER_NO_PERMISSION = 'requester_no_permission';
     public const NO_PERMISSION = 'no_permission';
-    /** The table is "Hidden from AI" (BYO AI). */
+    /** The table is not opened to AI (BYO AI). */
     public const TABLE_HIDDEN = 'table_hidden';
+    /** What it was to write is in tables opened to AI to be read only. */
+    public const TABLE_READ_ONLY = 'table_read_only';
     public const ERROR = 'error';
 
     /**
@@ -66,9 +68,14 @@ class AiAgentRunner
             $run->markFailed(AiGuard::STOPPED);
             return;
         }
-        // a table hidden from AI is never given to one
+        // a table not opened to AI is never given to one
         if (AiDataFilter::tableHidden(CustomTable::getEloquent(strval($run->table_name)))) {
             $run->markFailed(static::TABLE_HIDDEN);
+            return;
+        }
+        // read only: nothing is asked (and paid) for a plan that cannot be written
+        if ($run->isReadOnly()) {
+            $run->markFailed(static::TABLE_READ_ONLY);
             return;
         }
         $agent = AiAgentUsers::loginOf(intval($run->agent_user_id));
@@ -331,6 +338,7 @@ class AiAgentRunner
                 'id' => $record->id,
                 'label' => AiDataFilter::label($record),
                 'values' => static::cut($values),
+                'references' => (object)AiDataFilter::references($record),
                 'updated_at' => $record->updated_at?->format('Y-m-d H:i:s'),
             ],
         ];
@@ -358,7 +366,7 @@ class AiAgentRunner
         $lines = ['The columns you may write:'];
         foreach ($rules['columns'] as $name) {
             $column = \Exceedone\Exment\Model\CustomColumn::getEloquent($name, $table);
-            if (!isset($column) || AiDataFilter::columnExcluded($column) || !in_array($column->column_type, AiAgentPlans::WRITABLE_TYPES, true)) {
+            if (!AiDataFilter::columnWritable($column) || !in_array($column->column_type, AiAgentPlans::WRITABLE_TYPES, true)) {
                 continue;
             }
             $line = '- ' . $name . ' (' . $column->column_view_name . '): ' . $column->column_type;

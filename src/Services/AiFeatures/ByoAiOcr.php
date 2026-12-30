@@ -27,9 +27,11 @@ use Exceedone\Exment\Services\Features;
  * - the AI is called as every feature of AI calls it (AiFeatureCall: AiProviders, the provider of
  *   the settings), with the document (AiRequest::$attachments) for a provider and a model that read
  *   documents (Ai\AiReadsDocuments, AiVision)
- * - only for a table not "Hidden from AI", and a person who may add rows to it
+ * - for every table (the tables opened to AI are of the features that read rows: AI-OCR is given
+ *   none), and a person who may add rows to it
  * - the columns read: text, numbers, dates, URL, email and select columns (of one value), not "Not
- *   given to AI" and not encrypted
+ *   given to AI" (AiDataFilter: neither their names and choices are sent, nor is what the document
+ *   says of them put in the row) and not encrypted
  * - sent: the document, the names of the columns (masked, AiMasking) and the choices of the select
  *   columns (masked); not the name of the file. The document itself is sent as it is (an image
  *   cannot be masked): the help of the setting says so.
@@ -58,9 +60,15 @@ class ByoAiOcr
      */
     public static function enabled(): bool
     {
-        if (!Features::allowed(static::FEATURE)) {
-            return false;
-        }
+        return Features::allowed(static::FEATURE) && static::ready();
+    }
+
+    /**
+     * Whether what AI-OCR needs is set: a model chosen that reads documents and is allowed, and an AI
+     * that can be called (Feature management says so when it is on and not ready).
+     */
+    public static function ready(): bool
+    {
         $model = static::model();
         return $model !== '' && in_array($model, AiVision::selectableModels(), true) && AiFeatureCall::ready();
     }
@@ -70,7 +78,7 @@ class ByoAiOcr
      */
     public static function available(CustomTable $table): bool
     {
-        return static::enabled() && !AiDataFilter::tableHidden($table) && count(static::columns($table)) > 0;
+        return static::enabled() && count(static::columns($table)) > 0;
     }
 
     /**
@@ -95,7 +103,7 @@ class ByoAiOcr
     }
 
     /**
-     * The columns of a table the AI reads.
+     * The columns of a table the AI fills: those an AI may write.
      *
      * @return array<int, CustomColumn>
      */
@@ -104,7 +112,7 @@ class ByoAiOcr
         $columns = [];
         foreach (AiDataFilter::columns($table) as $column) {
             // one value a field: not the columns of several values
-            if (!in_array($column->column_type, static::COLUMN_TYPES, true) || EncryptedColumns::isEncrypted($column)
+            if (!AiDataFilter::columnWritable($column) || !in_array($column->column_type, static::COLUMN_TYPES, true) || EncryptedColumns::isEncrypted($column)
                 || boolval($column->getOption('multiple_enabled'))) {
                 continue;
             }

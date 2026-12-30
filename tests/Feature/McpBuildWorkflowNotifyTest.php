@@ -9,6 +9,8 @@ use Exceedone\Exment\Enums\NotifyActionTarget;
 use Exceedone\Exment\Enums\NotifyTrigger;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Enums\ViewKindType;
+use Exceedone\Exment\Model\AutomationFlow;
+use Exceedone\Exment\Model\AutomationRun;
 use Exceedone\Exment\Model\CustomColumn;
 use Exceedone\Exment\Model\CustomTable;
 use Exceedone\Exment\Model\CustomView;
@@ -19,12 +21,17 @@ use Exceedone\Exment\Model\Workflow;
 use Exceedone\Exment\Model\WorkflowAction;
 use Exceedone\Exment\Model\WorkflowTable;
 use Exceedone\Exment\Model\WorkflowValue;
+use Exceedone\Exment\Services\Ai\AiDataFilter;
+use Exceedone\Exment\Services\Automation\Automations;
+use Exceedone\Exment\Services\Automation\Triggers;
 use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\Mcp\McpTools;
 use Exceedone\Exment\Services\Mcp\NotifyBuilder;
 use Exceedone\Exment\Services\Mcp\TableBuilder;
+use Exceedone\Exment\Services\SavedEffects;
 use Exceedone\Exment\Services\SchemaUpdates;
 use Exceedone\Exment\Services\UserApiKeys;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Exceedone\Exment\Tests\TestDefine;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -35,6 +42,7 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class McpBuildWorkflowNotifyTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     protected const TABLE = 'mcp_wf_request';
     protected const WORKFLOW = 'MCP request flow';
     protected const NOTIFY = 'MCP request saved';
@@ -45,6 +53,7 @@ class McpBuildWorkflowNotifyTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         Features::reset();
         config(['exment.features_locked' => '', 'exment.mcp_calls_per_minute' => 120]);
@@ -284,6 +293,21 @@ class McpBuildWorkflowNotifyTest extends FeatureTestBase
         ];
     }
 
+    /** A column "Not given to AI" is as one that is not there: neither the condition nor who acts tells of it. */
+    public function testAColumnNotGivenToAiIsNotUsed(): void
+    {
+        $key = $this->adminKey();
+        $table = $this->makeTable($key);
+        foreach (['state', 'approver'] as $name) {
+            $column = CustomColumn::query()->where('custom_table_id', $table->id)->where('column_name', $name)->firstOrFail();
+            AiDataFilter::setColumnLevel($column, AiDataFilter::COLUMN_NONE);
+            $column->save();
+        }
+        System::clearCache();
+        $this->assertStringContainsString('condition.column', $this->error($this->tool($key, 'plan_notify', $this->notifyRequest())));
+        $this->assertStringContainsString('of type user or organization', $this->error($this->tool($key, 'plan_workflow', $this->workflowRequest())));
+    }
+
     public function testANotifyFromThePlan(): void
     {
         $key = $this->adminKey();
@@ -325,6 +349,57 @@ class McpBuildWorkflowNotifyTest extends FeatureTestBase
         $this->assertStringContainsString('choices', $this->error($this->tool($key, 'plan_notify', ['condition' => ['column' => 'state', 'value' => 'lost']] + $bad)));
         $this->assertStringContainsString('channels', $this->error($this->tool($key, 'plan_notify', ['channels' => ['slack']] + $bad)));
         $this->assertStringContainsString('already', $this->error($this->tool($key, 'plan_notify', $request)));
+    }
+
+    public function testAStepOfAWorkflowTakenBackStartsNothing(): void
+    {
+        $key = $this->adminKey();
+        $table = $this->makeTable($key);
+        $this->planned($key, 'plan_workflow', 'add_workflow', $this->workflowRequest());
+        System::features((array)System::features() + [Automations::FEATURE => ['enabled' => true, 'role_groups' => null]]);
+        System::clearCache();
+        System::clearRequestSession();
+        Features::reset();
+        Triggers::reset();
+        $this->be(LoginUser::findOrFail(TestDefine::TESTDATA_USER_LOGINID_ADMIN));
+        $flow = new AutomationFlow(['enabled' => true, 'created_user_id' => intval(TestDefine::TESTDATA_USER_LOGINID_ADMIN)]);
+        $this->assertSame([], $flow->setFlow([
+            'name' => 'step taken back', 'trigger' => ['type' => 'workflow', 'table' => $table->table_name],
+            'actions' => [['type' => 'update_value', 'target' => 'trigger', 'values' => ['title' => 'by the flow']]],
+        ]));
+        $flow->save();
+        try {
+            $row = $table->getValueModel();
+            $row->setValue(['title' => 'A chair']);
+            $row->save();
+            $levels = [];
+            \Event::listen('eloquent.creating: ' . AutomationRun::class, function () use (&$levels) {
+                $levels[] = \DB::transactionLevel();
+            });
+            $step = function () use ($table, $row) {
+                $value = $table->getValueModel($row->id);
+                $this->action($value, 'Approve')->executeAction($value, []);
+            };
+            try {
+                SavedEffects::transaction(function () use ($step) {
+                    $step();
+                    throw new \RuntimeException('taken back');
+                });
+            } catch (\RuntimeException $e) {
+                $this->assertSame('taken back', $e->getMessage());
+            }
+            System::clearRequestSession();
+            $this->assertSame('Submitted', $table->getValueModel($row->id)->workflow_status_name);
+            $this->assertSame([], $levels);
+
+            System::clearRequestSession();
+            SavedEffects::transaction($step);
+            $this->assertSame([0], $levels, 'once, after the step is kept');
+        } finally {
+            AutomationRun::query()->where('flow_id', $flow->id)->delete();
+            $flow->delete();
+            Triggers::reset();
+        }
     }
 
     public function testUndoRemovesTheNotifyAndAnUnusedWorkflowKeepsAUsedOne(): void

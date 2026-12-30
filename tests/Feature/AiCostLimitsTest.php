@@ -26,6 +26,7 @@ use Exceedone\Exment\Tests\DatabaseTransactions;
 use Exceedone\Exment\Tests\TestDefine;
 use Exceedone\Exment\Enums\SystemTableName;
 use Exceedone\Exment\Jobs\MailSendJob;
+use Exceedone\Exment\Tests\OpensTablesToAi;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -38,6 +39,7 @@ use Illuminate\Support\Str;
  */
 class AiCostLimitsTest extends FeatureTestBase
 {
+    use OpensTablesToAi;
     use DatabaseTransactions;
 
     /** @var array<string, mixed> */
@@ -51,6 +53,7 @@ class AiCostLimitsTest extends FeatureTestBase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->openTablesToAi();
         $this->initAllTest();
         $this->kept = [
             'exment.features_locked' => config('exment.features_locked'),
