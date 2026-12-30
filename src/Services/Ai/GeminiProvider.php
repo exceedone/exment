@@ -14,6 +14,9 @@ namespace Exceedone\Exment\Services\Ai;
  *   as it came (its thought signatures unchanged), the results as functionResponse parts
  * - the tokens used: usageMetadata (promptTokenCount, the cached ones apart; candidatesTokenCount
  *   and thoughtsTokenCount as the output)
+ * - the effort of the model: generationConfig.thinkingConfig.thinkingLevel, only for the models
+ *   whose levels are known (THINKING_LEVELS); an effort above the highest level of a model is sent
+ *   as its highest level
  */
 class GeminiProvider extends AiHttpProvider
 {
@@ -21,6 +24,20 @@ class GeminiProvider extends AiHttpProvider
 
     /** The base URL of the Generative Language API. */
     public const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta';
+
+    /**
+     * The thinking levels each model takes (thinkingConfig.thinkingLevel), as the page of Google
+     * says (read on 2026-12-15: https://ai.google.dev/gemini-api/docs/thinking, the table "Levels
+     * Supported"; the names of the levels: the API reference of generateContent, ThinkingLevel).
+     * A model not here is sent no level: its default is used (a level a model does not take, or a
+     * level given to a model before Gemini 3, is an error). Add a model only with the levels of its row.
+     */
+    public const THINKING_LEVELS = [
+        'gemini-3.8-flash' => ['low', 'medium', 'high'],
+        'gemini-3.6-flash' => ['minimal', 'low', 'medium', 'high'],
+        'gemini-3.5-flash-lite' => ['minimal', 'low', 'medium', 'high'],
+        'gemini-3.1-pro-preview' => ['low', 'medium', 'high'],
+    ];
 
     /** The ends of a turn that are a refusal (safety and the like). */
     public const REFUSALS = ['SAFETY', 'RECITATION', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII', 'IMAGE_SAFETY'];
@@ -64,6 +81,10 @@ class GeminiProvider extends AiHttpProvider
             $config['responseMimeType'] = 'application/json';
             $config['responseJsonSchema'] = $request->outputSchema;
         }
+        $level = static::thinkingLevelOf($request->effort, $model);
+        if (!is_null($level)) {
+            $config['thinkingConfig'] = ['thinkingLevel' => $level];
+        }
         $payload = [
             'systemInstruction' => ['parts' => [['text' => $request->system]]],
             'contents' => $messages,
@@ -79,6 +100,26 @@ class GeminiProvider extends AiHttpProvider
             }, $request->tools)]];
         }
         return $payload;
+    }
+
+    /**
+     * The thinking level of a call for an effort of Exment (null: not sent): the level of the same
+     * name; xhigh and max: xhigh where the model has it, else its highest level (high). Only for a
+     * model whose levels are known (THINKING_LEVELS).
+     */
+    public static function thinkingLevelOf(string $effort, string $model): ?string
+    {
+        $levels = static::THINKING_LEVELS[$model] ?? [];
+        if ($effort === '' || count($levels) === 0) {
+            return null;
+        }
+        foreach (in_array($effort, ['xhigh', 'max'], true) ? ['xhigh', 'high'] : [$effort] as $level) {
+            if (in_array($level, $levels, true)) {
+                // the names of the enum ThinkingLevel: MINIMAL, LOW, MEDIUM, HIGH, XHIGH
+                return strtoupper($level);
+            }
+        }
+        return null;
     }
 
     public function parse(array $json): array

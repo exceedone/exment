@@ -498,6 +498,58 @@ class AiProvidersTest extends FeatureTestBase
 
     // ---------------------------------------------------------------- the models and what they can do
 
+    public function testTheEffortIsSentOnlyWhereTheServiceTakesIt(): void
+    {
+        $tools = [['name' => 'search_data', 'description' => 'Search', 'input_schema' => ['type' => 'object']]];
+        $request = fn (string $model, string $effort, array $with = []) => AiProviders::request('s', 'u', $with, null, ['model' => $model, 'effort' => $effort]);
+
+        // OpenAI itself: reasoning_effort for the models known to take the efforts of Exment
+        config(['exment.ai_agent.openai.api_key' => 'sk-test-openai-123456']);
+        $this->screen(['provider' => OpenAiProvider::NAME]);
+        $openai = new OpenAiProvider();
+        foreach (['low', 'medium', 'high', 'xhigh', 'max'] as $effort) {
+            foreach (OpenAiProvider::EFFORT_MODELS as $model) {
+                $this->assertSame($effort, $openai->payload($request($model, $effort), [], $model)['reasoning_effort'] ?? null, $model . ' ' . $effort);
+            }
+        }
+        // a model whose page does not say so, a name not known, no effort: not sent
+        $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request('gpt-6.2-sol', 'high'), [], 'gpt-6.2-sol'));
+        $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request('gpt-6.3-astra-2026-10-01', 'high'), [], 'gpt-6.3-astra-2026-10-01'));
+        $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request('gpt-6.3-astra', ''), [], 'gpt-6.3-astra'));
+        // with tools: not for the models that limit the tool calls of Chat Completions
+        $this->assertSame('high', $openai->payload($request('gpt-6.3-astra', 'high', $tools), [], 'gpt-6.3-astra')['reasoning_effort'] ?? null);
+        foreach (OpenAiProvider::EFFORT_NOT_WITH_TOOLS as $model) {
+            $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request($model, 'high', $tools), [], $model), $model);
+        }
+        // the call itself
+        $this->answers = [Http::response($this->completion('ok', 'stop', [], 'gpt-6.3-astra'))];
+        AiProviders::make()->run($request('gpt-6.3-astra', 'xhigh'));
+        Http::assertSent(fn (HttpRequest $sent) => ($sent->data()['reasoning_effort'] ?? null) === 'xhigh');
+
+        // another server of the same form (a local LLM, also with the name of a model of OpenAI): never
+        $this->ollama();
+        $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request('llava', 'high'), [], 'llava'));
+        $this->assertArrayNotHasKey('reasoning_effort', $openai->payload($request('gpt-6.3-astra', 'high'), [], 'gpt-6.3-astra'));
+
+        // Gemini: thinkingConfig.thinkingLevel, the level of the same name; above the highest level of the model: its highest
+        $gemini = new GeminiProvider();
+        $level = fn (string $model, string $effort) => $gemini->payload($request($model, $effort), [], $model)['generationConfig']['thinkingConfig'] ?? null;
+        foreach (array_keys(GeminiProvider::THINKING_LEVELS) as $model) {
+            $this->assertSame(['thinkingLevel' => 'LOW'], $level($model, 'low'), $model);
+            $this->assertSame(['thinkingLevel' => 'MEDIUM'], $level($model, 'medium'), $model);
+            $this->assertSame(['thinkingLevel' => 'HIGH'], $level($model, 'high'), $model);
+            $this->assertSame(['thinkingLevel' => 'HIGH'], $level($model, 'xhigh'), $model);
+            $this->assertSame(['thinkingLevel' => 'HIGH'], $level($model, 'max'), $model);
+            $this->assertNull($level($model, ''), $model);
+        }
+        // a model whose levels are not known: not sent (a level it does not take is an error)
+        $this->assertNull($level('gemini-2.5-flash-lite', 'high'));
+        $this->assertNull($level('gemini-4-neon', 'xhigh'));
+        $this->assertNull(GeminiProvider::thinkingLevelOf('high', 'another-model'));
+        // every model of the settings has its levels
+        $this->assertSame(array_keys((array)config('exment.ai_agent.gemini.models')), array_keys(GeminiProvider::THINKING_LEVELS));
+    }
+
     public function testTheModelsOfEachFeatureByWhatTheyCanDo(): void
     {
         // a local LLM before its models are written: none
