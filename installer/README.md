@@ -5,7 +5,7 @@
 1. Upload `exment-installer.php` into the folder the site should be in (public_html, or a folder of it), and open it in the browser.
 2. Enter the key: the installer writes it into `exment-installer-key.php` next to itself. Read that file by FTP or with the file manager of the server (opened in a browser, it shows nothing).
 3. The installer checks PHP and the server, downloads the release of exment.net in pieces (its sha256 is checked), unpacks it in pieces, and places it:
-   - the app outside the public folder when the folder above it can be written (`exment`, or `exment_<folder>`), else inside, closed to the web;
+   - the app outside the public folder (`exment`, or `exment_<folder>`), also outside the `www` or `public_html` a domain's folder is in; when that cannot be written, the installer stops and says why;
    - the public files in this folder, with `index.php` loading the app;
    - the `public` folder of the app as a link to this folder, when the server allows links.
 4. It shows how to make the database on this server, and tests the connection (an empty database is needed).
