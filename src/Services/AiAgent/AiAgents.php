@@ -130,10 +130,11 @@ class AiAgents
             return $run;
         }
 
-        // the monthly limits of the cost of AI (of the site, of the person who asked: AiCostLimits)
+        // the monthly limits of the cost of AI and the daily limits of the requests (of the site, of
+        // the person who asked: AiCostLimits)
         $refusal = \Exceedone\Exment\Services\Ai\AiCostLimits::refusal($requestedUserId);
         if (!is_null($refusal)) {
-            $run->markFailed($refusal, 'The monthly cost limit of AI is reached.');
+            $run->markFailed($refusal, \Exceedone\Exment\Services\Ai\AiCostLimits::refusalNote($refusal));
             return $run;
         }
 

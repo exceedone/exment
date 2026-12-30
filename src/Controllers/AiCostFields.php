@@ -34,6 +34,8 @@ trait AiCostFields
             'cost_site_tokens' => strval($settings['site_tokens']),
             'cost_user_requests' => strval($settings['user_requests']),
             'cost_user_tokens' => strval($settings['user_tokens']),
+            'cost_site_daily_requests' => strval($settings['site_daily_requests']),
+            'cost_user_daily_requests' => strval($settings['user_daily_requests']),
         ];
     }
 
@@ -128,6 +130,13 @@ trait AiCostFields
                 ->default('0')
                 ->help(exmtrans('ai_guard.cost.help_counts'));
         }
+        // the requests of one day (0: none, the default)
+        foreach (['site_daily_requests', 'user_daily_requests'] as $key) {
+            $form->text('cost_' . $key, exmtrans('ai_guard.cost.' . $key))
+                ->attribute($count)
+                ->default('0')
+                ->help(exmtrans('ai_guard.cost.help_daily_requests'));
+        }
         $form->text('cost_max_cost_per_run', exmtrans('ai_guard.cost.max_cost_per_run'))
             ->attribute($amount)
             ->help(exmtrans('ai_guard.cost.help_max_cost_per_run', ['value' => $envCost > 0 ? AiCostLimits::money($envCost) : exmtrans('ai_guard.cost.unlimited')]));
@@ -208,7 +217,7 @@ trait AiCostFields
             $errors['cost_max_output_tokens'] = strval(exmtrans('ai_guard.cost.invalid'));
         }
         $counts = [];
-        foreach (['site_requests', 'site_tokens', 'user_requests', 'user_tokens'] as $key) {
+        foreach (['site_requests', 'site_tokens', 'user_requests', 'user_tokens', 'site_daily_requests', 'user_daily_requests'] as $key) {
             $value = trim(strval($request->get('cost_' . $key)));
             if ($value !== '' && preg_match('/\A\d{1,15}\z/', $value) !== 1) {
                 $errors['cost_' . $key] = strval(exmtrans('ai_guard.cost.invalid'));
