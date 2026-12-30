@@ -348,6 +348,7 @@ class AiProviderTest extends UnitTestBase
         };
         $e = AnthropicProvider::exceptionOf($error);
         $this->assertSame(AiProviderException::API, $e->reason);
+        $this->assertTrue($e->sent, 'an error the service answered: the request had left');
         $this->assertStringNotContainsString('SECRETSECRET', $e->getMessage());
 
         // a key of another form (a gateway of the same API at another base URL) is left out too
@@ -378,6 +379,7 @@ class AiProviderTest extends UnitTestBase
             FakeAiProvider::answer(['reply' => 'Draft']),
             FakeAiProvider::refuse('cyber'),
             FakeAiProvider::fail(AiProviderException::TIMEOUT),
+            FakeAiProvider::fail(AiProviderException::TIMEOUT, true),
         ]);
         AiProviders::fake($fake);
         $response = AiProviders::make()->run(AiProviders::request('s', 'u', [], ['type' => 'object']), fn (string $name, array $input) => 'found: ' . $input['q']);
@@ -392,8 +394,15 @@ class AiProviderTest extends UnitTestBase
             $this->fail('no failure');
         } catch (AiProviderException $e) {
             $this->assertSame(AiProviderException::TIMEOUT, $e->reason);
+            $this->assertFalse($e->sent);
         }
-        $this->assertCount(3, $fake->requests);
+        try {
+            AiProviders::make()->run(AiProviders::request('s', 'u'));
+            $this->fail('no failure');
+        } catch (AiProviderException $e) {
+            $this->assertTrue($e->sent, 'said as sent');
+        }
+        $this->assertCount(4, $fake->requests);
         $this->assertSame(0, $fake->remaining());
     }
 

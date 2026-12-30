@@ -316,6 +316,7 @@ class AiProvidersTest extends FeatureTestBase
             $this->fail('no key');
         } catch (AiProviderException $e) {
             $this->assertSame(AiProviderException::NO_KEY, $e->reason);
+            $this->assertFalse($e->sent);
         }
         Http::assertNothingSent();
 
@@ -362,20 +363,23 @@ class AiProvidersTest extends FeatureTestBase
         $this->screen(['provider' => OpenAiProvider::NAME]);
         $request = AiProviders::request('s', 'u', [], null, ['model' => 'gpt-6.2-sol']);
         $cases = [
-            [Http::response(['error' => ['message' => 'Incorrect API key provided: sk-test-secret-abcdef']], 401), AiProviderException::AUTH],
-            [Http::response(['error' => ['message' => 'Rate limit reached']], 429), AiProviderException::RATE_LIMIT],
-            [Http::response('busy', 503), AiProviderException::UNAVAILABLE],
-            [Http::response(['error' => ['message' => 'bad request']], 400), AiProviderException::API],
-            [fn (HttpRequest $sent) => Create::rejectionFor(new ConnectException('cURL error 28: Operation timed out after 1000 milliseconds', $sent->toPsrRequest())), AiProviderException::TIMEOUT],
-            [fn (HttpRequest $sent) => Create::rejectionFor(new ConnectException('cURL error 7: Failed to connect', $sent->toPsrRequest())), AiProviderException::CONNECTION],
+            [Http::response(['error' => ['message' => 'Incorrect API key provided: sk-test-secret-abcdef']], 401), AiProviderException::AUTH, true],
+            [Http::response(['error' => ['message' => 'Rate limit reached']], 429), AiProviderException::RATE_LIMIT, true],
+            [Http::response('busy', 503), AiProviderException::UNAVAILABLE, true],
+            [Http::response(['error' => ['message' => 'bad request']], 400), AiProviderException::API, true],
+            [fn (HttpRequest $sent) => Create::rejectionFor(new ConnectException('cURL error 28: Operation timed out after 1000 milliseconds', $sent->toPsrRequest())), AiProviderException::TIMEOUT, true],
+            // the time ran out while connecting, or not reached: nothing had left
+            [fn (HttpRequest $sent) => Create::rejectionFor(new ConnectException('cURL error 28: Connection timed out after 1000 milliseconds', $sent->toPsrRequest())), AiProviderException::TIMEOUT, false],
+            [fn (HttpRequest $sent) => Create::rejectionFor(new ConnectException('cURL error 7: Failed to connect', $sent->toPsrRequest())), AiProviderException::CONNECTION, false],
         ];
-        foreach ($cases as [$answer, $reason]) {
+        foreach ($cases as [$answer, $reason, $sent]) {
             $this->answers = [$answer];
             try {
                 AiProviders::make()->run($request);
                 $this->fail('an error: ' . $reason);
             } catch (AiProviderException $e) {
                 $this->assertSame($reason, $e->reason);
+                $this->assertSame($sent, $e->sent, 'whether the request had left: ' . $e->getMessage());
                 $this->assertStringNotContainsString('sk-test-secret-abcdef', $e->getMessage(), 'never the key');
             }
         }
