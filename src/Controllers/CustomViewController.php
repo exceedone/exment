@@ -22,6 +22,7 @@ use Exceedone\Exment\Enums\SummaryCondition;
 use Exceedone\Exment\Enums\Permission;
 use Exceedone\Exment\Enums\ViewKindType;
 use Exceedone\Exment\ConditionItems\ConditionItemBase;
+use Exceedone\Exment\Services\Features;
 use Exceedone\Exment\Services\ViewFilter\ViewFilterBase;
 use Exceedone\Exment\DataItems\Grid as DataGrid;
 
@@ -426,6 +427,9 @@ class CustomViewController extends AdminControllerTableBase
 
         $grid->disableCreateButton();
         $grid->tools(function (Grid\Tools $tools) {
+            if (Features::allowed(Features::RELATIONAL_VIEWS) && !$this->custom_table->system_flg && $this->custom_table->hasViewPermission()) {
+                $tools->append(view('exment::relational-view.link', ['table' => $this->custom_table])->render());
+            }
             /** @phpstan-ignore-next-line append() expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\CustomViewMenuButton given */
             $tools->append(new Tools\CustomViewMenuButton($this->custom_table, null, false));
             /** @phpstan-ignore-next-line expects ExmentAdminCore\Admin\Grid\Tools\AbstractTool|string, Exceedone\Exment\Form\Tools\CustomTableMenuButton given */

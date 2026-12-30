@@ -48,6 +48,7 @@ class Features
     public const FILE_SERVER = 'file_server';
     public const FILE_SERVER_DAV = 'file_server_dav';
     public const STUDIO = 'studio';
+    public const RELATIONAL_VIEWS = 'relational_views';
     public const TUNING = 'tuning';
     public const API_KEYS = 'api_keys';
     public const MCP = 'mcp';
@@ -700,6 +701,16 @@ class Features
             'description' => 'exment::exment.feature.features.document_delivery_help',
             'manual' => 'sales_documents_send',
             'who' => false,
+        ]);
+        // The designer shares the view URL prefix with ordinary views. Check access
+        // in the designer and at its entry point, without gating the other views.
+        $core[static::RELATIONAL_VIEWS] = static::definition([
+            'label' => 'exment::exment.relational_view.title',
+            'description' => 'exment::exment.relational_view.description',
+            'manual' => 'view_relational',
+            'group' => static::GROUP_DATA,
+            'who' => true,
+            'default' => false,
         ]);
         // the advice is about the server (php.ini, .env): a SaaS keeps it from the tenants
         // with EXMENT_FEATURES_LOCKED=tuning (ISS00428)
